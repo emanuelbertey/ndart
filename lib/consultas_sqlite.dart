@@ -17,8 +17,8 @@ import 'tag_conductor.dart';
 import 'ventana_busqueda.dart';
 
 class ConsultasSqlite {
-  ConsultasSqlite(this._preparadas, this._portones, this._ventana,
-      this._purgarExpirados,
+  ConsultasSqlite(
+      this._preparadas, this._portones, this._ventana, this._purgarExpirados,
       [ConfigRelay? config])
       : config = config ?? ConfigRelay.actual;
 
@@ -162,10 +162,9 @@ class ConsultasSqlite {
         continue;
       }
       // Tope propio aunque el cliente no pida limit (limites.dart).
-      final limite =
-          filtro.limit == null || filtro.limit! > config.maxLimit
-              ? config.maxLimit
-              : filtro.limit!;
+      final limite = filtro.limit == null || filtro.limit! > config.maxLimit
+          ? config.maxLimit
+          : filtro.limit!;
       final consulta = filtroASql(filtro);
       // NIP-04/17: kind 4 solo a autor/destinatario auth y
       // kind 1059 solo a su destinatario autenticado (tag p);

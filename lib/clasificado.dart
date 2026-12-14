@@ -10,8 +10,8 @@
 /// exige `title` y descripción —sin eso no hay aviso que
 /// mostrar— y el borrador (30403) puede ir incompleto. Lo
 /// opcional conocido, si viene, va con su forma: `price`
-/// único `["price", "<número>", "<moneda 3 letras>",
-/// "<frecuencia?>"]`, `status` active/sold, `published_at`
+/// único `["price", "&lt;número>", "&lt;moneda 3 letras>",
+/// "&lt;frecuencia?>"]`, `status` active/sold, `published_at`
 /// unix no posterior al evento, `image` http(s) con dimensión
 /// `WxH` opcional sin repetir URL, `g` geohash sin repetir y
 /// referencias `e`/`a` del ejemplo de la spec con hint ws(s)

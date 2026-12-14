@@ -44,8 +44,7 @@ Future<void> _correr(List<String> args) async {
   // (salvo RELAY_CONFIG apuntando a un archivo que no está).
   final hayToml = File(rutaToml).existsSync() ||
       (Platform.environment['RELAY_CONFIG'] ?? '').isNotEmpty;
-  var (config, avisos) =
-      ConfigRelay.cargar(ruta: hayToml ? rutaToml : null);
+  var (config, avisos) = ConfigRelay.cargar(ruta: hayToml ? rutaToml : null);
   for (final aviso in avisos) {
     stderr.writeln('aviso: $aviso');
   }
@@ -74,12 +73,14 @@ Future<void> _correr(List<String> args) async {
           int.tryParse(Platform.environment['RELAY_MAX_REGISTROS_NEG'] ?? '') ??
               50000,
       intervaloPing: Duration(
-          seconds: switch (int.tryParse(Platform.environment['RELAY_PING_SEGUNDOS'] ?? '')) {
+          seconds: switch (
+              int.tryParse(Platform.environment['RELAY_PING_SEGUNDOS'] ?? '')) {
         final s? when s > 0 => s,
         _ => 30,
       }),
       idleHttp: Duration(
-          seconds: switch (int.tryParse(Platform.environment['RELAY_HTTP_IDLE_SEGUNDOS'] ?? '')) {
+          seconds: switch (
+              int.tryParse(Platform.environment['RELAY_HTTP_IDLE_SEGUNDOS'] ?? '')) {
         final s? when s > 0 => s,
         _ => 15,
       }));

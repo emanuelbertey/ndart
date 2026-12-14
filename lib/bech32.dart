@@ -16,8 +16,11 @@ int _polymod(List<int> valores) {
   return chk;
 }
 
-List<int> _expandir(String hrp) =>
-    [...hrp.codeUnits.map((c) => c >> 5), 0, ...hrp.codeUnits.map((c) => c & 31)];
+List<int> _expandir(String hrp) => [
+      ...hrp.codeUnits.map((c) => c >> 5),
+      0,
+      ...hrp.codeUnits.map((c) => c & 31)
+    ];
 
 List<int> _convertir(List<int> datos, int de, int a) {
   var acc = 0, bits = 0;
@@ -38,10 +41,11 @@ List<int> _convertir(List<int> datos, int de, int a) {
 /// Codifica [datos] con prefijo [hrp], p. ej. npub de 32 bytes.
 String bech32Codificar(String hrp, List<int> datos) {
   final convertidos = _convertir(datos, 8, 5);
-  final polymod = _polymod([..._expandir(hrp), ...convertidos, 0, 0, 0, 0, 0, 0]) ^ 1;
-  final checksum =
-      List.generate(6, (i) => (polymod >> (5 * (5 - i))) & 31);
-  return '$hrp' '1${[...convertidos, ...checksum].map((v) => _charset[v]).join()}';
+  final polymod =
+      _polymod([..._expandir(hrp), ...convertidos, 0, 0, 0, 0, 0, 0]) ^ 1;
+  final checksum = List.generate(6, (i) => (polymod >> (5 * (5 - i))) & 31);
+  return '$hrp'
+      '1${[...convertidos, ...checksum].map((v) => _charset[v]).join()}';
 }
 
 /// Decodifica bech32 (no bech32m): devuelve (hrp, datos) o lanza

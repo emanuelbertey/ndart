@@ -33,7 +33,8 @@ class ClavesNostr {
       if (d == BigInt.zero || d >= n) continue;
       final punto = multiplicar(d, generador)!;
       final dEfectiva = punto.$2.isOdd ? n - d : d;
-      return ClavesNostr(bytesAHex(aBytes(dEfectiva)), bytesAHex(aBytes(punto.$1)));
+      return ClavesNostr(
+          bytesAHex(aBytes(dEfectiva)), bytesAHex(aBytes(punto.$1)));
     }
   }
 
@@ -61,8 +62,8 @@ class ClavesNostr {
     }
     final d = aEntero(hexABytes(privada));
     final pub = hexABytes(publica);
-    aux ??=
-        Uint8List.fromList(List.generate(32, (_) => Random.secure().nextInt(256)));
+    aux ??= Uint8List.fromList(
+        List.generate(32, (_) => Random.secure().nextInt(256)));
     final t = aBytes(d ^ aEntero(hashEtiquetado('BIP0340/aux', [aux])));
     final k0 =
         aEntero(hashEtiquetado('BIP0340/nonce', [t, pub, mensaje32])) % n;

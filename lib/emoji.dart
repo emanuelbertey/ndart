@@ -1,7 +1,7 @@
 /// NIP-30, parte relay: emoji custom con tag `emoji`.
 ///
-/// Forma de la spec: `["emoji", <shortcode>, <image-url>,
-/// <emoji-set-address>?]`, donde el shortcode MUST ser solo
+/// Forma de la spec: `["emoji", &lt;shortcode>, &lt;image-url>,
+/// &lt;emoji-set-address>?]`, donde el shortcode MUST ser solo
 /// alfanuméricos, guiones y guiones bajos, y la dirección
 /// opcional apunta al set kind 30030 (NIP-51) del que sale,
 /// como `30030:<pubkey hex64>:<d>`. La spec lo nombra para

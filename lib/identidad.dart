@@ -15,6 +15,9 @@ import 'bech32.dart';
 import 'claves.dart';
 import 'hex.dart';
 
+/// The relay identity: its own Nostr key pair. Load or
+/// create it with [IdentidadRelay.cargarOCrear]; only the
+/// public key is ever exposed.
 class IdentidadRelay {
   IdentidadRelay._(this.claves, this.ruta);
   final ClavesNostr claves;

@@ -118,9 +118,7 @@ class PoolVerificacion {
       _crearTrabajador();
     }
     final fin = DateTime.now().add(const Duration(seconds: 15));
-    while (!_roto &&
-        listos < trabajadores &&
-        DateTime.now().isBefore(fin)) {
+    while (!_roto && listos < trabajadores && DateTime.now().isBefore(fin)) {
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
   }
@@ -146,11 +144,8 @@ class PoolVerificacion {
       final trabajo = t.actual;
       t.actual = null;
       if (trabajo != null && trabajo.id == m[0]) {
-        _completar(
-            trabajo,
-            (m[1] as bool)
-                ? ResultadoFirma.valida
-                : ResultadoFirma.invalida);
+        _completar(trabajo,
+            (m[1] as bool) ? ResultadoFirma.valida : ResultadoFirma.invalida);
       }
       _despachar();
     });
@@ -202,7 +197,8 @@ class PoolVerificacion {
       if (!t.libre) continue;
       final trabajo = _cola.removeFirst();
       t.actual = trabajo;
-      t.puerto!.send([trabajo.id, trabajo.pubkey, trabajo.idEvento, trabajo.sig]);
+      t.puerto!
+          .send([trabajo.id, trabajo.pubkey, trabajo.idEvento, trabajo.sig]);
     }
   }
 

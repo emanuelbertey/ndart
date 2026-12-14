@@ -15,8 +15,7 @@ const kindBorradorArticulo = 30024;
 /// null si no es artículo/borrador o si está bien formado;
 /// motivo de rechazo si no.
 String? motivoArticuloInvalido(Evento evento) {
-  if (evento.kind != kindArticulo &&
-      evento.kind != kindBorradorArticulo) {
+  if (evento.kind != kindArticulo && evento.kind != kindBorradorArticulo) {
     return null;
   }
   List<List<String>> tags(String nombre) => [
@@ -45,12 +44,10 @@ String? motivoArticuloInvalido(Evento evento) {
       return 'invalid: tag $nombre vacío en artículo NIP-23';
     }
     if (nombre == 'image' &&
-        !(tag[1].startsWith('https://') ||
-            tag[1].startsWith('http://'))) {
+        !(tag[1].startsWith('https://') || tag[1].startsWith('http://'))) {
       return 'invalid: tag image de artículo NIP-23 no es URL http(s)';
     }
-    if (nombre == 'published_at' &&
-        !RegExp(r'^\d+$').hasMatch(tag[1])) {
+    if (nombre == 'published_at' && !RegExp(r'^\d+$').hasMatch(tag[1])) {
       return 'invalid: published_at de artículo NIP-23 no es '
           'timestamp unix en segundos';
     }

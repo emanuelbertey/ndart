@@ -22,9 +22,7 @@ String resolverRutaConfig({
   final deEntorno = entorno['RELAY_CONFIG'];
   if (deEntorno != null && deEntorno.isNotEmpty) return deEntorno;
   String unir(String dir, String nombre) =>
-      dir.endsWith('/') || dir.endsWith(r'\')
-          ? '$dir$nombre'
-          : '$dir/$nombre';
+      dir.endsWith('/') || dir.endsWith(r'\') ? '$dir$nombre' : '$dir/$nombre';
   String padre(String ruta) {
     final corte = ruta.lastIndexOf(RegExp(r'[/\\]'));
     return corte <= 0 ? ruta : ruta.substring(0, corte);

@@ -172,7 +172,8 @@ String? motivoCanalInvalido(Evento evento) {
     case 42:
       return _motivoMensaje(evento);
     case 43:
-      return _motivoUnE(evento, 'del mensaje a ocultar') ?? _motivoRazon(evento);
+      return _motivoUnE(evento, 'del mensaje a ocultar') ??
+          _motivoRazon(evento);
     case 44:
       final ps = _tags(evento, 'p');
       if (ps.length != 1 ||

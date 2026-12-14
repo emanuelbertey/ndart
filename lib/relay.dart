@@ -20,6 +20,10 @@ import 'handlers/neg_handler.dart';
 import 'handlers/req_handler.dart';
 import 'sesion.dart';
 
+/// The relay server: HTTP (NIP-11 information document
+/// and NIP-86 management RPC) plus WebSocket, dispatching
+/// each message to its handler. Embed it as shown in
+/// `example/main.dart`, or run the `ndart` executable.
 class RelayNostr {
   RelayNostr(AlmacenSqlite almacen,
       {this.identidad,
@@ -58,8 +62,7 @@ class RelayNostr {
             topeClaimsPendientes: topeClaimsPendientes,
             topeRegistrosNeg: topeRegistrosNeg),
         publicacion = PublicacionRelay(
-            (config ?? ConfigRelay.actual)
-                .copiar(urlPublica: urlPublica),
+            (config ?? ConfigRelay.actual).copiar(urlPublica: urlPublica),
             identidad);
   final Sesion sesion;
 

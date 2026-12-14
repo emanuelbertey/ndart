@@ -21,8 +21,8 @@
 /// por algoritmo es asunto suyo, el relay no puede saberlo.
 ///
 /// Kind 10040 declara los proveedores preferidos del usuario:
-/// cada tag `["<kind>:<tag>", <pubkey del servicio>,
-/// <relay ws(s)>]` con kind 30382-30385 y tag de resultado
+/// cada tag `["&lt;kind>:&lt;tag>", &lt;pubkey del servicio>,
+/// &lt;relay ws(s)>]` con kind 30382-30385 y tag de resultado
 /// de ese kind (o propio, con forma de nombre de tag); el
 /// mismo resultado puede tener varios proveedores. La lista
 /// privada va cifrada NIP-44 en `content`: en texto plano se

@@ -1,0 +1,5 @@
+# Static analysis rules: the core lint set pub.dev (pana)
+# scores packages against, so local analysis matches the
+# published score.
+include: package:lints/core.yaml
+

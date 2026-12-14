@@ -144,7 +144,8 @@ class ConfigRelay {
 
   /// Suma de presupuestos de cache compartidos (sin cola por
   /// conexión), para reportar el total al arrancar.
-  int get totalCacheMb => cacheVerificacionMb +
+  int get totalCacheMb =>
+      cacheVerificacionMb +
       cacheGruposMb +
       cacheConteosMb +
       cachePreparadasMb +
@@ -216,8 +217,8 @@ class ConfigRelay {
             reconexionEsperaSegundos ?? this.reconexionEsperaSegundos,
         autoPush: autoPush ?? this.autoPush,
         relaysPublicacion: relaysPublicacion ?? this.relaysPublicacion,
-        intervaloPublicacionSegundos: intervaloPublicacionSegundos ??
-            this.intervaloPublicacionSegundos,
+        intervaloPublicacionSegundos:
+            intervaloPublicacionSegundos ?? this.intervaloPublicacionSegundos,
       );
 
   /// Config del proceso (archivo + entorno), cargada una vez.
@@ -259,7 +260,6 @@ class ConfigRelay {
     config = _desdeEntorno(config, env, avisos);
     return (config, avisos);
   }
-
 
   /// Spanish keys from ndart 0.0.1 are accepted as aliases so
   /// an existing relay.toml keeps working. English wins when
@@ -343,7 +343,8 @@ class ConfigRelay {
       final v = tabla[seccion]?[clave];
       if (v == null) return actual;
       if (v is! String || v.isEmpty) {
-        avisos.add('[$seccion] $clave is invalid (non-empty text); using $actual');
+        avisos.add(
+            '[$seccion] $clave is invalid (non-empty text); using $actual');
         return actual;
       }
       return v;
@@ -444,38 +445,56 @@ class ConfigRelay {
       maxAutenticadosPorConexion: entero('limits',
           'max_authenticated_per_connection', c.maxAutenticadosPorConexion,
           min: 1),
-      maxConexionesPorIp:
-          entero('limits', 'max_connections_per_ip', c.maxConexionesPorIp,
-              min: 1),
+      maxConexionesPorIp: entero(
+          'limits', 'max_connections_per_ip', c.maxConexionesPorIp,
+          min: 1),
       maxConexiones:
           entero('limits', 'max_connections', c.maxConexiones, min: 1),
       rafagaMensajes:
           entero('limits', 'message_burst', c.rafagaMensajes, min: 1),
-      mensajesPorSegundo: entero(
-          'limits', 'messages_per_second', c.mensajesPorSegundo,
-          min: 1),
-      reconexionEsperaSegundos: entero('limits',
-          'reconnect_wait_seconds', c.reconexionEsperaSegundos),
+      mensajesPorSegundo:
+          entero('limits', 'messages_per_second', c.mensajesPorSegundo, min: 1),
+      reconexionEsperaSegundos: entero(
+          'limits', 'reconnect_wait_seconds', c.reconexionEsperaSegundos),
       autoPush: booleano('publication', 'auto_push', c.autoPush),
       relaysPublicacion: relaysSemilla(),
-      intervaloPublicacionSegundos: entero('publication',
-          'interval_seconds', c.intervaloPublicacionSegundos,
+      intervaloPublicacionSegundos: entero(
+          'publication', 'interval_seconds', c.intervaloPublicacionSegundos,
           min: 1),
     );
     const conocidas = {
       'server': {
-        'name', 'software', 'version', 'description', 'icon_url',
-        'banner_url', 'contact', 'url', 'admins', 'min_pow'
+        'name',
+        'software',
+        'version',
+        'description',
+        'icon_url',
+        'banner_url',
+        'contact',
+        'url',
+        'admins',
+        'min_pow'
       },
       'cache': {
-        'verification_mb', 'groups_mb', 'counts_mb', 'prepared_mb',
-        'output_queue_mb', 'sqlite_mb'
+        'verification_mb',
+        'groups_mb',
+        'counts_mb',
+        'prepared_mb',
+        'output_queue_mb',
+        'sqlite_mb'
       },
       'limits': {
-        'max_message', 'max_subscriptions', 'max_filters',
-        'max_filter_values', 'max_limit', 'max_tags',
-        'max_authenticated_per_connection', 'max_connections_per_ip',
-        'max_connections', 'message_burst', 'messages_per_second',
+        'max_message',
+        'max_subscriptions',
+        'max_filters',
+        'max_filter_values',
+        'max_limit',
+        'max_tags',
+        'max_authenticated_per_connection',
+        'max_connections_per_ip',
+        'max_connections',
+        'message_burst',
+        'messages_per_second',
         'reconnect_wait_seconds'
       },
       'publication': {'auto_push', 'relays', 'interval_seconds'},
@@ -518,7 +537,9 @@ class ConfigRelay {
       final crudo = env[clave];
       if (crudo == null) return null;
       final v = int.tryParse(crudo);
-      if (v == null) avisos.add('$clave="$crudo" is not an integer; ignoring it');
+      if (v == null) {
+        avisos.add('$clave="$crudo" is not an integer; ignoring it');
+      }
       return v;
     }
 
@@ -536,10 +557,7 @@ class ConfigRelay {
     return c.copiar(
       urlPublica: env['RELAY_URL'] ?? c.urlPublica,
       admins: env.containsKey('RELAY_ADMINS')
-          ? env['RELAY_ADMINS']!
-              .split(',')
-              .where((a) => a.isNotEmpty)
-              .toSet()
+          ? env['RELAY_ADMINS']!.split(',').where((a) => a.isNotEmpty).toSet()
           : c.admins,
       powMinimo: enteroEnv('RELAY_MIN_POW') ?? c.powMinimo,
       colaSalidaMb: colaBytes == null
@@ -552,9 +570,8 @@ class ConfigRelay {
               .where((r) => r.isNotEmpty)
               .toList()
           : c.relaysPublicacion,
-      intervaloPublicacionSegundos:
-          enteroEnv('RELAY_PUBLICACION_INTERVALO') ??
-              c.intervaloPublicacionSegundos,
+      intervaloPublicacionSegundos: enteroEnv('RELAY_PUBLICACION_INTERVALO') ??
+          c.intervaloPublicacionSegundos,
     );
   }
 }

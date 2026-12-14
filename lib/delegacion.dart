@@ -1,7 +1,7 @@
 /// NIP-26, parte relay: firma delegada con tag `delegation`.
 ///
-/// Forma de la spec: `["delegation", <pubkey delegante>,
-/// <condiciones>, <token>]`, donde el token es la firma
+/// Forma de la spec: `["delegation", &lt;pubkey delegante>,
+/// &lt;condiciones>, &lt;token>]`, donde el token es la firma
 /// Schnorr (64 bytes hex) del delegante sobre
 /// `sha256("nostr:delegation:<pubkey del delegado>:<condiciones>")`
 /// y el evento lo firma el delegado con su propia clave.

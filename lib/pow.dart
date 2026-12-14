@@ -21,7 +21,13 @@ int dificultadId(String id) {
       total += 4;
     } else {
       // Ceros antes del primer 1 dentro del nibble.
-      total += nibble >= 8 ? 0 : nibble >= 4 ? 1 : nibble >= 2 ? 2 : 3;
+      total += nibble >= 8
+          ? 0
+          : nibble >= 4
+              ? 1
+              : nibble >= 2
+                  ? 2
+                  : 3;
       break;
     }
   }

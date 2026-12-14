@@ -27,11 +27,12 @@ import 'sqlite_pragmas.dart';
 import 'sqlite_preparadas.dart';
 import 'ventana_busqueda.dart';
 
+/// SQLite-backed event store. Open it with
+/// [AlmacenSqlite.abrir] and hand it to `RelayNostr`.
 class AlmacenSqlite {
   AlmacenSqlite(this._db, [ConfigRelay? config])
       : config = config ?? ConfigRelay.actual,
-        _preparadas = SentenciasPreparadas(
-            _db, config ?? ConfigRelay.actual),
+        _preparadas = SentenciasPreparadas(_db, config ?? ConfigRelay.actual),
         _portones = PortonesSqlite(_db) {
     _borrados = BorradosSqlite(_db, _preparadas);
     _guardado = GuardadoSqlite(_db, _preparadas, _borrados);

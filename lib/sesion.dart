@@ -50,8 +50,8 @@ class Sesion {
             (config ?? ConfigRelay.actual).maxConexionesPorIp,
         topeConexiones =
             topeConexiones ?? (config ?? ConfigRelay.actual).maxConexiones,
-        topeColaSalida = topeColaSalida ??
-            (config ?? ConfigRelay.actual).colaSalidaBytes,
+        topeColaSalida =
+            topeColaSalida ?? (config ?? ConfigRelay.actual).colaSalidaBytes,
         cacheGruposGlobal =
             cacheGruposDe(almacen, config ?? ConfigRelay.actual),
         gestion = Gestion(almacen.db),
@@ -122,8 +122,7 @@ class Sesion {
 
   /// Vista del cache global de estados (compatibilidad con
   /// tests/banco que miden su tamaño).
-  CacheLruBytes<String, Object?> get cacheGrupos =>
-      cacheGruposGlobal.estados;
+  CacheLruBytes<String, Object?> get cacheGrupos => cacheGruposGlobal.estados;
   final clientes = <WebSocket, Map<String, List<Filtro>>>{};
 
   /// Índice de suscripciones por kind para la difusión en vivo:

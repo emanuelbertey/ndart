@@ -16,7 +16,7 @@
 /// Cada manifiesto lleva uno o más tags
 /// `["path", "/absoluta/con-archivo.ext", "<sha256 hex64>"]`
 /// sin repetir ruta (dos hashes para la misma ruta serían
-/// ambiguos para el host). El tag `["x", "<hex64>",
+/// ambiguos para el host). El tag `["x", "&lt;hex64>",
 /// "aggregate"]` es SHOULD en raíz/nombrado y MUST en el
 /// snapshot, y el relay lo recomputa: líneas
 /// `<hash> <ruta>\n` ordenadas lexicográficamente, SHA-256

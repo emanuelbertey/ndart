@@ -48,8 +48,8 @@ class CacheGrupos {
   /// ids de grupo + recorrer todos los grupos por pedido (5.000
   /// grupos privados/ocultos: REQ kinds[1] limit=1 48,1 ms de
   /// mediana, banco/bench_grupos.py).
-  final CacheLruBytes<String,
-      ({Set<String> mensajes, Set<String> metadatos})> ocultos;
+  final CacheLruBytes<String, ({Set<String> mensajes, Set<String> metadatos})>
+      ocultos;
 
   /// Bytes estimados de un estado: id + miembros/roles/campos/
   /// pins con overhead por entrada. Un id falso gigante (tag h
@@ -58,12 +58,14 @@ class CacheGrupos {
     var bytes = id.length + 64;
     if (estado is EstadoGrupo) {
       bytes += estado.miembros.fold<int>(0, (s, m) => s + m.length + 48);
-      bytes += estado.roles.values
-          .fold<int>(0, (s, roles) => s + roles.fold<int>(0, (r, rol) => r + rol.length + 32));
+      bytes += estado.roles.values.fold<int>(
+          0,
+          (s, roles) =>
+              s + roles.fold<int>(0, (r, rol) => r + rol.length + 32));
       bytes += estado.campos.entries
           .fold<int>(0, (s, e) => s + e.key.length + e.value.length + 48);
-      bytes += estado.pins
-          .fold<int>(0, (s, pin) => s + pin.fold<int>(0, (r, v) => r + v.length + 32));
+      bytes += estado.pins.fold<int>(
+          0, (s, pin) => s + pin.fold<int>(0, (r, v) => r + v.length + 32));
     }
     return bytes;
   }

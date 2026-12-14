@@ -140,8 +140,8 @@ class PublicacionRelay {
     WebSocket? ws;
     var aceptados = 0;
     try {
-      ws = await WebSocket.connect(semilla)
-          .timeout(const Duration(seconds: 10));
+      ws =
+          await WebSocket.connect(semilla).timeout(const Duration(seconds: 10));
       final pendientes = {for (final e in eventos) e.id};
       final completo = Completer<void>();
       final sub = ws.listen((mensaje) {
@@ -169,8 +169,8 @@ class PublicacionRelay {
       for (final e in eventos) {
         ws.add(jsonEncode(['EVENT', e.aJson()]));
       }
-      await completo.future.timeout(const Duration(seconds: 10),
-          onTimeout: () {});
+      await completo.future
+          .timeout(const Duration(seconds: 10), onTimeout: () {});
       await sub.cancel();
     } catch (e) {
       _alAvisar('[publication] could not publish 65/66 to '

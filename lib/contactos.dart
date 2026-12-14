@@ -1,6 +1,6 @@
 /// NIP-02 Lista de seguidos, parte relay: kind 3 reemplazable
 /// (queda solo la última por autor, NIP-01) con un tag
-/// `["p", <pubkey hex64>, <relay hint ws/wss opcional>, <petname
+/// `["p", &lt;pubkey hex64>, &lt;relay hint ws/wss opcional>, &lt;petname
 /// opcional>]` por seguido, sin pubkeys repetidas. El `content`
 /// histórico es vacío o un objeto JSON relay -> {"read": bool,
 /// "write": bool}; otra cosa no es una lista de contactos.

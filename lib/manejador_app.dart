@@ -14,8 +14,8 @@
 /// confiable lo decide el cliente con su red, no el relay.
 ///
 /// También se valida el tag `client` donde aparezca:
-/// `["client", <nombre>, <coordenada 31990 opcional>,
-/// <relay hint ws(s) opcional>]`, a lo sumo uno por evento.
+/// `["client", &lt;nombre>, &lt;coordenada 31990 opcional>,
+/// &lt;relay hint ws(s) opcional>]`, a lo sumo uno por evento.
 ///
 /// Decisiones donde la spec dice SHOULD o calla: el relay
 /// hint y la plataforma del tag `a` de 31989 son opcionales

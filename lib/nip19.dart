@@ -63,8 +63,7 @@ List<int> _kindTlv(int kind) {
   ]);
 }
 
-String codificarNprofile(String publicaHex,
-        {List<String> relays = const []}) =>
+String codificarNprofile(String publicaHex, {List<String> relays = const []}) =>
     bech32Codificar('nprofile',
         [..._tlv(0, _hex64(publicaHex, 'nprofile')), ..._relaysTlv(relays)]);
 

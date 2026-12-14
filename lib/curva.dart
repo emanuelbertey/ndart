@@ -193,7 +193,9 @@ List<int> _naf(BigInt k) {
   }
   final digitos = <int>[];
   var tope = 8;
-  while (tope > 0 && limbs[tope] == 0) tope--;
+  while (tope > 0 && limbs[tope] == 0) {
+    tope--;
+  }
   while (tope > 0 || limbs[0] != 0) {
     if (limbs[0].isOdd) {
       var d = limbs[0] & 15;
@@ -207,7 +209,9 @@ List<int> _naf(BigInt k) {
       limbs[i] = (limbs[i] >> 1) | ((limbs[i + 1] & 1) << 31);
     }
     limbs[tope] >>= 1;
-    while (tope > 0 && limbs[tope] == 0) tope--;
+    while (tope > 0 && limbs[tope] == 0) {
+      tope--;
+    }
   }
   return digitos;
 }

@@ -9,6 +9,10 @@
   appears in both languages, the English one wins.
 - The annotated example is now `relay.example.toml`.
 - Install with `dart install ndart` (SQLite build hooks).
+- Commented embedding example in `example/main.dart` and a
+  public library entry point, `package:ndart/ndart.dart`.
+- Code formatted and lint-clean under the core lint set
+  pub.dev scores against.
 
 ## 0.0.1
 

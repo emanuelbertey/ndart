@@ -48,7 +48,7 @@ final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 /// Id de commit git: SHA-1 (40 hex) o SHA-256 (64 hex).
 final _commit = RegExp(r'^([0-9a-f]{40}|[0-9a-f]{64})$');
 
-/// Coordenada del anuncio de repo: 30617:<pubkey>:<d>.
+/// Coordenada del anuncio de repo: 30617:&lt;pubkey>:&lt;d>.
 final _coordRepo = RegExp(r'^30617:([0-9a-f]{64}):(.+)$', dotAll: true);
 
 bool _urlConEsquema(String valor, Set<String> esquemas) {

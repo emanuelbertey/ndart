@@ -98,8 +98,7 @@ class SentenciasPreparadas {
   // parsear el multi-fila por evento costaba ~4-5 µs de los
   // ~257 µs de guardar uno nuevo. Cache acotada como la de
   // SELECTs: variar la cantidad no la hace crecer sin límite.
-  late final _insertTagsPorCantidad =
-      CacheLruBytes<int, PreparedStatement>(
+  late final _insertTagsPorCantidad = CacheLruBytes<int, PreparedStatement>(
     presupuestoBytes: config.bytesPreparadas ~/ 2,
     estimarBytes: (cantidad, _) => 512 + cantidad * 16,
   );
