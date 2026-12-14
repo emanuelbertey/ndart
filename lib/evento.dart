@@ -1,4 +1,8 @@
 /// Evento Nostr NIP-01: serialización, id y validación.
+///
+/// A Nostr event as defined by NIP-01: serialization, id
+/// computation, signing and validation. This is the core
+/// data type of the relay; every other module builds on it.
 library;
 
 import 'dart:convert';
@@ -11,6 +15,15 @@ import 'cache_lru.dart';
 import 'config_relay.dart';
 import 'verificar.dart';
 
+/// An immutable Nostr event (NIP-01).
+///
+/// The fields mirror the wire format exactly: [id] and
+/// [pubkey] are 64 lowercase hex characters, [sig] is 128,
+/// [createdAt] is Unix seconds, and each entry in [tags]
+/// is a non-empty list of strings whose first element is
+/// the tag name. Use [Evento.crear] to build and sign a
+/// new event, [Evento.desdeJson] to parse one received
+/// from a client, and [validar] to check it end to end.
 class Evento {
   Evento({
     required this.id,
@@ -22,16 +35,33 @@ class Evento {
     required this.sig,
   });
 
+  /// SHA-256 of the NIP-01 serialization, lowercase hex.
   final String id;
+
+  /// Author's x-only public key, lowercase hex.
   final String pubkey;
+
+  /// Creation time in Unix seconds (`created_at` on the wire).
   final int createdAt;
+
+  /// Event kind; decides how the relay stores and serves it.
   final int kind;
+
+  /// Tag arrays; the first element of each is the tag name.
   final List<List<String>> tags;
+
+  /// Free-form payload; its meaning depends on [kind].
   final String content;
+
+  /// BIP-340 Schnorr signature over [id], lowercase hex.
   final String sig;
 
   Set<String>? _nombresTags;
 
+  /// Names of the tags present, built once per event and
+  /// cached, so validators can bail out without scanning
+  /// the whole tag list.
+  ///
   /// Nombres de tag presentes, armados una vez por evento.
   /// Los validadores "donde aparezca" (zap, goal, client,
   /// imeta, i/k, t/r, emoji, content-warning, L/l, `-`,
@@ -57,8 +87,11 @@ class Evento {
     return _nombresTags = nombres;
   }
 
+  /// Whether any tag is named [nombre]. Answered from the
+  /// cached [nombresTags] set, without scanning [tags].
   bool tieneTag(String nombre) => nombresTags.contains(nombre);
 
+  /// The event as a JSON-ready map, in NIP-01 wire format.
   Map<String, dynamic> aJson() => {
         'id': id,
         'pubkey': pubkey,
@@ -69,6 +102,9 @@ class Evento {
         'sig': sig,
       };
 
+  /// Parses an event from decoded JSON. Returns `null`
+  /// instead of throwing when the shape is wrong; call
+  /// [validar] afterwards to check id and signature.
   static Evento? desdeJson(dynamic j) {
     if (j is! Map) return null;
     try {
@@ -125,6 +161,11 @@ class Evento {
   }
 
   /// Serialización NIP-01 para calcular el id.
+  ///
+  /// The exact NIP-01 serialization that gets hashed into
+  /// the event id: a JSON array starting with `0`, using
+  /// the minimal escaping NIP-01 mandates.
+  ///
   static String serializar(String pubkey, int createdAt, int kind,
       List<List<String>> tags, String content) {
     final tagsJson =
@@ -133,6 +174,8 @@ class Evento {
         '[$tagsJson],${_escapar(content)}]';
   }
 
+  /// Computes the event id for the given fields: SHA-256
+  /// of [serializar], as lowercase hex.
   static String calcularId(String pubkey, int createdAt, int kind,
           List<List<String>> tags, String content) =>
       sha256
@@ -141,6 +184,12 @@ class Evento {
           .toString();
 
   /// Crea y firma un evento nuevo.
+  ///
+  /// Builds a new event signed with [claves]: fills in the
+  /// current time unless [createdAt] is given, computes
+  /// the id, and Schnorr-signs it. See
+  /// `example/nip01/kind1.dart` for a runnable kind 1 note.
+  ///
   factory Evento.crear(
     ClavesNostr claves, {
     required int kind,
@@ -162,11 +211,21 @@ class Evento {
     );
   }
 
+  /// Ephemeral kind (20000-29999): relayed, never stored.
   bool get esEfimero => kind >= 20000 && kind < 30000;
+
+  /// Replaceable kind (0, 3, 10000-19999): only the newest
+  /// event per author and kind is kept.
   bool get esReemplazable =>
       kind == 0 || kind == 3 || (kind >= 10000 && kind < 20000);
+
+  /// Addressable kind (30000-39999): only the newest event
+  /// per author, kind and `d` tag ([identificadorD]) is kept.
   bool get esDireccionable => kind >= 30000 && kind < 40000;
 
+  /// Value of the first `d` tag, or `''` when there is
+  /// none. Together with [pubkey] and [kind] it addresses
+  /// an addressable event (see [esDireccionable]).
   String get identificadorD {
     for (final t in tags) {
       if (t.length >= 2 && t[0] == 'd') return t[1];
@@ -174,6 +233,12 @@ class Evento {
     return '';
   }
 
+  /// Cheap validation only: field formats, ranges, tag
+  /// shape and that [id] matches the hash of the other
+  /// fields. Returns `null` when valid, otherwise a
+  /// human-readable reason starting with `invalid:`. The
+  /// signature is NOT checked here; see [validar].
+  ///
   /// null si el formato y el id son válidos; motivo si no. No
   /// verifica la firma: eso es lo caro (Schnorr) y el handler
   /// EVENT lo manda al pool de isolates (pool_verificacion.dart).
@@ -219,6 +284,11 @@ class Evento {
     estimarBytes: (clave, _) => clave.length + 64,
   );
 
+  /// Full validation: [validarSinFirma] plus BIP-340
+  /// Schnorr signature verification (with an LRU cache,
+  /// so re-validating the same event is cheap). Returns
+  /// `null` when valid, otherwise the rejection reason.
+  ///
   /// null si es válido; motivo si no. Firma verificada acá, en
   /// el isolate que llama (AUTH, RPC, repost embebido, tests).
   String? validar() {
