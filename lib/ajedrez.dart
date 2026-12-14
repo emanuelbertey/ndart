@@ -1,3 +1,4 @@
+/// Relays validate NIP-64 chess events: ensure PGN syntax only; legality is client-side.
 /// NIP-64, parte relay: ajedrez kind 64 con PGN en content.
 ///
 /// La spec dice que el relay MAY validar el PGN y rechazar
