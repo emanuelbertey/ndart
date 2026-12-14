@@ -1,0 +1,137 @@
+# ndart
+
+A complete Nostr relay written in Dart, with SQLite storage.
+
+- One small Dart file per event type / responsibility.
+- Filtering runs in indexed SQL, not by scanning in Dart.
+- Signature verification runs on a pool of isolates.
+- Everything adjustable lives in one `relay.toml` file.
+- The relay generates its own identity keypair on first start
+  (`relay_identidad.key`, owner-only permissions). Only the
+  public key is ever exposed, in the NIP-11 document.
+
+## Install
+
+With the Dart SDK installed:
+
+```sh
+dart pub global activate ndart
+ndart
+```
+
+From source:
+
+```sh
+git clone https://github.com/emanuelbertey/ndart
+cd ndart
+dart pub get
+dart run bin/ndart.dart
+```
+
+## Usage
+
+```sh
+ndart [port] [sqlite-path] [identity-key-path]
+```
+
+Defaults: port `7777`, database `relay.db`, identity key
+`relay_identidad.key`. The relay listens on `ws://0.0.0.0:<port>`
+and serves its NIP-11 document over HTTP on the same port.
+
+For a public `wss://` address, put your own TLS reverse proxy
+in front of it and set your public URL in the config file.
+
+## Configuration
+
+Copy `relay.ejemplo.toml` to `relay.toml` next to where you run
+the relay (or point the `RELAY_CONFIG` environment variable at
+your file). It is read once at startup; edit and restart to
+apply changes. Precedence: environment > `relay.toml` > defaults.
+
+Sections:
+
+- `[servidor]` — identity declared in NIP-11: name, software,
+  version, description, icon/banner URLs, contact, public URL,
+  extra admin pubkeys, minimum proof-of-work difficulty.
+- `[cache]` — a memory budget in MB for each cache type
+  (verification, groups, counts, prepared statements, output
+  queue per connection, SQLite page cache). Each cache evicts
+  its oldest entries (LRU by estimated bytes) independently.
+  Defaults total 464 MB of shared caches; lower everything to
+  ~128 MB or raise it to gigabytes by editing the numbers.
+- `[limites]` — message size, subscriptions, filters, values
+  per filter, query limit, tags per event, connections per IP
+  and in total, rate limit, and reconnect cooldown after abuse.
+- `[publicacion]` — optional NIP-65/66 self-announcement.
+  `auto_push = false` (the default) means the relay publishes
+  nothing outside. With `true`, it signs its relay list
+  (kind 10002), self-monitoring (30166) and announcement
+  (10166) events and sends them to the seed relays you list,
+  at startup and every `intervalo_segundos`.
+
+Example:
+
+```toml
+[servidor]
+nombre = "ndart"
+descripcion = "My relay"
+url = "wss://relay.example.com"
+
+[cache]
+verificacion_mb = 32
+grupos_mb = 128
+conteos_mb = 16
+preparadas_mb = 16
+cola_salida_mb = 16
+sqlite_mb = 256
+
+[limites]
+max_mensaje = 131072
+max_conexiones_por_ip = 100
+reconexion_espera_segundos = 5
+
+[publicacion]
+auto_push = false
+relays = ["wss://relay.example.com"]
+intervalo_segundos = 3600
+```
+
+The full annotated example is `relay.ejemplo.toml`.
+
+## Supported NIPs
+
+Declared in `supported_nips` (NIP-11), 86 numeric NIPs:
+
+1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,
+34, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 46, 47, 48, 49,
+50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 64, 65,
+66, 67, 68, 69, 70, 71, 72, 73, 75, 77, 78, 82, 84, 85, 86,
+87, 88, 89, 90, 92, 94, 96, 98, 99
+
+Plus these letter extensions, declared separately in
+`supported_nip_extensions`:
+
+5A, 7D, A0, A3, A4, B0, B7, C0, C7, CC, CD, F4
+
+Notes:
+
+- NIP-65/66 are served and validated always; the relay only
+  announces itself to other relays when `auto_push = true`.
+- A few NIPs (7, 8, 19, 21, 27, 44, 49, 55, 96) are client-side
+  libraries included in the package: the relay stores and
+  serves those events, but it never decrypts other people's
+  messages and never sees private keys.
+- Any other kind is still accepted, stored and relayed as a
+  generic signed event, following the regular / replaceable /
+  ephemeral / addressable range rules.
+
+## Tests
+
+```sh
+dart test
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

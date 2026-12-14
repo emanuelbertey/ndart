@@ -1,0 +1,78 @@
+/// Tope de pubkeys autenticadas por conexión (NIP-42): el
+/// desafío se reusa y sin tope una conexión autenticaba claves
+/// nuevas a 20/s para siempre, y cada REQ pagaba ordenar/unir
+/// ese conjunto y un IN con 2 parámetros por pubkey
+/// (banco/bench_auth_muchas.py: 40 aceptadas en 99 ms).
+/// Entran maxAutenticadosPorConexion, la siguiente se rechaza
+/// y re-autenticar una ya autenticada sigue andando.
+import 'dart:io';
+
+import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/claves.dart';
+import 'package:ndart/evento.dart';
+import 'package:ndart/limites.dart';
+import 'package:ndart/relay.dart';
+import 'package:test/test.dart';
+
+import 'cliente_ws.dart';
+
+Evento auth(ClavesNostr claves, String desafio) =>
+    Evento.crear(claves, kind: 22242, content: '', tags: [
+      ['relay', 'ws://127.0.0.1'],
+      ['challenge', desafio],
+    ]);
+
+void main() {
+  test('AUTH: tope de pubkeys por conexión', () async {
+    final dir = await Directory.systemTemp.createTemp('relay_auth_muchas');
+    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final relay = RelayNostr(almacen);
+    await relay.escuchar(puerto: 0);
+    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    final cliente = ClienteWs(ws);
+
+    cliente.enviar([
+      'REQ',
+      'dm',
+      {
+        'kinds': [1059]
+      }
+    ]);
+    final desafio = (await cliente.siguiente())[1] as String;
+    expect((await cliente.siguiente())[0], 'CLOSED');
+
+    final claves = [
+      for (var i = 0; i <= maxAutenticadosPorConexion; i++)
+        ClavesNostr.generar()
+    ];
+    for (var i = 0; i < maxAutenticadosPorConexion; i++) {
+      cliente.enviar(['AUTH', auth(claves[i], desafio).aJson()]);
+      final ok = await cliente.siguiente();
+      expect(ok[2], isTrue, reason: 'AUTH $i: $ok');
+    }
+    // La siguiente clave nueva no entra.
+    cliente.enviar(
+        ['AUTH', auth(claves[maxAutenticadosPorConexion], desafio).aJson()]);
+    final ok = await cliente.siguiente();
+    print('AUTH de más -> $ok');
+    expect(ok[2], isFalse, reason: '$ok');
+    expect(ok[3], contains('$maxAutenticadosPorConexion'));
+    // Re-autenticar una ya autenticada no consume cupo.
+    cliente.enviar(['AUTH', auth(claves.first, desafio).aJson()]);
+    expect((await cliente.siguiente())[2], isTrue);
+    // Y la conexión sigue sirviendo pedidos autenticados.
+    cliente.enviar([
+      'REQ',
+      'dm',
+      {
+        'kinds': [1059]
+      }
+    ]);
+    expect((await cliente.siguiente())[0], 'EOSE');
+
+    await ws.close();
+    await relay.detener();
+    almacen.cerrar();
+    await dir.delete(recursive: true);
+  });
+}

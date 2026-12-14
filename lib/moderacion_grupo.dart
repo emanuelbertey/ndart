@@ -1,0 +1,313 @@
+/// Moderación y membresía NIP-29: create-group, put/remove,
+/// edit-metadata, delete-event/group, invitaciones, pins,
+/// join/leave. La secuencia canónica que se guarda es la de
+/// moderación (9000/9001/9002/9005/9007/9010); 9009 y 9021/9022
+/// no se guardan ni se difunden en claro.
+library;
+
+import 'dart:io';
+
+import 'cache_grupos.dart';
+import 'estado_grupo.dart';
+import 'evento.dart';
+import 'invitaciones_grupo.dart';
+import 'membresia_grupo.dart';
+import 'porton_grupo.dart';
+import 'publicacion_grupo.dart';
+import 'reconstruccion_grupo.dart';
+import 'sesion.dart';
+import 'tags_grupo.dart';
+import 'validacion_grupo.dart';
+
+bool esEventoGrupoEspecial(Evento e) => e.kind >= 9000 && e.kind <= 9022;
+
+/// Maneja un evento especial de grupo (9000-9022) y siempre
+/// responde OK. Una instancia por evento: sesión, conexión y
+/// evento entran por constructor.
+class ManejadorModeracionGrupo {
+  ManejadorModeracionGrupo(this.sesion, this.ws, this.e);
+
+  final Sesion sesion;
+  final WebSocket ws;
+  final Evento e;
+
+  late final String _id;
+  EstadoGrupo? _estado;
+
+  /// Estado vigente (ya chequeado que existe, salvo en 9007).
+  EstadoGrupo get _vigente => _estado!;
+
+  void _ok(bool aceptado, String motivo) =>
+      sesion.enviar(ws, ['OK', e.id, aceptado, motivo]);
+
+  /// true si lo consumió; false si no es evento especial.
+  bool manejar() {
+    if (!esEventoGrupoEspecial(e)) return false;
+    final hs = tagsDeGrupo(e, 'h');
+    if (hs.length != 1 ||
+        hs.single.length < 2 ||
+        hs.single[1].isEmpty ||
+        hs.single[1].length > 256) {
+      _ok(
+          false,
+          'invalid: evento de grupo exige exactamente un tag h '
+          'con el id del grupo (NIP-29)');
+      return true;
+    }
+    _id = hs.single[1];
+    _estado = estadoGrupo(sesion, _id);
+    if (e.kind == 9007) {
+      _crearGrupo();
+      return true;
+    }
+    if (_estado == null) {
+      _ok(false, 'invalid: grupo $_id no existe en este relay (NIP-29)');
+      return true;
+    }
+    final motivoPrevio = motivoPreviousGrupo(sesion, e) ?? motivoTardioGrupo(e);
+    if (motivoPrevio != null) {
+      _ok(false, motivoPrevio);
+      return true;
+    }
+    switch (e.kind) {
+      case 9000:
+        _putUser();
+      case 9001:
+        _removeUser();
+      case 9002:
+        _editMetadata();
+      case 9005:
+        _deleteEvent();
+      case 9008:
+        _deleteGroup();
+      case 9009:
+        _membresia().crearInvitacion();
+      case 9010:
+        _updatePinList();
+      case 9021:
+        _membresia().unirse();
+      case 9022:
+        _membresia().salir();
+      default:
+        _ok(
+            false,
+            'unsupported: kind ${e.kind} de moderación NIP-29 '
+            'no definido en la spec');
+    }
+    return true;
+  }
+
+  ManejadorMembresiaGrupo _membresia() =>
+      ManejadorMembresiaGrupo(sesion, ws, e, _id, _estado!, _ok);
+
+  /// 9007 create-group: quien lo crea es miembro y admin.
+  void _crearGrupo() {
+    if (_estado != null) {
+      _ok(false, 'duplicate: el grupo $_id ya existe en este relay');
+      return;
+    }
+    if (sesion.identidad == null) {
+      _ok(
+          false,
+          'restricted: relay sin identidad no puede firmar '
+          'metadata de grupo (NIP-29)');
+      return;
+    }
+    final motivo = motivoMetadataGrupo(e) ?? motivoTardioGrupo(e);
+    if (motivo != null) {
+      _ok(false, motivo);
+      return;
+    }
+    if (!sesion.almacen.guardar(e)) {
+      _ok(false, 'duplicate: ya estaba');
+      return;
+    }
+    invalidarCacheGrupo(sesion, _id);
+    final nuevo = estadoGrupo(sesion, _id)!;
+    _ok(true, 'info: grupo $_id creado, sos admin');
+    difundirGrupo(sesion, e);
+    publicarEstadoGrupo(sesion, nuevo);
+    return;
+  }
+
+  void _guardarYDifundir(
+      {bool metadata = false,
+      bool miembros = false,
+      bool pins = false,
+      String info = ''}) {
+    if (!sesion.almacen.guardar(e)) {
+      _ok(false, 'duplicate: ya estaba');
+      return;
+    }
+    invalidarCacheGrupo(sesion, _id);
+    final vigente = estadoGrupo(sesion, _id);
+    _ok(true, info);
+    difundirGrupo(sesion, e);
+    if (vigente != null && (metadata || miembros || pins)) {
+      publicarEstadoGrupo(sesion, vigente,
+          metadata: metadata, miembros: miembros, pins: pins);
+    }
+  }
+
+  /// 9000 put-user: un admin agrega miembro con roles.
+  void _putUser() {
+    if (!_vigente.esAdmin(e.pubkey)) {
+      _ok(
+          false,
+          'restricted: solo un admin puede agregar '
+          'miembros (NIP-29)');
+      return;
+    }
+    final p = tagsDeGrupo(e, 'p');
+    if (p.length != 1 ||
+        p.single.length < 2 ||
+        !RegExp(hex64Grupo).hasMatch(p.single[1])) {
+      _ok(
+          false,
+          'invalid: put-user exige un tag p con pubkey '
+          'hex64 y roles opcionales (NIP-29)');
+      return;
+    }
+    _guardarYDifundir(miembros: true);
+  }
+
+  /// 9001 remove-user: un admin quita un miembro.
+  void _removeUser() {
+    if (!_vigente.esAdmin(e.pubkey)) {
+      _ok(
+          false,
+          'restricted: solo un admin puede quitar '
+          'miembros (NIP-29)');
+      return;
+    }
+    final p = tagsDeGrupo(e, 'p');
+    if (p.length != 1 ||
+        p.single.length < 2 ||
+        !RegExp(hex64Grupo).hasMatch(p.single[1])) {
+      _ok(
+          false,
+          'invalid: remove-user exige un tag p con pubkey '
+          'hex64 (NIP-29)');
+      return;
+    }
+    _guardarYDifundir(miembros: true);
+  }
+
+  /// 9002 edit-metadata: estado completo, solo admin.
+  void _editMetadata() {
+    if (!_vigente.esAdmin(e.pubkey)) {
+      _ok(
+          false,
+          'restricted: solo un admin puede editar la '
+          'metadata del grupo (NIP-29)');
+      return;
+    }
+    final motivo = motivoMetadataGrupo(e);
+    if (motivo != null) {
+      _ok(false, motivo);
+      return;
+    }
+    _guardarYDifundir(metadata: true);
+  }
+
+  /// 9005 delete-event: admin/moderator borra del grupo.
+  void _deleteEvent() {
+    if (!_vigente.esModerador(e.pubkey)) {
+      _ok(
+          false,
+          'restricted: solo admin/moderator puede borrar '
+          'eventos del grupo (NIP-29)');
+      return;
+    }
+    final objetivos = tagsDeGrupo(e, 'e');
+    if (objetivos.length != 1 ||
+        objetivos.single.length < 2 ||
+        !RegExp(hex64Grupo).hasMatch(objetivos.single[1])) {
+      _ok(
+          false,
+          'invalid: delete-event exige un tag e con id '
+          'hex64 (NIP-29)');
+      return;
+    }
+    final objetivoId = objetivos.single[1];
+    final filas = sesion.almacen.db
+        .select('SELECT * FROM events WHERE id = ?', [objetivoId]);
+    if (filas.isEmpty) {
+      _ok(false, 'invalid: evento a borrar no existe acá (NIP-29)');
+      return;
+    }
+    final objetivo = eventoGrupoDesdeFila(filas.first);
+    if (tag1DeGrupo(objetivo, 'h') != _id ||
+        (objetivo.kind >= 39000 && objetivo.kind <= 39005)) {
+      _ok(
+          false,
+          'invalid: el evento no pertenece a este grupo '
+          '(NIP-29)');
+      return;
+    }
+    final db = sesion.almacen.db;
+    db.execute('INSERT OR IGNORE INTO borrados_id (id, pubkey) VALUES (?, ?)',
+        [objetivoId, objetivo.pubkey]);
+    db.execute('DELETE FROM event_tags WHERE event_id = ?', [objetivoId]);
+    db.execute('DELETE FROM events WHERE id = ?', [objetivoId]);
+    _guardarYDifundir(info: 'info: evento borrado del grupo');
+  }
+
+  /// 9008 delete-group: purga historia, metadata e invites.
+  void _deleteGroup() {
+    if (!_vigente.esAdmin(e.pubkey)) {
+      _ok(
+          false,
+          'restricted: solo un admin puede borrar el '
+          'grupo (NIP-29)');
+      return;
+    }
+    _ok(true, 'info: grupo $_id borrado');
+    difundirGrupo(sesion, e);
+    final db = sesion.almacen.db;
+    final ids = db.select(
+        'SELECT id FROM events WHERE id IN (SELECT event_id FROM '
+        "event_tags WHERE name = 'h' AND value = ?) UNION "
+        'SELECT id FROM events WHERE kind BETWEEN 39000 AND 39005 '
+        'AND id IN (SELECT event_id FROM event_tags '
+        "WHERE name = 'd' AND value = ?)",
+        [_id, _id]);
+    for (final f in ids) {
+      db.execute('DELETE FROM event_tags WHERE event_id = ?', [f['id']]);
+      db.execute('DELETE FROM events WHERE id = ?', [f['id']]);
+    }
+    asegurarInvitesGrupo(sesion);
+    db.execute('DELETE FROM nip29_invites WHERE grupo = ?', [_id]);
+    invalidarCacheGrupo(sesion, _id);
+  }
+
+  /// 9010 update-pin-list: pins e/a, solo admin.
+  void _updatePinList() {
+    if (!_vigente.esAdmin(e.pubkey)) {
+      _ok(
+          false,
+          'restricted: solo un admin puede fijar eventos '
+          '(NIP-29)');
+      return;
+    }
+    for (final t in e.tags) {
+      if (t.isEmpty) continue;
+      if (t[0] == 'e' && (t.length < 2 || !RegExp(hex64Grupo).hasMatch(t[1]))) {
+        _ok(false, 'invalid: pin e no es id hex64 (NIP-29)');
+        return;
+      }
+      if (t[0] == 'a' &&
+          (t.length < 2 ||
+              !RegExp(r'^\d+:[0-9a-f]{64}:.*$', dotAll: true).hasMatch(t[1]))) {
+        _ok(false, 'invalid: pin a no es coordenada (NIP-29)');
+        return;
+      }
+    }
+    _guardarYDifundir(pins: true);
+  }
+}
+
+/// Maneja moderación/join/leave NIP-29. true si lo consumió
+/// (siempre responde OK); false si no es evento especial.
+bool manejarEventoGrupo(Sesion sesion, WebSocket ws, Evento e) =>
+    ManejadorModeracionGrupo(sesion, ws, e).manejar();

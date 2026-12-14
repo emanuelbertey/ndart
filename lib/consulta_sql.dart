@@ -1,0 +1,309 @@
+/// Traducción de un [Filtro] NIP-01 a WHERE de SQLite, para que el
+/// filtrado lo haga el motor con índices y no Dart escaneando todo.
+/// Semántica idéntica a [Filtro.coincide]: prefijos en ids/authors,
+/// kinds, since/until inclusivos, tags `#x` por tabla `event_tags`.
+library;
+
+import 'busqueda.dart';
+import 'filtro.dart';
+
+/// Tope de valores de una letra de tag para resolverla por
+/// ramas (una por valor, consultas_sqlite.dart) o probándola
+/// por PK en la pista auth (conteos_sqlite.dart): cada rama
+/// repite el resto de la consulta y sus parámetros, así que
+/// con cientos de valores el SQL y los parámetros crecen por
+/// valor y el camino `IN` de siempre vuelve a convenir (los
+/// valores raros en masa ya entraban por índice ahí; lo caro
+/// era materializar valores comunes, y seguir 128 hashtags o
+/// menciones ya es un filtro ancho).
+const maxValoresTagRamas = 128;
+
+/// Tope de kinds para resolverlos por ramas (una por kind,
+/// consultas_sqlite.dart), mismo criterio que
+/// [maxValoresTagRamas]: cada rama repite el resto de la
+/// consulta y sus parámetros.
+const maxKindsRamas = 128;
+
+class ConsultaSql {
+  ConsultaSql(this.where, this.params,
+      {this.relevancia,
+      this.paramsRelevancia = const [],
+      this.matchFts,
+      this.terminos = const [],
+      this.whereSinSearch = '1',
+      this.paramsSinSearch = const [],
+      this.tagLetras = const [],
+      this.whereSinTags = '1',
+      this.paramsSinTags = const [],
+      this.kindsRamas = const [],
+      this.whereSinKinds = '1',
+      this.paramsSinKinds = const [],
+      this.authorsExactos = false});
+
+  /// Condición sin la palabra WHERE; `0` si nada puede coincidir.
+  final String where;
+  final List<Object?> params;
+
+  /// NIP-50: términos de `search` ya parseados y la condición
+  /// sin los LIKE de contenido, para la ventana reciente de
+  /// `almacen_sqlite.dart`: traer los últimos eventos que
+  /// cumplen el resto del filtro y probar los términos en Dart
+  /// sobre esa ventana acotada, en vez de rankear todas las
+  /// coincidencias de la base.
+  final List<String> terminos;
+  final String whereSinSearch;
+  final List<Object?> paramsSinSearch;
+
+  /// NIP-50: expresión de relevancia (apariciones de los términos)
+  /// para ordenar resultados de búsqueda, no por fecha. null sin
+  /// `search`: un término constante en el ORDER BY (`0 * 1`)
+  /// impedía usar el índice (kind, created_at) para ordenar y
+  /// SQLite ordenaba TODAS las filas que matcheaban con un
+  /// TEMP B-TREE antes del LIMIT — medido con
+  /// banco/bench_req_count.py, 60.000 kind 1: REQ limit=1
+  /// 19,83 ms de SQL contra 0,01 ms ordenando solo por fecha.
+  /// Solo se usa cuando no hay [matchFts] (términos cortos): con
+  /// índice FTS manda `bm25(events_fts)`, que puntúa sin armar
+  /// copias del contenido por fila como el `replace` de acá —
+  /// con un término común (60.000 coincidencias) la expresión
+  /// costaba ~180 ms por REQ en banco/bench_busqueda.py.
+  final String? relevancia;
+  final List<Object?> paramsRelevancia;
+
+  /// NIP-50: expresión MATCH del índice FTS5 de trigramas para
+  /// los términos de 3+ caracteres, o null si no hay ninguno.
+  /// Va aparte del [where] porque cada consulta la usa distinto:
+  /// `consultar` hace JOIN con events_fts para ordenar por
+  /// bm25 y el resto (COUNT, registros, ocultos) la usa como
+  /// prefiltro `rowid IN (SELECT ... MATCH ?)`. El LIKE del
+  /// [where] verifica exacto sobre los candidatos, así la
+  /// semántica es la de siempre (subcadena literal, acentos y
+  /// puntuación incluidos; el trigram no excluye ningún match
+  /// del LIKE). Un término de 1-2 caracteres no tiene
+  /// trigramas: queda solo el LIKE, como antes.
+  final String? matchFts;
+
+  /// Letras de tag del filtro (`#t: [tema, otro]`, `#p: [...]`),
+  /// si trae al menos una y ninguna vacía (una vacía no
+  /// matchea nada y el [where] ya lo dice con `0`), y la
+  /// condición sin ninguna de ellas. La consulta ordenada por
+  /// fecha (consultas_sqlite.dart) maneja desde el índice
+  /// (name, value, created_at DESC, event_id) de event_tags:
+  /// una letra conductora (la única, o la más rara según
+  /// tag_conductor.dart), un JOIN por valor, cada rama
+  /// caminando su rango ya ordenado y cortando en el LIMIT, y
+  /// con varios valores las ramas se unen con UNION ALL y se
+  /// deduplican por id afuera; las demás letras se prueban
+  /// por PK con EXISTS. La condición `id IN (SELECT ...)` del
+  /// [where] materializaba todos los ids del tag y ordenaba
+  /// antes del LIMIT — un #t con 30.000 coincidencias y
+  /// limit=50 tardaba 160-324 ms por WebSocket contra 0,8 ms
+  /// de un tag raro (banco/bench_tag_comun.py), con dos
+  /// valores comunes 735 ms, x10 valores 825 ms
+  /// (banco/bench_tag_valores.py), y con dos letras
+  /// (`#t + #p`) 98-333 ms aunque una fuera rara o la
+  /// intersección densa (banco/bench_tag_letras.py). COUNT y
+  /// registros quedan con el [where] de siempre (contar
+  /// exacto sí tiene que tocar todas las coincidencias;
+  /// tiene cache).
+  final List<(String, List<String>)> tagLetras;
+  final String whereSinTags;
+  final List<Object?> paramsSinTags;
+
+  /// Kinds del filtro si trae 2..[maxKindsRamas] (con uno solo
+  /// el `kind IN (?)` ya entra por el índice y corta en el
+  /// LIMIT), y la condición sin la de kinds. La consulta
+  /// ordenada por fecha (consultas_sqlite.dart) hace una rama
+  /// por kind caminando (kind, created_at DESC, id) y cortando
+  /// en el LIMIT, unidas con UNION ALL: con el `kind IN (?, ?)`
+  /// el planificador escaneaba idx_events_created probando el
+  /// kind fila por fila (ese índice no lo lleva) y un
+  /// `kinds [1, 7] since` reciente sobre un relay tapado de
+  /// 30023 nuevos tardaba 64,9 ms por WebSocket devolviendo
+  /// cero eventos, contra 0,71 ms con kinds[1] solo
+  /// (banco/bench_kinds_valores.py). COUNT y registros quedan
+  /// con el [where] de siempre.
+  final List<int> kindsRamas;
+  final String whereSinKinds;
+  final List<Object?> paramsSinKinds;
+
+  /// El filtro trae authors exactos (hex64) y no trae ids:
+  /// la consulta ordenada puede forzar el índice
+  /// (pubkey, created_at DESC, id) con INDEXED BY
+  /// (consultas_sqlite.dart) y la pista `auth` el de kind
+  /// (conteos_sqlite.dart), porque con muchos authors el
+  /// planificador elige mal en ambas (ver esos archivos). Un
+  /// prefijo corto interno no es igualdad por índice y con
+  /// ids manda la PK, así que ahí no se fuerza nada.
+  final bool authorsExactos;
+}
+
+/// Rango [prefijo, sucesor) equivalente a startsWith, usable por
+/// índice. null si el prefijo vacío coincide con todo.
+(String, String)? _rangoPrefijo(String prefijo) {
+  if (prefijo.isEmpty) return null;
+  final unidades = prefijo.codeUnits.toList();
+  while (unidades.isNotEmpty && unidades.last == 0xFFFF) {
+    unidades.removeLast();
+  }
+  if (unidades.isEmpty) return (prefijo, '\u{10FFFF}');
+  unidades[unidades.length - 1]++;
+  return (prefijo, String.fromCharCodes(unidades));
+}
+
+/// ids/authors a SQL. Un valor de 64 caracteres solo puede
+/// coincidir por igualdad (la columna es hex64), así que va por
+/// `IN` sobre la PK/índice; solo los prefijos cortos (< 64, uso
+/// interno: el REQ exige hex64 exacto, limites.dart) van por
+/// rango, y uno de más de 64 nunca coincide y se descarta.
+/// Antes todo iba por rango OR: con 20.000 eventos sembrados un
+/// REQ con 1.000 ids distintos tardaba 1.150 ms de mediana por
+/// WebSocket (SQLite no fusiona 1.000 rangos OR con el ORDER BY
+/// y escanea), contra 0,93 ms con un solo id; por `IN` el mismo
+/// REQ baja a 11,98 ms, casi todo parsear/validar el mensaje
+/// (banco/bench_filtro_duplicados.py).
+void _prefijos(List<String> cond, List<Object?> params, String columna,
+    List<String> valores) {
+  if (valores.isEmpty) {
+    cond.add('0');
+    return;
+  }
+  if (valores.contains('')) return; // prefijo vacío: coincide todo
+  final exactos = [
+    for (final v in valores)
+      if (v.length == 64) v,
+  ];
+  final partes = <String>[];
+  if (exactos.isNotEmpty) {
+    partes.add('$columna IN (${_marcas(exactos.length)})');
+    params.addAll(exactos);
+  }
+  for (final p in valores) {
+    if (p.length >= 64) continue;
+    final rango = _rangoPrefijo(p)!;
+    partes.add('($columna >= ? AND $columna < ?)');
+    params.addAll([rango.$1, rango.$2]);
+  }
+  cond.add(partes.isEmpty ? '0' : '(${partes.join(' OR ')})');
+}
+
+String _marcas(int n) => List.filled(n, '?').join(', ');
+
+ConsultaSql filtroASql(Filtro f) {
+  final cond = <String>[];
+  final params = <Object?>[];
+  if (f.ids != null) _prefijos(cond, params, 'id', f.ids!);
+  if (f.authors != null) _prefijos(cond, params, 'pubkey', f.authors!);
+  // Foto antes de kinds: la condición sin ellos, para la
+  // consulta por ramas (ver kindsRamas). Lo que sigue
+  // (since/until, tags, search) se agrega a ambas.
+  final condSinKinds = List<String>.of(cond);
+  final paramsSinKinds = List<Object?>.of(params);
+  if (f.kinds != null) {
+    if (f.kinds!.isEmpty) {
+      cond.add('0');
+    } else {
+      cond.add('kind IN (${_marcas(f.kinds!.length)})');
+      params.addAll(f.kinds!);
+    }
+  }
+  // events.created_at calificado: la consulta manejada por el
+  // índice de tags hace JOIN con event_tags, que también tiene
+  // created_at, y el nombre pelado sería ambiguo.
+  if (f.since != null) {
+    cond.add('events.created_at >= ?');
+    params.add(f.since);
+    condSinKinds.add('events.created_at >= ?');
+    paramsSinKinds.add(f.since);
+  }
+  if (f.until != null) {
+    cond.add('events.created_at <= ?');
+    params.add(f.until);
+    condSinKinds.add('events.created_at <= ?');
+    paramsSinKinds.add(f.until);
+  }
+  // Foto antes de los tags: la condición sin ninguna letra,
+  // para la consulta que maneja desde event_tags (ver
+  // tagLetras). Los LIKE de search se agregan después a ambas.
+  final condSinTags = List<String>.of(cond);
+  final paramsSinTags = List<Object?>.of(params);
+  final tagLetras =
+      f.tagsFiltro.isNotEmpty && f.tagsFiltro.values.every((v) => v.isNotEmpty)
+          ? [
+              for (final e in f.tagsFiltro.entries) (e.key, e.value),
+            ]
+          : const <(String, List<String>)>[];
+  for (final tag in f.tagsFiltro.entries) {
+    if (tag.value.isEmpty) {
+      cond.add('0');
+      condSinKinds.add('0');
+      continue;
+    }
+    // IN sobre el índice (name, value, event_id): SQLite entra por
+    // los tags que coinciden, no escanea events probando EXISTS.
+    final condicionTag = 'id IN (SELECT event_id FROM event_tags WHERE '
+        'name = ? AND value IN (${_marcas(tag.value.length)}))';
+    cond.add(condicionTag);
+    params.add(tag.key);
+    params.addAll(tag.value);
+    condSinKinds.add(condicionTag);
+    paramsSinKinds.add(tag.key);
+    paramsSinKinds.addAll(tag.value);
+  }
+  // NIP-50: cada término debe estar en el contenido (AND).
+  // Sin `lower(content)`: el LIKE de SQLite ya es insensible a
+  // mayúsculas ASCII (el término viene en minúsculas de
+  // terminosBusqueda) y lower() también solo baja ASCII, así
+  // que el resultado es el mismo sin asignar una copia del
+  // contenido por fila escaneada. `events.content` calificado:
+  // con el JOIN a events_fts (que también tiene content) el
+  // nombre pelado sería ambiguo.
+  final terminos = terminosBusqueda(f.search);
+  // Foto antes de agregar los LIKE: la ventana reciente prueba
+  // los términos en Dart sobre esta condición sola.
+  final whereSinSearch = cond.isEmpty ? '1' : cond.join(' AND ');
+  final paramsSinSearch = List<Object?>.of(params);
+  final indexables = [
+    for (final t in terminos)
+      if (t.runes.length >= 3) t,
+  ];
+  for (final t in terminos) {
+    cond.add("events.content LIKE ? ESCAPE '\\'");
+    params.add(patronLike(t));
+    condSinTags.add("events.content LIKE ? ESCAPE '\\'");
+    paramsSinTags.add(patronLike(t));
+    condSinKinds.add("events.content LIKE ? ESCAPE '\\'");
+    paramsSinKinds.add(patronLike(t));
+  }
+  final relevancia = terminos.isEmpty
+      ? null
+      : terminos
+          .map((_) => '(length(events.content) - '
+              'length(replace(lower(events.content), ?, \'\')))')
+          .join(' + ');
+  return ConsultaSql(cond.isEmpty ? '1' : cond.join(' AND '), params,
+      relevancia: relevancia,
+      paramsRelevancia: terminos,
+      terminos: terminos,
+      whereSinSearch: whereSinSearch,
+      paramsSinSearch: paramsSinSearch,
+      tagLetras: tagLetras,
+      whereSinTags: condSinTags.isEmpty ? '1' : condSinTags.join(' AND '),
+      paramsSinTags: paramsSinTags,
+      kindsRamas: f.kinds != null &&
+              f.kinds!.length >= 2 &&
+              f.kinds!.length <= maxKindsRamas
+          ? f.kinds!
+          : const [],
+      whereSinKinds: condSinKinds.isEmpty ? '1' : condSinKinds.join(' AND '),
+      paramsSinKinds: paramsSinKinds,
+      authorsExactos: f.ids == null &&
+          f.authors != null &&
+          f.authors!.isNotEmpty &&
+          f.authors!.every((a) => a.length == 64),
+      matchFts: indexables.isEmpty
+          ? null
+          : indexables
+              .map((t) => '"${t.replaceAll('"', '""')}"')
+              .join(' AND '));
+}

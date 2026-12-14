@@ -1,0 +1,112 @@
+import 'dart:io';
+
+import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/config_relay.dart';
+import 'package:ndart/identidad.dart';
+import 'package:ndart/relay.dart';
+import 'package:ndart/ruta_config.dart';
+
+/// Uso: ndart [puerto] [ruta_sqlite] [ruta_identidad]
+///
+/// Todo lo ajustable vive en relay.toml (RELAY_CONFIG,
+/// ./relay.toml, junto al ejecutable o en su carpeta padre;
+/// ejemplo en relay.ejemplo.toml). Se lee al inicio; para
+/// cambiar algo, editá y reiniciá.
+///
+/// El relay escucha ws:// en el puerto dado. Para wss://
+/// poné tu propio proxy TLS adelante y declará la
+/// dirección pública en [servidor] url.
+Future<void> main(List<String> args) async {
+  final posicionales = [
+    for (final a in args)
+      if (!a.startsWith('--')) a,
+  ];
+  try {
+    await _correr(posicionales);
+  } catch (e) {
+    stderr.writeln('error: $e');
+    exitCode = 1;
+  }
+}
+
+Future<void> _correr(List<String> args) async {
+  final puerto = args.isNotEmpty ? int.parse(args[0]) : 7777;
+  final ruta = args.length > 1 ? args[1] : 'relay.db';
+  final rutaIdentidad = args.length > 2 ? args[2] : 'relay_identidad.key';
+  final identidad = IdentidadRelay.cargarOCrear(rutaIdentidad);
+  final rutaToml = resolverRutaConfig(
+    entorno: Platform.environment,
+    directorioActual: Directory.current.path,
+    rutaEjecutable: Platform.resolvedExecutable,
+    existe: (r) => File(r).existsSync(),
+  );
+  // Sin archivo en ningún lado no es error: defaults sin aviso
+  // (salvo RELAY_CONFIG apuntando a un archivo que no está).
+  final hayToml = File(rutaToml).existsSync() ||
+      (Platform.environment['RELAY_CONFIG'] ?? '').isNotEmpty;
+  var (config, avisos) =
+      ConfigRelay.cargar(ruta: hayToml ? rutaToml : null);
+  for (final aviso in avisos) {
+    stderr.writeln('aviso: $aviso');
+  }
+  final urlPublica = config.urlPublicaEfectiva(puerto);
+  if (urlPublica != null) config = config.copiar(urlPublica: urlPublica);
+  final almacen = AlmacenSqlite.abrir(ruta, config);
+  final relay = RelayNostr(almacen,
+      identidad: identidad,
+      config: config,
+      urlPublica: urlPublica,
+      trabajadoresVerificacion: int.tryParse(
+          Platform.environment['RELAY_ISOLATES_VERIFICACION'] ?? ''),
+      colaVerificacion:
+          int.tryParse(Platform.environment['RELAY_COLA_VERIFICACION'] ?? '') ??
+              512,
+      rafagaUpgrade:
+          int.tryParse(Platform.environment['RELAY_RAFAGA_UPGRADE'] ?? '') ??
+              120,
+      upgradePorSegundo:
+          int.tryParse(Platform.environment['RELAY_UPGRADES_POR_SEGUNDO'] ?? '') ??
+              20,
+      topeClaimsPendientes:
+          int.tryParse(Platform.environment['RELAY_MAX_CLAIMS_PENDIENTES'] ?? '') ??
+              1000,
+      topeRegistrosNeg:
+          int.tryParse(Platform.environment['RELAY_MAX_REGISTROS_NEG'] ?? '') ??
+              50000,
+      intervaloPing: Duration(
+          seconds: switch (int.tryParse(Platform.environment['RELAY_PING_SEGUNDOS'] ?? '')) {
+        final s? when s > 0 => s,
+        _ => 30,
+      }),
+      idleHttp: Duration(
+          seconds: switch (int.tryParse(Platform.environment['RELAY_HTTP_IDLE_SEGUNDOS'] ?? '')) {
+        final s? when s > 0 => s,
+        _ => 15,
+      }));
+  await relay.escuchar(puerto: puerto, host: '0.0.0.0');
+  stdout.writeln('ndart escuchando ws://0.0.0.0:$puerto  sqlite=$ruta');
+  if (urlPublica != null) {
+    stdout.writeln('dirección pública: $urlPublica');
+  }
+  stdout.writeln('config: ${config.nombre} (${config.software} '
+      '${config.version}), caches ${config.totalCacheMb} MB en total '
+      '(verificación ${config.cacheVerificacionMb}, grupos '
+      '${config.cacheGruposMb}, conteos ${config.cacheConteosMb}, '
+      'preparadas ${config.cachePreparadasMb}, sqlite '
+      '${config.cacheSqliteMb}), cola de salida '
+      '${config.colaSalidaMb} MiB/conexión');
+  stdout.writeln('verificación Schnorr: '
+      '${relay.sesion.poolVerificacion.trabajadores} isolates, '
+      'cola máxima ${relay.sesion.poolVerificacion.colaMax}');
+  // Solo la pública; la privada jamás se imprime.
+  stdout.writeln('identidad del relay: ${identidad.publica}');
+  stdout.writeln('npub: ${identidad.npub}');
+  stdout.writeln('publicación propia NIP-65/66: '
+      '${config.autoPush ? 'ENCENDIDA (auto_push=true) hacia '
+          '${config.relaysPublicacion.join(', ')}' : 'apagada '
+          '(auto_push=false)'}');
+  stdout.writeln('Ctrl+C para detener.');
+  await ProcessSignal.sigint.watch().first;
+  await relay.detener();
+  almacen.cerrar();
+}

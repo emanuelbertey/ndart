@@ -1,0 +1,97 @@
+/// Handler del mensaje COUNT (NIP-45): cuenta eventos que matchean
+/// los filtros (OR entre filtros, sin duplicar) y responde una
+/// sola vez. No es suscripción: no guarda estado ni difunde en
+/// vivo, así que no consume cupo de suscripciones. El conteo es
+/// exacto en SQLite (`approximate: false`); el HyperLogLog
+/// opcional de la NIP no se emite. Si se rechaza, va `CLOSED`
+/// como manda la NIP-45.
+library;
+
+import 'dart:io';
+
+import '../billetera.dart';
+import '../borrador.dart';
+import '../datos_app.dart';
+import '../gift_wrap.dart';
+import '../filtro.dart';
+import '../firma_remota.dart';
+import '../grupos_ocultos.dart';
+import '../limites.dart';
+import '../mensaje_directo.dart';
+import '../sesion.dart';
+
+void alCount(Sesion sesion, WebSocket ws, List<dynamic> mensaje) {
+  if (mensaje.length < 3 || mensaje[1] is! String) {
+    sesion.enviar(ws, ['NOTICE', 'error: COUNT sin query id o filtros']);
+    return;
+  }
+  final queryId = mensaje[1] as String;
+  if (queryId.isEmpty ||
+      queryId.length > 64 ||
+      mensaje.sublist(2).any((f) => f is! Map)) {
+    sesion.enviar(ws, ['CLOSED', ecoAcotado(queryId), 'error: COUNT inválido']);
+    return;
+  }
+  final crudos = mensaje.sublist(2);
+  if (crudos.length > sesion.config.maxFiltros) {
+    sesion.enviar(ws, [
+      'CLOSED',
+      ecoAcotado(queryId),
+      'error: ${sesion.config.maxFiltros} filtros máximo por COUNT'
+    ]);
+    return;
+  }
+  for (final f in crudos) {
+    final motivo =
+        motivoFiltroInvalido(f as Map, sesion.config.maxValoresFiltro);
+    if (motivo != null) {
+      sesion.enviar(ws, ['CLOSED', ecoAcotado(queryId), motivo]);
+      return;
+    }
+  }
+  // Sin copias del mismo filtro: el COUNT exacto pagaba un OR
+  // por copia (ver filtro.dart).
+  final filtros = Filtro.sinRepetidos([
+    for (final f in crudos) Filtro((f as Map).cast<String, dynamic>()),
+  ]);
+  // NIP-04/17/59/78/37/46/47: contar DM legacy kind 4, gift
+  // wrap 1059/21059, 78/30078,
+  // borradores 31234/1234/10013 o firma remota 24133 o billetera
+  // 23194/23195/23196/23197 sin auth
+  // revelaría cuántos privados ajenos hay; autenticado, el
+  // portón SQL solo cuenta los propios/destinados (el 24133
+  // efímero nunca se guarda: cuenta 0).
+  if (filtros.any((f) =>
+          pideGiftWrap(f.kinds) ||
+          pideDatosApp(f.kinds) ||
+          pideBorrador(f.kinds) ||
+          pideFirmaRemota(f.kinds) ||
+          pideBilletera(f.kinds) ||
+          pideMensajeDirecto(f.kinds)) &&
+      (sesion.autenticados[ws]?.isEmpty ?? true)) {
+    sesion.emitirDesafio(ws);
+    sesion.enviar(ws, [
+      'CLOSED',
+      ecoAcotado(queryId),
+      'auth-required: kind 4/1059/21059/78/30078/31234/1234/10013/24133/23194/23195/23196/23197 '
+          'solo para su '
+          'destinatario/dueño autenticado'
+    ]);
+    return;
+  }
+  sesion.enviar(ws, [
+    'COUNT',
+    ecoAcotado(queryId),
+    {
+      'count': () {
+        final aut = sesion.autenticados[ws] ?? const <String>{};
+        final ocultos = gruposOcultos(sesion, aut);
+        return sesion.almacen.contar(filtros,
+            autenticados: aut,
+            ocultarGrupos: ocultos.mensajes,
+            ocultarMetadatosGrupos: ocultos.metadatos);
+      }(),
+      'approximate': false
+    },
+  ]);
+}

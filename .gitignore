@@ -1,0 +1,8 @@
+.dart_tool/
+*.db
+*.db-wal
+*.db-shm
+*.key
+relay.toml
+relay_identidad.key
+pubspec.lock
