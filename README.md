@@ -15,9 +15,14 @@ A complete Nostr relay written in Dart, with SQLite storage.
 With the Dart SDK installed:
 
 ```sh
-dart pub global activate ndart
+dart install ndart
 ndart
 ```
+
+(`dart install` is required instead of `dart pub global
+activate` because the SQLite native library is delivered
+through Dart build hooks, which global activation does not
+run.)
 
 From source:
 
