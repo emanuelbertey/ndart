@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.2
+
+- TOML configuration keys are now in English (`[server]`,
+  `[limits]`, `[publication]`, `verification_mb`,
+  `max_message`, `interval_seconds`, ...). The Spanish keys
+  from 0.0.1 are still accepted as aliases; when a key
+  appears in both languages, the English one wins.
+- The annotated example is now `relay.example.toml`.
+- Install with `dart install ndart` (SQLite build hooks).
+
 ## 0.0.1
 
 - First release. Complete Nostr relay in Dart with SQLite storage.

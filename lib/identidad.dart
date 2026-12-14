@@ -5,7 +5,7 @@
 /// con permisos 600. Nunca va a SQLite, nunca a logs, nunca se imprime.
 /// Solo se expone la pública. Generar identidad no es publicar:
 /// la publicación propia NIP-65/66 solo sale con
-/// [publicacion] auto_push = true en relay.toml (default
+/// [publication] auto_push = true en relay.toml (default
 /// false = apagada; ver publicacion_relay.dart).
 library;
 

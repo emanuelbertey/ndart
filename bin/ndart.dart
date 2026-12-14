@@ -10,12 +10,12 @@ import 'package:ndart/ruta_config.dart';
 ///
 /// Todo lo ajustable vive en relay.toml (RELAY_CONFIG,
 /// ./relay.toml, junto al ejecutable o en su carpeta padre;
-/// ejemplo en relay.ejemplo.toml). Se lee al inicio; para
+/// ejemplo en relay.example.toml). Se lee al inicio; para
 /// cambiar algo, editá y reiniciá.
 ///
 /// El relay escucha ws:// en el puerto dado. Para wss://
 /// poné tu propio proxy TLS adelante y declará la
-/// dirección pública en [servidor] url.
+/// dirección pública en [server] url.
 Future<void> main(List<String> args) async {
   final posicionales = [
     for (final a in args)

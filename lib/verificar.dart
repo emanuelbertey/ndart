@@ -9,7 +9,7 @@ import 'config_relay.dart';
 
 /// Caché pubkey -> punto levantado: levantarX es un modPow caro y
 /// los autores se repiten entre eventos. Presupuesto propio por
-/// isolate: cuarto de [cache] verificacion_mb en relay.toml,
+/// isolate: cuarto de [cache] verification_mb en relay.toml,
 /// desalojo LRU por bytes (clave + punto afín estimado), así una
 /// lluvia de pubkeys distintas no la infla sin límite (solo se
 /// guardan las que sí están en la curva).

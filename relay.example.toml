@@ -1,0 +1,81 @@
+# relay.toml — everything adjustable in the ndart relay.
+# Copy this file to relay.toml (or point RELAY_CONFIG at your
+# file): it is read ONCE at startup and the changes apply from
+# there. No hot-reload: to change something, edit and restart.
+# Precedence: environment variables > relay.toml > defaults.
+# The defaults below are the relay defaults without a file.
+# Spanish keys from ndart 0.0.1 ([servidor], nombre, ...) are
+# still accepted as aliases; if a key appears in both
+# languages, the English one wins.
+
+[server]
+# Identity declared in NIP-11. Name, description and icon are
+# the initial values: NIP-86 (changerelayname, changedescription,
+# changeicon) overrides them at runtime while the relay runs.
+name = "ndart"
+software = "spacebit"
+version = "0.0.1"
+description = "Nostr relay in Dart + SQLite"
+# Relay profile URL (NIP-11 icon). Empty or absent = not
+# declared. Must be http(s); invalid values are ignored with a
+# warning.
+icon_url = ""
+banner_url = ""
+contact = ""
+# Public ws:// URL (NIP-62/86/98 and the 65/66 announcement).
+# Empty = not announced.
+url = ""
+# Extra NIP-86 admin pubkeys in hex (the relay identity is
+# already an admin). No secrets here: public keys only.
+admins = []
+# Minimum NIP-13 proof-of-work difficulty required from every
+# EVENT (0 = not required).
+min_pow = 0
+
+[cache]
+# Each cache has ITS OWN budget in MB with LRU eviction by
+# estimated bytes: when it fills up, the oldest entries leave.
+# Filling one cache does not evict from another. The defaults
+# add up to 464 MB of shared caches (not counting the output
+# queue, which is per connection): lowering everything to
+# ~128 MB or raising it to gigabytes is editing these numbers.
+verification_mb = 32   # signatures (1/2) + delegation tokens (1/4) + pubkey points/isolate (1/4)
+groups_mb = 128        # NIP-29 group states (3/4) + hidden sets (1/4), global
+counts_mb = 16         # exact NIP-45 counts
+prepared_mb = 16       # prepared SQLite statements (SELECTs + tag INSERTs)
+output_queue_mb = 16   # output queue PER connection (slow consumers get cut)
+sqlite_mb = 256        # SQLite page cache (PRAGMA cache_size)
+
+[limits]
+max_message = 131072            # 128 KiB per WebSocket message
+max_subscriptions = 20          # live subscriptions per connection
+max_filters = 10                # filters per REQ/COUNT
+max_filter_values = 1000        # total values per filter
+max_limit = 1000                # maximum rows per filter in a REQ
+max_tags = 2000                 # tags per event
+max_authenticated_per_connection = 16
+max_connections_per_ip = 100    # live WebSocket connections per IP
+max_connections = 1000          # live WebSocket connections in total
+message_burst = 60              # per-connection rate limit: burst
+messages_per_second = 20        # per-connection rate limit: sustained
+# Reconnect wait per IP after a disconnect caused by ABUSE
+# (full output queue, excess connections, sustained rate
+# limiting): during the wait, upgrades from that IP are
+# rejected with 429 and Retry-After. A normal disconnect does
+# NOT cool down: honest clients reconnect instantly.
+# 0 = disabled.
+reconnect_wait_seconds = 5
+
+[publication]
+# NIP-65/66 self-announcement to other relays. With
+# auto_push = false (the default) it is OFF: the relay
+# publishes nothing outside, zero outgoing connections. With
+# true it turns on: it signs its relay list (10002), its
+# self-monitoring (30166) and its announcement (10166) with
+# its identity and sends them to the seed relays below at
+# startup and every interval. Turning it on publishes the
+# relay identity and URL ([server] url, required to publish)
+# to those seeds: letting the world see it is your decision.
+auto_push = false
+relays = ["wss://relay.example.com"]
+interval_seconds = 3600

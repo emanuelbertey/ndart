@@ -22,20 +22,20 @@ void main() {
     test('secciones, tipos y comentarios', () {
       final tabla = parsearToml('''
 # comentario
-[servidor]
-nombre = "mi relay"  # comentario tras valor
+[server]
+name = "mi relay"  # comentario tras valor
 admins = ["abc", "def"]
-[limites]
-max_mensaje = 131_072
-reconexion_espera_segundos = 5
+[limits]
+max_message = 131_072
+reconnect_wait_seconds = 5
 ''');
-      expect(tabla['servidor']!['nombre'], 'mi relay');
-      expect(tabla['servidor']!['admins'], ['abc', 'def']);
-      expect(tabla['limites']!['max_mensaje'], 131072);
+      expect(tabla['server']!['name'], 'mi relay');
+      expect(tabla['server']!['admins'], ['abc', 'def']);
+      expect(tabla['limits']!['max_message'], 131072);
     });
 
     test('inválido tira FormatException con línea', () {
-      expect(() => parsearToml('[cache]\ngrupos_mb =\n'),
+      expect(() => parsearToml('[cache]\ngroups_mb =\n'),
           throwsFormatException);
       expect(() => parsearToml('esto no es toml'), throwsFormatException);
     });
@@ -57,45 +57,64 @@ reconexion_espera_segundos = 5
 
     test('archivo válido aplica servidor, cache y límites', () async {
       final f = await _toml(dir, '''
-[servidor]
-nombre = "xlbit"
-icono_url = "https://ejemplo.com/icono.png"
-descripcion = "mi relay"
+[server]
+name = "xlbit"
+icon_url = "https://example.com/icon.png"
+description = "mi relay"
 [cache]
-grupos_mb = 8
-verificacion_mb = 4
-[limites]
-max_conexiones_por_ip = 10
-max_mensaje = 65536
+groups_mb = 8
+verification_mb = 4
+[limits]
+max_connections_per_ip = 10
+max_message = 65536
 ''');
       final (c, avisos) = ConfigRelay.cargar(ruta: f.path, entorno: {});
       expect(avisos, isEmpty);
       expect(c.nombre, 'xlbit');
-      expect(c.iconoUrl, 'https://ejemplo.com/icono.png');
+      expect(c.iconoUrl, 'https://example.com/icon.png');
       expect(c.cacheGruposMb, 8);
       expect(c.cacheVerificacionMb, 4);
       expect(c.maxConexionesPorIp, 10);
       expect(c.maxMensaje, 65536);
     });
 
+    test('claves en español de 0.0.1 siguen como alias; inglés gana',
+        () async {
+      final f = await _toml(dir, '[servidor]\nnombre = "viejo"\ndescripcion = "relay viejo"\nicono_url = "https://example.com/icon.png"\npow_minimo = 3\n[cache]\ngrupos_mb = 8\ncola_salida_mb = 4\n[limites]\nmax_mensaje = 65536\nmax_conexiones_por_ip = 10\nreconexion_espera_segundos = 5\n[publicacion]\nauto_push = true\nrelays = ["wss://relay.example.com"]\nintervalo_segundos = 60\n[server]\nname = "nuevo"\n');
+      final (c, avisos) = ConfigRelay.cargar(ruta: f.path, entorno: {});
+      expect(avisos, isEmpty);
+      expect(c.nombre, 'nuevo'); // English wins over the alias
+      expect(c.descripcion, 'relay viejo');
+      expect(c.iconoUrl, 'https://example.com/icon.png');
+      expect(c.powMinimo, 3);
+      expect(c.cacheGruposMb, 8);
+      expect(c.colaSalidaMb, 4);
+      expect(c.maxMensaje, 65536);
+      expect(c.maxConexionesPorIp, 10);
+      expect(c.reconexionEsperaSegundos, 5);
+      expect(c.autoPush, isTrue);
+      expect(c.relaysPublicacion, ['wss://relay.example.com']);
+      expect(c.intervaloPublicacionSegundos, 60);
+    });
+
     test('archivo inválido: aviso claro y defaults, no crash', () async {
-      final f = await _toml(dir, '[cache]\ngrupos_mb = "mucho"\n');
+      final f = await _toml(dir, '[cache]\ngroups_mb = "mucho"\n');
       final (c, avisos) = ConfigRelay.cargar(ruta: f.path, entorno: {});
       expect(c.cacheGruposMb, const ConfigRelay().cacheGruposMb);
-      expect(avisos.join(), contains('grupos_mb'));
+      expect(avisos.join(), contains('groups_mb'));
     });
 
     test('icono_url inválida se ignora con aviso', () async {
-      final f = await _toml(dir, '[servidor]\nicono_url = "no-es-url"\n');
+      final f = await _toml(dir, '[server]\nicon_url = "no-es-url"\n');
       final (c, avisos) = ConfigRelay.cargar(ruta: f.path, entorno: {});
       expect(c.iconoUrl, isNull);
-      expect(avisos.join(), contains('icono_url'));
+      expect(avisos.join(), contains('icon_url'));
     });
 
     test('icono/banner/url vacíos: no configurados, sin aviso',
         () async {
       final f = await _toml(dir,
-          '[servidor]\nicono_url = ""\nbanner_url = ""\nurl = ""\n');
+          '[server]\nicon_url = ""\nbanner_url = ""\nurl = ""\n');
       final (c, avisos) = ConfigRelay.cargar(ruta: f.path, entorno: {});
       expect(c.iconoUrl, isNull);
       expect(c.bannerUrl, isNull);
@@ -104,7 +123,7 @@ max_mensaje = 65536
     });
 
     test('entorno pisa al TOML; RELAY_RAM_MB reparte', () async {
-      final f = await _toml(dir, '[servidor]\npow_minimo = 8\n');
+      final f = await _toml(dir, '[server]\nmin_pow = 8\n');
       final (c, _) = ConfigRelay.cargar(
           ruta: f.path, entorno: {'RELAY_MIN_POW': '12'});
       expect(c.powMinimo, 12);
@@ -222,7 +241,7 @@ max_mensaje = 65536
         software: 'spacebit',
         version: '0.0.1',
         descripcion: 'mi relay',
-        iconoUrl: 'https://ejemplo.com/icono.png',
+        iconoUrl: 'https://example.com/icon.png',
         maxConexionesPorIp: 10,
       );
       final r = await levantar(config);
@@ -240,7 +259,7 @@ max_mensaje = 65536
       cliente.close();
       expect(info['name'], 'xlbit');
       expect(info['description'], 'mi relay');
-      expect(info['icon'], 'https://ejemplo.com/icono.png');
+      expect(info['icon'], 'https://example.com/icon.png');
       expect(info['software'], 'spacebit');
     });
   });

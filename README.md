@@ -48,14 +48,14 @@ in front of it and set your public URL in the config file.
 
 ## Configuration
 
-Copy `relay.ejemplo.toml` to `relay.toml` next to where you run
+Copy `relay.example.toml` to `relay.toml` next to where you run
 the relay (or point the `RELAY_CONFIG` environment variable at
 your file). It is read once at startup; edit and restart to
 apply changes. Precedence: environment > `relay.toml` > defaults.
 
 Sections:
 
-- `[servidor]` — identity declared in NIP-11: name, software,
+- `[server]` — identity declared in NIP-11: name, software,
   version, description, icon/banner URLs, contact, public URL,
   extra admin pubkeys, minimum proof-of-work difficulty.
 - `[cache]` — a memory budget in MB for each cache type
@@ -64,44 +64,46 @@ Sections:
   its oldest entries (LRU by estimated bytes) independently.
   Defaults total 464 MB of shared caches; lower everything to
   ~128 MB or raise it to gigabytes by editing the numbers.
-- `[limites]` — message size, subscriptions, filters, values
+- `[limits]` — message size, subscriptions, filters, values
   per filter, query limit, tags per event, connections per IP
   and in total, rate limit, and reconnect cooldown after abuse.
-- `[publicacion]` — optional NIP-65/66 self-announcement.
+- `[publication]` — optional NIP-65/66 self-announcement.
   `auto_push = false` (the default) means the relay publishes
   nothing outside. With `true`, it signs its relay list
   (kind 10002), self-monitoring (30166) and announcement
   (10166) events and sends them to the seed relays you list,
-  at startup and every `intervalo_segundos`.
+  at startup and every `interval_seconds`.
 
 Example:
 
 ```toml
-[servidor]
-nombre = "ndart"
-descripcion = "My relay"
+[server]
+name = "ndart"
+description = "My relay"
 url = "wss://relay.example.com"
 
 [cache]
-verificacion_mb = 32
-grupos_mb = 128
-conteos_mb = 16
-preparadas_mb = 16
-cola_salida_mb = 16
+verification_mb = 32
+groups_mb = 128
+counts_mb = 16
+prepared_mb = 16
+output_queue_mb = 16
 sqlite_mb = 256
 
-[limites]
-max_mensaje = 131072
-max_conexiones_por_ip = 100
-reconexion_espera_segundos = 5
+[limits]
+max_message = 131072
+max_connections_per_ip = 100
+reconnect_wait_seconds = 5
 
-[publicacion]
+[publication]
 auto_push = false
 relays = ["wss://relay.example.com"]
-intervalo_segundos = 3600
+interval_seconds = 3600
 ```
 
-The full annotated example is `relay.ejemplo.toml`.
+The full annotated example is `relay.example.toml`. Spanish
+keys from 0.0.1 are still accepted as aliases; if a key
+appears in both languages, the English one wins.
 
 ## Supported NIPs
 

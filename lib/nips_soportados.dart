@@ -7,7 +7,7 @@
 /// no descifra DM ajenos, en el protocolo van hex, no bech32, y
 /// nunca ve la clave privada ni la contraseña de un ncryptsec.
 /// 65/66: se sirven y validan siempre; la publicación propia
-/// hacia afuera solo con [publicacion] auto_push = true.
+/// hacia afuera solo con [publication] auto_push = true.
 /// 16 (tratamiento por rango) hoy es texto de NIP-01; se
 /// declara igual, probado en test/nip16_test.dart. 20
 /// (resultados de comando OK/CLOSED) también es hoy texto de

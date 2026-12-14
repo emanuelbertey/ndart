@@ -3,7 +3,7 @@
 /// aunque haya URL y semillas configuradas; con true llegan
 /// a la semilla el 10002, el 30166 y el 10166 firmados por
 /// la identidad del relay (firma válida, d/r = su URL), y
-/// sin URL propia no publica. Config: [publicacion] del
+/// sin URL propia no publica. Config: [publication] del
 /// TOML y entorno RELAY_AUTO_PUSH pisan al default apagado.
 import 'dart:io';
 
@@ -14,23 +14,23 @@ import 'package:test/test.dart';
 import 'ayuda_relay.dart';
 
 void main() {
-  test('config [publicacion]: default apagado, TOML y entorno', () async {
+  test('config [publication]: default apagado, TOML y entorno', () async {
     expect(const ConfigRelay().autoPush, isFalse);
     final dir = await Directory.systemTemp.createTemp('pub_config');
     addTearDown(() => dir.delete(recursive: true));
     final f = File('${dir.path}/relay.toml');
     await f.writeAsString('''
-[servidor]
-url = "wss://relay.ejemplo.com"
-[publicacion]
+[server]
+url = "wss://relay.example.com"
+[publication]
 auto_push = true
-relays = ["wss://relay.ejemplo.com", "no-es-url", "ws://127.0.0.1:7777"]
-intervalo_segundos = 60
+relays = ["wss://relay.example.com", "no-es-url", "ws://127.0.0.1:7777"]
+interval_seconds = 60
 ''');
     final (c, avisos) = ConfigRelay.cargar(ruta: f.path, entorno: {});
     expect(c.autoPush, isTrue);
     expect(c.relaysPublicacion,
-        ['wss://relay.ejemplo.com', 'ws://127.0.0.1:7777']);
+        ['wss://relay.example.com', 'ws://127.0.0.1:7777']);
     expect(c.intervaloPublicacionSegundos, 60);
     expect(avisos.join(), contains('no-es-url'));
     final (apagado, _) = ConfigRelay.cargar(
@@ -42,7 +42,7 @@ intervalo_segundos = 60
       'firmados llegan a la semilla', () async {
     final semilla = await levantar();
     addTearDown(semilla.cerrar);
-    const urlPropia = 'wss://relay.ejemplo.com';
+    const urlPropia = 'wss://relay.example.com';
 
     // Apagado: URL y semilla configuradas, pero no publica.
     final apagado = await levantar(

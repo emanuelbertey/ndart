@@ -1,13 +1,13 @@
 /// Publicación propia NIP-65/66 del relay hacia afuera,
-/// gobernada por [publicacion] en relay.toml (orden de
+/// gobernada por [publication] en relay.toml (orden de
 /// Emanuel 2026-12-14): con auto_push = false (default) está
 /// APAGADA — cero conexiones salientes, cero eventos propios
 /// firmados hacia afuera. Con auto_push = true, el relay
 /// firma con su identidad su lista 10002 (su URL), su
 /// auto-monitoreo 30166 y su anuncio de monitor 10166, y los
 /// publica por WebSocket como cliente a los relays semilla
-/// configurados, al arrancar y cada intervalo_segundos.
-/// Sin URL propia ([servidor] url) o sin semillas no publica
+/// configurados, al arrancar y cada interval_seconds.
+/// Sin URL propia ([server] url) o sin semillas no publica
 /// y avisa. La privada nunca sale ni se imprime.
 library;
 
@@ -47,18 +47,18 @@ class PublicacionRelay {
   void iniciar() {
     if (!config.autoPush) return;
     if (identidad == null) {
-      _alAvisar('[publicacion] auto_push=true sin identidad del '
-          'relay; no publico 65/66');
+      _alAvisar('[publication] auto_push=true without relay identity; '
+          'not publishing 65/66');
       return;
     }
     if (_urlPropia == null) {
-      _alAvisar('[publicacion] auto_push=true sin [servidor] url '
-          'ws(s) válida; no publico 65/66');
+      _alAvisar('[publication] auto_push=true without [server] url; '
+          'not publishing 65/66');
       return;
     }
     if (config.relaysPublicacion.isEmpty) {
-      _alAvisar('[publicacion] auto_push=true sin relays semilla; '
-          'no publico 65/66');
+      _alAvisar('[publication] auto_push=true without seed relays; '
+          'not publishing 65/66');
       return;
     }
     _reloj = Timer.periodic(
@@ -173,7 +173,7 @@ class PublicacionRelay {
           onTimeout: () {});
       await sub.cancel();
     } catch (e) {
-      _alAvisar('[publicacion] no pude publicar 65/66 en '
+      _alAvisar('[publication] could not publish 65/66 to '
           '$semilla: $e');
     } finally {
       await ws?.close();

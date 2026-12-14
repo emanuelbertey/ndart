@@ -9,7 +9,7 @@
 /// chequeo, `c` chequeos en minúscula, `g` geohash).
 /// El relay guarda y sirve; creerle a un monitor es del
 /// cliente. La publicación propia se gobierna con
-/// [publicacion] auto_push en relay.toml.
+/// [publication] auto_push en relay.toml.
 library;
 
 import 'dart:convert';

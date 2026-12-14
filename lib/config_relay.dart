@@ -14,7 +14,7 @@
 /// Sin dependencias: parser propio del subconjunto TOML que
 /// usamos (secciones [x], clave = número/bool/string/lista de
 /// strings, comentarios #). Archivo inválido = aviso claro y
-/// defaults, nunca crash. Ejemplo completo: relay.ejemplo.toml.
+/// defaults, nunca crash. Ejemplo completo: relay.example.toml.
 library;
 
 import 'dart:io';
@@ -30,7 +30,7 @@ class ConfigRelay {
     this.nombre = 'ndart',
     this.software = 'spacebit',
     this.version = '0.0.1',
-    this.descripcion = 'Relay Nostr en Dart + SQLite',
+    this.descripcion = 'Nostr relay in Dart + SQLite',
     this.iconoUrl,
     this.bannerUrl,
     this.contacto,
@@ -60,7 +60,7 @@ class ConfigRelay {
     this.intervaloPublicacionSegundos = 3600,
   });
 
-  // [servidor] — identidad declarada en NIP-11. El nombre es el
+  // [server] — identidad declarada en NIP-11. El nombre es el
   // valor inicial: NIP-86 changerelayname lo pisa en runtime
   // mientras el relay corre (gestion.info('name') manda).
   final String nombre;
@@ -95,7 +95,7 @@ class ConfigRelay {
   /// Cache de páginas de SQLite (PRAGMA cache_size).
   final int cacheSqliteMb;
 
-  // [limites]
+  // [limits]
   final int maxMensaje;
   final int maxSuscripciones;
   final int maxFiltros;
@@ -113,10 +113,10 @@ class ConfigRelay {
   /// limit sostenido): durante la espera el upgrade WS de esa
   /// IP se rechaza 429 con Retry-After. Una desconexión normal
   /// NO enfría: el cliente honesto reconecta al instante.
-  /// Default 0 = desactivado (relay.ejemplo.toml muestra 5).
+  /// Default 0 = desactivado (relay.example.toml muestra 5).
   final int reconexionEsperaSegundos;
 
-  // [publicacion] — publicación propia NIP-65/66 hacia afuera
+  // [publication] — publicación propia NIP-65/66 hacia afuera
   // (orden de Emanuel 2026-12-14). autoPush=false (default):
   // 65/66 de publicación propia APAGADOS, el relay no publica
   // nada afuera. true: firma su 10002/30166/10166 y los manda
@@ -125,7 +125,7 @@ class ConfigRelay {
   final List<String> relaysPublicacion;
   final int intervaloPublicacionSegundos;
 
-  /// URL pública efectiva: la de [servidor] url tal cual.
+  /// URL pública efectiva: la de [server] url tal cual.
   /// Vacía o ausente = no configurada (null).
   String? urlPublicaEfectiva(int puerto) {
     final explicita = urlPublica?.trim();
@@ -247,17 +247,80 @@ class ConfigRelay {
     if (archivo.existsSync()) {
       try {
         final tabla = parsearToml(archivo.readAsStringSync());
-        config = _desdeTabla(tabla, avisos);
+        config = _desdeTabla(_normalizarTabla(tabla), avisos);
       } on FormatException catch (e) {
-        avisos.add('$camino inválido (${e.message}); uso defaults');
+        avisos.add('$camino is invalid (${e.message}); using defaults');
       } catch (e) {
-        avisos.add('no pude leer $camino ($e); uso defaults');
+        avisos.add('could not read $camino ($e); using defaults');
       }
     } else if (ruta != null || (env['RELAY_CONFIG'] ?? '').isNotEmpty) {
-      avisos.add('$camino no existe; uso defaults');
+      avisos.add('$camino does not exist; using defaults');
     }
     config = _desdeEntorno(config, env, avisos);
     return (config, avisos);
+  }
+
+
+  /// Spanish keys from ndart 0.0.1 are accepted as aliases so
+  /// an existing relay.toml keeps working. English wins when
+  /// both spellings of a key (or section) are present.
+  static Map<String, Map<String, Object?>> _normalizarTabla(
+      Map<String, Map<String, Object?>> tabla) {
+    const secciones = {
+      'servidor': 'server',
+      'limites': 'limits',
+      'publicacion': 'publication',
+    };
+    const claves = {
+      'server': {
+        'nombre': 'name',
+        'descripcion': 'description',
+        'icono_url': 'icon_url',
+        'contacto': 'contact',
+        'pow_minimo': 'min_pow',
+      },
+      'cache': {
+        'verificacion_mb': 'verification_mb',
+        'grupos_mb': 'groups_mb',
+        'conteos_mb': 'counts_mb',
+        'preparadas_mb': 'prepared_mb',
+        'cola_salida_mb': 'output_queue_mb',
+      },
+      'limits': {
+        'max_mensaje': 'max_message',
+        'max_suscripciones': 'max_subscriptions',
+        'max_filtros': 'max_filters',
+        'max_valores_filtro': 'max_filter_values',
+        'max_autenticados_por_conexion': 'max_authenticated_per_connection',
+        'max_conexiones_por_ip': 'max_connections_per_ip',
+        'max_conexiones': 'max_connections',
+        'rafaga_mensajes': 'message_burst',
+        'mensajes_por_segundo': 'messages_per_second',
+        'reconexion_espera_segundos': 'reconnect_wait_seconds',
+      },
+      'publication': {
+        'intervalo_segundos': 'interval_seconds',
+      },
+    };
+    final salida = <String, Map<String, Object?>>{};
+    // Aliases first, English last so English wins.
+    for (final soloAlias in [true, false]) {
+      tabla.forEach((seccion, valores) {
+        final esAlias = secciones.containsKey(seccion);
+        if (esAlias != soloAlias) return;
+        final destino = secciones[seccion] ?? seccion;
+        final mapa = salida.putIfAbsent(destino, () => {});
+        valores.forEach((clave, valor) {
+          final claveDestino = claves[destino]?[clave] ?? clave;
+          if (soloAlias || claveDestino == clave) {
+            mapa[claveDestino] = valor;
+          } else if (!mapa.containsKey(claveDestino)) {
+            mapa[claveDestino] = valor;
+          }
+        });
+      });
+    }
+    return salida;
   }
 
   static ConfigRelay _desdeTabla(
@@ -268,9 +331,9 @@ class ConfigRelay {
       final v = tabla[seccion]?[clave];
       if (v == null) return actual;
       if (v is! int || v < min || (max != null && v > max)) {
-        avisos.add('[$seccion] $clave=$v inválido (entero '
+        avisos.add('[$seccion] $clave=$v is invalid (integer '
             '${max == null ? '>= $min' : 'entre $min y $max'}); '
-            'uso $actual');
+            'using $actual');
         return actual;
       }
       return v;
@@ -280,14 +343,14 @@ class ConfigRelay {
       final v = tabla[seccion]?[clave];
       if (v == null) return actual;
       if (v is! String || v.isEmpty) {
-        avisos.add('[$seccion] $clave inválido (texto no vacío); uso $actual');
+        avisos.add('[$seccion] $clave is invalid (non-empty text); using $actual');
         return actual;
       }
       return v;
     }
 
     String? urlHttp(String clave) {
-      final v = tabla['servidor']?[clave];
+      final v = tabla['server']?[clave];
       // Vacía = no configurada (así viene en el ejemplo):
       // silencio, sin aviso.
       if (v == null || (v is String && v.trim().isEmpty)) return null;
@@ -295,7 +358,7 @@ class ConfigRelay {
       if (uri == null ||
           !(uri.scheme == 'http' || uri.scheme == 'https') ||
           uri.host.isEmpty) {
-        avisos.add('[servidor] $clave="$v" no es URL http(s); la ignoro');
+        avisos.add('[server] $clave="$v" is not an http(s) URL; ignoring it');
         return null;
       }
       return v as String;
@@ -305,8 +368,8 @@ class ConfigRelay {
       final v = tabla[seccion]?[clave];
       if (v == null) return actual;
       if (v is! bool) {
-        avisos.add('[$seccion] $clave=$v inválido (true/false); '
-            'uso $actual');
+        avisos.add('[$seccion] $clave=$v is invalid (true/false); '
+            'using $actual');
         return actual;
       }
       return v;
@@ -316,18 +379,18 @@ class ConfigRelay {
       final v = tabla[seccion]?[clave];
       if (v == null || (v is String && v.isEmpty)) return null;
       if (v is! String) {
-        avisos.add('[$seccion] $clave inválido (texto); lo ignoro');
+        avisos.add('[$seccion] $clave is invalid (text); ignoring it');
         return null;
       }
       return v;
     }
 
     List<String> relaysSemilla() {
-      final v = tabla['publicacion']?['relays'];
+      final v = tabla['publication']?['relays'];
       if (v == null) return c.relaysPublicacion;
       if (v is! List) {
-        avisos.add('[publicacion] relays inválido (lista de '
-            'strings); lo ignoro');
+        avisos.add('[publication] relays is invalid (list of '
+            'strings); ignoring it');
         return c.relaysPublicacion;
       }
       final sanos = <String>[];
@@ -338,89 +401,89 @@ class ConfigRelay {
             uri.host.isNotEmpty) {
           if (!sanos.contains(r)) sanos.add(r);
         } else {
-          avisos.add('[publicacion] relay semilla "$r" no es URL '
-              'ws(s); lo ignoro');
+          avisos.add('[publication] seed relay "$r" is not a ws(s) URL; '
+              'ignoring it');
         }
       }
       return sanos;
     }
 
-    final adminsCrudos = tabla['servidor']?['admins'];
+    final adminsCrudos = tabla['server']?['admins'];
     c = c.copiar(
-      nombre: texto('servidor', 'nombre', c.nombre),
-      software: texto('servidor', 'software', c.software),
-      version: texto('servidor', 'version', c.version),
-      descripcion: texto('servidor', 'descripcion', c.descripcion),
-      iconoUrl: urlHttp('icono_url'),
+      nombre: texto('server', 'name', c.nombre),
+      software: texto('server', 'software', c.software),
+      version: texto('server', 'version', c.version),
+      descripcion: texto('server', 'description', c.descripcion),
+      iconoUrl: urlHttp('icon_url'),
       bannerUrl: urlHttp('banner_url'),
-      contacto: tabla['servidor']?['contacto'] is String
-          ? tabla['servidor']!['contacto'] as String
+      contacto: tabla['server']?['contact'] is String
+          ? tabla['server']!['contact'] as String
           : c.contacto,
       // url vacía = no configurada.
-      urlPublica: textoOpcional('servidor', 'url') ?? c.urlPublica,
+      urlPublica: textoOpcional('server', 'url') ?? c.urlPublica,
       admins: adminsCrudos is List
           ? adminsCrudos.whereType<String>().toSet()
           : c.admins,
-      powMinimo: entero('servidor', 'pow_minimo', c.powMinimo),
+      powMinimo: entero('server', 'min_pow', c.powMinimo),
       cacheVerificacionMb:
-          entero('cache', 'verificacion_mb', c.cacheVerificacionMb, min: 1),
-      cacheGruposMb: entero('cache', 'grupos_mb', c.cacheGruposMb, min: 1),
-      cacheConteosMb: entero('cache', 'conteos_mb', c.cacheConteosMb, min: 1),
+          entero('cache', 'verification_mb', c.cacheVerificacionMb, min: 1),
+      cacheGruposMb: entero('cache', 'groups_mb', c.cacheGruposMb, min: 1),
+      cacheConteosMb: entero('cache', 'counts_mb', c.cacheConteosMb, min: 1),
       cachePreparadasMb:
-          entero('cache', 'preparadas_mb', c.cachePreparadasMb, min: 1),
-      colaSalidaMb: entero('cache', 'cola_salida_mb', c.colaSalidaMb, min: 1),
+          entero('cache', 'prepared_mb', c.cachePreparadasMb, min: 1),
+      colaSalidaMb: entero('cache', 'output_queue_mb', c.colaSalidaMb, min: 1),
       cacheSqliteMb: entero('cache', 'sqlite_mb', c.cacheSqliteMb, min: 1),
-      maxMensaje: entero('limites', 'max_mensaje', c.maxMensaje, min: 1024),
+      maxMensaje: entero('limits', 'max_message', c.maxMensaje, min: 1024),
       maxSuscripciones:
-          entero('limites', 'max_suscripciones', c.maxSuscripciones, min: 1),
-      maxFiltros: entero('limites', 'max_filtros', c.maxFiltros, min: 1),
+          entero('limits', 'max_subscriptions', c.maxSuscripciones, min: 1),
+      maxFiltros: entero('limits', 'max_filters', c.maxFiltros, min: 1),
       maxValoresFiltro:
-          entero('limites', 'max_valores_filtro', c.maxValoresFiltro, min: 1),
-      maxLimit: entero('limites', 'max_limit', c.maxLimit, min: 1),
-      maxTags: entero('limites', 'max_tags', c.maxTags, min: 1),
-      maxAutenticadosPorConexion: entero('limites',
-          'max_autenticados_por_conexion', c.maxAutenticadosPorConexion,
+          entero('limits', 'max_filter_values', c.maxValoresFiltro, min: 1),
+      maxLimit: entero('limits', 'max_limit', c.maxLimit, min: 1),
+      maxTags: entero('limits', 'max_tags', c.maxTags, min: 1),
+      maxAutenticadosPorConexion: entero('limits',
+          'max_authenticated_per_connection', c.maxAutenticadosPorConexion,
           min: 1),
       maxConexionesPorIp:
-          entero('limites', 'max_conexiones_por_ip', c.maxConexionesPorIp,
+          entero('limits', 'max_connections_per_ip', c.maxConexionesPorIp,
               min: 1),
       maxConexiones:
-          entero('limites', 'max_conexiones', c.maxConexiones, min: 1),
+          entero('limits', 'max_connections', c.maxConexiones, min: 1),
       rafagaMensajes:
-          entero('limites', 'rafaga_mensajes', c.rafagaMensajes, min: 1),
+          entero('limits', 'message_burst', c.rafagaMensajes, min: 1),
       mensajesPorSegundo: entero(
-          'limites', 'mensajes_por_segundo', c.mensajesPorSegundo,
+          'limits', 'messages_per_second', c.mensajesPorSegundo,
           min: 1),
-      reconexionEsperaSegundos: entero('limites',
-          'reconexion_espera_segundos', c.reconexionEsperaSegundos),
-      autoPush: booleano('publicacion', 'auto_push', c.autoPush),
+      reconexionEsperaSegundos: entero('limits',
+          'reconnect_wait_seconds', c.reconexionEsperaSegundos),
+      autoPush: booleano('publication', 'auto_push', c.autoPush),
       relaysPublicacion: relaysSemilla(),
-      intervaloPublicacionSegundos: entero('publicacion',
-          'intervalo_segundos', c.intervaloPublicacionSegundos,
+      intervaloPublicacionSegundos: entero('publication',
+          'interval_seconds', c.intervaloPublicacionSegundos,
           min: 1),
     );
     const conocidas = {
-      'servidor': {
-        'nombre', 'software', 'version', 'descripcion', 'icono_url',
-        'banner_url', 'contacto', 'url', 'admins', 'pow_minimo'
+      'server': {
+        'name', 'software', 'version', 'description', 'icon_url',
+        'banner_url', 'contact', 'url', 'admins', 'min_pow'
       },
       'cache': {
-        'verificacion_mb', 'grupos_mb', 'conteos_mb', 'preparadas_mb',
-        'cola_salida_mb', 'sqlite_mb'
+        'verification_mb', 'groups_mb', 'counts_mb', 'prepared_mb',
+        'output_queue_mb', 'sqlite_mb'
       },
-      'limites': {
-        'max_mensaje', 'max_suscripciones', 'max_filtros',
-        'max_valores_filtro', 'max_limit', 'max_tags',
-        'max_autenticados_por_conexion', 'max_conexiones_por_ip',
-        'max_conexiones', 'rafaga_mensajes', 'mensajes_por_segundo',
-        'reconexion_espera_segundos'
+      'limits': {
+        'max_message', 'max_subscriptions', 'max_filters',
+        'max_filter_values', 'max_limit', 'max_tags',
+        'max_authenticated_per_connection', 'max_connections_per_ip',
+        'max_connections', 'message_burst', 'messages_per_second',
+        'reconnect_wait_seconds'
       },
-      'publicacion': {'auto_push', 'relays', 'intervalo_segundos'},
+      'publication': {'auto_push', 'relays', 'interval_seconds'},
     };
     tabla.forEach((seccion, claves) {
       for (final clave in claves.keys) {
         if (!(conocidas[seccion]?.contains(clave) ?? false)) {
-          avisos.add('[$seccion] $clave desconocida; la ignoro');
+          avisos.add('[$seccion] $clave is unknown; ignoring it');
         }
       }
     });
@@ -435,7 +498,7 @@ class ConfigRelay {
     final ramMb = int.tryParse(env['RELAY_RAM_MB'] ?? '');
     if (env.containsKey('RELAY_RAM_MB') && ramMb == null) {
       avisos.add('RELAY_RAM_MB="${env['RELAY_RAM_MB']}" no es un entero; '
-          'lo ignoro');
+          'ignoring it');
     }
     if (ramMb != null) {
       final total = ramMb.clamp(16, 65536);
@@ -455,7 +518,7 @@ class ConfigRelay {
       final crudo = env[clave];
       if (crudo == null) return null;
       final v = int.tryParse(crudo);
-      if (v == null) avisos.add('$clave="$crudo" no es un entero; lo ignoro');
+      if (v == null) avisos.add('$clave="$crudo" is not an integer; ignoring it');
       return v;
     }
 
@@ -465,8 +528,8 @@ class ConfigRelay {
       'true' || '1' => true,
       'false' || '0' => false,
       final otro => () {
-          avisos.add('RELAY_AUTO_PUSH="$otro" no es true/false; '
-              'lo ignoro');
+          avisos.add('RELAY_AUTO_PUSH="$otro" is not true/false; '
+              'ignoring it');
           return null;
         }(),
     };

@@ -200,7 +200,7 @@ const maxColaVerificacion = 512;
 /// ráfaga de difusión (un evento máximo x20 subs = 2,5 MiB) y
 /// acota cada conexión lenta a ~16 MiB + el buffer interno del
 /// socket (~2,6 MB medidos). Es el default de [cache]
-/// cola_salida_mb en relay.toml (config_relay.dart);
+/// output_queue_mb en relay.toml (config_relay.dart);
 /// RELAY_COLA_SALIDA_BYTES lo pisa explícito si se configura.
 const maxColaSalidaBytes = 16 * 1024 * 1024;
 

@@ -64,7 +64,7 @@ class RelayNostr {
   final Sesion sesion;
 
   /// Publicación propia NIP-65/66: apagada salvo
-  /// [publicacion] auto_push = true en relay.toml.
+  /// [publication] auto_push = true en relay.toml.
   final PublicacionRelay publicacion;
 
   /// Ping WS para cortar conexiones muertas (ver limites.dart).
@@ -190,7 +190,7 @@ class RelayNostr {
     // Antes de reservar cupo: un rechazo por ritmo no ocupa
     // lugar ni paga el handshake.
     final ipConexion = ip ?? '';
-    // Enfriamiento tras abuso (config reconexion_espera_segundos):
+    // Enfriamiento tras abuso (config reconnect_wait_seconds):
     // la IP desconectada por cola llena/exceso/rate sostenido
     // espera; la que cerró normal nunca entra acá.
     final espera = sesion.esperaReconexionSegundos(ipConexion);

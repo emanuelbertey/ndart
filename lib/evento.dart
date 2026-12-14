@@ -212,7 +212,7 @@ class Evento {
   /// re-publicarlo rendía 692 duplicados/s contra ~4.340/s del
   /// duplicado kind 1 (banco/bench_embebido.py). Con el cache,
   /// repetir el mismo embebido paga solo el hash del id.
-  // Presupuesto propio: mitad de [cache] verificacion_mb en
+  // Presupuesto propio: mitad de [cache] verification_mb en
   // relay.toml, desalojo LRU por bytes (clave id:sig + overhead).
   static final _firmasVerificadas = CacheLruBytes<String, bool>(
     presupuestoBytes: ConfigRelay.actual.bytesFirmas,

@@ -153,7 +153,7 @@ String? motivoDelegacionInvalida(Evento evento) {
 }
 
 /// Resultado de verificar el token por delegante+resumen+token.
-/// Presupuesto propio: cuarto de [cache] verificacion_mb en
+/// Presupuesto propio: cuarto de [cache] verification_mb en
 /// relay.toml, desalojo LRU por bytes (clave fija + overhead).
 final _tokensVerificados = CacheLruBytes<String, bool>(
   presupuestoBytes: ConfigRelay.actual.bytesTokens,

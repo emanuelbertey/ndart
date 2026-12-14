@@ -22,7 +22,7 @@ class ConsultasSqlite {
       [ConfigRelay? config])
       : config = config ?? ConfigRelay.actual;
 
-  /// Config: [limites] max_limit sale de relay.toml.
+  /// Config: [limits] max_limit sale de relay.toml.
   final ConfigRelay config;
 
   final SentenciasPreparadas _preparadas;

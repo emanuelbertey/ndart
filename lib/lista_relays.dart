@@ -7,7 +7,7 @@
 /// normaliza esquema/host a minúsculas y la barra final).
 /// A qué relays publicar o leer es ruteo del cliente; la
 /// publicación propia del relay se gobierna con
-/// [publicacion] auto_push en relay.toml (publicacion_relay.dart).
+/// [publication] auto_push en relay.toml (publicacion_relay.dart).
 library;
 
 import 'evento.dart';
