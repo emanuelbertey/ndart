@@ -195,6 +195,30 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     ]);
     return;
   }
+  // Firmas secundarias (token de delegación, evento
+  // embebido) también al pool, en paralelo con la de
+  // afuera: los validadores las verificaban sincrónicas en
+  // el hilo principal y variar la basura en cada EVENT
+  // forzaba un Schnorr por evento ahí (ver
+  // firmas_secundarias.dart). Cola llena = mismo
+  // backpressure que la firma de afuera, sin guardar.
+  // Secondary signatures (delegation token, embedded
+  // event) also go to the pool, in parallel with the outer
+  // one: the validators verified them synchronously on the
+  // main thread and varying the garbage in every EVENT
+  // forced one Schnorr check per event there (see
+  // firmas_secundarias.dart). A full queue means the same
+  // backpressure as the outer signature, without storing.
+  final secundarias = enviarFirmasSecundarias(sesion.poolVerificacion, evento);
+  if (secundarias == null) {
+    sesion.enviar(ws, [
+      'OK',
+      evento.id,
+      false,
+      'rate-limited: cola de verificación llena, reintentá'
+    ]);
+    return;
+  }
   // La firma se verifica ya, en paralelo; el resto (guardar,
   // difundir, OK) corre en orden de llegada por la cadena de
   // la sesión, para no cambiar la semántica de duplicados,
@@ -209,6 +233,14 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
           ws, ['OK', evento.id, false, 'invalid: firma Schnorr no verifica']);
       return;
     }
+    // Esperar las secundarias acá adentro: siembran su
+    // cache y el validador las encuentra sin re-verificar
+    // sincrónico. La cadena espera, el hilo principal no.
+    // Await the secondary ones in here: they seed their
+    // cache and the validator finds them without
+    // re-verifying synchronously. The chain waits, the
+    // main thread does not.
+    await Future.wait(secundarias);
     _procesar(sesion, ws, evento);
   });
   if (!entro) {

@@ -193,10 +193,8 @@ String? motivoDelegacionInvalida(Evento evento) {
   // conditions were already checked above, outside the
   // cache: what is cached is only whether the token verifies
   // for that digest.
-  final resumen = sha256
-      .convert(utf8.encode('nostr:delegation:${evento.pubkey}:$condiciones'))
-      .bytes;
-  final clave = '$delegante:${bytesAHex(resumen)}:$token';
+  final resumen = resumenDelegacion(evento.pubkey, condiciones);
+  final clave = claveTokenDelegacion(delegante, resumen, token);
   var verifica = _tokensVerificados[clave];
   if (verifica == null) {
     verifica = verificarFirma(delegante, resumen, token);
@@ -208,6 +206,85 @@ String? motivoDelegacionInvalida(Evento evento) {
   }
   return null;
 }
+
+/// Resumen que firma el token: sha256 de
+/// `nostr:delegation:<delegado>:<condiciones>`.
+///
+/// The digest the token signs: SHA-256 of
+/// `nostr:delegation:<delegate>:<conditions>`.
+List<int> resumenDelegacion(String pubkeyDelegado, String condiciones) => sha256
+    .convert(utf8.encode('nostr:delegation:$pubkeyDelegado:$condiciones'))
+    .bytes;
+
+/// Clave del cache de tokens para (delegante, resumen,
+/// token): tamaño fijo, sin retener las condiciones crudas.
+///
+/// The token-cache key for (delegator, digest, token):
+/// fixed size, without retaining the raw conditions.
+String claveTokenDelegacion(
+        String delegante, List<int> resumen, String token) =>
+    '$delegante:${bytesAHex(resumen)}:$token';
+
+/// El token de delegación de [evento] listo para verificar
+/// en otro isolate, o null si no trae tag `delegation`
+/// único y bien formado (forma barata: 4 elementos, hex y
+/// condiciones no vacías; las condiciones contra kind/
+/// created_at las sigue probando [motivoDelegacionInvalida]
+/// fuera del cache). Lo usa el handler EVENT para mandar
+/// el token al pool solo si falta en el cache
+/// (handlers/firmas_secundarias.dart): sin eso, variar el
+/// token en cada EVENT forzaba la Schnorr sincrónica en el
+/// hilo principal, porque el cache solo cubre el mismo
+/// token repetido.
+///
+/// The delegation token of [evento] ready to verify on
+/// another isolate, or null when it carries no single
+/// well-shaped `delegation` tag. The EVENT handler uses it
+/// to send the token to the pool only when it is missing
+/// from the cache.
+({String delegante, List<int> resumen, String token, String clave})?
+    tokenDelegacion(Evento evento) {
+  if (!evento.tieneTag('delegation')) return null;
+  List<String>? tag;
+  for (final t in evento.tags) {
+    if (t.isEmpty || t[0] != 'delegation') continue;
+    if (tag != null) return null; // duplicado: lo rechaza el validador
+    tag = t;
+  }
+  final t = tag!;
+  if (t.length != 4 ||
+      !_hex64.hasMatch(t[1]) ||
+      t[2].isEmpty ||
+      !_hex128.hasMatch(t[3])) {
+    return null;
+  }
+  final resumen = resumenDelegacion(evento.pubkey, t[2]);
+  return (
+    delegante: t[1],
+    resumen: resumen,
+    token: t[3],
+    clave: claveTokenDelegacion(t[1], resumen, t[3]),
+  );
+}
+
+/// Resultado ya cacheado del token con [clave], o null si
+/// nunca se verificó.
+///
+/// The cached result of the token under [clave], or null
+/// if it was never verified.
+bool? tokenDelegacionEnCache(String clave) => _tokensVerificados[clave];
+
+/// Guarda en el cache el resultado de verificar el token
+/// con [clave] hecho en otro isolate (el pool), para que
+/// [motivoDelegacionInvalida] lo encuentre y no
+/// re-verifique sincrónico.
+///
+/// Stores in the cache the token result under [clave]
+/// computed on another isolate (the pool), so
+/// [motivoDelegacionInvalida] finds it instead of
+/// re-verifying synchronously.
+void guardarTokenDelegacionEnCache(String clave, bool verifica) =>
+    _tokensVerificados.guardar(clave, verifica);
 
 /// Resultado de verificar el token por delegante+resumen+token.
 /// Presupuesto propio: cuarto de [cache] verification_mb en

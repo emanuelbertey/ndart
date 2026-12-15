@@ -284,6 +284,33 @@ class Evento {
     estimarBytes: (clave, _) => clave.length + 64,
   );
 
+  /// Resultado ya cacheado de verificar [sig] sobre [id], o
+  /// null si nunca se verificó ese par. Lo usa el handler
+  /// EVENT para mandar la firma de un evento embebido al pool
+  /// de isolates solo si falta (handlers/firmas_secundarias.dart):
+  /// sin eso, variar la firma embebida en cada EVENT forzaba
+  /// la Schnorr sincrónica de [validar] en el hilo principal.
+  ///
+  /// The cached result of verifying [sig] over [id], or null
+  /// if that pair was never verified. The EVENT handler uses
+  /// it to send an embedded event's signature to the isolate
+  /// pool only when it is missing.
+  static bool? firmaEnCache(String id, String sig) =>
+      _firmasVerificadas['$id:$sig'];
+
+  /// Guarda en el cache el resultado de verificar [sig]
+  /// sobre [id] hecho en otro isolate (el pool), para que
+  /// [validar] lo encuentre y no re-verifique sincrónico.
+  /// Solo vale tras [validarSinFirma] del evento dueño: el
+  /// id tiene que ser el hash de sus campos, como en
+  /// [validar].
+  ///
+  /// Stores in the cache the result of verifying [sig] over
+  /// [id] computed on another isolate (the pool), so
+  /// [validar] finds it instead of re-verifying synchronously.
+  static void guardarFirmaEnCache(String id, String sig, bool verifica) =>
+      _firmasVerificadas.guardar('$id:$sig', verifica);
+
   /// Full validation: [validarSinFirma] plus BIP-340
   /// Schnorr signature verification (with an LRU cache,
   /// so re-validating the same event is cheap). Returns
