@@ -24,6 +24,34 @@
 /// evento: dos tags para la misma URL dejan metadata
 /// contradictoria sin forma de saber cuál manda.
 /// El relay no descarga el archivo ni verifica el hash.
+///
+/// NIP-92 media attachment metadata (`imeta`), relay side:
+/// a variadic tag whose entries are space-separated
+/// key/value pairs (`"url https://…"`, `"m image/jpeg"`,
+/// `"alt text with spaces"`). Each `imeta` MUST carry
+/// `url` plus at least one more field; it may carry any
+/// NIP-94 field (`m`/`x`/`ox`/`size`/`dim`/`magnet`/`i`/
+/// `blurhash`/`thumb`/`image`/`summary`/`alt`/`fallback`/
+/// `service`), validated with the same shapes as kind
+/// 1063 (lib/archivo.dart). `fallback`/`image`/`thumb`
+/// may repeat with different values (alternative copies);
+/// every other field appears at most once per tag. The
+/// `duration`/`bitrate`/`waveform` fields defined by
+/// NIP-71 (lib/video.dart) and NIP-A0 (lib/voz.dart) are
+/// validated too. Unknown fields pass through: another
+/// NIP may add its own, and rejecting them would break
+/// valid attachments.
+///
+/// Having the `url` also appear in the content is a
+/// SHOULD, not a MUST (a client MAY ignore an `imeta`
+/// matching no content URL; in kind 0 it matches the
+/// `picture`/`banner` JSON fields, and in media kinds
+/// the attachment is the content), so the relay does not
+/// require it. It does enforce the spec's other SHOULD,
+/// one `imeta` per URL in the event: two tags for the
+/// same URL leave contradictory metadata with no way to
+/// tell which one wins. The relay never downloads the
+/// file or verifies its hash.
 library;
 
 import 'evento.dart';
@@ -40,6 +68,10 @@ final _duracion = RegExp(r'^[0-9]+(\.[0-9]+)?$');
 
 /// Campos de a uno por tag `imeta`; `fallback`/`image`/`thumb`
 /// admiten copias alternativas y los desconocidos pasan.
+///
+/// Fields allowed once per `imeta` tag; `fallback`,
+/// `image` and `thumb` allow alternative copies, and
+/// unknown fields pass through.
 const _singulares = {
   'url',
   'm',
@@ -67,6 +99,10 @@ bool _urlWebValida(String valor) {
 
 /// Forma del valor según el campo; null si está bien o si el
 /// campo es desconocido (pasa, ver arriba).
+///
+/// Checks a value's shape for its field; returns `null`
+/// when it is fine, or when the field is unknown (those
+/// pass through, see above).
 String? _motivoValor(String clave, String valor) {
   String invalido(String forma) =>
       'invalid: campo $clave de imeta debe ser $forma (NIP-92)';
@@ -132,6 +168,19 @@ String? _motivoValor(String clave, String valor) {
 }
 
 /// null si el evento no trae `imeta` o si todos están bien.
+///
+/// Validates every `imeta` tag (NIP-92) on [evento].
+///
+/// Returns `null` when the event carries no `imeta` tag
+/// or when all of them are well formed. Otherwise it
+/// returns the rejection reason to send back to the
+/// client: an entry that is not a `"key value"` pair, a
+/// missing `url`, `url` with no other field, a repeated
+/// single-use field, a malformed field value (MIME type,
+/// SHA-256, dimensions, magnet URI, and so on), two
+/// `imeta` tags for the same URL, or a `fallback` equal
+/// to the `url`. Unknown fields are accepted, and the
+/// relay never downloads the attachment.
 String? motivoImetaInvalido(Evento evento) {
   if (!evento.tieneTag('imeta')) return null;
   final urls = <String>{};
