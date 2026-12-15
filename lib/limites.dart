@@ -207,6 +207,26 @@ const maxTags = 2000;
 /// Configurable por RELAY_COLA_VERIFICACION.
 const maxColaVerificacion = 512;
 
+/// Trabajos máximos en la cadena de procesamiento de EVENT de
+/// la sesión (Sesion.encadenarEvento), entre esperando y en
+/// curso. La vía normal ya entra acotada por el pool
+/// (maxColaVerificacion), pero el duplicado exacto ya guardado
+/// saltea el pool — su firma ya verificó al entrar — y entraba
+/// directo a la cadena sin tope: inundar duplicados caros
+/// (1.500 tags, 67 KB) desde 20 conexiones al ritmo que el
+/// rate limit deja pasar dejaba un atraso de 4.031 eventos y
+/// el OK honesto a 19,5 s (banco/bench_duplicado_cadena.py);
+/// el atraso — trabajo y eventos retenidos en memoria —
+/// crecía sin techo mientras durara la inundación. Con el
+/// tope, el exceso se rechaza al instante con
+/// `rate-limited` (el duplicado ya está guardado: reintentar
+/// después responde `duplicate`), y solo puede ocupar la
+/// mitad de la cadena: la otra mitad queda reservada a
+/// eventos nuevos. 1.024 queda por encima de la cola del pool
+/// (512 + trabajadores), así la vía normal no lo toca salvo
+/// que se configure una cola de verificación mayor.
+const maxCadenaEventos = 1024;
+
 /// Cola de salida máxima por conexión, en bytes encolados sin
 /// entregar al socket (cola_salida.dart). Sin tope, un cliente
 /// que se suscribe y deja de leer acumulaba todo lo difundido en

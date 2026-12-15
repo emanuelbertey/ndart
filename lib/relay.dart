@@ -43,6 +43,7 @@ class RelayNostr {
       int upgradePorSegundo = upgradesPorIpPorSegundo,
       int topeClaimsPendientes = maxClaimsPendientes,
       int topeRegistrosNeg = maxRegistrosNegPorConexion,
+      int topeCadenaEventos = maxCadenaEventos,
       this.intervaloPing = intervaloPingWs,
       this.idleHttp = intervaloIdleHttp})
       : sesion = Sesion(almacen,
@@ -61,7 +62,8 @@ class RelayNostr {
             rafagaUpgrade: rafagaUpgrade,
             upgradePorSegundo: upgradePorSegundo,
             topeClaimsPendientes: topeClaimsPendientes,
-            topeRegistrosNeg: topeRegistrosNeg),
+            topeRegistrosNeg: topeRegistrosNeg,
+            topeCadenaEventos: topeCadenaEventos),
         publicacion = PublicacionRelay(
             (config ?? ConfigRelay.actual).copiar(urlPublica: urlPublica),
             identidad);

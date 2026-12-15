@@ -23,6 +23,7 @@ class SentenciasPreparadas {
   PreparedStatement? _stmtInsert;
   PreparedStatement? _stmtExiste;
   PreparedStatement? _stmtExisteConFirma;
+  PreparedStatement? _stmtFilaPorId;
   PreparedStatement? _stmtBorradoId;
   PreparedStatement? _stmtBorradoCoord;
   PreparedStatement? _stmtBegin;
@@ -54,6 +55,13 @@ class SentenciasPreparadas {
 
   PreparedStatement get existeConFirma => _stmtExisteConFirma ??= _db.prepare(
       'SELECT 1 FROM events WHERE id = ? AND sig = ?',
+      persistent: true);
+
+  /// Fila completa por id, para comparar el duplicado exacto
+  /// campo a campo (AlmacenSqlite.esDuplicadoExacto).
+  PreparedStatement get filaPorId => _stmtFilaPorId ??= _db.prepare(
+      'SELECT pubkey, created_at, kind, tags, content, sig '
+      'FROM events WHERE id = ?',
       persistent: true);
 
   PreparedStatement get borradoId => _stmtBorradoId ??= _db.prepare(
@@ -141,6 +149,7 @@ class SentenciasPreparadas {
     _stmtInsert?.close();
     _stmtExiste?.close();
     _stmtExisteConFirma?.close();
+    _stmtFilaPorId?.close();
     _stmtBorradoId?.close();
     _stmtBorradoCoord?.close();
     _stmtBegin?.close();

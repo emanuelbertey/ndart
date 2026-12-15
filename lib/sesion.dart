@@ -41,7 +41,8 @@ class Sesion {
       this.rafagaUpgrade = rafagaUpgradePorIp,
       this.upgradePorSegundo = upgradesPorIpPorSegundo,
       this.topeClaimsPendientes = maxClaimsPendientes,
-      this.topeRegistrosNeg = maxRegistrosNegPorConexion})
+      this.topeRegistrosNeg = maxRegistrosNegPorConexion,
+      this.topeCadenaEventos = maxCadenaEventos})
       : config = config ?? ConfigRelay.actual,
         admins = admins ?? (config ?? ConfigRelay.actual).admins,
         urlPublica = urlPublica ?? (config ?? ConfigRelay.actual).urlPublica,
@@ -76,14 +77,37 @@ class Sesion {
   /// un kind 5 nunca se adelanta al evento que borra, un
   /// reemplazable viejo no pisa al nuevo por terminar antes de
   /// verificar, y el duplicado se detecta contra el primero.
-  /// La cadena no crece sin límite: solo entran trabajos que el
-  /// pool aceptó (cola acotada, ver limites.dart).
+  /// La cadena no crece sin límite: la vía normal entra por el
+  /// pool (cola acotada) y el duplicado exacto, que lo saltea,
+  /// queda acotado por [topeCadenaEventos] (ver limites.dart).
   Future<void> _cadenaEventos = Future<void>.value();
+  var _enCadenaEventos = 0;
 
-  void encadenarEvento(Future<void> Function() tarea) {
-    _cadenaEventos = _cadenaEventos.then((_) => tarea()).catchError(
-        (Object e, StackTrace s) =>
-            stderr.writeln('error procesando EVENT: $e\n$s'));
+  /// Techo de trabajos en la cadena; configurable para
+  /// testearlo sin inundar 1.024 eventos.
+  final int topeCadenaEventos;
+
+  /// Trabajos en la cadena ahora (esperando + en curso).
+  int get enCadenaEventos => _enCadenaEventos;
+
+  /// true si [tarea] entró a la cadena; false si está llena y
+  /// el llamador debe rechazar con `rate-limited` sin guardar.
+  /// Un duplicado exacto ([esDuplicado]) solo puede ocupar la
+  /// mitad de la cadena: la otra mitad queda reservada a
+  /// eventos nuevos, así la inundación de duplicados no deja
+  /// al honesto esperando detrás de todo el atraso ni
+  /// rechazado por una cadena llena de re-publicaciones.
+  bool encadenarEvento(Future<void> Function() tarea,
+      {bool esDuplicado = false}) {
+    final tope = esDuplicado ? topeCadenaEventos ~/ 2 : topeCadenaEventos;
+    if (_enCadenaEventos >= tope) return false;
+    _enCadenaEventos++;
+    _cadenaEventos = _cadenaEventos
+        .then((_) => tarea())
+        .catchError((Object e, StackTrace s) =>
+            stderr.writeln('error procesando EVENT: $e\n$s'))
+        .whenComplete(() => _enCadenaEventos--);
+    return true;
   }
 
   /// Identidad del relay (firma NIP-43) y admins NIP-86 extra.

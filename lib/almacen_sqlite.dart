@@ -19,6 +19,8 @@
 /// and delegates to them, keeping the same public API.
 library;
 
+import 'dart:convert';
+
 import 'package:sqlite3/sqlite3.dart';
 
 import 'borrados_sqlite.dart';
@@ -86,6 +88,50 @@ class AlmacenSqlite {
   /// shortcut and is verified as usual.
   bool yaGuardadoConFirma(String id, String sig) =>
       _preparadas.existeConFirma.select([id, sig]).isNotEmpty;
+
+  /// true si [e] es exactamente el evento ya guardado con ese
+  /// id: mismos pubkey, created_at, kind, tags, content y sig,
+  /// comparados campo a campo contra la fila. Ese evento ya
+  /// pasó hash, firma y validadores de forma cuando entró, así
+  /// que el handler puede saltear los tres (validarSinFirma
+  /// serializa y hashea el evento entero: 1,9 ms con 1.500
+  /// tags y 40 KB de contenido, y la cadena de validadores de
+  /// forma otros 1,4 ms escaneando los tags, medidos en el
+  /// hilo principal; banco/bench_duplicado_cadena.py). Las
+  /// reglas que dependen del estado o del tiempo (bans,
+  /// expiración, protegido, borrado, grupos) se siguen
+  /// aplicando en orden. Un id guardado con cualquier campo
+  /// distinto no usa el atajo: va por la validación completa,
+  /// donde el hash no cierra y se rechaza.
+  ///
+  /// English: true when [e] is exactly the event already
+  /// stored under that id, field by field. It already passed
+  /// hash, signature and shape validators when it entered, so
+  /// the handler may skip all three; state- or time-dependent
+  /// rules still apply, in order.
+  bool esDuplicadoExacto(Evento e) {
+    final filas = _preparadas.filaPorId.select([e.id]);
+    if (filas.isEmpty) return false;
+    final f = filas.first;
+    if (f['pubkey'] != e.pubkey ||
+        f['created_at'] != e.createdAt ||
+        f['kind'] != e.kind ||
+        f['sig'] != e.sig ||
+        f['content'] != e.content) {
+      return false;
+    }
+    final guardados = jsonDecode(f['tags'] as String) as List;
+    if (guardados.length != e.tags.length) return false;
+    for (var i = 0; i < guardados.length; i++) {
+      final a = guardados[i] as List;
+      final b = e.tags[i];
+      if (a.length != b.length) return false;
+      for (var j = 0; j < a.length; j++) {
+        if (a[j] != b[j]) return false;
+      }
+    }
+    return true;
+  }
 
   /// Acceso para Gestion (tablas NIP-43/62/86 en la misma base).
   /// English: direct database access for management code

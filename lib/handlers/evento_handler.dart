@@ -73,28 +73,45 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     ]);
     return;
   }
-  // Formato e id en este hilo (barato); la firma Schnorr, que
-  // es lo caro, va al pool de isolates. El rate limit por
-  // conexión ya se aplicó antes de parsear (relay.dart), así
-  // que inundar no llena la cola de verificación gratis.
+  // Duplicado exacto ya guardado (campo a campo contra la
+  // fila, AlmacenSqlite.esDuplicadoExacto): ya pasó hash,
+  // firma y validadores de forma cuando entró, así que se
+  // saltean los tres — re-verificar Schnorr saturaba el pool
+  // (banco/bench_duplicado.py) y re-hashear + re-validar la
+  // forma en el hilo principal costaba ~3,3 ms por duplicado
+  // grande, con el OK honesto a 15-19 s en plena inundación
+  // (banco/bench_duplicado_cadena.py). Entra igual a la cadena
+  // en orden de llegada y _procesar aplica las reglas de
+  // estado/tiempo (bans, expiración, protegido, borrado,
+  // grupos) como con cualquier otro. Un id guardado con algún
+  // campo distinto no usa el atajo: sigue abajo, donde el
+  // hash no cierra.
+  if (sesion.almacen.esDuplicadoExacto(evento)) {
+    if (sesion.poolVerificacion.trabajadores == 0) {
+      _procesar(sesion, ws, evento, duplicadoExacto: true);
+    } else if (!sesion.encadenarEvento(
+        () async => _procesar(sesion, ws, evento, duplicadoExacto: true),
+        esDuplicado: true)) {
+      // Cadena llena (ver limites.dart, maxCadenaEventos): el
+      // duplicado ya está guardado, reintentar después
+      // responde `duplicate`; encolarlo sin tope dejaba que la
+      // inundación de duplicados acumulara trabajo y memoria.
+      sesion.enviar(ws, [
+        'OK',
+        evento.id,
+        false,
+        'rate-limited: cadena de eventos llena, reintentá'
+      ]);
+    }
+    return;
+  }
+  // Formato e id en este hilo; la firma Schnorr, que es lo
+  // caro, va al pool de isolates. El rate limit por conexión
+  // ya se aplicó antes de parsear (relay.dart), así que
+  // inundar no llena la cola de verificación gratis.
   final motivo = evento.validarSinFirma();
   if (motivo != null) {
     sesion.enviar(ws, ['OK', evento.id, false, motivo]);
-    return;
-  }
-  // Duplicado exacto ya guardado: esa firma ya verificó cuando
-  // el evento entró, re-verificarla satura el pool con trabajo
-  // repetido y encola a los eventos nuevos (banco/
-  // bench_duplicado.py). Se saltea solo Schnorr: el evento
-  // entra igual a la cadena en orden de llegada y _procesar
-  // aplica todas las reglas (bans, expiración, protegido,
-  // borrado) como con cualquier otro.
-  if (sesion.almacen.yaGuardadoConFirma(evento.id, evento.sig)) {
-    if (sesion.poolVerificacion.trabajadores == 0) {
-      _procesar(sesion, ws, evento);
-    } else {
-      sesion.encadenarEvento(() async => _procesar(sesion, ws, evento));
-    }
     return;
   }
   if (sesion.poolVerificacion.trabajadores == 0) {
@@ -124,7 +141,7 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   // difundir, OK) corre en orden de llegada por la cadena de
   // la sesión, para no cambiar la semántica de duplicados,
   // reemplazables ni borrados.
-  sesion.encadenarEvento(() async {
+  final entro = sesion.encadenarEvento(() async {
     if (await firma == ResultadoFirma.invalida) {
       sesion.enviar(
           ws, ['OK', evento.id, false, 'invalid: firma Schnorr no verifica']);
@@ -132,19 +149,37 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     }
     _procesar(sesion, ws, evento);
   });
+  if (!entro) {
+    // Solo si la cola de verificación configurada supera el
+    // tope de la cadena (ver limites.dart): mismo backpressure
+    // que la cola del pool, sin guardar.
+    sesion.enviar(ws, [
+      'OK',
+      evento.id,
+      false,
+      'rate-limited: cadena de eventos llena, reintentá'
+    ]);
+  }
 }
 
 /// Evento ya verificado: reglas por NIP, guardar y difundir.
 
 /// Evento ya verificado: reglas por NIP, guardar y difundir.
-/// Corre en el hilo principal y en orden de llegada.
-void _procesar(Sesion sesion, ConexionWs ws, Evento evento) {
+/// Corre en el hilo principal y en orden de llegada. Con
+/// [duplicadoExacto] se saltean los validadores de forma
+/// (funciones puras del evento, ya pasadas al guardarse); los
+/// portones de estado/tiempo y el módulo de grupos corren
+/// igual.
+void _procesar(Sesion sesion, ConexionWs ws, Evento evento,
+    {bool duplicadoExacto = false}) {
   if (!pasaPortonesEvento(sesion, ws, evento)) return;
   final g = sesion.gestion;
-  final motivoCadena = motivoContenidoInvalido(evento);
-  if (motivoCadena != null) {
-    sesion.enviar(ws, ['OK', evento.id, false, motivoCadena]);
-    return;
+  if (!duplicadoExacto) {
+    final motivoCadena = motivoContenidoInvalido(evento);
+    if (motivoCadena != null) {
+      sesion.enviar(ws, ['OK', evento.id, false, motivoCadena]);
+      return;
+    }
   }
   // NIP-29: moderación/join/leave los consume el módulo de
   // grupos; evento normal con h de grupo gestionado se valida
@@ -156,12 +191,14 @@ void _procesar(Sesion sesion, ConexionWs ws, Evento evento) {
     sesion.enviar(ws, ['OK', evento.id, false, motivoGrupo]);
     return;
   }
-  final motivoResto = motivoSocialInvalido(evento) ??
-      motivoMultimediaInvalido(evento) ??
-      motivoListasInvalido(evento);
-  if (motivoResto != null) {
-    sesion.enviar(ws, ['OK', evento.id, false, motivoResto]);
-    return;
+  if (!duplicadoExacto) {
+    final motivoResto = motivoSocialInvalido(evento) ??
+        motivoMultimediaInvalido(evento) ??
+        motivoListasInvalido(evento);
+    if (motivoResto != null) {
+      sesion.enviar(ws, ['OK', evento.id, false, motivoResto]);
+      return;
+    }
   }
   // NIP-40: expirado (o tag mal formado) no entra ni se difunde.
   final expiracion = Expiracion.desdeEvento(evento);
