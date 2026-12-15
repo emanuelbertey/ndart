@@ -14,6 +14,25 @@
 /// sintaxis, copiar o ejecutar el fragmento es del
 /// cliente. Tags desconocidos pasan (p. ej. `t` de tema,
 /// que valida perfil.dart como en cualquier kind).
+///
+/// NIP-C0, relay side: kind 1337 code snippets. The
+/// `content` is the code itself, and the optional tags
+/// from the spec describe the snippet: `l` for the
+/// lowercase language (here `l` means language, not a
+/// NIP-32 label; that exemption lives in etiqueta.dart),
+/// `name` for the file name, `extension` without the dot,
+/// `description`, `runtime`, a repeatable SPDX `license`
+/// (multi-licensing, with an optional reference to the
+/// license text), a repeatable `dep`, and `repo` as a
+/// standard URL or as a NIP-34 repository announcement
+/// coordinate (`30617:<pubkey>:<d>`, with an optional
+/// ws(s) relay hint).
+///
+/// The relay validates the shape, stores, and broadcasts;
+/// syntax highlighting, copying, or running the snippet
+/// is the client's job. Unknown tags pass through (for
+/// example a `t` topic tag, which perfil.dart validates
+/// as it does for any kind).
 library;
 
 import 'evento.dart';
@@ -40,6 +59,10 @@ bool _urlConHost(String valor, Set<String> esquemas) {
 
 /// Tag único opcional `["nombre", valor]` no vacío;
 /// devuelve el valor o null dejando el motivo en [motivo].
+///
+/// A single optional `["name", value]` tag with a
+/// non-empty value; returns the value, or null with the
+/// rejection reason in the `motivo` field.
 ({String? valor, String? motivo}) _unico(
   Evento evento,
   String nombre,
@@ -61,6 +84,22 @@ bool _urlConHost(String valor, Set<String> esquemas) {
 }
 
 /// null si el evento está bien formado según NIP-C0.
+///
+/// Returns null when [evento] is a well-formed NIP-C0
+/// kind 1337 code snippet, or a human-readable rejection
+/// reason otherwise. Events of any other kind return
+/// null: this check only applies to kind 1337.
+///
+/// The snippet code goes in `content` and must not be
+/// blank. The optional single tags `l` (lowercase
+/// language), `name` (file name, no path), `extension`
+/// (no dot), `description`, and `runtime` must each
+/// appear at most once with a non-empty value. `license`
+/// may repeat for multi-licensing, each value a short
+/// SPDX identifier with an optional http(s) reference,
+/// and `dep` may repeat once per dependency. `repo` is a
+/// single standard URL, or a NIP-34 coordinate
+/// `30617:<pubkey>:<d>` with an optional ws(s) relay hint.
 String? motivoCodigoInvalido(Evento evento) {
   if (evento.kind != 1337) return null;
   if (evento.content.trim().isEmpty) {
@@ -99,6 +138,8 @@ String? motivoCodigoInvalido(Evento evento) {
 
   // Multi-licencia: cada license es un id SPDX corto, con
   // referencia opcional al texto de la licencia.
+  // Multi-licensing: each license is a short SPDX
+  // identifier, with an optional reference to the text.
   final licencias = <String>{};
   for (final t in _tags(evento, 'license')) {
     if (t.length < 2 || t.length > 3 || !_spdx.hasMatch(t[1])) {
@@ -135,6 +176,8 @@ String? motivoCodigoInvalido(Evento evento) {
     if (_coordRepo.hasMatch(valor)) {
       // Coordenada NIP-34: el tercer elemento, si viene, es
       // el hint de relay donde encontrar el anuncio.
+      // NIP-34 coordinate: the third element, when present,
+      // is the relay hint where the announcement lives.
       if (repo.length > 3 ||
           (repo.length == 3 &&
               repo[2].isNotEmpty &&
