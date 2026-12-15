@@ -1,5 +1,9 @@
 /// Qué grupos privados/ocultos no se sirven a un conjunto de
 /// autenticados, cacheado por conjunto (cache_grupos.dart).
+///
+/// Which private/hidden NIP-29 groups must not be served to a
+/// given set of authenticated pubkeys, cached per set
+/// (see cache_grupos.dart).
 library;
 
 import 'reconstruccion_grupo.dart';
@@ -10,11 +14,21 @@ import 'sesion.dart';
 /// Cacheado por conjunto de autenticados en el cache global
 /// del almacén (cache_grupos.dart): los sets devueltos se
 /// comparten entre pedidos y no hay que mutarlos.
+///
+/// The groups whose content/metadata must not be served to
+/// whoever is authenticated as [autenticados] (private or
+/// hidden groups they are not a member of): `mensajes` holds
+/// the private groups (their messages are withheld) and
+/// `metadatos` the hidden ones (their metadata is withheld).
+/// Cached per set of authenticated pubkeys in the store's
+/// global group cache (cache_grupos.dart): the returned sets
+/// are shared between requests and must not be mutated.
 ({Set<String> mensajes, Set<String> metadatos}) gruposOcultos(
     Sesion sesion, Set<String> autenticados) {
   final clave = (autenticados.toList()..sort()).join('\u0000');
   final cache = sesion.cacheGruposGlobal.ocultos;
-  final guardado = cache[clave]; // tocar = reciente (LRU)
+  // tocar = reciente (LRU) / touching marks it recent (LRU)
+  final guardado = cache[clave];
   if (guardado != null) return guardado;
   final ids = <String>{
     for (final f in sesion.almacen.db
