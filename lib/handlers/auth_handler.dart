@@ -7,6 +7,15 @@
 /// AUTH falso no bloquea el hilo principal (banco/bench_auth.py:
 /// 600 AUTH con challenge ajeno, ~1 s de isolate y 609-782 ms de
 /// espera para un EOSE normal, antes de este orden).
+///
+/// Handler for the AUTH message (NIP-42): validates the kind
+/// 22242 event against the connection challenge and marks the
+/// pubkey as authenticated on that connection. It replies with
+/// OK, as the NIP requires.
+///
+/// The cheap checks (challenge, relay, freshness) run before the
+/// signature, and the Schnorr signature goes to the isolate pool
+/// just like EVENT: a forged AUTH never blocks the main thread.
 library;
 
 import '../conexion_ws.dart';
@@ -18,6 +27,10 @@ import '../sesion.dart';
 
 /// ¿La conexión ya llegó al tope de pubkeys autenticadas y esta
 /// sería una nueva? (ver limites.dart, maxAutenticadosPorConexion).
+///
+/// Has this connection already reached the cap of authenticated
+/// pubkeys, and would this one be a new entry? (See limites.dart,
+/// maxAutenticadosPorConexion.)
 bool _sinCupo(Sesion sesion, ConexionWs ws, String pubkey) {
   final autenticados = sesion.autenticados[ws];
   return autenticados != null &&
@@ -29,6 +42,26 @@ String _motivoSinCupo(Sesion sesion) =>
     'blocked: máximo ${sesion.config.maxAutenticadosPorConexion} pubkeys '
     'autenticadas por conexión';
 
+/// Atiende un mensaje AUTH de un cliente.
+///
+/// Handles one AUTH message from a client.
+///
+/// [mensaje] is the decoded client message, whose second element
+/// must be the signed kind 22242 event. A malformed message gets
+/// a NOTICE; every other outcome gets an OK reply carrying the
+/// event id, a boolean, and a reason string on rejection. On
+/// success the event pubkey is recorded as authenticated on [ws]
+/// in [sesion].
+///
+/// Validation order: cheap checks first (kind, challenge, relay,
+/// freshness, per-connection pubkey cap), then the Schnorr
+/// signature on the verification pool. If that queue is full the
+/// reply is rate-limited instead of blocking. When the signature
+/// result arrives, the connection and its challenge are checked
+/// again, so a connection that closed or asked for a fresh
+/// challenge in the meantime is never authenticated against the
+/// old one, and the pubkey cap is re-checked so a parallel burst
+/// of AUTH messages cannot exceed it.
 void alAuth(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   final evento = mensaje.length >= 2 ? Evento.desdeJson(mensaje[1]) : null;
   if (evento == null) {
@@ -44,6 +77,9 @@ void alAuth(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   // Tope de pubkeys por conexión, antes de pagar Schnorr: el
   // desafío se reusa y sin tope el conjunto crecía a 20/s para
   // siempre (ver limites.dart, banco/bench_auth_muchas.py).
+  // Per-connection pubkey cap, before paying for Schnorr: the
+  // challenge is reused, and without a cap the set grew at
+  // 20 per second forever (see limites.dart).
   if (_sinCupo(sesion, ws, evento.pubkey)) {
     sesion.enviar(ws, ['OK', evento.id, false, _motivoSinCupo(sesion)]);
     return;
@@ -52,6 +88,7 @@ void alAuth(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
       sesion.poolVerificacion.verificar(evento.pubkey, evento.id, evento.sig);
   if (firma == null) {
     // Backpressure: cola de verificación llena, como en EVENT.
+    // Backpressure: verification queue full, just like EVENT.
     sesion.enviar(ws, [
       'OK',
       evento.id,
@@ -69,6 +106,10 @@ void alAuth(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     // Mientras verificaba, la conexión pudo cerrarse o pedir un
     // desafío nuevo: no autenticar contra un desafío viejo ni
     // recrear estado de una conexión ya olvidada.
+    // While verification ran, the connection may have closed or
+    // asked for a new challenge: never authenticate against an
+    // old challenge, nor recreate state for a forgotten
+    // connection.
     if (!sesion.clientes.containsKey(ws) || sesion.desafios[ws] != desafio) {
       sesion.enviar(ws, [
         'OK',
@@ -81,6 +122,9 @@ void alAuth(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     // Re-chequeo del tope: AUTH en ráfaga verifican en paralelo
     // y todos vieron cupo al entrar; el conjunto no pasa del
     // máximo aunque la ráfaga entera sea de claves nuevas.
+    // Re-check the cap: a burst of AUTH messages verifies in
+    // parallel and each one saw room on entry; the set never
+    // exceeds the maximum even if the whole burst is new keys.
     if (_sinCupo(sesion, ws, evento.pubkey)) {
       sesion.enviar(ws, ['OK', evento.id, false, _motivoSinCupo(sesion)]);
       return;
