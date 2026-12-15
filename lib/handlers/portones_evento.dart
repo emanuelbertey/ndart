@@ -3,6 +3,12 @@
 /// protegido NIP-70 y dueño autenticado NIP-78/37. Si un
 /// portón rechaza, manda el OK (y el desafío AUTH cuando
 /// aplica) y devuelve false.
+///
+/// Entry gates for an already verified EVENT: NIP-98, PoW
+/// NIP-13, bans/allowlist NIP-86, vanish NIP-62, protected
+/// events NIP-70 and authenticated-owner checks NIP-78/37.
+/// If a gate rejects the event, it sends the OK reply (and
+/// the AUTH challenge when it applies) and returns false.
 library;
 
 import '../conexion_ws.dart';
@@ -14,6 +20,18 @@ import '../pow.dart';
 import '../protegido.dart';
 import '../sesion.dart';
 
+/// Runs every entry gate for [evento] on connection [ws] of
+/// [sesion], in order: NIP-98 HTTP auth tokens (kind 27235)
+/// are never accepted over WebSocket, NIP-13 proof of work
+/// must meet the relay minimum, NIP-86 bans and allowlist
+/// apply, a vanished pubkey (NIP-62) cannot publish again
+/// up to its vanish timestamp, protected events (NIP-70,
+/// including reposts embedding one), app data (NIP-78) and
+/// drafts (NIP-37) require the connection to be
+/// authenticated (NIP-42) as the author. Returns true when
+/// the event may proceed; on rejection it sends the OK
+/// reply (plus an AUTH challenge for the auth-required
+/// gates) and returns false, storing nothing.
 bool pasaPortonesEvento(Sesion sesion, ConexionWs ws, Evento evento) {
   // NIP-98: el token HTTP kind 27235 va en el header Authorization,
   // no se publica por WebSocket: difundirlo regalaría un token
