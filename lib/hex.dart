@@ -1,4 +1,6 @@
 /// Conversión hex <-> bytes.
+///
+/// Hex to bytes and back conversion.
 library;
 
 import 'dart:typed_data';
@@ -13,6 +15,12 @@ const _digitos = '0123456789abcdef';
 /// banco/bench_validar.dart: 11,4 -> 5,7 µs/op; el rechazo por
 /// sig no-hex, 3,08 -> 0,17 µs). Mayúsculas no: NIP-01 pide
 /// hex minúscula y aceptar A-F cambiaría la semántica.
+///
+/// Whether [s] is exactly [largo] lowercase hex characters
+/// (0-9, a-f). Hand-written scan without RegExp: event
+/// validation runs it over the id, pubkey and sig of every
+/// EVENT on the main thread. Uppercase is rejected: NIP-01
+/// requires lowercase hex.
 bool esHexMinuscula(String s, int largo) {
   if (s.length != largo) return false;
   for (var i = 0; i < largo; i++) {
@@ -29,6 +37,9 @@ bool esHexMinuscula(String s, int largo) {
 /// x50.000 cuando un NEG-MSG IdList arma el set hex de todo el
 /// rango propio, y en cada respuesta NEG-MSG. Con char codes
 /// directos baja ~12x (banco/bench_neg_open.dart).
+///
+/// Bytes to lowercase hex, writing char codes directly
+/// instead of mapping each byte through toRadixString.
 String bytesAHex(List<int> bytes) {
   final unidades = Uint16List(bytes.length * 2);
   for (var i = 0; i < bytes.length; i++) {
@@ -40,6 +51,7 @@ String bytesAHex(List<int> bytes) {
 }
 
 /// Nibble por code unit ASCII; -1 si no es carácter hex.
+/// Nibble per ASCII code unit; -1 if not a hex character.
 final _nibbles = () {
   final tabla = Int8List(128)..fillRange(0, 128, -1);
   for (var c = 0x30; c <= 0x39; c++) {
@@ -62,6 +74,10 @@ final _nibbles = () {
 /// (banco/bench_neg_open.dart). Largo impar: el último
 /// carácter se descarta, como antes. Carácter no hex:
 /// FormatException, como antes.
+///
+/// Hex to bytes through a nibble table over codeUnitAt.
+/// An odd length drops the last character, as before.
+/// A non-hex character throws a [FormatException].
 Uint8List hexABytes(String hex) {
   final out = Uint8List(hex.length ~/ 2);
   for (var i = 0; i < out.length; i++) {
