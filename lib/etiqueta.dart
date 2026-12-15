@@ -10,6 +10,21 @@
 /// de marca. El relay valida la forma y guarda/difunde/filtra
 /// por `#L`/`#l`/`#e`/`#p`/`#a`/`#r`/`#t`; no juzga si la
 /// etiqueta es cierta (moderación distribuida: decide quien lee).
+///
+/// NIP-32 labeling, relay side: kind 1985 attaches labels
+/// (`l`) from a namespace (`L`) to one or more targets
+/// (`e`/`p`/`a`/`r`/`t`: event, person, addressable event,
+/// URL/relay, topic). Spec MUST: a 1985 event carries at
+/// least one target; if it carries `L`, every `l` includes
+/// as its third element a mark matching some `L` of the same
+/// event (without `L` the mark is a SHOULD and a missing
+/// mark implies `ugc`, so it is accepted). `L`/`l` may also
+/// appear on other kinds as a self-report (the label refers
+/// to the event itself), where the same mark rule applies.
+/// The relay validates the shape and stores, broadcasts and
+/// filters by `#L`/`#l`/`#e`/`#p`/`#a`/`#r`/`#t`; it does not
+/// judge whether the label is true (distributed moderation:
+/// the reader decides).
 library;
 
 import 'evento.dart';
@@ -18,6 +33,10 @@ final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _coord = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
 
 /// null si está bien formado (o no usa etiquetas); motivo si no.
+///
+/// Returns null when [evento] is well formed (or does not
+/// use labels); otherwise a rejection reason starting with
+/// `invalid:`, ready to send back to the client.
 String? motivoEtiquetaInvalida(Evento evento) {
   // El l del fragmento de código 1337 es el lenguaje
   // (NIP-C0, codigo.dart), no una etiqueta NIP-32.
