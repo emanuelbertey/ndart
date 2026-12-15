@@ -20,6 +20,30 @@
 /// sus propios NIP donde corresponda. Como `title` no es
 /// tag de una letra, no se filtra por `#title`
 /// (NIP-01/12); se lista por `kinds: [11]`.
+///
+/// NIP-7D, relay side: forum threads, kind 11. A thread is
+/// the root of a forum-style conversation: the text goes in
+/// `content` and it should carry a `title` tag with the
+/// title (the spec says SHOULD, not MUST: without a title it
+/// still gets in, and the client shows the content). Replies
+/// are neither kind 11 nor kind 1 notes with `e`: they are
+/// NIP-22 comments, kind 1111, with root `E`/`K=11`/`P` and
+/// parent `e`/`k`/`p`, always against the root so arbitrary
+/// hierarchies do not nest; comentario.dart already
+/// validates that, and the thread is requested by `#E`.
+///
+/// What is validated here is the thread's shape: non-empty
+/// content and, when a `title` is present, exactly one,
+/// exactly `["title", "the title"]`, non-empty and a single
+/// line (two titles, or one with line breaks, would be
+/// ambiguous for the thread list). The `title` of other
+/// kinds belongs to their owners (NIP-23 article, NIP-99
+/// classified, and so on) and is not touched here. Unknown
+/// tags and the common ones (`t` hashtag, `p` mention, `h`
+/// group) pass: their own NIPs validate them where that
+/// applies. Since `title` is not a single-letter tag, it is
+/// not filtered by `#title` (NIP-01/12); threads are listed
+/// by `kinds: [11]`.
 library;
 
 import 'evento.dart';
@@ -27,6 +51,13 @@ import 'evento.dart';
 String _invalido(String detalle) => 'invalid: $detalle (NIP-7D)';
 
 /// null si no es kind 11 o si está bien formado.
+///
+/// Why [evento] is not a well-formed kind 11 forum thread,
+/// or null when it is not kind 11 at all or when it is well
+/// formed: non-empty `content`, and at most one `title` tag
+/// of exactly two elements, non-empty and a single line
+/// with no control characters. The returned reason is ready
+/// to send back in an `OK`/`CLOSED` message.
 String? motivoForoInvalido(Evento evento) {
   if (evento.kind != 11) return null;
 
