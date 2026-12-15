@@ -1,6 +1,11 @@
 /// Handler NIP-77: NEG-OPEN / NEG-MSG / NEG-CLOSE -> NEG-MSG /
 /// NEG-ERR. El núcleo binario vive en negentropy.dart; acá solo
 /// transporte, filtro, límites y portón 1059 (NIP-17).
+///
+/// NIP-77 handler: NEG-OPEN / NEG-MSG / NEG-CLOSE to NEG-MSG /
+/// NEG-ERR. The binary core lives in negentropy.dart; this file
+/// only handles transport, the filter, limits and the kind 1059
+/// gate (NIP-17), plus the other private-kind gates below.
 library;
 
 import '../conexion_ws.dart';
@@ -20,6 +25,9 @@ import '../sesion.dart';
 
 /// Registros máximos por reconciliación; más que eso, NEG-ERR
 /// blocked con este máximo como 4º elemento (NIP-77).
+///
+/// Maximum records per reconciliation; above that, a blocked
+/// NEG-ERR carries this maximum as its 4th element (NIP-77).
 const maxRegistrosNeg = 50000;
 
 void _err(Sesion s, ConexionWs ws, String subId, String motivo, [int? maximo]) {
@@ -51,6 +59,10 @@ void _responder(
   }
 }
 
+/// Handles a NEG-OPEN message: validates the subscription id,
+/// filter and hex payload, applies the private-kind auth gate,
+/// loads the matching records within the per-connection budget
+/// and answers with the first NEG-MSG (or NEG-ERR).
 void alNegOpen(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
   if (mensaje.length < 2 || mensaje[1] is! String) {
     s.enviar(ws, ['NOTICE', 'error: NEG-OPEN sin subscription id']);
@@ -152,6 +164,9 @@ void alNegOpen(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
   _responder(s, ws, subId, neg, mensaje[3] as String);
 }
 
+/// Handles a NEG-MSG message on an open reconciliation: feeds
+/// the hex payload to the session and replies with the next
+/// NEG-MSG, or NEG-ERR if there is no such session.
 void alNegMsg(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
   if (mensaje.length < 2 || mensaje[1] is! String) {
     s.enviar(ws, ['NOTICE', 'error: NEG-MSG sin subscription id']);
@@ -172,6 +187,8 @@ void alNegMsg(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
   _responder(s, ws, subId, neg, mensaje[2] as String);
 }
 
+/// Handles a NEG-CLOSE message: drops the reconciliation with
+/// that subscription id, if any. No reply is sent.
 void alNegClose(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
   if (mensaje.length >= 2 && mensaje[1] is String) {
     s.negentropias[ws]?.remove(mensaje[1]);
