@@ -17,11 +17,36 @@
 /// dueños (p. ej. NIP-34 en parches) y no se toca acá.
 /// Como no es tag de una letra, no se filtra por
 /// `#subject` (NIP-01/12).
+///
+/// NIP-14, relay side: subject of a text note.
+///
+/// Spec shape: `["subject", <string>]` on kind 1 events, so
+/// clients can show the thread like an email list and copy
+/// (or decorate with `Re:`) the subject when replying. That
+/// copying is the client's job; the relay stores and relays
+/// the event as-is.
+///
+/// The shape is validated on kind 1 only: at most one tag
+/// (two subjects would be ambiguous for the thread list),
+/// exactly two elements, and a non-empty single-line value
+/// (no line breaks or control characters: it is a subject
+/// line). Keeping it under 80 characters is a spec
+/// recommendation ("generally"), not a limit: a longer
+/// subject is still accepted and the client truncates it for
+/// display. On other kinds the `subject` tag belongs to other
+/// specs (e.g. NIP-34 patches) and is not touched here. As it
+/// is not a single-letter tag, it cannot be filtered by
+/// `#subject` (NIP-01/12).
 library;
 
 import 'evento.dart';
 
 /// null si el evento está bien formado según NIP-14.
+///
+/// Returns null when [evento] is well formed under NIP-14,
+/// or a human-readable rejection reason otherwise. Events
+/// other than kind 1, and kind 1 events without a `subject`
+/// tag, always pass.
 String? motivoAsuntoInvalido(Evento evento) {
   if (evento.kind != 1 || !evento.tieneTag('subject')) return null;
   var vistos = 0;
