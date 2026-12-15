@@ -10,6 +10,21 @@
 /// El relay guarda y sirve; creerle a un monitor es del
 /// cliente. La publicación propia se gobierna con
 /// [publication] auto_push en relay.toml.
+///
+/// NIP-66 relay monitoring, relay side: kind 30166
+/// addressable discovery (the `d` tag is the normalized
+/// URL of the monitored relay, or a hex64 pubkey when it
+/// is not reachable by URL; rtt-open/read/write in ms,
+/// `n` network, `T` type, `N` supported NIPs, `R`
+/// requirements with `!` for false ones, `t` topic, `k`
+/// accepted/rejected kinds, `g` geohash; content empty or
+/// the relay's NIP-11 JSON) and the kind 10166 replaceable
+/// monitor announcement (frequency in seconds, timeout per
+/// check, `c` lowercase checks, `g` geohash).
+/// The relay stores and serves these; trusting a monitor
+/// is up to the client. Publishing its own is governed by
+/// the `auto_push` setting under `[publication]` in
+/// relay.toml.
 library;
 
 import 'dart:convert';
@@ -32,6 +47,16 @@ bool _enteroEn(String valor, int min, int max) {
 
 /// null si no es 30166/10166 o si está bien formado; motivo
 /// de rechazo si no.
+///
+/// Returns null when [evento] is neither 30166 nor 10166,
+/// or when it is well formed; otherwise returns the
+/// rejection reason. For 30166 it checks the single `d`
+/// tag (ws/wss relay URL or hex64 pubkey), the unique
+/// rtt/n tags, the repeatable T/N/R/t/k/g/l tags and that
+/// non-empty content is NIP-11 JSON. For 10166 it checks
+/// the empty content, the single `frequency` tag, the
+/// timeout tags and the lowercase `c` checks and `g`
+/// geohashes, with no repeats.
 String? motivoMonitoreoRelayInvalido(Evento evento) {
   if (evento.kind == 30166) return _motivo30166(evento);
   if (evento.kind == 10166) return _motivo10166(evento);
@@ -121,6 +146,7 @@ String? _motivo10166(Evento evento) {
         }
       case 'timeout':
         // ["timeout", chequeo, ms] o ["timeout", ms] para todos.
+        // ["timeout", check, ms], or ["timeout", ms] for all.
         final ms = t.length == 3 ? t[2] : (t.length == 2 ? t[1] : '');
         if ((t.length == 3 && !_minusculas.hasMatch(t[1])) ||
             !_enteroEn(ms, 1, 600000)) {
