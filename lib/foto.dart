@@ -19,6 +19,31 @@
 /// forma; `t` lo valida NIP-24 y `L`/`l` de idioma NIP-32.
 /// Tags desconocidos pasan y el relay no descarga la foto
 /// ni verifica el hash, eso es del cliente.
+///
+/// NIP-68 photo feeds, relay side: kind 20 is a regular
+/// event where the photo is the center and lives outside
+/// the event, referenced by NIP-92 `imeta` tags (whose
+/// shape is already validated in lib/imeta.dart). Several
+/// `imeta` tags mean several photos in one post; `content`
+/// is the description and may be empty.
+///
+/// What is required here is what the spec mandates plus
+/// the shape of the known optional parts: exactly one
+/// non-empty `title`, at least one `imeta`, and each
+/// `imeta` with an accepted image `m` (only
+/// apng/avif/gif/jpeg/png/webp, the spec's closed list),
+/// `annotate-user` inside the `imeta` as
+/// `pubkey-hex64:posX:posY` with positions from 0 to 1,
+/// and a `thumbhash` with no spaces. The loose `m`/`x`
+/// tags the spec adds for filtering and querying by hash,
+/// when present, must match the `m`/`x` fields of the
+/// `imeta` tags: a loose `m`/`x` that belongs to no photo
+/// in the post would make `#m`/`#x` filters lie. Tagged
+/// `p`, `content-warning`, `location` and `g` (geohash)
+/// are checked for shape; `t` is validated by NIP-24 and
+/// the language `L`/`l` tags by NIP-32. Unknown tags
+/// pass, and the relay neither downloads the photo nor
+/// verifies its hash: that is the client's job.
 library;
 
 import 'evento.dart';
@@ -46,6 +71,18 @@ bool _urlRelayValida(String valor) {
 /// null si no es foto o si está bien formada; motivo si no.
 /// Corre después de NIP-92: cada `imeta` ya es "clave valor"
 /// con `url` y campos conocidos con su forma.
+///
+/// Why [evento] is not a well-formed kind 20 photo post, or
+/// null when it is not kind 20 at all or when it is well
+/// formed: exactly one non-empty `title`, at least one
+/// `imeta` whose `m` is an accepted image type, well-formed
+/// `annotate-user`/`thumbhash` fields, loose `m`/`x` tags
+/// mirroring the `imeta` fields, and well-shaped `p`,
+/// `content-warning`, `location` and `g` tags. This runs
+/// after NIP-92, so each `imeta` entry is already a
+/// `key value` pair with a `url` and known fields in shape.
+/// The returned reason is ready to send back in an
+/// `OK`/`CLOSED` message.
 String? motivoFotoInvalida(Evento evento) {
   if (evento.kind != 20) return null;
   List<List<String>> tags(String nombre) => [
@@ -109,6 +146,8 @@ String? motivoFotoInvalida(Evento evento) {
 
   // Tags sueltos m/x para filtrar: si vienen, espejo exacto
   // de los imeta, sin repetir.
+  // Loose m/x tags for filtering: when present, an exact
+  // mirror of the imeta fields, with no repeats.
   final mSueltos = <String>{};
   for (final tag in tags('m')) {
     if (tag.length != 2 || !_mimesFoto.contains(tag[1])) {
