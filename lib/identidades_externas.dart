@@ -23,10 +23,37 @@
 ///
 /// El tag `i` en otros kinds es NIP-73 (ids de contenido
 /// externo) y no se toca acá.
+///
+/// NIP-39 external identities, relay side: replaceable kind
+/// 10011 (one list per author; replacement is already handled
+/// by NIP-01/SQLite) with `i` tags of the form
+/// `["i", "<platform>:<identity>", "<proof>", ...]`. The proof
+/// points to a post/gist/message on the other platform holding
+/// the verification text and the author's npub; checking it is
+/// the client's job (the relay never fetches it), here only the
+/// shape is validated so a broken claim is neither stored nor
+/// overwrites the previous valid list.
+///
+/// Spec platforms and their identity/proof shapes: `github`
+/// user + hex gist id, `twitter` user + numeric tweet id,
+/// `mastodon` `instance/@user` (optional port) + numeric post
+/// id, `telegram` numeric user id + `<channel>/<message>`,
+/// `bluesky` domain-like handle + record key, `discord` user +
+/// numeric `<guild>/<channel>/<message>`. An unknown platform
+/// passes with a generic shape (name `a-z0-9._-/` without `:`,
+/// identity and proof without spaces): the spec leaves the
+/// door open to new claim types. Extra values in the `i` tag
+/// are accepted (future extensibility). No `i` tags is valid:
+/// that is how claims are withdrawn. `content` must be empty,
+/// claims live in tags.
+///
+/// The `i` tag in other kinds is NIP-73 (external content ids)
+/// and is not touched here.
 library;
 
 import 'evento.dart';
 
+/// NIP-39 external identity claims list kind (replaceable).
 const kindIdentidadesExternas = 10011;
 
 final _plataforma = RegExp(r'^[a-z0-9._/-]+$');
@@ -53,6 +80,8 @@ final _usuarioDiscord = RegExp(r'^(?:[a-z0-9_.]{2,32}|[^\s#]{2,32}#\d{4})$');
 String _invalido(String detalle) => 'invalid: $detalle (NIP-39)';
 
 /// Forma identidad/prueba según plataforma; null si está bien.
+///
+/// Identity/proof shape per platform; null when it is fine.
 String? _motivoReclamo(String plataforma, String identidad, String prueba) {
   switch (plataforma) {
     case 'github':
@@ -116,6 +145,13 @@ String? _motivoReclamo(String plataforma, String identidad, String prueba) {
 
 /// null si no es kind 10011 o si está bien formado; motivo de
 /// rechazo si no.
+///
+/// Null when it is not kind 10011 or when it is well formed;
+/// otherwise the rejection reason. `content` must be empty and
+/// every `i` tag must be `"<platform>:<identity>"` plus a proof
+/// shaped for that platform; the same claim twice (even with a
+/// different proof or identity case) is invalid, while two
+/// different identities on the same platform are fine.
 String? motivoIdentidadesExternasInvalido(Evento evento) {
   if (evento.kind != kindIdentidadesExternas) return null;
   if (evento.content.isNotEmpty) {
