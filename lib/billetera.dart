@@ -32,6 +32,44 @@
 /// sensible aunque el contenido vaya cifrado. Publicar no
 /// exige auth: la clave de conexión es descartable por diseño
 /// y exigirla solo rompería clientes.
+///
+/// NIP-47, relay side: Nostr Wallet Connect (NWC).
+///
+/// A wallet client and a wallet service talk through the
+/// relay with end-to-end encrypted events: the relay is not
+/// the wallet, holds nobody's connection key, and decrypts
+/// neither requests nor responses.
+///
+/// Kinds in the current core of the spec:
+/// - 13194 info (replaceable, public): capabilities in
+///   `content`, separated by single spaces, plus
+///   `encryption` (`nip44_v2`/`nip04`) and `extensions`
+///   (`02 03 ...`) tags. The legacy `notifications` tag from
+///   the earlier spec is also accepted, so old services do
+///   not break.
+/// - 23194 request and 23195 response (ephemeral): a single
+///   `p` tag to the recipient, the response with a single
+///   `e` tag to its request, an optional single-scheme
+///   `encryption` tag (on a request, no tag means NIP-04, as
+///   the spec mandates for compatibility; on a response,
+///   which is encrypted with the requested scheme and does
+///   not always declare it, no tag accepts either scheme),
+///   and `content` shaped like that scheme: a NIP-44 v2
+///   payload or the NIP-04 form with an `iv` parameter,
+///   validated without decrypting.
+/// - 23196/23197 extension/legacy notifications (NIP-04 and
+///   NIP-44 respectively): the same private treatment, so
+///   they are never broadcast to any subscriber.
+///
+/// Privacy, as in NIP-46: requests, responses and
+/// notifications are diffused live only to their
+/// authenticated recipient (NIP-42), asking for them
+/// without auth is auth-required and, being ephemeral, they
+/// are not stored (a later REQ is empty, COUNT is 0). Who
+/// asks which wallet to pay, and when, is sensitive metadata
+/// even though the content is encrypted. Publishing needs
+/// no auth: the connection key is disposable by design and
+/// requiring it would only break clients.
 library;
 
 import 'dart:convert';
@@ -40,13 +78,27 @@ import 'evento.dart';
 import 'hex.dart';
 import 'nip44.dart';
 
+/// Kind 13194: public, replaceable wallet-service info
+/// (capabilities, encryption schemes, extensions).
 const kindInfoBilletera = 13194;
+
+/// Kind 23194: ephemeral, encrypted wallet request.
 const kindPedidoBilletera = 23194;
+
+/// Kind 23195: ephemeral, encrypted wallet response.
 const kindRespuestaBilletera = 23195;
+
+/// Kind 23196: ephemeral wallet notification, NIP-04 form.
 const kindNotificacionBilleteraNip04 = 23196;
+
+/// Kind 23197: ephemeral wallet notification, NIP-44 form.
 const kindNotificacionBilleteraNip44 = 23197;
 
 /// Kinds privados/efímeros de NIP-47 (no el info público).
+///
+/// The private, ephemeral NIP-47 kinds (not the public info
+/// kind): requests, responses and notifications, diffused
+/// only to their authenticated recipient and never stored.
 const kindsPrivadosBilletera = {
   kindPedidoBilletera,
   kindRespuestaBilletera,
@@ -54,18 +106,28 @@ const kindsPrivadosBilletera = {
   kindNotificacionBilleteraNip44,
 };
 
+/// Whether [kind] is any NIP-47 kind, info included.
 bool esBilletera(int kind) =>
     kind == kindInfoBilletera || kindsPrivadosBilletera.contains(kind);
 
+/// Whether [kind] is a private NIP-47 kind (request,
+/// response or notification), as opposed to public info.
 bool esPrivadoBilletera(int kind) => kindsPrivadosBilletera.contains(kind);
 
 /// ¿El filtro pide explícitamente kinds privados de billetera?
 /// (sin kinds no cuenta: un REQ amplio no se rechaza, la
 /// difusión oculta).
+///
+/// Whether a filter explicitly asks for private wallet
+/// kinds. A filter without kinds does not count: a broad
+/// REQ is not rejected, diffusion simply hides them.
 bool pideBilletera(Iterable<int>? kinds) =>
     kinds != null && kinds.any(esPrivadoBilletera);
 
 /// Destinatario `p` de un evento privado (ya validado).
+///
+/// The `p`-tag recipient of a private event (already
+/// validated), or null when it has none.
 String? destinatarioBilletera(Evento evento) {
   for (final t in evento.tags) {
     if (t.length >= 2 && t[0] == 'p') return t[1];
@@ -270,6 +332,11 @@ String? _motivoPrivadoInvalido(
 }
 
 /// null si no es NIP-47 o si está bien formado; motivo si no.
+///
+/// Why [evento] is not a well-formed NIP-47 event, or null
+/// when it is not NIP-47 at all or is well formed. Shape
+/// only: encrypted payloads are checked for form, never
+/// decrypted.
 String? motivoBilleteraInvalida(Evento evento) {
   if (!esBilletera(evento.kind)) return null;
   String invalido(String detalle) => 'invalid: $detalle (NIP-47)';
