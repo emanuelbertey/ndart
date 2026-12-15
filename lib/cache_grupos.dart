@@ -11,6 +11,15 @@
 /// desalojo LRU por bytes estimados: se va el más viejo. Dos
 /// relays/almacenes en el mismo proceso no se comparten nada
 /// (clave débil por almacén).
+///
+/// Bounded NIP-29 group caches, GLOBAL per store: group state
+/// by id and hidden-group sets by authenticated set, shared by
+/// every relay session. There is one cache per store with its
+/// own MB budget (the groups budget in relay.toml; three
+/// quarters for states, one quarter for hidden sets) and LRU
+/// eviction by estimated bytes: the oldest entry goes first.
+/// Two relays or stores in the same process share nothing
+/// (the cache is keyed weakly by store).
 library;
 
 import 'almacen_sqlite.dart';
@@ -21,7 +30,13 @@ import 'sesion.dart';
 
 /// Cache global de grupos de un almacén. Los sets de [ocultos]
 /// se comparten entre pedidos: no mutarlos.
+///
+/// The global group cache of one store. The [ocultos] sets are
+/// shared between requests: do not mutate them.
 class CacheGrupos {
+  /// Creates the cache with the byte budgets from [config]:
+  /// three quarters for group states, one quarter for hidden
+  /// sets.
   CacheGrupos(this.config)
       : estados = CacheLruBytes<String, Object?>(
           presupuestoBytes: config.bytesGrupos * 3 ~/ 4,
@@ -37,10 +52,14 @@ class CacheGrupos {
               v.metadatos.fold<int>(0, (s, id) => s + id.length + 48),
         );
 
+  /// The relay configuration the byte budgets came from.
   final ConfigRelay config;
 
   /// Estado reconstruido por id de grupo (EstadoGrupo?; null =
   /// no es grupo gestionado, también se cachea).
+  ///
+  /// Rebuilt state by group id (an EstadoGrupo, or null when
+  /// the id is not a managed group; null is cached too).
   final CacheLruBytes<String, Object?> estados;
 
   /// Grupos ocultos por conjunto de autenticados: corre en cada
@@ -48,6 +67,11 @@ class CacheGrupos {
   /// ids de grupo + recorrer todos los grupos por pedido (5.000
   /// grupos privados/ocultos: REQ kinds[1] limit=1 48,1 ms de
   /// mediana, banco/bench_grupos.py).
+  ///
+  /// Hidden groups by authenticated set. This runs on every
+  /// REQ, COUNT and NEG-OPEN, and without a cache each request
+  /// paid two SELECT DISTINCT scans plus a walk over every
+  /// group.
   final CacheLruBytes<String, ({Set<String> mensajes, Set<String> metadatos})>
       ocultos;
 
@@ -73,6 +97,12 @@ class CacheGrupos {
   /// Invalida un grupo (o todos) y los conjuntos ocultos: un
   /// cambio de grupo/membresía/flags afecta a todas las
   /// sesiones, así que la invalidación global es la correcta.
+  ///
+  /// Invalidates one group (or all of them when [id] is null)
+  /// and always clears the hidden sets: a group, membership or
+  /// flag change affects every session, so global invalidation
+  /// is the correct one. Evicted state is rebuilt from the
+  /// stored events on next use.
   void invalidar([String? id]) {
     if (id == null) {
       estados.clear();
@@ -89,6 +119,10 @@ class CacheGrupos {
 /// mismo presupuesto en la práctica).
 final _porAlmacen = Expando<CacheGrupos>('cacheGrupos');
 
+/// Returns the global group cache of [almacen], creating it
+/// with [config] on first use. One cache per store, held by a
+/// weak key: when the store dies, its cache dies with it. The
+/// budget of whoever creates it first wins.
 CacheGrupos cacheGruposDe(AlmacenSqlite almacen, ConfigRelay config) =>
     _porAlmacen[almacen] ??= CacheGrupos(config);
 
@@ -107,5 +141,11 @@ CacheGrupos cacheGruposDe(AlmacenSqlite almacen, ConfigRelay config) =>
 /// todo cambio de grupo/membresía/flags pasa por acá
 /// (moderación, join/leave, metadata 39000-39005, borrado
 /// NIP-09, vanish, banevent NIP-86).
+///
+/// Invalidates the global group cache of [sesion]'s relay:
+/// every group, membership or flag change goes through here
+/// (moderation, join/leave, metadata kinds 39000-39005,
+/// NIP-09 deletion, vanish, NIP-86 banevent). With no [id],
+/// all cached states are dropped; the hidden sets always are.
 void invalidarCacheGrupo(Sesion sesion, [String? id]) =>
     sesion.cacheGruposGlobal.invalidar(id);
