@@ -11,6 +11,22 @@
 /// Acá se usa para autorizar el RPC NIP-86 (solo admins). El
 /// evento 27235 no se publica por WebSocket: difundirlo regalaría
 /// el token a cualquier suscripto dentro de su ventana de 60 s.
+///
+/// NIP-98 HTTP authorization: the client signs an ephemeral
+/// kind 27235 event with empty `content` and `u` (the full
+/// request URL, query included), `method` (the uppercase HTTP
+/// method) and `payload` (the hex SHA-256 of the body,
+/// required when the body is non-empty) tags, and sends it
+/// base64-encoded in `Authorization: Nostr ...`. The server
+/// checks the signature, that `created_at` is within 60
+/// seconds, and that `u`, `method` and `payload` match the
+/// request exactly, so a token signed for another URL, method
+/// or body does not work here (anti-replay across requests).
+///
+/// Here it authorizes the NIP-86 RPC (admins only). The 27235
+/// event is never published over WebSocket: broadcasting it
+/// would hand the token to any subscriber inside its
+/// 60-second window.
 library;
 
 import 'dart:convert';
@@ -23,6 +39,10 @@ import 'limites.dart';
 import 'verificar.dart';
 
 /// Ventana de validez del token, en segundos (spec NIP-98).
+///
+/// Token validity window, in seconds (NIP-98 spec): the
+/// event's `created_at` must be within this many seconds of
+/// the server clock, in either direction.
 const ventanaNip98Segundos = 60;
 
 /// Valida el header `Authorization` NIP-98 de un pedido, todo
@@ -39,6 +59,22 @@ const ventanaNip98Segundos = 60;
 /// tokens basura no debe costar Schnorr en el hilo principal,
 /// banco/bench_rpc_firma.py). Quién está autorizado (admin,
 /// etc.) también lo decide el llamador.
+///
+/// Validates the NIP-98 `Authorization` header of a request,
+/// everything except the Schnorr signature: header format,
+/// event id, time window, and the `u`, `method` and `payload`
+/// tags against the real request.
+///
+/// [metodo] is the real HTTP method (for example `POST`),
+/// [urls] the URLs accepted for the `u` tag (the request URL
+/// and its ws/http relay variants, with path and query; see
+/// [urlsNip98]), [cuerpo] the exact body bytes received and
+/// [ahora] the server clock in Unix seconds. Returns the
+/// candidate event, or null when anything does not line up.
+/// The caller verifies the signature (the NIP-86 RPC sends it
+/// to the isolate pool and checks admin first, so a flood of
+/// junk tokens does not cost Schnorr verification on the main
+/// isolate) and also decides who is authorized (admin, etc.).
 Evento? eventoNip98SinFirma({
   required String? header,
   required String metodo,
@@ -58,6 +94,10 @@ Evento? eventoNip98SinFirma({
   // Mismo tope que el AUTH NIP-42 antes de hashear (ver
   // limites.dart, maxTamanoAuth): el token legítimo trae 3 tags
   // cortos y uno gigante cobraba el SHA-256 en el hilo principal.
+  // Same cap as NIP-42 AUTH before hashing (see limites.dart,
+  // maxTamanoAuth): a legitimate token carries 3 short tags,
+  // and a giant one used to charge the SHA-256 to the main
+  // isolate.
   if (authDemasiadoGrande(e.content, e.tags)) return null;
   if (e.validarSinFirma() != null) return null; // formato + id
   if ((ahora - e.createdAt).abs() > ventanaNip98Segundos) return null;
@@ -65,6 +105,9 @@ Evento? eventoNip98SinFirma({
   // Un solo tag de cada uno, con exactamente [nombre, valor]:
   // con duplicados el firmante podría mostrar un valor y que el
   // servidor lea otro.
+  // Exactly one tag of each, shaped [name, value]: with
+  // duplicates the signer could show one value while the
+  // server reads another.
   String? unico(String nombre) {
     String? valor;
     for (final t in e!.tags) {
@@ -97,6 +140,12 @@ Evento? eventoNip98SinFirma({
 /// Schnorr acá mismo, en el isolate que llama. Devuelve la
 /// pubkey firmante o null. Para el camino caliente del relay
 /// (RPC NIP-86) va la versión sin firma + pool de isolates.
+///
+/// Like [eventoNip98SinFirma], but also verifying the Schnorr
+/// signature right here, on the calling isolate. Returns the
+/// signer's pubkey, or null when the header does not validate.
+/// The relay's hot path (NIP-86 RPC) uses the unsigned-check
+/// version plus the isolate pool instead.
 String? pubkeyNip98({
   required String? header,
   required String metodo,
@@ -116,6 +165,15 @@ String? pubkeyNip98({
 /// configurada, todas con el mismo path y query del pedido. En la
 /// raíz también vale la base sin `/` final, que es como firman
 /// los clientes NIP-86 (`u` = URL del relay).
+///
+/// URLs accepted in the `u` tag for a request that arrived at
+/// [host] with [pathQuery] (the path plus `?query` when one
+/// was sent): the relay's ws/wss/http/https variants and
+/// [urlPublica] when configured, all with the request's own
+/// path and query. At the root the bare base without a
+/// trailing `/` is also accepted, which is how NIP-86 clients
+/// sign (`u` = the relay URL). Pass the result as the `urls`
+/// argument of [eventoNip98SinFirma] or [pubkeyNip98].
 Set<String> urlsNip98(String host, String pathQuery, String? urlPublica) {
   final bases = <String>{
     if (urlPublica != null) urlPublica,
