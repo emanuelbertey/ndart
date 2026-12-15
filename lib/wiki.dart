@@ -29,12 +29,51 @@
 /// Tags desconocidos pasan: los clientes agregan los suyos
 /// (p. ej. `category`, `published_at`) sin que el relay los
 /// entienda.
+///
+/// NIP-54 wiki, relay side: the addressable article kind
+/// 30818 (several authors can write about the same topic;
+/// the identity is the normalized `d` tag), the merge
+/// request kind 818 and the addressable redirect kind
+/// 30819. Replacement by author+kind+`d` and the `#d`/`#a`/
+/// `#e`/`#p` filters are already handled by NIP-01/SQLite;
+/// which article to show among versions (reactions, WoT,
+/// lists) is the client's call. Here only the shape is
+/// validated.
+///
+/// The `d` must arrive already normalized as the spec
+/// requires: lowercase, spaces as `-`, punctuation/symbols
+/// dropped, repeated `-` collapsed and no `-` at the edges;
+/// non-ASCII letters (ñ, Cyrillic, Japanese) and digits are
+/// preserved. Without that, "Bitcoin" and "bitcoin" would
+/// be two different topics and the client's wikilink would
+/// not find the article.
+///
+/// Article: non-empty Djot `content` (the relay does not
+/// parse it, wikilinks belong to the client), optional
+/// unique `title`/`summary`, and at most one `a`/`e`
+/// reference to the original it was forked from, with a
+/// `fork` or `defer` marker on both if a marker is used
+/// (the spec asks for the two together to identify the
+/// exact version). Merge 818: one `a` to the target 30818
+/// article, one `p` to its author (it must match the
+/// coordinate's), one `e` with a `source` marker to the
+/// version to merge and at most one unmarked `e` to the
+/// base version. Redirect 30819: normalized `d` and one
+/// `a` to a 30818 of another topic (redirecting to itself
+/// is a loop). Unknown tags pass through: clients add their
+/// own (e.g. `category`, `published_at`) without the relay
+/// understanding them.
 library;
 
 import 'evento.dart';
 
+/// Kind of the addressable NIP-54 wiki article.
 const kindArticuloWiki = 30818;
+
+/// Kind of the NIP-54 wiki merge request.
 const kindMergeWiki = 818;
+
+/// Kind of the addressable NIP-54 wiki redirect.
 const kindRedirectWiki = 30819;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -44,6 +83,11 @@ final _espacio = RegExp(r'^\s$');
 /// Normalización del `d` de NIP-54: minúsculas, espacios a
 /// `-`, puntuación/símbolos fuera, `-` colapsados y sin
 /// bordes. "What's Up?" -> "whats-up", "Ñoño" -> "ñoño".
+///
+/// Normalization of the NIP-54 `d` tag: lowercase, spaces
+/// to `-`, punctuation/symbols dropped, `-` collapsed and
+/// trimmed from the edges. "What's Up?" becomes "whats-up",
+/// "Ñoño" becomes "ñoño".
 String normalizarDTagWiki(String valor) {
   final salida = StringBuffer();
   var ultimoFueGuion = true; // también recorta el borde inicial
@@ -90,6 +134,9 @@ bool _hintValido(String valor) {
 
 /// null si no es wiki o si está bien formado; motivo de
 /// rechazo si no.
+///
+/// Null when [evento] is not a wiki event or is well
+/// formed; the rejection reason otherwise.
 String? motivoWikiInvalido(Evento evento) {
   if (evento.kind != kindArticuloWiki &&
       evento.kind != kindMergeWiki &&
