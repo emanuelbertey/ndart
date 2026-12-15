@@ -17,3 +17,5 @@ export 'config_relay.dart' show ConfigRelay;
 export 'identidad.dart' show IdentidadRelay;
 export 'nips_soportados.dart' show nipsSoportados, extensionesNipSoportadas;
 export 'relay.dart' show RelayNostr;
+export 'config_relay.dart' show parsearToml;
+export 'ruta_config.dart' show resolverRutaConfig;

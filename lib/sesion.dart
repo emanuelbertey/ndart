@@ -20,7 +20,7 @@ import 'cache_lru.dart';
 import 'config_relay.dart';
 
 /// Una suscripción viva: conexión, subId y sus filtros. Es la
-/// referencia que guardan los índices por kind/autor de [Sesion].
+/// referencia que guardan los índices por id/kind/autor/tag de [Sesion].
 typedef Suscripcion = ({WebSocket ws, String subId, List<Filtro> filtros});
 
 class Sesion {
@@ -143,6 +143,25 @@ class Sesion {
   final _subsPorKind = <int, Set<Suscripcion>>{};
   final _subsSinKinds = <Suscripcion>{};
 
+  /// Tope de kinds de la unión para indexar por kind, como
+  /// los topes de id/autor/tag de abajo: un REQ válido trae
+  /// hasta 10 filtros x 1.000 kinds distintos, y sin tope la
+  /// suscripción quedaba referenciada bajo los 10.000 kinds
+  /// (200.000 referencias por conexión con sus 20 subs),
+  /// retenidas mientras viviera y recorridas enteras al
+  /// ponerla/quitarla — medido con
+  /// banco/bench_difusion_kinds_grande.py, 30 conexiones x 20
+  /// subs así tardaban 20,7 s en armarse y subían el RSS de
+  /// 348 a 676 MB; con el tope, 11,4 s y 351 a 504 MB (lo
+  /// que queda es la lista de kinds que el cliente mandó y
+  /// el filtro retiene). Sobre el tope la suscripción va a [_subsSinKinds] (candidata siempre,
+  /// probada con coincide, cuyo set de kinds es O(1)): no
+  /// crea un peor caso nuevo por evento, porque omitir
+  /// `kinds` ya deja la sub en ese conjunto con un REQ
+  /// mínimo. Una lista honesta de kinds de feed queda muy
+  /// por debajo de 64.
+  static const _maxKindsIndice = 64;
+
   /// Suscripciones en ambos conjuntos (algún filtro sin
   /// `kinds` y otro con kinds): son las únicas que pueden
   /// salir dos veces de [candidatas]. Sin ninguna, armar las
@@ -153,6 +172,29 @@ class Sesion {
   /// autor ajeno (banco/bench_candidatas.dart; por WS con
   /// usuarios Python, banco/bench_candidatas.py).
   final _subsMixtas = <Suscripcion>{};
+
+  /// Índice por id para la difusión en vivo: una
+  /// suscripción donde TODOS los filtros piden `ids`
+  /// exactos (hex64, como exige el REQ) solo puede
+  /// coincidir si el id del evento está en la unión de
+  /// esos ids, así que se indexa bajo cada uno y no entra
+  /// a ningún otro índice. Sin esto, 90 conexiones x 20
+  /// subs solo-`ids`[ajeno] (el cliente que espera un
+  /// evento puntual) caían en [_subsSinKinds] y eran 1.800
+  /// candidatas probadas con coincide en cada evento
+  /// honesto (~90 µs/evento en el hilo principal, banco/
+  /// bench_difusion_id.dart; controles por WS con usuarios
+  /// Python, banco/bench_difusion_id.py; al tope de 1.000
+  /// conexiones serían 20.000, ~1 ms/evento). El tope de
+  /// ids por suscripción acota las referencias que el
+  /// índice multiplica: una lista grande sigue por kind/
+  /// sin kinds, como antes. Un filtro sin `ids`, o con un
+  /// id que no es hex64 exacto (prefijo), descalifica a
+  /// toda la suscripción: ese filtro podría coincidir con
+  /// cualquier id. Se prueba antes que autor y tag: es el
+  /// índice más selectivo.
+  final _subsPorId = <String, Set<Suscripcion>>{};
+  static const _maxIdsIndice = 16;
 
   /// Índice por autor para la difusión en vivo: una
   /// suscripción donde TODOS los filtros piden `authors`
@@ -175,6 +217,81 @@ class Sesion {
   final _subsPorAutor = <String, Set<Suscripcion>>{};
   static const _maxAutoresIndice = 16;
 
+  /// Índice por tag para la difusión en vivo: una
+  /// suscripción donde TODOS los filtros comparten una letra
+  /// de tag (`#t` hashtag, `#h` grupo, `#p` menciones) solo
+  /// puede coincidir si el evento trae esa letra con un valor
+  /// de la unión de los filtros, así que se indexa bajo cada
+  /// (letra, valor) de la letra común con la unión más chica
+  /// y no entra al índice por kind ni a [_subsSinKinds]. Sin
+  /// esto, 90 conexiones x 20 subs kinds[1] #t[ajeno] eran
+  /// 1.800 candidatas probadas con coincide en cada kind 1
+  /// honesto (~336 µs/evento en el hilo principal, banco/
+  /// bench_difusion_tag.dart; por WS con usuarios Python,
+  /// banco/bench_difusion_tag.py; al tope de 1.000 conexiones
+  /// serían 20.000, ~3,7 ms/evento). El tope de valores por
+  /// suscripción acota las referencias que el índice
+  /// multiplica: una lista grande sigue por el índice de
+  /// kind, como antes. Se prueba después del índice por
+  /// autor, que es más selectivo; un filtro sin la letra
+  /// común descalifica a toda la suscripción.
+  final _subsPorTag = <(String, String), Set<Suscripcion>>{};
+  static const _maxValoresTagIndice = 16;
+
+  /// (letra común, unión de valores) de una suscripción
+  /// indexable por tag (ver [_subsPorTag]), o null si va por
+  /// kind/sin kinds. La unión vacía (todos los filtros con
+  /// esa letra en `[]`) nunca coincide y no se indexa en
+  /// ningún lado.
+  (String, Set<String>)? _tagDe(List<Filtro> filtros) {
+    if (filtros.isEmpty) return null;
+    var comunes = filtros.first.tagsFiltro.keys.toSet();
+    for (final f in filtros.skip(1)) {
+      comunes.retainWhere(f.tagsFiltro.containsKey);
+      if (comunes.isEmpty) return null;
+    }
+    (String, Set<String>)? mejor;
+    for (final letra in comunes) {
+      final valores = <String>{};
+      var pasaTope = false;
+      for (final f in filtros) {
+        for (final valor in f.tagsFiltro[letra]!) {
+          valores.add(valor);
+          if (valores.length > _maxValoresTagIndice) {
+            pasaTope = true;
+            break;
+          }
+        }
+        if (pasaTope) break;
+      }
+      if (pasaTope) continue;
+      if (mejor == null || valores.length < mejor.$2.length) {
+        mejor = (letra, valores);
+        if (valores.isEmpty) break;
+      }
+    }
+    return mejor;
+  }
+
+  /// Ids exactos de una suscripción indexable por id
+  /// (ver [_subsPorId]), o null si va por otro índice. La
+  /// unión vacía (todos los filtros con `ids: []`) nunca
+  /// coincide y no se indexa en ningún lado.
+  Set<String>? _idsDe(List<Filtro> filtros) {
+    if (filtros.isEmpty) return null;
+    final ids = <String>{};
+    for (final f in filtros) {
+      final delFiltro = f.ids;
+      if (delFiltro == null) return null;
+      for (final id in delFiltro) {
+        if (id.length != 64) return null;
+        ids.add(id);
+        if (ids.length > _maxIdsIndice) return null;
+      }
+    }
+    return ids;
+  }
+
   /// Autores exactos de una suscripción indexable por autor
   /// (ver [_subsPorAutor]), o null si va por kind/sin kinds.
   /// La unión vacía (todos los filtros con `authors: []`)
@@ -194,8 +311,13 @@ class Sesion {
     return autores;
   }
 
-  /// (kinds pedidos, ¿algún filtro sin kinds?) de una
-  /// suscripción, para indexarla y desindexarla igual.
+  /// (kinds pedidos, ¿va a sin-kinds?) de una suscripción,
+  /// para indexarla y desindexarla igual. Va a sin-kinds si
+  /// algún filtro no trae `kinds` o si la unión pasa
+  /// [_maxKindsIndice] (ahí kinds vuelve vacío: no se indexa
+  /// bajo ningún kind y no es mixta). El corte es temprano:
+  /// poner/quitar una sub de 10.000 kinds no arma la unión
+  /// entera para decidir.
   (Set<int>, bool) _kindsDe(List<Filtro> filtros) {
     final kinds = <int>{};
     var sinKinds = false;
@@ -203,24 +325,41 @@ class Sesion {
       if (f.kinds == null) {
         sinKinds = true;
       } else {
-        kinds.addAll(f.kinds!);
+        for (final kind in f.kinds!) {
+          kinds.add(kind);
+          if (kinds.length > _maxKindsIndice) return (const {}, true);
+        }
       }
     }
     return (kinds, sinKinds);
   }
 
   /// Registra o reemplaza la suscripción [subId] de [ws]
-  /// (clientes + índices por kind/autor, en el mismo paso).
+  /// (clientes + índices por id/kind/autor/tag, en el mismo paso).
   void ponerSuscripcion(WebSocket ws, String subId, List<Filtro> filtros) {
     final subs = clientes[ws];
     if (subs == null) return;
     quitarSuscripcion(ws, subId);
     subs[subId] = filtros;
     final ref = (ws: ws, subId: subId, filtros: filtros);
+    final ids = _idsDe(filtros);
+    if (ids != null) {
+      for (final id in ids) {
+        _subsPorId.putIfAbsent(id, () => {}).add(ref);
+      }
+      return;
+    }
     final autores = _autoresDe(filtros);
     if (autores != null) {
       for (final autor in autores) {
         _subsPorAutor.putIfAbsent(autor, () => {}).add(ref);
+      }
+      return;
+    }
+    final tag = _tagDe(filtros);
+    if (tag != null) {
+      for (final valor in tag.$2) {
+        _subsPorTag.putIfAbsent((tag.$1, valor), () => {}).add(ref);
       }
       return;
     }
@@ -241,12 +380,33 @@ class Sesion {
     final filtros = clientes[ws]?.remove(subId);
     if (filtros == null) return;
     final ref = (ws: ws, subId: subId, filtros: filtros);
+    final ids = _idsDe(filtros);
+    if (ids != null) {
+      for (final id in ids) {
+        final cubeta = _subsPorId[id];
+        if (cubeta != null && cubeta.remove(ref) && cubeta.isEmpty) {
+          _subsPorId.remove(id);
+        }
+      }
+      return;
+    }
     final autores = _autoresDe(filtros);
     if (autores != null) {
       for (final autor in autores) {
         final cubeta = _subsPorAutor[autor];
         if (cubeta != null && cubeta.remove(ref) && cubeta.isEmpty) {
           _subsPorAutor.remove(autor);
+        }
+      }
+      return;
+    }
+    final tag = _tagDe(filtros);
+    if (tag != null) {
+      for (final valor in tag.$2) {
+        final clave = (tag.$1, valor);
+        final cubeta = _subsPorTag[clave];
+        if (cubeta != null && cubeta.remove(ref) && cubeta.isEmpty) {
+          _subsPorTag.remove(clave);
         }
       }
       return;
@@ -262,27 +422,53 @@ class Sesion {
   }
 
   /// Suscripciones que pueden coincidir con [evento]: las sin
-  /// `kinds`, las indexadas bajo su kind y las indexadas bajo
-  /// su autor, sin repetir la que está en dos conjuntos. Las
-  /// de autor nunca están en los otros dos, así que el único
-  /// solape posible sigue siendo sin-kinds ∩ kind (mixtas):
-  /// sin mixtas se itera cada conjunto tal cual (o se
-  /// concatenan sin hashear) y solo con mixtas se paga el
-  /// `contains` por candidata del kind. El iterable devuelto
-  /// puede ser el conjunto vivo, como antes: quien difunde
-  /// no da de baja suscripciones en el mismo paso (la
+  /// `kinds`, las indexadas bajo su kind, las indexadas bajo
+  /// su id, las indexadas bajo su autor y las indexadas bajo
+  /// algún (letra, valor) de sus tags, sin repetir la que
+  /// está en dos conjuntos. Las de id, autor y tag nunca
+  /// están en los otros, así que los
+  /// únicos solapes posibles son sin-kinds ∩ kind (mixtas) y
+  /// una de tag bajo dos valores que el evento trae a la vez:
+  /// sin esos solapes se itera cada conjunto tal cual (o se
+  /// concatenan sin hashear) y solo con ellos se paga el
+  /// `contains`/Set de vistas por candidata. El iterable
+  /// devuelto puede ser el conjunto vivo, como antes: quien
+  /// difunde no da de baja suscripciones en el mismo paso (la
   /// saturación de la cola difiere la baja a un microtask,
   /// ver [registrar]).
   Iterable<Suscripcion> candidatas(Evento evento) {
     final porKind = _subsPorKind[evento.kind];
+    final porId = _subsPorId[evento.id];
     final porAutor = _subsPorAutor[evento.pubkey];
     final hayKind = porKind != null && porKind.isNotEmpty;
+    final hayId = porId != null && porId.isNotEmpty;
     final hayAutor = porAutor != null && porAutor.isNotEmpty;
-    if (_subsSinKinds.isEmpty) {
-      if (!hayAutor) return porKind ?? const [];
-      if (!hayKind) return porAutor;
-    } else if (!hayKind && !hayAutor) {
-      return _subsSinKinds;
+    // Cubetas de tag que el evento toca, sin repetir la misma
+    // cubeta si el evento repite el valor.
+    final porTag = <Set<Suscripcion>>[];
+    if (_subsPorTag.isNotEmpty) {
+      for (final t in evento.tags) {
+        if (t.length < 2 || t[0].length != 1) continue;
+        final cubeta = _subsPorTag[(t[0], t[1])];
+        if (cubeta != null &&
+            cubeta.isNotEmpty &&
+            !porTag.any((c) => identical(c, cubeta))) {
+          porTag.add(cubeta);
+        }
+      }
+    }
+    final fuentes = (_subsSinKinds.isEmpty ? 0 : 1) +
+        (hayKind ? 1 : 0) +
+        (hayId ? 1 : 0) +
+        (hayAutor ? 1 : 0) +
+        porTag.length;
+    if (fuentes == 0) return const [];
+    if (fuentes == 1) {
+      if (_subsSinKinds.isNotEmpty) return _subsSinKinds;
+      if (hayKind) return porKind;
+      if (hayId) return porId;
+      if (hayAutor) return porAutor;
+      return porTag.single;
     }
     return () sync* {
       yield* _subsSinKinds;
@@ -295,7 +481,18 @@ class Sesion {
           }
         }
       }
+      if (hayId) yield* porId;
       if (hayAutor) yield* porAutor;
+      if (porTag.length == 1) {
+        yield* porTag.single;
+      } else if (porTag.length > 1) {
+        final vistas = <Suscripcion>{};
+        for (final cubeta in porTag) {
+          for (final sub in cubeta) {
+            if (vistas.add(sub)) yield sub;
+          }
+        }
+      }
     }();
   }
 
@@ -517,7 +714,7 @@ class Sesion {
     // Idempotente: onDone y detener() pueden llamarla dos veces.
     final ip = ips.remove(ws);
     if (ip != null) liberarReserva(ip);
-    // Bajar las suscripciones de los índices por kind/autor antes de
+    // Bajar las suscripciones de los índices por id/kind/autor/tag antes de
     // soltar la conexión: si no, la difusión seguiría probando
     // (y reteniendo) los filtros de un cliente que ya se fue.
     for (final subId in clientes[ws]?.keys.toList() ?? const <String>[]) {
