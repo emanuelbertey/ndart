@@ -1,6 +1,10 @@
 /// Esquema y migraciones de la base del relay: tablas de
 /// eventos/tags/tumbas, expiración NIP-40, índice de tags y
 /// FTS5 de búsqueda NIP-50.
+///
+/// Relay database schema and migrations: event/tag/tombstone
+/// tables, NIP-40 expiration, the tag index and the NIP-50
+/// FTS5 search index.
 library;
 
 import 'dart:convert';
@@ -12,6 +16,15 @@ import 'fila_evento.dart';
 import 'sqlite_preparadas.dart';
 
 /// Tablas e índices base, si la base es nueva.
+///
+/// Creates the base tables and indexes if the database is new:
+/// `events`, the denormalized `event_tags` index table (with
+/// its date-ordered `(name, value, created_at, event_id)`
+/// index, so a tag walk can stop at the REQ limit) and the
+/// `borrados_id` / `borrados_coord` tombstone tables. On an
+/// older database it also adds the missing
+/// `event_tags.created_at` column before that index is built;
+/// backfilling old rows is [EsquemaSqlite.migrarTagsFecha].
 void crearTablasEventos(Database db) {
   db.execute('''
   CREATE TABLE IF NOT EXISTS events (
@@ -75,7 +88,14 @@ void crearTablasEventos(Database db) {
   db.execute('DROP INDEX IF EXISTS idx_event_tags_name_value');
 }
 
+/// One-time migrations for databases created by older versions,
+/// each gated by `PRAGMA user_version` so reopening an already
+/// migrated database does not rescan it. Run once at startup,
+/// after [crearTablasEventos].
 class EsquemaSqlite {
+  /// Wraps the open database, its prepared statements and the
+  /// expired-event purge callback (called by [migrarExpiracion]
+  /// on every open, entering through the expiration index).
   EsquemaSqlite(this._db, this._preparadas, this._purgarExpirados);
 
   final Database _db;
@@ -101,6 +121,14 @@ class EsquemaSqlite {
   /// guardar: indexar trigramas suma trabajo por evento nuevo
   /// (banco/bench_guardar.dart), a cambio de que buscar deje de
   /// ser lineal en el tamaño de la base.
+  ///
+  /// Creates the FTS5 trigram full-text index used by NIP-50
+  /// `search` (see consulta_sql.dart), with external content
+  /// (`content='events'`, so text is not duplicated) and
+  /// insert/delete/update triggers keeping it in sync —
+  /// including NIP-09/40/62 deletions, which go through
+  /// DELETE. An older database is indexed once with `rebuild`
+  /// when the table first appears.
   void migrarBusqueda() {
     final existe = _db
         .select("SELECT 1 FROM sqlite_master WHERE name = 'events_fts'")
@@ -147,6 +175,13 @@ class EsquemaSqlite {
   /// si el proceso muere a mitad del backfill, `user_version`
   /// todavía no subió y la próxima apertura lo repite. La purga
   /// de vencidos sí corre siempre: entra por el índice.
+  ///
+  /// Adds the NIP-40 `expiration` column to older databases,
+  /// backfills it once from the stored tags (`user_version` 2,
+  /// after the 1 from [migrarTags]), builds the purge index,
+  /// and always purges already-expired events. If the process
+  /// dies mid-backfill the version has not risen yet, so the
+  /// next open repeats it.
   void migrarExpiracion() {
     final columnas = _db.select('PRAGMA table_info(events)');
     if (!columnas.any((f) => f['name'] == 'expiration')) {
@@ -174,6 +209,13 @@ class EsquemaSqlite {
   /// backfill de `event_tags` desde el JSON de tags, una sola vez
   /// (PRAGMA user_version). Solo tags de una letra: son los que
   /// un filtro `#x` puede pedir.
+  ///
+  /// On older databases, drops the old single-column indexes
+  /// (replaced by composite ones) and backfills `event_tags`
+  /// from the stored tag JSON, once (`user_version` 1). Only
+  /// single-letter tags are indexed: those are the ones a
+  /// `#x` filter can ask for. Runs in a transaction; on error
+  /// it rolls back and rethrows.
   void migrarTags() {
     final version = _db.select('PRAGMA user_version').first.values.first as int;
     if (version >= 1) return;
@@ -204,6 +246,14 @@ class EsquemaSqlite {
   /// `guardar`/`migrarTags` con la suya, y un evento con
   /// created_at 0 queda en 0, que es su fecha. Si el proceso
   /// muere a mitad, la versión no subió y se repite al abrir.
+  ///
+  /// Backfills `event_tags.created_at` on databases from
+  /// before that column existed (see [crearTablasEventos]),
+  /// once (`user_version` 3, after the 2 from
+  /// [migrarExpiracion] so it cannot mask that backfill).
+  /// Only rows still at 0 are touched; if the process dies
+  /// mid-way the version has not risen and it repeats on the
+  /// next open.
   void migrarTagsFecha() {
     final version = _db.select('PRAGMA user_version').first.values.first as int;
     if (version >= 3) return;
