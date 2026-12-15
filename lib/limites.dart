@@ -11,9 +11,12 @@ import 'hex.dart';
 
 /// Tamaño máximo de un mensaje WS entrante, en caracteres
 /// (≈ bytes: el UTF-8 nunca ocupa menos que los code units).
-/// Ojo: este tope mira el mensaje ya descomprimido, por eso el
-/// upgrade WS va sin permessage-deflate (ver relay.dart): con
-/// compresión, 65 KB en el cable inflaban 64 MB antes del tope.
+/// Ojo: este tope mira el mensaje ya ensamblado, así que el
+/// transporte acota antes los bytes ensamblados a 3x este
+/// valor y no negocia permessage-deflate (ver
+/// conexion_ws.dart): con compresión, 65 KB en el cable
+/// inflaban 64 MB antes del tope, y fragmentando sin FIN se
+/// acumulaba sin límite.
 const maxMensaje = 131072; // 128 KiB
 
 /// Adelanto máximo de `created_at` sobre el reloj del relay,

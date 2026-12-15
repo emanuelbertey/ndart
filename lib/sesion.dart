@@ -9,6 +9,7 @@ import 'dart:math';
 import 'almacen_sqlite.dart';
 import 'cache_grupos.dart';
 import 'cola_salida.dart';
+import 'conexion_ws.dart';
 import 'evento.dart';
 import 'gestion.dart';
 import 'hex.dart';
@@ -21,7 +22,7 @@ import 'config_relay.dart';
 
 /// Una suscripción viva: conexión, subId y sus filtros. Es la
 /// referencia que guardan los índices por id/kind/autor/tag de [Sesion].
-typedef Suscripcion = ({WebSocket ws, String subId, List<Filtro> filtros});
+typedef Suscripcion = ({ConexionWs ws, String subId, List<Filtro> filtros});
 
 class Sesion {
   Sesion(this.almacen,
@@ -98,13 +99,13 @@ class Sesion {
   final int dificultadMinimaPow;
 
   /// Sesiones negentropy NIP-77 vivas por conexión: subId -> estado.
-  final negentropias = <WebSocket, Map<String, Object>>{};
+  final negentropias = <ConexionWs, Map<String, Object>>{};
 
   /// Invitación NIP-43 (28935) viva por conexión: repetir el REQ
   /// reusa este evento en vez de acuñar otro claim y firmar de
   /// nuevo (ver limites.dart, maxClaimsPendientes). Si el claim
   /// ya se usó en un join, el próximo REQ acuña una nueva.
-  final invitaciones = <WebSocket, Evento>{};
+  final invitaciones = <ConexionWs, Evento>{};
 
   /// Techo de claims pendientes para la acuñación automática;
   /// configurable para testearlo sin acuñar 1.000.
@@ -123,7 +124,7 @@ class Sesion {
   /// Vista del cache global de estados (compatibilidad con
   /// tests/banco que miden su tamaño).
   CacheLruBytes<String, Object?> get cacheGrupos => cacheGruposGlobal.estados;
-  final clientes = <WebSocket, Map<String, List<Filtro>>>{};
+  final clientes = <ConexionWs, Map<String, List<Filtro>>>{};
 
   /// Índice de suscripciones por kind para la difusión en vivo:
   /// probar cada evento contra todas las suscripciones vivas
@@ -336,7 +337,7 @@ class Sesion {
 
   /// Registra o reemplaza la suscripción [subId] de [ws]
   /// (clientes + índices por id/kind/autor/tag, en el mismo paso).
-  void ponerSuscripcion(WebSocket ws, String subId, List<Filtro> filtros) {
+  void ponerSuscripcion(ConexionWs ws, String subId, List<Filtro> filtros) {
     final subs = clientes[ws];
     if (subs == null) return;
     quitarSuscripcion(ws, subId);
@@ -376,7 +377,7 @@ class Sesion {
   /// Baja la suscripción [subId] de [ws] (CLOSE, REQ rechazado
   /// o reemplazado, desconexión): clientes e índice a la vez,
   /// así ninguna referencia queda viva tras el cierre.
-  void quitarSuscripcion(WebSocket ws, String subId) {
+  void quitarSuscripcion(ConexionWs ws, String subId) {
     final filtros = clientes[ws]?.remove(subId);
     if (filtros == null) return;
     final ref = (ws: ws, subId: subId, filtros: filtros);
@@ -506,7 +507,7 @@ class Sesion {
   final int topeColaSalida;
 
   /// Cola de salida de cada conexión viva (backpressure).
-  final colas = <WebSocket, ColaSalida>{};
+  final colas = <ConexionWs, ColaSalida>{};
 
   /// Registra una conexión recién upgradeada: suscripciones
   /// vacías, IP para el cupo y bomba de salida acotada. Si la
@@ -517,7 +518,7 @@ class Sesion {
   /// mata el ping sin pong y el buffer interno ya es acotado.
   /// Mientras tanto _alMensaje ignora lo que mande: sin registro
   /// en clientes no hay handler que lo atienda.
-  void registrar(WebSocket ws, String ip) {
+  void registrar(ConexionWs ws, String ip) {
     clientes[ws] = {};
     ips[ws] = ip;
     late final ColaSalida cola;
@@ -530,7 +531,7 @@ class Sesion {
         await cola.bombaTerminada
             .timeout(const Duration(seconds: 5), onTimeout: () {});
         try {
-          await ws.close(1008, 'consumidor lento: cola de salida llena');
+          await ws.cerrar(1008, 'consumidor lento: cola de salida llena');
         } catch (_) {}
       });
     });
@@ -538,11 +539,10 @@ class Sesion {
     cola.bombear(ws);
   }
 
-  /// Cierre ordenado al detener el relay: terminar la bomba
-  /// antes de ws.close() (con el stream atado close tira Bad
-  /// state); si no drena en 2 s, el cierre forzado del servidor
-  /// HTTP destruye el socket igual.
-  Future<void> cerrarConexion(WebSocket ws) async {
+  /// Cierre ordenado al detener el relay: esperar que la bomba
+  /// entregue lo encolado antes del frame close; si no drena
+  /// en 2 s se cierra igual (cerrar destruye tras su tope).
+  Future<void> cerrarConexion(ConexionWs ws) async {
     final cola = colas[ws];
     olvidar(ws);
     if (cola != null) {
@@ -550,7 +550,7 @@ class Sesion {
           .timeout(const Duration(seconds: 2), onTimeout: () {});
     }
     try {
-      await ws.close();
+      await ws.cerrar();
     } catch (_) {}
   }
 
@@ -558,7 +558,7 @@ class Sesion {
   /// hace antes del upgrade (sincrónica, sin carrera entre
   /// pedidos simultáneos) y se libera al cerrar o si el
   /// upgrade falla.
-  final ips = <WebSocket, String>{};
+  final ips = <ConexionWs, String>{};
   final _conexionesPorIp = <String, int>{};
   var _conexiones = 0;
 
@@ -586,13 +586,13 @@ class Sesion {
   /// autenticadas en ella. El desafío se emite cuando hace falta
   /// (p. ej. pedir kind 1059, NIP-17), no al conectar, para no
   /// romper clientes que no conocen AUTH.
-  final desafios = <WebSocket, String>{};
-  final autenticados = <WebSocket, Set<String>>{};
+  final desafios = <ConexionWs, String>{};
+  final autenticados = <ConexionWs, Set<String>>{};
 
   /// Rate limit por conexión (ver limites.dart).
-  final cubetas = <WebSocket, CubetaTokens>{};
+  final cubetas = <ConexionWs, CubetaTokens>{};
 
-  bool permitirMensaje(WebSocket ws) => cubetas
+  bool permitirMensaje(ConexionWs ws) => cubetas
       .putIfAbsent(
           ws,
           () => CubetaTokens(
@@ -607,7 +607,7 @@ class Sesion {
   /// conexiones, rate-limit sostenido), nunca por una
   /// desconexión normal: el honesto reconecta al instante.
   final _enfriamientoIp = <String, DateTime>{};
-  final _rechazosRate = <WebSocket, int>{};
+  final _rechazosRate = <ConexionWs, int>{};
 
   void marcarAbusoIp(String ip) {
     final espera = config.reconexionEsperaSegundos;
@@ -634,7 +634,7 @@ class Sesion {
 
   /// Cuenta un rechazo por rate-limit; true si ya es sostenido
   /// (200 rechazos en la conexión) y hay que cortar + enfriar.
-  bool registrarRechazoRate(WebSocket ws) {
+  bool registrarRechazoRate(ConexionWs ws) {
     final n = (_rechazosRate[ws] ?? 0) + 1;
     _rechazosRate[ws] = n;
     if (n < 200) return false;
@@ -645,9 +645,9 @@ class Sesion {
 
   /// Tope del aviso rate-limited por conexión (ver limites.dart):
   /// rechazar en silencio, avisar como mucho 1 vez/s.
-  final avisosRate = <WebSocket, AvisoLimitado>{};
+  final avisosRate = <ConexionWs, AvisoLimitado>{};
 
-  bool debeAvisarRateLimit(WebSocket ws) =>
+  bool debeAvisarRateLimit(ConexionWs ws) =>
       avisosRate.putIfAbsent(ws, AvisoLimitado.new).debeAvisar();
 
   /// Rate limit HTTP por IP (ver limites.dart); configurable
@@ -699,7 +699,7 @@ class Sesion {
   /// challenge que no coincide. Re-mandar el mismo no cambia
   /// la semántica (el cliente que no lo vio lo recibe igual) y
   /// el costo por pedido queda en el jsonEncode del AUTH.
-  String emitirDesafio(WebSocket ws) {
+  String emitirDesafio(ConexionWs ws) {
     var desafio = desafios[ws];
     if (desafio == null) {
       final rnd = Random.secure();
@@ -710,7 +710,7 @@ class Sesion {
     return desafio;
   }
 
-  void olvidar(WebSocket ws) {
+  void olvidar(ConexionWs ws) {
     // Idempotente: onDone y detener() pueden llamarla dos veces.
     final ip = ips.remove(ws);
     if (ip != null) liberarReserva(ip);
@@ -731,7 +731,7 @@ class Sesion {
     colas.remove(ws)?.cerrar();
   }
 
-  void enviar(WebSocket ws, List<dynamic> mensaje) {
+  void enviar(ConexionWs ws, List<dynamic> mensaje) {
     // Red de seguridad del eco (ver limites.dart, ecoAcotado):
     // las respuestas de control nunca necesitan más de
     // maxEcoControl caracteres por elemento; un motivo que cita
@@ -754,7 +754,7 @@ class Sesion {
   /// bytes UTF-8 del texto (el REQ los suma para su tanda): la
   /// difusión pasa [bytesUtf8] ya contado una vez por subId y
   /// no se re-cuenta por suscripto.
-  int enviarTexto(WebSocket ws, String texto, {int? bytesUtf8}) {
+  int enviarTexto(ConexionWs ws, String texto, {int? bytesUtf8}) {
     final bytes = bytesUtf8 ?? largoUtf8(texto);
     colas[ws]?.encolar(texto, bytes);
     return bytes;
@@ -762,7 +762,7 @@ class Sesion {
 
   /// Espera a que la cola de salida de [ws] drene (REQ grande
   /// por tandas, ver cola_salida.dart).
-  Future<void> esperarDrenaje(WebSocket ws) =>
+  Future<void> esperarDrenaje(ConexionWs ws) =>
       colas[ws]?.esperarDrenaje() ?? Future<void>.value();
 }
 

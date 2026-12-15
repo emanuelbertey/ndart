@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'almacen_sqlite.dart';
+import 'conexion_ws.dart';
 import 'identidad.dart';
 import 'nips_soportados.dart';
 import 'publicacion_relay.dart';
@@ -220,31 +221,41 @@ class RelayNostr {
       await solicitud.response.close();
       return;
     }
-    // Sin permessage-deflate: dart:io no acota lo descomprimido y
-    // el tope maxMensaje mira el string ya inflado, así que un
-    // frame de 65 KB en el cable inflaba 64 MB en memoria (RSS
-    // 254 -> 386 MB con un solo mensaje, banco/deflate.py). El
-    // rate limit no ayuda: alcanza un mensaje por conexión.
-    WebSocket ws;
+    // Framing propio con tope de ensamblado (conexion_ws.dart):
+    // dart:io entregaba el mensaje ya ensamblado sin límite, así
+    // que frames de continuación sin FIN acumulaban en memoria
+    // antes de que maxMensaje pudiera rechazar nada (30 MiB sin
+    // FIN, RSS +40 MiB, banco/bench_fragmentos_ws.py), y con
+    // permessage-deflate un frame de 65 KB inflaba 64 MB
+    // (banco/deflate.py). Acá no se negocia extensión alguna y
+    // el tope en bytes (3x maxMensaje, ver conexion_ws.dart) se
+    // decide en la cabecera del frame: 1009 sin leer el payload.
+    ConexionWs? ws;
     try {
-      ws = await WebSocketTransformer.upgrade(solicitud,
-          compression: CompressionOptions.compressionOff);
+      ws = await ConexionWs.aceptar(solicitud,
+          maxBytesMensaje: sesion.config.maxMensaje * 3,
+          intervaloPing: intervaloPing);
     } catch (_) {
       sesion.liberarReserva(ipConexion);
       rethrow;
     }
-    sesion.registrar(ws, ipConexion);
-    // Ping periódico: sin pong en el intervalo, dart:io cierra y
-    // onDone libera cupo y suscripciones (ver limites.dart).
-    ws.pingInterval = intervaloPing;
-    ws.listen(
-      (datos) => _alMensaje(ws, datos),
-      onDone: () => sesion.olvidar(ws),
-      onError: (_) => sesion.olvidar(ws),
+    if (ws == null) {
+      sesion.liberarReserva(ipConexion);
+      return;
+    }
+    final conexion = ws;
+    sesion.registrar(conexion, ipConexion);
+    // Ping periódico dentro de la conexión: sin pong en el
+    // intervalo destruye el socket y onDone libera cupo y
+    // suscripciones (ver limites.dart).
+    conexion.mensajes.listen(
+      (datos) => _alMensaje(conexion, datos),
+      onDone: () => sesion.olvidar(conexion),
+      onError: (_) => sesion.olvidar(conexion),
     );
   }
 
-  void _alMensaje(WebSocket ws, dynamic datos) {
+  void _alMensaje(ConexionWs ws, dynamic datos) {
     // Conexión cortada por cola de salida saturada (o ya
     // olvidada) cuyo socket todavía no murió: no se atiende.
     if (!sesion.clientes.containsKey(ws)) return;
@@ -261,7 +272,7 @@ class RelayNostr {
       // Rate-limit sostenido = abuso: cortar y enfriar la IP.
       if (sesion.registrarRechazoRate(ws)) {
         sesion.olvidar(ws);
-        ws.close(1008, 'rate-limit sostenido').ignore();
+        ws.cerrar(1008, 'rate-limit sostenido').ignore();
       }
       return;
     }

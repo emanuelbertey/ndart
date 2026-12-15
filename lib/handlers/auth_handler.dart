@@ -9,7 +9,7 @@
 /// espera para un EOSE normal, antes de este orden).
 library;
 
-import 'dart:io';
+import '../conexion_ws.dart';
 
 import '../autenticacion.dart';
 import '../evento.dart';
@@ -18,7 +18,7 @@ import '../sesion.dart';
 
 /// ¿La conexión ya llegó al tope de pubkeys autenticadas y esta
 /// sería una nueva? (ver limites.dart, maxAutenticadosPorConexion).
-bool _sinCupo(Sesion sesion, WebSocket ws, String pubkey) {
+bool _sinCupo(Sesion sesion, ConexionWs ws, String pubkey) {
   final autenticados = sesion.autenticados[ws];
   return autenticados != null &&
       autenticados.length >= sesion.config.maxAutenticadosPorConexion &&
@@ -29,7 +29,7 @@ String _motivoSinCupo(Sesion sesion) =>
     'blocked: máximo ${sesion.config.maxAutenticadosPorConexion} pubkeys '
     'autenticadas por conexión';
 
-void alAuth(Sesion sesion, WebSocket ws, List<dynamic> mensaje) {
+void alAuth(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   final evento = mensaje.length >= 2 ? Evento.desdeJson(mensaje[1]) : null;
   if (evento == null) {
     sesion.enviar(ws, ['NOTICE', 'error: AUTH mal formado']);

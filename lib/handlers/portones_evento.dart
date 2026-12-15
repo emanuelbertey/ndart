@@ -5,7 +5,7 @@
 /// aplica) y devuelve false.
 library;
 
-import 'dart:io';
+import '../conexion_ws.dart';
 
 import '../borrador.dart';
 import '../datos_app.dart';
@@ -14,7 +14,7 @@ import '../pow.dart';
 import '../protegido.dart';
 import '../sesion.dart';
 
-bool pasaPortonesEvento(Sesion sesion, WebSocket ws, Evento evento) {
+bool pasaPortonesEvento(Sesion sesion, ConexionWs ws, Evento evento) {
   // NIP-98: el token HTTP kind 27235 va en el header Authorization,
   // no se publica por WebSocket: difundirlo regalaría un token
   // válido (60 s) a cualquier suscripto para replay contra el RPC.

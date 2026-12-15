@@ -1,7 +1,7 @@
 /// Portón de lectura y difusión en vivo de grupos NIP-29.
 library;
 
-import 'dart:io';
+import 'conexion_ws.dart';
 
 import 'difusion.dart';
 import 'evento.dart';
@@ -52,7 +52,7 @@ void difundirGrupo(Sesion sesion, Evento e) {
   final textos = TextosEvento(e);
   // Solo las candidatas por kind/autor (índices en sesion.dart); el
   // portón se prueba una vez por conexión candidata.
-  final pasaPorton = <WebSocket, bool>{};
+  final pasaPorton = <ConexionWs, bool>{};
   for (final sub in sesion.candidatas(e)) {
     final pasa = pasaPorton.putIfAbsent(
         sub.ws, () => porton(sesion.autenticados[sub.ws] ?? const <String>{}));

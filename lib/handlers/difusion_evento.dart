@@ -5,7 +5,7 @@
 /// y grupo privado NIP-29).
 library;
 
-import 'dart:io';
+import '../conexion_ws.dart';
 
 import '../billetera.dart';
 import '../borrador.dart';
@@ -51,8 +51,8 @@ void difundirEvento(Sesion sesion, Evento evento) {
   // kinds o autores ajenos. Los
   // portones por conexión se resuelven una vez por conexión
   // candidata y se cachean para sus demás suscripciones.
-  final pasaPortones = <WebSocket, bool>{};
-  bool pasa(WebSocket ws) => pasaPortones.putIfAbsent(ws, () {
+  final pasaPortones = <ConexionWs, bool>{};
+  bool pasa(ConexionWs ws) => pasaPortones.putIfAbsent(ws, () {
         final aut = sesion.autenticados[ws] ?? const <String>{};
         // NIP-17/59: el gift wrap en vivo (1059 y el efímero
         // 21059) solo va a su destinatario autenticado en esa

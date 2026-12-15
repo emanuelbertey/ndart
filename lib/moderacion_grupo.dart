@@ -5,7 +5,7 @@
 /// no se guardan ni se difunden en claro.
 library;
 
-import 'dart:io';
+import 'conexion_ws.dart';
 
 import 'cache_grupos.dart';
 import 'estado_grupo.dart';
@@ -28,7 +28,7 @@ class ManejadorModeracionGrupo {
   ManejadorModeracionGrupo(this.sesion, this.ws, this.e);
 
   final Sesion sesion;
-  final WebSocket ws;
+  final ConexionWs ws;
   final Evento e;
 
   late final String _id;
@@ -309,5 +309,5 @@ class ManejadorModeracionGrupo {
 
 /// Maneja moderación/join/leave NIP-29. true si lo consumió
 /// (siempre responde OK); false si no es evento especial.
-bool manejarEventoGrupo(Sesion sesion, WebSocket ws, Evento e) =>
+bool manejarEventoGrupo(Sesion sesion, ConexionWs ws, Evento e) =>
     ManejadorModeracionGrupo(sesion, ws, e).manejar();

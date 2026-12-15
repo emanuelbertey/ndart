@@ -1,16 +1,16 @@
 /// Cola de salida por conexión con backpressure real: los textos
-/// se encolan acá y una bomba `async*` los entrega al WebSocket
-/// con `addStream`, que deja de tirar del generador cuando el
-/// buffer del socket se llena (medido: un cliente que no lee
-/// frenó la bomba a los ~26 mensajes de 100 KB). Así lo encolado
-/// sin entregar se puede contar y acotar; con `ws.add` directo
-/// dart:io acumulaba sin límite (ver limites.dart,
+/// se encolan acá y una bomba `async*` los entrega a la
+/// conexión (conexion_ws.dart), que espera drenaje del socket
+/// cada 256 KiB sin flush y así deja de tirar del generador
+/// cuando el cliente no lee. Así lo encolado sin entregar se
+/// puede contar y acotar; escribiendo directo al socket sin
+/// esperar drenaje se acumula sin límite (ver limites.dart,
 /// maxColaSalidaBytes).
 library;
 
 import 'dart:async';
 import 'dart:collection';
-import 'dart:io';
+import 'conexion_ws.dart';
 
 /// Bytes que [texto] ocupa en UTF-8, sin codificarlo (sin
 /// asignar la lista de bytes): el tope de la cola es en bytes,
@@ -70,10 +70,9 @@ class ColaSalida {
   int get bytesEncolados => _bytes;
 
   /// Arranca la bomba hacia [ws]. El futuro queda guardado para
-  /// poder esperar el fin del stream antes de `ws.close()`
-  /// (con el stream atado, close tira Bad state).
-  void bombear(WebSocket ws) {
-    _bomba = ws.addStream(_flujo()).catchError((Object _) {});
+  /// poder esperar que lo encolado salga antes de cerrar.
+  void bombear(ConexionWs ws) {
+    _bomba = ws.agregarFlujo(_flujo());
   }
 
   Future<void> get bombaTerminada => _bomba ?? Future<void>.value();
@@ -122,8 +121,8 @@ class ColaSalida {
   }
 
   /// Descarta lo encolado y termina el flujo. Lo ya entregado al
-  /// socket (buffer interno de dart:io, acotado por la bomba)
-  /// queda hasta que el cliente drene o el ping lo corte.
+  /// socket (acotado por el flush de la bomba) queda hasta que
+  /// el cliente drene o el ping lo corte.
   void cerrar() {
     if (_cerrada) return;
     _cerrada = true;

@@ -11,7 +11,7 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
+import '../conexion_ws.dart';
 
 import '../acceso.dart';
 import '../evento.dart';
@@ -32,7 +32,7 @@ import 'validadores_listas.dart';
 import 'validadores_multimedia.dart';
 import 'validadores_sociales.dart';
 
-void alEvento(Sesion sesion, WebSocket ws, List<dynamic> mensaje) {
+void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   final evento = mensaje.length >= 2 ? Evento.desdeJson(mensaje[1]) : null;
   if (evento == null) {
     // NIP-01: OK MUST en respuesta a EVENT; si trae id se
@@ -138,7 +138,7 @@ void alEvento(Sesion sesion, WebSocket ws, List<dynamic> mensaje) {
 
 /// Evento ya verificado: reglas por NIP, guardar y difundir.
 /// Corre en el hilo principal y en orden de llegada.
-void _procesar(Sesion sesion, WebSocket ws, Evento evento) {
+void _procesar(Sesion sesion, ConexionWs ws, Evento evento) {
   if (!pasaPortonesEvento(sesion, ws, evento)) return;
   final g = sesion.gestion;
   final motivoCadena = motivoContenidoInvalido(evento);

@@ -3,7 +3,7 @@
 /// transporte, filtro, límites y portón 1059 (NIP-17).
 library;
 
-import 'dart:io';
+import '../conexion_ws.dart';
 
 import '../billetera.dart';
 import '../borrador.dart';
@@ -22,7 +22,7 @@ import '../sesion.dart';
 /// blocked con este máximo como 4º elemento (NIP-77).
 const maxRegistrosNeg = 50000;
 
-void _err(Sesion s, WebSocket ws, String subId, String motivo, [int? maximo]) {
+void _err(Sesion s, ConexionWs ws, String subId, String motivo, [int? maximo]) {
   s.negentropias[ws]?.remove(subId);
   s.enviar(
       ws, ['NEG-ERR', ecoAcotado(subId), motivo, if (maximo != null) maximo]);
@@ -40,7 +40,7 @@ void _err(Sesion s, WebSocket ws, String subId, String motivo, [int? maximo]) {
 bool _hexValido(String h) => h.length.isEven && esHexMinuscula(h, h.length);
 
 void _responder(
-    Sesion s, WebSocket ws, String subId, Negentropy neg, String mensajeHex) {
+    Sesion s, ConexionWs ws, String subId, Negentropy neg, String mensajeHex) {
   try {
     final r = neg.reconcile(hexABytes(mensajeHex));
     if (r.respuesta != null) {
@@ -51,7 +51,7 @@ void _responder(
   }
 }
 
-void alNegOpen(Sesion s, WebSocket ws, List<dynamic> mensaje) {
+void alNegOpen(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
   if (mensaje.length < 2 || mensaje[1] is! String) {
     s.enviar(ws, ['NOTICE', 'error: NEG-OPEN sin subscription id']);
     return;
@@ -152,7 +152,7 @@ void alNegOpen(Sesion s, WebSocket ws, List<dynamic> mensaje) {
   _responder(s, ws, subId, neg, mensaje[3] as String);
 }
 
-void alNegMsg(Sesion s, WebSocket ws, List<dynamic> mensaje) {
+void alNegMsg(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
   if (mensaje.length < 2 || mensaje[1] is! String) {
     s.enviar(ws, ['NOTICE', 'error: NEG-MSG sin subscription id']);
     return;
@@ -172,7 +172,7 @@ void alNegMsg(Sesion s, WebSocket ws, List<dynamic> mensaje) {
   _responder(s, ws, subId, neg, mensaje[2] as String);
 }
 
-void alNegClose(Sesion s, WebSocket ws, List<dynamic> mensaje) {
+void alNegClose(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
   if (mensaje.length >= 2 && mensaje[1] is String) {
     s.negentropias[ws]?.remove(mensaje[1]);
   }

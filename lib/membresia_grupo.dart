@@ -3,7 +3,7 @@
 /// secuencia canónica es el 9000/9001 que emite el relay.
 library;
 
-import 'dart:io';
+import 'conexion_ws.dart';
 
 import 'cache_grupos.dart';
 import 'estado_grupo.dart';
@@ -22,7 +22,7 @@ class ManejadorMembresiaGrupo {
       this.sesion, this.ws, this.e, this._id, this._estado, this._ok);
 
   final Sesion sesion;
-  final WebSocket ws;
+  final ConexionWs ws;
   final Evento e;
   final String _id;
   final EstadoGrupo _estado;

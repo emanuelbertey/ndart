@@ -7,7 +7,7 @@
 /// como manda la NIP-45.
 library;
 
-import 'dart:io';
+import '../conexion_ws.dart';
 
 import '../billetera.dart';
 import '../borrador.dart';
@@ -20,7 +20,7 @@ import '../limites.dart';
 import '../mensaje_directo.dart';
 import '../sesion.dart';
 
-void alCount(Sesion sesion, WebSocket ws, List<dynamic> mensaje) {
+void alCount(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   if (mensaje.length < 3 || mensaje[1] is! String) {
     sesion.enviar(ws, ['NOTICE', 'error: COUNT sin query id o filtros']);
     return;

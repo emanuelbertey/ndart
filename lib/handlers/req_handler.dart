@@ -2,7 +2,7 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
+import '../conexion_ws.dart';
 import 'dart:math';
 
 import '../acceso.dart';
@@ -17,7 +17,7 @@ import '../limites.dart';
 import '../mensaje_directo.dart';
 import '../sesion.dart';
 
-Future<void> alReq(Sesion sesion, WebSocket ws, List<dynamic> mensaje) async {
+Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
   // NIP-01: CLOSED MUST al rechazar un REQ (con subId si vino);
   // y un REQ nuevo con el mismo id reemplaza al viejo, así que
   // si se rechaza la suscripción anterior también se baja.
