@@ -16,6 +16,17 @@ import 'package:ndart/ruta_config.dart';
 /// El relay escucha ws:// en el puerto dado. Para wss://
 /// poné tu propio proxy TLS adelante y declará la
 /// dirección pública en [server] url.
+///
+/// Usage: ndart [port] [sqlite_path] [identity_path]
+///
+/// Everything adjustable lives in relay.toml (RELAY_CONFIG,
+/// ./relay.toml, next to the executable or in its parent
+/// folder; see relay.example.toml). It is read at startup;
+/// to change anything, edit it and restart.
+///
+/// The relay listens on ws:// at the given port. For wss://
+/// put your own TLS proxy in front and declare the public
+/// address in [server] url.
 Future<void> main(List<String> args) async {
   final posicionales = [
     for (final a in args)
@@ -42,6 +53,8 @@ Future<void> _correr(List<String> args) async {
   );
   // Sin archivo en ningún lado no es error: defaults sin aviso
   // (salvo RELAY_CONFIG apuntando a un archivo que no está).
+  // No file anywhere is not an error: defaults with no warning
+  // (unless RELAY_CONFIG points at a missing file).
   final hayToml = File(rutaToml).existsSync() ||
       (Platform.environment['RELAY_CONFIG'] ?? '').isNotEmpty;
   var (config, avisos) = ConfigRelay.cargar(ruta: hayToml ? rutaToml : null);
@@ -100,6 +113,7 @@ Future<void> _correr(List<String> args) async {
       '${relay.sesion.poolVerificacion.trabajadores} isolates, '
       'cola máxima ${relay.sesion.poolVerificacion.colaMax}');
   // Solo la pública; la privada jamás se imprime.
+  // Only the public key; the private one is never printed.
   stdout.writeln('identidad del relay: ${identidad.publica}');
   stdout.writeln('npub: ${identidad.npub}');
   stdout.writeln('publicación propia NIP-65/66: '
