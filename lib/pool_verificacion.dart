@@ -17,6 +17,23 @@
 /// el relay nunca deja de verificar por culpa del pool.
 /// trabajadores = 0 desactiva el pool (verificación sincrónica
 /// en el hilo principal, el comportamiento histórico).
+///
+/// English: a pool of isolates that verifies Schnorr
+/// signatures in parallel. Verifying one signature costs
+/// about 2.3 ms of CPU and was the relay bottleneck: with a
+/// single thread, publishing in bursts serialized
+/// verification, SQLite and broadcast. Only the signature
+/// check moves to the pool; the main isolate keeps handling
+/// WebSocket, SQLite and broadcast, and the handler still
+/// processes each verified event in arrival order, so
+/// duplicates, replaceables and deletions keep their
+/// semantics. The queue is bounded: when full, work is not
+/// accepted and the handler rejects with rate-limited. If an
+/// isolate dies or the pool cannot start, that job is
+/// verified on the main isolate instead, so the relay never
+/// stops verifying because of the pool. A worker count of 0
+/// disables the pool (synchronous verification on the main
+/// isolate, the historical behavior).
 library;
 
 import 'dart:async';
@@ -28,6 +45,9 @@ import 'hex.dart';
 import 'limites.dart';
 import 'verificar.dart';
 
+/// Outcome of a signature check: [ResultadoFirma.valida] when
+/// the Schnorr signature matches, [ResultadoFirma.invalida]
+/// otherwise.
 enum ResultadoFirma { valida, invalida }
 
 class _Trabajo {
@@ -49,17 +69,30 @@ class _Trabajador {
   bool get libre => puerto != null && actual == null;
 }
 
+/// Parallel Schnorr verification pool; see the library doc
+/// above for the backpressure and fallback rules.
 class PoolVerificacion {
+  /// Creates a pool. [trabajadores] defaults to
+  /// [trabajadoresPorDefecto]; pass 0 to disable the pool.
+  /// [colaMax] bounds how many jobs may wait for a free
+  /// isolate before new work is refused.
   PoolVerificacion({int? trabajadores, this.colaMax = maxColaVerificacion})
       : trabajadores = trabajadores ?? trabajadoresPorDefecto();
 
   /// Isolates de verificación. 0 = desactivado.
+  ///
+  /// Verification isolates. 0 means disabled.
   final int trabajadores;
 
   /// Trabajos esperando un isolate libre, como máximo.
+  ///
+  /// Maximum jobs waiting for a free isolate.
   final int colaMax;
 
   /// Por defecto un isolate por núcleo menos el hilo principal.
+  ///
+  /// Default worker count: one isolate per core minus the
+  /// main isolate, clamped between 1 and 8.
   static int trabajadoresPorDefecto() {
     final n = Platform.numberOfProcessors - 1;
     return n < 1 ? 1 : (n > 8 ? 8 : n);
@@ -75,17 +108,30 @@ class PoolVerificacion {
   var _reemplazos = 0;
 
   /// Trabajos aceptados sin completar (en cola + verificando).
+  ///
+  /// Accepted jobs not yet completed (queued plus running).
   int get enVuelo => _enVuelo;
 
   /// Isolates vivos con puerto listo (para tests/diagnóstico).
+  ///
+  /// Live isolates whose port is ready (for tests/diagnostics).
   int get listos => _trabajadores.where((t) => t.puerto != null).length;
 
+  /// Whether the pool will take work: workers enabled, not
+  /// broken and not closed.
   bool get activo => trabajadores > 0 && !_roto && !_cerrado;
 
   /// Encola la verificación de una firma. Devuelve null si la
   /// cola está llena (backpressure: rechazar sin verificar).
   /// Con el pool desactivado/roto/cerrado verifica local y
   /// devuelve el resultado ya resuelto.
+  ///
+  /// Queues verification of one signature, given the author
+  /// [pubkey], the event id [idEvento] and the signature
+  /// [sig], all hex. Returns null when the queue is full
+  /// (backpressure: reject without verifying). With the pool
+  /// disabled, broken or closed it verifies locally and
+  /// returns an already-resolved future.
   Future<ResultadoFirma>? verificar(
       String pubkey, String idEvento, String sig) {
     if (!activo) {
@@ -111,6 +157,13 @@ class PoolVerificacion {
   /// JIT se paga una vez al inicio, no con los primeros
   /// eventos. Si algo falla, el pool queda roto y verificar
   /// cae a local; arrancar nunca tira.
+  ///
+  /// Starts the isolates and waits until they are ready, with
+  /// verification already warmed up. The relay calls this
+  /// when it starts listening, so isolate startup and JIT
+  /// cost are paid once up front instead of on the first
+  /// events. On failure the pool stays broken and [verificar]
+  /// falls back to local checks; this never throws.
   Future<void> arrancar() async {
     if (!activo || _arrancado) return;
     _arrancado = true;
@@ -222,6 +275,12 @@ class PoolVerificacion {
   /// a local), espera a que los en vuelo terminen y mata los
   /// isolates. Si algo se cuelga, a los 5 s mata igual y lo
   /// pendiente se completa verificando local.
+  ///
+  /// Clean shutdown: stops accepting new jobs ([verificar]
+  /// goes local), waits for in-flight jobs to finish and
+  /// kills the isolates. If something hangs, after 5 seconds
+  /// it kills them anyway and completes whatever is pending
+  /// by verifying locally.
   Future<void> cerrar() async {
     if (_cerrado) return;
     _cerrado = true;
