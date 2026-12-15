@@ -10,6 +10,22 @@
 /// nada de ítems privados en texto plano en `content`.
 /// Kind 10002 queda fuera de NIP-51: es NIP-65 y lo valida
 /// lista_relays.dart (r ws(s) sin repetir, read/write).
+///
+/// NIP-51 lists, relay side: standard replaceable lists
+/// (mute 10000, pinned 10001, bookmarks 10003, and so on)
+/// and addressable sets with a `d` tag (follow sets 30000,
+/// relay sets 30002, bookmark/curation/mute/emoji sets,
+/// starter packs 39089, and more). Public items live in
+/// tags; private items are NIP-44/NIP-04 encrypted in
+/// `content`, which the relay cannot and must not read.
+/// Replacement per author and kind (plus `d` for sets) is
+/// already handled by NIP-01/SQLite; here only the shape
+/// is validated: the item tags expected for each kind with
+/// sound values, exactly one `d` on sets (on 30007 the `d`
+/// is the muted kind), and no private items in plain text
+/// in `content`. Kind 10002 is not NIP-51: it is NIP-65
+/// and is validated by lista_relays.dart (ws(s) `r` tags,
+/// no repeats, read/write markers).
 library;
 
 import 'dart:convert';
@@ -17,6 +33,9 @@ import 'dart:convert';
 import 'evento.dart';
 
 /// Kinds NIP-51 conocidos -> nombres de tag de ítem esperados.
+///
+/// Known NIP-51 kinds mapped to the item tag names they
+/// are expected to carry.
 const _itemsPorKind = <int, Set<String>>{
   // Listas estándar (reemplazables, una por autor).
   10000: {'p', 't', 'word', 'e'}, // mute
@@ -67,6 +86,11 @@ const _itemsPorKind = <int, Set<String>>{
 /// Universo de tags de ítem: uno de estos fuera de lugar en un
 /// kind es forma inválida; cualquier otro tag (expiration, alt,
 /// client, title...) pasa, por compatibilidad hacia adelante.
+///
+/// The universe of item tags: one of these out of place on
+/// a kind is an invalid shape; any other tag (expiration,
+/// alt, client, title, and so on) passes, for forward
+/// compatibility.
 const _tagsItem = {
   'p',
   'e',
@@ -152,6 +176,9 @@ String? _motivoItem(List<String> tag) {
 
 /// null si no es lista/set NIP-51 o si está bien formado;
 /// motivo de rechazo si no.
+///
+/// Null if the event is not a NIP-51 list/set or is well
+/// formed; otherwise the rejection reason.
 String? motivoListaInvalida(Evento evento) {
   final esperados = _itemsPorKind[evento.kind];
   if (esperados == null) return null;
