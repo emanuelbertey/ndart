@@ -61,6 +61,77 @@ const maxMensaje = 131072; // 128 KiB
 /// the connection closes with 1008.
 const maxFragmentosMensaje = 4096;
 
+/// Profundidad máxima de anidamiento JSON de un mensaje
+/// entrante. El tope de bytes no alcanza: en 128 KiB entran
+/// ~60.000 niveles de `[[[[...]]]]` y `jsonDecode` los
+/// materializa como 60.000 listas en el hilo principal —
+/// medido con banco/bench_json_profundo.py: ~30 ms de decode
+/// por mensaje profundo (50-70 ms de respuesta por WS), así
+/// que al ritmo permitido de 20 mensajes/s una sola conexión
+/// quema ~0,6 s de CPU por segundo y unas pocas saturan el
+/// relay para los honestos. Ningún mensaje Nostr legítimo
+/// pasa de ~4 niveles (EVENT con tags, REQ con filtros; el
+/// JSON embebido en `content` viaja como string y no cuenta),
+/// así que 64 sobra. El chequeo es un escaneo lineal que
+/// corta apenas se pasa el tope: rechazar el ataque cuesta
+/// leer 65 caracteres, y escanear un mensaje honesto típico
+/// ~4 µs contra ~68 µs de su decode.
+///
+/// Maximum JSON nesting depth of an incoming message. The
+/// byte cap is not enough: 128 KiB fits about 60,000 levels
+/// of `[[[[...]]]]` and `jsonDecode` materializes them as
+/// 60,000 lists on the main thread — measured with
+/// banco/bench_json_profundo.py: about 30 ms of decode per
+/// deep message (50-70 ms response over WS), so at the
+/// allowed 20 messages/s a single connection burns about
+/// 0.6 s of CPU per second and a few saturate the relay for
+/// honest clients. No legitimate Nostr message goes past
+/// about 4 levels (EVENT with tags, REQ with filters; JSON
+/// embedded in `content` travels as a string and does not
+/// count), so 64 is plenty. The check is a linear scan that
+/// stops as soon as the cap is passed: rejecting the attack
+/// costs reading 65 characters, and scanning a typical honest
+/// message about 4 µs against about 68 µs for its decode.
+const maxProfundidadJson = 64;
+
+/// true si el JSON de [texto] anida más de
+/// [maxProfundidadJson] niveles de `[`/`{` fuera de strings
+/// (los corchetes dentro de un string, escapados o no, no
+/// cuentan). No valida el JSON: eso sigue siendo
+/// `jsonDecode`; esto solo acota su costo antes de llamarlo.
+/// Corta en cuanto se pasa el tope, sin leer el resto.
+///
+/// true if the JSON in [texto] nests more than
+/// [maxProfundidadJson] levels of `[`/`{` outside strings
+/// (brackets inside a string, escaped or not, do not count).
+/// It does not validate the JSON: that is still `jsonDecode`;
+/// this only bounds its cost before calling it. Stops as soon
+/// as the cap is passed, without reading the rest.
+bool jsonDemasiadoProfundo(String texto) {
+  var profundidad = 0;
+  var enString = false;
+  var escapado = false;
+  for (var i = 0; i < texto.length; i++) {
+    final c = texto.codeUnitAt(i);
+    if (enString) {
+      if (escapado) {
+        escapado = false;
+      } else if (c == 0x5C) {
+        escapado = true;
+      } else if (c == 0x22) {
+        enString = false;
+      }
+    } else if (c == 0x22) {
+      enString = true;
+    } else if (c == 0x5B || c == 0x7B) {
+      if (++profundidad > maxProfundidadJson) return true;
+    } else if (c == 0x5D || c == 0x7D) {
+      if (profundidad > 0) profundidad--;
+    }
+  }
+  return false;
+}
+
 /// Adelanto máximo de `created_at` sobre el reloj del relay,
 /// en segundos (NIP-11 `created_at_upper_limit`). Sin tope, una
 /// nota fechada en el año 9999 queda primera en todo REQ

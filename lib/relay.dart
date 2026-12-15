@@ -288,6 +288,14 @@ class RelayNostr {
       ]);
       return;
     }
+    // Profundidad antes de parsear: 60.000 niveles en 128 KiB
+    // costaban ~30 ms de jsonDecode en el hilo principal por
+    // mensaje (ver limites.dart, maxProfundidadJson).
+    if (jsonDemasiadoProfundo(datos)) {
+      sesion.enviar(ws,
+          ['NOTICE', 'error: JSON anidado más de $maxProfundidadJson niveles']);
+      return;
+    }
     dynamic mensaje;
     try {
       mensaje = jsonDecode(datos);

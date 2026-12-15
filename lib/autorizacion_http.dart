@@ -85,8 +85,12 @@ Evento? eventoNip98SinFirma({
   if (header == null || !header.startsWith('Nostr ')) return null;
   Evento? e;
   try {
-    e = Evento.desdeJson(
-        jsonDecode(utf8.decode(base64Decode(header.substring(6)))));
+    final texto = utf8.decode(base64Decode(header.substring(6)));
+    // Mismo tope de profundidad que el mensaje WS antes de
+    // decodificar (ver limites.dart, maxProfundidadJson): el
+    // header no pasa por el rate limit de mensajes.
+    if (jsonDemasiadoProfundo(texto)) return null;
+    e = Evento.desdeJson(jsonDecode(texto));
   } catch (_) {
     return null;
   }
