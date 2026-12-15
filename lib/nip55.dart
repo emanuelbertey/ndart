@@ -16,6 +16,28 @@
 /// [UnsupportedError], igual que la ventana NIP-07 deja nip04
 /// ausente. El relay no participa: recibe el evento ya firmado
 /// por WebSocket y nunca ve la privada.
+///
+/// In English: NIP-55 is the Android signer protocol between
+/// a client and a signer app on the same device, not a relay
+/// protocol. The client never handles the private key; the
+/// signer approves or rejects each request. Three transports
+/// carry the same meaning: Intents (`nostrsigner:<payload>`
+/// plus extras), the Content Resolver
+/// (`content://<package>.<TYPE>`, remembered permissions
+/// only, in the background), and the web form (`nostrsigner:`
+/// URL with a callbackUrl or the clipboard). All pubkeys are
+/// hex.
+///
+/// This file is the validated request/result model, the
+/// builders/parsers for each transport, and a local signer
+/// ([FirmanteAndroidLocal]) over this project's keys: BIP-340
+/// signing and nip44 with the already-tested NIP-44 v2
+/// encryption. nip04 and the `anon` tag of decrypt_zap_event
+/// (NIP-04 encryption) are not faked: with no AES in Dart in
+/// this project they throw [UnsupportedError], just as the
+/// NIP-07 window leaves nip04 absent. The relay does not take
+/// part: it receives the already-signed event over WebSocket
+/// and never sees the private key.
 library;
 
 import 'dart:convert';
@@ -30,6 +52,7 @@ final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _package = RegExp(r'^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$');
 
 /// Métodos de la tabla de la spec, con su nombre en el cable.
+/// The methods from the spec table, with their wire name.
 enum MetodoNip55 {
   getPublicKey('get_public_key'),
   signEvent('sign_event'),
@@ -39,18 +62,25 @@ enum MetodoNip55 {
   nip44Decrypt('nip44_decrypt'),
   decryptZapEvent('decrypt_zap_event');
 
+  /// Creates a method with its wire [nombre].
   const MetodoNip55(this.nombre);
+
+  /// Wire name, for example `sign_event`.
   final String nombre;
 
   /// Tipo del Content Resolver: `content://<package>.SIGN_EVENT`.
+  /// Content Resolver type: `content://<package>.SIGN_EVENT`.
   String get tipoContentResolver => nombre.toUpperCase();
 
+  /// Whether this is an encrypt/decrypt method, which needs
+  /// the other party's pubkey.
   bool get esCifrado =>
       this == nip04Encrypt ||
       this == nip44Encrypt ||
       this == nip04Decrypt ||
       this == nip44Decrypt;
 
+  /// Parses a wire name; unknown names throw [FormatException].
   static MetodoNip55 desdeNombre(String nombre) {
     for (final m in values) {
       if (m.nombre == nombre) return m;
@@ -62,7 +92,13 @@ enum MetodoNip55 {
 /// Permiso que el cliente puede pedir pre-autorizar junto a
 /// `get_public_key`: `{type, kind?}`; el kind solo tiene
 /// sentido para sign_event, en otro método es error.
+/// A permission the client may ask to pre-authorize together
+/// with `get_public_key`: `{type, kind?}`. The kind only
+/// makes sense for sign_event; on any other method it is an
+/// error.
 class PermisoNip55 {
+  /// Creates a permission for [metodo], optionally limited
+  /// to one event [kind] (sign_event only, 0..65535).
   PermisoNip55(this.metodo, {this.kind}) {
     if (kind != null && metodo != MetodoNip55.signEvent) {
       throw ArgumentError.value(
@@ -73,14 +109,20 @@ class PermisoNip55 {
     }
   }
 
+  /// Method this permission covers.
+  /// Requested method.
   final MetodoNip55 metodo;
+
+  /// Event kind it is limited to, or null for every kind.
   final int? kind;
 
+  /// JSON form sent in the `permissions` extra.
   Map<String, dynamic> aJson() => {
         'type': metodo.nombre,
         if (kind != null) 'kind': kind,
       };
 
+  /// Parses the `{type, kind?}` JSON form.
   factory PermisoNip55.desdeJson(dynamic j) {
     if (j is! Map || j['type'] is! String) {
       throw const FormatException('permiso NIP-55: {type, kind?}');
@@ -95,6 +137,9 @@ class PermisoNip55 {
 
   /// ¿Este permiso recordado cubre la solicitud? sign_event con
   /// kind solo cubre ese kind; sin kind cubre todos.
+  /// Whether this remembered permission covers a request:
+  /// sign_event with a kind covers only that kind; without
+  /// a kind it covers all of them.
   bool cubre(SolicitudNip55 s) =>
       metodo == s.metodo && (kind == null || kind == s.kindEvento);
 
@@ -111,7 +156,14 @@ class PermisoNip55 {
 /// en sign_event/decrypt_zap_event, texto en cifrar/descifrar
 /// (con pubkey de la otra parte obligatoria). current_user e
 /// id opcionales; pubkeys siempre hex64.
+/// A request validated against the method table: empty
+/// payload for get_public_key (with optional permissions),
+/// event JSON for sign_event/decrypt_zap_event, and text for
+/// encrypt/decrypt (with the other party's pubkey required).
+/// current_user and id are optional; pubkeys are always
+/// 64-character hex.
 class SolicitudNip55 {
+  /// Creates and validates a request for [metodo].
   SolicitudNip55({
     required this.metodo,
     this.payload = '',
@@ -149,13 +201,25 @@ class SolicitudNip55 {
   }
 
   final MetodoNip55 metodo;
+
+  /// Payload: empty, event JSON, or text, per method.
   final String payload;
+
+  /// Other party's pubkey; encrypt/decrypt only.
   final String? pubkey;
+
+  /// Expected signer user pubkey, when known.
   final String? currentUser;
+
+  /// Client-chosen id echoed back in the result.
+  /// Id echoed from the request.
   final String? id;
+
+  /// Permissions to pre-authorize; get_public_key only.
   final List<PermisoNip55> permissions;
 
   /// Kind del evento del payload (sign_event), para permisos.
+  /// Kind of the payload event (sign_event), for permissions.
   int? get kindEvento {
     if (metodo != MetodoNip55.signEvent) return null;
     return (_jsonObjeto(payload, metodo.nombre))['kind'] as int?;
@@ -180,7 +244,14 @@ class SolicitudNip55 {
 /// sign_event, `package` solo en get_public_key, `rejected`
 /// cuando el usuario rechazó (con RESULT_OK; un resultCode
 /// distinto es fallo del firmante, no rechazo).
+/// The signer's result: `result` (pubkey, signature,
+/// ciphertext or plaintext), `id` echoing the request,
+/// signed `event` only for sign_event, `package` only for
+/// get_public_key, and `rejected` when the user rejected it
+/// (with RESULT_OK; a different resultCode is a signer
+/// failure, not a rejection).
 class ResultadoNip55 {
+  /// Creates a signer result.
   const ResultadoNip55({
     this.result,
     this.id,
@@ -190,15 +261,24 @@ class ResultadoNip55 {
   });
 
   /// Activity.RESULT_OK de Android.
+  /// Android's Activity.RESULT_OK.
   static const resultOk = -1;
 
+  /// Pubkey, signature, ciphertext or plaintext.
   final String? result;
   final String? id;
+
+  /// Signed event JSON; sign_event only.
   final String? event;
+
+  /// Signer package; get_public_key only.
   final String? package;
+
+  /// Whether the user rejected the request.
   final bool rejected;
 
   /// Extras del intent de vuelta, tal como los lee el cliente.
+  /// Return-intent extras, exactly as the client reads them.
   Map<String, Object?> aExtras() => {
         if (result != null) 'result': result,
         if (id != null) 'id': id,
@@ -210,6 +290,10 @@ class ResultadoNip55 {
   /// Lee el intent de vuelta: resultCode != RESULT_OK es fallo
   /// del firmante (StateError), rejected=true es rechazo del
   /// usuario; no se confunden, como manda la spec.
+  /// Reads the return intent: a resultCode other than
+  /// RESULT_OK is a signer failure ([StateError]), while
+  /// rejected=true is a user rejection; the two are not
+  /// confused, as the spec requires.
   factory ResultadoNip55.desdeIntent(
       int resultCode, Map<String, Object?> extras) {
     if (resultCode != resultOk) {
@@ -232,12 +316,14 @@ class ResultadoNip55 {
     );
   }
 
+  /// JSON form used inside the batched `results` extra.
   Map<String, dynamic> aJson() => {
         if (package != null) 'package': package,
         if (result != null) 'result': result,
         if (id != null) 'id': id,
       };
 
+  /// Parses one entry of the batched `results` JSON.
   factory ResultadoNip55.desdeJson(dynamic j) {
     if (j is! Map) {
       throw const FormatException('resultado NIP-55: se espera objeto');
@@ -257,9 +343,12 @@ class ResultadoNip55 {
 
 /// Varios sign_event sin reabrir el firmante: el extra
 /// `results` es el JSON de la lista de resultados.
+/// Several sign_event calls without reopening the signer:
+/// the `results` extra is the JSON list of results.
 String codificarResultadosNip55(List<ResultadoNip55> resultados) =>
     jsonEncode([for (final r in resultados) r.aJson()]);
 
+/// Parses the batched `results` JSON list.
 List<ResultadoNip55> decodificarResultadosNip55(String json) {
   final dynamic j;
   try {
@@ -276,6 +365,9 @@ List<ResultadoNip55> decodificarResultadosNip55(String json) {
 /// Intent listo para lanzar: URI `nostrsigner:<payload>`,
 /// package destino (se omite solo en get_public_key, cuando
 /// todavía no se conoce el firmante) y extras.
+/// An intent ready to launch: `nostrsigner:<payload>` URI,
+/// target package (omitted only for get_public_key, when
+/// the signer is not known yet), and extras.
 ({String uri, String? package, Map<String, Object?> extras}) intentNip55(
     SolicitudNip55 s,
     {String? package}) {
@@ -303,6 +395,9 @@ List<ResultadoNip55> decodificarResultadosNip55(String json) {
 /// Consulta al Content Resolver: URI por tipo y selectionArgs
 /// en el orden fijo [payload, pubkey, current_user] (vacío lo
 /// que no aplica, como en el ejemplo de la spec).
+/// A Content Resolver query: URI per type and selectionArgs
+/// in the fixed order [payload, pubkey, current_user]
+/// (empty where not applicable, as in the spec example).
 ({String uri, List<String> selectionArgs}) contentResolverNip55(
     SolicitudNip55 s, String package) {
   if (!_package.hasMatch(package)) {
@@ -317,6 +412,10 @@ List<ResultadoNip55> decodificarResultadosNip55(String json) {
 /// URL web `nostrsigner:<payload>?type=...`: sin callbackUrl
 /// el resultado va al portapapeles. returnType signature|event
 /// y compressionType none|gzip solo tienen sentido al firmar.
+/// Web URL `nostrsigner:<payload>?type=...`: without a
+/// callbackUrl the result goes to the clipboard. returnType
+/// signature|event and compressionType none|gzip only make
+/// sense when signing.
 String urlWebNip55(
   SolicitudNip55 s, {
   String? callbackUrl,
@@ -346,6 +445,7 @@ String urlWebNip55(
 }
 
 /// Parsea la URL web de vuelta a solicitud + callbackUrl.
+/// Parses the web URL back into a request plus callbackUrl.
 ({
   SolicitudNip55 solicitud,
   String? callbackUrl,
@@ -380,9 +480,13 @@ String urlWebNip55(
 /// Evento devuelto con compressionType=gzip: `"Signer1"` +
 /// Base64(gzip(json del evento)), por los límites de largo de
 /// intents y URLs.
+/// Event returned with compressionType=gzip: `"Signer1"`
+/// plus Base64(gzip(event JSON)), because of intent and URL
+/// length limits.
 String comprimirEventoNip55(String eventoJson) =>
     'Signer1${base64Encode(gzip.encode(utf8.encode(eventoJson)))}';
 
+/// Reverses [comprimirEventoNip55].
 String descomprimirEventoNip55(String comprimido) {
   if (!comprimido.startsWith('Signer1')) {
     throw const FormatException('NIP-55: falta el prefijo Signer1');
@@ -402,7 +506,18 @@ String descomprimirEventoNip55(String comprimido) {
 /// sin registro o con current_user ajeno devuelve null (el
 /// cliente cae al Intent) y con rechazo recordado devuelve la
 /// columna rejected (el cliente NO debe caer al Intent).
+/// Local client signer: the private key lives only here. It
+/// serves already-validated requests; `aprobado` simulates
+/// the user's decision in the Intent (rejection is
+/// `rejected`, not an error). Over the Content Resolver it
+/// only answers when the permission is remembered: with no
+/// record, or a foreign current_user, it returns null (the
+/// client falls back to the Intent), and with a remembered
+/// rejection it returns the rejected column (the client must
+/// NOT fall back to the Intent).
 class FirmanteAndroidLocal {
+  /// Creates a local signer holding the keys, announcing
+  /// itself as the Android [package].
   FirmanteAndroidLocal(this._claves, {required this.package}) {
     if (!_package.hasMatch(package)) {
       throw ArgumentError.value(package, 'package', 'package Android');
@@ -410,12 +525,20 @@ class FirmanteAndroidLocal {
   }
 
   final ClavesNostr _claves;
+
+  /// Android package name this signer announces.
   final String package;
+
+  /// Permissions remembered for Content Resolver answers.
   final Set<PermisoNip55> permisosRecordados = {};
+
+  /// Rejections remembered for Content Resolver answers.
   final Set<PermisoNip55> rechazosRecordados = {};
 
+  /// This signer's user pubkey, in hex.
   String get userPubkey => _claves.publica;
 
+  /// Serves one validated request, as the Intent flow does.
   ResultadoNip55 atender(SolicitudNip55 s, {bool aprobado = true}) {
     if (!aprobado) return ResultadoNip55(id: s.id, rejected: true);
     if (s.currentUser != null && s.currentUser != userPubkey) {
@@ -467,6 +590,9 @@ class FirmanteAndroidLocal {
   /// Columnas del cursor del Content Resolver, o null cuando
   /// toca caer al Intent (sin permiso recordado o usuario no
   /// presente en el firmante).
+  /// Content Resolver cursor columns, or null when the
+  /// client should fall back to the Intent (no remembered
+  /// permission, or the user is not in this signer).
   Map<String, String?>? atenderContentResolver(SolicitudNip55 s) {
     if (s.currentUser != null && s.currentUser != userPubkey) return null;
     if (rechazosRecordados.any((p) => p.cubre(s))) {
