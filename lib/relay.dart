@@ -1,5 +1,9 @@
 /// Servidor del relay: HTTP (info NIP-11) + WebSocket, despacha
 /// cada mensaje a su handler. Nada más.
+///
+/// The relay server: HTTP (NIP-11 information) plus
+/// WebSocket, dispatching each message to its handler.
+/// Nothing else.
 library;
 
 import 'dart:convert';
@@ -26,6 +30,23 @@ import 'sesion.dart';
 /// each message to its handler. Embed it as shown in
 /// `example/main.dart`, or run the `ndart` executable.
 class RelayNostr {
+  /// Creates a relay over the SQLite store [almacen].
+  ///
+  /// [identidad] is the relay's own key pair (only its
+  /// public key is exposed, in the NIP-11 document);
+  /// [admins] are extra NIP-86 administrator public keys;
+  /// [urlPublica] is the public `ws://` or `wss://` address
+  /// used by NIP-62/86/98; [dificultadMinimaPow] is the
+  /// minimum NIP-13 proof-of-work difficulty required from
+  /// each EVENT. The remaining caps ([topeConexionesPorIp],
+  /// [topeConexiones], [trabajadoresVerificacion],
+  /// [colaVerificacion], [topeColaSalida], the HTTP and
+  /// upgrade rate limits, [topeClaimsPendientes],
+  /// [topeRegistrosNeg] and [topeCadenaEventos]) override
+  /// [config] when given; without [config] the process-wide
+  /// configuration loaded from `relay.toml` is used.
+  /// [intervaloPing] and [idleHttp] tune the WebSocket ping
+  /// and the HTTP idle timeout.
   RelayNostr(AlmacenSqlite almacen,
       {this.identidad,
       Set<String>? admins,
@@ -67,24 +88,50 @@ class RelayNostr {
         publicacion = PublicacionRelay(
             (config ?? ConfigRelay.actual).copiar(urlPublica: urlPublica),
             identidad);
+
+  /// Shared relay state: connected clients, subscriptions,
+  /// limits, management state and the verification pool.
   final Sesion sesion;
 
   /// Publicación propia NIP-65/66: apagada salvo
   /// [publication] auto_push = true en relay.toml.
+  ///
+  /// The relay's own NIP-65/66 announcements: off unless
+  /// [publication] auto_push = true in relay.toml.
   final PublicacionRelay publicacion;
 
   /// Ping WS para cortar conexiones muertas (ver limites.dart).
+  ///
+  /// WebSocket ping interval used to drop dead connections
+  /// (see limites.dart).
   final Duration intervaloPing;
 
   /// Idle HTTP para cortar slowloris (ver limites.dart).
+  ///
+  /// HTTP idle timeout used to cut slowloris connections
+  /// (see limites.dart).
   final Duration idleHttp;
 
   /// Identidad propia del relay; solo su pública se expone (NIP-11).
+  ///
+  /// The relay's own identity; only its public key is
+  /// exposed (NIP-11).
   final IdentidadRelay? identidad;
   HttpServer? _servidor;
 
+  /// The TCP port the server is bound to. Only valid after
+  /// [escuchar] has completed; with port 0 this is the port
+  /// the operating system assigned.
   int get puerto => _servidor!.port;
 
+  /// Starts listening on [host]:[puerto] (defaults
+  /// `127.0.0.1:7777`; pass `0.0.0.0` to accept clients
+  /// from other machines, and port 0 to let the operating
+  /// system pick a free port, readable from [puerto]).
+  ///
+  /// The signature-verification pool is started first, and
+  /// the NIP-65/66 self-announcement only starts when
+  /// auto_push is enabled in the configuration.
   Future<void> escuchar({int puerto = 7777, String host = '127.0.0.1'}) async {
     // Pool de verificación listo (isolates levantados y
     // calentados) antes de aceptar clientes; si no puede, el
@@ -99,6 +146,9 @@ class RelayNostr {
     publicacion.iniciar();
   }
 
+  /// Stops the relay: halts the self-announcement, closes
+  /// every client connection, closes the HTTP server and
+  /// shuts the verification pool down cleanly.
   Future<void> detener() async {
     publicacion.detener();
     await Future.wait([
