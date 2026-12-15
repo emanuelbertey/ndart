@@ -112,9 +112,33 @@ class SentenciasPreparadas {
   );
 
   void indexarTags(String eventId, int createdAt, List<List<String>> tags) {
+    // Sin repetidos (nombre, valor): la PK de event_tags ya los
+    // descartaba con INSERT OR IGNORE, pero igual se armaba el
+    // multi-fila entero y SQLite lo ejecutaba fila por fila —
+    // una nota con 2.000 tags ['e','x'] idénticos (entra en el
+    // tope de mensaje) costaba 6,6-11,5 ms de guardar en el
+    // hilo principal contra ~2,3 ms de una honesta de 2 tags,
+    // casi todo insertar 1.999 filas que la PK tiraba; sin
+    // repetidos baja a ~3,8 ms (lo que queda es serializar y
+    // guardar los 2.000 tags del evento). El conjunto
+    // de resultados es el mismo; solo deja de pagarse el
+    // descarte. Medido con .tmp/bench_tags_repetidos.dart.
+    //
+    // Deduplicated by (name, value): the event_tags primary
+    // key already dropped repeats via INSERT OR IGNORE, but
+    // the whole multi-row statement was still built and run
+    // row by row — a note with 2,000 identical ['e','x'] tags
+    // (it fits the message cap) cost 6.6-11.5 ms to store
+    // on the main thread against about 2.3 ms for an honest
+    // 2-tag note, almost all of it inserting 1,999 rows the
+    // key then threw away; deduplicated it drops to about
+    // 3.8 ms (what remains is serializing and storing the
+    // event's 2,000 tags). The stored set is the same; only
+    // paying for the discard stops.
+    final vistos = <(String, String)>{};
     final utiles = [
       for (final t in tags)
-        if (t.length >= 2 && t[0].length == 1) t,
+        if (t.length >= 2 && t[0].length == 1 && vistos.add((t[0], t[1]))) t,
     ];
     if (utiles.isEmpty) return;
     var stmt = _insertTagsPorCantidad[utiles.length];
