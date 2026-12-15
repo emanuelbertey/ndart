@@ -1,71 +1,43 @@
-/// Cola de salida por conexión con backpressure real: los textos
-/// se encolan acá y una bomba `async*` los entrega a la
-/// conexión (conexion_ws.dart), que espera drenaje del socket
-/// cada 256 KiB sin flush y así deja de tirar del generador
-/// cuando el cliente no lee. Así lo encolado sin entregar se
-/// puede contar y acotar; escribiendo directo al socket sin
-/// esperar drenaje se acumula sin límite (ver limites.dart,
-/// maxColaSalidaBytes).
+/// Cola de salida por conexión con backpressure real: los
+/// mensajes se encolan acá ya en bytes UTF-8 y una bomba
+/// `async*` los entrega a la conexión (conexion_ws.dart), que
+/// espera drenaje del socket cada 256 KiB sin flush y así deja
+/// de tirar del generador cuando el cliente no lee. Así lo
+/// encolado sin entregar se puede contar y acotar; escribiendo
+/// directo al socket sin esperar drenaje se acumula sin límite
+/// (ver limites.dart, maxColaSalidaBytes). Encolar bytes y no
+/// texto: el tope es en bytes reales (un CJK es 1 code unit
+/// UTF-16 y 3 bytes, un emoji 2 y 4; contando caracteres un
+/// consumidor lento acumulaba hasta ~3x el tope antes del
+/// corte, banco/bench_cola_utf8.py) y la difusión comparte los
+/// mismos bytes entre suscriptores con el mismo subId en vez
+/// de que cada bomba codifique el mismo texto
+/// (difusion.dart, banco/bench_difusion_utf8.py).
 ///
-/// Per-connection output queue with real backpressure: texts are
-/// queued here and an `async*` pump hands them to the connection
-/// (conexion_ws.dart), which waits for the socket to drain every
-/// 256 KiB without flushing, so it stops pulling from the
-/// generator when the client is not reading. That way what is
-/// queued but undelivered can be counted and bounded; writing
-/// straight to the socket without waiting for drain would pile
-/// up without limit (see limites.dart, maxColaSalidaBytes).
+/// Per-connection output queue with real backpressure:
+/// messages are queued here already as UTF-8 bytes and an
+/// `async*` pump hands them to the connection
+/// (conexion_ws.dart), which waits for the socket to drain
+/// every 256 KiB without flushing, so it stops pulling from
+/// the generator when the client is not reading. That way
+/// what is queued but undelivered can be counted and bounded;
+/// writing straight to the socket without waiting for drain
+/// would pile up without limit (see limites.dart,
+/// maxColaSalidaBytes). Queueing bytes, not text: the cap is
+/// in real bytes (a CJK character is 1 UTF-16 code unit and 3
+/// bytes, an emoji 2 and 4; counting characters a slow
+/// consumer piled up to about 3x the cap before being cut,
+/// banco/bench_cola_utf8.py) and broadcast shares the same
+/// bytes across subscribers with the same subId instead of
+/// each pump encoding the same text (difusion.dart,
+/// banco/bench_difusion_utf8.py).
 library;
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'conexion_ws.dart';
-
-/// Bytes que [texto] ocupa en UTF-8, sin codificarlo (sin
-/// asignar la lista de bytes): el tope de la cola es en bytes,
-/// pero `String.length` cuenta code units UTF-16 — un carácter
-/// CJK es 1 code unit y 3 bytes, un emoji 2 y 4, así que
-/// contando caracteres un consumidor lento acumulaba hasta ~3x
-/// el tope en bytes reales antes del corte (medido con
-/// banco/bench_cola_utf8.py: tope 4 MiB, 10,3 MB encolados y
-/// seguía conectado). Cuesta ~1,6 ns/carácter, así que se
-/// cuenta una vez por texto y la difusión reusa el número para
-/// cada suscripto (ver Sesion.enviarTexto). Un surrogate suelto
-/// cuenta 3: utf8.encode lo reemplaza por U+FFFD.
-///
-/// Bytes [texto] takes in UTF-8, without encoding it (without
-/// allocating the byte list): the queue cap is in bytes, but
-/// `String.length` counts UTF-16 code units — a CJK character
-/// is 1 code unit and 3 bytes, an emoji 2 and 4, so counting
-/// characters a slow consumer piled up to about 3x the cap in
-/// real bytes before being cut. It costs about 1.6 ns per
-/// character, so it is counted once per text and broadcast
-/// reuses the number for every subscriber (see
-/// Sesion.enviarTexto). A lone surrogate counts 3: utf8.encode
-/// replaces it with U+FFFD.
-int largoUtf8(String texto) {
-  var bytes = 0;
-  final n = texto.length;
-  for (var i = 0; i < n; i++) {
-    final c = texto.codeUnitAt(i);
-    if (c < 0x80) {
-      bytes++;
-    } else if (c < 0x800) {
-      bytes += 2;
-    } else if (c >= 0xD800 && c < 0xDC00 && i + 1 < n) {
-      final d = texto.codeUnitAt(i + 1);
-      if (d >= 0xDC00 && d < 0xE000) {
-        bytes += 4;
-        i++;
-      } else {
-        bytes += 3;
-      }
-    } else {
-      bytes += 3;
-    }
-  }
-  return bytes;
-}
 
 /// Bounded per-connection output queue: see the library doc
 /// above for why the pump and the byte cap exist.
@@ -87,9 +59,7 @@ class ColaSalida {
   /// be cut off.
   final void Function() alSaturar;
 
-  /// Texto y sus bytes UTF-8 ya contados: al entregar no se
-  /// vuelve a contar.
-  final _cola = ListQueue<(String, int)>();
+  final _cola = ListQueue<Uint8List>();
   var _bytes = 0;
   var _cerrada = false;
   Completer<void>? _hayDatos;
@@ -115,37 +85,48 @@ class ColaSalida {
   /// (already complete if the pump never started).
   Future<void> get bombaTerminada => _bomba ?? Future<void>.value();
 
-  Stream<String> _flujo() async* {
+  Stream<Uint8List> _flujo() async* {
     while (!_cerrada) {
       if (_cola.isEmpty) {
         _hayDatos = Completer<void>();
         await _hayDatos!.future;
         continue;
       }
-      final (texto, bytes) = _cola.removeFirst();
-      _bytes -= bytes;
+      final bytes = _cola.removeFirst();
+      _bytes -= bytes.length;
       _avisarDrenaje();
-      yield texto;
+      yield bytes;
     }
   }
 
-  /// Encola [texto]; si la cola supera el tope se descarta todo
-  /// lo encolado (liberar memoria ya) y se avisa para cortar la
-  /// conexión. Tras cerrar, encolar es no-op. [bytesUtf8] viene
-  /// contado de afuera cuando el mismo texto va a muchas colas
-  /// (difusión); si no, se cuenta acá.
+  /// Encola [texto] codificándolo a UTF-8 una sola vez; si la
+  /// cola supera el tope se descarta todo lo encolado (liberar
+  /// memoria ya) y se avisa para cortar la conexión. Tras
+  /// cerrar, encolar es no-op (y ni se codifica).
   ///
-  /// Queues [texto]; if the queue exceeds the cap, everything
-  /// queued is dropped (freeing memory right away) and the
-  /// saturation callback fires so the connection is cut. After
-  /// closing, queueing is a no-op. [bytesUtf8] comes counted
-  /// from outside when the same text goes to many queues
-  /// (broadcast); otherwise it is counted here.
-  void encolar(String texto, [int? bytesUtf8]) {
+  /// Queues [texto], encoding it to UTF-8 once; if the queue
+  /// exceeds the cap, everything queued is dropped (freeing
+  /// memory right away) and the saturation callback fires so
+  /// the connection is cut. After closing, queueing is a no-op
+  /// (and nothing is even encoded).
+  void encolar(String texto) {
     if (_cerrada) return;
-    final bytes = bytesUtf8 ?? largoUtf8(texto);
-    _cola.add((texto, bytes));
-    _bytes += bytes;
+    encolarBytes(utf8.encode(texto));
+  }
+
+  /// Encola [bytes] ya codificados, compartidos tal cual con
+  /// otras colas cuando el mismo mensaje va a muchos
+  /// suscriptores (difusión): no mutarlos. Mismo tope y corte
+  /// que [encolar].
+  ///
+  /// Queues already-encoded [bytes], shared as-is with other
+  /// queues when the same message goes to many subscribers
+  /// (broadcast): do not mutate them. Same cap and cut as
+  /// [encolar].
+  void encolarBytes(Uint8List bytes) {
+    if (_cerrada) return;
+    _cola.add(bytes);
+    _bytes += bytes.length;
     _despertar();
     if (_bytes > topeBytes) {
       cerrar();

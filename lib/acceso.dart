@@ -64,8 +64,7 @@ void _difundir(Sesion sesion, Evento e) {
   // prueba cada suscripción viva contra cada evento firmado.
   for (final sub in sesion.candidatas(e)) {
     if (sub.filtros.any((f) => f.coincide(e))) {
-      final (texto, bytes) = textos.para(sub.subId);
-      sesion.enviarTexto(sub.ws, texto, bytesUtf8: bytes);
+      sesion.enviarBytes(sub.ws, textos.para(sub.subId));
     }
   }
 }

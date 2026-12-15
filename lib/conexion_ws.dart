@@ -244,25 +244,26 @@ class ConexionWs {
     }
   }
 
-  /// Bomba de la cola de salida: escribe cada texto como un
-  /// frame y espera drenaje cada [_topeSinFlush] bytes, así
-  /// el buffer del socket no acumula por encima de la cola
-  /// acotada (con `add` sin flush dart:io acumula sin
-  /// límite; ver cola_salida.dart). Termina cuando el flujo
-  /// termina o la conexión se cierra.
+  /// Bomba de la cola de salida: escribe cada payload (ya en
+  /// bytes UTF-8, cola_salida.dart) como un frame y espera
+  /// drenaje cada [_topeSinFlush] bytes, así el buffer del
+  /// socket no acumula por encima de la cola acotada (con
+  /// `add` sin flush dart:io acumula sin límite; ver
+  /// cola_salida.dart). Termina cuando el flujo termina o la
+  /// conexión se cierra.
   ///
-  /// Output-queue pump: writes each text as one frame and waits
-  /// for drain every [_topeSinFlush] bytes, so the socket
-  /// buffer does not pile up above the bounded queue (with
-  /// `add` and no flush, dart:io accumulates without limit; see
+  /// Output-queue pump: writes each payload (already UTF-8
+  /// bytes, cola_salida.dart) as one frame and waits for drain
+  /// every [_topeSinFlush] bytes, so the socket buffer does
+  /// not pile up above the bounded queue (with `add` and no
+  /// flush, dart:io accumulates without limit; see
   /// cola_salida.dart). Ends when the stream ends or the
   /// connection closes.
-  Future<void> agregarFlujo(Stream<String> flujo) async {
+  Future<void> agregarFlujo(Stream<Uint8List> flujo) async {
     var sinFlush = 0;
     try {
-      await for (final texto in flujo) {
+      await for (final bytes in flujo) {
         if (_cerrada) break;
-        final bytes = utf8.encode(texto);
         _escribirFrame(0x1, bytes);
         sinFlush += bytes.length;
         if (sinFlush >= _topeSinFlush) {

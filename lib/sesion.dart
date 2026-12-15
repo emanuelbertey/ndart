@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'almacen_sqlite.dart';
 import 'cache_grupos.dart';
@@ -771,17 +772,19 @@ class Sesion {
     enviarTexto(ws, jsonEncode(mensaje));
   }
 
-  /// Manda un mensaje ya codificado: la difusión codifica una vez
-  /// por subId y reusa el mismo texto para cada suscripto. Va a
-  /// la cola de salida acotada de la conexión; sin cola (ya
-  /// olvidada/cortada) se descarta en silencio. Devuelve los
-  /// bytes UTF-8 del texto (el REQ los suma para su tanda): la
-  /// difusión pasa [bytesUtf8] ya contado una vez por subId y
-  /// no se re-cuenta por suscripto.
-  int enviarTexto(ConexionWs ws, String texto, {int? bytesUtf8}) {
-    final bytes = bytesUtf8 ?? largoUtf8(texto);
-    colas[ws]?.encolar(texto, bytes);
-    return bytes;
+  /// Manda un mensaje en texto: va a la cola de salida acotada
+  /// de la conexión, que lo codifica a UTF-8 una sola vez; sin
+  /// cola (ya olvidada/cortada) se descarta en silencio.
+  void enviarTexto(ConexionWs ws, String texto) {
+    colas[ws]?.encolar(texto);
+  }
+
+  /// Manda un mensaje ya en bytes UTF-8: la difusión codifica
+  /// una vez por subId y comparte los mismos bytes entre
+  /// suscriptores (difusion.dart), sin re-codificar por
+  /// conexión. Sin cola se descarta en silencio.
+  void enviarBytes(ConexionWs ws, Uint8List bytes) {
+    colas[ws]?.encolarBytes(bytes);
   }
 
   /// Espera a que la cola de salida de [ws] drene (REQ grande

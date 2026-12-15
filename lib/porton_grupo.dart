@@ -58,8 +58,7 @@ void difundirGrupo(Sesion sesion, Evento e) {
         sub.ws, () => porton(sesion.autenticados[sub.ws] ?? const <String>{}));
     if (!pasa) continue;
     if (sub.filtros.any((f) => f.coincide(e))) {
-      final (texto, bytes) = textos.para(sub.subId);
-      sesion.enviarTexto(sub.ws, texto, bytesUtf8: bytes);
+      sesion.enviarBytes(sub.ws, textos.para(sub.subId));
     }
   }
 }

@@ -239,7 +239,7 @@ const maxCadenaEventos = 1024;
 /// corta esa conexión (política de consumidor lento); un REQ
 /// grande de un cliente que sí lee no se corta: el handler
 /// manda por tandas esperando drenaje. Se cuentan bytes UTF-8
-/// reales (largoUtf8 en cola_salida.dart), no caracteres: con
+/// reales (la cola encola bytes, cola_salida.dart), no caracteres: con
 /// String.length el contenido CJK acumulaba ~3x el tope antes
 /// del corte (banco/bench_cola_utf8.py). 16 MiB sobra para una
 /// ráfaga de difusión (un evento máximo x20 subs = 2,5 MiB) y

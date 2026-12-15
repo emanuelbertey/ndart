@@ -90,8 +90,7 @@ void difundirEvento(Sesion sesion, Evento evento) {
   for (final sub in sesion.candidatas(evento)) {
     if (!pasa(sub.ws)) continue;
     if (sub.filtros.any((f) => f.coincide(evento))) {
-      final (texto, bytes) = textos.para(sub.subId);
-      sesion.enviarTexto(sub.ws, texto, bytesUtf8: bytes);
+      sesion.enviarBytes(sub.ws, textos.para(sub.subId));
     }
   }
 }
