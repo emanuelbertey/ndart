@@ -240,6 +240,45 @@ void main() {
         11,
         reason: 'control denso sin resto');
 
+    // Varios filtros: cada uno elige su lado igual que solo
+    // (conteos_sqlite.dart _dondeFiltros) y el OR no duplica.
+    expect(
+        await contar([
+          {
+            'kinds': [7],
+            '#t': ['mate']
+          },
+          {
+            'kinds': [7],
+            '#t': ['yerba']
+          },
+        ]),
+        0,
+        reason: 'multifiltro con resto vacío y tags comunes');
+    expect(
+        await contar([
+          {
+            'authors': [ana.publica],
+            '#t': ['mate']
+          },
+          {
+            'authors': [ana.publica],
+            '#t': ['yerba']
+          },
+        ]),
+        2,
+        reason: 'multifiltro autor raro, sin duplicar entre filtros');
+    expect(
+        await contar([
+          {
+            'kinds': [7],
+            '#t': ['mate']
+          },
+          {'search': 'mate'},
+        ]),
+        8,
+        reason: 'multifiltro mezcla resto raro con search FTS');
+
     // NIP-11 declara 45.
     final http = HttpClient();
     final pedido =

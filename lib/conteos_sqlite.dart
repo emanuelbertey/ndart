@@ -133,22 +133,99 @@ class ConteosSqlite {
     if (cacheado != null && cacheado.$1 == cambios && cacheado.$2 == version) {
       return cacheado.$3;
     }
-    final porResto = filtros.length == 1
-        ? _dondePorResto(filtros.single, consultas.single, porton, paramsPorton)
-        : null;
-    final conteo = _preparadas.selectPreparada(
-        'SELECT COUNT(*) AS c FROM events '
-        'WHERE (${porResto?.$1 ?? where}) AND $porton AND $portonG',
-        [
-          ...(porResto?.$2 ?? params),
-          ...paramsPorton,
-          ...paramsG,
-        ]).first['c'] as int;
+    final (donde, paramsDonde, ramas) =
+        _dondeFiltros(filtros, consultas, porton, paramsPorton);
+    // Con todos los filtros por resto, una rama UNION por
+    // filtro: el OR entre ramas hacía escanear la tabla
+    // probando cada rama por fila (10 filtros kinds[7] + #t
+    // común: 26,2 ms devolviendo cero), mientras cada rama
+    // sola entra por el índice de su resto y UNION deduplica
+    // los ids entre filtros. Con algún filtro denso queda el
+    // OR de siempre: UNION materializaría sus ids.
+    final conteo = ramas == null
+        ? _preparadas.selectPreparada(
+            'SELECT COUNT(*) AS c FROM events '
+            'WHERE ($donde) AND $porton AND $portonG',
+            [
+                ...paramsDonde,
+                ...paramsPorton,
+                ...paramsG,
+              ]).first['c'] as int
+        : _preparadas.selectPreparada(
+            'SELECT COUNT(*) AS c FROM (${[
+              for (final rama in ramas)
+                'SELECT id FROM events WHERE (${rama.$1}) '
+                    'AND $porton AND $portonG',
+            ].join(' UNION ')})',
+            [
+                for (final rama in ramas) ...[
+                  ...rama.$2,
+                  ...paramsPorton,
+                  ...paramsG,
+                ],
+              ]).first['c'] as int;
     _conteosCache.guardar(clave, (cambios, version, conteo));
     return conteo;
   }
 
-  /// Condición alternativa para un solo filtro con letras de
+  /// Donde OR de varios filtros para [contar] y la pista
+  /// `auth` multifiltro: cada filtro usa su [_dondePorResto]
+  /// si le conviene y si no su where de siempre con el
+  /// prefiltro FTS (como dondeOConsultas, portones_sqlite.dart).
+  /// Antes [_dondePorResto] solo aplicaba con un solo filtro y
+  /// con 2..10 cada rama materializaba los ids de su tag:
+  /// COUNT de 10 filtros kinds[7] + #t v0..v9 (cada valor en
+  /// 30.000 de 60.000 kind 1) tardaba 743,9 ms por WebSocket
+  /// devolviendo cero, y con 2 filtros 151,4 ms, variando
+  /// `since` para esquivar el cache (banco/
+  /// bench_count_filtros_tag_resto.py).
+  ///
+  /// OR condition over several filters for [contar] and the
+  /// multi-filter `auth` hint: each filter uses its
+  /// [_dondePorResto] when that pays off, otherwise its usual
+  /// where with the FTS prefilter. Before, [_dondePorResto]
+  /// only applied to a single filter and with 2..10 filters
+  /// every branch materialized its tag ids.
+  /// El tercer valor son las ramas por resto cuando TODOS los
+  /// filtros van por resto (para contar por UNION, ver
+  /// [contar]); null si alguno va por el where de siempre.
+  ///
+  /// The third value holds the per-filter rest branches when
+  /// EVERY filter goes by rest (to count by UNION, see
+  /// [contar]); null when any filter uses its usual where.
+  (String, List<Object?>, List<(String, List<Object?>)>?) _dondeFiltros(
+      List<Filtro> filtros,
+      List<ConsultaSql> consultas,
+      String porton,
+      List<Object?> paramsPorton) {
+    final partes = <String>[];
+    final params = <Object?>[];
+    final ramas = <(String, List<Object?>)>[];
+    var todasPorResto = true;
+    for (var i = 0; i < filtros.length; i++) {
+      final porResto =
+          _dondePorResto(filtros[i], consultas[i], porton, paramsPorton);
+      if (porResto != null) {
+        partes.add('(${porResto.$1})');
+        params.addAll(porResto.$2);
+        ramas.add(porResto);
+      } else if (consultas[i].matchFts == null) {
+        todasPorResto = false;
+        partes.add('(${consultas[i].where})');
+        params.addAll(consultas[i].params);
+      } else {
+        todasPorResto = false;
+        partes.add('(${consultas[i].where} AND events.rowid IN '
+            '(SELECT rowid FROM events_fts WHERE events_fts MATCH ?))');
+        params
+          ..addAll(consultas[i].params)
+          ..add(consultas[i].matchFts);
+      }
+    }
+    return (partes.join(' OR '), params, todasPorResto ? ramas : null);
+  }
+
+  /// Condición alternativa para un filtro con letras de
   /// tag y resto (kinds/authors/ids) más raro que la letra
   /// conductora, o null si no conviene: maneja `events` por el
   /// índice del resto y cada letra se prueba por PK con
@@ -260,14 +337,25 @@ class ConteosSqlite {
         ? 'events'
         : 'events JOIN event_tags ON event_tags.event_id = events.id'
             '${otras!.joins}';
+    // Con varios filtros no hay letra conductora que maneje
+    // (arriba) y el where OR materializaba los ids de cada
+    // tag, igual que en contar: cada filtro con resto raro
+    // prueba sus letras por PK (ver _dondeFiltros). La
+    // estimación del resto usa el portón anónimo: un filtro
+    // kinds[1059] + #t estima cero servibles y entra por el
+    // índice de kind probando el tag, que es lo barato acá.
+    final (dondeMulti, paramsMulti, _) = consultas.length > 1
+        ? _dondeFiltros(filtros, consultas,
+            'kind NOT IN (4, 1059, 78, 30078, 31234, 1234, 10013)', const [])
+        : (where, params, null);
     final donde = !porTag
-        ? '($where)'
+        ? '($dondeMulti)'
         : '(${unica!.whereSinTags} AND event_tags.name = ? '
             'AND event_tags.value IN '
             '(${List.filled(conductora.$2.length, '?').join(', ')}) '
             'AND ${otras!.donde})';
     final paramsDonde = !porTag
-        ? params
+        ? paramsMulti
         : [
             // Los parámetros del FROM (JOIN de otras letras)
             // van antes que los del WHERE en el texto SQL.
