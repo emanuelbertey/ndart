@@ -26,6 +26,36 @@
 /// URL web NIP-24 (esas exenciones viven en
 /// contenido_externo.dart y perfil.dart). Tags
 /// desconocidos pasan.
+///
+/// English: NIP-82, relay side: software applications. The
+/// listing is the addressable kind 32267 (`d` app id, `name`,
+/// Appendix A platform `f` tags, `summary`/`icon`/`image`/
+/// `t`/`url`/`repository`/`a` to a NIP-34 repository/
+/// SPDX `license`), the release is the addressable kind
+/// 30063 (`i` app id and `version` joined in `d` with `@`,
+/// channel `c`, platform `f` tags and asset `e` tags), the
+/// asset is kind 3063 (`i`/`x` SHA-256/`version`/Appendix C
+/// MIME `m`/`f`, plus optional `url`/`size` and more;
+/// Android requires `version_code` and an APK requires
+/// `apk_certificate_hash`), the curation set is the
+/// addressable kind 30267 (NIP-51 with a platform `f` and
+/// `a` tags only to 32267 listings), the identity proof is
+/// the addressable kind 30509 (`d` X.509 certificate hash,
+/// base64 `signature`, `expiry` after the event, optional
+/// `revoked`) and the relay catalog is the replaceable kind
+/// 10067 (ws(s) `r` tags with an optional `read`/`write`
+/// marker, private relays encrypted in `content` as in
+/// NIP-51).
+///
+/// The relay validates the shape, stores and broadcasts:
+/// checking the certificate signature against the APK,
+/// that the `x` hash matches the downloaded file, or that
+/// a release points at real assets is up to the installing
+/// client. The `i` of 30063/3063 is an app identifier, not
+/// NIP-73 external content, and the `r` of 10067 is a ws(s)
+/// relay, not a NIP-24 web URL (those exemptions live in
+/// contenido_externo.dart and perfil.dart). Unknown tags
+/// pass through.
 library;
 
 import 'dart:convert';
@@ -510,6 +540,11 @@ String? _catalogoInvalido(Evento evento) {
 
 /// null si no es de software o si está bien formado según
 /// NIP-82.
+///
+/// English: null when the event is not a software event
+/// (kinds 32267, 30063, 3063, 30267, 30509 and 10067) or
+/// when it is well formed under NIP-82; otherwise the
+/// rejection reason.
 String? motivoSoftwareInvalido(Evento evento) {
   switch (evento.kind) {
     case 32267:
