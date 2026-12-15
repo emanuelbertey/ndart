@@ -18,12 +18,36 @@
 /// separados por coma y el ejemplo los pone como elementos
 /// extra del tag; se aceptan las dos formas. Tags
 /// desconocidos pasan: cada plataforma agrega los suyos.
+///
+/// NIP-69, relay side: a peer-to-peer order, kind 38383
+/// (addressable, so replacement by author, kind and `d`, and
+/// the `#d`/`#k`/`#f`/`#s`/`#y`/`#z`/`#g` filters, are
+/// already handled by NIP-01/SQLite; only the shape is
+/// validated here).
+///
+/// Required by the spec: `d` order id, `k` sell/buy, `f`
+/// ISO 4217 currency, `s` status, `amt` satoshis (0 means
+/// quoted on acceptance), `fa` fiat amount (two values mean
+/// a minimum/maximum range), `pm` payment methods,
+/// `premium` percentage, `network`, `layer`, `expires_at`
+/// (when it stops being pending), `expiration` (when the
+/// relay deletes it, NIP-40), `y` platform and `z` set to
+/// `order`. Optional: `source` URL, `rating` JSON, `name`,
+/// `g` geohash and `bond` deposit. `content` stays empty:
+/// the whole order lives in the tags.
+///
+/// The spec contradicts itself on `pm`: the text says
+/// comma-separated methods and the example puts them as
+/// extra tag elements; both shapes are accepted. Unknown
+/// tags pass through: each platform adds its own.
 library;
 
 import 'dart:convert';
 
 import 'evento.dart';
 
+/// Kind de la orden P2P NIP-69.
+/// The NIP-69 peer-to-peer order kind.
 const kindOrdenP2p = 38383;
 
 final _moneda = RegExp(r'^[A-Z]{3}$');
@@ -37,6 +61,9 @@ const _estados = {'pending', 'canceled', 'in-progress', 'success', 'expired'};
 
 /// null si no es una orden P2P o si está bien formada; motivo
 /// de rechazo si no.
+///
+/// Returns null when [evento] is not a peer-to-peer order or
+/// is well formed; otherwise the rejection reason.
 String? motivoOrdenP2pInvalida(Evento evento) {
   if (evento.kind != kindOrdenP2p) return null;
   List<List<String>> tags(String nombre) => [
