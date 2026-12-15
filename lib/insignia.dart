@@ -12,6 +12,22 @@
 /// ser el autor del kind 8): si no, cualquiera premiaría con
 /// la insignia ajena. No se exige que definición/premio estén
 /// guardados en este relay: pueden vivir en otro.
+///
+/// NIP-58 badges, relay side: the issuer's addressable
+/// definition kind 30009 (unique `d`, optional
+/// `name`/`description`/`image`/`thumb` with a URL and
+/// `widthxheight` dimensions), the award kind 8 (exactly one
+/// `a` tag pointing at the 30009 definition and one or more
+/// awarded `p` tags), and profile display kind 10008 / set
+/// kind 30008 (ordered, consecutive `a` definition + `e` award
+/// pairs; in 10008 a lone `a` may also reference a whole 30008
+/// set). The set's `d` and the NIP-51 list shape are validated
+/// by listas.dart; this file covers what is specific to
+/// badges. Only the definition's issuer may sign the award
+/// (the pubkey in the `a` coordinate must be the kind 8
+/// author): otherwise anyone could award someone else's
+/// badge. The definition and award do not need to be stored
+/// on this relay: they may live on another one.
 library;
 
 import 'evento.dart';
@@ -36,6 +52,10 @@ bool _hintValido(List<String> tag) {
 
 /// Coordenada `kind:pubkey:d` parseada, o null si no es válida
 /// (el `d` puede contener ':'; acá además tiene que ser no vacío).
+///
+/// Parsed `kind:pubkey:d` coordinate, or null if it is not
+/// valid (the `d` may contain ':'; here it must also be
+/// non-empty).
 ({int kind, String pubkey, String d})? _coordenada(String valor) {
   final i1 = valor.indexOf(':');
   if (i1 <= 0) return null;
@@ -49,6 +69,18 @@ bool _hintValido(List<String> tag) {
 }
 
 /// null si está bien formado (o no es de insignias); motivo si no.
+///
+/// Null if the event is well formed (or is not a badge event);
+/// otherwise the rejection reason. Covers the definition
+/// (kind 30009: exactly one non-empty `d`, no duplicated
+/// `name`/`description`/`image`, http(s) image and thumb URLs
+/// with optional `widthxheight` dimensions), the award
+/// (kind 8: exactly one `a` to a 30009 definition signed by
+/// the same issuer, at least one distinct awarded `p`, ws(s)
+/// relay hints) and profile display / sets (kinds 10008 and
+/// 30008: consecutive `a` definition + `e` award pairs with
+/// no repeats; only 10008 may carry a lone `a` to a 30008
+/// set). Any other kind returns null.
 String? motivoInsigniaInvalida(Evento evento) {
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)
@@ -142,6 +174,11 @@ String? motivoInsigniaInvalida(Evento evento) {
       // referencia un set entero. Un a/e huérfano la spec dice
       // que el cliente lo ignore: acá se rechaza, como el
       // resto de formas inválidas que este relay no guarda.
+      // Ordered, consecutive a(30009)+e(award) pairs among the
+      // a/e tags; in profile 10008 a lone a(30008) references
+      // a whole set. The spec says clients should ignore an
+      // orphan a/e: here it is rejected, like every other
+      // invalid shape this relay does not store.
       final pares = [
         for (final t in evento.tags)
           if (t.isNotEmpty && (t[0] == 'a' || t[0] == 'e')) t
