@@ -1,6 +1,10 @@
 /// Consultas de eventos con filtros, todo en SQL: eventos,
 /// textos JSON armados por SQLite e ids por tandas, con pista
 /// `more` de NIP-67 sin contar todo.
+///
+/// Filtered event queries, all in SQL: events, JSON texts
+/// assembled by SQLite and ids in batches, with the NIP-67
+/// `more` hint without counting everything.
 library;
 
 import 'package:sqlite3/sqlite3.dart';
@@ -16,13 +20,29 @@ import 'sqlite_preparadas.dart';
 import 'tag_conductor.dart';
 import 'ventana_busqueda.dart';
 
+/// Runs filtered event queries against the SQLite store.
+///
+/// Each filter becomes one indexed SELECT with its own limit;
+/// results are deduplicated across filters and ordered by
+/// created_at descending, then id ascending. Private events
+/// (NIP-04/17) and hidden groups are gated in SQL, expired
+/// events (NIP-40) are purged before serving, and the NIP-67
+/// `more` hint is derived from one extra row per filter
+/// instead of counting every match.
 class ConsultasSqlite {
+  /// Creates the query helper over the prepared statements,
+  /// the privacy/group gates, the search window and the
+  /// expired-event purge callback. [config] defaults to the
+  /// relay configuration currently in effect.
   ConsultasSqlite(
       this._preparadas, this._portones, this._ventana, this._purgarExpirados,
       [ConfigRelay? config])
       : config = config ?? ConfigRelay.actual;
 
   /// Config: [limits] max_limit sale de relay.toml.
+  ///
+  /// Relay configuration; its max limit caps every filter,
+  /// even when the client asks for no limit.
   final ConfigRelay config;
 
   final SentenciasPreparadas _preparadas;
@@ -35,6 +55,16 @@ class ConsultasSqlite {
   /// orden final created_at DESC, id ASC. Las tumbas NIP-09 ya
   /// borraron el evento y bloquean re-guardarlo; la expiración
   /// NIP-40 se purga antes de servir.
+  ///
+  /// Queries with [filtros], all in SQL: one indexed SELECT
+  /// per filter with its own limit (NIP-01), deduplication
+  /// across filters and a final order of created_at
+  /// descending, id ascending. NIP-09 tombstones already
+  /// deleted the event and block storing it again; NIP-40
+  /// expiration is purged before serving. [autenticados]
+  /// holds the authenticated pubkeys allowed to see private
+  /// events; [ocultarGrupos] and [ocultarMetadatosGrupos]
+  /// hide the named groups and their metadata.
   List<Evento> consultar(List<Filtro> filtros,
           {Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},
@@ -55,6 +85,16 @@ class ConsultasSqlite {
   /// la fila extra ya vino por otro filtro (solape) o algún
   /// filtro trae `limit: 0` (no se pide nada pero puede haber);
   /// ahí el handler cae al conteo exacto de [contar].
+  ///
+  /// Like [consultar], but also reports whether anything was
+  /// left unsent (the NIP-67 `more` hint) without counting
+  /// every match: each filter asks for `limit + 1` rows and
+  /// the extra row proves there is more. `hayMas` is null
+  /// only when it cannot be known without counting: the extra
+  /// row already came through another filter (overlap), or
+  /// some filter carries `limit: 0` (nothing is asked for,
+  /// but matches may exist); then the handler falls back to
+  /// an exact count.
   ({List<Evento> eventos, bool? hayMas}) consultarConMas(List<Filtro> filtros,
           {Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},
@@ -77,6 +117,12 @@ class ConsultasSqlite {
   /// (60.000 kind 1 con tags, usuario Python por WS, mediana de
   /// 15): REQ limit=1000 31,2/32,3 ms antes → 23,0/25,3 ms
   /// ahora; limit=100 3,12 → 2,69 ms.
+  ///
+  /// Like [consultarConMas] but returns each event's JSON
+  /// already assembled by SQLite (`json_object` plus
+  /// `json(tags)`: tags are stored as JSON text and embedded
+  /// without parsing). The REQ handler sends it as is,
+  /// skipping the decode/rebuild/encode round trip per row.
   ({List<String> textos, bool? hayMas}) consultarTextosConMas(
       List<Filtro> filtros,
       {Set<String> autenticados = const {},
@@ -110,6 +156,14 @@ class ConsultasSqlite {
   /// `length(content)` obligaba a leer cada fila y rompía el
   /// index-only de (kind, created_at, id); el handler adapta la
   /// tanda según los bytes reales de la anterior.
+  ///
+  /// Like [consultarTextosConMas] but only the ids, in the
+  /// same order and with the same hint: the REQ handler
+  /// fetches the texts in batches with [textosPorIds]
+  /// between drains of the output queue, instead of
+  /// materializing the whole result before sending, so a
+  /// large result does not sit in memory while the client
+  /// is not reading.
   ({List<String> ids, bool? hayMas}) consultarIdsConMas(List<Filtro> filtros,
       {Set<String> autenticados = const {},
       Set<String> ocultarGrupos = const {},
@@ -129,6 +183,12 @@ class ConsultasSqlite {
   /// [consultarTextosConMas]), por id: el handler pide una tanda
   /// por vez y manda en el orden de [consultarIdsConMas]. Un id
   /// borrado entre la consulta y la tanda simplemente no viene.
+  ///
+  /// JSON text of each event in [ids] (the same `json_object`
+  /// as [consultarTextosConMas]), keyed by id: the handler
+  /// asks for one batch at a time and sends in the order of
+  /// [consultarIdsConMas]. An id deleted between the query
+  /// and the batch simply does not come back.
   Map<String, String> textosPorIds(List<String> ids) {
     if (ids.isEmpty) return const {};
     final marcas = List.filled(ids.length, '?').join(', ');
