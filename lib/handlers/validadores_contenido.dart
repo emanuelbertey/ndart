@@ -2,6 +2,14 @@
 /// clasificados, mercado, marcadores, foro, wiki, zaps y
 /// artículos. Devuelve el primer motivo de rechazo o null,
 /// en el mismo orden en que corría en evento_handler.
+///
+/// First part of the event-shape validator chain: C7 chat,
+/// classifieds, marketplace, web bookmarks, public messages,
+/// payment targets, forum threads, OpenTimestamps seals,
+/// nsites, wiki, highlights, zaps, zap goals, app handlers
+/// and articles. It returns the first rejection reason, or
+/// null when the event passes, in the same order the checks
+/// used to run inside the EVENT handler.
 library;
 
 import '../articulo.dart';
@@ -23,6 +31,28 @@ import '../zap.dart';
 
 /// Primer motivo de rechazo de esta parte de la cadena, o
 /// null si el evento pasa todos estos validadores.
+///
+/// First rejection reason from this part of the chain, or
+/// null if [evento] passes every validator here.
+///
+/// The checks run in a fixed order and each one only applies
+/// to its own kinds (or to its tag wherever it appears), so
+/// an unrelated event passes through untouched: NIP-C7 chat
+/// (kind 9), NIP-99 classifieds (30402/30403), NIP-15
+/// marketplace (30017-30020, 1021, 1022), NIP-B0 web
+/// bookmarks (39701), NIP-A4 public messages (24), NIP-A3
+/// payment targets (10133 and the `payto` tag), NIP-7D forum
+/// threads (11), NIP-03 OpenTimestamps attestations (1040),
+/// NIP-5A nsite manifests (15128/35128/5128), NIP-54 wiki
+/// (30818/818/30819), NIP-84 highlights (9802), NIP-57 zaps
+/// (the 9734 zap request is rejected outright because it
+/// belongs to the recipient's LNURL callback, never to a
+/// relay; the 9735 receipt and the `zap` split tag are
+/// validated), NIP-75 zap goals (9041 and the `goal` tag),
+/// NIP-89 app handlers (31989/31990 and the `client` tag)
+/// and NIP-23 articles (30023/30024). The detailed shape
+/// rules live in each NIP's own validator; this function
+/// only chains them.
 String? motivoContenidoInvalido(Evento evento) {
   // NIP-C7: kind 9 con contenido y tag q bien formado si responde.
   final motivoC7 = motivoChatC7Invalido(evento);
