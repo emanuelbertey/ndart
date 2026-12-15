@@ -24,6 +24,36 @@
 /// metadatos en claro (asunto, hashtags, menciones): solo pasan
 /// además los de ruteo genéricos (`expiration` NIP-40, `nonce`
 /// NIP-13, `-` NIP-70).
+///
+/// NIP-04, relay side: legacy encrypted direct message, kind 4.
+///
+/// The spec is deprecated in favor of NIP-17 (gift wrap), but
+/// it is still in use (old clients, NIP-15 marketplace
+/// checkout) and its own security notice says it should only
+/// be used with relays that use AUTH to restrict who can
+/// download kind 4 events: the content is AES-256-CBC
+/// encrypted with the ECDH shared x, but author, recipient
+/// and time stay in clear text. This relay does that: kind 4
+/// is stored, but only served (REQ, COUNT, NEG and live
+/// broadcast) to its author or its recipient authenticated
+/// with NIP-42; asking for it without auth is auth-required
+/// and a broad anonymous filter does not see it (with the
+/// NIP-67 `auth` hint). Publishing does not require auth, as
+/// in NIP-46/47: the payload is encrypted to the recipient
+/// and requiring it only breaks legacy clients, without
+/// stopping spam from throwaway keys.
+///
+/// Shape validated without decrypting (the relay holds
+/// nobody's key): `content` is the base64 ciphertext, then
+/// `?iv=`, then the base64 iv, with ciphertext a multiple of
+/// the AES block size (16) and at least one block, a 16-byte
+/// iv, all canonical base64; a single `p` tag to the
+/// recipient (hex64, optional ws/wss relay hint; it may be
+/// the author themself: a legacy note to self) and at most
+/// one `e` tag to the previous message in the conversation.
+/// Other tags would leak clear-text metadata (subject,
+/// hashtags, mentions): only the generic routing tags also
+/// pass (`expiration` NIP-40, `nonce` NIP-13, `-` NIP-70).
 library;
 
 import 'dart:convert';
@@ -32,16 +62,26 @@ import 'evento.dart';
 import 'hex.dart';
 
 /// Kind de mensaje directo cifrado NIP-04.
+///
+/// Kind of a NIP-04 encrypted direct message.
 const kindMensajeDirecto = 4;
 
+/// Whether [kind] is a NIP-04 encrypted direct message.
 bool esMensajeDirecto(int kind) => kind == kindMensajeDirecto;
 
 /// ¿El filtro pide explícitamente kind 4? (sin kinds no cuenta:
 /// un REQ amplio no se rechaza, el portón SQL lo oculta).
+///
+/// Whether the filter explicitly asks for kind 4 (no kinds
+/// does not count: a broad REQ is not rejected, the SQL gate
+/// hides it).
 bool pideMensajeDirecto(Iterable<int>? kinds) =>
     kinds != null && kinds.any(esMensajeDirecto);
 
 /// Destinatario `p` de un kind 4 (ya validado al entrar).
+///
+/// The `p` recipient of a kind 4 event (already validated on
+/// entry), or null if it has no `p` tag.
 String? destinatarioMensajeDirecto(Evento evento) {
   for (final t in evento.tags) {
     if (t.length >= 2 && t[0] == 'p') return t[1];
@@ -79,6 +119,10 @@ bool _esPayloadNip04Valido(String payload) {
 const _tagsRuteo = {'expiration', 'nonce', '-'};
 
 /// null si no es kind 4 o si está bien formado; motivo si no.
+///
+/// Null if [evento] is not kind 4 or is well formed;
+/// otherwise the reason it is invalid, as an `invalid: ...`
+/// message naming NIP-04.
 String? motivoMensajeDirectoInvalido(Evento evento) {
   if (!esMensajeDirecto(evento.kind)) return null;
   String invalido(String detalle) => 'invalid: $detalle (NIP-04)';
