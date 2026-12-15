@@ -14,6 +14,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'cache_lru.dart';
 import 'consulta_sql.dart';
 import 'filtro.dart';
+import 'limites.dart' show tandaPurgaExpirados;
 import 'portones_sqlite.dart';
 import 'config_relay.dart';
 import 'sqlite_preparadas.dart';
@@ -51,7 +52,7 @@ class ConteosSqlite {
   final Database _db;
   final SentenciasPreparadas _preparadas;
   final PortonesSqlite _portones;
-  final int Function([int?]) _purgarExpirados;
+  final int Function([int?, int?]) _purgarExpirados;
 
   // Cache de conteos exactos por (consulta, portones, grupos
   // ocultos), válida solo mientras la base no cambió: la
@@ -99,7 +100,9 @@ class ConteosSqlite {
       {Set<String> autenticados = const {},
       Set<String> ocultarGrupos = const {},
       Set<String> ocultarMetadatosGrupos = const {}}) {
-    _purgarExpirados();
+    // Una tanda de purga; el conteo filtra la expiración en
+    // SQL igual (consulta_sql.dart).
+    _purgarExpirados(null, tandaPurgaExpirados);
     if (filtros.isEmpty) return 0;
     final consultas = [for (final f in filtros) filtroASql(f)];
     final (where, params) = dondeOConsultas(consultas);
@@ -315,11 +318,16 @@ class ConteosSqlite {
         [...paramsDonde, ...paramsG]).isNotEmpty;
   }
 
-  /// Total number of stored events, after purging expired
-  /// ones (NIP-40).
+  /// Total number of stored events, not counting expired
+  /// ones (NIP-40): the count filters expiration in SQL and
+  /// one purge batch runs, instead of purging everything
+  /// before counting (limites.dart, tandaPurgaExpirados).
   int get cantidad {
-    _purgarExpirados();
-    return _db.select('SELECT COUNT(*) AS c FROM events').first['c'] as int;
+    _purgarExpirados(null, tandaPurgaExpirados);
+    return _db.select(
+        'SELECT COUNT(*) AS c FROM events WHERE expiration IS NULL '
+        'OR expiration >= ?',
+        [DateTime.now().millisecondsSinceEpoch ~/ 1000]).first['c'] as int;
   }
 
   /// Registros (created_at, id) que matchean un filtro, para
@@ -341,7 +349,7 @@ class ConteosSqlite {
       Set<String> autenticados = const {},
       Set<String> ocultarGrupos = const {},
       Set<String> ocultarMetadatosGrupos = const {}}) {
-    _purgarExpirados();
+    _purgarExpirados(null, tandaPurgaExpirados);
     final consulta = filtroASql(filtro);
     final (donde, paramsDonde) = dondeOConsultas([consulta]);
     final (porton, params) = _portones.portonPrivados(autenticados);

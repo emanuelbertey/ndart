@@ -172,30 +172,41 @@ void main() {
     });
 
     test('SQL: hex64 exacto va por IN, prefijo por rango, >64 nada', () {
-      final exactos = filtroASql(Filtro({
-        'ids': ['a' * 64, 'b' * 64, 'a' * 64]
-      }));
+      // La condición NIP-40 de expiración va primera en toda
+      // variante, con su parámetro (ahora fijo para el test).
+      final exactos = filtroASql(
+          Filtro({
+            'ids': ['a' * 64, 'b' * 64, 'a' * 64]
+          }),
+          ahoraSegundos: 123);
+      expect(exactos.where, contains('events.expiration >= ?'));
       expect(exactos.where, contains('id IN (?, ?)'));
-      expect(exactos.params, ['a' * 64, 'b' * 64]);
+      expect(exactos.params, [123, 'a' * 64, 'b' * 64]);
 
-      final prefijo = filtroASql(Filtro({
-        'authors': ['bb']
-      }));
+      final prefijo = filtroASql(
+          Filtro({
+            'authors': ['bb']
+          }),
+          ahoraSegundos: 123);
       expect(prefijo.where, contains('pubkey >= ? AND pubkey < ?'));
-      expect(prefijo.params, ['bb', 'bc']);
+      expect(prefijo.params, [123, 'bb', 'bc']);
 
-      final mixto = filtroASql(Filtro({
-        'ids': ['a' * 64, 'bb', 'c' * 65]
-      }));
+      final mixto = filtroASql(
+          Filtro({
+            'ids': ['a' * 64, 'bb', 'c' * 65]
+          }),
+          ahoraSegundos: 123);
       expect(mixto.where, contains('id IN (?)'));
       expect(mixto.where, contains('id >= ? AND id < ?'));
-      expect(mixto.params, ['a' * 64, 'bb', 'bc']);
+      expect(mixto.params, [123, 'a' * 64, 'bb', 'bc']);
 
-      final imposible = filtroASql(Filtro({
-        'ids': ['c' * 65]
-      }));
-      expect(imposible.where, '0');
-      expect(imposible.params, isEmpty);
+      final imposible = filtroASql(
+          Filtro({
+            'ids': ['c' * 65]
+          }),
+          ahoraSegundos: 123);
+      expect(imposible.where, contains('AND 0'));
+      expect(imposible.params, [123]);
     });
 
     test('search sin importar mayúsculas, todos los términos', () {

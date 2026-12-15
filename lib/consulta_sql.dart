@@ -303,9 +303,31 @@ String _marcas(int n) => List.filled(n, '?').join(', ');
 /// condition and the search/tag/kind variants described on
 /// the fields. Values always travel as parameters, never
 /// interpolated into the SQL text.
-ConsultaSql filtroASql(Filtro f) {
-  final cond = <String>[];
-  final params = <Object?>[];
+///
+/// Every variant carries the NIP-40 expiration condition
+/// (`expiration IS NULL OR expiration >= ahora`): expired
+/// events are filtered in SQL instead of relying on the purge
+/// having deleted them first, because the purge now runs in
+/// bounded batches per query (limites.dart,
+/// tandaPurgaExpirados) and an expired event may still be in
+/// the table waiting for its batch. It goes first so the
+/// snapshots below (without kinds, without tags, without
+/// search) all inherit it with its parameter in place. The
+/// composite indexes carry `expiration` as last column
+/// (esquema_sqlite.dart) so id/count walks stay covering:
+/// without it a kind count over 60,000 events went from
+/// 4.4 ms to 34.6 ms of row lookups
+/// (banco/sonda_expiracion_where.dart).
+ConsultaSql filtroASql(Filtro f, {int? ahoraSegundos}) {
+  final ahora = ahoraSegundos ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  // NIP-40: vencido no se sirve, purgado o no (ver arriba).
+  // `events.expiration` calificado: la consulta de tags hace
+  // JOIN con event_tags y el nombre pelado sería ambiguo si
+  // esa tabla ganara una columna homónima.
+  final cond = <String>[
+    '(events.expiration IS NULL OR events.expiration >= ?)'
+  ];
+  final params = <Object?>[ahora];
   if (f.ids != null) _prefijos(cond, params, 'id', f.ids!);
   if (f.authors != null) _prefijos(cond, params, 'pubkey', f.authors!);
   // Foto antes de kinds: la condición sin ellos, para la

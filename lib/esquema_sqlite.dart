@@ -262,4 +262,43 @@ class EsquemaSqlite {
         'AND event_tags.created_at = 0');
     _db.execute('PRAGMA user_version = 3');
   }
+
+  /// Índices compuestos con `expiration` como última columna,
+  /// una sola vez (`user_version` 4, después del 3 de
+  /// [migrarTagsFecha] y con la columna ya creada por
+  /// [migrarExpiracion]). La condición NIP-40 va en el WHERE
+  /// de cada consulta (consulta_sql.dart) para poder purgar
+  /// por tandas sin servir vencidos; sin `expiration` en el
+  /// índice, la caminata por kind/autor/fecha dejaba de ser
+  /// covering y cada candidata pagaba una búsqueda de fila:
+  /// contar 60.000 kind 1 pasaba de 4,4 a 34,6 ms de SQL
+  /// (banco/sonda_expiracion_where.dart). Recrearlos cuesta
+  /// una pasada por índice al abrir una base vieja, una vez;
+  /// en una base nueva están vacíos. No van en
+  /// [crearTablasEventos]: una base anterior a la columna
+  /// `expiration` todavía no la tiene cuando esa función
+  /// corre, y crear el índice ahí fallaría.
+  ///
+  /// Composite indexes with `expiration` as last column, once
+  /// (`user_version` 4). The NIP-40 condition sits in every
+  /// query's WHERE so the purge can run in bounded batches;
+  /// carrying `expiration` in the indexes keeps the
+  /// kind/author/date walks covering instead of paying a row
+  /// lookup per candidate.
+  void migrarIndicesExpiracion() {
+    final version = _db.select('PRAGMA user_version').first.values.first as int;
+    if (version >= 4) return;
+    _db.execute('''
+      DROP INDEX IF EXISTS idx_events_pubkey_created;
+      CREATE INDEX idx_events_pubkey_created
+        ON events(pubkey, created_at DESC, id ASC, expiration);
+      DROP INDEX IF EXISTS idx_events_kind_created;
+      CREATE INDEX idx_events_kind_created
+        ON events(kind, created_at DESC, id ASC, expiration);
+      DROP INDEX IF EXISTS idx_events_created;
+      CREATE INDEX idx_events_created
+        ON events(created_at DESC, id ASC, expiration);
+    ''');
+    _db.execute('PRAGMA user_version = 4');
+  }
 }

@@ -15,6 +15,7 @@ import 'consulta_sql.dart';
 import 'evento.dart';
 import 'fila_evento.dart';
 import 'filtro.dart';
+import 'limites.dart' show tandaPurgaExpirados;
 import 'portones_sqlite.dart';
 import 'sqlite_preparadas.dart';
 import 'tag_conductor.dart';
@@ -48,7 +49,7 @@ class ConsultasSqlite {
   final SentenciasPreparadas _preparadas;
   final PortonesSqlite _portones;
   final VentanaBusqueda _ventana;
-  final int Function([int?]) _purgarExpirados;
+  final int Function([int?, int?]) _purgarExpirados;
 
   /// Consulta con filtros, todo en SQL: una SELECT indexada por
   /// filtro con su propio limit (NIP-01), dedupe entre filtros y
@@ -187,8 +188,9 @@ class ConsultasSqlite {
   /// JSON text of each event in [ids] (the same `json_object`
   /// as [consultarTextosConMas]), keyed by id: the handler
   /// asks for one batch at a time and sends in the order of
-  /// [consultarIdsConMas]. An id deleted between the query
-  /// and the batch simply does not come back.
+  /// [consultarIdsConMas]. An id deleted — or expired
+  /// (NIP-40) — between the query and the batch simply does
+  /// not come back.
   Map<String, String> textosPorIds(List<String> ids) {
     if (ids.isEmpty) return const {};
     final marcas = List.filled(ids.length, '?').join(', ');
@@ -198,8 +200,9 @@ class ConsultasSqlite {
         "'pubkey', events.pubkey, 'created_at', events.created_at, "
         "'kind', events.kind, 'tags', json(events.tags), "
         "'content', events.content, 'sig', events.sig) AS texto "
-        'FROM events WHERE events.id IN ($marcas)',
-        ids);
+        'FROM events WHERE events.id IN ($marcas) '
+        'AND (events.expiration IS NULL OR events.expiration >= ?)',
+        [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);
     return {for (final f in filas) f['id'] as String: f['texto'] as String};
   }
 
@@ -211,7 +214,10 @@ class ConsultasSqlite {
       Set<String> autenticados = const {},
       Set<String> ocultarGrupos = const {},
       Set<String> ocultarMetadatosGrupos = const {}}) {
-    _purgarExpirados(); // NIP-40: nunca servir expirados
+    // NIP-40: una tanda de purga por consulta; lo vencido que
+    // quede no se sirve igual, el WHERE filtra la expiración
+    // (consulta_sql.dart, limites.dart tandaPurgaExpirados).
+    _purgarExpirados(null, tandaPurgaExpirados);
     final vistos = <String>{};
     final salida = <T>[];
     final extras = <String>{};

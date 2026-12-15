@@ -155,15 +155,20 @@ class AlmacenSqlite {
     esquema.migrarTags();
     esquema.migrarExpiracion();
     esquema.migrarTagsFecha();
+    esquema.migrarIndicesExpiracion();
     esquema.migrarBusqueda();
     return almacen;
   }
 
   /// NIP-40: borra de SQLite lo ya expirado. Devuelve cuántos.
+  /// Con [limite] borra como mucho esa tanda (las consultas
+  /// purgan así, de a tandaPurgaExpirados, y filtran la
+  /// expiración en SQL mientras tanto); sin [limite], todo.
   /// English: NIP-40: deletes already-expired events from
-  /// SQLite and returns how many were removed.
-  int purgarExpirados([int? ahoraSegundos]) =>
-      _borrados.purgarExpirados(ahoraSegundos);
+  /// SQLite and returns how many were removed; with [limite]
+  /// at most that batch, without it all of them.
+  int purgarExpirados([int? ahoraSegundos, int? limite]) =>
+      _borrados.purgarExpirados(ahoraSegundos, limite);
 
   /// true si se guardó, false si ya existía o quedó reemplazado
   /// por uno más nuevo (reemplazable/direccionable, NIP-01).

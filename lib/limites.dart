@@ -283,6 +283,30 @@ const maxClaimsPendientes = 1000;
 /// RELAY_MAX_REGISTROS_NEG.
 const maxRegistrosNegPorConexion = 50000;
 
+/// Expirados (NIP-40) que una consulta purga de SQLite como
+/// máximo. Antes cada REQ/COUNT/NEG purgaba TODOS los vencidos
+/// sincrónico en el hilo principal: con 20.000 eventos con el
+/// mismo `expiration` (publicables a 20/s por conexión entre
+/// muchas, o un cliente que programa el vencimiento en masa)
+/// el primer REQ tras el vencimiento bloqueaba 1,45-2,37 s a
+/// todos los demás (banco/bench_purga_masiva.dart: borrar
+/// cobra ~90 µs/evento entre índices, tags y trigger FTS).
+/// Ahora la condición de expiración va en el WHERE de cada
+/// consulta (consulta_sql.dart), así que lo vencido no se
+/// sirve aunque siga en la base, y la purga física avanza de
+/// a esta tanda por consulta (primera consulta tras el
+/// vencimiento masivo: mediana 26,2 ms contra los 2.370 de
+/// antes, y ~6 ms por tanda siguiente; mismo banco) hasta
+/// vaciar.
+/// Al abrir la base se sigue purgando todo (todavía no hay
+/// clientes que bloquear).
+///
+/// Expired events (NIP-40) one query physically purges from
+/// SQLite at most. Queries filter expiration in SQL, so an
+/// expired event is never served while it waits for its
+/// batch; opening the database still purges everything.
+const tandaPurgaExpirados = 100;
+
 /// Rate limit por conexión (cubeta de tokens): ráfaga inicial y
 /// recarga sostenida de mensajes/s. Sin tope, medido con banco
 /// Python: una conexión mandó 300 EVENT en 0,97 s (309

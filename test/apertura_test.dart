@@ -61,8 +61,9 @@ void main() {
         'SELECT expiration FROM events WHERE id = ?', [hexDe('futura')]);
     expect(exp.first['expiration'], 4102444800);
     final version = almacen.db.select('PRAGMA user_version').first.values.first;
-    // 1 tags, 2 expiración, 3 event_tags.created_at.
-    expect(version, 3);
+    // 1 tags, 2 expiración, 3 event_tags.created_at,
+    // 4 índices con expiration.
+    expect(version, 4);
     almacen.cerrar();
 
     // Reapertura: no se re-backfillea. Una fila que entra por

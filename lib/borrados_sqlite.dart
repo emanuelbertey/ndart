@@ -144,14 +144,44 @@ class BorradosSqlite {
   }
 
   /// NIP-40: borra de SQLite lo ya expirado. Devuelve cuántos.
+  /// Con [limite] borra como mucho esa tanda (el camino de cada
+  /// consulta, ver limites.dart tandaPurgaExpirados: purgar
+  /// 20.000 vencidos de una bloqueaba el hilo principal
+  /// 1,45-2,37 s, banco/bench_purga_masiva.dart; lo que queda
+  /// no se sirve porque el WHERE de consulta_sql.dart filtra
+  /// la expiración). Sin [limite] purga todo (apertura).
   ///
   /// NIP-40: deletes already-expired events from SQLite and
   /// returns how many were removed. [ahoraSegundos] defaults
-  /// to the current time; when nothing has expired this is a
-  /// single cheap probe with no write.
-  int purgarExpirados([int? ahoraSegundos]) {
+  /// to the current time; with [limite] at most that batch is
+  /// deleted (the per-query path), without it everything is
+  /// purged (database open). When nothing has expired this is
+  /// a single cheap probe with no write.
+  int purgarExpirados([int? ahoraSegundos, int? limite]) {
     final ahora =
         ahoraSegundos ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (limite != null) {
+      // La tanda sale por el índice de expiración y se borra
+      // en una transacción, como el vanish: dos DELETE por
+      // lote de ids (borrarEventos) y un solo commit.
+      final ids = [
+        for (final f in _preparadas.selectPreparada(
+            'SELECT id FROM events WHERE expiration IS NOT NULL '
+            'AND expiration < ? LIMIT ?',
+            [ahora, limite]))
+          f['id'] as String,
+      ];
+      if (ids.isEmpty) return 0;
+      _preparadas.begin.execute();
+      try {
+        borrarEventos(ids);
+        _preparadas.commit.execute();
+      } catch (_) {
+        _preparadas.rollback.execute();
+        rethrow;
+      }
+      return ids.length;
+    }
     // Camino rápido: sin expirados no hay DELETE ni commit de
     // escritura en cada REQ (esto se llama en cada consultar).
     final hay = _preparadas.selectPreparada(
