@@ -18,11 +18,40 @@
 /// opcional. `t` lo valida NIP-24. Tags desconocidos pasan:
 /// la extensión de e-commerce y cada cliente agregan los
 /// suyos sin que el relay los entienda.
+///
+/// NIP-99 classified listings, relay side: kind 30402 is an
+/// addressable listing (product, service, or offer, with a
+/// Markdown description in `content` and its editable
+/// identity in the `d` tag), and kind 30403 is a draft or
+/// inactive listing with the same shape. Replacement by
+/// author+kind+`d` and the `#d`/`#t`/`#g` filters are
+/// already handled by NIP-01/SQLite; this file only
+/// validates the shape.
+///
+/// The spec marks title/summary/published_at/location/
+/// price/status as SHOULD: a published listing (30402)
+/// must carry a `title` and a description — without them
+/// there is no listing to show — while a draft (30403) may
+/// be incomplete. Known optional tags, when present, must
+/// keep their shape: a single `price` tag
+/// `["price", "&lt;number&gt;", "&lt;3-letter currency&gt;",
+/// "&lt;frequency?&gt;"]`, `status` active/sold,
+/// `published_at` a unix timestamp not later than the
+/// event, `image` http(s) URLs with an optional `WxH`
+/// dimension and no repeated URL, `g` geohashes without
+/// repeats, and the `e`/`a` references from the spec
+/// example with an optional ws(s) hint. `t` is validated
+/// by NIP-24. Unknown tags pass through: e-commerce
+/// extensions and each client add their own without the
+/// relay needing to understand them.
 library;
 
 import 'evento.dart';
 
+/// Kind of a published NIP-99 classified listing.
 const kindClasificado = 30402;
+
+/// Kind of a draft or inactive NIP-99 classified listing.
 const kindBorradorClasificado = 30403;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -40,6 +69,16 @@ bool _urlValida(String valor, Set<String> esquemas) {
 
 /// null si no es clasificado o si está bien formado; motivo
 /// de rechazo si no.
+///
+/// Returns null when [evento] is not a classified listing
+/// or is well formed; otherwise returns the rejection
+/// reason. A published listing (kind 30402) needs a
+/// non-blank description in `content` and a `title` tag; a
+/// draft (kind 30403) may omit both. Both kinds need
+/// exactly one non-empty `d` tag, and every known optional
+/// tag present (`summary`, `location`, `published_at`,
+/// `price`, `status`, `image`, `g`, `e`, `a`) must keep
+/// the shape described in the library documentation.
 String? motivoClasificadoInvalido(Evento evento) {
   if (evento.kind != kindClasificado &&
       evento.kind != kindBorradorClasificado) {
@@ -57,6 +96,9 @@ String? motivoClasificadoInvalido(Evento evento) {
   }
   // La editabilidad vive en el `d`: sin él, cada versión sería
   // un aviso distinto y no habría reemplazo ni sold que pise.
+  // Editability lives in the `d` tag: without it, each
+  // version would be a different listing and there would be
+  // no replacement, nor a sold version overwriting it.
   final ds = tags('d');
   if (ds.length != 1 || ds.single.length != 2 || ds.single[1].isEmpty) {
     return invalido('clasificado exige exactamente un tag d no vacío');
@@ -160,6 +202,9 @@ String? motivoClasificadoInvalido(Evento evento) {
 
   // Referencias del ejemplo de la spec: `e` a un evento y `a`
   // a un direccionable, con relay hint ws(s) opcional.
+  // References from the spec example: `e` to an event and
+  // `a` to an addressable event, with an optional ws(s)
+  // relay hint.
   final referencias = <String>{};
   for (final tag in tags('e')) {
     if (tag.length < 2 ||
