@@ -11,8 +11,27 @@
 - Install with `dart install ndart` (SQLite build hooks).
 - Commented embedding example in `example/main.dart` and a
   public library entry point, `package:ndart/ndart.dart`.
+  The README now shows library usage as well as the
+  executable.
+- Full English documentation across `lib/` and `bin/`
+  (alongside the original Spanish comments), plus one
+  commented example folder per supported NIP under
+  `example/nipXX/`, one file per kind.
 - Code formatted and lint-clean under the core lint set
   pub.dev scores against.
+- Hardening and speed work, each measured against a
+  simulated-user bench: own WebSocket framing with caps on
+  assembled message size and fragment count, ping-flood
+  rate limiting, JSON nesting-depth caps on messages and
+  inside event content/tags, exact-duplicate fast path
+  with a bounded event chain, secondary signature checks
+  (delegation and embedded events) moved to the
+  verification pool, repeated-tag deduplication before
+  indexing, batched NIP-40 expiration purge, UTF-8-once
+  live diffusion, REQ results read from SQLite as bytes,
+  and multi-filter COUNT answered in SQL without
+  materializing tag id lists (10 filters: ~744 ms to
+  ~4 ms in the bench).
 
 ## 0.0.1
 
