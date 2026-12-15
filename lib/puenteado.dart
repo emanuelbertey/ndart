@@ -21,6 +21,32 @@
 /// id no vacío y sin espacios, que es lo mínimo para que
 /// pueda ser único. `proxy` no es tag de una letra, así
 /// que no se filtra por `#proxy` (NIP-01/12).
+///
+/// NIP-48, relay side: events bridged from other
+/// protocols with a `proxy` tag.
+///
+/// The spec shape is `["proxy", id, protocol]`, on any
+/// kind. The id belongs to the source object and must be
+/// universally unique regardless of protocol; with it a
+/// client reconciles bridged duplicates or links back to
+/// the original. The relay stores and relays the event
+/// as-is: it does not fetch the outside object nor check
+/// that it exists (that would mean going out to the
+/// network for every EVENT).
+///
+/// What is validated here is the shape, wherever it
+/// appears: at most one tag (the source object is one;
+/// two sources would be ambiguous to reconcile), exactly
+/// three elements, the protocol as a lowercase token, and
+/// the id in the format from the spec's table for the
+/// known protocols (`activitypub`/`web`: an http(s) URL;
+/// `rss`: an http(s) URL with a guid fragment; `atproto`:
+/// an AT URI). The protocol list can be extended, so an
+/// unknown one is not rejected for being unknown: its id
+/// only has to be non-empty and space-free, the minimum
+/// for it to be unique. `proxy` is not a single-letter
+/// tag, so it cannot be filtered with `#proxy`
+/// (NIP-01/12).
 library;
 
 import 'evento.dart';
@@ -30,6 +56,9 @@ final _espacioOControl = RegExp(r'[\s\x00-\x1f\x7f]');
 // Autoridad de un AT URI: un DID (did:método:id) o un
 // handle (dominio). Sin puerto ni userinfo: la spec de
 // atproto no los admite ahí.
+// Authority of an AT URI: a DID (did:method:id) or a
+// handle (domain). No port and no userinfo: the atproto
+// spec does not allow them there.
 final _did = RegExp(r'^did:[a-z]+:[A-Za-z0-9._:%-]+$');
 final _handle = RegExp(r'^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?'
     r'(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$');
@@ -46,6 +75,10 @@ bool _urlWeb(String valor, {required bool conFragmento}) {
   // rss: el fragmento lleva el guid del ítem; sin fragmento
   // el id apuntaría al feed entero, no al objeto puenteado,
   // y todos los ítems colisionarían como duplicados.
+  // rss: the fragment carries the item's guid; without it
+  // the id would point at the whole feed, not at the
+  // bridged object, and every item would collide as a
+  // duplicate.
   if (conFragmento && uri.fragment.isEmpty) return false;
   return true;
 }
@@ -60,6 +93,9 @@ bool _atUri(String valor) {
   // Uri.tryParse rechaza el ':' del DID en la autoridad
   // (lo lee como puerto), así que se parte a mano:
   // at://<autoridad> [/colección[/rkey]].
+  // Uri.tryParse rejects the DID's ':' in the authority
+  // (it reads it as a port), so it is split by hand:
+  // at://authority [/collection[/rkey]].
   final resto = valor.substring('at://'.length);
   final partes = resto.split('/');
   if (partes.length > 3 || partes.any((p) => p.isEmpty)) return false;
@@ -70,10 +106,25 @@ bool _atUri(String valor) {
   // Colección (NSID con puntos) y rkey sin espacios ya
   // quedaron cubiertos; solo se exige que no vengan vacíos,
   // chequeado arriba.
+  // Collection (dotted NSID) and rkey without spaces are
+  // already covered above; they only must not be empty,
+  // which was checked there.
   return true;
 }
 
 /// null si el evento está bien formado según NIP-48.
+///
+/// Returns `null` when [evento] is well formed under
+/// NIP-48, including when it has no `proxy` tag at all
+/// (an ordinary Nostr event). Otherwise returns the
+/// `invalid:` reason for the relay's `OK` reply: a
+/// duplicated `proxy` tag, a tag that is not exactly
+/// `["proxy", id, protocol]`, a protocol that is not a
+/// lowercase token, or an id that does not match its
+/// protocol's format (`activitypub`/`web`: http(s) URL
+/// without userinfo; `rss`: same plus a guid fragment;
+/// `atproto`: AT URI; anything else: non-empty and
+/// space-free).
 String? motivoPuenteadoInvalido(Evento evento) {
   if (!evento.tieneTag('proxy')) return null;
   var vistos = 0;
