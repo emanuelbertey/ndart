@@ -1,5 +1,8 @@
 /// Sentencias SQLite preparadas y caches acotadas del almacén:
 /// el camino caliente prepara una vez y reusa (persistent).
+///
+/// Prepared SQLite statements and bounded caches for the store:
+/// the hot path prepares once and reuses (persistent).
 library;
 
 import 'package:sqlite3/sqlite3.dart';
@@ -7,7 +10,15 @@ import 'package:sqlite3/sqlite3.dart';
 import 'cache_lru.dart';
 import 'config_relay.dart';
 
+/// Prepared statements and bounded caches owned by the store.
+///
+/// Each statement is prepared lazily on first use and then
+/// reused; the two caches (SELECT shapes and tag INSERTs by
+/// tag count) are byte-budgeted with LRU eviction so varied
+/// client input cannot grow them without limit.
 class SentenciasPreparadas {
+  /// Creates the holder over an open database; [config]
+  /// defaults to the relay's current configuration.
   SentenciasPreparadas(this._db, [ConfigRelay? config])
       : config = config ?? ConfigRelay.actual;
 
@@ -16,6 +27,10 @@ class SentenciasPreparadas {
   /// Config: [cache] preparadas_mb es el presupuesto propio de
   /// estas caches (mitad SELECTs, mitad INSERT de tags), con
   /// desalojo LRU por bytes estimados.
+  ///
+  /// Configuration: the preparadas_mb cache setting is these
+  /// caches' own budget (half for SELECTs, half for tag
+  /// INSERTs), with LRU eviction by estimated bytes.
   final ConfigRelay config;
 
   // Prepared statements del camino caliente (paquete sqlite3:
@@ -37,37 +52,53 @@ class SentenciasPreparadas {
   // (~1,4 µs el par vacío). Con el INSERT de tags cacheado por
   // cantidad (abajo), la transacción+tags de 2 baja de ~44 a
   // ~38 µs (banco/bench_transaccion.dart, rondas alternadas).
+  /// Prepared BEGIN IMMEDIATE, reused instead of re-parsing
+  /// the SQL on every stored event.
   PreparedStatement get begin =>
       _stmtBegin ??= _db.prepare('BEGIN IMMEDIATE', persistent: true);
+  /// Prepared COMMIT, reused on the hot path.
   PreparedStatement get commit =>
       _stmtCommit ??= _db.prepare('COMMIT', persistent: true);
+  /// Prepared ROLLBACK, reused on the hot path.
   PreparedStatement get rollback =>
       _stmtRollback ??= _db.prepare('ROLLBACK', persistent: true);
 
+  /// Prepared INSERT of one row into the events table, with
+  /// eight bound parameters.
   PreparedStatement get insert => _stmtInsert ??= _db.prepare(
       'INSERT INTO events '
       '(id, pubkey, created_at, kind, tags, content, sig, expiration) '
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       persistent: true);
 
+  /// Prepared existence check of an event id.
   PreparedStatement get existe => _stmtExiste ??=
       _db.prepare('SELECT 1 FROM events WHERE id = ?', persistent: true);
 
+  /// Prepared existence check of an event id together with
+  /// its signature.
   PreparedStatement get existeConFirma => _stmtExisteConFirma ??= _db.prepare(
       'SELECT 1 FROM events WHERE id = ? AND sig = ?',
       persistent: true);
 
   /// Fila completa por id, para comparar el duplicado exacto
   /// campo a campo (AlmacenSqlite.esDuplicadoExacto).
+  ///
+  /// Full row by id, to compare an exact duplicate field by
+  /// field.
   PreparedStatement get filaPorId => _stmtFilaPorId ??= _db.prepare(
       'SELECT pubkey, created_at, kind, tags, content, sig '
       'FROM events WHERE id = ?',
       persistent: true);
 
+  /// Prepared check for a deletion tombstone by event id and
+  /// author.
   PreparedStatement get borradoId => _stmtBorradoId ??= _db.prepare(
       'SELECT 1 FROM borrados_id WHERE id = ? AND pubkey = ?',
       persistent: true);
 
+  /// Prepared lookup of a coordinate deletion tombstone's
+  /// cutoff time by kind, author and d value.
   PreparedStatement get borradoCoord => _stmtBorradoCoord ??= _db.prepare(
       'SELECT hasta FROM borrados_coord '
       'WHERE kind = ? AND pubkey = ? AND d = ?',
@@ -85,11 +116,20 @@ class SentenciasPreparadas {
   /// sin límite. Todo el acceso es sincrónico en un isolate,
   /// así que reusar/cerrar statements no se intercala con otra
   /// consulta en vuelo.
+  //
+  // Cache of prepared SELECTs keyed by SQL text: the query
+  // shape repeats across REQs, and re-parsing cost about
+  // 9 microseconds each. Bounded by its half of the budget
+  // with LRU eviction; all access is synchronous in one
+  // isolate, so reuse never interleaves with a running query.
   late final _selectsPreparadas = CacheLruBytes<String, PreparedStatement>(
     presupuestoBytes: config.bytesPreparadas ~/ 2,
     estimarBytes: (sql, _) => sql.length + 1024,
   );
 
+  /// Runs [sql] with [params] through the prepared-SELECT
+  /// cache, preparing and caching it on first sight and
+  /// closing any statement the cache evicts.
   ResultSet selectPreparada(String sql, List<Object?> params) {
     var stmt = _selectsPreparadas[sql];
     if (stmt == null) {
@@ -111,6 +151,9 @@ class SentenciasPreparadas {
     estimarBytes: (cantidad, _) => 512 + cantidad * 16,
   );
 
+  /// Indexes the single-letter tags of an event into
+  /// event_tags, deduplicated by name and value, through a
+  /// multi-row INSERT prepared per useful-tag count.
   void indexarTags(String eventId, int createdAt, List<List<String>> tags) {
     // Sin repetidos (nombre, valor): la PK de event_tags ya los
     // descartaba con INSERT OR IGNORE, pero igual se armaba el
@@ -158,6 +201,8 @@ class SentenciasPreparadas {
     ]);
   }
 
+  /// Deletes an event and its indexed tags by [id], through
+  /// prepared statements.
   void borrarEvento(String id) {
     (_stmtBorrarTags ??= _db.prepare(
             'DELETE FROM event_tags WHERE event_id = ?',
@@ -169,6 +214,8 @@ class SentenciasPreparadas {
   }
 
   /// Cierra todas las sentencias preparadas y caches.
+  ///
+  /// Closes every prepared statement and both caches.
   void cerrar() {
     _stmtInsert?.close();
     _stmtExiste?.close();
