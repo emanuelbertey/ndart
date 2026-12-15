@@ -10,6 +10,21 @@
 /// forma (no se declara NIP-30). Como es direccionable, el
 /// almacén ya reemplaza por autor+kind+`d`: un estado nuevo del
 /// mismo tipo pisa el anterior y `general`/`music` conviven.
+///
+/// NIP-38 user statuses, relay side: addressable kind 30315,
+/// the `d` tag is the status type (`general` and `music` are
+/// defined by the spec; other types are accepted, their
+/// meaning is not defined by the NIP), `content` is the
+/// status text (empty = clear the status) and it may carry
+/// at most one link: `r` URL, `p` profile, `e` note or `a`
+/// addressable coordinate. The optional expiration is the
+/// NIP-40 `expiration` tag, already validated/purged by
+/// expiracion.dart; custom emoji in the content are NIP-30
+/// `emoji` tags and only their shape is validated here
+/// (NIP-30 is not declared for this). As it is addressable,
+/// the store already replaces by author+kind+`d`: a new
+/// status of the same type overwrites the previous one and
+/// `general`/`music` coexist.
 library;
 
 import 'evento.dart';
@@ -28,6 +43,10 @@ bool _hintValido(List<String> tag) {
 }
 
 /// null si no es un estado o si está bien formado; motivo si no.
+///
+/// Returns null when [evento] is not a status or is well
+/// formed; otherwise returns the rejection reason for the
+/// relay to send back.
 String? motivoEstadoInvalido(Evento evento) {
   if (evento.kind != 30315) return null;
   List<List<String>> tags(String nombre) => [
@@ -46,6 +65,7 @@ String? motivoEstadoInvalido(Evento evento) {
   }
 
   // Un solo enlace r/p/e/a, bien formado según su tipo.
+  // A single r/p/e/a link, well formed for its type.
   final enlaces = [
     for (final t in evento.tags)
       if (t.isNotEmpty && const {'r', 'p', 'e', 'a'}.contains(t[0])) t
@@ -61,6 +81,8 @@ String? motivoEstadoInvalido(Evento evento) {
       case 'r':
         // URL o URI absoluta (https://…, spotify:search:… de la
         // spec): esquema obligatorio, sin espacios.
+        // Absolute URL or URI (https://..., spotify:search:...
+        // from the spec): scheme required, no spaces.
         if (!_esquema.hasMatch(valor) ||
             valor.length <= valor.indexOf(':') + 1 ||
             valor.contains(RegExp(r'\s'))) {
@@ -99,6 +121,8 @@ String? motivoEstadoInvalido(Evento evento) {
 
   // Emoji custom (NIP-30) en el contenido: tag bien formado y
   // shortcode sin repetir.
+  // Custom emoji (NIP-30) in the content: well-formed tag
+  // and no repeated shortcode.
   final vistos = <String>{};
   for (final t in tags('emoji')) {
     final uri = t.length >= 3 ? Uri.tryParse(t[2]) : null;
