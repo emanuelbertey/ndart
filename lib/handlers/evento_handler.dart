@@ -8,6 +8,15 @@
 /// difusion_evento.dart. Acá queda el flujo: parseo, firma
 /// (pool de isolates), portones, cadena, kinds especiales
 /// (5/62/43), guardar y difundir.
+///
+/// Handler for the EVENT message: validates, stores and
+/// broadcasts. The shape-validator chain lives in
+/// validadores_contenido/sociales/multimedia/listas.dart (in
+/// that order, with the NIP-29 group module in the middle, as
+/// always), the entry gates in portones_evento.dart and the
+/// live broadcast in difusion_evento.dart. What stays here is
+/// the flow: parsing, signature (isolate pool), gates, chain,
+/// special kinds (5/62/43), storing and broadcasting.
 library;
 
 import 'dart:convert';
@@ -26,17 +35,37 @@ import '../sesion.dart';
 import '../vanish.dart';
 import '../verificar.dart';
 import 'difusion_evento.dart';
+import 'firmas_secundarias.dart';
 import 'portones_evento.dart';
 import 'validadores_contenido.dart';
 import 'validadores_listas.dart';
 import 'validadores_multimedia.dart';
 import 'validadores_sociales.dart';
 
+/// Maneja un mensaje EVENT entrante por [ws]: parsea el evento,
+/// aplica los topes baratos (tags, created_at futuro), el atajo
+/// de duplicado exacto, la validación de formato/id y la firma
+/// Schnorr (pool de isolates, o sincrónica si el pool está
+/// desactivado), y encola el resto en orden de llegada para
+/// guardar y difundir. Responde OK true/false según NIP-01 (o
+/// NOTICE si ni siquiera hay id), y rate-limited cuando la cola
+/// de verificación o la cadena de eventos están llenas.
+///
+/// Handles an incoming EVENT message on [ws]: parses the event,
+/// applies the cheap caps (tags, future created_at), the
+/// exact-duplicate shortcut, format/id validation and the
+/// Schnorr signature (isolate pool, or synchronous when the
+/// pool is disabled), and queues the rest in arrival order to
+/// store and broadcast. Replies OK true/false per NIP-01 (or
+/// NOTICE when there is not even an id), and rate-limited when
+/// the verification queue or the event chain is full.
 void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   final evento = mensaje.length >= 2 ? Evento.desdeJson(mensaje[1]) : null;
   if (evento == null) {
     // NIP-01: OK MUST en respuesta a EVENT; si trae id se
     // responde OK false, si no hay id no queda otra que NOTICE.
+    // NIP-01: OK is a MUST in reply to EVENT; with an id the
+    // reply is OK false, without one only NOTICE is possible.
     final crudo = mensaje.length >= 2 ? mensaje[1] : null;
     final id = crudo is Map ? crudo['id'] : null;
     if (id is String) {
@@ -48,6 +77,7 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     return;
   }
   // Tope de tags antes de verificar la firma (trabajo caro).
+  // Tag cap before verifying the signature (expensive work).
   if (evento.tags.length > sesion.config.maxTags) {
     sesion.enviar(ws, [
       'OK',
@@ -61,6 +91,10 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   // maxAdelantoCreatedAtSegundos): un created_at del año 9999
   // fijaba el evento arriba de todo REQ y envenenaba el
   // reemplazable de su autor.
+  // Future cap before hashing/verifying (see limites.dart,
+  // maxAdelantoCreatedAtSegundos): a created_at from year 9999
+  // pinned the event on top of every REQ and poisoned its
+  // author's replaceable event.
   if (evento.createdAt >
       DateTime.now().millisecondsSinceEpoch ~/ 1000 +
           maxAdelantoCreatedAtSegundos) {
@@ -86,6 +120,19 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   // grupos) como con cualquier otro. Un id guardado con algún
   // campo distinto no usa el atajo: sigue abajo, donde el
   // hash no cierra.
+  // Exact duplicate already stored (field by field against the
+  // row, AlmacenSqlite.esDuplicadoExacto): it already passed
+  // hash, signature and shape validators when it came in, so
+  // all three are skipped — re-verifying Schnorr saturated the
+  // pool (banco/bench_duplicado.py) and re-hashing plus
+  // re-validating the shape on the main thread cost ~3.3 ms
+  // per large duplicate, with the honest OK at 15-19 s in the
+  // middle of a flood (banco/bench_duplicado_cadena.py). It
+  // still enters the chain in arrival order and _procesar
+  // applies the state/time rules (bans, expiration, protected,
+  // deletion, groups) as with any other event. A stored id
+  // with any differing field does not take the shortcut: it
+  // goes on below, where the hash does not match.
   if (sesion.almacen.esDuplicadoExacto(evento)) {
     if (sesion.poolVerificacion.trabajadores == 0) {
       _procesar(sesion, ws, evento, duplicadoExacto: true);
@@ -96,6 +143,10 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
       // duplicado ya está guardado, reintentar después
       // responde `duplicate`; encolarlo sin tope dejaba que la
       // inundación de duplicados acumulara trabajo y memoria.
+      // Chain full (see limites.dart, maxCadenaEventos): the
+      // duplicate is already stored, retrying later answers
+      // `duplicate`; queueing it without a cap let a duplicate
+      // flood pile up work and memory.
       sesion.enviar(ws, [
         'OK',
         evento.id,
@@ -109,6 +160,10 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   // caro, va al pool de isolates. El rate limit por conexión
   // ya se aplicó antes de parsear (relay.dart), así que
   // inundar no llena la cola de verificación gratis.
+  // Format and id on this thread; the Schnorr signature, the
+  // expensive part, goes to the isolate pool. The per-connection
+  // rate limit was already applied before parsing (relay.dart),
+  // so flooding does not fill the verification queue for free.
   final motivo = evento.validarSinFirma();
   if (motivo != null) {
     sesion.enviar(ws, ['OK', evento.id, false, motivo]);
@@ -116,6 +171,7 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   }
   if (sesion.poolVerificacion.trabajadores == 0) {
     // Pool desactivado: verificación sincrónica, como antes.
+    // Pool disabled: synchronous verification, as before.
     if (!verificarFirma(evento.pubkey, hexABytes(evento.id), evento.sig)) {
       sesion.enviar(
           ws, ['OK', evento.id, false, 'invalid: firma Schnorr no verifica']);
@@ -129,6 +185,8 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   if (firma == null) {
     // Backpressure: cola de verificación llena, se rechaza sin
     // verificar ni guardar (ver limites.dart).
+    // Backpressure: verification queue full, rejected without
+    // verifying or storing (see limites.dart).
     sesion.enviar(ws, [
       'OK',
       evento.id,
@@ -141,6 +199,10 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   // difundir, OK) corre en orden de llegada por la cadena de
   // la sesión, para no cambiar la semántica de duplicados,
   // reemplazables ni borrados.
+  // The signature is verified now, in parallel; the rest
+  // (store, broadcast, OK) runs in arrival order through the
+  // session chain, so duplicate, replaceable and deletion
+  // semantics do not change.
   final entro = sesion.encadenarEvento(() async {
     if (await firma == ResultadoFirma.invalida) {
       sesion.enviar(
@@ -153,6 +215,9 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     // Solo si la cola de verificación configurada supera el
     // tope de la cadena (ver limites.dart): mismo backpressure
     // que la cola del pool, sin guardar.
+    // Only if the configured verification queue exceeds the
+    // chain cap (see limites.dart): same backpressure as the
+    // pool queue, without storing.
     sesion.enviar(ws, [
       'OK',
       evento.id,
@@ -170,6 +235,12 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
 /// (funciones puras del evento, ya pasadas al guardarse); los
 /// portones de estado/tiempo y el módulo de grupos corren
 /// igual.
+///
+/// Already-verified event: per-NIP rules, store and broadcast.
+/// Runs on the main thread and in arrival order. With
+/// [duplicadoExacto] the shape validators are skipped (pure
+/// functions of the event, already passed when it was stored);
+/// the state/time gates and the group module still run.
 void _procesar(Sesion sesion, ConexionWs ws, Evento evento,
     {bool duplicadoExacto = false}) {
   if (!pasaPortonesEvento(sesion, ws, evento)) return;
@@ -185,6 +256,10 @@ void _procesar(Sesion sesion, ConexionWs ws, Evento evento,
   // grupos; evento normal con h de grupo gestionado se valida
   // (miembro si restringido, supported_kinds, previous, tardío)
   // y metadata 39000-39005 solo la firma el relay.
+  // NIP-29: moderation/join/leave are consumed by the group
+  // module; a normal event with a managed-group h tag is
+  // validated (member if restricted, supported_kinds, previous,
+  // late) and 39000-39005 metadata is signed only by the relay.
   if (manejarEventoGrupo(sesion, ws, evento)) return;
   final motivoGrupo = motivoEventoGrupo(sesion, evento);
   if (motivoGrupo != null) {
@@ -201,6 +276,8 @@ void _procesar(Sesion sesion, ConexionWs ws, Evento evento,
     }
   }
   // NIP-40: expirado (o tag mal formado) no entra ni se difunde.
+  // NIP-40: expired (or malformed tag) neither enters nor is
+  // broadcast.
   final expiracion = Expiracion.desdeEvento(evento);
   if (expiracion.error != null) {
     sesion.enviar(ws, ['OK', evento.id, false, expiracion.error]);
@@ -212,6 +289,7 @@ void _procesar(Sesion sesion, ConexionWs ws, Evento evento,
     return;
   }
   // NIP-09: lo borrado por su autor no vuelve a entrar.
+  // NIP-09: what its author deleted does not come back in.
   if (sesion.almacen.estaBorrado(evento)) {
     sesion.enviar(ws, [
       'OK',
@@ -223,6 +301,8 @@ void _procesar(Sesion sesion, ConexionWs ws, Evento evento,
   }
   // NIP-09: kind 5 borra lo referenciado antes de guardarse y
   // difundirse, así los suscriptos se enteran del borrado.
+  // NIP-09: kind 5 deletes what it references before being
+  // stored and broadcast, so subscribers learn of the deletion.
   if (evento.kind == 5) {
     invalidarCacheGrupo(sesion);
     final motivoBorrado = sesion.almacen.aplicarBorrado(evento);
@@ -233,6 +313,9 @@ void _procesar(Sesion sesion, ConexionWs ws, Evento evento,
   }
   // NIP-62: vanish que aplica acá borra todo y deja tumba; el
   // pedido se guarda solo en la tabla vanish, no como evento.
+  // NIP-62: a vanish that applies here deletes everything and
+  // leaves a tombstone; the request is stored only in the
+  // vanish table, not as an event.
   if (evento.kind == 62) {
     if (relaysVanish(evento).isEmpty) {
       sesion.enviar(ws,
@@ -250,6 +333,8 @@ void _procesar(Sesion sesion, ConexionWs ws, Evento evento,
     }
   }
   // NIP-43: join/leave efímeros con tag - (ya exigió auth NIP-70).
+  // NIP-43: ephemeral join/leave with the - tag (NIP-70 auth
+  // was already required).
   if (evento.kind == 28934 || evento.kind == 28936) {
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     if ((ahora - evento.createdAt).abs() > 600) {
@@ -288,6 +373,7 @@ void _procesar(Sesion sesion, ConexionWs ws, Evento evento,
     return;
   }
   // Efímero (20000-29999): se difunde pero no se guarda.
+  // Ephemeral (20000-29999): broadcast but not stored.
   final nuevo = evento.esEfimero || sesion.almacen.guardar(evento);
   if (nuevo && evento.kind >= 39000 && evento.kind <= 39005) {
     invalidarCacheGrupo(sesion, evento.identificadorD);
