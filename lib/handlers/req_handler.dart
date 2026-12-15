@@ -1,4 +1,12 @@
 /// Handler del mensaje REQ: suscribe, responde EVENT... y EOSE.
+///
+/// Handler for the REQ message (NIP-01): registers the
+/// subscription, replies with the stored matching EVENTs and
+/// finishes with EOSE carrying the NIP-67 completeness hints.
+/// Private kinds (direct messages, gift wraps, app data,
+/// drafts, remote signing, wallet) require prior AUTH, and
+/// private or hidden NIP-29 groups are not served to
+/// non-members.
 library;
 
 import 'dart:convert';
@@ -18,6 +26,27 @@ import '../limites.dart';
 import '../mensaje_directo.dart';
 import '../sesion.dart';
 
+/// Atiende un mensaje REQ de un cliente.
+///
+/// Handles one REQ message from a client.
+///
+/// [mensaje] is the decoded client message: a subscription id
+/// string followed by one or more filter objects. A malformed
+/// REQ is rejected with CLOSED (and any previous subscription
+/// with the same id is dropped, since a new REQ replaces it);
+/// a REQ without a subscription id gets a NOTICE instead. The
+/// configured limits on filters per REQ, values per filter and
+/// subscriptions per connection are enforced. Filters asking
+/// for private kinds (4, 1059/21059, 78/30078, 31234/1234/
+/// 10013, 24133, 23194-23197) without an authenticated identity
+/// are rejected with an `auth-required:` CLOSED after emitting
+/// an AUTH challenge. Stored matches are streamed in batches
+/// with backpressure, abandoning the reply if the client
+/// closes or replaces the subscription midway, and EOSE
+/// carries the NIP-67 hints (`more`, `auth` or `finish`).
+/// Asking for kind 28935 also yields one ephemeral NIP-43
+/// invite signed by the relay, bounded per connection and
+/// globally.
 Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
   // NIP-01: CLOSED MUST al rechazar un REQ (con subId si vino);
   // y un REQ nuevo con el mismo id reemplaza al viejo, así que
