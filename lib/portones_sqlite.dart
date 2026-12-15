@@ -1,6 +1,10 @@
 /// Portones SQL de privacidad: privados (NIP-04/17/37/78) y
 /// grupos NIP-29 privados/ocultos, con tabla temporal de ids
 /// ocultos materializada por diferencia.
+///
+/// SQL privacy gates: private events (NIP-04/17/37/78) and
+/// private/hidden NIP-29 groups, with a temporary table of
+/// hidden ids materialized by difference.
 library;
 
 import 'package:sqlite3/sqlite3.dart';
@@ -12,6 +16,13 @@ import 'consulta_sql.dart';
 /// matchFts): contar o buscar ocultos con `search` también
 /// entra por el índice de trigramas y el LIKE verifica exacto
 /// solo los candidatos, en vez de escanear la tabla entera.
+///
+/// WHERE clause joining several queries with OR, each with its
+/// FTS prefilter inside the parentheses (consulta_sql.dart,
+/// matchFts): counting or searching hidden events with `search`
+/// also goes through the trigram index and the LIKE check only
+/// verifies the candidates exactly, instead of scanning the
+/// whole table. Returns the SQL text and its parameters.
 (String, List<Object?>) dondeOConsultas(List<ConsultaSql> consultas) {
   final partes = <String>[];
   final params = <Object?>[];
@@ -30,7 +41,12 @@ import 'consulta_sql.dart';
   return (partes.join(' OR '), params);
 }
 
+/// Builds the SQL privacy-gate conditions over the events
+/// table: [portonPrivados] for private kinds and [portonGrupos]
+/// for private/hidden NIP-29 groups. Each gate returns a WHERE
+/// fragment plus its parameters, ready to AND into a query.
 class PortonesSqlite {
+  /// Creates the gates over the relay database connection.
   PortonesSqlite(this._db);
 
   final Database _db;
@@ -42,6 +58,13 @@ class PortonesSqlite {
   /// kinds 78/30078 (NIP-78) y 31234/1234/10013 (NIP-37), solo
   /// su dueño autenticado, o sea pubkey del evento entre los
   /// autenticados.
+  ///
+  /// Private-events condition: everything passes except kind 4
+  /// (NIP-04, only the authenticated author or `p`-tag
+  /// recipient), kind 1059 (NIP-17, requires being authenticated
+  /// as the `p` tag's pubkey) and kinds 78/30078 (NIP-78) and
+  /// 31234/1234/10013 (NIP-37), only their authenticated owner,
+  /// that is, the event pubkey among the authenticated ones.
   (String, List<Object?>) portonPrivados(Set<String> autenticados) {
     if (autenticados.isEmpty) {
       return ('kind NOT IN (4, 1059, 78, 30078, 31234, 1234, 10013)', const []);
@@ -177,6 +200,13 @@ class PortonesSqlite {
     _tmpMetadatos = metadatos;
   }
 
+  /// NIP-29 condition: messages (`h` tag) of private groups
+  /// and metadata (`d` tag, kinds 39000-39005) of hidden
+  /// groups are not served to non-members. The hidden ids are
+  /// computed by grupos_ocultos.dart from who is authenticated
+  /// on the connection, and materialized in a temporary table
+  /// updated by difference (see the note on the fields above).
+  /// Returns `1` (always true) when nothing is hidden.
   (String, List<Object?>) portonGrupos(
       Set<String> mensajes, Set<String> metadatos) {
     if (mensajes.isEmpty && metadatos.isEmpty) return ('1', const []);
