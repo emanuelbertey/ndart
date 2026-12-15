@@ -74,6 +74,17 @@
 /// que no filtran nada) subieron el RSS de 282 a 376 MB
 /// (+94 MB); sin retener el crudo, +4 MB: el relleno muere con
 /// el mensaje.
+///
+/// A NIP-01 REQ filter plus NIP-12 generic tag queries: any
+/// `#x` key (one letter, upper case allowed) matches against
+/// the second element of that letter's tags, OR within one
+/// letter and AND across letters. [Filtro.coincide] tests a
+/// single event for live broadcast; stored queries go to SQL
+/// instead (consulta_sql.dart). The raw map is parsed once at
+/// construction and not retained: values are deduplicated and
+/// indexed in sets, so matching one event costs O(1) in the
+/// number of filter values, and duplicate filters in one
+/// REQ/COUNT are dropped by [Filtro.sinRepetidos].
 library;
 
 import 'dart:typed_data';
@@ -81,8 +92,17 @@ import 'dart:typed_data';
 import 'busqueda.dart';
 import 'evento.dart';
 
+/// A parsed subscription filter: ids, authors, kinds, a time
+/// window, a limit, an optional NIP-50 `search` and NIP-12
+/// `#x` tag values. Every field is optional; an absent field
+/// matches everything, while a present but empty list matches
+/// nothing.
 class Filtro {
   /// Parsea [raw] una sola vez y no lo retiene (ver arriba).
+  ///
+  /// Parses [raw] once and does not retain it (see above).
+  /// Unknown keys are ignored, as NIP-01 requires, and
+  /// duplicate values are dropped keeping first appearance.
   Filtro(Map<String, dynamic> raw)
       : ids = _lista(raw, 'ids'),
         authors = _lista(raw, 'authors'),
@@ -111,18 +131,36 @@ class Filtro {
     };
   }
 
+  /// Accepted event ids (full hex64 or a shorter prefix).
   final List<String>? ids;
+
+  /// Accepted author pubkeys (full hex64 or a shorter prefix).
   final List<String>? authors;
+
+  /// Accepted event kinds.
   final List<int>? kinds;
+
+  /// Oldest accepted `created_at`, inclusive (unix seconds).
   final int? since;
+
+  /// Newest accepted `created_at`, inclusive (unix seconds).
   final int? until;
+
+  /// Maximum number of stored events to return, if any.
   final int? limit;
+
+  /// The raw NIP-50 `search` string, if present.
   final String? search;
 
   /// Términos NIP-50 ya parseados (vacío si no hay `search` útil).
+  ///
+  /// The parsed NIP-50 search terms (empty when there is no
+  /// usable `search`); every term must occur in the content.
   final List<String> terminos;
 
   /// Tags `#e`, `#p`, `#x`...: letra -> valores aceptados.
+  ///
+  /// NIP-12 tag filters: letter to accepted values.
   final Map<String, List<String>> tagsFiltro;
 
   // Índices para coincide: hex64 exacto va a set O(1); solo los
@@ -153,6 +191,11 @@ class Filtro {
   /// [filtros] sin copias del mismo filtro (ver arriba): se
   /// queda la primera aparición y el orden de los demás no
   /// cambia. Con 0/1 filtros devuelve la lista tal cual.
+  ///
+  /// [filtros] with copies of the same filter removed (see
+  /// above): the first occurrence stays and the order of the
+  /// rest is unchanged. With 0 or 1 filters the list is
+  /// returned as is.
   static List<Filtro> sinRepetidos(List<Filtro> filtros) {
     if (filtros.length < 2) return filtros;
     final unicos = <Filtro>[];
@@ -162,6 +205,12 @@ class Filtro {
     return unicos;
   }
 
+  /// True when this filter matches exactly the same events
+  /// as [otro] and returns the same ones: same ids, authors,
+  /// kinds and tags as sets, same since/until/limit and same
+  /// search terms (the raw `search` may differ in case or
+  /// spacing without changing the meaning).
+  ///
   /// true si este filtro matchea exactamente lo mismo que
   /// [otro] y devuelve lo mismo: mismos ids/authors/kinds/tags
   /// como conjuntos, mismos since/until/limit y mismos términos
@@ -210,6 +259,12 @@ class Filtro {
   static final _tagsPorLetra =
       Expando<Map<String, Set<String>>>('tagsPorLetra');
 
+  /// Whether event [e] matches this filter: every present
+  /// field must match (ids/authors by exact hex64 or prefix,
+  /// kinds, the since/until window, every search term in the
+  /// content, and at least one accepted value per `#x` tag
+  /// letter). `limit` does not take part; it only caps how
+  /// many stored events a query returns.
   bool coincide(Evento e) {
     if (ids != null && !_coincideHex(_idsExactos, _idsPrefijos, e.id)) {
       return false;
