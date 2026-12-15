@@ -36,6 +36,31 @@ import 'hex.dart';
 /// FIN accumulated without limit.
 const maxMensaje = 131072; // 128 KiB
 
+/// Fragmentos WS por mensaje ensamblado. El tope de bytes no
+/// alcanza: una continuación vacía suma 0 bytes pero queda
+/// guardada como chunk en el ensamblador, así que sin tope de
+/// conteo un cliente crudo acumulaba memoria sin límite sin
+/// completar nunca el mensaje (y sin pasar por el rate limit
+/// por mensaje) — medido con banco/bench_fragmentos_vacios.py:
+/// 10 millones de continuaciones vacías subieron el RSS de
+/// 294 a 828 MiB sin corte. 4.096 fragmentos para un mensaje
+/// de 128 KiB es un promedio de 32 bytes por fragmento: ningún
+/// cliente honesto fragmenta tan fino (los que fragmentan lo
+/// hacen de a KiB). Al pasar el tope se cierra con 1008.
+///
+/// WS fragments per assembled message. The byte cap is not
+/// enough: an empty continuation adds 0 bytes but is kept as a
+/// chunk in the assembler, so with no count cap a raw client
+/// piled up memory without limit without ever completing the
+/// message (and without going through the per-message rate
+/// limit) — measured with banco/bench_fragmentos_vacios.py:
+/// 10 million empty continuations raised RSS from 294 to
+/// 828 MiB with no cut. 4,096 fragments for a 128 KiB message
+/// averages 32 bytes per fragment: no honest client fragments
+/// that finely (those that fragment do it by KiB). Past the cap
+/// the connection closes with 1008.
+const maxFragmentosMensaje = 4096;
+
 /// Adelanto máximo de `created_at` sobre el reloj del relay,
 /// en segundos (NIP-11 `created_at_upper_limit`). Sin tope, una
 /// nota fechada en el año 9999 queda primera en todo REQ

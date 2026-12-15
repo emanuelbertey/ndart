@@ -59,7 +59,12 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
-import 'limites.dart' show CubetaTokens, controlWsPorSegundo, rafagaControlWs;
+import 'limites.dart'
+    show
+        CubetaTokens,
+        controlWsPorSegundo,
+        maxFragmentosMensaje,
+        rafagaControlWs;
 
 /// GUID fijo del handshake RFC 6455 para el accept.
 ///
@@ -166,10 +171,15 @@ class ConexionWs {
   var _enTrozos = 0;
 
   // Mensaje fragmentado en curso: opcode inicial (1 texto,
-  // 2 binario), partes y bytes acumulados.
+  // 2 binario), partes, bytes y fragmentos acumulados. El
+  // conteo de fragmentos también tiene tope
+  // (maxFragmentosMensaje): el de bytes no frena las
+  // continuaciones vacías, que igual quedan guardadas como
+  // chunk en _partes.
   int? _opcodeFragmentado;
   final _partes = BytesBuilder(copy: false);
   var _bytesFragmentado = 0;
+  var _fragmentosMensaje = 0;
 
   /// Mensajes completos del cliente; se cierra cuando la
   /// conexión termina por cualquier vía.
@@ -590,6 +600,10 @@ class ConexionWs {
         }
         _pongPendiente = false;
       default: // texto, binario o continuación
+        if (++_fragmentosMensaje > maxFragmentosMensaje) {
+          cerrar(1008, 'demasiados fragmentos');
+          return;
+        }
         if (opcode != 0x0) _opcodeFragmentado = opcode;
         _partes.add(payload);
         _bytesFragmentado += payload.length;
@@ -598,6 +612,7 @@ class ConexionWs {
         final bytes = _partes.takeBytes();
         _opcodeFragmentado = null;
         _bytesFragmentado = 0;
+        _fragmentosMensaje = 0;
         if (opcodeMensaje == 0x1) {
           final String texto;
           try {

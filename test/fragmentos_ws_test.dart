@@ -164,6 +164,34 @@ void main() {
     crudo.socket.destroy();
   });
 
+  test('flood de continuaciones vacías: cierre 1008', () async {
+    // Regresión: el tope de bytes no frena continuaciones de
+    // 0 bytes, que igual quedan como chunk en el ensamblador:
+    // 10 millones subían el RSS +534 MiB sin corte
+    // (banco/bench_fragmentos_vacios.py). Ahora el conteo de
+    // fragmentos por mensaje tiene tope (limites.dart).
+    final crudo = await Crudo.conectar(rt.puerto);
+    final flood = BytesBuilder()..add(frame(false, 1, const []));
+    for (var i = 0; i < 5000; i++) {
+      flood.add(frame(false, 0, const []));
+    }
+    crudo.socket.add(flood.takeBytes());
+    expect(await crudo.codigoCierre(), 1008);
+    crudo.socket.destroy();
+    // Y un mensaje fragmentado honesto sigue entrando.
+    final cliente = await rt.conectar();
+    cliente.enviar([
+      'REQ',
+      'vivo',
+      {
+        'kinds': [1],
+        'limit': 1
+      }
+    ]);
+    expect((await cliente.siguiente())[0], 'EOSE');
+    await cliente.ws.close();
+  });
+
   test('frame único con largo declarado gigante: 1009 sin payload', () async {
     final crudo = await Crudo.conectar(rt.puerto);
     crudo.socket.add(frame(true, 1, const [0x61], largoDeclarado: 1 << 30));
