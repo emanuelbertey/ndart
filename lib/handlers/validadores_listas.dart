@@ -4,6 +4,14 @@
 /// perfil y tags
 /// genéricos (emoji, aviso, alt, delegation, proxy, voz).
 /// Primer motivo de rechazo o null.
+///
+/// Fourth part of the event-shape validator chain: lists,
+/// external identities, ecash, P2P orders, drafts, app
+/// data, torrents, communities, software, slash commands,
+/// profile metadata and generic tags (emoji, content
+/// warning, alt, delegation, proxy, voice). It returns
+/// the first rejection reason, or null when the event
+/// passes every check in this part.
 library;
 
 import '../archivos_http.dart';
@@ -36,6 +44,34 @@ import '../voz.dart';
 
 /// Primer motivo de rechazo de esta parte de la cadena, o
 /// null si el evento pasa todos estos validadores.
+///
+/// First rejection reason from this part of the chain, or
+/// null if [evento] passes every validator here.
+///
+/// The checks run in a fixed order and each one only
+/// applies to its own kinds (or to its tag wherever it
+/// appears), so an unrelated event passes through
+/// untouched. Order matters where kinds or tags overlap,
+/// so that each event is rejected naming its own NIP:
+/// NIP-B7 Blossom server list (10063) and NIP-96 HTTP
+/// file-server list (10096) run before the generic
+/// NIP-51 lists/sets, NIP-65 relay list (10002) and
+/// NIP-66 relay discovery/monitor announcements
+/// (30166/10166) come next, then NIP-CD slash commands
+/// (31992/10992), NIP-CC geocaching, NIP-39 external
+/// identities (10011), NIP-87 ecash mint announcements,
+/// NIP-60 Cashu wallet, NIP-61 nutzaps, NIP-69 P2P
+/// orders (38383, before NIP-73 because its `k` tag is
+/// sell/buy, not a kind), NIP-37 drafts, NIP-78 app data
+/// (30078), NIP-35 torrents, NIP-72 communities and
+/// NIP-82 software, all before the generic checks:
+/// NIP-73 external identifiers, NIP-05 DNS identifier,
+/// NIP-24 profile metadata and generic `t`/`r` tags,
+/// NIP-30 emoji tag, NIP-36 content-warning tag, NIP-31
+/// alt tag, NIP-26 delegation tag, NIP-48 proxy tag and
+/// NIP-A0 voice messages (1222/1244). The detailed shape
+/// rules live in each NIP's own validator; this function
+/// only chains them.
 String? motivoListasInvalido(Evento evento) {
   // NIP-B7: lista Blossom 10063 (al menos un server http(s)
   // base, sin repetir ni disfrazado). Va antes de NIP-51,
