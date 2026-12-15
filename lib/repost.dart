@@ -16,6 +16,28 @@
 /// los tags `q` de quote repost en cualquier evento: id hex64 o
 /// coordenada `kind:pubkey:d`, hint de relay ws(s) y pubkey hex64.
 /// Lo válido se guarda/difunde y se filtra por `#e`/`#p`/`#k`/`#a`/`#q`.
+///
+/// NIP-18 Reposts, relay side: kind 6 reposts a kind 1 note and
+/// kind 16 is the generic repost of any other kind. Both carry
+/// an `e` tag with the reposted id (and a relay URL as third
+/// element), a `p` tag with the original author and, in the
+/// generic one, a `k` tag with the reposted kind and an `a` tag
+/// with the coordinate when it is replaceable/addressable. The
+/// `content` is the stringified JSON of the reposted event (it
+/// may be empty in kind 6; in kind 16 of a replaceable event
+/// without an `a` tag it is required, since otherwise there is
+/// no way to know which version was reposted).
+///
+/// The relay validates the shape and, when there is embedded
+/// JSON, that it is a real event (id and Schnorr signature
+/// verify) matching the `e`/`p`/`k` tags: a repost cannot embed
+/// an event other than the one it declares, nor can a kind 6
+/// embed something that is not kind 1, nor a kind 16 embed a
+/// kind 1 (that is what kind 6 is for). It also validates the
+/// `q` quote-repost tags on any event: hex64 id or
+/// `kind:pubkey:d` coordinate, ws(s) relay hint and hex64
+/// pubkey. Valid reposts are stored, broadcast and filtered by
+/// `#e`/`#p`/`#k`/`#a`/`#q`.
 library;
 
 
@@ -51,6 +73,19 @@ String? _motivoQMalo(Evento evento) {
 }
 
 /// null si no es repost ni trae `q`, o si está bien formado.
+///
+/// Why [evento] is a malformed NIP-18 repost, or null when it
+/// is well formed or not a repost at all. Any `q` quote-repost
+/// tag must hold a hex64 id or a `kind:pubkey:d` coordinate,
+/// with a ws(s) relay hint and a hex64 pubkey when present.
+/// A kind 6 or 16 repost needs an `e` tag with the reposted
+/// hex64 id (a relay URL in it must be ws(s)), hex64 `p` tags,
+/// and consistent `k` tags: kind 6 only reposts kind 1 and
+/// kind 16 never does. An `a` coordinate must agree with the
+/// declared `k` and `p`. Empty `content` is fine except for a
+/// kind 16 repost of a replaceable event without an `a` tag,
+/// which must embed the full JSON; embedded JSON must be the
+/// declared event itself, with a verifying id and signature.
 String? motivoRepostInvalido(Evento evento) {
   final motivoQ = _motivoQMalo(evento);
   if (motivoQ != null) return motivoQ;
