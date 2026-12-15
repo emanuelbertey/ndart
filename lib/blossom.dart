@@ -18,6 +18,29 @@
 /// arman las URLs alternativas en los servidores de la
 /// lista del autor, en orden, conservando la extensión
 /// si la URL original terminaba en `<hash>.<ext>`.
+///
+/// NIP-B7 Blossom, relay side: the author's replaceable
+/// kind 10063 list of Blossom servers (BUD-03).
+/// It requires at least one `server` tag holding the
+/// full http(s) base URL of a server, in preference
+/// order (the first one is the most trusted: the order
+/// is stored as given and diffusion/queries preserve
+/// it). No repeated server -- not even disguised with a
+/// trailing slash or upper-case scheme/host -- and no
+/// credentials, query or fragment: it is a base to
+/// which the client appends a slash plus the sha256,
+/// not a blob URL. The `content` is unused (BUD-03) but
+/// is not rejected when present: it may carry private
+/// encrypted NIP-51 items, which the relay does not
+/// read. Whether the server exists or holds the blob is
+/// up to the reading client; the relay downloads
+/// nothing.
+///
+/// Client helpers (BUD-03): from a blob URL, the LAST
+/// occurrence of 64 hex chars (the sha256) is extracted
+/// and the alternative URLs are built on the servers in
+/// the author's list, in order, keeping the extension
+/// when the original URL ended in hash-dot-extension.
 library;
 
 import 'evento.dart';
@@ -51,6 +74,9 @@ String? _baseNormalizada(String valor) {
 
 /// null si no es kind 10063 o si la lista está bien
 /// formada; motivo de rechazo si no.
+///
+/// Null when [evento] is not kind 10063 or when the list
+/// is well formed; otherwise the rejection reason.
 String? motivoBlossomInvalido(Evento evento) {
   if (evento.kind != 10063) return null;
   final servidores = [
@@ -81,6 +107,9 @@ String? motivoBlossomInvalido(Evento evento) {
 
 /// Servidores de una lista 10063 en orden de preferencia
 /// (vacío si el evento no es 10063).
+///
+/// The servers of a kind 10063 list, in preference order
+/// (empty when the event is not kind 10063).
 List<String> servidoresBlossom(Evento evento) => evento.kind != 10063
     ? const []
     : [
@@ -90,6 +119,10 @@ List<String> servidoresBlossom(Evento evento) => evento.kind != 10063
 
 /// Sha256 de una URL de blob: la última aparición de 64
 /// hex en minúsculas (BUD-03), o null si no hay.
+///
+/// The sha256 of a blob URL: the last occurrence of 64
+/// lower-case hex chars (BUD-03), or null when there is
+/// none.
 String? hashBlossomDeUrl(String url) {
   String? ultimo;
   for (final m in _hex64EnTexto.allMatches(url)) {
@@ -103,6 +136,13 @@ String? hashBlossomDeUrl(String url) {
 /// repetir base: `<servidor>/<hash>` más la extensión si
 /// la URL original terminaba en `<hash>.<ext>`. Vacío si
 /// la URL no trae hash.
+///
+/// Alternative URLs to fetch the blob at [url] from the
+/// [servidores] in the author's list, in order and
+/// without repeating a base: server base, slash, hash,
+/// plus the extension when the original URL ended in
+/// hash-dot-extension. Empty when the URL carries no
+/// hash.
 List<String> urlsBlossomAlternativas(String url, List<String> servidores) {
   final hash = hashBlossomDeUrl(url);
   if (hash == null) return const [];
