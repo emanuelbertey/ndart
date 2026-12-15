@@ -16,6 +16,27 @@
 /// comentar una nota kind 1 (la spec lo prohíbe: para eso NIP-10).
 /// Lo válido se guarda/difunde y se filtra por los tags de una
 /// letra, mayúsculas incluidas (`#A`, `#E`, `#I`, `#K`, `#P`).
+///
+/// NIP-22 comments, relay side: kind 1111 is a threaded note
+/// always scoped to a root. The root goes in uppercase (`E` for
+/// an event, `A` for an addressable coordinate or `I` for an
+/// external NIP-73 identifier, with `K` = the root's kind/type
+/// and `P` = its author when there is one) and the direct parent
+/// in lowercase (`e`/`a`/`i`, with `k` and `p`). In a top-level
+/// comment root and parent are the same object; in a reply the
+/// parent is another comment (`k` = 1111) and the root stays the
+/// commented object. That way a client asks for the whole thread
+/// by `#A`/`#E`/`#I` and for direct replies by `#e`.
+///
+/// The relay validates the shape: non-empty content, exactly one
+/// root scope and one parent scope, `K`/`k` present and
+/// consistent with the scope (numeric kind for event/coordinate,
+/// external type for `I`/`i`, and for a coordinate the kind and
+/// author taken from the coordinate itself), `P`/`p` hex64 when
+/// the scope is a Nostr event, and never commenting on a kind 1
+/// note (the spec forbids it: that is what NIP-10 is for). Valid
+/// comments are stored/broadcast and filtered by the single-letter
+/// tags, uppercase included (`#A`, `#E`, `#I`, `#K`, `#P`).
 library;
 
 import 'evento.dart';
@@ -26,13 +47,15 @@ final _kindNumerico = RegExp(r'^(0|[1-9]\d*)$');
 final _tipoExterno = RegExp(r'^[A-Za-z0-9][A-Za-z0-9:._/-]*$');
 
 /// Un ámbito (raíz o padre) ya validado, para cruzar raíz/padre.
+/// A validated scope (root or parent), used to cross-check both.
 class _Ambito {
   _Ambito(this.letra, this.valor, this.kind);
-  final String letra; // E/A/I o e/a/i, tal como vino
+  final String letra; // E/A/I o e/a/i, tal como vino (as it arrived)
   final String valor;
-  final String kind; // valor de K o k
+  final String kind; // valor de K o k (the K or k value)
 
   /// Mismo objeto que otro ámbito, sin importar mayúsculas.
+  /// Same object as another scope, ignoring letter case.
   bool mismoObjeto(_Ambito otro) =>
       letra.toLowerCase() == otro.letra.toLowerCase() &&
       valor == otro.valor &&
@@ -41,6 +64,9 @@ class _Ambito {
 
 /// Valida un nivel (raíz si [raiz], padre si no). Devuelve el ámbito
 /// o deja el motivo en [motivo] vía record.
+///
+/// Validates one level (root when [raiz], parent otherwise).
+/// Returns the scope, or the rejection reason in the record.
 ({_Ambito? ambito, String? motivo}) _nivel(Evento evento,
     {required bool raiz}) {
   final letras = raiz ? const ['E', 'A', 'I'] : const ['e', 'a', 'i'];
@@ -97,6 +123,9 @@ class _Ambito {
   if (letra.toLowerCase() == 'i') {
     // Ámbito externo (NIP-73): K/k es el tipo (web, podcast:guid…),
     // no un kind numérico; no hay autor Nostr que apuntar.
+    // External scope (NIP-73): K/k is the type (web,
+    // podcast:guid...), not a numeric kind; there is no Nostr
+    // author to point at.
     if (_kindNumerico.hasMatch(kind) || !_tipoExterno.hasMatch(kind)) {
       return (
         ambito: null,
@@ -108,6 +137,7 @@ class _Ambito {
   }
 
   // Ámbito Nostr (evento o coordenada): K/k numérico, nunca kind 1.
+  // Nostr scope (event or coordinate): numeric K/k, never kind 1.
   if (!_kindNumerico.hasMatch(kind) || int.parse(kind) > 65535) {
     return (
       ambito: null,
@@ -140,6 +170,8 @@ class _Ambito {
     }
     // Pubkey hint (4.º elemento): si viene, es el autor y tiene que
     // estar entre los P/p declarados.
+    // Pubkey hint (4th element): when present it is the author
+    // and must be among the declared P/p tags.
     if (ambito.length >= 4 && ambito[3].isNotEmpty) {
       if (!_hex64.hasMatch(ambito[3])) {
         return (
@@ -184,6 +216,14 @@ class _Ambito {
 }
 
 /// null si no es comentario o si está bien formado; motivo si no.
+///
+/// Returns null when [evento] is not a kind 1111 comment or is a
+/// well-formed one; otherwise returns the rejection reason. A
+/// valid comment has non-empty content, exactly one root scope
+/// (`E`/`A`/`I` with `K`, plus `P` for Nostr scopes) and one
+/// parent scope (`e`/`a`/`i` with `k`, plus `p`); the parent is
+/// either the root itself (top level) or another comment
+/// (`k` = 1111), and the root is never a kind 1 note.
 String? motivoComentarioInvalido(Evento evento) {
   if (evento.kind != 1111) return null;
   if (evento.content.trim().isEmpty) {
@@ -197,6 +237,9 @@ String? motivoComentarioInvalido(Evento evento) {
   // Coherencia raíz/padre: o es primer nivel (padre = raíz) o el
   // padre es otro comentario. Un padre distinto que no sea 1111
   // dejaría el hilo colgando de dos objetos a la vez.
+  // Root/parent consistency: either top level (parent = root)
+  // or the parent is another comment. A different parent that is
+  // not kind 1111 would hang the thread off two objects at once.
   if (!raiz.ambito!.mismoObjeto(padre.ambito!) &&
       padre.ambito!.kind != '1111') {
     return 'invalid: comentario kind 1111 con padre distinto de la '
