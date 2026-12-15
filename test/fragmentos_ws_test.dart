@@ -185,6 +185,44 @@ void main() {
     crudo.socket.destroy();
   });
 
+  test('flood de ping: pongs acotados y cierre 1008', () async {
+    // Regresión: el rate limit es por mensaje de texto, así
+    // que 200.000 pings en pipeline recibían 200.000 pongs
+    // (58.670/s, banco/bench_ping_ws.py) fuera de la cola de
+    // salida acotada. Ahora la cubeta de control
+    // (limites.dart) corta con 1008 al pasar la ráfaga.
+    final crudo = await Crudo.conectar(rt.puerto);
+    final flood = BytesBuilder();
+    for (var i = 0; i < 200; i++) {
+      flood.add(frame(true, 0x9, const []));
+    }
+    crudo.socket.add(flood.takeBytes());
+    var pongs = 0;
+    while (true) {
+      final (opcode, payload) = await crudo.siguienteFrame();
+      if (opcode == 0x8) {
+        expect((payload[0] << 8) | payload[1], 1008);
+        break;
+      }
+      expect(opcode, 0xA);
+      pongs++;
+    }
+    expect(pongs, lessThanOrEqualTo(20));
+    crudo.socket.destroy();
+    // Y un cliente honesto sigue atendido tras el corte.
+    final cliente = await rt.conectar();
+    cliente.enviar([
+      'REQ',
+      'vivo',
+      {
+        'kinds': [1],
+        'limit': 1
+      }
+    ]);
+    expect((await cliente.siguiente())[0], 'EOSE');
+    await cliente.ws.close();
+  });
+
   test('goteo de a 1 byte: se ensambla sin frenar el relay', () async {
     // Regresión: consumir los chunks con removeAt(0) volvía
     // cuadrático el consumo (bench_goteo_ws.py: 96 KiB de a

@@ -37,6 +37,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'limites.dart' show CubetaTokens, controlWsPorSegundo, rafagaControlWs;
+
 /// GUID fijo del handshake RFC 6455 para el accept.
 const _guid = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
@@ -83,6 +85,12 @@ class ConexionWs {
   late final StreamSubscription<Uint8List> _suscripcion;
   late final Timer _ping;
   var _pongPendiente = false;
+
+  /// Cubeta de frames de control entrantes (ping/pong): sin
+  /// ella un ping en pipeline forzaba un pong por frame sin
+  /// techo ni cola acotada (ver limites.dart).
+  final _cubetaControl =
+      CubetaTokens(rafaga: rafagaControlWs, porSegundo: controlWsPorSegundo);
 
   /// true desde que se inicia el cierre (propio, del cliente
   /// o por error de protocolo): no se entregan mensajes ni
@@ -437,8 +445,16 @@ class ConexionWs {
         }
         cerrar(codigo);
       case 0x9: // ping: pong con el mismo payload
+        if (!_cubetaControl.permitir()) {
+          cerrar(1008, 'control rate-limit');
+          return;
+        }
         _escribirFrame(0xA, payload);
       case 0xA: // pong
+        if (!_cubetaControl.permitir()) {
+          cerrar(1008, 'control rate-limit');
+          return;
+        }
         _pongPendiente = false;
       default: // texto, binario o continuación
         if (opcode != 0x0) _opcodeFragmentado = opcode;

@@ -120,6 +120,28 @@ const maxConexiones = 1000;
 /// RELAY_PING_SEGUNDOS para medirlo en el banco sin esperar 30 s.
 const intervaloPingWs = Duration(seconds: 30);
 
+/// Rate limit de frames de control WS entrantes (ping/pong)
+/// por conexión. El rate limit de mensajes es de Sesion y solo
+/// mira mensajes de texto completos: los frames de control se
+/// atienden en conexion_ws.dart sin pasar por ahí, y cada ping
+/// se responde con un pong escrito directo al socket, fuera
+/// de la cola de salida acotada. Medido con
+/// banco/bench_ping_ws.py: una sola conexión mandó 200.000
+/// pings en pipeline y recibió 200.000 pongs en 3,41 s
+/// (58.670/s) sin ningún corte — parseo frame a frame y una
+/// escritura por pong en el hilo principal, contra los
+/// 20 mensajes/s que se le permiten a un cliente de texto; y
+/// si el inundador no lee los pongs, estos se acumulan en el
+/// buffer del socket sin el tope de cola_salida.dart. Un
+/// cliente honesto manda ping cada varios segundos como
+/// mucho (keepalive) y pong solo en respuesta al ping del
+/// relay (cada [intervaloPingWs]): ráfaga 20 + 10/s sobra, y
+/// pasarse cierra con 1008 en vez de descartar en silencio,
+/// porque seguir parseando los frames del inundador ya es el
+/// costo que se quiere cortar.
+const rafagaControlWs = 20;
+const controlWsPorSegundo = 10;
+
 /// Idle HTTP máximo antes de cortar la conexión (slowloris): el
 /// tope de conexiones es solo WS, tras el upgrade, así que una
 /// conexión TCP que manda media cabecera HTTP y se calla nunca
