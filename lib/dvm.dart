@@ -39,6 +39,51 @@
 /// content va vacío o con payload parcial; con `encrypted`,
 /// cifrado. Cancelar un pedido es kind 5 (NIP-09), ya cubierto.
 /// Tags desconocidos pasan.
+///
+/// NIP-90, relay side: Data Vending Machines. A job request
+/// is kind 5000-5999, its result is kind 6000-6999 (always
+/// request + 1000) and feedback is kind 7000. The spec is
+/// currently marked `unrecommended` (it prefers per-use-case
+/// micro-standards), but 5000-7000 traffic still exists; the
+/// relay neither runs jobs nor charges for them: it checks
+/// the shape, stores, broadcasts and filters by `#e`, `#p`
+/// and `#t` like any regular event.
+///
+/// Request: every tag is optional per the spec, but when
+/// present it must keep its shape: `i` input with a required
+/// type `url`, `event`, `job` or `text` (http(s) URL;
+/// hex64 id for event/job, with optional ws(s) relay hint
+/// and marker), a single `output` MIME type, `param`
+/// key/value pairs, a single `bid` cap in millisats,
+/// `relays` with unique ws(s) URLs to answer on, and `p`
+/// preferred providers as unique hex64 pubkeys. Unencrypted,
+/// `content` stays empty (the data rides in the tags); with
+/// an `encrypted` tag the content is the encrypted payload
+/// (the spec's NIP-04 shape, or NIP-44 v2 as current clients
+/// use, never decrypted here), a `p` tag to the provider is
+/// required and no plaintext `i` or `param` may leak it.
+///
+/// Result: the payload in a non-empty `content`, a single
+/// `e` tag to the request and a single `p` tag to the
+/// customer; an optional `request` tag with the stringified
+/// request must be a genuinely signed event, kind
+/// 5000-5999, consistent with `e` and `p`, with result =
+/// request + 1000 (and itself well formed). An `i` tag
+/// repeats the original input (type optional, same shape as
+/// in the request); `amount` is optional, positive
+/// millisats with an optional bolt11 invoice. With
+/// `encrypted` the payload is encrypted and no plaintext
+/// `i` tag is allowed, as the spec asks.
+///
+/// Feedback 7000: a single `status` tag
+/// (payment-required, processing, error, success or
+/// partial) with optional extra info, a single `e` and `p`
+/// to the request and customer, and `amount` as in the
+/// result; payment-required demands `amount` (it is the
+/// signal that nothing proceeds without payment). Content
+/// is empty or a partial payload; with `encrypted`, it is
+/// encrypted. Cancelling a request is kind 5 (NIP-09),
+/// already covered. Unknown tags pass through.
 library;
 
 import 'dart:convert';
@@ -48,6 +93,12 @@ import 'nip44.dart';
 
 /// El 5128 cae en el rango de pedidos pero es el snapshot de
 /// manifiesto nsite NIP-5A, no un trabajo DVM.
+///
+/// Whether [kind] is a NIP-90 DVM kind: a job request
+/// (5000-5999), a result (6000-6999) or feedback (7000).
+/// Kind 5128 falls in the request range but is the NIP-5A
+/// nsite manifest snapshot, not a DVM job, so it is
+/// excluded.
 bool esDvm(int kind) => kind >= 5000 && kind <= 7000 && kind != 5128;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -388,6 +439,14 @@ String? _motivoFeedback(Evento evento, bool cifrado) {
 }
 
 /// null si no es DVM o si está bien formado; motivo si no.
+///
+/// Why [evento] is a malformed NIP-90 DVM event, or `null`
+/// when it is not a DVM kind at all (see [esDvm]) or when
+/// it is well formed. Requests (5000-5999), results
+/// (6000-6999) and feedback (7000) are each checked against
+/// their own tag shapes, including the `encrypted` rules;
+/// the returned reason is the `invalid: ... (NIP-90)`
+/// message the relay answers with.
 String? motivoDvmInvalido(Evento evento) {
   if (!esDvm(evento.kind)) return null;
   final (cifrado, motivoCifrado) = _cifrado(evento);
