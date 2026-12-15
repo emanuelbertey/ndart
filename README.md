@@ -46,6 +46,64 @@ and serves its NIP-11 document over HTTP on the same port.
 For a public `wss://` address, put your own TLS reverse proxy
 in front of it and set your public URL in the config file.
 
+## Use as a library
+
+You can also embed the relay in your own Dart program instead
+of running the executable. Add the package to your
+`pubspec.yaml`:
+
+```yaml
+dependencies:
+  ndart: ^0.0.2
+```
+
+Then start the relay from code. This is the same relay the
+`ndart` command runs, with the same `relay.toml`
+configuration:
+
+```dart
+import 'dart:io';
+
+import 'package:ndart/ndart.dart';
+
+Future<void> main() async {
+  // relay.toml is optional: without it, every setting keeps
+  // its default value. Warnings list unknown keys or bad
+  // values; a broken file never crashes the relay.
+  final (config, warnings) = ConfigRelay.cargar(
+    ruta: File('relay.toml').existsSync() ? 'relay.toml' : null,
+  );
+  for (final warning in warnings) {
+    stderr.writeln('config warning: $warning');
+  }
+
+  // The relay's own key pair, generated on first run and
+  // stored with owner-only permissions. Only the public key
+  // (npub) is ever exposed, in the NIP-11 document.
+  final identity = IdentidadRelay.cargarOCrear('relay_identidad.key');
+
+  // Open (or create) the SQLite database holding all events.
+  final store = AlmacenSqlite.abrir('relay.db', config);
+
+  final relay = RelayNostr(store, identidad: identity, config: config);
+  await relay.escuchar(puerto: 7777, host: '0.0.0.0');
+  print('ndart listening on ws://localhost:${relay.puerto}');
+  print('relay npub: ${identity.npub}');
+
+  // Keep running until Ctrl+C, then shut down cleanly.
+  await ProcessSignal.sigint.watch().first;
+  await relay.detener();
+}
+```
+
+The public entry point `package:ndart/ndart.dart` exports
+`RelayNostr`, `AlmacenSqlite`, `ConfigRelay`,
+`IdentidadRelay`, and the declared NIP lists
+(`nipsSoportados`, `extensionesNipSoportadas`). A commented,
+runnable version of this example lives in
+[`example/main.dart`](example/main.dart), and there is one
+small example per supported NIP under `example/nipXX/`.
+
 ## Configuration
 
 Copy `relay.example.toml` to `relay.toml` next to where you run
