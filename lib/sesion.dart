@@ -1,4 +1,7 @@
 /// Estado compartido del relay: clientes y sus suscripciones.
+///
+/// Shared relay state: connected clients and their
+/// subscriptions, plus the per-connection limits and queues.
 library;
 
 import 'dart:async';
@@ -23,9 +26,25 @@ import 'config_relay.dart';
 
 /// Una suscripción viva: conexión, subId y sus filtros. Es la
 /// referencia que guardan los índices por id/kind/autor/tag de [Sesion].
+///
+/// A live subscription: connection, subId and its filters.
+/// This is the reference kept by the id/kind/author/tag
+/// indexes of [Sesion].
 typedef Suscripcion = ({ConexionWs ws, String subId, List<Filtro> filtros});
 
+/// The shared state of one relay instance.
+///
+/// Holds every live connection and subscription, the
+/// subscription indexes used for live broadcast, the
+/// ordered EVENT processing chain, AUTH challenges, rate
+/// limits and the bounded outbound queues. Handlers read
+/// and update it; it does not parse wire messages itself.
 class Sesion {
+  /// Creates the session state over [almacen].
+  ///
+  /// Optional values default to the effective [ConfigRelay]
+  /// (relay.toml plus environment); explicit arguments win,
+  /// which is how tests shrink limits without flooding.
   Sesion(this.almacen,
       {this.identidad,
       Set<String>? admins,
@@ -60,15 +79,25 @@ class Sesion {
         gestion = Gestion(almacen.db),
         poolVerificacion = PoolVerificacion(
             trabajadores: trabajadoresVerificacion, colaMax: colaVerificacion);
+
+  /// The SQLite event store behind this relay.
+  /// The NIP-86/43/62 management state kept in SQLite.
   final AlmacenSqlite almacen;
   final Gestion gestion;
 
   /// Configuración efectiva (relay.toml + entorno): identidad
   /// NIP-11, MB por cache y límites (config_relay.dart).
+  ///
+  /// The effective configuration (relay.toml plus
+  /// environment): NIP-11 identity, per-cache MB budgets
+  /// and limits (see config_relay.dart).
   final ConfigRelay config;
 
   /// Pool de isolates que verifica firmas Schnorr en paralelo;
   /// el hilo principal atiende WS, SQLite y difusión.
+  ///
+  /// Isolate pool verifying Schnorr signatures in parallel;
+  /// the main thread serves WebSocket, SQLite and broadcast.
   final PoolVerificacion poolVerificacion;
 
   /// Cadena de procesamiento de EVENT ya verificados, en orden
@@ -86,9 +115,14 @@ class Sesion {
 
   /// Techo de trabajos en la cadena; configurable para
   /// testearlo sin inundar 1.024 eventos.
+  ///
+  /// Cap on jobs in the EVENT chain; configurable so tests
+  /// need not flood 1,024 events.
   final int topeCadenaEventos;
 
   /// Trabajos en la cadena ahora (esperando + en curso).
+  ///
+  /// Jobs in the EVENT chain right now (waiting plus running).
   int get enCadenaEventos => _enCadenaEventos;
 
   /// true si [tarea] entró a la cadena; false si está llena y
@@ -98,6 +132,11 @@ class Sesion {
   /// eventos nuevos, así la inundación de duplicados no deja
   /// al honesto esperando detrás de todo el atraso ni
   /// rechazado por una cadena llena de re-publicaciones.
+  ///
+  /// True if the job entered the chain; false if it is full
+  /// and the caller must reject with `rate-limited` without
+  /// storing. An exact duplicate may only take half the
+  /// chain, so a duplicate flood cannot starve new events.
   bool encadenarEvento(Future<void> Function() tarea,
       {bool esDuplicado = false}) {
     final tope = esDuplicado ? topeCadenaEventos ~/ 2 : topeCadenaEventos;
@@ -112,43 +151,71 @@ class Sesion {
   }
 
   /// Identidad del relay (firma NIP-43) y admins NIP-86 extra.
+  ///
+  /// Relay identity (signs NIP-43) and extra NIP-86 admins.
   final IdentidadRelay? identidad;
   final Set<String> admins;
 
   /// URL pública del relay (ws://...), para NIP-62/86/98. Si es
   /// null se deriva del Host de cada pedido.
+  ///
+  /// Public relay URL (ws://...), for NIP-62/86/98. When
+  /// null it is derived from each request's Host header.
   final String? urlPublica;
 
   /// NIP-13: dificultad PoW mínima exigida a cada EVENT.
   /// 0 (defecto) = no exige, no rompe clientes sin minar.
+  ///
+  /// NIP-13: minimum proof-of-work difficulty required of
+  /// every EVENT. 0 (the default) requires none.
   final int dificultadMinimaPow;
 
   /// Sesiones negentropy NIP-77 vivas por conexión: subId -> estado.
+  ///
+  /// Live NIP-77 negentropy sessions per connection:
+  /// subId to state.
   final negentropias = <ConexionWs, Map<String, Object>>{};
 
   /// Invitación NIP-43 (28935) viva por conexión: repetir el REQ
   /// reusa este evento en vez de acuñar otro claim y firmar de
   /// nuevo (ver limites.dart, maxClaimsPendientes). Si el claim
   /// ya se usó en un join, el próximo REQ acuña una nueva.
+  ///
+  /// Live NIP-43 invite (kind 28935) per connection: a
+  /// repeated REQ reuses it instead of minting a new claim.
   final invitaciones = <ConexionWs, Evento>{};
 
   /// Techo de claims pendientes para la acuñación automática;
   /// configurable para testearlo sin acuñar 1.000.
+  ///
+  /// Cap on pending claims for automatic minting;
+  /// configurable so tests need not mint 1,000.
   final int topeClaimsPendientes;
 
   /// Techo de registros Negentropy retenidos por conexión
   /// entre todas sus sesiones (ver limites.dart); configurable
   /// para testearlo sin sembrar 50.000 eventos.
+  ///
+  /// Cap on Negentropy records kept per connection across
+  /// all its sessions; configurable for tests.
   final int topeRegistrosNeg;
 
   /// Cache GLOBAL de grupos NIP-29 (cache_grupos.dart):
   /// compartido por todas las sesiones de este almacén con su
   /// propio presupuesto MB, no por conexión.
+  ///
+  /// Global NIP-29 group cache, shared by every session of
+  /// this store under its own MB budget, not per connection.
   final CacheGrupos cacheGruposGlobal;
 
   /// Vista del cache global de estados (compatibilidad con
   /// tests/banco que miden su tamaño).
+  ///
+  /// View of the global state cache (kept for tests and
+  /// benches that measure its size).
   CacheLruBytes<String, Object?> get cacheGrupos => cacheGruposGlobal.estados;
+
+  /// Live subscriptions per connection: subId to filters.
   final clientes = <ConexionWs, Map<String, List<Filtro>>>{};
 
   /// Índice de suscripciones por kind para la difusión en vivo:
@@ -362,6 +429,10 @@ class Sesion {
 
   /// Registra o reemplaza la suscripción [subId] de [ws]
   /// (clientes + índices por id/kind/autor/tag, en el mismo paso).
+  ///
+  /// Registers or replaces subscription [subId] of [ws] in
+  /// the client map and the id/kind/author/tag indexes, in
+  /// the same step.
   void ponerSuscripcion(ConexionWs ws, String subId, List<Filtro> filtros) {
     final subs = clientes[ws];
     if (subs == null) return;
@@ -402,6 +473,10 @@ class Sesion {
   /// Baja la suscripción [subId] de [ws] (CLOSE, REQ rechazado
   /// o reemplazado, desconexión): clientes e índice a la vez,
   /// así ninguna referencia queda viva tras el cierre.
+  ///
+  /// Drops subscription [subId] of [ws] (CLOSE, rejected or
+  /// replaced REQ, disconnect) from the map and the indexes
+  /// at once, so no reference outlives the close.
   void quitarSuscripcion(ConexionWs ws, String subId) {
     final filtros = clientes[ws]?.remove(subId);
     if (filtros == null) return;
@@ -462,6 +537,11 @@ class Sesion {
   /// difunde no da de baja suscripciones en el mismo paso (la
   /// saturación de la cola difiere la baja a un microtask,
   /// ver [registrar]).
+  ///
+  /// Subscriptions that could match [evento]: the kindless
+  /// ones plus those indexed under its kind, id, author or
+  /// a tag (letter, value) pair, without repeats. Callers
+  /// still confirm each candidate with the filter itself.
   Iterable<Suscripcion> candidatas(Evento evento) {
     final porKind = _subsPorKind[evento.kind];
     final porId = _subsPorId[evento.id];
@@ -524,14 +604,23 @@ class Sesion {
 
   /// Topes de conexiones WS (ver limites.dart); configurables
   /// para testearlos sin abrir 100 conexiones.
+  ///
+  /// WebSocket connection caps (see limites.dart);
+  /// configurable so tests need not open 100 connections.
   final int topeConexionesPorIp;
   final int topeConexiones;
 
   /// Tope de la cola de salida por conexión (ver limites.dart);
   /// configurable para testear el corte sin difundir 16 MiB.
+  ///
+  /// Per-connection outbound queue cap (see limites.dart);
+  /// configurable to test the cutoff without 16 MiB.
   final int topeColaSalida;
 
   /// Cola de salida de cada conexión viva (backpressure).
+  ///
+  /// Bounded outbound queue of each live connection
+  /// (backpressure).
   final colas = <ConexionWs, ColaSalida>{};
 
   /// Registra una conexión recién upgradeada: suscripciones
@@ -543,6 +632,11 @@ class Sesion {
   /// mata el ping sin pong y el buffer interno ya es acotado.
   /// Mientras tanto _alMensaje ignora lo que mande: sin registro
   /// en clientes no hay handler que lo atienda.
+  ///
+  /// Registers a freshly upgraded connection: empty
+  /// subscriptions, its IP for the quota and a bounded
+  /// outbound pump. A saturated queue (a client that does
+  /// not read) drops that connection and cools its IP down.
   void registrar(ConexionWs ws, String ip) {
     clientes[ws] = {};
     ips[ws] = ip;
@@ -567,6 +661,10 @@ class Sesion {
   /// Cierre ordenado al detener el relay: esperar que la bomba
   /// entregue lo encolado antes del frame close; si no drena
   /// en 2 s se cierra igual (cerrar destruye tras su tope).
+  ///
+  /// Orderly close when stopping the relay: waits for the
+  /// pump to deliver what is queued before the close frame;
+  /// if it does not drain in 2 seconds it closes anyway.
   Future<void> cerrarConexion(ConexionWs ws) async {
     final cola = colas[ws];
     olvidar(ws);
@@ -583,10 +681,16 @@ class Sesion {
   /// hace antes del upgrade (sincrónica, sin carrera entre
   /// pedidos simultáneos) y se libera al cerrar o si el
   /// upgrade falla.
+  ///
+  /// IP of each live connection; the quota reservation is
+  /// made before the upgrade and released on close or on a
+  /// failed upgrade.
   final ips = <ConexionWs, String>{};
   final _conexionesPorIp = <String, int>{};
   var _conexiones = 0;
 
+  /// Reserves one connection slot for [ip]; false when the
+  /// global or per-IP cap is already reached.
   bool reservarConexion(String ip) {
     if (_conexiones >= topeConexiones ||
         (_conexionesPorIp[ip] ?? 0) >= topeConexionesPorIp) {
@@ -597,6 +701,7 @@ class Sesion {
     return true;
   }
 
+  /// Releases a slot previously reserved for [ip].
   void liberarReserva(String ip) {
     _conexiones--;
     final quedan = (_conexionesPorIp[ip] ?? 1) - 1;
@@ -611,12 +716,20 @@ class Sesion {
   /// autenticadas en ella. El desafío se emite cuando hace falta
   /// (p. ej. pedir kind 1059, NIP-17), no al conectar, para no
   /// romper clientes que no conocen AUTH.
+  ///
+  /// NIP-42: AUTH challenge issued per connection and the
+  /// pubkeys already authenticated on it. The challenge is
+  /// issued on demand, not on connect.
   final desafios = <ConexionWs, String>{};
   final autenticados = <ConexionWs, Set<String>>{};
 
   /// Rate limit por conexión (ver limites.dart).
+  ///
+  /// Per-connection rate limit buckets (see limites.dart).
   final cubetas = <ConexionWs, CubetaTokens>{};
 
+  /// True if [ws] may send another message within its
+  /// per-connection rate limit.
   bool permitirMensaje(ConexionWs ws) => cubetas
       .putIfAbsent(
           ws,
@@ -634,6 +747,9 @@ class Sesion {
   final _enfriamientoIp = <String, DateTime>{};
   final _rechazosRate = <ConexionWs, int>{};
 
+  /// Marks [ip] as abusive: it must wait out the configured
+  /// reconnect cooldown before upgrading again. Never called
+  /// for a normal disconnect.
   void marcarAbusoIp(String ip) {
     final espera = config.reconexionEsperaSegundos;
     if (espera <= 0 || ip.isEmpty) return;
@@ -646,6 +762,9 @@ class Sesion {
   }
 
   /// Segundos que le faltan a [ip] para reconectar (0 = puede).
+  ///
+  /// Seconds [ip] still has to wait before reconnecting
+  /// (0 means it may connect now).
   int esperaReconexionSegundos(String ip) {
     final fin = _enfriamientoIp[ip];
     if (fin == null) return 0;
@@ -659,6 +778,9 @@ class Sesion {
 
   /// Cuenta un rechazo por rate-limit; true si ya es sostenido
   /// (200 rechazos en la conexión) y hay que cortar + enfriar.
+  ///
+  /// Counts a rate-limit rejection; true once it is sustained
+  /// (200 on the connection) and it must be cut and cooled.
   bool registrarRechazoRate(ConexionWs ws) {
     final n = (_rechazosRate[ws] ?? 0) + 1;
     _rechazosRate[ws] = n;
@@ -670,13 +792,20 @@ class Sesion {
 
   /// Tope del aviso rate-limited por conexión (ver limites.dart):
   /// rechazar en silencio, avisar como mucho 1 vez/s.
+  ///
+  /// Cap on rate-limited notices per connection: reject
+  /// silently, warn at most once per second.
   final avisosRate = <ConexionWs, AvisoLimitado>{};
 
+  /// True if a rate-limited notice may be sent to [ws] now.
   bool debeAvisarRateLimit(ConexionWs ws) =>
       avisosRate.putIfAbsent(ws, AvisoLimitado.new).debeAvisar();
 
   /// Rate limit HTTP por IP (ver limites.dart); configurable
   /// para testearlo sin hacer 60 pedidos.
+  ///
+  /// HTTP rate limit per IP (see limites.dart); configurable
+  /// so tests need not make 60 requests.
   final int rafagaHttp;
   final int httpPorSegundo;
 
@@ -687,6 +816,9 @@ class Sesion {
 
   /// Rate limit de upgrades WS por IP; configurable para
   /// testearlo sin hacer 120 handshakes (ver limites.dart).
+  ///
+  /// WebSocket upgrade rate limit per IP; configurable so
+  /// tests need not make 120 handshakes.
   final int rafagaUpgrade;
   final int upgradePorSegundo;
 
@@ -696,8 +828,11 @@ class Sesion {
       rafaga: rafagaUpgradeTotal, porSegundo: upgradesTotalesPorSegundo);
 
   /// IPs con cubeta HTTP viva (para tests/diagnóstico).
+  ///
+  /// IPs with a live HTTP bucket (for tests and diagnostics).
   int get cantidadCubetasHttp => _cubetasHttp.cantidad;
 
+  /// True if an HTTP request from [ip] is within its rate limit.
   bool permitirHttp(String ip) => _cubetasHttp.permitir(ip);
 
   /// true si el upgrade WS de [ip] entra en ritmo (cubeta por
@@ -705,6 +840,10 @@ class Sesion {
   /// cupo ni pagar el handshake. La global se cobra solo si la
   /// de la IP dejó pasar: una IP en churn no gasta la ráfaga
   /// global de los demás.
+  ///
+  /// True if a WebSocket upgrade from [ip] is within pace
+  /// (per-IP and global buckets); false means churn, reject
+  /// with 429 before reserving a slot or handshaking.
   bool permitirUpgrade(String ip) =>
       _cubetasUpgrade.permitir(ip) && _cubetaUpgradeTotal.permitir();
 
@@ -724,6 +863,10 @@ class Sesion {
   /// challenge que no coincide. Re-mandar el mismo no cambia
   /// la semántica (el cliente que no lo vio lo recibe igual) y
   /// el costo por pedido queda en el jsonEncode del AUTH.
+  ///
+  /// Sends the connection's AUTH challenge, generating it
+  /// only the first time: it is per connection and reused,
+  /// so an AUTH already being signed stays valid.
   String emitirDesafio(ConexionWs ws) {
     var desafio = desafios[ws];
     if (desafio == null) {
@@ -735,6 +878,10 @@ class Sesion {
     return desafio;
   }
 
+  /// Forgets [ws] completely: releases its IP slot, drops its
+  /// subscriptions from every index and clears its AUTH,
+  /// negentropy, invite, rate-limit and queue state.
+  /// Idempotent; safe to call twice.
   void olvidar(ConexionWs ws) {
     // Idempotente: onDone y detener() pueden llamarla dos veces.
     final ip = ips.remove(ws);
@@ -756,6 +903,8 @@ class Sesion {
     colas.remove(ws)?.cerrar();
   }
 
+  /// Sends a wire message (a JSON array) to [ws], bounding
+  /// echoed control text (OK/CLOSED/NOTICE/NEG-ERR) first.
   void enviar(ConexionWs ws, List<dynamic> mensaje) {
     // Red de seguridad del eco (ver limites.dart, ecoAcotado):
     // las respuestas de control nunca necesitan más de
@@ -775,6 +924,10 @@ class Sesion {
   /// Manda un mensaje en texto: va a la cola de salida acotada
   /// de la conexión, que lo codifica a UTF-8 una sola vez; sin
   /// cola (ya olvidada/cortada) se descarta en silencio.
+  ///
+  /// Sends a text message through the connection's bounded
+  /// outbound queue, UTF-8 encoded once; silently dropped
+  /// when there is no queue (already forgotten or cut).
   void enviarTexto(ConexionWs ws, String texto) {
     colas[ws]?.encolar(texto);
   }
@@ -783,12 +936,19 @@ class Sesion {
   /// una vez por subId y comparte los mismos bytes entre
   /// suscriptores (difusion.dart), sin re-codificar por
   /// conexión. Sin cola se descarta en silencio.
+  ///
+  /// Sends already UTF-8-encoded bytes: broadcast encodes
+  /// once per subId and shares the bytes across subscribers.
+  /// Silently dropped when there is no queue.
   void enviarBytes(ConexionWs ws, Uint8List bytes) {
     colas[ws]?.encolarBytes(bytes);
   }
 
   /// Espera a que la cola de salida de [ws] drene (REQ grande
   /// por tandas, ver cola_salida.dart).
+  ///
+  /// Waits for [ws]'s outbound queue to drain (large REQ
+  /// replies go out in batches).
   Future<void> esperarDrenaje(ConexionWs ws) =>
       colas[ws]?.esperarDrenaje() ?? Future<void>.value();
 }
@@ -811,6 +971,10 @@ class Sesion {
 /// nueva, se la descarte ahora o un segundo después. Y el
 /// mapa no crece sin techo entre podas: entran solo las IPs
 /// que el hilo principal alcanza a atender en esa ventana.
+///
+/// Per-IP token buckets with last-use pruning, so rotating
+/// IPs cannot grow the map without bound; pruning is
+/// amortized to at most one scan per second.
 class _CubetasPorIp {
   _CubetasPorIp(this.rafaga, this.porSegundo);
 
