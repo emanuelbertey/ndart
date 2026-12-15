@@ -2,6 +2,12 @@
 /// filtrado lo haga el motor con índices y no Dart escaneando todo.
 /// Semántica idéntica a [Filtro.coincide]: prefijos en ids/authors,
 /// kinds, since/until inclusivos, tags `#x` por tabla `event_tags`.
+///
+/// Translation of a NIP-01 [Filtro] into a SQLite WHERE clause, so
+/// the engine does the filtering with indexes instead of Dart
+/// scanning everything. Semantics identical to [Filtro.coincide]:
+/// prefixes on ids/authors, kinds, inclusive since/until, and
+/// `#x` tags through the `event_tags` table.
 library;
 
 import 'busqueda.dart';
@@ -16,15 +22,36 @@ import 'filtro.dart';
 /// valores raros en masa ya entraban por índice ahí; lo caro
 /// era materializar valores comunes, y seguir 128 hashtags o
 /// menciones ya es un filtro ancho).
+///
+/// Cap on the values of one tag letter for resolving it by
+/// branches (one per value, consultas_sqlite.dart) or probing
+/// it by primary key on the auth path (conteos_sqlite.dart):
+/// each branch repeats the rest of the query and its
+/// parameters, so with hundreds of values the SQL and the
+/// parameters grow per value and the usual `IN` path wins
+/// again (rare values in bulk already entered through the
+/// index there; the expensive part was materializing common
+/// values, and following 128 hashtags or mentions is already
+/// a wide filter).
 const maxValoresTagRamas = 128;
 
 /// Tope de kinds para resolverlos por ramas (una por kind,
 /// consultas_sqlite.dart), mismo criterio que
 /// [maxValoresTagRamas]: cada rama repite el resto de la
 /// consulta y sus parámetros.
+///
+/// Cap on kinds for resolving them by branches (one per kind,
+/// consultas_sqlite.dart), same criterion as
+/// [maxValoresTagRamas]: each branch repeats the rest of the
+/// query and its parameters.
 const maxKindsRamas = 128;
 
+/// A [Filtro] translated to SQL: the main WHERE condition plus
+/// the variants the query paths need (without search, without
+/// tags, without kinds), each with its own parameters.
 class ConsultaSql {
+  /// Creates the translation; see the fields for what each
+  /// variant is for. [where] and [params] are the full filter.
   ConsultaSql(this.where, this.params,
       {this.relevancia,
       this.paramsRelevancia = const [],
@@ -41,7 +68,12 @@ class ConsultaSql {
       this.authorsExactos = false});
 
   /// Condición sin la palabra WHERE; `0` si nada puede coincidir.
+  ///
+  /// Condition without the WHERE keyword; `0` if nothing can
+  /// match.
   final String where;
+
+  /// Parameters for [where], in placeholder order.
   final List<Object?> params;
 
   /// NIP-50: términos de `search` ya parseados y la condición
@@ -50,8 +82,19 @@ class ConsultaSql {
   /// cumplen el resto del filtro y probar los términos en Dart
   /// sobre esa ventana acotada, en vez de rankear todas las
   /// coincidencias de la base.
+  ///
+  /// NIP-50: the already parsed `search` terms and the
+  /// condition without the content LIKEs, for the recent
+  /// window in almacen_sqlite.dart: fetch the latest events
+  /// matching the rest of the filter and test the terms in
+  /// Dart over that bounded window, instead of ranking every
+  /// match in the database.
   final List<String> terminos;
+
+  /// Condition like [where] but without the search LIKEs.
   final String whereSinSearch;
+
+  /// Parameters for [whereSinSearch], in placeholder order.
   final List<Object?> paramsSinSearch;
 
   /// NIP-50: expresión de relevancia (apariciones de los términos)
@@ -67,7 +110,18 @@ class ConsultaSql {
   /// copias del contenido por fila como el `replace` de acá —
   /// con un término común (60.000 coincidencias) la expresión
   /// costaba ~180 ms por REQ en banco/bench_busqueda.py.
+  ///
+  /// NIP-50: relevance expression (term occurrences) for
+  /// ordering search results, not by date. Null without
+  /// `search`: a constant term in the ORDER BY kept SQLite
+  /// from using the (kind, created_at) index to sort, so it
+  /// sorted every matching row before the LIMIT. Only used
+  /// when there is no [matchFts] (short terms): with the FTS
+  /// index, `bm25(events_fts)` ranks instead, scoring without
+  /// building a content copy per row like the `replace` here.
   final String? relevancia;
+
+  /// Parameters for [relevancia]: the search terms.
   final List<Object?> paramsRelevancia;
 
   /// NIP-50: expresión MATCH del índice FTS5 de trigramas para
@@ -81,6 +135,18 @@ class ConsultaSql {
   /// puntuación incluidos; el trigram no excluye ningún match
   /// del LIKE). Un término de 1-2 caracteres no tiene
   /// trigramas: queda solo el LIKE, como antes.
+  ///
+  /// NIP-50: MATCH expression for the trigram FTS5 index, for
+  /// terms of 3 or more characters, or null if there are
+  /// none. It travels apart from [where] because each query
+  /// uses it differently: `consultar` JOINs events_fts to
+  /// order by bm25 and the rest (COUNT, records, hidden) use
+  /// it as a `rowid IN (SELECT ... MATCH ?)` prefilter. The
+  /// LIKE in [where] verifies exactly over the candidates,
+  /// so the semantics stay the usual ones (literal substring,
+  /// accents and punctuation included; the trigram index
+  /// excludes no LIKE match). A 1-2 character term has no
+  /// trigrams: only the LIKE remains, as before.
   final String? matchFts;
 
   /// Letras de tag del filtro (`#t: [tema, otro]`, `#p: [...]`),
@@ -106,8 +172,29 @@ class ConsultaSql {
   /// registros quedan con el [where] de siempre (contar
   /// exacto sí tiene que tocar todas las coincidencias;
   /// tiene cache).
+  ///
+  /// Tag letters of the filter (`#t: [topic, other]`,
+  /// `#p: [...]`), when it carries at least one and none is
+  /// empty (an empty one matches nothing and [where] already
+  /// says so with `0`), plus the condition without any of
+  /// them. The date-ordered query (consultas_sqlite.dart)
+  /// drives from the (name, value, created_at DESC, event_id)
+  /// index of event_tags: one driving letter (the only one,
+  /// or the rarest per tag_conductor.dart), one JOIN per
+  /// value, each branch walking its already sorted range and
+  /// stopping at the LIMIT, several values joined with UNION
+  /// ALL and deduplicated by id outside; the other letters
+  /// are probed by primary key with EXISTS. The
+  /// `id IN (SELECT ...)` condition in [where] materialized
+  /// every id of the tag and sorted before the LIMIT. COUNT
+  /// and records keep the usual [where] (an exact count does
+  /// have to touch every match; it has a cache).
   final List<(String, List<String>)> tagLetras;
+
+  /// Condition like [where] but without any tag letter.
   final String whereSinTags;
+
+  /// Parameters for [whereSinTags], in placeholder order.
   final List<Object?> paramsSinTags;
 
   /// Kinds del filtro si trae 2..[maxKindsRamas] (con uno solo
@@ -123,8 +210,22 @@ class ConsultaSql {
   /// cero eventos, contra 0,71 ms con kinds[1] solo
   /// (banco/bench_kinds_valores.py). COUNT y registros quedan
   /// con el [where] de siempre.
+  ///
+  /// Kinds of the filter when it carries 2 to [maxKindsRamas]
+  /// of them (with just one, `kind IN (?)` already enters
+  /// through the index and stops at the LIMIT), plus the
+  /// condition without the kinds one. The date-ordered query
+  /// (consultas_sqlite.dart) runs one branch per kind walking
+  /// (kind, created_at DESC, id) and stopping at the LIMIT,
+  /// joined with UNION ALL: with `kind IN (?, ?)` the planner
+  /// scanned the created_at index testing the kind row by
+  /// row. COUNT and records keep the usual [where].
   final List<int> kindsRamas;
+
+  /// Condition like [where] but without the kinds condition.
   final String whereSinKinds;
+
+  /// Parameters for [whereSinKinds], in placeholder order.
   final List<Object?> paramsSinKinds;
 
   /// El filtro trae authors exactos (hex64) y no trae ids:
@@ -135,6 +236,15 @@ class ConsultaSql {
   /// planificador elige mal en ambas (ver esos archivos). Un
   /// prefijo corto interno no es igualdad por índice y con
   /// ids manda la PK, así que ahí no se fuerza nada.
+  ///
+  /// The filter carries exact authors (hex64) and no ids: the
+  /// date-ordered query may force the (pubkey, created_at
+  /// DESC, id) index with INDEXED BY (consultas_sqlite.dart)
+  /// and the `auth` path the kind one (conteos_sqlite.dart),
+  /// because with many authors the planner chooses badly in
+  /// both (see those files). A short internal prefix is not
+  /// index equality and with ids the primary key rules, so
+  /// nothing is forced there.
   final bool authorsExactos;
 }
 
@@ -189,6 +299,10 @@ void _prefijos(List<String> cond, List<Object?> params, String columna,
 
 String _marcas(int n) => List.filled(n, '?').join(', ');
 
+/// Translates filter [f] into a [ConsultaSql]: the full WHERE
+/// condition and the search/tag/kind variants described on
+/// the fields. Values always travel as parameters, never
+/// interpolated into the SQL text.
 ConsultaSql filtroASql(Filtro f) {
   final cond = <String>[];
   final params = <Object?>[];
