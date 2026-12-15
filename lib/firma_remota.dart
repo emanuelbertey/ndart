@@ -26,6 +26,38 @@
 ///   Publicar no exige auth: el pedido va cifrado al
 ///   destinatario y exigirla no frena el spam (claves
 ///   descartables), solo rompe clientes.
+///
+/// NIP-46, relay side: remote signing (bunker).
+///
+/// Client and remote signer talk through ephemeral kind 24133
+/// events: the client signs with its throwaway key, encrypts
+/// the JSON-RPC request (`connect`, `sign_event`, `ping`,
+/// `get_public_key`, `nip44_encrypt`, ...) with NIP-44 to the
+/// signer's pubkey and p-tags it; the signer replies the same
+/// way, p-tagging the client. The relay is only the pipe: it
+/// is not a signer, holds nobody's keys and decrypts nothing.
+///
+/// What the relay does here:
+/// - validates the shape: a single `p` tag with a hex64
+///   recipient (different from the author, optional ws/wss
+///   relay hint) and `content` shaped like a NIP-44 v2 payload
+///   (without decrypting). Other tags that would leak metadata
+///   (`e`, `t`, ...) are not allowed: only generic routing
+///   tags pass (`expiration` NIP-40, `nonce` NIP-13, `-`
+///   NIP-70).
+/// - does not store it: 24133 is ephemeral (20000-29999,
+///   NIP-01), so a later REQ does not resurrect it and COUNT
+///   does not see it.
+/// - broadcasts it live only to its authenticated recipient
+///   (NIP-42), like the ephemeral gift wrap 21059: asking for
+///   24133 without auth is auth-required and a broad
+///   unauthenticated subscription does not receive it. The
+///   content is already encrypted, but who asks whom to sign
+///   and when is sensitive metadata that is not given away to
+///   any subscriber. Publishing does not require auth: the
+///   request is encrypted to the recipient and requiring it
+///   does not stop spam (throwaway keys), it only breaks
+///   clients.
 library;
 
 import 'evento.dart';
@@ -33,16 +65,25 @@ import 'hex.dart';
 import 'nip44.dart';
 
 /// Kind de pedido/respuesta de firma remota NIP-46.
+/// NIP-46 remote-signing request/response kind.
 const kindFirmaRemota = 24133;
 
+/// Whether [kind] is the NIP-46 remote-signing kind (24133).
 bool esFirmaRemota(int kind) => kind == kindFirmaRemota;
 
 /// ¿El filtro pide explícitamente firma remota? (sin kinds no
 /// cuenta: un REQ amplio no se rechaza, la difusión oculta).
+///
+/// Whether a filter explicitly asks for remote signing. With
+/// no kinds it does not count: a broad REQ is not rejected,
+/// broadcast simply hides these events from it.
 bool pideFirmaRemota(Iterable<int>? kinds) =>
     kinds != null && kinds.any(esFirmaRemota);
 
 /// Destinatario `p` de un 24133 (ya validado al entrar).
+///
+/// The `p` recipient of a kind 24133 event (already validated
+/// on the way in), or null when it has no `p` tag.
 String? destinatarioFirmaRemota(Evento evento) {
   for (final t in evento.tags) {
     if (t.length >= 2 && t[0] == 'p') return t[1];
@@ -59,9 +100,18 @@ bool _urlRelayValida(String valor) {
 }
 
 /// Tags de ruteo genéricos que pueden acompañar al `p`.
+/// Generic routing tags that may accompany the `p` tag.
 const _tagsRuteo = {'expiration', 'nonce', '-'};
 
 /// null si no es 24133 o si está bien formado; motivo si no.
+///
+/// Why [evento] is not a well-formed kind 24133, or null when
+/// it is not kind 24133 at all or when it is well formed: a
+/// valid NIP-44 v2 payload in `content`, exactly one `p` tag
+/// with a hex64 recipient other than the author (optional
+/// ws/wss relay hint), and no tags beyond generic routing
+/// ones. The returned reason is ready to send back in an
+/// `OK`/`CLOSED` message.
 String? motivoFirmaRemotaInvalida(Evento evento) {
   if (!esFirmaRemota(evento.kind)) return null;
   String invalido(String detalle) => 'invalid: $detalle (NIP-46)';
