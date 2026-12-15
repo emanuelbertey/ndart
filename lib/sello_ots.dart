@@ -23,6 +23,33 @@
 /// cliente con su nodo, como en la spec. Tags
 /// desconocidos pasan; se sirve por `#e`/`#k` como
 /// cualquier evento.
+///
+/// NIP-03, relay side: OpenTimestamps attestation,
+/// kind 1040. The event seals another one: an `e` tag
+/// with the sealed event id (plus an optional ws(s)
+/// relay hint), a `k` tag with its kind, and `content`
+/// holding the whole `.ots` file in base64. The spec
+/// requires (MUST) the proof to prove the `e` tag id
+/// as its digest and the `.ots` to contain at least
+/// one Bitcoin attestation; a single attestation with
+/// no pending ones is only a SHOULD, so a proof with
+/// pending attestations next to the Bitcoin one is
+/// still accepted, but a pending-only proof (a
+/// calendar promise, no block yet) does not meet the
+/// MUST and is rejected.
+///
+/// The `.ots` is really parsed here (31-byte magic
+/// header, version 1, sha256 hash equal to the sealed
+/// id, and the full operation/attestation tree, with
+/// no trailing bytes); base64 that merely decodes is
+/// not enough: arbitrary base64 with an `e` tag is not
+/// an attestation. What the relay does not do is check
+/// the attestation against the Bitcoin chain (it has
+/// no node and downloads nothing): whether the
+/// commitment reaches the Merkle root of the declared
+/// block is verified by the client with its own node,
+/// as in the spec. Unknown tags pass through; the
+/// event is served by `#e`/`#k` like any other.
 library;
 
 import 'dart:convert';
@@ -233,6 +260,18 @@ String? _motivoPruebaInvalida(String content, String idSellado) {
 }
 
 /// null si no es kind 1040 o si está bien formado.
+///
+/// Returns the rejection reason when [evento] is a
+/// malformed kind 1040 OpenTimestamps attestation, or
+/// null when it is not kind 1040 or is well formed:
+/// exactly one `e` tag with the sealed event id in
+/// lowercase hex64 (and an optional ws(s) relay hint),
+/// exactly one `k` tag with the sealed kind in plain
+/// decimal, and `content` holding a canonical-base64
+/// `.ots` proof (version 1) whose sha256 digest is the
+/// sealed id and whose tree carries at least one
+/// Bitcoin attestation. The reason is a ready-to-send
+/// `invalid: ... (NIP-03)` string.
 String? motivoSelloOtsInvalido(Evento evento) {
   if (evento.kind != 1040) return null;
 
