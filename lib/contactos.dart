@@ -8,6 +8,19 @@
 /// no se rechazan acá: los valida su propio módulo. El relay
 /// guarda/difunde/filtra por `#p`, así un cliente arma su feed
 /// con REQ authors de la lista.
+///
+/// NIP-02 follow list, relay side: kind 3 is replaceable
+/// (only the latest per author is kept, NIP-01) with one
+/// `["p", &lt;pubkey hex64>, &lt;optional ws/wss relay hint>,
+/// &lt;optional petname>]` tag per followed account and no
+/// repeated pubkeys. The legacy `content` is empty or a JSON
+/// object mapping relay URLs to `{"read": bool, "write":
+/// bool}`; anything else is not a contact list. Tags that
+/// belong to other NIPs (for example `-` from NIP-70 or
+/// `expiration` from NIP-40) are not rejected here: their own
+/// modules validate them. The relay stores, broadcasts and
+/// filters by `#p`, so a client builds its feed with a REQ
+/// whose authors come from the list.
 library;
 
 import 'dart:convert';
@@ -24,6 +37,15 @@ bool _esUrlRelay(String texto) {
 }
 
 /// null si no es kind 3 o si está bien formado; motivo si no.
+///
+/// Returns null when [evento] is not kind 3 or is well
+/// formed; otherwise a rejection reason. A kind 3 event is
+/// rejected when a `p` tag does not carry a 64-character
+/// lowercase hex pubkey, when a pubkey is repeated, when a
+/// relay hint is present but is not a ws/wss URL, or when
+/// `content` is neither empty nor a JSON object mapping
+/// ws/wss relay URLs to objects whose only fields are the
+/// booleans `read` and `write`.
 String? motivoContactosInvalido(Evento evento) {
   if (evento.kind != 3) return null;
   final vistos = <String>{};
