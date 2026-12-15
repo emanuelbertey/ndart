@@ -30,6 +30,42 @@
 /// cliente); `latest`/`next` apuntan a manifiestos de sitio
 /// kind 35128 con hint ws(s) opcional, a lo sumo uno de cada
 /// uno, y la pubkey puede diferir de la de la ficha.
+///
+/// NIP-89 recommended application handlers, relay side:
+/// discovering which app opens an unknown kind. An app
+/// publishes its handler card, kind 31990 (addressable,
+/// `d` = random id, one `k` tag per kind it handles,
+/// per-platform URL templates with the `<bech32>`
+/// placeholder the client replaces with the NIP-19 entity,
+/// and optional kind-0-like metadata in `content`; empty
+/// means use the author's kind 0). A user recommends apps
+/// with kind 31989 (addressable, `d` = the recommended
+/// kind, one `a` tag per 31990 card with optional relay
+/// hint and platform). The client flow is REQ 31989
+/// `#d`=[kind] from its web of trust, then fetch the 31990
+/// card by coordinate, or directly REQ 31990 `#k`=[kind].
+/// Only the shape is validated here; which app is
+/// trustworthy is decided by the client with its network,
+/// not by the relay.
+///
+/// The `client` tag is also validated wherever it appears:
+/// `["client", &lt;name>, &lt;optional 31990 coordinate>,
+/// &lt;optional ws(s) relay hint>]`, at most one per event.
+///
+/// Decisions where the spec says SHOULD or stays silent:
+/// the relay hint and platform of the 31989 `a` tag are
+/// optional (with 3 elements the third may be a hint or a
+/// platform, and an empty hint works as a placeholder when
+/// a platform follows); a recommendation without `a` tags
+/// is accepted, because being addressable it replaces the
+/// previous one and so withdraws a recommendation; in
+/// 31990 no known platform tag is required (web/ios/
+/// android are validated, a future platform passes as an
+/// unknown tag) nor must the template carry `<bech32>`
+/// (the MUST to replace it is the client's); `latest`/
+/// `next` point to kind 35128 site manifests with an
+/// optional ws(s) hint, at most one of each, and the
+/// pubkey may differ from the card's.
 library;
 
 import 'dart:convert';
@@ -37,8 +73,16 @@ import 'dart:convert';
 import 'evento.dart';
 import 'identificador_dns.dart';
 
+/// Kind 31989: a user's recommendation of apps for the
+/// kind named in the `d` tag.
 const kindRecomendacionApp = 31989;
+
+/// Kind 31990: an app's handler card, declaring the kinds
+/// it handles with `k` tags.
 const kindFichaApp = 31990;
+
+/// Kind 35128: site manifest a 31990 card may point to
+/// with its `latest`/`next` tags.
 const kindManifiestoSitio = 35128;
 
 final _kindCanonico = RegExp(r'^(0|[1-9]\d*)$');
@@ -310,6 +354,10 @@ String? _motivoFicha(Evento evento) {
 
 /// null si no es 31989/31990 ni trae tag `client`, o si está
 /// bien formado; motivo de rechazo si no.
+///
+/// Returns null when [evento] is neither 31989/31990 nor
+/// carries a `client` tag, or when it is well formed;
+/// otherwise the rejection reason.
 String? motivoManejadorAppInvalido(Evento evento) {
   if (evento.kind != kindRecomendacionApp &&
       evento.kind != kindFichaApp &&
