@@ -9,6 +9,20 @@
 /// configurados, al arrancar y cada interval_seconds.
 /// Sin URL propia ([server] url) o sin semillas no publica
 /// y avisa. La privada nunca sale ni se imprime.
+///
+/// The relay's own NIP-65/66 self-publication, governed by
+/// `[publication]` in relay.toml: with `auto_push = false`
+/// (the default) it is OFF — no outbound connections, no
+/// self-signed events sent anywhere. With
+/// `auto_push = true`, the relay signs, with its own
+/// identity, its kind 10002 relay list (its URL), its
+/// kind 30166 self-monitoring record and its kind 10166
+/// monitor announcement, and publishes them over WebSocket
+/// as a client to the configured seed relays, at startup
+/// and then every `interval_seconds`. Without its own URL
+/// (`[server] url`) or without seeds it does not publish
+/// and warns instead. The private key never leaves the
+/// process and is never printed.
 library;
 
 import 'dart:async';
@@ -21,18 +35,33 @@ import 'identidad.dart';
 import 'lista_relays.dart';
 import 'nips_soportados.dart';
 
+/// Publishes the relay's own NIP-65/66 events to seed
+/// relays when `auto_push` is on; fully inert when off.
 class PublicacionRelay {
+  /// Creates the publisher for [config] signing with
+  /// [identidad] (null means no identity, so nothing can
+  /// be published). [alAvisar] receives warnings; by
+  /// default they go to stderr prefixed with `aviso: `.
   PublicacionRelay(this.config, this.identidad,
       {void Function(String)? alAvisar})
       : _alAvisar = alAvisar ?? ((m) => stderr.writeln('aviso: $m'));
 
+  /// Relay configuration; its `[publication]` settings
+  /// govern whether and where anything is published.
   final ConfigRelay config;
+
+  /// The relay identity that signs the self-events, or
+  /// null when the relay has none.
   final IdentidadRelay? identidad;
   final void Function(String) _alAvisar;
   Timer? _reloj;
   bool _publicando = false;
 
   /// true si auto_push está encendido y hay con qué publicar.
+  ///
+  /// True when `auto_push` is on and there is something to
+  /// publish with (identity, own URL and seeds), i.e. the
+  /// periodic timer is running.
   bool get activa => _reloj != null;
 
   /// URL propia normalizada, o null si no está configurada o
@@ -44,6 +73,12 @@ class PublicacionRelay {
 
   /// Arranca la publicación si auto_push = true; si está
   /// apagada no hace nada (ni conexiones ni firmas).
+  ///
+  /// Starts publication when `auto_push = true`: publishes
+  /// once right away and then on every interval. When off
+  /// it does nothing at all — no connections, no signing.
+  /// When on but missing the identity, the own URL or the
+  /// seeds, it warns once and stays off.
   void iniciar() {
     if (!config.autoPush) return;
     if (identidad == null) {
@@ -67,6 +102,8 @@ class PublicacionRelay {
     unawaited(publicarAhora());
   }
 
+  /// Stops the periodic publication timer, if running.
+  /// A publish already in flight finishes on its own.
   void detener() {
     _reloj?.cancel();
     _reloj = null;
@@ -75,6 +112,11 @@ class PublicacionRelay {
   /// Eventos propios 10002/30166/10166 firmados con la
   /// identidad del relay. Solo se construyen con auto_push
   /// encendido y URL propia; si no, lista vacía.
+  ///
+  /// The relay's own kind 10002/30166/10166 events, signed
+  /// with the relay identity. They are only built when
+  /// `auto_push` is on and an own URL is configured;
+  /// otherwise the list is empty and nothing is signed.
   List<Evento> eventosPropios() {
     final id = identidad;
     final url = _urlPropia;
@@ -113,6 +155,12 @@ class PublicacionRelay {
   /// Publica los eventos propios en cada semilla. Devuelve
   /// cuántos OK aceptados hubo en total. Con auto_push
   /// apagado devuelve 0 sin abrir ninguna conexión.
+  ///
+  /// Publishes the self-events to every seed relay, all
+  /// seeds in parallel, and returns how many `OK` replies
+  /// accepted them in total. With `auto_push` off — or
+  /// while a previous publish is still running — it
+  /// returns 0 without opening any connection.
   Future<int> publicarAhora() async {
     if (!config.autoPush || _publicando) return 0;
     final eventos = eventosPropios();
@@ -126,6 +174,10 @@ class PublicacionRelay {
       // primera; en paralelo el desfase es el de conectar).
       // La lista es del operador (relay.toml), no crece con
       // clientes, así que no hace falta acotar el paralelismo.
+      // All seeds at once: in series, one slow seed delayed
+      // the rest by its whole timeout. The list comes from
+      // the operator (relay.toml) and does not grow with
+      // clients, so the parallelism needs no bound.
       final resultados = await Future.wait([
         for (final semilla in config.relaysPublicacion)
           _publicarEn(semilla, eventos),
@@ -149,6 +201,9 @@ class PublicacionRelay {
         // de la semilla no se decodifica (jsonDecode de un
         // string de decenas de MB en el hilo principal) ni un
         // frame binario revienta el cast.
+        // Only the small OK reply is expected: a giant frame
+        // from the seed is never decoded, and a binary frame
+        // cannot break the cast.
         if (mensaje is! String || mensaje.length > 65536) return;
         try {
           final m = jsonDecode(mensaje);
@@ -160,6 +215,7 @@ class PublicacionRelay {
           }
         } catch (_) {
           // Respuesta que no es JSON nuestro: se ignora.
+          // A reply that is not our JSON is simply ignored.
         }
       }, onError: (_) {
         if (!completo.isCompleted) completo.complete();
