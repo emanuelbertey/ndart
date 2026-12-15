@@ -1,5 +1,10 @@
 /// Borrados y tumbas: NIP-09 (kind 5), NIP-62 (vanish),
 /// purga NIP-40 y candidatos por coordenada reemplazable.
+///
+/// Deletions and tombstones: NIP-09 (kind 5), NIP-62 (vanish),
+/// the NIP-40 expiration purge, and replaceable-coordinate
+/// candidates. This is the SQLite side of deletion handling;
+/// the relay-facing entry points live on `AlmacenSqlite`.
 library;
 
 import 'dart:convert';
@@ -11,11 +16,18 @@ import 'evento.dart';
 import 'sqlite_preparadas.dart';
 
 /// Marcas `?, ?, ...` para un `IN` de [n] valores.
+///
+/// The `?, ?, ...` placeholders for an `IN` list of [n] values.
 String marcasSql(int n) => List.filled(n, '?').join(', ');
 
 /// [valores] en lotes de 500: un `IN` por lote queda bajo el
 /// límite de variables de cualquier SQLite (999 en los viejos)
 /// aunque el kind 5 traiga los 2.000 tags que permite limites.
+///
+/// [valores] in batches of 500, so one `IN` per batch stays
+/// under the bound-variable limit of any SQLite (999 on old
+/// builds) even when a kind 5 carries the 2,000 tags the
+/// relay limits allow.
 Iterable<List<T>> lotesSql<T>(List<T> valores) sync* {
   for (var i = 0; i < valores.length; i += 500) {
     yield valores.sublist(
@@ -25,6 +37,10 @@ Iterable<List<T>> lotesSql<T>(List<T> valores) sync* {
 
 /// Primer tag `d` del JSON de tags guardado ('' si no hay),
 /// igual que `Evento.identificadorD` sin armar el evento.
+///
+/// The first `d` tag in stored tags JSON ('' when there is
+/// none): the same value as `Evento.identificadorD` without
+/// building the event.
 String dDesdeTags(String tagsJson) {
   for (final t in jsonDecode(tagsJson) as List) {
     final tag = t as List;
@@ -33,7 +49,14 @@ String dDesdeTags(String tagsJson) {
   return '';
 }
 
+/// Deletion and tombstone operations over the events tables.
+///
+/// One instance wraps the open [Database] plus the relay's
+/// prepared statements; `AlmacenSqlite` owns it and forwards
+/// its public deletion methods here.
 class BorradosSqlite {
+  /// Creates the helper over an open database and the shared
+  /// prepared statements.
   BorradosSqlite(this._db, this._preparadas);
 
   final Database _db;
@@ -45,6 +68,12 @@ class BorradosSqlite {
   /// hilo principal decenas de ms solo parseando SQL repetido
   /// (banco/bench_borrado_masivo.dart). El trigger FTS sigue
   /// corriendo por fila borrada, como antes.
+  ///
+  /// Deletes many events with two DELETEs per batch instead of
+  /// two unprepared statements per event, so a kind 5 with
+  /// 1,000 ids (or a vanish covering an author's whole
+  /// history) does not stall the main thread re-parsing the
+  /// same SQL. The FTS trigger still runs per deleted row.
   void borrarEventos(List<String> ids) {
     for (final lote in lotesSql(ids)) {
       _db.execute(
@@ -69,6 +98,17 @@ class BorradosSqlite {
   /// identificador es ''); el llamador confirma el primer `d`
   /// con [dDesdeTags], así un evento con varios `d` sigue
   /// identificándose por el primero, como antes.
+  ///
+  /// Rows that may share a coordinate with a replaceable event
+  /// ([d] null: author plus kind is enough) or an addressable
+  /// one ([d] is its identifier), optionally only those with
+  /// `created_at` up to [hasta]. Candidates come from the
+  /// `event_tags(name, value)` index instead of loading every
+  /// author+kind event; the result is an exact superset and
+  /// the caller confirms the first `d` tag with [dDesdeTags],
+  /// so an event with several `d` tags is still identified by
+  /// the first one. An empty [d] also covers events with no
+  /// `d` tag, whose identifier is ''.
   List<Row> candidatosCoordenada(String pubkey, int kind,
       {String? d, int? hasta}) {
     final condHasta = hasta == null ? '' : ' AND e.created_at <= ?';
@@ -104,6 +144,11 @@ class BorradosSqlite {
   }
 
   /// NIP-40: borra de SQLite lo ya expirado. Devuelve cuántos.
+  ///
+  /// NIP-40: deletes already-expired events from SQLite and
+  /// returns how many were removed. [ahoraSegundos] defaults
+  /// to the current time; when nothing has expired this is a
+  /// single cheap probe with no write.
   int purgarExpirados([int? ahoraSegundos]) {
     final ahora =
         ahoraSegundos ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -128,6 +173,13 @@ class BorradosSqlite {
   /// o por coordenada con created_at <= el del pedido de borrado).
   /// La tumba guarda la pubkey de quien borró: nadie puede
   /// pre-borrar eventos ajenos.
+  ///
+  /// NIP-09: true when the author already asked to delete this
+  /// event, by id or by coordinate with `created_at` up to the
+  /// deletion request's. Tombstones record who deleted, so
+  /// nobody can pre-delete someone else's events; the one
+  /// exception is NIP-59, where the recipient of a gift wrap
+  /// (kind 1059) may tombstone the wrap that `p`-tags them.
   bool estaBorrado(Evento e) {
     // Prepared: lo paga cada EVENT en el handler (y guardar);
     // sin preparar eran ~9 µs de parseo SQL por evento
@@ -190,6 +242,14 @@ class BorradosSqlite {
   /// ajeno no se aplica nada y se devuelve el motivo (como el
 
   /// rollback de rust-nostr). null si se aplicó.
+  ///
+  /// Applies a kind 5 deletion request (NIP-09): deletes the
+  /// referenced events and leaves tombstones so they cannot be
+  /// republished. Only the author may delete their own events,
+  /// with the NIP-59 exception that a gift wrap's recipient
+  /// may delete the wrap `p`-tagging them. If any target
+  /// belongs to someone else nothing is applied and the
+  /// rejection reason is returned; null means it applied.
   String? aplicarBorrado(Evento e) {
     final borrado = Borrado.desdeEvento(e);
     // Por lotes, no por id: un kind 5 puede traer ~1.000 ids en
@@ -351,6 +411,10 @@ class BorradosSqlite {
 
   /// NIP-62: borra todo lo del autor hasta [hasta] y los gift
   /// wraps 1059 que lo p-taguean. Devuelve cuántos eventos cayeron.
+  ///
+  /// NIP-62: deletes everything by the author up to [hasta],
+  /// plus the gift wraps (kind 1059) that `p`-tag them, in one
+  /// transaction. Returns how many events were removed.
   int aplicarVanish(String pubkey, int hasta) {
     final ids = _db.select(
         'SELECT id FROM events WHERE pubkey = ? AND created_at <= ? '
