@@ -46,6 +46,10 @@ const _guid = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 /// (cola_salida.dart) sin pagar un flush por mensaje.
 const _topeSinFlush = 256 * 1024;
 
+/// Chunks de entrada vivos antes de fusionarlos en uno solo
+/// (ver el comentario de `_trozos` en [ConexionWs]).
+const _topeTrozos = 8192;
+
 /// Una conexión WebSocket aceptada, con tope de mensaje
 /// ensamblado y ping periódico. Los mensajes de texto llegan
 /// como [String] por [mensajes]; los binarios como
@@ -87,11 +91,22 @@ class ConexionWs {
   var _finAvisado = false;
   Timer? _destruccion;
 
-  // Entrada: chunks del socket sin consumir, con offset en
-  // el primero. No se copia el buffer por chunk: un goteo
-  // de a 1 byte contra un mensaje de 384 KiB copiaría el
-  // acumulado en cada byte (cuadrático en el hilo principal).
+  // Entrada: chunks del socket sin consumir, con índice del
+  // primero vivo y offset dentro de él. No se copia el
+  // buffer por chunk: un goteo de a 1 byte contra un mensaje
+  // de 384 KiB copiaría el acumulado en cada byte
+  // (cuadrático en el hilo principal). Tampoco se consume
+  // con removeAt(0): desplaza la lista entera por chunk y el
+  // mismo goteo volvía cuadrático el consumo al completar el
+  // frame (medido con banco/bench_goteo_ws.py: frame de
+  // 96 KiB de a 1 byte, 34,6 s de freno tras el último byte
+  // y un GET honesto en paralelo muerto por timeout). Se
+  // avanza el índice y la lista se compacta de vez en
+  // cuando; si los chunks vivos pasan [_topeTrozos] se
+  // fusionan en uno, para acotar también la memoria de
+  // objetos chunk (uno por byte goteado).
   final _trozos = <Uint8List>[];
+  var _primerTrozo = 0;
   var _desplazamiento = 0;
   var _enTrozos = 0;
 
@@ -257,7 +272,28 @@ class ConexionWs {
     if (_cerrada) return; // drenaje tras close: se descarta
     _trozos.add(datos);
     _enTrozos += datos.length;
+    if (_trozos.length - _primerTrozo > _topeTrozos) _fusionarTrozos();
     _procesar();
+  }
+
+  /// Deja todo lo sin consumir en un solo chunk. Cuesta copiar
+  /// [_enTrozos] bytes, pero solo pasa cada [_topeTrozos]
+  /// chunks nuevos: con goteo de a 1 byte el copiado total de
+  /// un mensaje de 384 KiB queda en ~9 MiB.
+  void _fusionarTrozos() {
+    final fusion = Uint8List(_enTrozos);
+    var escritos = 0;
+    for (var i = _primerTrozo; i < _trozos.length; i++) {
+      final trozo = _trozos[i];
+      final desde = i == _primerTrozo ? _desplazamiento : 0;
+      fusion.setRange(escritos, escritos + trozo.length - desde, trozo, desde);
+      escritos += trozo.length - desde;
+    }
+    _trozos
+      ..clear()
+      ..add(fusion);
+    _primerTrozo = 0;
+    _desplazamiento = 0;
   }
 
   /// Los primeros [n] bytes sin consumirlos (n chico: la
@@ -265,7 +301,7 @@ class ConexionWs {
   Uint8List _mirar(int n) {
     final salida = Uint8List(n);
     var escritos = 0;
-    var indice = 0;
+    var indice = _primerTrozo;
     var desplazamiento = _desplazamiento;
     while (escritos < n) {
       final trozo = _trozos[indice];
@@ -285,11 +321,11 @@ class ConexionWs {
     final salida = _mirar(n);
     var quedan = n;
     while (quedan > 0) {
-      final trozo = _trozos.first;
+      final trozo = _trozos[_primerTrozo];
       final disponible = trozo.length - _desplazamiento;
       if (disponible <= quedan) {
         quedan -= disponible;
-        _trozos.removeAt(0);
+        _primerTrozo++;
         _desplazamiento = 0;
       } else {
         _desplazamiento += quedan;
@@ -297,6 +333,13 @@ class ConexionWs {
       }
     }
     _enTrozos -= n;
+    if (_primerTrozo == _trozos.length) {
+      _trozos.clear();
+      _primerTrozo = 0;
+    } else if (_primerTrozo > 1024 && _primerTrozo * 2 > _trozos.length) {
+      _trozos.removeRange(0, _primerTrozo);
+      _primerTrozo = 0;
+    }
     return salida;
   }
 

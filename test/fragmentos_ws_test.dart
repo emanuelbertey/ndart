@@ -185,6 +185,32 @@ void main() {
     crudo.socket.destroy();
   });
 
+  test('goteo de a 1 byte: se ensambla sin frenar el relay', () async {
+    // Regresión: consumir los chunks con removeAt(0) volvía
+    // cuadrático el consumo (bench_goteo_ws.py: 96 KiB de a
+    // 1 byte, 34,6 s de freno). Tope grande para que el frame
+    // de 40.000 bytes entre y junte miles de chunks.
+    final grande =
+        await levantar(config: const ConfigRelay(maxMensaje: 131072));
+    try {
+      final crudo = await Crudo.conectar(grande.puerto);
+      final datos = frame(true, 1, List.filled(40000, 0x61));
+      for (var i = 0; i < datos.length; i++) {
+        crudo.socket.add([datos[i]]);
+        await crudo.socket.flush();
+      }
+      final reloj = Stopwatch()..start();
+      final (opcode, payload) = await crudo.siguienteFrame();
+      reloj.stop();
+      expect(opcode, 1); // NOTICE por JSON inválido
+      expect(jsonDecode(utf8.decode(payload))[0], 'NOTICE');
+      expect(reloj.elapsed, lessThan(const Duration(seconds: 5)));
+      crudo.socket.destroy();
+    } finally {
+      await grande.cerrar();
+    }
+  });
+
   test('tras el abuso, un cliente honesto sigue atendido', () async {
     final crudo = await Crudo.conectar(rt.puerto);
     crudo.socket.add(frame(false, 1, List.filled(4000, 0x61)));
