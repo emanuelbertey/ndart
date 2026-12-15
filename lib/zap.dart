@@ -29,6 +29,41 @@
 /// aparezca (en el evento a zapear): pubkey hex64, relay
 /// ws(s) donde buscar su metadata y peso entero positivo
 /// opcional, sin pubkey repetida. Tags desconocidos pasan.
+///
+/// NIP-57 Lightning zaps, relay side: the kind 9734 zap
+/// request goes straight to the recipient's LNURL callback
+/// and is never published on relays (the handler rejects
+/// it, like the NIP-59 kind 13 seal); what the relay
+/// stores, broadcasts and filters by `#p`/`#e`/`#a` is the
+/// kind 9735 zap receipt the LNURL server signs after
+/// payment.
+///
+/// A well-formed receipt carries empty `content`, a single
+/// `bolt11`, a single `description` (the JSON of the
+/// signed 9734 zap request), a single recipient `p` and,
+/// optionally, `preimage`, sender `P` and the `e`/`a`
+/// copied from the request. This checks everything that
+/// can be checked without leaving the relay: the bolt11
+/// is bech32 with a valid checksum, its HRP amount matches
+/// the request's `amount` tag, the invoice's `h` field is
+/// the SHA-256 of the exact `description` and, when a
+/// `preimage` is present, its SHA-256 is the invoice's
+/// payment_hash (`p` field). The embedded request must be
+/// a real 9734 (id and Schnorr signature verify) with a
+/// single `p` equal to the receipt's, a `relays` tag with
+/// ws(s) URLs where the receipt gets published, optional
+/// `amount` in millisats and `lnurl` bech32 of an http(s)
+/// URL, and `e`/`a` consistent with the receipt's.
+/// Whether the receipt signer is the `nostrPubkey` the
+/// LNURL announces and whether the invoice was really
+/// paid is up to the client: the relay knows neither that
+/// LNURL nor the Lightning network.
+///
+/// The `zap` split tag is also validated wherever it
+/// appears (on the event being zapped): hex64 pubkey,
+/// ws(s) relay where to look up its metadata and an
+/// optional positive integer weight, with no repeated
+/// pubkey. Unknown tags pass through.
 library;
 
 import 'dart:convert';
@@ -40,7 +75,18 @@ import 'evento.dart';
 import 'hex.dart';
 import 'limites.dart';
 
+/// Kind del zap request NIP-57: va al callback LNURL, no se
+/// publica en relays.
+///
+/// Kind of the NIP-57 zap request: it goes to the LNURL
+/// callback and is not published on relays.
 const kindZapRequest = 9734;
+
+/// Kind del zap receipt NIP-57: lo firma el servidor LNURL
+/// tras el pago y sí se publica en relays.
+///
+/// Kind of the NIP-57 zap receipt: the LNURL server signs
+/// it after payment and it is published on relays.
 const kindZapReceipt = 9735;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -328,6 +374,12 @@ Object _validarRequest(String descripcion) {
 /// formado; motivo de rechazo si no. El kind 9734 no se
 /// valida acá: el handler lo rechaza por no publicarse en
 /// relays, tenga la forma que tenga.
+///
+/// Null when the event is not a zap and carries no `zap`
+/// tag, or when it is well formed; otherwise the
+/// rejection reason. Kind 9734 is not validated here: the
+/// handler rejects it for not being published on relays,
+/// whatever its shape.
 String? motivoZapInvalido(Evento evento) {
   // Sin tag zap ni receipt no hay nada que validar: no
   // escanear los tags de cada EVENT (ver Evento.nombresTags).
