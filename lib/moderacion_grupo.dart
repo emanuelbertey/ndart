@@ -3,6 +3,13 @@
 /// join/leave. La secuencia canónica que se guarda es la de
 /// moderación (9000/9001/9002/9005/9007/9010); 9009 y 9021/9022
 /// no se guardan ni se difunden en claro.
+///
+/// NIP-29 group moderation and membership: create-group,
+/// put/remove user, edit-metadata, delete-event/group,
+/// invites, pins and join/leave. The canonical sequence
+/// that gets stored is the moderation one (9000/9001/9002/
+/// 9005/9007/9010); 9009 and 9021/9022 are neither stored
+/// nor broadcast in the clear.
 library;
 
 import 'conexion_ws.dart';
@@ -19,16 +26,33 @@ import 'sesion.dart';
 import 'tags_grupo.dart';
 import 'validacion_grupo.dart';
 
+/// Whether [e] is a special NIP-29 group event, that is,
+/// its kind is between 9000 and 9022 inclusive. Such events
+/// are handled by [ManejadorModeracionGrupo] instead of the
+/// regular store-and-broadcast path.
 bool esEventoGrupoEspecial(Evento e) => e.kind >= 9000 && e.kind <= 9022;
 
 /// Maneja un evento especial de grupo (9000-9022) y siempre
 /// responde OK. Una instancia por evento: sesión, conexión y
 /// evento entran por constructor.
+///
+/// Handles one special group event (kinds 9000-9022) and
+/// always answers with an OK reply. One instance per event:
+/// the session, connection and event arrive through the
+/// constructor. Every such event must carry exactly one
+/// `h` tag with the group id; only kind 9007 may name a
+/// group that does not exist yet.
 class ManejadorModeracionGrupo {
+  /// Creates the handler for one special group event.
   ManejadorModeracionGrupo(this.sesion, this.ws, this.e);
 
+  /// The session that received the event.
   final Sesion sesion;
+
+  /// The WebSocket connection the event arrived on.
   final ConexionWs ws;
+
+  /// The special group event being handled (9000-9022).
   final Evento e;
 
   late final String _id;
@@ -41,6 +65,11 @@ class ManejadorModeracionGrupo {
       sesion.enviar(ws, ['OK', e.id, aceptado, motivo]);
 
   /// true si lo consumió; false si no es evento especial.
+  ///
+  /// Handles the event: returns true when it consumed it
+  /// (always answering OK, accepted or rejected with the
+  /// reason), and false when [e] is not a special group
+  /// event at all, so the caller keeps processing it.
   bool manejar() {
     if (!esEventoGrupoEspecial(e)) return false;
     final hs = tagsDeGrupo(e, 'h');
@@ -101,6 +130,10 @@ class ManejadorModeracionGrupo {
       ManejadorMembresiaGrupo(sesion, ws, e, _id, _estado!, _ok);
 
   /// 9007 create-group: quien lo crea es miembro y admin.
+  ///
+  /// Kind 9007 create-group: whoever signs it becomes
+  /// member and admin. The relay needs its own identity to
+  /// sign the group metadata it republishes.
   void _crearGrupo() {
     if (_estado != null) {
       _ok(false, 'duplicate: el grupo $_id ya existe en este relay');
@@ -150,6 +183,9 @@ class ManejadorModeracionGrupo {
   }
 
   /// 9000 put-user: un admin agrega miembro con roles.
+  ///
+  /// Kind 9000 put-user: an admin adds a member, with
+  /// optional roles in the `p` tag.
   void _putUser() {
     if (!_vigente.esAdmin(e.pubkey)) {
       _ok(
@@ -172,6 +208,8 @@ class ManejadorModeracionGrupo {
   }
 
   /// 9001 remove-user: un admin quita un miembro.
+  ///
+  /// Kind 9001 remove-user: an admin removes a member.
   void _removeUser() {
     if (!_vigente.esAdmin(e.pubkey)) {
       _ok(
@@ -194,6 +232,9 @@ class ManejadorModeracionGrupo {
   }
 
   /// 9002 edit-metadata: estado completo, solo admin.
+  ///
+  /// Kind 9002 edit-metadata: admin-only, and it carries
+  /// the complete new metadata state, not a diff.
   void _editMetadata() {
     if (!_vigente.esAdmin(e.pubkey)) {
       _ok(
@@ -211,6 +252,10 @@ class ManejadorModeracionGrupo {
   }
 
   /// 9005 delete-event: admin/moderator borra del grupo.
+  ///
+  /// Kind 9005 delete-event: an admin or moderator deletes
+  /// one event from the group; the relay's own group state
+  /// events (39000-39005) cannot be deleted this way.
   void _deleteEvent() {
     if (!_vigente.esModerador(e.pubkey)) {
       _ok(
@@ -254,6 +299,9 @@ class ManejadorModeracionGrupo {
   }
 
   /// 9008 delete-group: purga historia, metadata e invites.
+  ///
+  /// Kind 9008 delete-group: admin-only; purges the group
+  /// history, its published state and its invite codes.
   void _deleteGroup() {
     if (!_vigente.esAdmin(e.pubkey)) {
       _ok(
@@ -282,6 +330,10 @@ class ManejadorModeracionGrupo {
   }
 
   /// 9010 update-pin-list: pins e/a, solo admin.
+  ///
+  /// Kind 9010 update-pin-list: admin-only; pins are `e`
+  /// tags with event ids and `a` tags with addressable
+  /// coordinates.
   void _updatePinList() {
     if (!_vigente.esAdmin(e.pubkey)) {
       _ok(
@@ -309,5 +361,10 @@ class ManejadorModeracionGrupo {
 
 /// Maneja moderación/join/leave NIP-29. true si lo consumió
 /// (siempre responde OK); false si no es evento especial.
+///
+/// Handles a NIP-29 moderation, join or leave event.
+/// Returns true when it consumed the event (always
+/// answering OK); false when it is not a special group
+/// event and the regular path should keep processing it.
 bool manejarEventoGrupo(Sesion sesion, ConexionWs ws, Evento e) =>
     ManejadorModeracionGrupo(sesion, ws, e).manejar();

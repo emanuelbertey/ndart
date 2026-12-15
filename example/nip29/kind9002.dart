@@ -1,0 +1,65 @@
+// NIP-29, kind 9002: editing a group's metadata.
+//
+// Kind 9002 (`edit-metadata`) is a moderation event: only
+// an admin may sign it, and it carries the complete new
+// metadata state (name, about, picture, flags such as
+// `private`, `hidden`, `closed` or `restricted`), not a
+// diff. The relay stores it in the group's canonical
+// moderation sequence and republishes the rebuilt metadata
+// as kind 39000. Like every special group event (kinds
+// 9000-9022) it must carry exactly one `h` tag naming the
+// group, and it always gets an OK reply, accepted or
+// rejected with the reason.
+//
+// Run it from the package root:
+//
+//   dart run example/nip29/kind9002.dart
+
+import 'package:ndart/claves.dart';
+import 'package:ndart/evento.dart';
+import 'package:ndart/moderacion_grupo.dart';
+import 'package:ndart/validacion_grupo.dart';
+
+void main() {
+  final admin = ClavesNostr.generar();
+
+  final edit = Evento.crear(
+    admin,
+    kind: 9002,
+    content: '',
+    tags: const [
+      ['h', 'club'],
+      ['name', 'Club de ejemplo'],
+      ['about', 'Un grupo de ejemplo'],
+      ['private'],
+    ],
+  );
+  print('edit-metadata kind: ${edit.kind}, '
+      'special group event: ${esEventoGrupoEspecial(edit)}, '
+      'metadata valid: ${motivoMetadataGrupo(edit) == null}');
+
+  // A regular chat message is not a special group event:
+  // the moderation handler leaves it to the normal path.
+  final chat = Evento.crear(
+    admin,
+    kind: 9,
+    content: 'hola',
+    tags: const [
+      ['h', 'club'],
+    ],
+  );
+  print('chat kind: ${chat.kind}, '
+      'special group event: ${esEventoGrupoEspecial(chat)}');
+
+  // An empty metadata field is rejected.
+  final emptyName = Evento.crear(
+    admin,
+    kind: 9002,
+    content: '',
+    tags: const [
+      ['h', 'club'],
+      ['name', ''],
+    ],
+  );
+  print('empty name: ${motivoMetadataGrupo(emptyName)}');
+}
