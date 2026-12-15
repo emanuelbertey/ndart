@@ -35,6 +35,30 @@
 ///
 /// Tags desconocidos pasan (extensiones de clientes de
 /// torrents); forma inválida se rechaza y no se guarda.
+///
+/// NIP-35 torrents, relay side: the kind 2003 index and the
+/// kind 2004 comment. The relay hosts neither files nor the
+/// `.torrent`: it stores the signed metadata a client uses to
+/// build the magnet link and to search by `#x`, `#t` or `#i`.
+///
+/// Kind 2003 needs exactly one non-empty `title` and one `x`
+/// tag with the v1 info hash (SHA-1, 40 lowercase hex chars),
+/// at least one `file` tag with a clean relative path and a
+/// canonical byte size (no repeated paths), optional unique
+/// `tracker` URLs (udp/http/https), single-word `t`
+/// categories (uppercase allowed, e.g. `HD`) and `i` external
+/// catalog references (`tcat:`, `newznab:`, `imdb:tt...`,
+/// `tmdb:`/`ttvdb:`/`mal:`/`anilist:`). The content is the
+/// long description and may be empty.
+///
+/// Kind 2004 is a comment on a torrent: non-empty content and
+/// at least one NIP-10 `e` tag, with exactly one `root`
+/// marker (the torrent) and at most one `reply` when markers
+/// are used; the old positional form is also accepted. The
+/// referenced torrent need not be stored on this relay.
+///
+/// Unknown tags pass through (torrent-client extensions); a
+/// malformed shape is rejected and not stored.
 library;
 
 import 'evento.dart';
@@ -105,6 +129,12 @@ bool _referenciaCatalogoValida(String valor) {
 
 /// null si no es torrent/comentario o si está bien formado;
 /// motivo de rechazo si no.
+///
+/// Returns null when [evento] is neither a torrent index
+/// (kind 2003) nor a torrent comment (kind 2004), or when it
+/// is well formed; otherwise returns the rejection reason,
+/// an `invalid: ... (NIP-35)` message the relay can send
+/// back to the publishing client.
 String? motivoTorrentInvalido(Evento evento) {
   if (evento.kind == 2003) return _motivoTorrent(evento);
   if (evento.kind == 2004) return _motivoComentario(evento);
