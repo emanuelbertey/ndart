@@ -18,6 +18,13 @@
 /// un conjunto fijo de registros (ver [Negentropy.reiniciar] para
 /// reusarla). El espejo Python con la misma semántica y vectores está
 /// en banco/negentropy_proto.py.
+///
+/// Core of the Negentropy V1 binary protocol (NIP-77), with no
+/// transport. A message is the version byte 0x61 plus adjacent
+/// ranges covering the whole space; each range is a bound, a
+/// mode (0 Skip, 1 Fingerprint with 16 bytes, 2 IdList) and its
+/// payload. A [Negentropy] instance is one reconciliation
+/// session over a fixed set of records.
 library;
 
 import 'dart:typed_data';
@@ -27,13 +34,22 @@ import 'package:crypto/crypto.dart';
 import 'hex.dart';
 
 /// Versión del protocolo Negentropy que habla este núcleo.
+///
+/// The Negentropy protocol version this core speaks (0x61).
 const int versionNegentropy = 0x61;
 
 /// Rango con fingerprint distinto y a lo sumo esta cantidad de
 /// registros propios se responde con IdList en vez de partirlo.
+///
+/// A range whose fingerprint differs and that holds at most
+/// this many local records is answered with an IdList instead
+/// of being split further.
 const int umbralIdListNegentropy = 16;
 
 /// Al partir un rango grande, hasta esta cantidad de subrangos.
+///
+/// When a large range is split, it becomes at most this many
+/// subranges, each with its own fingerprint.
 const int cubetasNegentropy = 16;
 
 const int _modoSkip = 0;
@@ -42,13 +58,22 @@ const int _modoIdList = 2;
 const int _maxInt = 0x7fffffffffffffff;
 
 /// Un registro a reconciliar: timestamp (created_at) + id de 32 bytes.
+///
+/// One record to reconcile: a timestamp (created_at) plus a
+/// 32-byte event id.
 class RegistroNegentropy {
+  /// Creation time of the event, in Unix seconds.
   final int timestamp;
+
+  /// The 32-byte event id.
   final Uint8List id;
 
+  /// Creates a record from a [timestamp] and a 32-byte [id].
   RegistroNegentropy(this.timestamp, this.id);
 
   /// Desde id en hex (64 caracteres), como se guarda en el almacén.
+  ///
+  /// Builds a record from a 64-character hex id, as stored.
   factory RegistroNegentropy.hex(int timestamp, String idHex) {
     if (idHex.length != 64) {
       throw ArgumentError.value(idHex, 'idHex', 'debe tener 64 caracteres');
@@ -58,6 +83,10 @@ class RegistroNegentropy {
 }
 
 /// Codifica [n] como varint base128 MSB primero.
+///
+/// Encodes [n] as a base-128 varint, most significant group
+/// first, with the high bit set on every byte but the last.
+/// Throws [ArgumentError] when [n] is negative.
 Uint8List codificarVarintNegentropy(int n) {
   if (n < 0) throw ArgumentError.value(n, 'n', 'varint negativo');
   final grupos = <int>[n & 0x7f];
@@ -85,6 +114,11 @@ Uint8List codificarVarintNegentropy(int n) {
 /// Con limbs cada id son 8 sumas de enteros chicos y el resultado
 /// es idéntico (mismos vectores que el espejo Python): NEG-MSG
 /// 207,9 -> 11,1 ms de mediana en el mismo banco.
+///
+/// The 16-byte Negentropy fingerprint of a set of ids: the
+/// ids summed modulo 2^256 as little-endian integers, the sum
+/// serialized in 32 little-endian bytes followed by the count
+/// as a varint, hashed with SHA-256, first 16 bytes kept.
 Uint8List huellaNegentropy(Iterable<Uint8List> ids) {
   final suma = Uint32List(8);
   var cantidad = 0;
@@ -198,6 +232,10 @@ class _Lector {
 }
 
 /// Sesión de reconciliación Negentropy V1 sobre un conjunto fijo.
+///
+/// A Negentropy V1 reconciliation session over a fixed set of
+/// records. Create one per session; see [reiniciar] to reuse
+/// an instance with the same set.
 class Negentropy {
   final List<RegistroNegentropy> _items;
 
@@ -261,6 +299,10 @@ class Negentropy {
   final Set<String> _idListEnviados = {};
 
   /// Ordena por (timestamp asc, id asc) y descarta duplicados exactos.
+  ///
+  /// Sorts [registros] by timestamp, then id, and drops exact
+  /// duplicates. Throws [ArgumentError] on a negative timestamp
+  /// or an id that is not 32 bytes.
   Negentropy(Iterable<RegistroNegentropy> registros)
       : _items = _preparar(registros) {
     _sumas = _sumasPrefijo(_items);
@@ -268,6 +310,9 @@ class Negentropy {
 
   /// Registros retenidos por esta sesión (para el tope por
   /// conexión de limites.dart, maxRegistrosNegPorConexion).
+  ///
+  /// Records retained by this session, for the per-connection
+  /// cap in limites.dart.
   int get cantidadRegistros => _items.length;
 
   static int _compararRegistros(RegistroNegentropy a, RegistroNegentropy b) {
@@ -316,14 +361,23 @@ class Negentropy {
   }
 
   /// Cantidad de registros del conjunto.
+  ///
+  /// Number of records in the set.
   int get cantidad => _items.length;
 
   /// Olvida los IdList enviados; permite reusar la instancia en otra
   /// sesión con el mismo conjunto. Normalmente se crea una por sesión.
+  ///
+  /// Forgets the IdLists already sent, so the instance can be
+  /// reused in another session with the same set. Normally one
+  /// instance is created per session.
   void reiniciar() => _idListEnviados.clear();
 
   /// Mensaje inicial: un solo rango hasta infinito con el fingerprint
   /// de todo el conjunto.
+  ///
+  /// The opening message: a single range up to infinity with
+  /// the fingerprint of the whole set.
   Uint8List initiate() => _mensaje(
       [(_Bound(null), _modoFingerprint, _huellaRango(0, _items.length))]);
 
@@ -337,6 +391,16 @@ class Negentropy {
   /// Versión distinta de 0x61: responde `[0x61]` sin have/need.
   /// Mensaje truncado, modo inválido o bounds fuera de orden:
   /// [FormatException].
+  ///
+  /// Processes one message from the peer. Returns the reply to
+  /// send (null when there is nothing more to say and
+  /// reconciliation is done on this side), the ids we have
+  /// that the peer lacks ([have], to upload to it) and the ids
+  /// the peer has that we lack ([need], to request from it),
+  /// as learned from this message. A version byte other than
+  /// 0x61 is answered with the single byte 0x61 and empty
+  /// have/need. A truncated message, an invalid mode or
+  /// out-of-order bounds throw [FormatException].
   ({Uint8List? respuesta, List<Uint8List> have, List<Uint8List> need})
       reconcile(List<int> mensaje) {
     final msg = Uint8List.fromList(mensaje);
