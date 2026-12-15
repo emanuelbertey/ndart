@@ -37,7 +37,50 @@
 /// misma categoría también (el cliente usa el primero).
 /// La precisión mínima de geohash al publicar (8+, 9+
 /// micro) es guía de cliente de la spec: la ficha de
-/// ejemplo trae `g` desde 3 caracteres y entra igual.
+/// ejemplo trae `g` desde 3 caracteres y entra igual.///
+/// NIP-CC geocaching, relay side: the owner publishes the
+/// addressable treasure kind 37516 (`d`, `name`, geohash
+/// `g` tags of 3 to 9 characters forming a prefix chain so
+/// clients can search by proximity with `#g`, difficulty
+/// `D` and terrain `T` from 1 to 5, size `S`, optional
+/// type `t` — types are defined by clients, the relay only
+/// requires a lowercase token with no repeats, and
+/// `archived` coexists with the type when the cache is
+/// retired — modifiers `n`, `hint`, a single `mission`,
+/// http(s) `image`, preferred ws(s) relays `r`, and a
+/// `verification` public key used to prove physical
+/// presence). Whoever finds it leaves the kind 7516 log
+/// (one `a` to the treasure, optional `image` tags and,
+/// when verified, the kind 7517 event embedded in the
+/// `verification` tag); the kind 7517 proof is signed by
+/// the verification key hidden at the spot (exact content
+/// `Geocache verification for npub-of-the-finder` and a
+/// composite `a` of `finder-hex:naddr-of-the-treasure`).
+/// Did-not-find logs are NIP-22 kind 1111 comments on the
+/// 37516 with a log `t` (`dnf`/`note`/`maintenance`, and
+/// `archived` only from the owner), and the addressable
+/// kind 37517 collections group treasures with ordered
+/// `a` tags (`d`/`title`, a center `g` of 3 to 6
+/// characters, and the spec's `theme`/`map`).
+///
+/// The relay validates the shape and the coherence it can
+/// check without downloading anything: the 7517 embedded
+/// in a 7516 must be a validly signed event, must name
+/// the log's author as the finder, and its `naddr` must
+/// point at the same treasure as the log's `a`; whether
+/// the signature comes from the `verification` key
+/// declared in the 37516 is for the reading client, which
+/// is the one crossing the log against the listing (the
+/// relay does not require the listing to be stored here).
+/// `first-to-find` requires `verification` in the listing
+/// and the winner tag `F` is only valid with that
+/// modifier; unknown `n` modifiers pass (forward
+/// compatibility, the spec says to ignore them) and so do
+/// two of the same category (the client uses the first).
+/// The minimum geohash precision when publishing (8+, 9+
+/// for micro) is client guidance in the spec: the example
+/// listing carries `g` from 3 characters and is accepted
+/// all the same.
 library;
 
 import 'dart:convert';
@@ -147,6 +190,13 @@ String? _urls(Evento evento, String nombre, String que, Set<String> esquemas,
 
 /// null si no es un evento NIP-CC o si está bien formado;
 /// motivo de rechazo si no.
+///
+/// Why [evento] is not a well-formed NIP-CC event, or null
+/// when it is not a NIP-CC event at all (kinds 37516,
+/// 7516, 7517 and 37517, plus kind 1111 logs on a
+/// treasure) or when it is well formed. The returned
+/// reason is ready to send back in an `OK`/`CLOSED`
+/// message.
 String? motivoGeocachingInvalido(Evento evento) {
   switch (evento.kind) {
     case 37516:
