@@ -3,6 +3,14 @@
 /// en el protocolo van hex, nunca estas cadenas. Los compuestos
 /// llevan TLV (tipo 0 special, 1 relay, 2 author, 3 kind u32 BE);
 /// al decodificar, TLV desconocidos se ignoran (spec).
+///
+/// NIP-19: bech32 entities for display and sharing (`npub`,
+/// `nsec`, `note`, `nprofile`, `nevent`, `naddr`, `nrelay`).
+/// This is a client library: the protocol itself carries hex,
+/// never these strings. The compound entities hold TLV entries
+/// (type 0 special, 1 relay, 2 author, 3 kind as a big-endian
+/// u32); when decoding, unknown TLV types are ignored, as the
+/// spec requires.
 library;
 
 import 'dart:convert';
@@ -13,14 +21,33 @@ import 'hex.dart';
 /// Entidad NIP-19 decodificada. [especial] es el hex de 32 bytes
 /// (npub/nsec/note/nprofile/nevent), el `d` (naddr) o la URL
 /// (nrelay).
+///
+/// A decoded NIP-19 entity. [especial] is the 32-byte hex value
+/// (`npub`/`nsec`/`note`/`nprofile`/`nevent`), the `d` tag value
+/// (`naddr`), or the URL (`nrelay`).
 class Nip19 {
+  /// Creates a decoded entity; see the class docs for the fields.
   const Nip19(this.tipo, this.especial,
       {this.relays = const [], this.autor, this.kind});
 
+  /// The bech32 prefix: `npub`, `nsec`, `note`, `nprofile`,
+  /// `nevent`, `naddr`, or `nrelay`.
   final String tipo;
+
+  /// The special payload: 32-byte hex, a `d` value, or a URL,
+  /// depending on [tipo].
   final String especial;
+
+  /// Relay hints from the TLV entries, in the order found;
+  /// empty for the bare entities.
   final List<String> relays;
+
+  /// Author public key as hex, when the entity carries one
+  /// (`nevent`, `naddr`); otherwise `null`.
   final String? autor;
+
+  /// Event kind, when the entity carries one (`nevent`,
+  /// `naddr`); otherwise `null`.
   final int? kind;
 }
 
@@ -36,8 +63,17 @@ List<int> _hex64(String hex, String que) {
 String _bare(String tipo, String hex) =>
     bech32Codificar(tipo, _hex64(hex, tipo));
 
+/// Encodes a public key (64 hex characters) as an `npub`.
+/// Throws [FormatException] if the hex is not 64 characters.
 String codificarNpub(String publicaHex) => _bare('npub', publicaHex);
+
+/// Encodes a private key (64 hex characters) as an `nsec`.
+/// Throws [FormatException] if the hex is not 64 characters.
+/// Handle the result as a secret: anyone holding it owns the key.
 String codificarNsec(String privadaHex) => _bare('nsec', privadaHex);
+
+/// Encodes an event id (64 hex characters) as a `note`.
+/// Throws [FormatException] if the hex is not 64 characters.
 String codificarNote(String eventoIdHex) => _bare('note', eventoIdHex);
 
 List<int> _tlv(int tipo, List<int> valor) {
@@ -63,10 +99,17 @@ List<int> _kindTlv(int kind) {
   ]);
 }
 
+/// Encodes a public key as an `nprofile`, optionally with relay
+/// hints where that profile can be found. Throws
+/// [FormatException] on bad hex or an overlong relay URL.
 String codificarNprofile(String publicaHex, {List<String> relays = const []}) =>
     bech32Codificar('nprofile',
         [..._tlv(0, _hex64(publicaHex, 'nprofile')), ..._relaysTlv(relays)]);
 
+/// Encodes an event id as an `nevent`, optionally with relay
+/// hints, the author public key, and the event kind. Throws
+/// [FormatException] on bad hex, an out-of-range kind, or an
+/// overlong relay URL.
 String codificarNevent(String eventoIdHex,
         {List<String> relays = const [], String? autorHex, int? kind}) =>
     bech32Codificar('nevent', [
@@ -76,6 +119,10 @@ String codificarNevent(String eventoIdHex,
       if (kind != null) ..._kindTlv(kind),
     ]);
 
+/// Encodes an addressable event coordinate as an `naddr`: the
+/// `d` tag value, the author public key, and the kind, plus
+/// optional relay hints. Throws [FormatException] on bad hex,
+/// an out-of-range kind, or an overlong value.
 String codificarNaddr(String d, String autorHex, int kind,
         {List<String> relays = const []}) =>
     bech32Codificar('naddr', [
@@ -86,10 +133,19 @@ String codificarNaddr(String d, String autorHex, int kind,
     ]);
 
 /// nrelay está deprecado en la spec; se soporta igual.
+///
+/// Encodes a relay URL as an `nrelay`. The spec deprecates this
+/// entity; it is supported anyway for compatibility.
 String codificarNrelay(String url) =>
     bech32Codificar('nrelay', _tlv(0, ascii.encode(url)));
 
 /// Decodifica cualquier entidad NIP-19 o lanza FormatException.
+///
+/// Decodes any NIP-19 entity into a [Nip19], or throws
+/// [FormatException] if the string is not a valid entity: bad
+/// checksum, unknown prefix, wrong payload length, truncated or
+/// repeated TLV entries, or an `naddr` without author and kind.
+/// Unknown TLV types are ignored, as the spec requires.
 Nip19 decodificarNip19(String texto) {
   final (tipo, datos) = bech32Decodificar(texto.trim());
   if (tipo == 'npub' || tipo == 'nsec' || tipo == 'note') {
