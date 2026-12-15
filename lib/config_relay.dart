@@ -499,7 +499,12 @@ class ConfigRelay {
       },
       'publication': {'auto_push', 'relays', 'interval_seconds'},
     };
+    // Sections owned by an embedding layer (xlbit's [cli]
+    // and [red]) are not the engine's business: ignore them
+    // silently instead of warning on every startup.
+    const ajenas = {'cli', 'red'};
     tabla.forEach((seccion, claves) {
+      if (ajenas.contains(seccion)) return;
       for (final clave in claves.keys) {
         if (!(conocidas[seccion]?.contains(clave) ?? false)) {
           avisos.add('[$seccion] $clave is unknown; ignoring it');
