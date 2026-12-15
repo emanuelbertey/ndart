@@ -17,6 +17,31 @@
 /// relay: puede llegar después o vivir en otro. El tag `name`
 /// deprecado se acepta si falta `title` (clientes viejos lo
 /// siguen escribiendo; la spec manda leerlo en ese caso).
+///
+/// NIP-52 calendar events, relay side: date-based event
+/// kind 31922 (all day, `start`/`end` as ISO YYYY-MM-DD,
+/// `end` exclusive), time-based event kind 31923
+/// (`start`/`end` as unix timestamps, `end` exclusive,
+/// `start_tzid`/`end_tzid` IANA identifiers and a `D`
+/// day-granularity tag for `#D` queries), calendar
+/// kind 31924 (a collection with `a` tags pointing at
+/// 31922/31923 events; an event can ask to join a calendar
+/// with an `a` tag to 31924) and RSVP kind 31925 (`a` to
+/// the event, `status` accepted/declined/tentative,
+/// optional `fb` free/busy). All four are addressable:
+/// replacement by author+kind+`d` and the `#d`/`#D`/`#a`/
+/// `#p`/`#t`/`#g` filters are already handled by
+/// NIP-01/SQLite.
+///
+/// The relay validates the shape and stores/forwards; it
+/// does not decide who may attend or what happens if the
+/// event changes after an RSVP (the spec leaves that to
+/// the client/organizer), nor does it require the event
+/// referenced by a calendar/RSVP to exist on this relay:
+/// it may arrive later or live on another one. The
+/// deprecated `name` tag is accepted when `title` is
+/// missing (old clients still write it; the spec says to
+/// read it in that case).
 library;
 
 import 'evento.dart';
@@ -56,6 +81,12 @@ String? _pubkeyCoordenada(String valor, Set<int> kinds) {
 }
 
 /// null si no es de calendario o si está bien formado.
+///
+/// Returns why [evento] is an invalid NIP-52 calendar
+/// event, or null when it is not a calendar kind
+/// (31922/31923/31924/31925) or when it is well formed.
+/// The returned text is the rejection reason sent back
+/// to the client; it names the broken tag and rule.
 String? motivoCalendarioInvalido(Evento evento) {
   switch (evento.kind) {
     case 31922:
@@ -172,6 +203,7 @@ String? _motivoEvento(Evento evento, {required bool porFecha}) {
     }
   }
   // Participantes: p hex64 sin repetir, hint ws(s) y rol libres.
+  // Participants: unique hex64 p tags, ws(s) hint, free role.
   final participantes = <String>{};
   for (final t in _tags(evento, 'p')) {
     if (t.length < 2 || !_hex64.hasMatch(t[1])) {
@@ -188,6 +220,7 @@ String? _motivoEvento(Evento evento, {required bool porFecha}) {
     }
   }
   // Pedido de inclusión: a solo a calendarios 31924.
+  // Inclusion request: a tags only to 31924 calendars.
   motivo = _motivoReferenciasA(evento, {31924});
   if (motivo != null) return motivo;
 
@@ -220,6 +253,7 @@ String? _motivoFechas(Evento evento) {
   if (ends.isNotEmpty) {
     final end = ends.single[1];
     // ISO válido ordena lexicográficamente; end es exclusivo.
+    // Valid ISO dates sort lexicographically; end is exclusive.
     if (!_fechaReal(end) || end.compareTo(start) <= 0) {
       return 'invalid: end de kind 31922 debe ser fecha ISO '
           'posterior a start, es exclusivo (NIP-52)';
@@ -303,6 +337,7 @@ String? _motivoCalendario(Evento evento) {
         'http(s) (NIP-52)';
   }
   // Colección: a solo a eventos 31922/31923.
+  // Collection: a tags only to 31922/31923 events.
   return _motivoReferenciasA(evento, {31922, 31923});
 }
 
