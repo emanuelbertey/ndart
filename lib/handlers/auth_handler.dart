@@ -84,8 +84,32 @@ void alAuth(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     sesion.enviar(ws, ['OK', evento.id, false, _motivoSinCupo(sesion)]);
     return;
   }
-  final firma =
-      sesion.poolVerificacion.verificar(evento.pubkey, evento.id, evento.sig);
+  // Mismo cache id+sig que EVENT (ver evento_handler.dart):
+  // motivoAuthSinFirma ya probó que el id es el hash de los
+  // campos, así que repetir el mismo AUTH —válido o con firma
+  // basura— no vuelve a pagar Schnorr en el pool.
+  // Same id+sig cache as EVENT (see evento_handler.dart):
+  // motivoAuthSinFirma already proved the id is the hash of
+  // the fields, so repeating the same AUTH, valid or with a
+  // garbage signature, does not pay Schnorr in the pool again.
+  final firmaCache = Evento.firmaEnCache(evento.id, evento.sig);
+  if (firmaCache == false) {
+    sesion.enviar(
+        ws, ['OK', evento.id, false, 'invalid: firma Schnorr no verifica']);
+    return;
+  }
+  final Future<ResultadoFirma>? firma;
+  if (firmaCache == true) {
+    firma = Future.value(ResultadoFirma.valida);
+  } else {
+    firma = sesion.poolVerificacion
+        .verificar(evento.pubkey, evento.id, evento.sig)
+        ?.then((resultado) {
+      Evento.guardarFirmaEnCache(
+          evento.id, evento.sig, resultado == ResultadoFirma.valida);
+      return resultado;
+    });
+  }
   if (firma == null) {
     // Backpressure: cola de verificación llena, como en EVENT.
     // Backpressure: verification queue full, just like EVENT.

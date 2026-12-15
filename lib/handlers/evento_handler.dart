@@ -169,19 +169,61 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     sesion.enviar(ws, ['OK', evento.id, false, motivo]);
     return;
   }
+  // La firma de afuera también pasa por el cache id+sig de
+  // evento.dart (el id ya es el hash de los campos, así que
+  // mismo id+sig es la misma verificación): antes solo lo
+  // sembraban las firmas embebidas y repetir el mismo evento
+  // con firma inválida —o el mismo efímero válido, que no se
+  // guarda y no pega en el atajo de duplicado— pagaba una
+  // Schnorr en el pool por repetición, igual que variar la
+  // basura, y llenaba la cola hasta rate-limitar al honesto
+  // (banco/bench_firma_repetida.py: 846 EVENT/s la misma
+  // inválida contra 919/s variando, y 531 de 800 efímeros
+  // repetidos rechazados por cola llena).
+  // The outer signature also goes through the id+sig cache in
+  // evento.dart (the id is already the hash of the fields, so
+  // the same id+sig is the same verification): before, only
+  // embedded signatures seeded it, and repeating the same
+  // event with an invalid signature — or the same valid
+  // ephemeral, which is not stored and misses the duplicate
+  // shortcut — paid one Schnorr check in the pool per
+  // repetition, just like varying the garbage, filling the
+  // queue until honest clients were rate-limited.
+  final firmaCache = Evento.firmaEnCache(evento.id, evento.sig);
+  if (firmaCache == false) {
+    sesion.enviar(
+        ws, ['OK', evento.id, false, 'invalid: firma Schnorr no verifica']);
+    return;
+  }
   if (sesion.poolVerificacion.trabajadores == 0) {
-    // Pool desactivado: verificación sincrónica, como antes.
-    // Pool disabled: synchronous verification, as before.
-    if (!verificarFirma(evento.pubkey, hexABytes(evento.id), evento.sig)) {
-      sesion.enviar(
-          ws, ['OK', evento.id, false, 'invalid: firma Schnorr no verifica']);
-      return;
+    // Pool desactivado: verificación sincrónica, como antes,
+    // salvo que el cache ya la tenga.
+    // Pool disabled: synchronous verification, as before,
+    // unless the cache already holds it.
+    if (firmaCache == null) {
+      if (!verificarFirma(evento.pubkey, hexABytes(evento.id), evento.sig)) {
+        Evento.guardarFirmaEnCache(evento.id, evento.sig, false);
+        sesion.enviar(ws,
+            ['OK', evento.id, false, 'invalid: firma Schnorr no verifica']);
+        return;
+      }
+      Evento.guardarFirmaEnCache(evento.id, evento.sig, true);
     }
     _procesar(sesion, ws, evento);
     return;
   }
-  final firma =
-      sesion.poolVerificacion.verificar(evento.pubkey, evento.id, evento.sig);
+  final Future<ResultadoFirma>? firma;
+  if (firmaCache == true) {
+    firma = Future.value(ResultadoFirma.valida);
+  } else {
+    firma = sesion.poolVerificacion
+        .verificar(evento.pubkey, evento.id, evento.sig)
+        ?.then((resultado) {
+      Evento.guardarFirmaEnCache(
+          evento.id, evento.sig, resultado == ResultadoFirma.valida);
+      return resultado;
+    });
+  }
   if (firma == null) {
     // Backpressure: cola de verificación llena, se rechaza sin
     // verificar ni guardar (ver limites.dart).
