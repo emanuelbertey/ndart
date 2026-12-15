@@ -23,6 +23,32 @@
 /// `#E`/`#A`/`#I` y las respuestas directas por `#e`.
 /// Tags de otros NIP (`t`, `g`…) pasan como en cualquier
 /// kind. Forma inválida se rechaza y no se guarda.
+///
+/// NIP-A0 voice messages, relay side: kind 1222 is the root
+/// message and kind 1244 the reply, meant for short audio
+/// (the spec suggests up to 60 s, a SHOULD for the publishing
+/// client; the relay neither downloads the audio nor measures
+/// its duration).
+///
+/// Spec shape: `content` MUST be a direct URL to the audio
+/// file (http/https, no text around it); the SHOULD format is
+/// `audio/mp4` (.m4a AAC/Opus) and clients MAY accept
+/// ogg/webm/mpeg, so no specific extension or MIME type is
+/// required. The `imeta` tag (NIP-92) is optional preview
+/// data (`waveform`/`duration`, whose shape imeta.dart already
+/// validates); when present, its `url` must be the content
+/// URL — it previews that audio, not another one — and its
+/// `m`, when present, must be an audio type.
+///
+/// A 1244 reply MUST follow the NIP-22 structure: root in
+/// uppercase (`E`/`A`/`I` with `K` and `P`) and direct parent
+/// in lowercase (`e`/`a`/`i` with `k` and `p`). At the top
+/// level root and parent are the same message; in a nested
+/// reply the parent is another voice message (1222/1244) or a
+/// 1111 comment in the thread. That way the thread is queried
+/// by `#E`/`#A`/`#I` and direct replies by `#e`. Tags from
+/// other NIPs (`t`, `g`, ...) pass as on any kind. An invalid
+/// shape is rejected and not stored.
 library;
 
 import 'evento.dart';
@@ -41,6 +67,7 @@ bool _urlAudio(String valor) {
 }
 
 /// Un ámbito (raíz o padre) ya validado, para cruzarlos.
+/// One already-validated scope (root or parent), to cross-check them.
 class _Ambito {
   _Ambito(this.letra, this.valor, this.kind);
   final String letra;
@@ -54,6 +81,7 @@ class _Ambito {
 }
 
 /// Valida un nivel NIP-22 de la respuesta 1244.
+/// Validates one NIP-22 level of a 1244 reply.
 ({_Ambito? ambito, String? motivo}) _nivel(Evento evento,
     {required bool raiz}) {
   final letras = raiz ? const ['E', 'A', 'I'] : const ['e', 'a', 'i'];
@@ -111,6 +139,7 @@ class _Ambito {
 
   if (letra.toLowerCase() == 'i') {
     // Ámbito externo (NIP-73): K/k es el tipo, no un kind.
+    // External scope (NIP-73): K/k is the type, not a kind.
     if (_kindNumerico.hasMatch(kind) || !_tipoExterno.hasMatch(kind)) {
       return (
         ambito: null,
@@ -189,6 +218,10 @@ class _Ambito {
 }
 
 /// null si no es mensaje de voz o si está bien formado.
+///
+/// Returns null when [evento] is not a voice message or is
+/// well formed; otherwise the rejection reason for the
+/// kind 1222/1244 event.
 String? motivoVozInvalida(Evento evento) {
   if (evento.kind != 1222 && evento.kind != 1244) return null;
   if (!_urlAudio(evento.content)) {
@@ -198,11 +231,14 @@ String? motivoVozInvalida(Evento evento) {
   }
   // imeta opcional (forma ya validada por imeta.dart): es la
   // vista previa de este audio, url idéntica y m de audio.
+  // Optional imeta (shape already validated by imeta.dart): it
+  // previews this audio, so same url and an audio m.
   for (final t in evento.tags) {
     if (t.isEmpty || t[0] != 'imeta') continue;
     for (final entrada in t.skip(1)) {
       final corte = entrada.indexOf(' ');
-      if (corte <= 0) continue; // forma: lo juzga imeta.dart
+      // forma: lo juzga imeta.dart / shape: imeta.dart judges it
+      if (corte <= 0) continue;
       final clave = entrada.substring(0, corte);
       final valor = entrada.substring(corte + 1);
       if (clave == 'url' && valor != evento.content) {
@@ -217,7 +253,7 @@ String? motivoVozInvalida(Evento evento) {
   }
   if (evento.kind == 1222) return null;
 
-  // 1244: estructura NIP-22 completa.
+  // 1244: estructura NIP-22 completa. / full NIP-22 structure.
   final raiz = _nivel(evento, raiz: true);
   if (raiz.motivo != null) return raiz.motivo;
   final padre = _nivel(evento, raiz: false);
