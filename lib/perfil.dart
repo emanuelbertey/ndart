@@ -34,6 +34,47 @@
 /// `i` (NIP-73) y `title` (51/52/53/99) no se tocan acá:
 /// son de esas NIP. El kind 3 deprecado de NIP-24 ya lo
 /// valida contactos.dart (NIP-02).
+///
+/// NIP-24, relay side: extra kind 0 metadata fields and the
+/// generic `t`/`r` tags.
+///
+/// Kind 0: the content is the stringified JSON profile
+/// (NIP-01); here it must be a JSON object and the known
+/// fields must have the type the spec requires:
+/// `display_name`/`website`/`banner`/`bot`/`birthday` from
+/// NIP-24 plus the base `name`/`about`/`picture`/`nip05`/
+/// `lud16`/`lud06`. Non-empty `website`/`banner`/`picture`
+/// must be http(s) URLs, `bot` must be a boolean and
+/// `birthday` an object with optional `year`, `month` and
+/// `day` integer fields in range, forming a real date when
+/// all three are present. The deprecated `displayName`/
+/// `username` fields are accepted when they are strings:
+/// the spec says clients ignore/remove them, and the relay
+/// cannot rewrite a signed event. Unknown fields pass
+/// through: other NIPs add their own and rejecting them
+/// would break valid profiles.
+///
+/// Generic tags (when another NIP does not give them a
+/// different meaning): `t` is a hashtag that MUST be
+/// lowercase (no spaces, not empty) in any kind — except
+/// kind 2003, where NIP-35 defines `t` as a category and
+/// suggests uppercase `HD`/`UHD`, already validated in
+/// torrent.dart, kind 30382, where NIP-85 uses `t` as a
+/// free-form assertion topic, and the NIP-34 git kinds,
+/// where `t` is a free repo/PR/issue label — and `r` is an
+/// http(s) web URL — except kind 10002 (relay list), kind
+/// 30315, where NIP-38 defines `r` as any URI link (for
+/// example `spotify:...`) and estado.dart already validates
+/// it, kind 9802, where NIP-84 defines `r` as a URL or
+/// free source text and destacado.dart already validates
+/// it, the NIP-34 git kinds, where `r` is a commit id
+/// (git.dart), kind 10067, where NIP-82 defines `r` as a
+/// ws(s) relay of the app catalog (software.dart), and kind
+/// 37516, where NIP-CC defines `r` as the treasure's
+/// preferred ws(s) relay (geocaching.dart).
+/// `i` (NIP-73) and `title` (51/52/53/99) are not handled
+/// here: they belong to those NIPs. The deprecated NIP-24
+/// kind 3 is already validated by contactos.dart (NIP-02).
 library;
 
 import 'dart:convert';
@@ -44,6 +85,10 @@ import 'git.dart';
 /// Compilado una vez: crear el RegExp por tag `t` costaba
 /// más que el resto de la cadena de validación de una nota
 /// típica (banco/bench_cadena_validacion.dart).
+///
+/// Compiled once: building the RegExp for every `t` tag
+/// cost more than the rest of the validation chain for a
+/// typical note (banco/bench_cadena_validacion.dart).
 final _espacios = RegExp(r'\s');
 
 const _camposTexto = {
@@ -70,6 +115,13 @@ bool _urlWebValida(String valor) {
 }
 
 /// null si el evento está bien formado según NIP-24.
+///
+/// Returns null when [evento] is well formed under NIP-24,
+/// or a human-readable rejection reason otherwise. Kind 0
+/// events get their metadata JSON checked; every kind gets
+/// its generic `t` hashtag and `r` web-URL tags checked,
+/// except the kinds where another NIP gives those tags a
+/// different meaning (see the library documentation).
 String? motivoPerfilInvalido(Evento evento) {
   if (evento.kind == 0) {
     final motivo = _motivoKind0(evento);
@@ -81,6 +133,9 @@ String? motivoPerfilInvalido(Evento evento) {
     if (t.isEmpty) continue;
     // 30382: t es tema común de la aserción NIP-85 (string
     // libre), ya validado en aserciones.dart.
+    // 30382: t is the common topic of the NIP-85 assertion
+    // (free-form string), already validated in
+    // aserciones.dart.
     if (t[0] == 't' &&
         evento.kind != 2003 &&
         evento.kind != 30382 &&
@@ -155,6 +210,7 @@ String? _motivoKind0(Evento evento) {
       final valor = cumple[clave];
       if (valor == null) return null;
       // JSON puede traer 1990.0: vale si es entero exacto.
+      // JSON may carry 1990.0: fine if it is an exact integer.
       if (valor is! num || valor != valor.roundToDouble()) {
         return -1;
       }
