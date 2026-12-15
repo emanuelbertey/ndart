@@ -22,11 +22,40 @@
 /// exceptúa y acá se valida su forma git. Las respuestas a
 /// issue/patch/PR van como comentario NIP-22 kind 1111, que
 /// ya valida comentario.dart.
+///
+/// NIP-34, relay side: git collaboration over Nostr.
+///
+/// Kinds: repository announcement 30617 and repository state
+/// 30618 (addressable by author plus `d`; replacement is
+/// resolved by NIP-01/SQLite), patch 1617 (content is
+/// `git format-patch` output), pull request 1618 and its
+/// update 1619, issue 1621, statuses 1630 open / 1631 applied
+/// or resolved / 1632 closed / 1633 draft, and the grasp
+/// server list 10317 (replaceable, `g` tags with ws/wss URLs).
+///
+/// The relay validates the shape and stores, broadcasts and
+/// filters (`#a` to the 30617 announcement, `#e` to the root,
+/// `#p` to the people involved, `#r` by commit, `#d` by
+/// repository): it does not clone, apply patches or decide
+/// which status counts — that is the client's job, taking the
+/// most recent status from the author or a maintainer. It
+/// also does not require the referenced announcement to be on
+/// this relay: a patch may arrive before the repository it
+/// targets.
+///
+/// Watch the generic tags: in these kinds `r` is a commit id
+/// (not the NIP-24 web URL) and `t` is a free label of the
+/// repository/PR/issue (not a lowercase hashtag); perfil.dart
+/// exempts them and their git shape is validated here.
+/// Replies to an issue/patch/PR go as NIP-22 comments kind
+/// 1111, already validated by comentario.dart.
 library;
 
 import 'evento.dart';
 
 /// Kinds que define NIP-34.
+///
+/// Kinds defined by NIP-34.
 const kindsGit = {
   1617,
   1618,
@@ -41,6 +70,7 @@ const kindsGit = {
   30618,
 };
 
+/// Whether [kind] is one of the NIP-34 git kinds.
 bool esKindGit(int kind) => kindsGit.contains(kind);
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -74,6 +104,29 @@ bool _urlClone(String valor) {
 String _invalido(String detalle) => 'invalid: $detalle (NIP-34)';
 
 /// null si no es un kind git o si está bien formado.
+///
+/// Null if the event is not a git kind, or if it is well
+/// formed; otherwise the rejection reason. The shape checked
+/// depends on the kind: the 30617 announcement and the 30618
+/// state carry no content and exactly one non-empty `d` (the
+/// announcement may add `name`, `description`, `web`, `clone`,
+/// `relays`, `maintainers`, a single `r` earliest-unique-commit
+/// marked `euc`, a fork `u` and free `t` labels; the state
+/// lists `refs/heads/...` / `refs/tags/...` tags pointing at
+/// commit ids and an optional `HEAD`). Patches (1617), pull
+/// requests (1618), PR updates (1619) and issues (1621) must
+/// reference the repository with exactly one `a` tag holding
+/// the `30617:pubkey:repo-id` coordinate and at least one `p`
+/// tag for the repository owner; a patch and an issue need
+/// non-empty content, a pull request needs a `c` tip commit
+/// and a `clone` URL, and a PR update needs `E`/`P` tags for
+/// the original pull request. Statuses (1630-1633) need exactly
+/// one `e` tag marked `root`, and the applied-only tags (`q`,
+/// `merge-commit`, `applied-as-commits`) are accepted only on
+/// kind 1631. The grasp list 10317 carries no content and only
+/// `g` tags with ws/wss server URLs. Commit ids are hex40
+/// (SHA-1) or hex64 (SHA-256); repeated tags or values are
+/// rejected where the spec allows only one.
 String? motivoGitInvalido(Evento evento) {
   if (!esKindGit(evento.kind)) return null;
   final v = _Validador(evento);
