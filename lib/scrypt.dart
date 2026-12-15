@@ -4,6 +4,15 @@
 /// (64 MiB con logN=16, r=8, como la tabla de la spec); se
 /// rechaza pedir más de 1 GiB para que un ncryptsec ajeno con
 /// logN inflado no tumbe el proceso al descifrarlo.
+///
+/// A self-contained scrypt (RFC 7914) implementation used to
+/// derive the NIP-49 symmetric key from a password:
+/// PBKDF2-HMAC-SHA256 (c=1) plus ROMix with BlockMix and
+/// Salsa20/8. Working memory is 128*r*N bytes (64 MiB at
+/// logN=16, r=8, as in the spec table); requests above
+/// 1 GiB are rejected so a foreign `ncryptsec` with an
+/// inflated logN cannot bring the process down while being
+/// decrypted.
 library;
 
 import 'dart:typed_data';
@@ -33,6 +42,10 @@ int _rotar(int v, int c) => ((v << c) | (v >> (32 - c))) & 0xffffffff;
 
 /// Salsa20/8 sobre las 16 palabras en [x] desde [desde], en el
 /// lugar, con la suma final del núcleo (RFC 7914 §8).
+///
+/// Salsa20/8 over the 16 words in [x] starting at [desde],
+/// in place, with the final core addition (RFC 7914
+/// section 8).
 void _salsa208(Uint32List x, int desde) {
   var x0 = x[desde], x1 = x[desde + 1], x2 = x[desde + 2], x3 = x[desde + 3];
   var x4 = x[desde + 4],
@@ -102,6 +115,11 @@ void _salsa208(Uint32List x, int desde) {
 /// BlockMix (RFC 7914 §9) en el lugar sobre [b] desde [desde]:
 /// 2r bloques de 64 bytes; salida pares y después impares.
 /// [y] es el buffer temporal del mismo tamaño.
+///
+/// BlockMix (RFC 7914 section 9) in place over [b] starting
+/// at [desde]: 2r blocks of 64 bytes, output as even blocks
+/// first and then odd ones. [y] is a scratch buffer of the
+/// same size.
 void _blockMix(Uint32List b, int desde, int r, Uint32List y) {
   final x = Uint32List(16);
   final ultimo = desde + (2 * r - 1) * 16;
@@ -122,6 +140,10 @@ void _blockMix(Uint32List b, int desde, int r, Uint32List y) {
 
 /// ROMix (RFC 7914 §10) en el lugar sobre el chunk de [b] en
 /// [desde] (128·r bytes), con N = 2^[logN].
+///
+/// ROMix (RFC 7914 section 10) in place over the chunk of
+/// [b] at [desde] (128*r bytes), with N = 2 to the power
+/// of [logN].
 void _roMix(Uint32List b, int desde, int logN, int r) {
   final n = 1 << logN;
   final palabras = 32 * r;
@@ -146,6 +168,13 @@ void _roMix(Uint32List b, int desde, int logN, int r) {
 /// N=2^[logN], bloque [r] y paralelismo [p] (NIP-49: r=8, p=1,
 /// largo=32). Lanza ArgumentError si los parámetros piden más
 /// de 1 GiB de memoria de trabajo.
+///
+/// Derives [largo] bytes from [password] and the salt [sal]
+/// with scrypt at N=2 to the power of [logN], block size
+/// [r] and parallelism [p] (NIP-49 uses r=8, p=1 and
+/// largo=32). Throws [ArgumentError] when the parameters
+/// are out of range or would need more than 1 GiB of
+/// working memory.
 Uint8List scrypt(List<int> password, List<int> sal,
     {required int logN, int r = 8, int p = 1, int largo = 32}) {
   if (logN < 1 || logN > 30 || r < 1 || p < 1 || largo < 1) {
