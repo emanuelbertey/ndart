@@ -16,6 +16,25 @@
 /// `fallback` se exigen http(s) con host, como el resto de URL
 /// web del relay. Los tags de una letra (`m`, `x`, `i`) quedan
 /// indexados en SQLite, así se puede filtrar por `#x`/`#m`/`#i`.
+///
+/// English: NIP-94 file metadata, relay side. A kind 1063 event
+/// carries the file description in `content` and must have
+/// exactly one each of the `url` (http(s) download URL), `m`
+/// (lowercase MIME type), `x` (SHA-256 of the file) and `ox`
+/// (SHA-256 of the original, before any transformation) tags.
+/// Optional single tags: `size` (bytes), `dim` (width x height),
+/// `magnet` (magnet URI with `xt=urn:btih:`), `i` (torrent
+/// infohash, hex40 or hex64), `blurhash`, `thumb`/`image`
+/// (http(s) URL plus an optional SHA-256 as third element),
+/// `summary`, `alt` and `service` (e.g. `nip96`). Any number of
+/// `fallback` tags may list alternative download URLs, without
+/// repeating each other or the main `url`.
+///
+/// The relay only validates the shape, then stores and relays
+/// the event: it never downloads the file nor checks that the
+/// hash matches the real content (that is the client's job when
+/// downloading). The one-letter tags (`m`, `x`, `i`) are indexed
+/// in SQLite, so clients can filter by `#x`/`#m`/`#i`.
 library;
 
 import 'evento.dart';
@@ -24,6 +43,8 @@ final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _infohash = RegExp(r'^([0-9a-f]{40}|[0-9a-f]{64})$');
 // MIME en minúscula (la spec: "they should be lowercase"), con
 // parámetros opcionales tipo `text/plain; charset=utf-8`.
+// English: lowercase MIME type, with optional parameters such
+// as `text/plain; charset=utf-8`.
 final _mime = RegExp(r"^[a-z0-9!#$&^_.+\-]+/[a-z0-9!#$&^_.+\-]+"
     r'(\s*;\s*[a-z0-9!#$&^_.+\-]+=[^;\s]+)*$');
 final _dim = RegExp(r'^[1-9][0-9]*x[1-9][0-9]*$');
@@ -39,6 +60,11 @@ bool _urlWebValida(String valor) {
 }
 
 /// null si no es metadata de archivo o si está bien formada.
+///
+/// English: returns `null` when [evento] is not file metadata
+/// (its kind is not 1063) or when the kind 1063 event is well
+/// formed per NIP-94; otherwise returns a human-readable
+/// `invalid: ...` reason the relay can send back to the client.
 String? motivoArchivoInvalido(Evento evento) {
   if (evento.kind != 1063) return null;
   List<List<String>> tags(String nombre) => [
