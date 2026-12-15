@@ -17,6 +17,30 @@
 /// La spec marca NIP-15 `unrecommended` (sugiere NIP-99,
 /// ya soportado); igual se valida para que lo que entre
 /// con estos kinds sea legible por los clientes que lo usan.
+///
+/// NIP-15 marketplace, relay side: stall 30017, product
+/// 30018, marketplace UI 30019, auction product 30020,
+/// bid 1021 and bid confirmation 1022. The addressable
+/// kinds replace by author+kind+`d` and are filtered by
+/// `#d`/`#t` through NIP-01/SQLite; here only the shape
+/// is validated.
+///
+/// The `d` of 30017/30018/30020 MUST be the `id` in the
+/// JSON `content` (spec): without that, editing the
+/// stall/product would create a different one and the
+/// client could not tie the order to it. Checkout goes
+/// encrypted in kind 4 (NIP-04): the relay can neither
+/// read nor validate it, and whether the chosen shipping
+/// zone exists in the stall, whether an auction is edited
+/// after the first bid, and whether the 1022 confirmation
+/// is signed by the merchant are client/merchant rules,
+/// since they are the ones who know the stall and the
+/// bids. Unknown fields and tags pass through (each
+/// marketplace's extensions). The spec marks NIP-15
+/// `unrecommended` (it suggests NIP-99, already
+/// supported); it is still validated so whatever arrives
+/// with these kinds stays readable by the clients that
+/// use it.
 library;
 
 import 'dart:convert';
@@ -24,6 +48,9 @@ import 'dart:convert';
 import 'evento.dart';
 import 'hex.dart';
 
+/// Kinds of NIP-15 handled here: stall 30017, product
+/// 30018, marketplace UI 30019, auction product 30020,
+/// bid 1021 and bid confirmation 1022.
 const kindsMercado = {30017, 30018, 30019, 30020, 1021, 1022};
 
 String _invalido(String detalle) => 'invalid: $detalle (NIP-15)';
@@ -48,6 +75,10 @@ List<List<String>> _tags(Evento evento, String nombre) => [
 /// Zonas de envío: en el puesto con nombre/regiones, en el
 /// producto/subasta solo id + costo extra. [completas] exige
 /// la forma del puesto.
+///
+/// Shipping zones: in the stall with name/regions, in the
+/// product/auction only id plus extra cost. [completas]
+/// requires the stall form.
 String? _zonas(Object? v, {required bool completas}) {
   if (v is! List) return _invalido('shipping de mercado no es lista');
   if (completas && v.isEmpty) {
@@ -112,6 +143,10 @@ String? _specs(Object? v) {
 
 /// Content JSON objeto + `d` único igual al `id` del JSON,
 /// para 30017/30018/30020. Devuelve el objeto o el motivo.
+///
+/// JSON object `content` plus a single `d` equal to the
+/// JSON `id`, for 30017/30018/30020. Returns the object
+/// or the rejection reason.
 ({Map<String, dynamic>? datos, String? motivo}) _conId(
     Evento evento, String que) {
   final ds = _tags(evento, 'd');
@@ -159,6 +194,8 @@ String? _puesto(Evento evento) {
 }
 
 /// Campos comunes de producto 30018 y subasta 30020.
+///
+/// Fields shared by product 30018 and auction 30020.
 String? _productoBase(Map<String, dynamic> d, String que) {
   if (!_texto(d['stall_id'])) {
     return _invalido('$que sin stall_id');
@@ -329,6 +366,23 @@ String? _confirmacion(Evento evento) {
 }
 
 /// null si no es de mercado o si está bien formado.
+///
+/// Returns null when [evento] is not a marketplace kind
+/// (see [kindsMercado]) or is well formed; otherwise a
+/// human-readable `invalid: ...` reason (NIP-15). In
+/// short: a stall 30017 needs `name`, `currency` and at
+/// least one complete shipping zone; a product 30018
+/// needs `stall_id`, `name`, `currency`, a non-negative
+/// `price` and no repeated `t` category; the UI 30019
+/// carries optional `name`/`about`/`ui`/`merchants`
+/// (hex64 pubkeys, no repeats); an auction 30020 needs
+/// an integer `starting_bid`; a bid 1021 points with one
+/// `e` tag at the auction and its `content` is the
+/// amount in sats, a positive integer; a confirmation
+/// 1022 has two distinct `e` tags (bid and auction) and
+/// a `status` of accepted/rejected/pending/winner. For
+/// 30017/30018/30020 the single `d` tag must equal the
+/// `id` inside the JSON `content`.
 String? motivoMercadoInvalido(Evento evento) {
   return switch (evento.kind) {
     30017 => _puesto(evento),
