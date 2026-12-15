@@ -7,6 +7,8 @@
 /// `more` hint without counting everything.
 library;
 
+import 'dart:typed_data';
+
 import 'package:sqlite3/sqlite3.dart';
 
 import 'busqueda.dart';
@@ -191,19 +193,49 @@ class ConsultasSqlite {
   /// [consultarIdsConMas]. An id deleted — or expired
   /// (NIP-40) — between the query and the batch simply does
   /// not come back.
-  Map<String, String> textosPorIds(List<String> ids) {
+  Map<String, String> textosPorIds(List<String> ids) =>
+      _jsonPorIds(ids, blob: false);
+
+  /// Como [textosPorIds] pero el JSON de cada evento en bytes
+  /// UTF-8 ya hechos por SQLite (`CAST(... AS BLOB)`): es el
+  /// camino del handler REQ, que manda bytes. Con texto, cada
+  /// evento pagaba tres pasadas en el hilo principal —
+  /// materializar el String desde SQLite, concatenarlo con el
+  /// prefijo `["EVENT",subId,` y codificarlo a UTF-8 en la
+  /// cola de salida — para llegar a los mismos bytes que
+  /// SQLite ya tenía en UTF-8. Medido con
+  /// banco/bench_req_bytes.py (20.000 kind 1 de ~1,2 KB con
+  /// unicode, usuario Python por WS leyendo frames crudos,
+  /// mediana de 11): REQ limit=1000 36,3-37,2 ms con texto,
+  /// 22,7-23,9 ms con blob; limit=100 3,7-3,8 → 2,4-3,0 ms.
+  /// El tramo de servir solo, A/B interleaved en un proceso
+  /// Dart sobre los mismos 1.000 eventos: 20,4 → 7,5 ms.
+  ///
+  /// Like [textosPorIds] but each event's JSON as UTF-8 bytes
+  /// already built by SQLite (`CAST(... AS BLOB)`): this is
+  /// the REQ handler path, which sends bytes. With text, every
+  /// event paid three passes on the main thread — materialize
+  /// the String out of SQLite, concatenate it with the
+  /// `["EVENT",subId,` prefix and UTF-8 encode it in the
+  /// output queue — to reach the same bytes SQLite already
+  /// held in UTF-8.
+  Map<String, Uint8List> bytesPorIds(List<String> ids) =>
+      _jsonPorIds(ids, blob: true);
+
+  Map<String, T> _jsonPorIds<T>(List<String> ids, {required bool blob}) {
     if (ids.isEmpty) return const {};
     final marcas = List.filled(ids.length, '?').join(', ');
-    final filas = _preparadas.selectPreparada(
-        'SELECT events.id AS id, '
-        "json_object('id', events.id, "
+    const jsonEvento = "json_object('id', events.id, "
         "'pubkey', events.pubkey, 'created_at', events.created_at, "
         "'kind', events.kind, 'tags', json(events.tags), "
-        "'content', events.content, 'sig', events.sig) AS texto "
+        "'content', events.content, 'sig', events.sig)";
+    final filas = _preparadas.selectPreparada(
+        'SELECT events.id AS id, '
+        '${blob ? 'CAST($jsonEvento AS BLOB)' : jsonEvento} AS texto '
         'FROM events WHERE events.id IN ($marcas) '
         'AND (events.expiration IS NULL OR events.expiration >= ?)',
         [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);
-    return {for (final f in filas) f['id'] as String: f['texto'] as String};
+    return {for (final f in filas) f['id'] as String: f['texto'] as T};
   }
 
   ({List<T> eventos, bool? hayMas}) _consultarConMas<T>(List<Filtro> filtros,

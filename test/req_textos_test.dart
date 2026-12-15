@@ -93,6 +93,13 @@ void main() {
       ], [
         for (final e in eventos.eventos) e.aJson()
       ], reason: '$caso');
+      // Y en bytes (el camino del handler REQ): exactamente el
+      // UTF-8 del texto, escapes y unicode incluidos.
+      final tandaBytes = almacen.bytesPorIds(porIds.ids);
+      expect(tandaBytes.keys.toSet(), tanda.keys.toSet(), reason: '$caso');
+      for (final id in porIds.ids) {
+        expect(tandaBytes[id], utf8.encode(tanda[id]!), reason: '$caso $id');
+      }
     }
     almacen.cerrar();
   });

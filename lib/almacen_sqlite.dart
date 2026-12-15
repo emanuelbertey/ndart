@@ -20,6 +20,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:sqlite3/sqlite3.dart';
 
@@ -249,6 +250,13 @@ class AlmacenSqlite {
   /// English: JSON text of each event in [ids], keyed by id.
   Map<String, String> textosPorIds(List<String> ids) =>
       _consultas.textosPorIds(ids);
+
+  /// Como [textosPorIds] pero en bytes UTF-8 de SQLite, para
+  /// mandar sin re-codificar (ver consultas_sqlite.dart).
+  /// English: like [textosPorIds] but as UTF-8 bytes built by
+  /// SQLite, to send without re-encoding.
+  Map<String, Uint8List> bytesPorIds(List<String> ids) =>
+      _consultas.bytesPorIds(ids);
 
   /// NIP-45: cuántos eventos matchean los filtros, exacto.
   /// English: NIP-45: exact count of events matching

@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 import '../conexion_ws.dart';
 import 'dart:math';
+import 'dart:typed_data';
 
 import '../acceso.dart';
 import '../billetera.dart';
@@ -100,7 +101,10 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
       autenticados: autenticados,
       ocultarGrupos: ocultos.mensajes,
       ocultarMetadatosGrupos: ocultos.metadatos);
-  final prefijo = '["EVENT",${jsonEncode(subId)},';
+  // Prefijo en bytes una sola vez: los eventos vienen en bytes
+  // UTF-8 de SQLite (bytesPorIds) y se arma prefijo+bytes+']'
+  // sin materializar ni re-codificar el JSON de cada evento.
+  final prefijo = utf8.encode('["EVENT",${jsonEncode(subId)},');
   // NIP-67: pista de completitud. more si quedó algo sin enviar
   // (tope propio o limit), auth si hay 1059 ocultos que podrían
   // verse autenticado, finish si se mandó todo. consultarConMas
@@ -155,13 +159,19 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
   var cantidad = (tanda ~/ sesion.config.maxMensaje).clamp(1, 32);
   while (desde < ids.length) {
     final hasta = desde + cantidad > ids.length ? ids.length : desde + cantidad;
-    final textos = sesion.almacen.textosPorIds(ids.sublist(desde, hasta));
+    final textos = sesion.almacen.bytesPorIds(ids.sublist(desde, hasta));
     var bytes = 0;
     for (var i = desde; i < hasta; i++) {
       final texto = textos[ids[i]];
       if (texto != null) {
         bytes += texto.length;
-        sesion.enviarTexto(ws, '$prefijo$texto]');
+        sesion.enviarBytes(
+            ws,
+            (BytesBuilder(copy: false)
+                  ..add(prefijo)
+                  ..add(texto)
+                  ..addByte(0x5D)) // ']'
+                .takeBytes());
       }
     }
     desde = hasta;
