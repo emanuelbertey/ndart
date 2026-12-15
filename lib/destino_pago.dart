@@ -21,6 +21,34 @@
 /// convive (dos billeteras bitcoin); el par exacto
 /// repetido no aporta nada y se rechaza. Tags
 /// desconocidos pasan.
+///
+/// NIP-A3, relay side: `payto` payment destinations. A
+/// kind 10133 event (replaceable per author, generic
+/// NIP-01 replacement) declares where to get paid on any
+/// network or platform with `payto` tags of three
+/// elements: the tag name, a type and an address. The
+/// type is always lowercase (`bitcoin`, `lightning`,
+/// `bip352`, `cashme`, or an unknown one, which the
+/// client renders as an RFC 8905 `payto://` URI built
+/// from the type and the address) and the address is
+/// exactly as that network uses it (an on-chain address,
+/// a lightning address, a username, a `$cashtag`, or one
+/// carrying its own scheme, e.g. `bitcoincash:` followed
+/// by the address).
+///
+/// Validating each type against its network (the
+/// checksum of a bitcoin address, the shape of a PayPal
+/// username) is the client's job, as the spec says: the
+/// relay only requires the tag shape, stores and relays
+/// the event, and serves the kind 10133 by author and
+/// kind. The tag is validated wherever it appears,
+/// because its format is the same in any event. A kind
+/// 10133 without `payto` tags is the emptied list: it
+/// replaces the previous one and withdraws the
+/// destinations, with no need for a kind 5 deletion. The
+/// same type with different addresses coexists (two
+/// bitcoin wallets); an exactly repeated pair adds
+/// nothing and is rejected. Unknown tags pass through.
 library;
 
 import 'evento.dart';
@@ -35,10 +63,19 @@ final _blancoOControl = RegExp(r'[\s\x00-\x1f\x7f]');
 /// null si no hay tag `payto` o si todos están bien
 /// formados. El kind 10133 sin `payto` vale (lista
 /// vaciada); la forma se exige donde el tag aparezca.
+///
+/// Returns null when there is no `payto` tag or when
+/// every `payto` tag is well formed; otherwise returns
+/// the rejection reason. A kind 10133 without `payto`
+/// tags is valid (the emptied list); the tag shape is
+/// required wherever the tag appears.
 String? motivoDestinoPagoInvalido(Evento evento) {
   // Sin tag payto no hay nada que validar (el 10133 sin
   // payto es la lista vaciada): no escanear los tags de
   // cada EVENT (ver Evento.nombresTags).
+  // With no payto tag there is nothing to validate (a
+  // kind 10133 without payto is the emptied list), so the
+  // tags of every EVENT are not scanned.
   if (!evento.tieneTag('payto')) return null;
   final vistos = <String>{};
   for (final tag in evento.tags) {
