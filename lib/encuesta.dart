@@ -15,6 +15,26 @@
 /// antes de `endsAt`: una respuesta puede llegar a un relay
 /// donde la encuesta todavía no está, y la spec manda ignorar
 /// al contar lo que cae fuera del límite, no rechazarlo.
+///
+/// NIP-88 polls, relay side: poll kind 1068 (content = the
+/// question, `option` tags [alphanumeric id, label] without
+/// repeats, `relay` ws(s) tags where responses are expected,
+/// `polltype` singlechoice|multiplechoice — no tag means
+/// singlechoice — and `endsAt` as the unix closing
+/// timestamp) and response kind 1018 (one `e` tag pointing
+/// at the poll and one or more `response` tags with the
+/// chosen option id).
+///
+/// The relay validates the shape and stores/broadcasts; it
+/// does not count votes: counting is the client's job (one
+/// vote per pubkey, the one with the highest created_at
+/// inside the limit, first response in singlechoice, first
+/// per id in multiplechoice, undeclared ids ignored). The
+/// referenced poll is not required to live on this relay,
+/// nor the response to arrive before `endsAt`: a response
+/// may reach a relay where the poll is not stored yet, and
+/// the spec says to ignore out-of-limit votes when
+/// counting, not to reject them.
 library;
 
 import 'evento.dart';
@@ -30,6 +50,10 @@ bool _urlRelayValida(String valor) {
 }
 
 /// null si no es encuesta/respuesta o si está bien formada.
+///
+/// Returns null when [evento] is neither a poll nor a poll
+/// response, or when it is well formed; otherwise returns
+/// the rejection reason for the relay to send back.
 String? motivoEncuestaInvalida(Evento evento) {
   if (evento.kind == 1068) return _motivoEncuesta(evento);
   if (evento.kind == 1018) return _motivoRespuesta(evento);
@@ -113,6 +137,8 @@ String? _motivoRespuesta(Evento evento) {
         'tag e con el id hex64 de la encuesta (NIP-88)';
   }
   // Hint de relay del e (posición 3, NIP-10): si viene, ws(s).
+  // Relay hint on the `e` tag (third position, NIP-10): when
+  // present it must be a ws(s) URL.
   final e = es.single;
   if (e.length >= 3 && e[2].isNotEmpty && !_urlRelayValida(e[2])) {
     return 'invalid: relay hint del tag e de la respuesta no '
