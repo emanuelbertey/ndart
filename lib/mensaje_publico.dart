@@ -15,6 +15,26 @@
 /// relay solo valida la forma, guarda y difunde, y sirve
 /// por `#p` para la pantalla de notificaciones. Tags
 /// desconocidos pasan.
+///
+/// NIP-A4, relay side: public messages, kind 24. Plain
+/// text in `content` for one or more recipients in `p`
+/// tags (with an optional ws(s) relay hint). There are
+/// no threads: `e` tags are forbidden by the spec,
+/// because a kind 24 does not reply to another event;
+/// quoting uses a `q` tag (NIP-18, validated in
+/// repost.dart wherever it appears) and expiration uses
+/// NIP-40, which the spec recommends. It is truly
+/// public: anyone can read it, with no expectation of
+/// privacy, and it must not be confused with the kind 14
+/// rumor of NIP-17 DMs (this one is signed and in the
+/// open).
+///
+/// Which relays to send it to (the recipient's inbox,
+/// the author's outbox) is client routing: that is
+/// NIP-65, not implemented here by Emanuel's express
+/// order; the relay only validates the shape, stores
+/// and broadcasts, and serves by `#p` for the
+/// notifications screen. Unknown tags pass through.
 library;
 
 import 'evento.dart';
@@ -31,6 +51,13 @@ bool _esRelayHint(String valor) {
 }
 
 /// null si no es kind 24 o si está bien formado.
+///
+/// Returns null when [evento] is not kind 24 or is well
+/// formed; otherwise a human-readable `invalid: ...`
+/// reason (NIP-A4). A well-formed kind 24 has non-empty
+/// plain text in `content`, at least one `p` tag naming
+/// a distinct recipient by lowercase hex64 pubkey (with
+/// an optional ws/wss relay hint), and no `e` tag.
 String? motivoMensajePublicoInvalido(Evento evento) {
   if (evento.kind != 24) return null;
 
@@ -43,6 +70,8 @@ String? motivoMensajePublicoInvalido(Evento evento) {
     if (tag.isEmpty) continue;
     // Sin hilos: un e convertiría el aviso suelto en
     // respuesta, que es justo lo que la spec prohíbe.
+    // No threads: an e tag would turn the standalone
+    // notice into a reply, exactly what the spec forbids.
     if (tag[0] == 'e') {
       return _invalido('kind 24 no lleva tag e: no hay '
           'hilos ni respuestas, citar va con q');
