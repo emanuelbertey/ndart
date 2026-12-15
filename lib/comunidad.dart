@@ -33,7 +33,47 @@
 /// (tag `-`, NIP-70): sería republicarlo de contrabando,
 /// igual que en un repost. La definición se guarda con
 /// reemplazo por autor+`d` (SQLite) y todo se filtra por
-/// `#a`/`#e`/`#p`/`#k`/`#d`. Tags desconocidos pasan.
+/// `#a`/`#e`/`#p`/`#k`/`#d`. Tags desconocidos pasan.///
+/// NIP-72, relay side: moderated communities (Reddit
+/// style). The definition is the addressable kind 34550
+/// (`d` identity, `name`/`description`/`image`/`rules`,
+/// moderators in `p` tags marked `moderator`, preferred
+/// relays in `relay` tags with an optional
+/// `author`/`requests`/`approvals` mark) and a post
+/// approval is kind 4550. The post itself today is a
+/// NIP-22 comment kind 1111 with root `A`/`K=34550`
+/// (already validated by `comentario.dart`); a kind 1
+/// with an `a` tag to the community is old compatibility
+/// and comes in as a plain note.
+///
+/// An approval MUST carry one or more community `a` tags
+/// (`34550:<pubkey>:<d>`), an `e` or a non-community `a`
+/// pointing at the post, and the `p` of its author; it
+/// SHOULD carry the post embedded in `content` and a `k`
+/// with its kind. With an `e` tag the embedded post is a
+/// MUST (the relay deletes old versions of a replaceable
+/// event and the client must be able to see the approved
+/// version), so here it is required and everything is
+/// cross-checked: the embedded event verifies its
+/// signature (as in a NIP-18 repost), its id is the one
+/// in `e`, its author the one in `p`, its kind the one
+/// in `k` and, if there is a post `a`, its coordinate is
+/// that one. Without `e` (only `a`: the moderator
+/// authorizes future changes without re-approving) the
+/// `content` may be empty; if present, it is cross-checked
+/// the same way.
+///
+/// Anyone may approve: the spec says the client decides
+/// which approvals it honors (SHOULD at least those from
+/// the defined moderators), so the relay does NOT filter
+/// by moderator — keeping only approvals from the current
+/// list would break moderator rotation and the re-signed
+/// copies the spec itself recommends. An approval also
+/// cannot embed a protected event (`-` tag, NIP-70): that
+/// would be republishing it by contraband, just as in a
+/// repost. The definition is stored with replacement by
+/// author+`d` (SQLite) and everything is filtered by
+/// `#a`/`#e`/`#p`/`#k`/`#d`. Unknown tags pass through.
 library;
 
 import 'dart:convert';
@@ -61,11 +101,15 @@ bool _urlConHost(String valor, Set<String> esquemas) {
 
 /// Hint de relay en la posición 2 de un tag `a`/`e`/`p`:
 /// ausente o vacío vale, si viene es URL ws(s).
+/// Relay hint at position 2 of an `a`/`e`/`p` tag:
+/// absent or empty is fine; if present, a ws(s) URL.
 bool _hintValido(List<String> tag) =>
     tag.length < 3 || tag[2].isEmpty || _urlConHost(tag[2], {'ws', 'wss'});
 
 /// Coordenada `kind:pubkey:d` ya partida; el `d` puede
 /// traer `:` adentro. null si no tiene esa forma.
+/// A `kind:pubkey:d` coordinate already split; the `d`
+/// may contain `:` inside. Null if not in that shape.
 ({int kind, String pubkey, String d})? _coordenada(String valor) {
   final i1 = valor.indexOf(':');
   if (i1 <= 0) return null;
@@ -116,6 +160,8 @@ String? _definicionInvalida(Evento evento) {
   }
   // Moderadores: p hex64 sin repetir, hint ws(s) y marca
   // moderator si viene cuarta posición.
+  // Moderators: unique hex64 p, ws(s) hint and the
+  // moderator mark when a fourth position is present.
   final moderadores = <String>{};
   for (final p in _tags(evento, 'p')) {
     if (p.length < 2 ||
@@ -154,6 +200,8 @@ String? _definicionInvalida(Evento evento) {
 String? _aprobacionInvalida(Evento evento) {
   // Tags a: los de comunidad empiezan con 34550:, el resto
   // apunta al post aprobado (a lo sumo uno).
+  // `a` tags: community ones start with 34550:, the rest
+  // points at the approved post (at most one).
   final comunidades = <String>{};
   ({int kind, String pubkey, String d})? postA;
   for (final a in _tags(evento, 'a')) {
@@ -182,6 +230,9 @@ String? _aprobacionInvalida(Evento evento) {
       }
       // Direccionable sin d no identifica nada; reemplazable
       // lleva d vacío por definición.
+      // An addressable coordinate without `d` identifies
+      // nothing; a replaceable one has an empty `d` by
+      // definition.
       if (coord.kind >= 30000 && coord.kind < 40000 && coord.d.isEmpty) {
         return 'invalid: tag a de post direccionable sin d '
             '(NIP-72)';
@@ -233,6 +284,9 @@ String? _aprobacionInvalida(Evento evento) {
 
   // Post embebido: MUST con tag e, opcional sin él. Si
   // viene, verifica firma y coincide con e/a/p/k.
+  // Embedded post: MUST with an `e` tag, optional
+  // without it. If present, its signature verifies and
+  // it matches `e`/`a`/`p`/`k`.
   final contenido = evento.content.trim();
   if (contenido.isEmpty) {
     if (es.isNotEmpty) {
@@ -285,6 +339,11 @@ String? _aprobacionInvalida(Evento evento) {
 
 /// null si no es comunidad/aprobación o si está bien
 /// formado según NIP-72.
+///
+/// Returns null when [evento] is not a community
+/// definition (kind 34550) or approval (kind 4550), or
+/// when it is well formed under NIP-72; otherwise a
+/// rejection reason starting with `invalid:`.
 String? motivoComunidadInvalida(Evento evento) {
   if (evento.kind == 34550) return _definicionInvalida(evento);
   if (evento.kind == 4550) return _aprobacionInvalida(evento);
