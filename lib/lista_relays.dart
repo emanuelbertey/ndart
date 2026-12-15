@@ -8,12 +8,29 @@
 /// A qué relays publicar o leer es ruteo del cliente; la
 /// publicación propia del relay se gobierna con
 /// [publication] auto_push en relay.toml (publicacion_relay.dart).
+///
+/// NIP-65 relay list, relay side: replaceable kind 10002
+/// with `r` tags holding a ws(s) URL and an optional
+/// read/write marker (no marker means both). Replacement
+/// per author is already handled by NIP-01/SQLite; here
+/// only the shape is validated: at least one relay, a
+/// ws/wss URL with a host and no credentials, a known
+/// marker, and no repeated relay (the comparison
+/// normalizes scheme/host to lowercase and the trailing
+/// slash). Which relays to publish to or read from is
+/// client routing; the relay's own publication is
+/// governed by [publication] auto_push in relay.toml
+/// (publicacion_relay.dart).
 library;
 
 import 'evento.dart';
 
 /// URL de relay ws(s) válida y su forma normalizada para
 /// comparar duplicados; null si no es una URL de relay sana.
+///
+/// A valid ws(s) relay URL in its normalized form for
+/// duplicate comparison; null if it is not a sound relay
+/// URL.
 String? urlRelayNormalizada(String valor) {
   final uri = Uri.tryParse(valor);
   if (uri == null ||
@@ -32,6 +49,9 @@ String? urlRelayNormalizada(String valor) {
 
 /// null si no es kind 10002 o si está bien formado; motivo de
 /// rechazo si no.
+///
+/// Null if it is not kind 10002 or if it is well formed;
+/// otherwise the rejection reason.
 String? motivoListaRelaysInvalida(Evento evento) {
   if (evento.kind != 10002) return null;
   if (evento.content.isNotEmpty) {
