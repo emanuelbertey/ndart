@@ -20,10 +20,39 @@
 /// direccionable enlaza su objetivo con
 /// `["goal", <id hex64>, <relay hint ws(s)?>]`, sin repetir
 /// el mismo objetivo. Tags desconocidos pasan.
+///
+/// NIP-75 zap goals (fundraising), relay side: kind 9041 is
+/// a regular event, its human-readable description lives in
+/// `content`, and it is funded by zapping the event itself
+/// (9735 receipts carrying an `#e` tag pointing at the goal,
+/// which NIP-01/SQLite filtering already handles). Only the
+/// shape is validated here.
+///
+/// Required by the spec: exactly one `amount` tag (the goal
+/// in millisats, a positive integer) and exactly one
+/// `relays` tag with at least one ws(s) URL, without
+/// repeats — that is where the zaps are sent and counted, so
+/// a goal without relays cannot be tallied. Known optional
+/// tags, when present, must have their shape: `closed_at`
+/// as a unix timestamp (later receipts do not count; the
+/// client decides that when summing), `image` as an http(s)
+/// URL, `summary` as text, `r` as a non-repeated http(s)
+/// URL and `a` as the coordinate of an addressable event
+/// (kind 30000-39999) with an optional ws(s) hint, without
+/// repeats. Multiple beneficiaries go in NIP-57 `zap` tags,
+/// which `zap.dart` validates wherever they appear.
+///
+/// The `goal` tag is also validated wherever it appears: an
+/// addressable event links its goal with a `goal` tag
+/// holding the goal's hex64 id and an optional ws(s) relay
+/// hint, without repeating the same goal. Unknown tags
+/// pass through.
 library;
 
 import 'evento.dart';
 
+/// Kind del objetivo de zap NIP-75.
+/// The NIP-75 zap goal kind.
 const kindObjetivoZap = 9041;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -43,6 +72,7 @@ List<List<String>> _tags(Evento evento, String nombre) => [
     ];
 
 /// Tag `goal` en cualquier kind: null si está bien.
+/// The `goal` tag on any kind: null when it is well formed.
 String? _motivoGoal(Evento evento) {
   final vistos = <String>{};
   for (final tag in _tags(evento, 'goal')) {
@@ -62,6 +92,10 @@ String? _motivoGoal(Evento evento) {
 
 /// null si no es objetivo ni trae tag `goal`, o si está bien
 /// formado; motivo de rechazo si no.
+///
+/// Null when the event is neither a zap goal nor carries a
+/// `goal` tag, or when it is well formed; otherwise the
+/// rejection reason.
 String? motivoObjetivoZapInvalido(Evento evento) {
   if (evento.kind != kindObjetivoZap && !evento.tieneTag('goal')) {
     return null;
