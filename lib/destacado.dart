@@ -20,16 +20,46 @@
 /// va). El relay valida forma, guarda, difunde y filtra por
 /// `#e`/`#a`/`#i`/`#r`/`#p`; cómo se renderiza la cita es
 /// del cliente. Tags desconocidos pasan.
+///
+/// NIP-84 highlights, relay side: kind 9802 with the
+/// highlighted portion in `content` (it may be empty when
+/// what is highlighted is non-text media, e.g. NIP-94
+/// audio/video). The source is tagged with `a`/`e` (a Nostr
+/// event), `i` (a NIP-73 external identifier) or `r` (a URL
+/// or free text); the spec asks for it with SHOULD, so a
+/// text highlight with no source is still accepted, but
+/// with no content or with `comment` (a quote highlight)
+/// the source is the only thing identifying what was
+/// highlighted and it is required. Attribution uses `p`
+/// with a final `author`/`editor` role (spec example:
+/// `["p", &lt;pubkey&gt;, &lt;relay&gt;, "author"]`), optional
+/// `context` with the surrounding text and optional
+/// `comment` with the highlighter's own words. In a quote
+/// highlight the spec requires with MUST telling mentions
+/// apart from source/attribution: a mention `p` carries
+/// the `mention` role, an `r` from the comment carries
+/// `mention` and the source URL carries `source`; here that
+/// is enforced by requiring a role on every `p` and a mark
+/// on every `r` when there is a `comment`, at most one
+/// `source` `r`, and with no `comment` there are no
+/// mentions to tell apart (`mention` is not allowed). The
+/// relay validates the shape, stores, broadcasts and
+/// filters by `#e`/`#a`/`#i`/`#r`/`#p`; how the quote is
+/// rendered is up to the client. Unknown tags pass through.
 library;
 
 import 'evento.dart';
 
+/// Kind del destacado NIP-84.
+/// Kind of the NIP-84 highlight.
 const kindDestacado = 9802;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _coordenada = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
 // Identificador externo NIP-73: prefijo de tipo + valor
 // (isbn:..., doi:..., podcast:guid:..., geo:...), sin espacios.
+// NIP-73 external identifier: type prefix + value
+// (isbn:..., doi:..., podcast:guid:..., geo:...), no spaces.
 final _externo = RegExp(r'^[a-z][a-z0-9-]*:\S+$');
 
 bool _hintRelay(String valor) {
@@ -50,6 +80,9 @@ bool _hintWeb(String valor) {
 
 /// null si no es destacado o si está bien formado; motivo de
 /// rechazo si no.
+///
+/// Null when the event is not a highlight or is well
+/// formed; the rejection reason otherwise.
 String? motivoDestacadoInvalido(Evento evento) {
   if (evento.kind != kindDestacado) return null;
   List<List<String>> tags(String nombre) => [
@@ -59,6 +92,7 @@ String? motivoDestacadoInvalido(Evento evento) {
   String invalido(String detalle) => 'invalid: $detalle (NIP-84)';
 
   // context/comment: a lo sumo uno, con su texto.
+  // context/comment: at most one each, with its text.
   String? comentario;
   for (final nombre in ['context', 'comment']) {
     final encontrados = tags(nombre);
@@ -77,6 +111,7 @@ String? motivoDestacadoInvalido(Evento evento) {
   final esCita = comentario != null;
 
   // Fuente e: id hex64, hint ws(s) y pubkey hint opcionales.
+  // e source: hex64 id, optional ws(s) hint and pubkey hint.
   final es = tags('e');
   final idsE = <String>{};
   for (final tag in es) {
@@ -94,6 +129,7 @@ String? motivoDestacadoInvalido(Evento evento) {
   }
 
   // Fuente a: coordenada kind:pubkey:d con hint ws(s) opcional.
+  // a source: kind:pubkey:d coordinate, optional ws(s) hint.
   final as = tags('a');
   final coordsA = <String>{};
   for (final tag in as) {
@@ -112,6 +148,7 @@ String? motivoDestacadoInvalido(Evento evento) {
   }
 
   // Fuente i: identificador externo NIP-73 con hint web opcional.
+  // i source: NIP-73 external identifier, optional web hint.
   final ies = tags('i');
   final idsI = <String>{};
   for (final tag in ies) {
@@ -130,6 +167,10 @@ String? motivoDestacadoInvalido(Evento evento) {
   // Fuente/mención r: URL o texto libre (NIP-84 lo permite;
   // por eso perfil.dart no le exige URL http(s) a este kind).
   // Marca final source/mention según haya comment o no.
+  // r source/mention: URL or free text (NIP-84 allows it;
+  // that is why perfil.dart does not demand an http(s) URL
+  // from this kind). Final source/mention mark depending on
+  // whether there is a comment or not.
   final rs = tags('r');
   final valoresR = <String>{};
   var fuentesR = 0;
@@ -162,6 +203,9 @@ String? motivoDestacadoInvalido(Evento evento) {
 
   // Atribución/mención p: pubkey hex64, hint ws(s) y rol
   // final author/editor/mention (forma del ejemplo NIP-84).
+  // p attribution/mention: hex64 pubkey, ws(s) hint and
+  // final author/editor/mention role (the NIP-84 example
+  // shape).
   final vistosP = <String>{};
   for (final tag in tags('p')) {
     if (tag.length < 2 || tag.length > 4 || !_hex64.hasMatch(tag[1])) {
@@ -199,6 +243,10 @@ String? motivoDestacadoInvalido(Evento evento) {
   // Fuente presente: e/a/i, o r que no sea mención del
   // comentario. Sin contenido (media) o con comment hace
   // falta; destacado de texto pelado entra por el SHOULD.
+  // Source present: e/a/i, or an r that is not a comment
+  // mention. With no content (media) or with a comment it
+  // is required; a bare text highlight gets in via the
+  // SHOULD.
   final hayFuente = es.isNotEmpty ||
       as.isNotEmpty ||
       ies.isNotEmpty ||
