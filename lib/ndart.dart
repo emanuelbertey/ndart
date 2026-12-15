@@ -4,9 +4,11 @@
 /// ndart`). This library entry point exposes the pieces
 /// needed to embed the relay in another Dart program: the
 /// server itself ([RelayNostr]), its SQLite store
-/// ([AlmacenSqlite]), the TOML configuration ([ConfigRelay]),
-/// the relay identity ([IdentidadRelay]), and the list of
-/// NIPs it declares in NIP-11 ([nipsSoportados]).
+/// ([AlmacenSqlite]), the TOML configuration ([ConfigRelay],
+/// with its [parsearToml] parser and the [resolverRutaConfig]
+/// path lookup), the relay identity ([IdentidadRelay]), and
+/// the list of NIPs it declares in NIP-11 ([nipsSoportados]
+/// plus the letter extensions in [extensionesNipSoportadas]).
 ///
 /// See `example/main.dart` for a commented, runnable
 /// embedding example.
