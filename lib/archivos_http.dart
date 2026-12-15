@@ -26,6 +26,17 @@
 /// (o `download_url` si viene) y parseo de la respuesta
 /// de subida con su `nip94_event` (tags `url` y `ox`
 /// obligatorios, `x`/`m`/`size` opcionales).
+///
+/// English: NIP-96 HTTP File Storage, relay side. The relay
+/// stores and broadcasts the author's replaceable kind 10096
+/// file-server list (`server` tags holding base http(s) URLs
+/// in order of preference, no duplicates, credentials, query
+/// or fragment); it is not a file server itself and downloads
+/// nothing. The spec is unrecommended in favour of NIP-B7
+/// (Blossom). Client helpers below build the well-known
+/// discovery URL, parse and validate its JSON (including the
+/// relay delegation form), build download/delete/list URLs,
+/// and parse the upload response with its `nip94_event`.
 library;
 
 import 'evento.dart';
@@ -60,6 +71,10 @@ String? _baseNormalizada(String valor) {
 
 /// null si no es kind 10096 o si la lista está bien
 /// formada; motivo de rechazo si no.
+///
+/// English: rejection reason for a malformed kind 10096
+/// file-server list, or null when the event is not kind
+/// 10096 or the list is well formed.
 String? motivoArchivosHttpInvalido(Evento evento) {
   if (evento.kind != 10096) return null;
   final servidores = [
@@ -90,6 +105,9 @@ String? motivoArchivosHttpInvalido(Evento evento) {
 
 /// Servidores de una lista 10096 en orden de preferencia
 /// (vacío si el evento no es 10096).
+///
+/// English: the servers of a kind 10096 list in order of
+/// preference (empty when the event is not kind 10096).
 List<String> servidoresArchivosHttp(Evento evento) => evento.kind != 10096
     ? const []
     : [
@@ -99,6 +117,9 @@ List<String> servidoresArchivosHttp(Evento evento) => evento.kind != 10096
 
 /// URL del documento de descubrimiento de un servidor de
 /// la lista, o null si la base no es válida.
+///
+/// English: discovery-document URL for a listed server, or
+/// null when the base URL is not valid.
 String? urlWellKnownNip96(String servidor) {
   final base = _baseNormalizada(servidor);
   return base == null ? null : '$base/.well-known/nostr/nip96.json';
@@ -108,6 +129,11 @@ String? urlWellKnownNip96(String servidor) {
 /// Si [delegadoA] viene, es la pista de un relay que
 /// delega en otro servidor: [apiUrl] es vacío y no hay
 /// ningún otro campo (spec, "Relay Hints").
+///
+/// English: a validated `/.well-known/nostr/nip96.json`
+/// document. When [delegadoA] is set, a relay is delegating
+/// to another server: [apiUrl] is empty and no other field
+/// is present (spec, "Relay Hints").
 class ServidorArchivosHttp {
   const ServidorArchivosHttp({
     required this.apiUrl,
@@ -122,25 +148,49 @@ class ServidorArchivosHttp {
 
   /// Base de subida/borrado (y de bajada si no hay
   /// [downloadUrl]). Vacío solo si delega.
+  ///
+  /// English: upload/delete base (and download base when
+  /// there is no [downloadUrl]). Empty only when delegating.
   final String apiUrl;
 
   /// Base de bajada si el servidor la declara distinta.
+  ///
+  /// English: download base, when the server declares a
+  /// different one.
   final String? downloadUrl;
 
   /// Servidor al que un relay delega, si es delegación.
+  ///
+  /// English: the server a relay delegates to, when this is
+  /// a delegation.
   final String? delegadoA;
+
+  /// English: NIPs the server declares in supported_nips.
   final List<int> nipsSoportados;
+
+  /// English: terms-of-service URL, when declared.
   final String? tosUrl;
+
+  /// English: MIME content types the server accepts.
   final List<String> tiposContenido;
 
   /// Plan `free` si viene: tope de bytes (null = sin
   /// declarar) y si exige auth NIP-98 (default true).
+  ///
+  /// English: the `free` plan when present: byte cap (null
+  /// means undeclared) and whether NIP-98 auth is required
+  /// (defaults to true).
   final int? maxBytesPlanGratis;
   final bool? exigeNip98PlanGratis;
 
+  /// English: true when this document only delegates to
+  /// another server.
   bool get esDelegacion => delegadoA != null;
 
   /// Base efectiva de bajada: [downloadUrl] o [apiUrl].
+  ///
+  /// English: effective download base: [downloadUrl] or
+  /// [apiUrl].
   String get baseDescarga =>
       (downloadUrl == null || downloadUrl!.isEmpty) ? apiUrl : downloadUrl!;
 }
@@ -150,6 +200,12 @@ class ServidorArchivosHttp {
 /// delegación sin campos de más, URLs http(s) base,
 /// supported_nips enteros, content_types MIME con
 /// comodín opcional, plan free con topes sanos).
+///
+/// English: parses and validates the well-known JSON; null
+/// when it does not match the spec shape (api_url required,
+/// delegation with no extra fields, base http(s) URLs,
+/// integer supported_nips, MIME content_types with an
+/// optional wildcard, sane free-plan caps).
 ServidorArchivosHttp? servidorArchivosHttpDesdeJson(Object? json) {
   if (json is! Map) return null;
   final apiUrl = json['api_url'];
@@ -249,26 +305,38 @@ String? _urlDeHash(String base, String hash, String? extension) {
   return '$normalizada/$hash${extension == null ? '' : '.$extension'}';
 }
 
-/// URL estándar de bajada `GET <download|api>/<sha256>(.ext)`;
+/// URL estándar de bajada `GET &lt;download|api&gt;/&lt;sha256&gt;(.ext)`;
 /// el hash es el del archivo ORIGINAL (`ox`), no el del
 /// transformado. Null si base/hash/extensión no cierran.
+///
+/// English: standard download URL, built from the download
+/// (or api) base plus the SHA-256 of the ORIGINAL file
+/// (`ox`), not of the transformed one. Null when the base,
+/// hash or extension do not check out.
 String? urlDescargaNip96(ServidorArchivosHttp servidor, String hashOriginal,
         {String? extension}) =>
     servidor.esDelegacion
         ? null
         : _urlDeHash(servidor.baseDescarga, hashOriginal, extension);
 
-/// URL de borrado `DELETE <api>/<sha256>(.ext)` (auth
+/// URL de borrado `DELETE &lt;api&gt;/&lt;sha256&gt;(.ext)` (auth
 /// NIP-98; solo el dueño, y si varios subieron el mismo
 /// hash solo sale de la lista de dueños).
+///
+/// English: delete URL (NIP-98 auth; owner only, and when
+/// several users uploaded the same hash it only leaves the
+/// owners list).
 String? urlBorradoNip96(ServidorArchivosHttp servidor, String hashOriginal,
         {String? extension}) =>
     servidor.esDelegacion
         ? null
         : _urlDeHash(servidor.apiUrl, hashOriginal, extension);
 
-/// URL de listado propio `GET <api>?page=x&count=y`
+/// URL de listado propio `GET &lt;api&gt;?page=x&amp;count=y`
 /// (auth NIP-98).
+///
+/// English: own-files listing URL (NIP-98 auth), with
+/// optional page and count.
 String? urlListadoNip96(ServidorArchivosHttp servidor,
     {int pagina = 0, int cantidad = 0}) {
   if (servidor.esDelegacion || pagina < 0 || cantidad < 0) return null;
@@ -284,6 +352,10 @@ String? urlListadoNip96(ServidorArchivosHttp servidor,
 /// Respuesta de subida ya validada: `status` success con
 /// su `nip94_event` (tags `url`/`ox` obligatorios) o
 /// error sin evento.
+///
+/// English: a validated upload response: `status` success
+/// with its `nip94_event` (`url`/`ox` tags required), or an
+/// error without an event.
 class RespuestaSubidaNip96 {
   const RespuestaSubidaNip96({
     required this.exito,
@@ -295,23 +367,40 @@ class RespuestaSubidaNip96 {
     this.tamano,
   });
 
+  /// English: true when the upload succeeded.
   final bool exito;
+
+  /// English: human-readable message from the server.
   final String mensaje;
 
   /// URL de bajada y SHA-256 del original (`ox`); en
   /// éxito siempre vienen. [hashGuardado] (`x`) es el del
   /// archivo tras transformar: igual a [hashOriginal] si
   /// el servidor no transformó nada.
+  ///
+  /// English: download URL and SHA-256 of the original
+  /// (`ox`); always present on success. [hashGuardado]
+  /// (`x`) is the hash after transformation: equal to
+  /// [hashOriginal] when the server transformed nothing.
   final String? url;
   final String? hashOriginal;
   final String? hashGuardado;
+
+  /// English: MIME type of the stored file (`m` tag).
   final String? mime;
+
+  /// English: size in bytes of the stored file (`size` tag).
   final int? tamano;
 }
 
 /// Parsea la respuesta JSON de subida; null si no cierra
 /// (status desconocido, éxito sin nip94_event o sin
 /// url/ox sanos, x que no es hex64, size no numérico).
+///
+/// English: parses the upload JSON response; null when it
+/// does not check out (unknown status, success without a
+/// nip94_event or without sane url/ox, non-hex64 x,
+/// non-numeric size).
 RespuestaSubidaNip96? respuestaSubidaNip96DesdeJson(Object? json) {
   if (json is! Map) return null;
   final status = json['status'];
