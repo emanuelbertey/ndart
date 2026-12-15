@@ -6,6 +6,15 @@
 /// Verificado contra los vectores oficiales de la spec
 /// (`referencia/nips/44.md`), incluido el prefijo extendido de
 /// 6 bytes para textos de 65536 bytes o más.
+///
+/// Complete NIP-44 v2, implemented here with no new
+/// dependencies: secp256k1 ECDH + HKDF-SHA256 + padding +
+/// ChaCha20 + HMAC-SHA256, base64 payload. It is a client
+/// library: the relay never encrypts or decrypts other
+/// people's DMs (it does not hold their keys); it exists so a
+/// client can encrypt before publishing a gift wrap. Verified
+/// against the official spec vectors, including the extended
+/// 6-byte length prefix for plaintexts of 65536 bytes or more.
 library;
 
 import 'dart:convert';
@@ -26,6 +35,12 @@ Uint8List _hmac(List<int> clave, List<int> datos) =>
 /// Clave de conversación: HKDF-extract(salt 'nip44-v2', IKM =
 /// x compartida del ECDH, sin hashear). Simétrica:
 /// conv(a, B) == conv(b, A).
+///
+/// Conversation key: HKDF-extract with salt `nip44-v2` over
+/// the unhashed ECDH shared x coordinate. Symmetric:
+/// conv(a, B) == conv(b, A). Both keys are 64 lowercase hex
+/// characters; throws [FormatException] for malformed keys, a
+/// private key out of range, or a public key off the curve.
 Uint8List claveConversacionNip44(String privadaHex, String publicaHex) {
   if (!_hex64.hasMatch(privadaHex) || !_hex64.hasMatch(publicaHex)) {
     throw FormatException('NIP-44: claves de 64 hex en minúscula');
@@ -46,6 +61,10 @@ Uint8List claveConversacionNip44(String privadaHex, String publicaHex) {
 }
 
 /// Largo con relleno (sin contar el prefijo de largo).
+///
+/// Padded length for a plaintext of [largo] bytes, not
+/// counting the length prefix: 32 up to 32 bytes, then the
+/// spec's power-of-two chunk rounding.
 int largoRellenoNip44(int largo) {
   if (largo <= 32) return 32;
   final siguientePotencia = 1 << (largo - 1).bitLength;
@@ -75,6 +94,12 @@ int largoRellenoNip44(int largo) {
 
 /// Cifra [texto] con la clave de conversación. [nonce] solo para
 /// vectores de prueba; en uso real sale del CSPRNG y no se reusa.
+///
+/// Encrypts [texto] under a conversation key and returns the
+/// base64 NIP-44 v2 payload. [nonce] is only for test
+/// vectors; in real use it comes from the CSPRNG and is never
+/// reused. Throws [ArgumentError] for empty text, text over
+/// 4294967295 UTF-8 bytes, or a nonce that is not 32 bytes.
 String cifrarNip44(String texto, List<int> conversacion, {List<int>? nonce}) {
   final plano = utf8.encode(texto);
   if (plano.isEmpty || plano.length > 4294967295) {
@@ -121,6 +146,13 @@ bool _esLargoRelleno(int largo) {
 /// 2 bytes, o de 6 desde 65536) + MAC 32. No prueba que el MAC
 /// verifique ni que adentro haya un evento: eso lo sabe solo
 /// quien descifra.
+///
+/// Shape check for a NIP-44 v2 payload without decrypting it
+/// (for the relay, which holds no keys): canonical base64,
+/// version byte 2, 32-byte nonce, ciphertext with a possible
+/// padded length (2-byte prefix, or 6 bytes from 65536) and a
+/// 32-byte MAC. It does not prove the MAC verifies or that an
+/// event sits inside: only whoever decrypts knows that.
 bool esPayloadNip44Valido(String payload) {
   if (payload.length < 132 || payload.startsWith('#')) return false;
   final Uint8List crudo;
@@ -139,6 +171,11 @@ bool esPayloadNip44Valido(String payload) {
 /// Descifra un payload NIP-44 v2. Lanza [FormatException] si la
 /// versión no es 2, el MAC no coincide (comparación en tiempo
 /// constante) o el relleno no cuadra.
+///
+/// Decrypts a NIP-44 v2 [payload] under a conversation key.
+/// Throws [FormatException] if the version is not 2, the MAC
+/// does not match (constant-time comparison), or the padding
+/// does not add up.
 String descifrarNip44(String payload, List<int> conversacion) {
   if (payload.startsWith('#')) {
     throw FormatException('NIP-44: versión no soportada');
@@ -197,9 +234,15 @@ String descifrarNip44(String payload, List<int> conversacion) {
 }
 
 /// Atajo de cliente: cifra de [privadaHex] para [publicaHex].
+///
+/// Client shortcut: encrypts [texto] from [privadaHex] to
+/// [publicaHex], deriving the conversation key first.
 String cifrarParaNip44(String texto, String privadaHex, String publicaHex) =>
     cifrarNip44(texto, claveConversacionNip44(privadaHex, publicaHex));
 
 /// Atajo de cliente: descifra lo que mandó [publicaHex].
+///
+/// Client shortcut: decrypts a [payload] sent by
+/// [publicaHex] to the owner of [privadaHex].
 String descifrarDeNip44(String payload, String privadaHex, String publicaHex) =>
     descifrarNip44(payload, claveConversacionNip44(privadaHex, publicaHex));
