@@ -2,6 +2,14 @@
 /// imeta, video, foto, podcast, gift wrap, firma remota, DM legacy,
 /// billetera, canales, calendario, en vivo y aserciones.
 /// Primer motivo de rechazo o null.
+///
+/// Third part of the event-shape validator chain: files,
+/// imeta tags, video, photos, podcasts, gift wraps,
+/// remote signing, legacy direct messages, wallet
+/// connect, public channels, calendar events, live
+/// activities and trust assertions. It returns the first
+/// rejection reason, or null when the event passes every
+/// check in this part.
 library;
 
 import '../archivo.dart';
@@ -21,6 +29,34 @@ import '../video.dart';
 
 /// Primer motivo de rechazo de esta parte de la cadena, o
 /// null si el evento pasa todos estos validadores.
+///
+/// First rejection reason from this part of the chain, or
+/// null if [evento] passes every validator here.
+///
+/// The checks run in a fixed order and each one only
+/// applies to its own kinds (or to its tag wherever it
+/// appears), so an unrelated event passes through
+/// untouched. Order matters where kinds or tags overlap:
+/// NIP-94 file metadata (1063) first, then the NIP-92
+/// `imeta` tag shape wherever it appears, so NIP-71
+/// video (21/22/34235/34236) and NIP-68 photos (20) can
+/// rely on each `imeta` already being well formed.
+/// Next come NIP-F4 podcasts (10154/54/10064/10054),
+/// NIP-59 seals and gift wraps (13/1059/21059; a loose
+/// kind 13 seal is rejected here because publishing it
+/// would reveal the real author), NIP-46 remote signing
+/// (24133), NIP-04 legacy direct messages (4), NIP-47
+/// wallet connect (13194/23194/23195/23196/23197),
+/// NIP-28 public channels (40/41/42/43/44), NIP-52
+/// calendar events (31922/31923/31924/31925) and NIP-53
+/// live activities (30311/30312/30313/10312/1311).
+/// NIP-85 trust assertions (30382-30385/10040) run last
+/// in this part, before the generic NIP-73/NIP-24 checks
+/// elsewhere in the chain, because the `k` tag of 30385
+/// has no companion `i` tag and the `t` tag of 30382 is
+/// a shared topic, not a hashtag. The detailed shape
+/// rules live in each NIP's own validator; this function
+/// only chains them.
 String? motivoMultimediaInvalido(Evento evento) {
   // NIP-94: metadata de archivo kind 1063 bien formada
   // (url/m/x/ox obligatorios; size/dim/magnet/i/thumb/fallback).
