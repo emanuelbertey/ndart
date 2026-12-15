@@ -3,6 +3,12 @@
 /// BigInt: los datos acá son una clave de 32 bytes, no hace
 /// falta la versión por limbs; la comparación del tag es en
 /// tiempo constante.
+///
+/// XChaCha20-Poly1305 (the AEAD of RFC 8439 section 2.8
+/// with a 24-byte nonce via HChaCha20), the cipher used by
+/// NIP-49. Poly1305 is computed with [BigInt]: the data
+/// here is a 32-byte key, so the limb-based version is not
+/// needed; the tag comparison is constant-time.
 library;
 
 import 'dart:typed_data';
@@ -73,6 +79,12 @@ Uint8List _tag(
 
 /// Cifra [plano] con [aad] autenticado; devuelve
 /// cifrado || tag de 16 bytes.
+///
+/// Encrypts [plano] (plaintext) with [aad] as authenticated
+/// data, using a 32-byte [clave] (key) and a 24-byte
+/// [nonce24]; returns ciphertext followed by the 16-byte
+/// Poly1305 tag. Throws [ArgumentError] on a wrong key or
+/// nonce length.
 Uint8List cifrarXChaCha20Poly1305(
     List<int> clave, List<int> nonce24, List<int> plano, List<int> aad) {
   final (subclave, nonce12) = _subclaveYNounce(clave, nonce24);
@@ -84,6 +96,13 @@ Uint8List cifrarXChaCha20Poly1305(
 /// Descifra cifrado || tag; lanza FormatException si el tag no
 /// coincide (contraseña incorrecta o datos tocados), sin
 /// devolver texto plano parcial.
+///
+/// Decrypts [cifradoYTag] (ciphertext followed by its
+/// 16-byte tag) with a 32-byte [clave] (key), a 24-byte
+/// [nonce24] and the same [aad] used to encrypt. Throws
+/// [FormatException] if the tag is missing or does not
+/// match (wrong password or tampered data), without
+/// returning any partial plaintext.
 Uint8List descifrarXChaCha20Poly1305(
     List<int> clave, List<int> nonce24, List<int> cifradoYTag, List<int> aad) {
   if (cifradoYTag.length < 16) {
