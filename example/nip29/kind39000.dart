@@ -1,0 +1,60 @@
+// NIP-29, kind 39000: group metadata.
+//
+// Kind 39000 (`group-metadata`) is signed by the relay and
+// carries the group's current metadata in tags: `d` with the
+// group id, fields such as `name` and `about`, flags such as
+// `private` or `closed`, and optionally `supported_kinds`.
+//
+// The relay rebuilds each group's state by replaying its
+// moderation sequence; applying a metadata event replaces
+// the fields, flags and supported kinds wholesale (whatever
+// is absent in the event is removed).
+//
+// Run it from the package root:
+//
+//   dart run example/nip29/kind39000.dart
+
+import 'package:ndart/claves.dart';
+import 'package:ndart/estado_grupo.dart';
+import 'package:ndart/evento.dart';
+
+void main() {
+  // The relay signs the metadata event for group "club".
+  final relay = ClavesNostr.generar();
+  final metadata = Evento.crear(
+    relay,
+    kind: 39000,
+    content: '',
+    tags: const [
+      ['d', 'club'],
+      ['name', 'Club'],
+      ['about', 'A private club'],
+      ['private'],
+      ['supported_kinds', '9', '11'],
+    ],
+  );
+  print('group-metadata kind: ${metadata.kind}, '
+      'valid: ${metadata.validar() == null}');
+
+  // Applying it fills the rebuilt group state.
+  final estado = EstadoGrupo('club')..existe = true;
+  aplicarMetadataGrupo(estado, metadata);
+  print('name: ${estado.campos['name']}, '
+      'private: ${estado.privado}, '
+      'supported kinds: ${estado.supportedKinds}');
+
+  // A later metadata event without `private` drops the flag:
+  // the state always mirrors the latest metadata exactly.
+  final abierta = Evento.crear(
+    relay,
+    kind: 39000,
+    content: '',
+    tags: const [
+      ['d', 'club'],
+      ['name', 'Club'],
+    ],
+  );
+  aplicarMetadataGrupo(estado, abierta);
+  print('after reopening, private: ${estado.privado}, '
+      'supported kinds: ${estado.supportedKinds}');
+}
