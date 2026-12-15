@@ -12,6 +12,23 @@
 /// no descarga ni el audio ni la imagen. Acá solo se valida
 /// la forma; el reemplazo de 10154/10064/10054 por autor y
 /// los filtros `#p` ya los resuelve NIP-01/SQLite.
+///
+/// NIP-F4 podcasts, relay side: each podcast is its own
+/// key pair and publishes its replaceable kind 10154
+/// metadata (`title`/`image`/`description`, repeatable
+/// `website`, and author `p` tags with a host/cohost/editor
+/// role), its kind 54 episodes (`title`, optional
+/// `image`/`description`, and at least one `audio` tag with
+/// an optional media type, repeatable for variants), and
+/// the 10064 list (podcasts the author claims to have
+/// authored) and 10054 list (favorites, `p`/`url` items
+/// from NIP-51). Whether a 10154 `p` tag is really an
+/// author is confirmed by the client by cross-checking the
+/// author's 10064, as the spec asks: the relay cannot know
+/// that, and it downloads neither the audio nor the image.
+/// Only the shape is validated here; replacement of
+/// 10154/10064/10054 per author and `#p` filters are
+/// already handled by NIP-01/SQLite.
 library;
 
 import 'evento.dart';
@@ -19,6 +36,8 @@ import 'evento.dart';
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 // Media type de audio: audio/<subtipo> con parámetros opcionales
 // (p. ej. audio/mpeg, audio/ogg; codecs=opus).
+// Audio media type: an audio subtype with optional parameters
+// (e.g. audio/mpeg, audio/ogg; codecs=opus).
 final _mediaAudio = RegExp(r'^audio/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*'
     r'(\s*;\s*[A-Za-z0-9-]+=[^;\s]+)*$');
 const _roles = {'host', 'cohost', 'editor'};
@@ -33,6 +52,10 @@ bool _urlWebValida(String valor) {
 
 /// null si no es podcast/episodio/lista F4 o si está bien
 /// formado; motivo de rechazo si no.
+///
+/// Returns null when [evento] is not an F4 podcast, episode
+/// or list kind, or when it is well formed; otherwise
+/// returns the rejection reason.
 String? motivoPodcastInvalido(Evento evento) {
   if (!const {54, 10054, 10064, 10154}.contains(evento.kind)) {
     return null;
@@ -44,6 +67,8 @@ String? motivoPodcastInvalido(Evento evento) {
   String invalido(String detalle) => 'invalid: $detalle (NIP-F4)';
 
   // Tag único no vacío; [url] exige además URL http(s) con host.
+  // A single non-empty tag; [url] also requires an http(s)
+  // URL with a host.
   String? unico(String nombre, {required bool requerido, bool url = false}) {
     final encontrados = tags(nombre);
     if (encontrados.isEmpty) {
@@ -66,6 +91,7 @@ String? motivoPodcastInvalido(Evento evento) {
 
   if (evento.kind == 10154) {
     // Metadata del podcast: content vacío, todo va en tags.
+    // Podcast metadata: empty content, everything is in tags.
     if (evento.content.isNotEmpty) {
       return invalido('metadata 10154 lleva content vacío');
     }
@@ -101,6 +127,7 @@ String? motivoPodcastInvalido(Evento evento) {
 
   if (evento.kind == 54) {
     // Episodio: content es el markdown, puede ir vacío.
+    // Episode: the content is the markdown, and may be empty.
     var motivo = unico('title', requerido: true);
     if (motivo != null) return motivo;
     motivo = unico('image', requerido: false, url: true);
@@ -132,6 +159,11 @@ String? motivoPodcastInvalido(Evento evento) {
   // valida NIP-51 (lib/listas.dart); acá se cierra lo propio
   // de F4: sin ítems repetidos y, en 10064, solo `p` de
   // podcasts (un `url` ahí es favorito, no authored).
+  // 10064 authored / 10054 favorites: the item shape is
+  // already validated by NIP-51 (lib/listas.dart); what is
+  // specific to F4 is closed here: no repeated items and,
+  // in 10064, only podcast `p` items (a `url` there is a
+  // favorite, not authored).
   final vistos = <String>{};
   for (final tag in evento.tags) {
     if (tag.isEmpty || (tag[0] != 'p' && tag[0] != 'url')) continue;
