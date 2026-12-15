@@ -5,6 +5,14 @@
 /// exacto en SQLite (`approximate: false`); el HyperLogLog
 /// opcional de la NIP no se emite. Si se rechaza, va `CLOSED`
 /// como manda la NIP-45.
+///
+/// Handler for the COUNT message (NIP-45): counts the events that
+/// match the filters (OR across filters, without duplicates) and
+/// replies only once. It is not a subscription: it keeps no state
+/// and streams nothing live, so it consumes no subscription quota.
+/// The count is exact in SQLite (`approximate: false`); the
+/// optional HyperLogLog from the NIP is not emitted. When it is
+/// rejected, the reply is `CLOSED`, as NIP-45 requires.
 library;
 
 import '../conexion_ws.dart';
@@ -20,6 +28,20 @@ import '../limites.dart';
 import '../mensaje_directo.dart';
 import '../sesion.dart';
 
+/// Atiende un mensaje COUNT ya decodificado: valida el query id y
+/// los filtros (cantidad y valores según la configuración), exige
+/// AUTH cuando algún filtro pide kinds privados y, si todo pasa,
+/// responde `COUNT` con el conteo exacto y `approximate: false`.
+/// Los rechazos van como `NOTICE` (sin query id usable) o
+/// `CLOSED` con el query id acotado.
+///
+/// Handles an already decoded COUNT message: validates the query
+/// id and the filters (count and values against the
+/// configuration), requires AUTH when any filter asks for private
+/// kinds and, when everything passes, replies `COUNT` with the
+/// exact count and `approximate: false`. Rejections go out as
+/// `NOTICE` (when there is no usable query id) or as `CLOSED`
+/// with the bounded query id.
 void alCount(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   if (mensaje.length < 3 || mensaje[1] is! String) {
     sesion.enviar(ws, ['NOTICE', 'error: COUNT sin query id o filtros']);
@@ -51,6 +73,8 @@ void alCount(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   }
   // Sin copias del mismo filtro: el COUNT exacto pagaba un OR
   // por copia (ver filtro.dart).
+  // No copies of the same filter: the exact COUNT paid one OR
+  // per copy (see filtro.dart).
   final filtros = Filtro.sinRepetidos([
     for (final f in crudos) Filtro((f as Map).cast<String, dynamic>()),
   ]);
@@ -61,6 +85,13 @@ void alCount(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   // revelaría cuántos privados ajenos hay; autenticado, el
   // portón SQL solo cuenta los propios/destinados (el 24133
   // efímero nunca se guarda: cuenta 0).
+  // NIP-04/17/59/78/37/46/47: counting legacy DMs (kind 4), gift
+  // wraps (1059/21059), app data (78/30078), drafts
+  // (31234/1234/10013), remote signing (24133) or wallet events
+  // (23194/23195/23196/23197) without AUTH would reveal how many
+  // private events other people have; once authenticated, the
+  // SQL gate only counts the ones owned by or addressed to that
+  // user (the ephemeral 24133 is never stored: it counts 0).
   if (filtros.any((f) =>
           pideGiftWrap(f.kinds) ||
           pideDatosApp(f.kinds) ||
