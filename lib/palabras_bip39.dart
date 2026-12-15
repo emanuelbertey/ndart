@@ -4,9 +4,24 @@
 /// nip06.dart; el test verifica largo, orden, unicidad y los
 /// vectores oficiales de NIP-06 (que fijan los índices de las
 /// palabras de esos vectores vía el checksum).
+///
+/// The English BIP39 word list (2048 words, alphabetical
+/// order, unique 4-letter prefixes): this is the data from
+/// the BIP39 spec, the same list every wallet uses. It is
+/// used by nip06.dart; the test checks its length, ordering
+/// and uniqueness, plus the official NIP-06 vectors (which
+/// pin the indices of the words in those vectors through
+/// the checksum). A word's position in the list is its
+/// 11-bit value in a mnemonic phrase, so the order must
+/// never change.
 library;
 
 /// Las 2048 palabras separadas por un espacio, en orden BIP39.
+///
+/// The 2048 words separated by single spaces, in BIP39
+/// order, as one constant string. Split it on spaces to get
+/// the list; the index of each word is its BIP39 value
+/// (for example `abandon` is 0 and `zoo` is 2047).
 const palabrasBip39Texto =
     'abandon ability able about above absent absorb abstract absurd abuse '
     'access accident account accuse achieve acid acoustic acquire across act '
