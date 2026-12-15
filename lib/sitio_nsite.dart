@@ -43,6 +43,55 @@
 /// pasan y los validan sus propios NIP. Filtros: `#d` el
 /// nombrado, `#x` la versión por agregado, `#a` snapshots y
 /// copias de un manifiesto.
+///
+/// English: NIP-5A, relay side: static sites (nsites) served
+/// from Blossom blobs. The relay hosts and downloads nothing:
+/// it stores, broadcasts and filters the manifests, which is
+/// what a host server reads to resolve a site.
+///
+/// Three kinds: root kind 15128 (replaceable, one site per
+/// author, MUST NOT carry `d`), named kind 35128 (addressable,
+/// `d` of 1-13 `[a-z0-9-]` characters not ending in `-`,
+/// because it sits next to the 50 base36 characters of the
+/// pubkey in the DNS label) and snapshot kind 5128 (regular,
+/// freezes a version: it copies the manifest `path` tags,
+/// carries exactly one `a` to its root/named manifest and
+/// exactly one aggregate `x`; 5128 falls in the NIP-90 DVM
+/// range 5000-5999 but is not a request, see dvm.dart).
+///
+/// Each manifest carries one or more
+/// `["path", "/absolute/with-file.ext", "&lt;sha256 hex64&gt;"]`
+/// tags with no repeated path (two hashes for the same path
+/// would be ambiguous for the host). The
+/// `["x", "&lt;hex64&gt;", "aggregate"]` tag is SHOULD on
+/// root/named and MUST on the snapshot, and the relay
+/// recomputes it: `hash space path` lines sorted
+/// lexicographically, SHA-256 of the concatenated UTF-8. A
+/// mismatched aggregate does not get in, because it would
+/// index a version other than the one in the signed `path`
+/// tags.
+///
+/// Copy: a root/named manifest copied from another carries
+/// exactly one `a` (immediate parent) and one `A` (lineage
+/// origin), 15128/35128 coordinates with an optional ws(s)
+/// hint; without a copy neither appears, so both or neither,
+/// and neither may point at the manifest itself. On the
+/// snapshot `a` is mandatory and `A` only if the origin was
+/// itself a copy, so there `A` is optional but unique when
+/// present.
+///
+/// Optional tags: non-repeated Blossom `server` http(s) URLs,
+/// unique non-empty `title`/`description`, a unique `source`
+/// (https or a `nostr://` git URL, NIP-34) and repeatable
+/// `["app", "&lt;kind&gt;:&lt;pubkey&gt;:&lt;d&gt;", "&lt;relay ws(s)&gt;"]`
+/// without repeats, tying the site to an app descriptor (for
+/// example 31990 NIP-89 or 32267 NIP-82). Example `content`
+/// is empty but the spec does not require it: it is left
+/// untouched. Unknown and common tags (`alt`, `client`, `t`,
+/// expiration) pass through and are validated by their own
+/// NIPs. Filters: `#d` for the named site, `#x` for the
+/// version by aggregate, `#a` for snapshots and copies of a
+/// manifest.
 library;
 
 import 'dart:convert';
@@ -52,8 +101,16 @@ import 'package:crypto/crypto.dart';
 import 'evento.dart';
 import 'hex.dart';
 
+/// Kind 5128: snapshot freezing one manifest version.
+/// Kind 5128: snapshot que congela una versión del manifiesto.
 const kindSnapshotNsite = 5128;
+
+/// Kind 15128: root manifest, one site per author, no `d` tag.
+/// Kind 15128: manifiesto raíz, un sitio por autor, sin `d`.
 const kindRaizNsite = 15128;
+
+/// Kind 35128: named manifest, addressable by its `d` tag.
+/// Kind 35128: manifiesto nombrado, direccionable por su `d`.
 const kindNombradoNsite = 35128;
 
 String _invalido(String detalle) => 'invalid: $detalle (NIP-5A)';
@@ -101,6 +158,10 @@ bool _ruta(String ruta) {
 
 /// Hash agregado de los tags `path` ya validados, como manda
 /// la spec: líneas `<hash> <ruta>\n` ordenadas, SHA-256 UTF-8.
+///
+/// English: aggregate hash of the already validated `path`
+/// tags, as the spec requires: sorted `hash space path`
+/// lines each ending in a newline, SHA-256 over the UTF-8.
 String hashAgregadoNsite(List<List<String>> paths) {
   final lineas = [for (final t in paths) '${t[2]} ${t[1]}\n']..sort();
   return sha256.convert(utf8.encode(lineas.join())).toString();
@@ -136,6 +197,10 @@ String? _coordenadaManifiesto(List<String> tag, String nombre) {
 
 /// null si no es manifiesto/snapshot NIP-5A o si está bien
 /// formado; motivo de rechazo si no.
+///
+/// English: null when the event is not a NIP-5A
+/// manifest/snapshot or when it is well formed; otherwise
+/// the rejection reason.
 String? motivoSitioNsiteInvalido(Evento evento) {
   final kind = evento.kind;
   if (kind != kindSnapshotNsite &&
