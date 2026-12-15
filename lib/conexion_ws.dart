@@ -28,6 +28,28 @@
 /// protocolo 1002, igual que sin máscara, control
 /// fragmentado, continuación sin mensaje abierto o texto
 /// que no es UTF-8 válido (1007).
+///
+/// Own WebSocket transport (RFC 6455, server only): the relay
+/// does the framing itself instead of dart:io, because dart:io
+/// assembles the whole message with no cap and only delivers it
+/// complete — the maxMensaje cap in limites.dart was checked on
+/// the already inflated string, so a raw client sending
+/// continuation frames without FIN (or a frame with a huge
+/// declared length) piled up without limit in memory before any
+/// rejection, and the rate limit never applies because no
+/// complete message ever arrives. Here the declared length is
+/// read in the frame header: if the assembled message would
+/// pass [ConexionWs.maxBytesMensaje] the connection closes with
+/// 1009 without reading the payload. The cap is in bytes and is
+/// 3x maxMensaje: a message passing the character cap in
+/// relay.dart takes at most 3 UTF-8 bytes per UTF-16 code unit,
+/// so no honest message is cut earlier than before and memory
+/// per connection stays bounded by that cap plus one socket
+/// chunk. No extensions are negotiated (no
+/// permessage-deflate): a frame with RSV set is protocol error
+/// 1002, as are an unmasked frame, a fragmented control frame,
+/// a continuation with no open message, or text that is not
+/// valid UTF-8 (1007).
 library;
 
 import 'dart:async';
@@ -40,22 +62,37 @@ import 'package:crypto/crypto.dart';
 import 'limites.dart' show CubetaTokens, controlWsPorSegundo, rafagaControlWs;
 
 /// GUID fijo del handshake RFC 6455 para el accept.
+///
+/// Fixed RFC 6455 handshake GUID for the accept value.
 const _guid = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 /// Bytes escritos sin flush antes de esperar drenaje en
 /// [ConexionWs.agregarFlujo]: acota lo que el buffer del
 /// socket puede acumular por encima de la cola de salida
 /// (cola_salida.dart) sin pagar un flush por mensaje.
+///
+/// Bytes written without flushing before waiting for drain in
+/// [ConexionWs.agregarFlujo]: bounds what the socket buffer can
+/// pile up above the output queue (cola_salida.dart) without
+/// paying a flush per message.
 const _topeSinFlush = 256 * 1024;
 
 /// Chunks de entrada vivos antes de fusionarlos en uno solo
 /// (ver el comentario de `_trozos` en [ConexionWs]).
+///
+/// Live input chunks before merging them into one (see the
+/// `_trozos` comment in [ConexionWs]).
 const _topeTrozos = 8192;
 
 /// Una conexión WebSocket aceptada, con tope de mensaje
 /// ensamblado y ping periódico. Los mensajes de texto llegan
 /// como [String] por [mensajes]; los binarios como
 /// [Uint8List] (relay.dart los rechaza: Nostr es texto).
+///
+/// One accepted WebSocket connection, with a cap on the
+/// assembled message and a periodic ping. Text messages arrive
+/// as [String] on [mensajes]; binary ones as [Uint8List]
+/// (relay.dart rejects those: Nostr is text).
 class ConexionWs {
   ConexionWs._(this._socket,
       {required this.maxBytesMensaje, required Duration intervaloPing}) {
@@ -78,6 +115,8 @@ class ConexionWs {
   }
 
   /// Tope de bytes del mensaje ensamblado (ver arriba).
+  ///
+  /// Byte cap on the assembled message (see above).
   final int maxBytesMensaje;
 
   final Socket _socket;
@@ -89,12 +128,20 @@ class ConexionWs {
   /// Cubeta de frames de control entrantes (ping/pong): sin
   /// ella un ping en pipeline forzaba un pong por frame sin
   /// techo ni cola acotada (ver limites.dart).
+  ///
+  /// Token bucket for incoming control frames (ping/pong):
+  /// without it a pipelined ping forced one pong per frame with
+  /// no ceiling and no bounded queue (see limites.dart).
   final _cubetaControl =
       CubetaTokens(rafaga: rafagaControlWs, porSegundo: controlWsPorSegundo);
 
   /// true desde que se inicia el cierre (propio, del cliente
   /// o por error de protocolo): no se entregan mensajes ni
   /// se escribe nada más que el frame close ya mandado.
+  ///
+  /// True once closing starts (ours, the client's, or a
+  /// protocol error): no messages are delivered and nothing is
+  /// written beyond the close frame already sent.
   var _cerrada = false;
   var _finAvisado = false;
   Timer? _destruccion;
@@ -126,6 +173,9 @@ class ConexionWs {
 
   /// Mensajes completos del cliente; se cierra cuando la
   /// conexión termina por cualquier vía.
+  ///
+  /// Complete messages from the client; closes when the
+  /// connection ends by any path.
   Stream<dynamic> get mensajes => _mensajes.stream;
 
   /// Acepta el upgrade de [solicitud] (ya validado como
@@ -133,6 +183,12 @@ class ConexionWs {
   /// conexión, o null si falta la clave del handshake
   /// (responde 400). No se negocia ninguna extensión ni
   /// subprotocolo, como antes con dart:io.
+  ///
+  /// Accepts the upgrade in [solicitud] (already validated as
+  /// an upgrade request by relay.dart) and returns the
+  /// connection, or null if the handshake key is missing
+  /// (answers 400; a wrong version answers 426). No extension
+  /// or subprotocol is negotiated, as before with dart:io.
   static Future<ConexionWs?> aceptar(HttpRequest solicitud,
       {required int maxBytesMensaje, required Duration intervaloPing}) async {
     final clave = solicitud.headers.value('sec-websocket-key');
@@ -194,6 +250,13 @@ class ConexionWs {
   /// acotada (con `add` sin flush dart:io acumula sin
   /// límite; ver cola_salida.dart). Termina cuando el flujo
   /// termina o la conexión se cierra.
+  ///
+  /// Output-queue pump: writes each text as one frame and waits
+  /// for drain every [_topeSinFlush] bytes, so the socket
+  /// buffer does not pile up above the bounded queue (with
+  /// `add` and no flush, dart:io accumulates without limit; see
+  /// cola_salida.dart). Ends when the stream ends or the
+  /// connection closes.
   Future<void> agregarFlujo(Stream<String> flujo) async {
     var sinFlush = 0;
     try {
@@ -217,6 +280,11 @@ class ConexionWs {
   /// Cierre ordenado: manda el frame close, espera que salga
   /// (con tope, un consumidor lento no lo frena) y destruye
   /// el socket si el cliente no cierra el suyo. Idempotente.
+  ///
+  /// Orderly close: sends the close frame with [codigo] and
+  /// [razon], waits for it to go out (capped, so a slow
+  /// consumer cannot stall it), and destroys the socket if the
+  /// client does not close its side. Idempotent.
   Future<void> cerrar([int codigo = 1000, String razon = '']) async {
     if (_cerrada) return;
     _cerrada = true;
@@ -245,6 +313,9 @@ class ConexionWs {
   }
 
   /// Corte inmediato sin handshake de cierre (ping sin pong).
+  ///
+  /// Immediate cut with no closing handshake (ping without
+  /// pong).
   void destruir() {
     if (_cerrada) {
       _socket.destroy();
@@ -288,6 +359,10 @@ class ConexionWs {
   /// [_enTrozos] bytes, pero solo pasa cada [_topeTrozos]
   /// chunks nuevos: con goteo de a 1 byte el copiado total de
   /// un mensaje de 384 KiB queda en ~9 MiB.
+  ///
+  /// Leaves everything unconsumed in a single chunk. It costs
+  /// copying [_enTrozos] bytes, but only happens every
+  /// [_topeTrozos] new chunks, so a 1-byte drip stays cheap.
   void _fusionarTrozos() {
     final fusion = Uint8List(_enTrozos);
     var escritos = 0;
@@ -306,6 +381,9 @@ class ConexionWs {
 
   /// Los primeros [n] bytes sin consumirlos (n chico: la
   /// cabecera de un frame).
+  ///
+  /// The first [n] bytes without consuming them (small n: a
+  /// frame header).
   Uint8List _mirar(int n) {
     final salida = Uint8List(n);
     var escritos = 0;
@@ -325,6 +403,8 @@ class ConexionWs {
   }
 
   /// Consume y devuelve los primeros [n] bytes.
+  ///
+  /// Consumes and returns the first [n] bytes.
   Uint8List _consumir(int n) {
     final salida = _mirar(n);
     var quedan = n;
