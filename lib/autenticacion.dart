@@ -2,15 +2,35 @@
 /// firmado, traer el `challenge` que mandó el relay en esta
 /// conexión, tag `relay` con la URL y `created_at` reciente.
 /// Devuelve la pubkey autenticada o null con motivo en [error].
+///
+/// NIP-42, relay side: validating the AUTH event
+/// (kind 22242). The relay sends a random challenge on the
+/// connection; the client answers with a signed kind 22242
+/// event carrying that exact `challenge` tag, a `relay` tag
+/// with the relay URL (ws or wss), and a recent `created_at`
+/// (within 10 minutes here). [validarAuth] returns the
+/// authenticated pubkey, or null plus a reason in
+/// [ResultadoAuth.error].
 library;
 
 import 'evento.dart';
 import 'limites.dart';
 
+/// Outcome of [validarAuth]: exactly one of [pubkey] and
+/// [error] is non-null.
 class ResultadoAuth {
+  /// Successful authentication: [pubkey] is the pubkey that
+  /// signed the AUTH event.
   ResultadoAuth.ok(this.pubkey) : error = null;
+
+  /// Failed authentication: [error] explains why, in a form
+  /// suitable for the OK message sent back to the client.
   ResultadoAuth.fallo(this.error) : pubkey = null;
+
+  /// Authenticated pubkey on success, null on failure.
   final String? pubkey;
+
+  /// Rejection reason on failure, null on success.
   final String? error;
 }
 
@@ -22,6 +42,22 @@ class ResultadoAuth {
 /// challenge inventado bloquearon el isolate ~1 s y un usuario
 /// normal esperó 609-782 ms su EOSE. El handler manda la firma
 /// al pool de isolates (como EVENT) solo si esto pasa.
+///
+/// Every cheap AUTH check, without verifying the signature:
+/// kind, event shape and id, challenge, relay tag, size cap
+/// and freshness. Returns null when the event passes, or a
+/// rejection reason otherwise. This runs before Schnorr
+/// verification on purpose: an AUTH with somebody else's
+/// challenge must not cost the expensive verification on the
+/// main isolate (measured: 10 connections times 60 well
+/// signed AUTH events with invented challenges blocked the
+/// isolate for about 1 s, and a normal user waited
+/// 609-782 ms for their EOSE). The WebSocket handler sends
+/// the signature to the isolate pool, like EVENT, only when
+/// this passes. [desafio] is the challenge issued on this
+/// connection (null when none was issued), and
+/// [ahoraSegundos] overrides the current time, in Unix
+/// seconds, mainly for tests.
 String? motivoAuthSinFirma(Evento e, String? desafio, {int? ahoraSegundos}) {
   if (desafio == null) {
     return 'auth-required: no hay desafío AUTH en esta conexión';
@@ -32,6 +68,10 @@ String? motivoAuthSinFirma(Evento e, String? desafio, {int? ahoraSegundos}) {
   // Tope de tamaño antes de hashear (ver limites.dart,
   // maxTamanoAuth): el AUTH legítimo es chico y uno de 110 KB
   // cobraba el SHA-256 entero en el hilo principal.
+  // Size cap before hashing (see limites.dart,
+  // maxTamanoAuth): a legitimate AUTH is small, and a
+  // 110 KB one used to charge the whole SHA-256 to the
+  // main isolate.
   if (authDemasiadoGrande(e.content, e.tags)) {
     return 'invalid: AUTH demasiado grande '
         '(máximo $maxTamanoAuth caracteres entre content y tags)';
@@ -63,6 +103,12 @@ String? motivoAuthSinFirma(Evento e, String? desafio, {int? ahoraSegundos}) {
 /// Validación completa sincrónica (firma en este isolate), para
 /// quien no tiene pool a mano. El handler WS usa
 /// [motivoAuthSinFirma] + pool.
+///
+/// Full synchronous validation, signature included, on this
+/// isolate: for callers without an isolate pool at hand.
+/// The WebSocket handler instead uses [motivoAuthSinFirma]
+/// plus the pool. [desafio] and [ahoraSegundos] mean the
+/// same as in [motivoAuthSinFirma].
 ResultadoAuth validarAuth(Evento e, String? desafio, {int? ahoraSegundos}) {
   final motivo = motivoAuthSinFirma(e, desafio, ahoraSegundos: ahoraSegundos);
   if (motivo != null) return ResultadoAuth.fallo(motivo);
