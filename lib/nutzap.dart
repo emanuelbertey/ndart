@@ -43,14 +43,69 @@
 /// que puede no tener guardado ni estar actualizado.
 ///
 /// Tags desconocidos pasan (`alt`, `t`, … los validan sus
-/// NIP), como en el resto de los validadores.
+/// NIP), como en el resto de los validadores.///
+/// NIP-61 nutzaps, relay side: a nutzap is a P2PK Cashu token
+/// where the payment itself is the receipt. The relay does
+/// not talk to the mint, does not verify DLEQ against its
+/// keyset and does not know whether the proof was already
+/// spent (that belongs to the redeeming client and the
+/// observer, as the spec says): it validates the shape so a
+/// broken 9321 — a proof without a P2PK lock, locks mixed
+/// across different keys, no recipient, no mint — is neither
+/// stored nor broadcast as if it were redeemable money.
+///
+/// Kind 10019 (replaceable, generic NIP-01 replacement): how
+/// to send ecash to the author. At least one ws(s) `relay`
+/// where they read nutzaps, at least one http(s) `mint` they
+/// accept (with optional base units as markers: `sat`,
+/// `usd`, …) and exactly one P2PK `pubkey`: the NIP-60
+/// wallet key, never the author's Nostr identity (a MUST in
+/// the spec). Accepted as x-only hex64 — the client prepends
+/// `02` when locking, as the spec requires — or already
+/// prefixed with `02` (66 hex), which is how some clients
+/// publish it. Empty `content`.
+///
+/// Kind 9321: the nutzap. One or more `proof` tags, each a
+/// Cashu proof in JSON: positive integer `amount`, keyset
+/// `id` (hex16, or hex66 starting `01` for v2 keysets),
+/// compressed point `C` and a NUT-11 P2PK `secret` (a list
+/// whose first element is `P2PK` and whose second is an
+/// object with a hex64 `nonce` and `data` holding `02`
+/// followed by hex64), with a well-formed optional `dleq`
+/// when present (the spec example does not carry one, so it
+/// is not required). All proofs locked to the same key:
+/// mixing locks would inflate the amount the recipient can
+/// redeem. No repeated proof (the same `secret`/`C` counted
+/// twice). Exactly one `u` with the mint's http(s) URL,
+/// exactly one `p` with the recipient, optional `unit`
+/// (without the tag it means `sat`), at most one `e` to the
+/// nutzapped event (optional ws(s) hint) and/or one `a` to
+/// its addressable coordinate, and optional `k` with the
+/// nutzapped kind (with an `a`, it must match). `content` is
+/// the optional comment.
+///
+/// Redemption is recorded with the NIP-60 history 7376: the
+/// public `redeemed` `e` plus the sender's `p` (cashu.dart
+/// lets that through). Whether the mint is one of the
+/// recipient's 10019 mints and the lock is their `pubkey`
+/// is checked by the observing client: the relay does not
+/// tie the 9321 to a 10019 it may not have stored or may
+/// hold outdated.
+///
+/// Unknown tags pass through (`alt`, `t`, … are validated by
+/// their own NIPs), as in the rest of the validators.
 library;
 
 import 'dart:convert';
 
 import 'evento.dart';
 
+/// Kind 10019: how to send ecash to the author (relays,
+/// accepted mints and the P2PK wallet pubkey).
 const kindInfoNutzap = 10019;
+
+/// Kind 9321: a nutzap, P2PK-locked Cashu proofs sent to a
+/// recipient.
 const kindNutzap = 9321;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -185,6 +240,13 @@ String? _claveP2pk(String valor) {
 
 /// null si no es un kind NIP-61 o si está bien formado; motivo
 /// de rechazo si no.
+///
+/// Returns null when [evento] is not a NIP-61 kind or is
+/// well formed; otherwise the rejection reason. Checks the
+/// `relay`/`mint`/`pubkey` tags on the info event (10019)
+/// and the P2PK-locked `proof` tags, `u`, `p`, `unit`, `e`,
+/// `a` and `k` on the nutzap (9321), as described in the
+/// library documentation.
 String? motivoNutzapInvalido(Evento evento) {
   if (evento.kind != kindInfoNutzap && evento.kind != kindNutzap) {
     return null;
