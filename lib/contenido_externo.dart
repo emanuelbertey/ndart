@@ -19,6 +19,30 @@
 /// kind referenciado de otros NIP (25/18/22/89) y no es un
 /// tipo NIP-73. Tipos fuera de la tabla de la spec se
 /// rechazan, salvo blockchain, donde la cadena es libre.
+///
+/// NIP-73 external content identifiers, relay side: an `i`
+/// tag references an outside object (a URL, a book, a
+/// podcast, a place, a transaction…) and a `k` tag declares
+/// its type, so clients can query by exact `#i` or by type
+/// `#k`. In NIP-22 comments the root uses the uppercase
+/// `I`/`K` pair with the same values. The relay validates
+/// the normalized form from the spec table and that every
+/// `i` has its `k` (and that no type `k` is orphaned or
+/// mismatched), then stores, broadcasts and filters by
+/// `#i`/`#k`/`#I`/`#K`.
+///
+/// The `i` tag of other NIPs is left alone: in kind 10011
+/// it is the NIP-39 external identity, in kind 1063 the
+/// NIP-94 infohash, in kind 2003 the NIP-35 catalog
+/// reference, in kinds 5000-7000 the NIP-90 job input
+/// (imdb:/tmdb:/tcat:…) and in kind 38383 the `k` is the
+/// sell/buy side of a NIP-69 P2P order, not a type. In
+/// kind 9802 highlights the NIP-84 spec uses the source
+/// `i` without requiring `k`, so there `k` is optional but
+/// must match when present. A numeric `k` is the referenced
+/// kind of other NIPs (25/18/22/89), not a NIP-73 type.
+/// Types outside the spec table are rejected, except
+/// blockchain, where the chain name is free.
 library;
 
 import 'evento.dart';
@@ -56,6 +80,18 @@ bool _urlWeb(String valor, {required bool normalizada}) {
 
 /// Tipo NIP-73 que declara el valor de un tag `i`, o null si
 /// no es un identificador de la tabla de la spec bien formado.
+///
+/// Returns the NIP-73 type that an `i` tag value declares,
+/// or null when [valor] is not a well-formed identifier
+/// from the spec table. The type is what the matching `k`
+/// tag must carry: `web` for a normalized http(s) URL (no
+/// fragment, lowercase scheme and host), `#` for a hashtag,
+/// `isbn`, `geo`, `osm`, `iso3166`, `isan` or `doi` for
+/// those prefixed forms, `podcast:guid` (or its `item:` /
+/// `publisher:` variants) for podcast GUIDs, and
+/// `&lt;chain>:tx` / `&lt;chain>:address` for blockchain
+/// transactions and addresses, where the chain name is
+/// free. Empty or space-padded values return null.
 String? tipoContenidoExterno(String valor) {
   if (valor.isEmpty || valor.trim() != valor) return null;
   if (valor.startsWith('http://') || valor.startsWith('https://')) {
@@ -150,6 +186,21 @@ String? _par(Evento evento, String letraI, String letraK,
 
 /// null si el evento no trae `i`/`I` NIP-73 o está bien
 /// formado; motivo de rechazo si no.
+///
+/// Returns null when [evento] carries no NIP-73 `i`/`I`
+/// tags or is well formed; otherwise a rejection reason.
+/// Each `i` must be a normalized identifier from the spec
+/// table (see [tipoContenidoExterno]) with an optional
+/// http(s) hint, must not repeat, and needs a `k` tag
+/// declaring its type; a `k` type with no matching `i` is
+/// also rejected, while a numeric `k` (the referenced kind
+/// of other NIPs) is ignored. The uppercase `I`/`K` root
+/// pair of NIP-22 comments is checked the same way. Kinds
+/// where `i` or `k` means something else (10011, 1063,
+/// 2003, 30385, 38383, 30063, 3063, 30166 and the DVM
+/// range 5000-7000) are skipped, and in kind 9802
+/// highlights the `k` is optional but must match when
+/// present.
 String? motivoContenidoExternoInvalido(Evento evento) {
   // i con otro significado: identidad NIP-39 / infohash
   // NIP-94 / catálogo NIP-35 / entrada DVM NIP-90 / id de
