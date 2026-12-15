@@ -1,6 +1,10 @@
 /// Conteos exactos NIP-45 con cache por generación de la
 /// base, pista `auth` de NIP-67 y registros para negentropy
 /// NIP-77.
+///
+/// Exact NIP-45 counts with a cache keyed by the database
+/// generation, the NIP-67 `auth` hint and records for
+/// NIP-77 negentropy.
 library;
 
 import 'dart:convert';
@@ -15,7 +19,16 @@ import 'config_relay.dart';
 import 'sqlite_preparadas.dart';
 import 'tag_conductor.dart';
 
+/// Exact counts and existence checks over the stored events:
+/// NIP-45 COUNT, the NIP-67 `auth` hint and the
+/// (created_at, id) records NIP-77 negentropy reconciles.
+/// Results respect the same privacy gates as regular queries:
+/// private kinds are only visible to their authenticated
+/// owners and private NIP-29 groups stay hidden.
 class ConteosSqlite {
+  /// Creates the counter over the shared database, prepared
+  /// statements and privacy gates; [config] defaults to the
+  /// relay-wide configuration.
   ConteosSqlite(
       this._db, this._preparadas, this._portones, this._purgarExpirados,
       [ConfigRelay? config])
@@ -23,6 +36,10 @@ class ConteosSqlite {
 
   /// Config: [cache] conteos_mb es el presupuesto propio de
   /// este cache, con desalojo LRU por bytes estimados.
+  ///
+  /// The relay configuration; its count-cache budget
+  /// (conteos_mb) bounds this cache, with LRU eviction by
+  /// estimated bytes.
   final ConfigRelay config;
 
   late final _conteosCache = CacheLruBytes<String, (int, int, int)>(
@@ -66,6 +83,18 @@ class ConteosSqlite {
   /// y todo 93 ms de mediana por COUNT idéntico). La pista
   /// `more` de NIP-67 que cae a este conteo exacto (solape o
   /// limit: 0) usa el mismo cache.
+  ///
+  /// NIP-45: how many stored events match [filtros] (OR
+  /// between filters, without duplicates). The count is exact,
+  /// never approximated, and a filter's `limit` does not cap
+  /// it: the limit bounds how many events are returned, and
+  /// here none are. Expired events (NIP-40) are purged first.
+  /// [autenticados] are the pubkeys authenticated on the
+  /// connection, whose private events may be counted;
+  /// [ocultarGrupos] and [ocultarMetadatosGrupos] are the
+  /// private NIP-29 groups to hide. Repeating the same count
+  /// with no writes in between is served from a cache that any
+  /// database write invalidates.
   int contar(List<Filtro> filtros,
       {Set<String> autenticados = const {},
       Set<String> ocultarGrupos = const {},
@@ -169,6 +198,14 @@ class ConteosSqlite {
   /// cada REQ anónimo (medido con banco Python, 20.000 wraps:
   /// REQ kinds[1] limit1 tardaba ~134 ms aunque el filtro ni
   /// podía matchear un 1059).
+  ///
+  /// NIP-67 `auth` hint: whether any event matches [filtros]
+  /// but stayed hidden because the connection is not
+  /// authenticated (legacy DM kind 4, gift wrap 1059, app data
+  /// 78/30078, drafts, or a private NIP-29 group). It is an
+  /// existence check with LIMIT 1, not a count, so an
+  /// anonymous REQ can be told that authenticating might
+  /// reveal more.
   bool hayOcultosPorAuth(List<Filtro> filtros,
       {Set<String> ocultarGrupos = const {},
       Set<String> ocultarMetadatosGrupos = const {}}) {
@@ -278,6 +315,8 @@ class ConteosSqlite {
         [...paramsDonde, ...paramsG]).isNotEmpty;
   }
 
+  /// Total number of stored events, after purging expired
+  /// ones (NIP-40).
   int get cantidad {
     _purgarExpirados();
     return _db.select('SELECT COUNT(*) AS c FROM events').first['c'] as int;
@@ -291,6 +330,12 @@ class ConteosSqlite {
   /// rechazado tardaba 668 ms de mediana cargando todo, contra
   /// 81 ms con LIMIT 50001, y ese tiempo bloquea el
   /// isolate que atiende a todos los demás clientes.
+  ///
+  /// The (created_at, id) records matching [filtro], oldest
+  /// first, for NIP-77 negentropy. [limite] bounds the query:
+  /// the handler asks for cap + 1 and rejects when the extra
+  /// row arrives, without loading the whole set first. The
+  /// same privacy gates as [contar] apply.
   List<(int, String)> registros(Filtro filtro,
       {required int limite,
       Set<String> autenticados = const {},
