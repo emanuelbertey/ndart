@@ -21,6 +21,32 @@
 /// redirecciones es del cliente. Las respuestas van por
 /// comentarios kind 1111 (NIP-22, ya soportado con
 /// raíz `A`/`K=39701`). Tags desconocidos pasan.
+///
+/// NIP-B0, relay side: web bookmarks of kind 39701
+/// (addressable: replaced per author+kind+`d`, filtered
+/// by `#d`/`#t` through NIP-01/SQLite). The `d` tag is
+/// the bookmarked URI and, when the scheme is https, it
+/// drops everything before the hostname
+/// (`alice.blog/post`, not `https://alice.blog/post`),
+/// so a client asks for a URI's bookmark with a single
+/// canonical `#d`. Other schemes keep the full URI
+/// (`http://…`, `gemini://…`), because without a scheme
+/// they could not be told apart from implicit https.
+/// The `content` is the description (it may be empty)
+/// and the spec tags are `t` topics (validated as
+/// hashtags by perfil.dart, as in any kind),
+/// `published_at` for first publication and `title` for
+/// the link title.
+///
+/// The relay validates the shape and that `d` is
+/// canonical (lowercase host, no credentials: a `d`
+/// with userinfo would leak the password to every
+/// subscriber and would never match the `#d` a client
+/// builds); fetching the page, resolving the title or
+/// following redirects is the client's job. Replies go
+/// through kind 1111 comments (NIP-22, already
+/// supported with root `A`/`K=39701`). Unknown tags
+/// pass through.
 library;
 
 import 'evento.dart';
@@ -129,6 +155,10 @@ String? _motivoD(String d) {
 }
 
 /// null si no es marcador o si está bien formado.
+///
+/// Returns null when the event is not a web bookmark or
+/// when it is well formed; otherwise the rejection
+/// reason. Only kind 39701 is checked.
 String? motivoMarcadorWebInvalido(Evento evento) {
   if (evento.kind != 39701) return null;
 
