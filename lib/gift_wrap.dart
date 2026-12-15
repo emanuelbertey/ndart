@@ -25,22 +25,61 @@
 ///   el wrap que le p-taguea aunque lo firmó la clave
 ///   descartable, y la tumba impide que resucite (la spec lo
 ///   pide SHOULD; el vanish NIP-62 ya hacía lo mismo).
+///
+/// NIP-59, relay side: gift wrap.
+///
+/// Layers: rumor (unsigned, inside) -> seal kind 13 (signed by
+/// the real author, tags ALWAYS empty, NIP-44 content) ->
+/// gift wrap kind 1059 (throwaway key, `p` tag to the
+/// recipient, NIP-44 content holding the seal), or its
+/// ephemeral variant kind 21059 (same shape; the relay does
+/// NOT store it: NIP-01 ephemeral semantics, 20000-29999).
+///
+/// What the relay does here:
+/// - validates the shape: content shaped like a NIP-44 v2
+///   payload (without decrypting: it has no keys), at least
+///   one `p` recipient as hex64, no repeats, optional ws/wss
+///   relay hint; other routing tags (NIP-13 PoW nonce,
+///   NIP-40 expiration) pass through.
+/// - the seal 13 is never published on its own: it is an inner
+///   layer and broadcasting it would reveal the real author;
+///   it only travels inside the wrap (like the NIP-98 token
+///   27235, it does not go over WS).
+/// - serves 1059 only to its NIP-42 authenticated recipient in
+///   REQ/COUNT/negentropy/broadcast (SQL gate in
+///   almacen_sqlite + evento_handler), and the ephemeral 21059
+///   only live to its authenticated recipient: asking for it
+///   without auth is auth-required and it is never stored.
+/// - deletion: the recipient can delete, with kind 5 (NIP-09),
+///   the wrap `p`-tagging them even though the throwaway key
+///   signed it, and the tombstone keeps it from coming back
+///   (the spec asks this as SHOULD; the NIP-62 vanish already
+///   did the same).
 library;
 
 import 'evento.dart';
 import 'nip44.dart';
 
 /// Kinds gift wrap que el relay rutea a un destinatario.
+///
+/// Gift wrap kinds the relay routes to a recipient.
 const kindsGiftWrap = {1059, 21059};
 
+/// Whether [kind] is a gift wrap kind (1059 or 21059).
 bool esGiftWrap(int kind) => kindsGiftWrap.contains(kind);
 
 /// ¿El filtro pide explícitamente gift wrap? (sin kinds no
 /// cuenta: un REQ amplio no se rechaza, el portón oculta).
+///
+/// Whether the filter explicitly asks for gift wrap (no kinds
+/// does not count: a broad REQ is not rejected, the gate
+/// hides them instead).
 bool pideGiftWrap(Iterable<int>? kinds) =>
     kinds != null && kinds.any(esGiftWrap);
 
 /// Destinatarios `p` de un wrap (ya validados al entrar).
+///
+/// `p` recipients of a wrap (already validated on entry).
 List<String> destinatariosGiftWrap(Evento evento) => [
       for (final t in evento.tags)
         if (t.length >= 2 && t[0] == 'p') t[1],
@@ -56,6 +95,15 @@ bool _urlRelayValida(String valor) {
 }
 
 /// null si no es sello/wrap o si está bien formado; motivo si no.
+///
+/// Null if the event is neither seal nor wrap, or if it is
+/// well formed; otherwise the rejection reason. For a seal
+/// (kind 13) the tags must be empty and the content a valid
+/// NIP-44 v2 payload. For a wrap (1059/21059) the content
+/// must be a valid NIP-44 v2 payload and there must be at
+/// least one `p` tag holding a hex64 recipient pubkey, with
+/// no repeated recipient and, when present, a ws/wss relay
+/// hint. The relay never decrypts: it has no keys for this.
 String? motivoGiftWrapInvalido(Evento evento) {
   String invalido(String detalle) => 'invalid: $detalle (NIP-59)';
   if (evento.kind == 13) {
