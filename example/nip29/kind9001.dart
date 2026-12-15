@@ -1,0 +1,42 @@
+// NIP-29, kind 9001: removing a member from a group.
+//
+// Kind 9001 (`remove-user`) is the counterpart of kind 9000:
+// an admin signs it with an `h` tag naming the group and a
+// `p` tag naming the user to remove. The relay stores it in
+// the group's canonical moderation sequence and republishes
+// the rebuilt member list as kind 39002. Even in a private
+// group, the removed user still receives this event (the
+// broadcast gate in `porton_grupo.dart` lets the target of a
+// 9000/9001 through), so their client learns about the
+// removal instead of silently going deaf.
+//
+// Run it from the package root:
+//
+//   dart run example/nip29/kind9001.dart
+
+import 'package:ndart/claves.dart';
+import 'package:ndart/evento.dart';
+import 'package:ndart/grupo_nip29.dart';
+
+void main() {
+  final admin = ClavesNostr.generar();
+  final member = ClavesNostr.generar();
+
+  // The admin removes the member from group "club".
+  final removeUser = Evento.crear(
+    admin,
+    kind: 9001,
+    content: '',
+    tags: [
+      ['h', 'club'],
+      ['p', member.publica],
+    ],
+  );
+  print('remove-user kind: ${removeUser.kind}, '
+      'valid: ${removeUser.validar() == null}');
+
+  // The tag helpers read the group id and the removed user
+  // back out of the event.
+  print('group: ${tag1DeGrupo(removeUser, 'h')}');
+  print('removed: ${tag1DeGrupo(removeUser, 'p') == member.publica}');
+}
