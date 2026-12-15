@@ -15,8 +15,33 @@
 /// 96 (archivos HTTP, deprecado a favor de B7): se declara
 /// por la lista 10096 que el relay guarda/difunde y los
 /// helpers de cliente; el relay no es servidor de archivos.
+///
+/// In English: the NIPs declared in NIP-11, in one place.
+/// The relay information document (relay.dart) uses them,
+/// and so does the relay's own NIP-66 publication
+/// (publicacion_relay.dart, one `N` tag per NIP). The
+/// letter extensions do not go into `supported_nips` (a
+/// list of numbers): they are declared separately, without
+/// faking a number. 7/8/19/21/27/44/49/55 are project
+/// libraries: the relay does not decrypt other people's
+/// DMs, the protocol carries hex rather than bech32, and
+/// the relay never sees the private key or the password of
+/// an ncryptsec. 65/66 are always served and validated;
+/// publishing them outward only happens with `publication`
+/// auto_push = true. 16 (range-based treatment) is today
+/// part of the NIP-01 text; it is declared anyway, tested
+/// in test/nip16_test.dart. 20 (OK/CLOSED command results)
+/// is likewise part of the NIP-01 text today; declared
+/// anyway, tested in test/nip20_test.dart. 96 (HTTP file
+/// storage, deprecated in favor of B7) is declared for the
+/// kind 10096 list the relay stores and broadcasts and for
+/// the client helpers; the relay is not a file server.
 library;
 
+/// NIPs numéricos declarados en el `supported_nips` de
+/// NIP-11 y en los tags `N` de la publicación NIP-66.
+/// The numeric NIPs declared in NIP-11 `supported_nips`
+/// and in the `N` tags of the NIP-66 publication.
 const nipsSoportados = [
   1,
   2,
@@ -106,6 +131,10 @@ const nipsSoportados = [
   99,
 ];
 
+/// Extensiones con letra declaradas aparte: no entran en
+/// `supported_nips`, que solo admite números.
+/// The letter extensions declared separately: they do not
+/// go into `supported_nips`, which only takes numbers.
 const extensionesNipSoportadas = [
   '5A',
   '7D',
