@@ -4,6 +4,14 @@
 /// cifra desde el 1). Cifra y descifra igual (XOR con el
 /// flujo). También HChaCha20, la derivación de subclave de
 /// XChaCha20 (nonce de 24 bytes, NIP-49).
+///
+/// In-house ChaCha20 (RFC 8439): a 32-byte key, a 12-byte
+/// nonce and a block counter starting at [contadorInicial]
+/// (0 in NIP-44; the NIP-49 AEAD uses block 0 for the
+/// Poly1305 key and encrypts from block 1). Encryption and
+/// decryption are the same operation (XOR with the key
+/// stream). Also HChaCha20, the subkey derivation of
+/// XChaCha20 (24-byte nonce, NIP-49).
 library;
 
 import 'dart:typed_data';
@@ -40,6 +48,15 @@ int _palabra(List<int> bytes, int offset) =>
     (bytes[offset + 2] << 16) |
     (bytes[offset + 3] << 24);
 
+/// Cifra o descifra [datos] con ChaCha20: [clave] de 32
+/// bytes, [nonce] de 12 bytes y contador de bloque desde
+/// [contadorInicial]. La operación es su propia inversa.
+///
+/// Encrypts or decrypts [datos] with ChaCha20: a 32-byte
+/// [clave] (key), a 12-byte [nonce] and a block counter
+/// starting at [contadorInicial]. The operation is its own
+/// inverse, so the same call decrypts what it encrypted.
+/// Throws [ArgumentError] on a wrong key or nonce length.
 Uint8List chacha20(List<int> clave, List<int> nonce, List<int> datos,
     {int contadorInicial = 0}) {
   if (clave.length != 32) {
@@ -77,6 +94,13 @@ Uint8List chacha20(List<int> clave, List<int> nonce, List<int> datos,
 /// HChaCha20: subclave de 32 bytes desde [clave] y los primeros
 /// 16 bytes del nonce XChaCha; sin la suma final del bloque,
 /// salida palabras 0-3 y 12-15 del estado tras las rondas.
+///
+/// HChaCha20: derives a 32-byte subkey from [clave] (key)
+/// and the first 16 bytes of the XChaCha nonce, [nonce16];
+/// unlike a ChaCha20 block there is no final addition of
+/// the input state, and the output is state words 0-3 and
+/// 12-15 after the rounds. Throws [ArgumentError] on a
+/// wrong key or nonce length.
 Uint8List hchacha20(List<int> clave, List<int> nonce16) {
   if (clave.length != 32) {
     throw ArgumentError('HChaCha20: clave de 32 bytes');
