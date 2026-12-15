@@ -1,6 +1,13 @@
 /// Reconstrucción del estado de un grupo NIP-29 desde los
 /// eventos guardados (secuencia de moderación + metadata
 /// firmada por este relay), con cache LRU global del almacén.
+///
+/// Rebuilding a NIP-29 group's state from the stored events
+/// (the moderation sequence plus the metadata this relay
+/// signed), backed by the store-wide LRU cache. There is no
+/// separate group table: the stored events are the source of
+/// truth, and [estadoGrupo] replays them whenever the cache
+/// misses.
 library;
 
 import 'estado_grupo.dart';
@@ -9,6 +16,14 @@ import 'tags_grupo.dart';
 
 /// Estado reconstruido del grupo [id], o null si no es un grupo
 /// gestionado en este relay.
+///
+/// The rebuilt state of group [id], or null when it is not a
+/// group managed by this relay. Served from the store-wide
+/// LRU cache when present (a hit also marks the entry as
+/// recently used); on a miss the state is rebuilt with
+/// [reconstruirGrupo] and cached, including the null result
+/// for unknown groups, so repeated lookups stay cheap.
+/// Callers that change a group must invalidate its entry.
 EstadoGrupo? estadoGrupo(Sesion sesion, String id) {
   final estados = sesion.cacheGruposGlobal.estados;
   if (estados.containsKey(id)) {
@@ -19,11 +34,35 @@ EstadoGrupo? estadoGrupo(Sesion sesion, String id) {
   return estado;
 }
 
+/// Reconstruye el estado del grupo [id] desde cero, sin pasar
+/// por la cache; null si el grupo no existe en este relay.
+///
+/// Rebuilds the state of group [id] from scratch, bypassing
+/// the cache; null when the group does not exist on this
+/// relay. Two sources are merged, in this order:
+///
+/// 1. The metadata this relay itself signed (kinds 39000,
+///    39001 and 39002 with a `d` tag equal to [id]): 39000
+///    marks the group as existing and sets its fields and
+///    flags, 39001 seeds members with their roles and 39002
+///    seeds members without roles. This is what lets a
+///    migrated or forked group exist here even without a
+///    local moderation sequence.
+/// 2. The stored moderation sequence (kinds 9000, 9001,
+///    9002, 9005, 9007 and 9010 with an `h` tag equal to
+///    [id]), replayed in insertion order: 9007 creates the
+///    group and makes its signer member and admin, 9000
+///    adds a member with optional roles, 9001 removes one,
+///    9002 replaces the metadata and 9010 replaces the pin
+///    list with its `e`/`a` tags. Kind 9005 (delete-event)
+///    is part of the sequence but changes no group state.
 EstadoGrupo? reconstruirGrupo(Sesion sesion, String id) {
   final db = sesion.almacen.db;
   final estado = EstadoGrupo(id);
   // Migración/fork: metadata 39000 firmada por este relay sin
   // secuencia de moderación local también define el grupo.
+  // Migration/fork: relay-signed 39000 metadata with no local
+  // moderation sequence still defines the group.
   final identidad = sesion.identidad;
   if (identidad != null) {
     final metas = db.select(
