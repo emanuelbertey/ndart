@@ -29,6 +29,39 @@
 /// rechaza, igual que en las listas NIP-51. Sin tags ni
 /// content vale como retirar la declaración. Tags genéricos
 /// sin `:` (alt, expiration, client...) pasan.
+///
+/// English: NIP-85, relay side: Trusted Assertions and
+/// provider declarations.
+///
+/// A provider signs addressable assertions about a subject:
+/// kind 30382 user (`d` = pubkey), 30383 event (`d` = id),
+/// 30384 addressable event (`d` = coordinate
+/// `kind:pubkey:d`, kind 30000-39999) and 30385 external
+/// NIP-73 identifier (`d` = value of the `i` tag, with its
+/// `k` type tag). Results go in tags from the spec tables
+/// per kind (rank 0-100, counts, active hours 0-24, common
+/// topics `t` in 30382, and so on); undeclared result tags
+/// pass, because provider and client may agree on their own,
+/// but a tag declared for another kind (for example
+/// `followers` in 30383) is malformed. The subject tag
+/// `p`/`e`/`a` (and `i` in 30385) is optional and, when
+/// present, must carry the same value as `d`, with an
+/// optional ws(s) relay hint, as the spec says. An assertion
+/// with no result tag asserts nothing and is rejected.
+/// Replacement by provider+kind+`d` is already handled by
+/// NIP-01/SQLite; whether the provider uses one key per
+/// algorithm is its own business, the relay cannot know.
+///
+/// Kind 10040 declares the user's preferred providers: each
+/// tag is `["&lt;kind&gt;:&lt;tag&gt;", &lt;service pubkey&gt;,
+/// &lt;ws(s) relay&gt;]` with kind 30382-30385 and a result
+/// tag of that kind (or a custom one shaped like a tag
+/// name); the same result may have several providers. The
+/// private list goes NIP-44-encrypted in `content`: plain
+/// text is rejected, as in NIP-51 lists. No tags and no
+/// content counts as withdrawing the declaration. Generic
+/// tags without `:` (alt, expiration, client, and so on)
+/// pass.
 library;
 
 import 'contenido_externo.dart';
@@ -284,6 +317,12 @@ String? _motivoProveedores(Evento evento) {
 }
 
 /// null si el evento no es NIP-85 o está bien formado.
+///
+/// English: returns null when [evento] is not a NIP-85 event
+/// (kinds 30382-30385 and 10040) or is well formed;
+/// otherwise returns the rejection reason, starting with
+/// `invalid:` and ending with `(NIP-85)`, ready to send back
+/// to the publishing client.
 String? motivoAsercionInvalida(Evento evento) {
   if (_resultados.containsKey(evento.kind)) {
     return _motivoAsercion(evento);
