@@ -15,6 +15,26 @@
 /// se comprueba el alcance (`kind:`/`relay:`/`author:`/
 /// `tag:` combinan como filtro: mismo tipo = alternativas,
 /// tipos distintos = todos, ausente = sin restricción).
+///
+/// NIP-CD slash commands, relay side plus executor
+/// library: a service publishes its addressable kind
+/// 31992 definition (`d`, `command` without `/`, `title`,
+/// `description`, ordered `arg` tags and `s` scopes), the
+/// user keeps installed commands in the NIP-51 kind 10992
+/// list (`a` items pointing at 31992 definitions), and an
+/// invocation is plain text at the start of the `content`
+/// of any event, with no tags: the relay stores and
+/// broadcasts it like any other event and executes
+/// nothing (running the command is up to the service that
+/// owns the definition; a client without support still
+/// sends the text as-is). This module validates the shape
+/// of 31992/10992 and, for the executor, parses an
+/// invocation against a definition (a `@nostr:npub...`
+/// qualifier or a bare one, typed arguments, `text`
+/// consuming the rest) and checks the scope (`kind:`,
+/// `relay:`, `author:` and `tag:` combine like a filter:
+/// same type means alternatives, different types must all
+/// match, and an absent type means no restriction).
 library;
 
 import 'evento.dart';
@@ -72,6 +92,21 @@ bool _alcanceValido(String valor) {
 
 /// null si no es definición/lista NIP-CD o si está bien
 /// formada; motivo de rechazo si no.
+///
+/// Validates the shape of a NIP-CD definition (kind
+/// 31992) or installed-commands list (kind 10992).
+/// Returns `null` when the event is neither of those
+/// kinds or when it is well formed, and a rejection
+/// reason otherwise. A 10992 list may only point, without
+/// repeats, at 31992 coordinates with a non-empty `d`
+/// and an optional `ws`/`wss` relay hint; an empty list
+/// uninstalls everything. A 31992 definition needs one
+/// non-empty `d`, `command`, `title` and `description`
+/// (the command has no leading `/`, whitespace or `@`),
+/// ordered `arg` tags (required first, at most one
+/// optional non-text argument, a single `text` argument
+/// last, options only for `enum`) and well-formed,
+/// non-repeated `s` scopes.
 String? motivoComandoSlashInvalido(Evento evento) {
   if (evento.kind != 31992 && evento.kind != 10992) return null;
   List<List<String>> tags(String nombre) => [
@@ -202,28 +237,68 @@ String? motivoComandoSlashInvalido(Evento evento) {
 }
 
 /// Un argumento declarado en una definición 31992.
+///
+/// One argument declared in a kind 31992 definition,
+/// mirroring a single `arg` tag: `[arg, name, type,
+/// required|optional, label, options...]`.
 class ArgumentoSlash {
+  /// Creates an argument declaration; [opciones] is only
+  /// used by `enum` arguments.
   const ArgumentoSlash(this.nombre, this.tipo, this.requerido, this.etiqueta,
       [this.opciones = const []]);
 
+  /// Argument name, unique within the definition and
+  /// without whitespace; invocation values are keyed by it.
   final String nombre;
+
+  /// Argument type: `pubkey`, `event`, `address`,
+  /// `relay`, `number`, `bool`, `enum`, `word` or `text`.
   final String tipo;
+
+  /// Whether the invocation must supply this argument.
   final bool requerido;
+
+  /// Human-readable label shown by clients.
   final String etiqueta;
+
+  /// Allowed values for an `enum` argument; empty for
+  /// every other type.
   final List<String> opciones;
 }
 
 /// Definición 31992 parseada, lista para matchear
 /// invocaciones. Se construye de un evento ya validado.
+///
+/// A parsed kind 31992 definition, ready to match
+/// invocations against. Build it from an event that
+/// already passed [motivoComandoSlashInvalido], with
+/// [DefinicionSlash.desdeEvento].
 class DefinicionSlash {
+  /// Creates a definition from its already-parsed parts.
   const DefinicionSlash(
       this.autor, this.comando, this.argumentos, this.alcances);
 
+  /// Pubkey of the service that owns the command, as
+  /// lowercase hex; the `@nostr:npub...` qualifier of an
+  /// invocation must point at this key.
   final String autor;
+
+  /// Command trigger without the leading `/` (for
+  /// example `ban`, invoked as `/ban ...`).
   final String comando;
+
+  /// Declared arguments, in invocation order.
   final List<ArgumentoSlash> argumentos;
+
+  /// Raw `s` scope values (`kind:...`, `relay:...`,
+  /// `author:...`, `tag:...`), checked by
+  /// [alcanceSlashIncluye].
   final List<String> alcances;
 
+  /// Parses a validated kind 31992 [evento] into a
+  /// definition: author from the event pubkey, trigger
+  /// from the `command` tag, arguments from the `arg`
+  /// tags in order and scopes from the `s` tags.
   factory DefinicionSlash.desdeEvento(Evento evento) {
     String unico(String nombre) =>
         evento.tags.firstWhere((t) => t.isNotEmpty && t[0] == nombre)[1];
@@ -247,6 +322,16 @@ class DefinicionSlash {
 /// [urlRelay] es el relay donde escucha el ejecutor; si la
 /// definición acota por `relay:` y no se sabe cuál es, no
 /// incluye (el ejecutor solo escucha en esa URL).
+///
+/// Whether the definition's scope includes [evento].
+/// Scopes combine like a filter: values of the same type
+/// (and, for `tag:`, of the same tag name) are
+/// alternatives, while different types must all match;
+/// a type with no scope value imposes no restriction.
+/// [urlRelay] is the relay the executor listens on; if
+/// the definition is scoped by `relay:` and that URL is
+/// unknown, the event is not included, since the
+/// executor only listens at that URL.
 bool alcanceSlashIncluye(DefinicionSlash definicion, Evento evento,
     {String? urlRelay}) {
   final porTipo = <String, List<String>>{};
@@ -308,6 +393,21 @@ bool _valorArgValido(ArgumentoSlash arg, String valor) {
 /// índice 0 con `/<comando>`, el calificador apunta a otro
 /// ejecutor, falta un requerido, un valor no es de su tipo
 /// o sobran tokens. Eso es texto común, no un error.
+///
+/// Parses [evento]'s content as an invocation of
+/// [definicion], returning the argument values keyed by
+/// argument name (a `text` argument, when present, holds
+/// the rest of the content verbatim). Returns `null`
+/// when the content is not an invocation of this
+/// definition: it does not start at index 0 with
+/// `/` followed by the command, the qualifier points at
+/// another executor, a required argument is missing, a
+/// value does not match its declared type, or extra
+/// tokens remain. That is ordinary text, not an error.
+/// The qualifier may be `@nostr:npub...` or a bare
+/// `@npub...`, and typed values accept the NIP-19 forms
+/// for their type (`npub`/`nprofile`, `note`/`nevent`,
+/// `naddr`), with an optional `nostr:` prefix.
 Map<String, String>? invocacionSlash(
     DefinicionSlash definicion, Evento evento) {
   final content = evento.content;
