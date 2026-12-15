@@ -9,12 +9,31 @@
 /// guarda/difunde/filtra por `#p`/`#e`/`#x`/`#l`; NO modera
 /// automático con reportes (la spec lo desaconseja: se pueden
 /// falsear; decide un admin, p. ej. con NIP-86).
+///
+/// NIP-56 Reporting, relay side: kind 1984 flags objectionable
+/// content. The spec's MUSTs: a `p` tag with the reported
+/// pubkey, and the report type as the third element of the
+/// reported `e`/`p`/`x` tag (nudity, malware, profanity,
+/// illegal, spam, impersonation or other); reporting a note
+/// also carries its `e` tag; an `x` tag (the blob hash)
+/// requires the `e` of the event that contains it and admits a
+/// `server` tag with the media server URL. Optional `L`/`l`
+/// tags (NIP-32) qualify the report further. The relay
+/// validates the shape and stores, broadcasts and filters by
+/// `#p`/`#e`/`#x`/`#l`; it does NOT moderate automatically on
+/// reports (the spec advises against it: reports can be forged;
+/// an admin decides, e.g. through NIP-86).
 library;
 
 import 'evento.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 
+/// Los tipos de reporte válidos de NIP-56, tal como van en el
+/// 3.er elemento del tag `e`/`p`/`x` reportado.
+///
+/// The valid NIP-56 report types, as they appear in the third
+/// element of the reported `e`/`p`/`x` tag.
 const tiposReporte = {
   'nudity',
   'malware',
@@ -26,6 +45,16 @@ const tiposReporte = {
 };
 
 /// null si no es reporte o si está bien formado; motivo si no.
+///
+/// Why [evento] is a malformed kind 1984 report, or null when it
+/// is well formed or not a report at all. A well-formed report
+/// has a `p` tag with the reported pubkey (hex64), hex64 `e`/`x`
+/// tags when present (an `x` blob hash also needs the `e` of
+/// the event containing it), at least one valid report type
+/// from [tiposReporte] as the third element of an `e`/`p`/`x`
+/// tag, an http(s) URL in any `server` tag, and NIP-32 `l`
+/// labels whose namespace, when given, is declared by an `L`
+/// tag.
 String? motivoReporteInvalido(Evento evento) {
   if (evento.kind != 1984) return null;
   List<List<String>> tags(String nombre) => [
