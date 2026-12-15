@@ -7,8 +7,10 @@
 // an optional human-readable reason.
 //
 // This example signs a note, then signs a kind 5 asking for
-// that note to be deleted, and prints both. In ndart the
-// relay applies it through AlmacenSqlite.aplicarBorrado.
+// that note and for an addressable article to be deleted,
+// parses the request back with Borrado.desdeEvento, and
+// prints both. In ndart the relay applies it through
+// AlmacenSqlite.aplicarBorrado.
 //
 // Run it from the package root:
 //
@@ -16,6 +18,7 @@
 
 import 'dart:convert';
 
+import 'package:ndart/borrado.dart';
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
 
@@ -30,8 +33,9 @@ void main() {
     content: 'A note I will ask to delete.',
   );
 
-  // The deletion request: "e" points at the note id and
-  // "k" says the deleted kind is 1.
+  // The deletion request: "e" points at the note id, "k"
+  // says the deleted kind is 1, and "a" points at the
+  // author's addressable article by its coordinate.
   final borrado = Evento.crear(
     claves,
     kind: 5,
@@ -39,10 +43,20 @@ void main() {
     tags: [
       ['e', nota.id],
       ['k', '1'],
+      ['a', '30023:${claves.publica}:my-article'],
     ],
   );
 
   print('note id: ${nota.id}');
   print('deletion valid: ${borrado.validar() == null}');
+
+  // Parsing it back: ids from the "e" tags, coordinates
+  // from the "a" tags. Malformed tags would be ignored.
+  final pedido = Borrado.desdeEvento(borrado);
+  print('ids to delete: ${pedido.ids}');
+  for (final c in pedido.coordenadas) {
+    print('coordinate: kind ${c.kind}, d "${c.d}", '
+        'addressable: ${c.esDireccionable}');
+  }
   print(const JsonEncoder.withIndent('  ').convert(borrado.aJson()));
 }
