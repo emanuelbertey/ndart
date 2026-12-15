@@ -1,6 +1,11 @@
 /// Membresía NIP-29: crear invitación (9009), join (9021) y
 /// leave (9022). Ni el código ni el join/leave se guardan: la
 /// secuencia canónica es el 9000/9001 que emite el relay.
+///
+/// NIP-29 membership: create-invite (9009), join (9021) and
+/// leave (9022). Neither the invite code nor the join/leave
+/// request is stored: the canonical sequence is the 9000/9001
+/// event the relay itself issues.
 library;
 
 import 'conexion_ws.dart';
@@ -17,12 +22,22 @@ import 'tags_grupo.dart';
 
 /// Una instancia por evento de membresía: sesión, conexión,
 /// evento, grupo, estado vigente y respuesta OK por constructor.
+///
+/// One instance per membership event: the session, connection,
+/// event, group id, current group state and the OK reply
+/// callback all arrive through the constructor.
 class ManejadorMembresiaGrupo {
+  /// Creates the handler for one membership event.
   ManejadorMembresiaGrupo(
       this.sesion, this.ws, this.e, this._id, this._estado, this._ok);
 
+  /// The session that received the event.
   final Sesion sesion;
+
+  /// The WebSocket connection the event arrived on.
   final ConexionWs ws;
+
+  /// The membership event being handled (9009, 9021 or 9022).
   final Evento e;
   final String _id;
   final EstadoGrupo _estado;
@@ -31,6 +46,10 @@ class ManejadorMembresiaGrupo {
   EstadoGrupo get _vigente => _estado;
 
   /// 9009 create-invite: código solo como hash, sin difundir.
+  ///
+  /// Handles a kind 9009 create-invite: admin-only, requires a
+  /// `code` tag, and stores only the code's hash bound to the
+  /// group; the event is never broadcast.
   void crearInvitacion() {
     if (!_vigente.esAdmin(e.pubkey)) {
       _ok(
@@ -53,6 +72,12 @@ class ManejadorMembresiaGrupo {
   }
 
   /// 9021 join request: abierto o con código de invitación.
+  ///
+  /// Handles a kind 9021 join request: open groups accept it
+  /// directly, closed groups only with a valid unused invite
+  /// code (which is then consumed). On success the relay signs
+  /// and stores a kind 9000 put-user event, broadcasts it and
+  /// republishes the group state.
   void unirse() {
     if (_vigente.miembros.contains(e.pubkey)) {
       _ok(false, 'duplicate: ya sos miembro de $_id');
@@ -110,6 +135,10 @@ class ManejadorMembresiaGrupo {
   }
 
   /// 9022 leave request: baja firmada por el relay.
+  ///
+  /// Handles a kind 9022 leave request from a current member:
+  /// the relay signs and stores a kind 9001 remove-user event,
+  /// broadcasts it and republishes the group state.
   void salir() {
     if (!_vigente.miembros.contains(e.pubkey)) {
       _ok(false, 'duplicate: no sos miembro de $_id');
