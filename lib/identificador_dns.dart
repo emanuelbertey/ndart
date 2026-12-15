@@ -24,6 +24,34 @@
 /// vacío en NIP-24. La misma forma se exige en el `content`
 /// tipo metadata de la ficha 31990 (NIP-89), que reusa
 /// [esIdentificadorNip05Valido].
+///
+/// NIP-05, relay side: DNS identifier in profile metadata.
+///
+/// In kind 0 the `nip05` field carries an email-like
+/// identifier, `<local-part>@<domain>`: the client requests
+/// `https://<domain>/.well-known/nostr.json?name=<local-part>`
+/// and checks that `names[local-part]` is the event's pubkey.
+/// That check is the client's, against the user's domain; the
+/// relay downloads nothing (fetching a URL sent by an event
+/// would be SSRF) and cannot attest identity.
+///
+/// Only the shape is validated here, so what gets stored is
+/// an identifier a client can resolve: exactly one `@`,
+/// local-part using only `a-z0-9-_.` (a MUST in the spec; so
+/// uppercase in the local-part is rejected, not normalized:
+/// a signed event is never rewritten), no leading, trailing
+/// or double dot, and a real hostname as domain
+/// (alphanumeric labels with inner hyphens, at least two,
+/// non-numeric TLD; uppercase is fine, DNS is
+/// case-insensitive). No port or path: the spec builds the
+/// URL from the domain as-is. `_@domain` is the root
+/// identifier and is accepted.
+///
+/// An empty `nip05` is accepted: that is how clients remove
+/// the identifier when editing a profile, just like an empty
+/// `picture` in NIP-24. The same shape is required in the
+/// metadata-like `content` of the kind 31990 handler card
+/// (NIP-89), which reuses [esIdentificadorNip05Valido].
 library;
 
 import 'dart:convert';
@@ -36,6 +64,9 @@ final _soloDigitos = RegExp(r'^\d+$');
 
 /// true si [valor] es un identificador NIP-05 bien formado:
 /// `<local-part>@<domain>` resoluble por un cliente.
+///
+/// True when [valor] is a well-formed NIP-05 identifier: a
+/// `<local-part>@<domain>` a client can resolve.
 bool esIdentificadorNip05Valido(String valor) {
   final partes = valor.split('@');
   if (partes.length != 2) return false;
@@ -54,6 +85,8 @@ bool esIdentificadorNip05Valido(String valor) {
   }
   // TLD de una letra o todo numérico no es un dominio público:
   // sería una IP o un nombre interno, no un identificador DNS.
+  // A one-letter or all-numeric TLD is not a public domain:
+  // it would be an IP or an internal name, not a DNS id.
   final tld = etiquetas.last;
   if (tld.length < 2 || _soloDigitos.hasMatch(tld)) return false;
   return true;
@@ -62,10 +95,19 @@ bool esIdentificadorNip05Valido(String valor) {
 /// null si el evento está bien formado según NIP-05.
 /// Solo mira kind 0; si el content no es un objeto JSON lo
 /// rechaza NIP-24 (perfil.dart), acá no se duplica el error.
+///
+/// Null when the event is well formed per NIP-05. Only kind
+/// 0 is inspected; when `content` is not a JSON object,
+/// NIP-24 (perfil.dart) rejects it, so the error is not
+/// duplicated here. Otherwise returns the rejection reason
+/// the relay sends back to the publisher.
 String? motivoIdentificadorDnsInvalido(Evento evento) {
   if (evento.kind != 0) return null;
   // Sin la clave en el texto no hay nada que parsear: la
   // mayoría de los kind 0 ni la traen y perfil.dart ya parsea.
+  // Without the key in the text there is nothing to parse:
+  // most kind 0 events do not carry it, and perfil.dart
+  // already parses the content.
   if (!evento.content.contains('"nip05"')) return null;
   Object? datos;
   try {
