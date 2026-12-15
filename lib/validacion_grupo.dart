@@ -1,6 +1,11 @@
 /// Validación de eventos de grupo NIP-29: metadata 39000-39005
 /// solo del relay, `previous`, tardanza, supported_kinds y
 /// grupos restringidos.
+///
+/// Validation of NIP-29 group events: relay-only metadata
+/// 39000-39005, `previous` references, late publication,
+/// supported_kinds and restricted groups. Every check returns
+/// a rejection reason string, or null when the event passes.
 library;
 
 import 'estado_grupo.dart';
@@ -9,6 +14,12 @@ import 'reconstruccion_grupo.dart';
 import 'sesion.dart';
 import 'tags_grupo.dart';
 
+/// Checks the tags of a kind 39000 group metadata event:
+/// subgroups and LiveKit (`parent`, `child`, `livekit`) are
+/// unsupported, known group fields must not be empty,
+/// `picture` and `banner` must be http(s) URLs, and every
+/// `supported_kinds` value must be a kind number. Returns the
+/// rejection reason, or null when the metadata is valid.
 String? motivoMetadataGrupo(Evento e) {
   for (final t in e.tags) {
     if (t.isEmpty) continue;
@@ -36,6 +47,11 @@ String? motivoMetadataGrupo(Evento e) {
   return null;
 }
 
+/// Checks the `previous` tags of a group event: each
+/// reference must be an 8-character lowercase hex prefix of
+/// an event id that already exists in this relay's store.
+/// Returns the rejection reason, or null when every reference
+/// resolves (or there are none).
 String? motivoPreviousGrupo(Sesion sesion, Evento e) {
   for (final t in tagsDeGrupo(e, 'previous')) {
     for (final ref in t.sublist(1)) {
@@ -55,6 +71,10 @@ String? motivoPreviousGrupo(Sesion sesion, Evento e) {
   return null;
 }
 
+/// Checks the timestamp of a group event: `created_at` more
+/// than 2 hours in the past is a late publication, and more
+/// than 15 minutes in the future is rejected too. Returns the
+/// rejection reason, or null when the timestamp is in range.
 String? motivoTardioGrupo(Evento e) {
   final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   if (e.createdAt < ahora - 2 * 3600) {
@@ -69,6 +89,17 @@ String? motivoTardioGrupo(Evento e) {
 
 /// Validación de eventos normales con `h` y de metadata
 /// 39000-39005. null si puede seguir el camino normal.
+///
+/// Validates a normal event carrying an `h` group tag and the
+/// relay-signed metadata kinds 39000-39005. Metadata must
+/// have exactly one non-empty `d` tag and be signed by the
+/// relay itself; a managed-group event must have a single
+/// valid `h` tag, pass the `previous` and timestamp checks,
+/// use a kind the group supports, and come from a member
+/// when the group is restricted. Events for unmanaged groups
+/// (open C7 channels) and events with no group tag pass
+/// untouched. Returns null when the event may follow the
+/// normal path, or the rejection reason.
 String? motivoEventoGrupo(Sesion sesion, Evento e) {
   // Sin tag h ni metadata de grupo no hay grupo que validar:
   // no escanear los tags de cada EVENT (ver Evento.nombresTags).
