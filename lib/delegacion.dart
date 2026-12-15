@@ -24,6 +24,35 @@
 /// spec no pide indexarlo bajo el delegante, atribuirlo es
 /// del cliente que lee el tag. Como no es tag de una letra,
 /// no se filtra por `#delegation` (NIP-01/12).
+///
+/// NIP-26, relay side: delegated signing with the
+/// `delegation` tag.
+///
+/// Spec shape: `["delegation", &lt;delegator pubkey&gt;,
+/// &lt;conditions&gt;, &lt;token&gt;]`, where the token is the
+/// delegator's Schnorr signature (64 bytes hex) over
+/// `sha256("nostr:delegation:&lt;delegate pubkey&gt;:&lt;conditions&gt;")`
+/// and the delegate signs the event with its own key.
+/// Conditions are joined by `&amp;`: `kind=&lt;n&gt;` (with several
+/// of them, the event kind only has to be one of them, as in
+/// the spec example `kind=0&amp;kind=1`) and strict bounds
+/// `created_at&gt;&lt;ts&gt;` / `created_at&lt;&lt;ts&gt;`, all of which
+/// must hold. With no conditions there is no valid
+/// delegation: it would be an unbounded permission, and
+/// client implementations refuse to create one.
+///
+/// The spec is marked `unrecommended` ("adds unnecessary
+/// burden for little gain"), but when the tag is present it
+/// claims someone else signed for it: a token that does not
+/// verify, or conditions the event does not meet, are a
+/// false attribution to the delegator, so the relay rejects
+/// the event instead of storing and broadcasting it as if
+/// delegated. Without the tag, the event is accepted as
+/// usual. The event is stored under the delegate's pubkey,
+/// who is who signed it (NIP-01); the spec does not ask to
+/// index it under the delegator, attribution is up to the
+/// client reading the tag. Since it is not a single-letter
+/// tag, it cannot be filtered by `#delegation` (NIP-01/12).
 library;
 
 import 'dart:convert';
@@ -44,6 +73,12 @@ final _condCreado = RegExp(r'^created_at([<>])(\d+)$');
 
 /// Arma el tag firmando el token con la clave del delegante;
 /// [condiciones] tal cual va a viajar en el evento.
+///
+/// Builds the tag, signing the token with the delegator's
+/// key; [condiciones] is used exactly as it will travel in
+/// the event (for example `kind=1&amp;created_at&gt;1700000000`).
+/// [pubkeyDelegado] is the delegate's hex pubkey, the one
+/// that will sign the event itself.
 List<String> tagDelegacion(
     ClavesNostr delegante, String pubkeyDelegado, String condiciones) {
   final resumen = sha256
@@ -59,6 +94,14 @@ List<String> tagDelegacion(
 
 /// null si el evento está bien formado según NIP-26 (o no
 /// trae tag `delegation`).
+///
+/// Null when the event is well formed under NIP-26 (or
+/// carries no `delegation` tag at all); otherwise the
+/// rejection reason. Checks, in order: a single well-shaped
+/// tag, hex delegator pubkey and token, non-empty supported
+/// conditions met by the event kind and `created_at`, and
+/// finally that the token verifies against the delegator
+/// pubkey, the event pubkey and the exact conditions.
 String? motivoDelegacionInvalida(Evento evento) {
   if (!evento.tieneTag('delegation')) return null;
   List<String>? tag;
@@ -136,6 +179,20 @@ String? motivoDelegacionInvalida(Evento evento) {
   // y no quedan retenidas en el cache. Las condiciones contra
   // kind/created_at ya se probaron arriba, fuera del cache:
   // lo cacheado es solo si el token verifica para ese resumen.
+  // Only now the expensive part: the token binds delegator,
+  // delegate and the exact conditions, so changing any of
+  // them invalidates it. The result is cached with a bounded
+  // budget, as in Evento.validar: the same tag travels on
+  // every note from the delegate and on every re-publication
+  // of the exact duplicate (which skips the outer signature),
+  // so without the cache every EVENT paid the synchronous
+  // Schnorr check on the main thread. The key is fixed-size
+  // (delegator + digest + token, all hex validated above):
+  // the raw conditions can take almost the whole message and
+  // are not retained in the cache. The kind/created_at
+  // conditions were already checked above, outside the
+  // cache: what is cached is only whether the token verifies
+  // for that digest.
   final resumen = sha256
       .convert(utf8.encode('nostr:delegation:${evento.pubkey}:$condiciones'))
       .bytes;
@@ -155,6 +212,10 @@ String? motivoDelegacionInvalida(Evento evento) {
 /// Resultado de verificar el token por delegante+resumen+token.
 /// Presupuesto propio: cuarto de [cache] verification_mb en
 /// relay.toml, desalojo LRU por bytes (clave fija + overhead).
+///
+/// Token verification result by delegator+digest+token. Own
+/// budget: a quarter of the [cache] verification_mb in
+/// relay.toml, LRU eviction by bytes (fixed key + overhead).
 final _tokensVerificados = CacheLruBytes<String, bool>(
   presupuestoBytes: ConfigRelay.actual.bytesTokens,
   estimarBytes: (clave, _) => clave.length + 64,
