@@ -30,6 +30,41 @@
 /// (reemplazo por autor+kind+`d`, o autor+kind en 10312,
 /// ya lo resuelve SQLite) y difunde por `#a`/`#d`/`#p`/`#t`.
 /// Tags desconocidos pasan.
+///
+/// NIP-53 live activities, relay side: live event kind
+/// 30311, meeting space kind 30312 and room kind 30313
+/// (all three addressable, editable identity by `d` tag),
+/// room presence kind 10312 (replaceable) and live chat
+/// message kind 1311 bound by an `a` tag to the activity
+/// coordinate.
+///
+/// The known shape is validated here: a single non-empty
+/// `d` on the addressable kinds; single non-empty
+/// `title`/`summary`/`room`, http(s) `image`,
+/// `streaming`/`recording`/`service`/`endpoint` as URLs
+/// with a host, `starts`/`ends` unix timestamps with the
+/// end not before the start, `status` planned/live/ended
+/// (30311) plus open/closed on space/room,
+/// `current_participants`/`total_participants` counts with
+/// the current one not above the total, a `relays` tag
+/// listing at least one ws(s) relay without repeats,
+/// `pinned` hex64 ids without repeats and `p` participants
+/// with a hex64 pubkey without repeats, an empty or ws(s)
+/// relay hint, a non-empty role (Host/Speaker/Participant/
+/// Moderator/Owner or another) and an optional agreement
+/// proof as a hex128 signature. On 30313 the optional `a`
+/// points at the parent 30312 space. Kind 1311 requires
+/// content and a single `a` to 30311/30312/30313; kind
+/// 10312 a single `a` to 30311/30312/30313 and unique 0/1
+/// `hand`/`publishing`/`muted`/`onstage` flags when present.
+///
+/// What the status means, whether the agreement proof is
+/// really the participant's and whether presence has
+/// expired is for the client to decide: the relay
+/// validates shape, stores (replacement by author+kind+`d`,
+/// or author+kind on 10312, already resolved by SQLite)
+/// and broadcasts by `#a`/`#d`/`#p`/`#t`. Unknown tags
+/// pass through.
 library;
 
 import 'evento.dart';
@@ -64,6 +99,12 @@ bool _coordenadaValida(String valor, Set<int> kinds) {
 }
 
 /// null si no es NIP-53 o si está bien formado; motivo si no.
+///
+/// Returns null when [evento] is not a NIP-53 kind
+/// (30311/30312/30313/10312/1311) or is well formed;
+/// otherwise a short rejection reason for the relay to
+/// send back. Only shape is checked, never what the
+/// status or the participant agreement proof mean.
 String? motivoEnVivoInvalido(Evento evento) {
   if (!_direccionables.contains(evento.kind) &&
       evento.kind != 10312 &&
