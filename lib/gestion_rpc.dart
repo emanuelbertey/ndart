@@ -2,6 +2,11 @@
 /// del WebSocket, autorizado con evento NIP-98 (kind 27235, tags
 /// u/method/payload) firmado por un admin (identidad del relay o
 /// admins configurados). Sin admin válido: 401.
+///
+/// NIP-86 Relay Management API: JSON-RPC over HTTP on the same URI
+/// as the WebSocket, authorized with a NIP-98 event (kind 27235,
+/// u/method/payload tags) signed by an admin (the relay identity
+/// or a configured admin). Without a valid admin: 401.
 library;
 
 import 'dart:convert';
@@ -14,6 +19,8 @@ import 'cache_grupos.dart';
 import 'pool_verificacion.dart';
 import 'sesion.dart';
 
+/// The NIP-86 method names this relay supports, returned as-is
+/// by the `supportedmethods` RPC call.
 const metodos86 = [
   'supportedmethods',
   'banpubkey',
@@ -66,6 +73,15 @@ bool _esAdmin(Sesion s, String pubkey) =>
 /// que la pubkey reclamada sea admin —un token de no-admin ni
 /// llega a la firma— y la firma Schnorr va al pool de isolates
 /// como en EVENT/AUTH, con backpressure si la cola está llena.
+///
+/// Validates the NIP-98 Authorization header and that the signer
+/// is an admin: the `u` tag must be this request's URL and
+/// `payload` the SHA-256 of the exact body. Cheap checks run
+/// first, a non-admin token never reaches signature checking,
+/// and the Schnorr verification goes to the isolate pool with
+/// backpressure, so forged admin tokens cannot flood the main
+/// thread. Returns the admin pubkey, or null, plus whether the
+/// verification pool was saturated.
 Future<({String? pubkey, bool saturado})> _autorizado(
     Sesion sesion, HttpRequest req, List<int> cuerpo) async {
   final uri = req.uri;
@@ -92,6 +108,13 @@ Future<({String? pubkey, bool saturado})> _autorizado(
   );
 }
 
+/// Handles one NIP-86 management request: reads the body under
+/// the configured size cap (413 when it is exceeded), requires
+/// a NIP-98 token signed by an admin (401 otherwise, 429 when
+/// the signature-verification pool is saturated), then runs the
+/// JSON-RPC method named in the body against the relay's
+/// management state and answers `{"result": ..., "error": ...}`
+/// as JSON. Unknown methods and bad parameters answer 400.
 Future<void> alRpc(Sesion sesion, HttpRequest req) async {
   void responder(int estado, Object? result, String? error) {
     req.response
