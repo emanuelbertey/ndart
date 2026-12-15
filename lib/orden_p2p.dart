@@ -42,9 +42,9 @@
 /// tags pass through: each platform adds its own.
 library;
 
-import 'dart:convert';
 
 import 'evento.dart';
+import 'limites.dart';
 
 /// Kind de la orden P2P NIP-69.
 /// The NIP-69 peer-to-peer order kind.
@@ -211,7 +211,7 @@ String? motivoOrdenP2pInvalida(Evento evento) {
       case 'rating':
         Object? rating;
         try {
-          rating = jsonDecode(tag[1]);
+          rating = jsonDecodeAcotado(tag[1]);
         } catch (_) {
           rating = null;
         }

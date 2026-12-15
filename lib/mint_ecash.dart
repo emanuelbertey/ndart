@@ -85,9 +85,9 @@
 /// is the other type's announcement copied by mistake.
 library;
 
-import 'dart:convert';
 
 import 'evento.dart';
+import 'limites.dart';
 
 /// Kind 38000: a user's recommendation of an ecash mint.
 const kindRecomendacionMint = 38000;
@@ -297,7 +297,7 @@ String? motivoMintEcashInvalido(Evento evento) {
   if (evento.content.isNotEmpty) {
     dynamic metadata;
     try {
-      metadata = jsonDecode(evento.content);
+      metadata = jsonDecodeAcotado(evento.content);
     } catch (_) {
       metadata = null;
     }

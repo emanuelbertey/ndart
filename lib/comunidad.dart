@@ -76,9 +76,9 @@
 /// `#a`/`#e`/`#p`/`#k`/`#d`. Unknown tags pass through.
 library;
 
-import 'dart:convert';
 
 import 'evento.dart';
+import 'limites.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _kindNumerico = RegExp(r'^(0|[1-9][0-9]*)$');
@@ -297,7 +297,7 @@ String? _aprobacionInvalida(Evento evento) {
   }
   dynamic crudo;
   try {
-    crudo = jsonDecode(contenido);
+    crudo = jsonDecodeAcotado(contenido);
   } catch (_) {
     return 'invalid: content de aprobación no es el JSON del '
         'post aprobado ni vacío (NIP-72)';

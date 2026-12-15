@@ -96,9 +96,9 @@
 /// their own NIPs), as in the rest of the validators.
 library;
 
-import 'dart:convert';
 
 import 'evento.dart';
+import 'limites.dart';
 
 /// Kind 10019: how to send ecash to the author (relays,
 /// accepted mints and the P2PK wallet pubkey).
@@ -186,7 +186,7 @@ String? _claveP2pk(String valor) {
   }
   dynamic secreto;
   try {
-    secreto = jsonDecode(secret);
+    secreto = jsonDecodeAcotado(secret);
   } catch (_) {
     secreto = null;
   }
@@ -332,7 +332,7 @@ String? motivoNutzapInvalido(Evento evento) {
     }
     dynamic proof;
     try {
-      proof = jsonDecode(tag[1]);
+      proof = jsonDecodeAcotado(tag[1]);
     } catch (_) {
       proof = null;
     }

@@ -83,10 +83,10 @@
 /// all the same.
 library;
 
-import 'dart:convert';
 
 import 'evento.dart';
 import 'nip19.dart';
+import 'limites.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _geohash = RegExp(r'^[0-9bcdefghjkmnpqrstuvwxyz]+$');
@@ -321,7 +321,7 @@ String? _motivoLogEncontrado(Evento evento) {
   // el cliente lector contra el 37516.
   Object? crudo;
   try {
-    crudo = jsonDecode(pruebas.single[1]);
+    crudo = jsonDecodeAcotado(pruebas.single[1]);
   } catch (_) {
     return _invalido('verification de $que no es JSON de evento 7517');
   }

@@ -15,6 +15,8 @@
 /// (parsing giant JSON, verifying Schnorr, querying SQLite).
 library;
 
+import 'dart:convert';
+
 import 'hex.dart';
 
 /// Tamaño máximo de un mensaje WS entrante, en caracteres
@@ -70,11 +72,21 @@ const maxFragmentosMensaje = 4096;
 /// que al ritmo permitido de 20 mensajes/s una sola conexión
 /// quema ~0,6 s de CPU por segundo y unas pocas saturan el
 /// relay para los honestos. Ningún mensaje Nostr legítimo
-/// pasa de ~4 niveles (EVENT con tags, REQ con filtros; el
-/// JSON embebido en `content` viaja como string y no cuenta),
-/// así que 64 sobra. El chequeo es un escaneo lineal que
-/// corta apenas se pasa el tope: rechazar el ataque cuesta
-/// leer 65 caracteres, y escanear un mensaje honesto típico
+/// pasa de ~4 niveles (EVENT con tags, REQ con filtros), así
+/// que 64 sobra. El mismo tope vale para el JSON embebido en
+/// el `content` o en un tag, que viaja como string y este
+/// escaneo externo no ve: un kind 0 firmado con content de
+/// 50.000 niveles pasaba y el validador de perfil lo
+/// decodificaba entero en el hilo principal antes de
+/// rechazarlo: ~19 ms de decode por evento contra 0,004 ms
+/// del rechazo acotado, y en banco/bench_contenido_profundo.py
+/// (200 kind 0 profundos, 4 conexiones en ráfaga) la mediana
+/// hasta el último OK bajó de 5.476 a 2.828 ms y el REQ
+/// honesto en plena inundación de 121 a 37 ms. Por eso todo
+/// decode de JSON del cliente va por [jsonDecodeAcotado]. El
+/// chequeo es un escaneo lineal que corta apenas se pasa el
+/// tope: rechazar el ataque cuesta leer 65 caracteres, y
+/// escanear un mensaje honesto típico
 /// ~4 µs contra ~68 µs de su decode.
 ///
 /// Maximum JSON nesting depth of an incoming message. The
@@ -86,12 +98,22 @@ const maxFragmentosMensaje = 4096;
 /// allowed 20 messages/s a single connection burns about
 /// 0.6 s of CPU per second and a few saturate the relay for
 /// honest clients. No legitimate Nostr message goes past
-/// about 4 levels (EVENT with tags, REQ with filters; JSON
-/// embedded in `content` travels as a string and does not
-/// count), so 64 is plenty. The check is a linear scan that
-/// stops as soon as the cap is passed: rejecting the attack
-/// costs reading 65 characters, and scanning a typical honest
-/// message about 4 µs against about 68 µs for its decode.
+/// about 4 levels (EVENT with tags, REQ with filters), so 64
+/// is plenty. The same cap applies to JSON embedded in
+/// `content` or in a tag, which travels as a string this
+/// outer scan cannot see: a signed kind 0 with 50,000-level
+/// content got through and the profile validator decoded it
+/// whole on the main thread before rejecting it: about 19 ms
+/// of decode per event against 0.004 ms for the bounded
+/// rejection, and in banco/bench_contenido_profundo.py (200
+/// deep kind 0 events, 4 bursting connections) the median to
+/// the last OK dropped from 5,476 to 2,828 ms and an honest
+/// REQ mid-flood from 121 to 37 ms. That is why every decode
+/// of client JSON goes through [jsonDecodeAcotado]. The check
+/// is a linear scan that stops as soon as the cap is passed:
+/// rejecting the attack costs reading 65 characters, and
+/// scanning a typical honest message about 4 µs against about
+/// 68 µs for its decode.
 const maxProfundidadJson = 64;
 
 /// true si el JSON de [texto] anida más de
@@ -130,6 +152,30 @@ bool jsonDemasiadoProfundo(String texto) {
     }
   }
   return false;
+}
+
+/// `jsonDecode` con el tope de [maxProfundidadJson] aplicado
+/// antes: si [texto] anida más, lanza [FormatException] sin
+/// decodificar, el mismo error que un JSON inválido, así los
+/// validadores que ya capturan el decode rechazan con su
+/// motivo de siempre. Es la única vía para decodificar JSON
+/// que manda un cliente (content, tags, cuerpos HTTP): el
+/// escaneo del mensaje externo no ve el JSON embebido en un
+/// string (ver [maxProfundidadJson]).
+///
+/// `jsonDecode` with the [maxProfundidadJson] cap applied
+/// first: if [texto] nests deeper, it throws [FormatException]
+/// without decoding, the same error as invalid JSON, so
+/// validators that already catch the decode reject with their
+/// usual reason. It is the only way to decode JSON a client
+/// sends (content, tags, HTTP bodies): the outer message scan
+/// cannot see JSON embedded in a string (see
+/// [maxProfundidadJson]).
+dynamic jsonDecodeAcotado(String texto) {
+  if (jsonDemasiadoProfundo(texto)) {
+    throw const FormatException('JSON anidado demasiado profundo');
+  }
+  return jsonDecode(texto);
 }
 
 /// Adelanto máximo de `created_at` sobre el reloj del relay,

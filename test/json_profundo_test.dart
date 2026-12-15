@@ -2,7 +2,12 @@
 // jsonDecode los materializa en el hilo principal (~30 ms por
 // mensaje, banco/bench_json_profundo.py). Se rechaza antes de
 // parsear, sin contar corchetes dentro de strings: el content
-// de una nota con [[[[...]]]] es texto legítimo.
+// de una nota con [[[[...]]]] es texto legítimo. El JSON
+// embebido en el content de un kind que lo parsea (kind 0,
+// repost) viaja como string y el escaneo externo no lo ve:
+// ~19 ms de decode por evento firmado antes de rechazarlo
+// (banco/bench_contenido_profundo.py), así que los validadores
+// decodifican con jsonDecodeAcotado.
 import 'dart:convert';
 import 'dart:io';
 
@@ -43,6 +48,48 @@ void main() {
           }
         ])),
         isFalse);
+  });
+
+  test('jsonDecodeAcotado: mismo resultado y FormatException si profundo', () {
+    expect(jsonDecodeAcotado('{"a":[1,{"b":"[[["}]}'), {
+      'a': [
+        1,
+        {'b': '[[['}
+      ]
+    });
+    expect(() => jsonDecodeAcotado('[' * 50000 + ']' * 50000),
+        throwsFormatException);
+    expect(() => jsonDecodeAcotado('no es json'), throwsFormatException);
+  });
+
+  test('content profundo en kind 0 rechazado sin decodificar', () async {
+    final dir = await Directory.systemTemp.createTemp('relay_profundo0');
+    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final relay = RelayNostr(almacen);
+    await relay.escuchar(puerto: 0);
+    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    final cliente = ClienteWs(ws);
+    final claves = ClavesNostr.generar();
+
+    final profundo =
+        Evento.crear(claves, kind: 0, content: '[' * 50000 + ']' * 50000);
+    cliente.enviar(['EVENT', profundo.aJson()]);
+    final ok = await cliente.siguiente();
+    expect(ok[0], 'OK');
+    expect(ok[2], isFalse, reason: '$ok');
+    expect(ok[3], contains('metadata kind 0'));
+
+    // Perfil honesto con anidamiento normal: entra igual.
+    final perfil = Evento.crear(claves,
+        kind: 0, content: '{"name":"x","extra":[[[[1]]]]}');
+    cliente.enviar(['EVENT', perfil.aJson()]);
+    final okPerfil = await cliente.siguiente();
+    expect(okPerfil[2], isTrue, reason: '$okPerfil');
+
+    await ws.close();
+    await relay.detener();
+    almacen.cerrar();
+    await dir.delete(recursive: true);
   });
 
   test('mensaje profundo rechazado por WS y relay sano', () async {

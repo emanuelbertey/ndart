@@ -68,10 +68,10 @@
 /// pubkey may differ from the card's.
 library;
 
-import 'dart:convert';
 
 import 'evento.dart';
 import 'identificador_dns.dart';
+import 'limites.dart';
 
 /// Kind 31989: a user's recommendation of apps for the
 /// kind named in the `d` tag.
@@ -216,7 +216,7 @@ String? _motivoContenidoFicha(Evento evento) {
   if (evento.content.isEmpty) return null;
   Object? datos;
   try {
-    datos = jsonDecode(evento.content);
+    datos = jsonDecodeAcotado(evento.content);
   } catch (_) {
     return _invalido('content de 31990 debe ser vacío o un '
         'objeto JSON tipo metadata kind 0');

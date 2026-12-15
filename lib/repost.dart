@@ -18,9 +18,9 @@
 /// Lo válido se guarda/difunde y se filtra por `#e`/`#p`/`#k`/`#a`/`#q`.
 library;
 
-import 'dart:convert';
 
 import 'evento.dart';
+import 'limites.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _coordenada = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
@@ -148,7 +148,7 @@ String? motivoRepostInvalido(Evento evento) {
   // verdad. Si no verifica o no coincide, es un repost trucho.
   dynamic crudo;
   try {
-    crudo = jsonDecode(contenido);
+    crudo = jsonDecodeAcotado(contenido);
   } catch (_) {
     return 'invalid: content de repost no es JSON del evento '
         'reposteado ni vacío (NIP-18)';

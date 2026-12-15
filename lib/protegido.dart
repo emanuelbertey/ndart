@@ -12,9 +12,9 @@
 /// would republish it by smuggling it inside another event.
 library;
 
-import 'dart:convert';
 
 import 'evento.dart';
+import 'limites.dart';
 
 /// true si el evento trae el tag de protección. La NIP lo define
 /// como `["-"]` pelado; se acepta cualquier tag que empiece con
@@ -38,7 +38,7 @@ bool repostEmbebeProtegido(Evento evento) {
   if (!contenido.startsWith('{')) return false;
   dynamic embebido;
   try {
-    embebido = jsonDecode(contenido);
+    embebido = jsonDecodeAcotado(contenido);
   } catch (_) {
     return false; // no es JSON: no hay evento embebido que proteger
   }

@@ -38,6 +38,7 @@ import 'package:crypto/crypto.dart';
 import 'bech32.dart';
 import 'evento.dart';
 import 'hex.dart';
+import 'limites.dart';
 
 const kindZapRequest = 9734;
 const kindZapReceipt = 9735;
@@ -208,7 +209,7 @@ _Factura? _parsearBolt11(String texto) {
 Object _validarRequest(String descripcion) {
   dynamic crudo;
   try {
-    crudo = jsonDecode(descripcion);
+    crudo = jsonDecodeAcotado(descripcion);
   } catch (_) {
     return _invalido('tag description no es el JSON del zap request');
   }

@@ -43,10 +43,10 @@
 /// use it.
 library;
 
-import 'dart:convert';
 
 import 'evento.dart';
 import 'hex.dart';
+import 'limites.dart';
 
 /// Kinds of NIP-15 handled here: stall 30017, product
 /// 30018, marketplace UI 30019, auction product 30020,
@@ -158,7 +158,7 @@ String? _specs(Object? v) {
   }
   Object? datos;
   try {
-    datos = jsonDecode(evento.content);
+    datos = jsonDecodeAcotado(evento.content);
   } catch (_) {
     return (datos: null, motivo: _invalido('$que: content no es JSON'));
   }
@@ -270,7 +270,7 @@ String? _vidriera(Evento evento) {
   }
   Object? datos;
   try {
-    datos = jsonDecode(evento.content);
+    datos = jsonDecodeAcotado(evento.content);
   } catch (_) {
     return _invalido('vidriera 30019: content no es JSON');
   }
@@ -340,7 +340,7 @@ String? _confirmacion(Evento evento) {
   }
   Object? datos;
   try {
-    datos = jsonDecode(evento.content);
+    datos = jsonDecodeAcotado(evento.content);
   } catch (_) {
     return _invalido('confirmación 1022: content no es JSON');
   }

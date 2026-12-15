@@ -23,9 +23,9 @@
 /// whose authors come from the list.
 library;
 
-import 'dart:convert';
 
 import 'evento.dart';
+import 'limites.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 
@@ -66,7 +66,7 @@ String? motivoContactosInvalido(Evento evento) {
   if (contenido.isEmpty) return null;
   Object? decodificado;
   try {
-    decodificado = jsonDecode(contenido);
+    decodificado = jsonDecodeAcotado(contenido);
   } on FormatException {
     return 'invalid: content de kind 3 no es vacío ni JSON de '
         'relays (NIP-02)';

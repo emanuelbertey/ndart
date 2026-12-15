@@ -54,9 +54,9 @@
 /// (NIP-89), which reuses [esIdentificadorNip05Valido].
 library;
 
-import 'dart:convert';
 
 import 'evento.dart';
+import 'limites.dart';
 
 final _localPart = RegExp(r'^[a-z0-9._-]+$');
 final _etiqueta = RegExp(r'^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$');
@@ -111,7 +111,7 @@ String? motivoIdentificadorDnsInvalido(Evento evento) {
   if (!evento.content.contains('"nip05"')) return null;
   Object? datos;
   try {
-    datos = jsonDecode(evento.content);
+    datos = jsonDecodeAcotado(evento.content);
   } catch (_) {
     return null;
   }

@@ -31,6 +31,7 @@ library;
 import 'dart:convert';
 
 import 'evento.dart';
+import 'limites.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _control = RegExp(r'[\x00-\x1f\x7f]');
@@ -483,7 +484,7 @@ String? _catalogoInvalido(Evento evento) {
   final contenido = evento.content.trim();
   if (contenido.startsWith('[') || contenido.startsWith('{')) {
     try {
-      jsonDecode(contenido);
+      jsonDecodeAcotado(contenido);
       return 'invalid: relays privados del catálogo en texto '
           'plano, deben ir cifrados (NIP-82)';
     } catch (_) {

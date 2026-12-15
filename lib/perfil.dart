@@ -77,10 +77,10 @@
 /// kind 3 is already validated by contactos.dart (NIP-02).
 library;
 
-import 'dart:convert';
 
 import 'evento.dart';
 import 'git.dart';
+import 'limites.dart';
 
 /// Compilado una vez: crear el RegExp por tag `t` costaba
 /// más que el resto de la cadena de validación de una nota
@@ -167,7 +167,7 @@ String? motivoPerfilInvalido(Evento evento) {
 String? _motivoKind0(Evento evento) {
   Object? datos;
   try {
-    datos = jsonDecode(evento.content);
+    datos = jsonDecodeAcotado(evento.content);
   } catch (_) {
     return 'invalid: metadata kind 0 no es JSON (NIP-24)';
   }

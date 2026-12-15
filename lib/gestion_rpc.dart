@@ -16,6 +16,7 @@ import 'dart:math';
 import 'acceso.dart';
 import 'autorizacion_http.dart';
 import 'cache_grupos.dart';
+import 'limites.dart';
 import 'pool_verificacion.dart';
 import 'sesion.dart';
 
@@ -196,7 +197,7 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
   }
   dynamic pedido;
   try {
-    pedido = jsonDecode(utf8.decode(cuerpo));
+    pedido = jsonDecodeAcotado(utf8.decode(cuerpo));
   } catch (_) {
     responder(400, null, 'error: JSON inválido');
     return;

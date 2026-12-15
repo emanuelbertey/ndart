@@ -35,9 +35,9 @@
 /// keep working for `#e`/`#p` filters.
 library;
 
-import 'dart:convert';
 
 import 'evento.dart';
+import 'limites.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 
@@ -68,7 +68,7 @@ bool _hintValido(List<String> tag) =>
 String? _motivoMetadata(Evento evento) {
   Object? decodificado;
   try {
-    decodificado = jsonDecode(evento.content);
+    decodificado = jsonDecodeAcotado(evento.content);
   } on FormatException {
     return 'invalid: content del canal kind ${evento.kind} no '
         'es JSON (NIP-28)';
@@ -111,7 +111,7 @@ String? _motivoRazon(Evento evento) {
   if (evento.content.trim().isEmpty) return null;
   Object? decodificado;
   try {
-    decodificado = jsonDecode(evento.content);
+    decodificado = jsonDecodeAcotado(evento.content);
   } on FormatException {
     return 'invalid: content kind ${evento.kind} no es JSON '
         '(NIP-28)';
