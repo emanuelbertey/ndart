@@ -11,7 +11,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:ndart/claves.dart';
 import 'package:ndart/config_relay.dart';
+import 'package:ndart/evento.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -244,6 +246,49 @@ void main() {
       expect(jsonDecode(utf8.decode(payload))[0], 'NOTICE');
       expect(reloj.elapsed, lessThan(const Duration(seconds: 5)));
       crudo.socket.destroy();
+    } finally {
+      await grande.cerrar();
+    }
+  });
+
+  test('desenmascarado exacto en largos borde de palabra', () async {
+    // El desenmascarado va por palabras de 64 bits con cola byte
+    // a byte (conexion_ws.dart): un patrón no repetitivo en el
+    // tipo desconocido vuelve en el NOTICE y tiene que llegar
+    // idéntico en cada largo, sobre todo cruzando múltiplos de
+    // 4 y de 8.
+    final crudo = await Crudo.conectar(rt.puerto);
+    for (final largo in [...List.generate(21, (i) => i), 60, 61]) {
+      final tipo =
+          List.generate(largo, (i) => String.fromCharCode(97 + i % 26)).join();
+      crudo.socket.add(frame(true, 1, utf8.encode('["$tipo"]')));
+      final (opcode, payload) = await crudo.siguienteFrame();
+      expect(opcode, 1, reason: 'largo $largo');
+      final mensaje = jsonDecode(utf8.decode(payload)) as List;
+      expect(mensaje[0], 'NOTICE', reason: 'largo $largo');
+      expect(mensaje[1], contains(tipo), reason: 'largo $largo');
+    }
+    crudo.socket.destroy();
+    // Largo grande: un EVENT firmado con contenido patrón de
+    // 5.001 caracteres solo da OK si cada byte desenmascarado
+    // es exacto (el hash cubre todo el contenido).
+    final grande =
+        await levantar(config: const ConfigRelay(maxMensaje: 131072));
+    try {
+      final crudoGrande = await Crudo.conectar(grande.puerto);
+      final contenido =
+          List.generate(5001, (i) => String.fromCharCode(97 + i % 26)).join();
+      final evento =
+          Evento.crear(ClavesNostr.generar(), kind: 1, content: contenido);
+      crudoGrande.socket.add(
+          frame(true, 1, utf8.encode(jsonEncode(['EVENT', evento.aJson()]))));
+      final (opcode, payload) = await crudoGrande.siguienteFrame();
+      expect(opcode, 1);
+      final ok = jsonDecode(utf8.decode(payload)) as List;
+      expect(ok[0], 'OK');
+      expect(ok[1], evento.id);
+      expect(ok[2], isTrue);
+      crudoGrande.socket.destroy();
     } finally {
       await grande.cerrar();
     }

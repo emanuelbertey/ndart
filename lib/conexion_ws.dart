@@ -500,11 +500,63 @@ class ConexionWs {
       if (_enTrozos < largoCabecera + largo) return; // falta payload
       _consumir(largoCabecera);
       final payload = _consumir(largo);
-      final mascara = cabecera.sublist(posMascara, posMascara + 4);
-      for (var i = 0; i < payload.length; i++) {
-        payload[i] ^= mascara[i & 3];
-      }
+      _desenmascarar(payload, cabecera, posMascara);
       _alFrame(fin, opcode, payload);
+    }
+  }
+
+  /// Desenmascara [payload] con la máscara de 4 bytes que va en
+  /// [cabecera] desde [posMascara], por palabras de 64 bits: el
+  /// XOR byte a byte cobraba ~0,21 ms por frame de 100 KB en el
+  /// hilo principal (decodificar el UTF-8 de ese frame cuesta
+  /// ~0,01 ms), y el rate-limit recién se cobra tras decodificar,
+  /// así que inundar con frames grandes lo pagaba entero aunque
+  /// cada mensaje se rechazara — medido con
+  /// banco/bench_mascara_ws.py: 30 conexiones x 150 frames de
+  /// 100 KB tardaban 2,0-2,7 s en drenar y dejaban el REQ de
+  /// un honesto en ~1,1-2,0 s de mediana; por palabras
+  /// (~0,02 ms/100 KB) drenan en 1,0-1,4 s y el honesto baja
+  /// a ~0,65-1,16 s (lo que queda es leer/copiar/decodificar
+  /// 450 MB en el mismo hilo). La máscara se repite cada 4
+  /// bytes, así que
+  /// la palabra de 64 es el mismo patrón dos veces; el orden de
+  /// bytes de la palabra sigue el del host y la cola (<8 bytes)
+  /// va byte a byte. [payload] viene de [_consumir], lista
+  /// nueva con offset 0; si no estuviera alineada se cae al
+  /// byte a byte.
+  ///
+  /// Unmasks [payload] with the 4-byte mask in [cabecera] at
+  /// [posMascara], 64 bits at a time: byte-by-byte XOR cost
+  /// about 0.21 ms per 100 KB frame on the main thread (UTF-8
+  /// decoding that frame costs about 0.01 ms), and the rate
+  /// limit is only charged after decoding, so flooding with
+  /// large frames paid it in full even though every message was
+  /// rejected. The mask repeats every 4 bytes, so the 64-bit
+  /// word is the same pattern twice; the word's byte order
+  /// follows the host and the tail (under 8 bytes) goes byte by
+  /// byte. [payload] comes from [_consumir], a fresh list at
+  /// offset 0; if it were unaligned, this falls back to bytes.
+  void _desenmascarar(Uint8List payload, Uint8List cabecera, int posMascara) {
+    final m0 = cabecera[posMascara];
+    final m1 = cabecera[posMascara + 1];
+    final m2 = cabecera[posMascara + 2];
+    final m3 = cabecera[posMascara + 3];
+    var i = 0;
+    if (payload.offsetInBytes % 8 == 0 && payload.length >= 8) {
+      final m32 = Endian.host == Endian.little
+          ? m0 | (m1 << 8) | (m2 << 16) | (m3 << 24)
+          : (m0 << 24) | (m1 << 16) | (m2 << 8) | m3;
+      final palabra = m32 | (m32 << 32);
+      final palabras = Uint64List.view(
+          payload.buffer, payload.offsetInBytes, payload.length ~/ 8);
+      for (var j = 0; j < palabras.length; j++) {
+        palabras[j] ^= palabra;
+      }
+      i = palabras.length * 8;
+    }
+    final mascara = [m0, m1, m2, m3];
+    for (; i < payload.length; i++) {
+      payload[i] ^= mascara[i & 3];
     }
   }
 
