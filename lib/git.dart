@@ -18,7 +18,7 @@
 ///
 /// Ojo con los tags genéricos: en estos kinds `r` es un id de
 /// commit (no la URL web de NIP-24) y `t` es etiqueta libre
-/// del repo/PR/issue (no hashtag minúscula); perfil.dart los
+/// del repo/PR/issue (no hashtag minúscula); profile.dart los
 /// exceptúa y acá se valida su forma git. Las respuestas a
 /// issue/patch/PR van como comentario NIP-22 kind 1111, que
 /// ya valida comment.dart.
@@ -45,7 +45,7 @@
 ///
 /// Watch the generic tags: in these kinds `r` is a commit id
 /// (not the NIP-24 web URL) and `t` is a free label of the
-/// repository/PR/issue (not a lowercase hashtag); perfil.dart
+/// repository/PR/issue (not a lowercase hashtag); profile.dart
 /// exempts them and their git shape is validated here.
 /// Replies to an issue/patch/PR go as NIP-22 comments kind
 /// 1111, already validated by comment.dart.

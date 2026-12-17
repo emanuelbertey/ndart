@@ -62,7 +62,7 @@ export 'grupos_ocultos.dart';
 export 'invitaciones_grupo.dart';
 export 'membresia_grupo.dart';
 export 'moderacion_grupo.dart';
-export 'porton_grupo.dart';
+export 'group_gate.dart';
 export 'publicacion_grupo.dart';
 export 'reconstruccion_grupo.dart';
 export 'tags_grupo.dart';

@@ -3,7 +3,7 @@
 /// clave privada ni la contraseña, y un ncryptsec no se
 /// publica en el relay (la spec lo desaconseja: juntar muchos
 /// facilita crackearlos). Contraseña normalizada NFKC
-/// (normalizacion_nfkc.dart), clave simétrica scrypt
+/// (nfkc_normalization.dart), clave simétrica scrypt
 /// (scrypt.dart, r=8, p=1) y XChaCha20-Poly1305
 /// (xchacha20_poly1305.dart) con el byte de seguridad como
 /// dato asociado; carga de 91 bytes en bech32.
@@ -18,7 +18,7 @@
 /// and an ncryptsec is not published to a relay (the spec
 /// discourages it: collecting many of them makes cracking
 /// easier). The password is NFKC-normalized
-/// (normalizacion_nfkc.dart), the symmetric key comes from
+/// (nfkc_normalization.dart), the symmetric key comes from
 /// scrypt (scrypt.dart, r=8, p=1) and encryption is
 /// XChaCha20-Poly1305 (xchacha20_poly1305.dart) with the
 /// security byte as associated data; the 91-byte payload
@@ -35,7 +35,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'bech32.dart';
-import 'normalizacion_nfkc.dart';
+import 'nfkc_normalization.dart';
 import 'scrypt.dart';
 import 'xchacha20_poly1305.dart';
 
@@ -49,7 +49,7 @@ Uint8List _aleatorios(int n) {
 }
 
 Uint8List _claveSimetrica(String password, List<int> sal, int logN) =>
-    scrypt(utf8.encode(normalizarNfkc(password)), sal, logN: logN);
+    scrypt(utf8.encode(normalizeNfkc(password)), sal, logN: logN);
 
 /// Cifra la clave privada cruda de 32 bytes con [password].
 /// [seguridad]: 0 si se sabe que se manejó insegura, 1 si no,

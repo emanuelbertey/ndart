@@ -14,7 +14,7 @@ import 'cache_grupos.dart';
 import 'estado_grupo.dart';
 import 'event.dart';
 import 'invitaciones_grupo.dart';
-import 'porton_grupo.dart';
+import 'group_gate.dart';
 import 'publicacion_grupo.dart';
 import 'reconstruccion_grupo.dart';
 import 'sesion.dart';
@@ -130,7 +130,7 @@ class ManejadorMembresiaGrupo {
     sesion.almacen.save(alta);
     invalidarCacheGrupo(sesion, _id);
     _ok(true, 'info: bienvenido a $_id');
-    difundirGrupo(sesion, alta);
+    broadcastGroup(sesion, alta);
     publicarEstadoGrupo(sesion, estadoGrupo(sesion, _id)!, metadata: false);
   }
 
@@ -161,7 +161,7 @@ class ManejadorMembresiaGrupo {
     sesion.almacen.save(baja);
     invalidarCacheGrupo(sesion, _id);
     _ok(true, 'info: saliste de $_id');
-    difundirGrupo(sesion, baja);
+    broadcastGroup(sesion, baja);
     final vigente = estadoGrupo(sesion, _id);
     if (vigente != null) {
       publicarEstadoGrupo(sesion, vigente, metadata: false);

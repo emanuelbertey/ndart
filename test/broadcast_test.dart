@@ -1,12 +1,12 @@
 /// Difusión: los bytes por subId (prefijo + evento codificado
-/// una vez, lib/difusion.dart) tienen que ser idénticos al
+/// una vez, lib/broadcast.dart) tienen que ser idénticos al
 /// utf8.encode(jsonEncode(['EVENT', subId, evento.toJson()]))
 /// de antes, con escapes y unicode, y el mismo subId reusa
 /// los mismos bytes cacheados (compartidos entre conexiones,
 /// sin re-codificar por suscriptor).
 import 'dart:convert';
 
-import 'package:ndart/difusion.dart';
+import 'package:ndart/broadcast.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -25,16 +25,16 @@ void main() {
   );
 
   test('bytes idénticos a utf8.encode(jsonEncode entero), por subId', () {
-    final textos = TextosEvento(evento);
+    final textos = EventTexts(evento);
     for (final sub in ['sub-1', 'con "comillas"', 'áé-漢', '']) {
       final esperado = utf8.encode(jsonEncode(['EVENT', sub, evento.toJson()]));
-      expect(textos.para(sub), esperado);
+      expect(textos.bytesFor(sub), esperado);
     }
   });
 
   test('mismo subId reusa los mismos bytes cacheados', () {
-    final textos = TextosEvento(evento);
-    expect(identical(textos.para('x'), textos.para('x')), isTrue);
-    expect(identical(textos.para('x'), textos.para('y')), isFalse);
+    final textos = EventTexts(evento);
+    expect(identical(textos.bytesFor('x'), textos.bytesFor('x')), isTrue);
+    expect(identical(textos.bytesFor('x'), textos.bytesFor('y')), isFalse);
   });
 }

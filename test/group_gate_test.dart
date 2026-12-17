@@ -1,4 +1,4 @@
-/// Portón NIP-29 de difusión (`portonGrupo`, resuelto una vez
+/// Portón NIP-29 de difusión (`groupGate`, resuelto una vez
 /// por evento en vez de por cliente conectado,
 /// banco/bench_porton_grupo.dart): la prueba por autenticados
 /// tiene que dar lo mismo que la regla de siempre — privado
@@ -19,11 +19,11 @@ String hex(String semilla) => semilla.codeUnits
     .padLeft(64, '0');
 
 void main() {
-  test('portonGrupo: privado, destinatario 9000, oculto y abierto', () async {
+  test('groupGate: privado, destinatario 9000, oculto y abierto', () async {
     final dir = await Directory.systemTemp.createTemp('porton_grupo');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    addTearDown(almacen.cerrar);
+    addTearDown(almacen.close);
     final sesion = Sesion(almacen, trabajadoresVerificacion: 0);
 
     Event ev(String id, int kind, List<List<String>> tags) => Event(
@@ -49,26 +49,26 @@ void main() {
     final mensaje = ev('msg', 9, [
       ['h', 'club'],
     ]);
-    final porton = portonGrupo(sesion, mensaje);
+    final porton = groupGate(sesion, mensaje);
     expect(porton(admin), isTrue);
     expect(porton(tercero), isFalse);
     expect(porton(anonimo), isFalse);
-    expect(puedeLeerGrupo(sesion, mensaje, admin), isTrue);
+    expect(canReadGroup(sesion, mensaje, admin), isTrue);
 
     // Alta 9000: el destinatario la recibe aunque no sea miembro.
     final alta = ev('alta', 9000, [
       ['h', 'club'],
       ['p', hex('tercero')],
     ]);
-    expect(portonGrupo(sesion, alta)(tercero), isTrue);
-    expect(portonGrupo(sesion, alta)(anonimo), isFalse);
+    expect(groupGate(sesion, alta)(tercero), isTrue);
+    expect(groupGate(sesion, alta)(anonimo), isFalse);
 
     // Metadata 39000 de grupo oculto: solo miembros.
     final metadata = ev('meta', 39000, [
       ['d', 'club'],
     ]);
-    expect(portonGrupo(sesion, metadata)(admin), isTrue);
-    expect(portonGrupo(sesion, metadata)(tercero), isFalse);
+    expect(groupGate(sesion, metadata)(admin), isTrue);
+    expect(groupGate(sesion, metadata)(tercero), isFalse);
 
     // Sin h, con h inexistente y metadata sin d: para todos.
     for (final e in [
@@ -80,7 +80,7 @@ void main() {
       ]),
       ev('meta-sin-d', 39000, []),
     ]) {
-      expect(portonGrupo(sesion, e)(anonimo), isTrue, reason: e.id);
+      expect(groupGate(sesion, e)(anonimo), isTrue, reason: e.id);
     }
   });
 }

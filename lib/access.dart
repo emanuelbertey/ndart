@@ -18,7 +18,7 @@
 /// not need to check first.
 library;
 
-import 'difusion.dart';
+import 'broadcast.dart';
 import 'event.dart';
 import 'sesion.dart';
 
@@ -56,15 +56,15 @@ Event? _firmado(Sesion sesion, int kind, List<List<String>> tags) {
 // Broadcasts a freshly signed access event to the live
 // subscriptions whose filters match it.
 void _difundir(Sesion sesion, Event e) {
-  // Event codificado una vez y prefijo por subId (difusion.dart):
+  // Event codificado una vez y prefijo por subId (broadcast.dart):
   // la lista 13534 crece con los miembros y re-codificarla por
   // subId distinto cobraba O(miembros × subIds) por alta/baja.
-  final textos = TextosEvento(e);
+  final textos = EventTexts(e);
   // Solo las candidatas por kind/autor (índices en sesion.dart): no se
   // prueba cada suscripción viva contra cada evento firmado.
   for (final sub in sesion.candidatas(e)) {
     if (sub.filtros.any((f) => f.matches(e))) {
-      sesion.enviarBytes(sub.ws, textos.para(sub.subId));
+      sesion.enviarBytes(sub.ws, textos.bytesFor(sub.subId));
     }
   }
 }

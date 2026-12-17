@@ -35,7 +35,7 @@ import '../relay_monitoring.dart';
 import '../mint_ecash.dart';
 import '../nutzap.dart';
 import '../p2p_order.dart';
-import '../perfil.dart';
+import '../profile.dart';
 import '../bridged.dart';
 import '../alt_summary.dart';
 import '../software.dart';
@@ -187,7 +187,7 @@ String? motivoListasInvalido(Event evento) {
   // t (hashtag minúscula) / r (URL web) en cualquier kind.
   // Va después de los validadores específicos para que cada
   // NIP siga rechazando con su propio mensaje.
-  final motivoPerfil = motivoPerfilInvalido(evento);
+  final motivoPerfil = invalidProfileReason(evento);
   if (motivoPerfil != null) return motivoPerfil;
   // NIP-30: tag emoji bien formado donde aparezca (kind
   // 0/1/1111/7/30315 de la spec, ítems 10030/30030 y demás

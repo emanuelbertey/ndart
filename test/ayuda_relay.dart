@@ -35,7 +35,7 @@ class RelayTest {
     return jsonDecode(texto) as Map<String, dynamic>;
   }
 
-  Future<void> cerrar() async {
+  Future<void> close() async {
     await relay.detener();
     almacen.close();
     await dir.delete(recursive: true);

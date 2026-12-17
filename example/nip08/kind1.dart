@@ -14,7 +14,7 @@
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/menciones_legadas.dart';
+import 'package:ndart/legacy_mentions.dart';
 
 void main() {
   final ana = NostrKeys.generate();
@@ -22,11 +22,11 @@ void main() {
 
   // Creator side: mentioning Beto appends his `p` tag and
   // gives back the `#[0]` text to embed in the content.
-  final mencion = mencionarLegado([], 'p', beto.publicKey);
+  final mencion = legacyMention([], 'p', beto.publicKey);
   final nota = Event.create(
     ana,
     kind: 1,
-    content: 'hola ${mencion.texto}, y esto #[9] no es mencion',
+    content: 'hola ${mencion.text}, y esto #[9] no es mencion',
     tags: mencion.tags,
   );
   print('kind: ${nota.kind}, content: ${nota.content}');
@@ -34,10 +34,10 @@ void main() {
 
   // Reader side: replace the valid mention with a display
   // name; the out-of-range `#[9]` is left as plain text.
-  final leido = reemplazarMencionesLegadas(
+  final leido = replaceLegacyMentions(
     nota.content,
     nota.tags,
-    (m) => '@beto (${m.tipo}:${m.valor.substring(0, 8)}...)',
+    (m) => '@beto (${m.type}:${m.value.substring(0, 8)}...)',
   );
   print('read as: $leido');
 }

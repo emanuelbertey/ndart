@@ -10,7 +10,7 @@ library;
 
 import 'estado_grupo.dart';
 import 'event.dart';
-import 'porton_grupo.dart';
+import 'group_gate.dart';
 import 'sesion.dart';
 
 /// El relay firma 39000/39001/39002/39003 (y 39005 si hay pins o
@@ -63,7 +63,7 @@ void publicarEstadoGrupo(Sesion sesion, EstadoGrupo estado,
   }
 
   void emitir(Event e) {
-    if (sesion.almacen.save(e)) difundirGrupo(sesion, e);
+    if (sesion.almacen.save(e)) broadcastGroup(sesion, e);
   }
 
   if (metadata) {

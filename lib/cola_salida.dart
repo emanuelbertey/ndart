@@ -12,7 +12,7 @@
 /// corte, banco/bench_cola_utf8.py) y la difusión comparte los
 /// mismos bytes entre suscriptores con el mismo subId en vez
 /// de que cada bomba codifique el mismo texto
-/// (difusion.dart, banco/bench_difusion_utf8.py).
+/// (broadcast.dart, banco/bench_difusion_utf8.py).
 ///
 /// Per-connection output queue with real backpressure:
 /// messages are queued here already as UTF-8 bytes and an
@@ -29,7 +29,7 @@
 /// consumer piled up to about 3x the cap before being cut,
 /// banco/bench_cola_utf8.py) and broadcast shares the same
 /// bytes across subscribers with the same subId instead of
-/// each pump encoding the same text (difusion.dart,
+/// each pump encoding the same text (broadcast.dart,
 /// banco/bench_difusion_utf8.py).
 library;
 

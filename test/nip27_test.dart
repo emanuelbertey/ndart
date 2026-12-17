@@ -11,7 +11,7 @@ import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 import 'package:ndart/nip21.dart';
-import 'package:ndart/referencias_texto.dart';
+import 'package:ndart/text_references.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -27,27 +27,27 @@ void main() {
     // su tag p.
     const texto = 'hello '
         'nostr:nprofile1qqszclxx9f5haga8sfjjrulaxncvkfekj097t6f3pu65f86rvg49ehqj6f9dh';
-    final refs = extraerReferencias(texto);
+    final refs = extractReferences(texto);
     expect(refs, hasLength(1));
-    expect(refs.single.entidad.tipo, 'nprofile');
-    expect(refs.single.entidad.especial,
+    expect(refs.single.entity.tipo, 'nprofile');
+    expect(refs.single.entity.especial,
         '2c7cc62a697ea3a7826521f3fd34f0cb273693cbe5e9310f35449f43622a5cdc');
     expect(
-        texto.substring(refs.single.inicio, refs.single.fin), refs.single.uri);
-    expect(tagsParaReferencias(texto), [
-      ['p', refs.single.entidad.especial]
+        texto.substring(refs.single.start, refs.single.end), refs.single.uri);
+    expect(tagsForReferences(texto), [
+      ['p', refs.single.entity.especial]
     ]);
 
     // Puntuación y paréntesis pegados no entran en la URI; dos
     // menciones al mismo perfil no duplican el tag.
     final conPuntos = 'hola (${uriNpub(pub)}), y otra vez ${uriNpub(pub)}.';
-    expect(extraerReferencias(conPuntos), hasLength(2));
-    expect(tagsParaReferencias(conPuntos), [
+    expect(extractReferences(conPuntos), hasLength(2));
+    expect(tagsForReferences(conPuntos), [
       ['p', pub]
     ]);
     expect(
-        reemplazarReferencias(
-            conPuntos, (r) => '@${r.entidad.especial.substring(0, 4)}'),
+        replaceReferences(
+            conPuntos, (r) => '@${r.entity.especial.substring(0, 4)}'),
         'hola (@3bf0), y otra vez @3bf0.');
 
     // Citas: note pelado, nevent con relay+autor, naddr como
@@ -56,9 +56,9 @@ void main() {
         '${uriNevent(pub, relays: ['wss://r.x.com'], authorHex: otra, kind: 1)} '
         'y ${uriNaddr('mi-articulo', pub, 30023)} y '
         '${uriNostr(encodeNrelay('wss://r.x.com'))}';
-    expect(extraerReferencias(cita).map((r) => r.entidad.tipo),
+    expect(extractReferences(cita).map((r) => r.entity.tipo),
         ['note', 'nevent', 'naddr', 'nrelay']);
-    expect(tagsParaReferencias(cita), [
+    expect(tagsForReferences(cita), [
       ['q', otra],
       ['q', pub, 'wss://r.x.com', otra],
       ['q', '30023:$pub:mi-articulo'],
@@ -77,9 +77,9 @@ void main() {
       'nostr:npub1ejemplo',
       'nostr:',
     ]) {
-      expect(extraerReferencias(texto), isEmpty, reason: texto);
-      expect(tagsParaReferencias(texto), isEmpty, reason: texto);
-      expect(reemplazarReferencias(texto, (_) => '@x'), texto, reason: texto);
+      expect(extractReferences(texto), isEmpty, reason: texto);
+      expect(tagsForReferences(texto), isEmpty, reason: texto);
+      expect(replaceReferences(texto, (_) => '@x'), texto, reason: texto);
     }
   });
 
@@ -106,7 +106,7 @@ void main() {
     final mencion = Event.create(autor,
         kind: 1,
         content: textoMencion,
-        tags: tagsParaReferencias(textoMencion),
+        tags: tagsForReferences(textoMencion),
         createdAt: ahora);
     expect((await publicar(cAutor, mencion))[2], isTrue);
     var m = await lector.siguiente();
@@ -125,7 +125,7 @@ void main() {
     final cita = Event.create(mencionado,
         kind: 1,
         content: textoCita,
-        tags: tagsParaReferencias(textoCita),
+        tags: tagsForReferences(textoCita),
         createdAt: ahora + 1);
     expect((await publicar(cAutor, cita))[2], isTrue);
     expect((await lector.siguiente())[2]['id'], cita.id);
@@ -164,7 +164,7 @@ void main() {
         content: textoArticulo,
         tags: [
           ['d', 'con-mencion'],
-          ...tagsParaReferencias(textoArticulo),
+          ...tagsForReferences(textoArticulo),
         ],
         createdAt: ahora + 4);
     expect((await publicar(cAutor, articulo))[2], isTrue);

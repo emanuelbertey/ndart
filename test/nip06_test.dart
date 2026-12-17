@@ -5,12 +5,12 @@
 /// implementación Python independiente.
 import 'package:ndart/nip06.dart';
 import 'package:ndart/nip19.dart';
-import 'package:ndart/palabras_bip39.dart';
+import 'package:ndart/bip39_words.dart';
 import 'package:test/test.dart';
 
 void main() {
   test('vector oficial 12 palabras', () {
-    final clave = derivarClaveNip06(
+    final clave = deriveNip06Key(
         'leader monkey parrot ring guide accident before fence '
         'cannon height naive bean');
     expect(clave.privateKey,
@@ -24,7 +24,7 @@ void main() {
   });
 
   test('vector oficial 24 palabras', () {
-    final clave = derivarClaveNip06(
+    final clave = deriveNip06Key(
         'what bleak badge arrange retreat wolf trade produce cricket '
         'blur garlic valid proud rude strong choose busy staff weather '
         'area salt hollow arm fade');
@@ -41,43 +41,43 @@ void main() {
   test('cuenta y passphrase cambian la clave, y es determinista', () {
     const frase = 'leader monkey parrot ring guide accident before '
         'fence cannon height naive bean';
-    final base = derivarClaveNip06(frase);
-    expect(derivarClaveNip06(frase), base);
-    expect(derivarClaveNip06(frase, cuenta: 1).privateKey, isNot(base.privateKey));
-    expect(derivarClaveNip06(frase, passphrase: 'TREZOR').privateKey,
+    final base = deriveNip06Key(frase);
+    expect(deriveNip06Key(frase), base);
+    expect(deriveNip06Key(frase, account: 1).privateKey, isNot(base.privateKey));
+    expect(deriveNip06Key(frase, passphrase: 'TREZOR').privateKey,
         isNot(base.privateKey));
-    expect(() => derivarClaveNip06(frase, cuenta: -1), throwsArgumentError);
+    expect(() => deriveNip06Key(frase, account: -1), throwsArgumentError);
   });
 
   test('frase inválida se rechaza antes de derivar', () {
     // Checksum tocado: última palabra cambiada por otra de lista.
     expect(
-        () => derivarClaveNip06('leader monkey parrot ring guide '
+        () => deriveNip06Key('leader monkey parrot ring guide '
             'accident before fence cannon height naive zoo'),
         throwsFormatException);
     // Palabra fuera de lista.
     expect(
-        () => derivarClaveNip06('leader monkey parrot ring guide '
+        () => deriveNip06Key('leader monkey parrot ring guide '
             'accident before fence cannon height naive nostr'),
         throwsFormatException);
     // Cantidad que no es 12/15/18/21/24.
-    expect(() => fraseAEntropia('abandon ability able'), throwsFormatException);
-    expect(() => fraseAEntropia(''), throwsFormatException);
+    expect(() => mnemonicToEntropy('abandon ability able'), throwsFormatException);
+    expect(() => mnemonicToEntropy(''), throwsFormatException);
   });
 
   test('ida y vuelta entropía <-> frase', () {
     // Vector BIP39 conocido: 16 bytes en cero.
-    expect(entropiaAFrase(List.filled(16, 0)),
+    expect(entropyToMnemonic(List.filled(16, 0)),
         '${List.filled(11, 'abandon').join(' ')} about');
     for (final largo in [16, 20, 24, 28, 32]) {
       final entropia = List.generate(largo, (i) => (i * 37 + largo) & 0xff);
-      expect(fraseAEntropia(entropiaAFrase(entropia)), entropia);
+      expect(mnemonicToEntropy(entropyToMnemonic(entropia)), entropia);
     }
-    expect(() => entropiaAFrase(List.filled(15, 0)), throwsArgumentError);
+    expect(() => entropyToMnemonic(List.filled(15, 0)), throwsArgumentError);
   });
 
   test('lista BIP39: 2048, ordenada, prefijo de 4 único', () {
-    final palabras = palabrasBip39Texto.split(' ');
+    final palabras = bip39WordsText.split(' ');
     expect(palabras, hasLength(2048));
     expect(palabras.first, 'abandon');
     expect(palabras.last, 'zoo');

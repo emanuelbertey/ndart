@@ -9,7 +9,7 @@
 /// `gemini://…`), porque sin esquema no se distinguirían
 /// del https implícito. El `content` es la descripción
 /// (puede ir vacío) y los tags de la spec son `t` temas
-/// (los valida perfil.dart como hashtag, como en
+/// (los valida profile.dart como hashtag, como en
 /// cualquier kind), `published_at` primera publicación y
 /// `title` título del enlace.
 ///
@@ -34,7 +34,7 @@
 /// they could not be told apart from implicit https.
 /// The `content` is the description (it may be empty)
 /// and the spec tags are `t` topics (validated as
-/// hashtags by perfil.dart, as in any kind),
+/// hashtags by profile.dart, as in any kind),
 /// `published_at` for first publication and `title` for
 /// the link title.
 ///
@@ -190,7 +190,7 @@ String? invalidWebBookmarkReason(Event evento) {
   }
 
   // Temas t sin repetir (la forma hashtag la valida
-  // perfil.dart): un t repetido no aporta y ensucia el
+  // profile.dart): un t repetido no aporta y ensucia el
   // índice #t.
   final temas = <String>{};
   for (final t in _tags(evento, 't')) {

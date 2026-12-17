@@ -24,7 +24,7 @@
 /// 30063/3063 es identificador de app, no contenido
 /// externo NIP-73, y el `r` de 10067 es relay ws(s), no
 /// URL web NIP-24 (esas exenciones viven en
-/// external_content.dart y perfil.dart). Tags
+/// external_content.dart y profile.dart). Tags
 /// desconocidos pasan.
 ///
 /// English: NIP-82, relay side: software applications. The
@@ -54,7 +54,7 @@
 /// client. The `i` of 30063/3063 is an app identifier, not
 /// NIP-73 external content, and the `r` of 10067 is a ws(s)
 /// relay, not a NIP-24 web URL (those exemptions live in
-/// external_content.dart and perfil.dart). Unknown tags
+/// external_content.dart and profile.dart). Unknown tags
 /// pass through.
 library;
 

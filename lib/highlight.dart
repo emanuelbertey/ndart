@@ -165,10 +165,10 @@ String? invalidHighlightReason(Event evento) {
   }
 
   // Fuente/mención r: URL o texto libre (NIP-84 lo permite;
-  // por eso perfil.dart no le exige URL http(s) a este kind).
+  // por eso profile.dart no le exige URL http(s) a este kind).
   // Marca final source/mention según haya comment o no.
   // r source/mention: URL or free text (NIP-84 allows it;
-  // that is why perfil.dart does not demand an http(s) URL
+  // that is why profile.dart does not demand an http(s) URL
   // from this kind). Final source/mention mark depending on
   // whether there is a comment or not.
   final rs = tags('r');

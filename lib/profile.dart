@@ -1,40 +1,3 @@
-/// NIP-24, parte relay: campos extra de metadata kind 0 y tags
-/// genéricos `t`/`r`.
-///
-/// Kind 0: el content es el JSON stringificado del perfil
-/// (NIP-01); acá se exige que sea un objeto JSON y que los
-/// campos conocidos tengan el tipo que manda la spec:
-/// `display_name`/`website`/`banner`/`bot`/`birthday` de
-/// NIP-24 más los base `name`/`about`/`picture`/`nip05`/
-/// `lud16`/`lud06`. `website`/`banner`/`picture` no vacíos
-/// deben ser URL http(s), `bot` booleano y `birthday` objeto
-/// {year?, month?, day?} con enteros en rango y fecha real
-/// si vienen los tres. Los campos deprecados `displayName`/
-/// `username` se aceptan si son string: la spec dice que el
-/// cliente los ignore/remueva, y el relay no puede reescribir
-/// un evento firmado. Campos desconocidos pasan: otras NIP
-/// agregan los suyos y rechazarlos rompería perfiles válidos.
-///
-/// Tags genéricos (cuando otra NIP no les da otro sentido):
-/// `t` hashtag MUST minúscula (sin espacios ni vacío) en
-/// cualquier kind — salvo kind 2003, donde NIP-35 define `t`
-/// como categoría y sugiere `HD`/`UHD` en mayúscula, ya
-/// validada en torrent.dart, y los kinds git de NIP-34, donde
-/// `t` es etiqueta libre del repo/PR/issue —, y `r` URL web
-/// http(s) — salvo kind 30315,
-/// donde NIP-38 define `r` como enlace URI cualquiera
-/// (p. ej. `spotify:...`) y ya lo valida status.dart, kind
-/// 9802, donde NIP-84 define `r` como URL o texto libre de
-/// la fuente y ya lo valida highlight.dart, los kinds git
-/// de NIP-34, donde `r` es id de commit (git.dart), y kind
-/// 10067, donde NIP-82 define `r` como relay ws(s) del
-/// catálogo de apps (software.dart) y kind 37516, donde
-/// NIP-CC define `r` como relay preferido ws(s) del tesoro
-/// (geocaching.dart).
-/// `i` (NIP-73) y `title` (51/52/53/99) no se tocan acá:
-/// son de esas NIP. El kind 3 deprecado de NIP-24 ya lo
-/// valida contacts.dart (NIP-02).
-///
 /// NIP-24, relay side: extra kind 0 metadata fields and the
 /// generic `t`/`r` tags.
 ///
@@ -77,15 +40,10 @@
 /// kind 3 is already validated by contacts.dart (NIP-02).
 library;
 
-
 import 'event.dart';
 import 'git.dart';
 import 'limites.dart';
 
-/// Compilado una vez: crear el RegExp por tag `t` costaba
-/// más que el resto de la cadena de validación de una nota
-/// típica (banco/bench_cadena_validacion.dart).
-///
 /// Compiled once: building the RegExp for every `t` tag
 /// cost more than the rest of the validation chain for a
 /// typical note (banco/bench_cadena_validacion.dart).
@@ -94,8 +52,8 @@ final _espacios = RegExp(r'\s');
 const _camposTexto = {
   'name',
   'display_name',
-  'displayName', // deprecado, ver arriba
-  'username', // deprecado, ver arriba
+  'displayName', // deprecated, see above
+  'username', // deprecated, see above
   'about',
   'picture',
   'website',
@@ -114,32 +72,28 @@ bool _urlWebValida(String valor) {
       uri.host.isNotEmpty;
 }
 
-/// null si el evento está bien formado según NIP-24.
-///
-/// Returns null when [evento] is well formed under NIP-24,
+/// Returns null when [event] is well formed under NIP-24,
 /// or a human-readable rejection reason otherwise. Kind 0
 /// events get their metadata JSON checked; every kind gets
 /// its generic `t` hashtag and `r` web-URL tags checked,
 /// except the kinds where another NIP gives those tags a
 /// different meaning (see the library documentation).
-String? motivoPerfilInvalido(Event evento) {
-  if (evento.kind == 0) {
-    final motivo = _motivoKind0(evento);
+String? invalidProfileReason(Event event) {
+  if (event.kind == 0) {
+    final motivo = _motivoKind0(event);
     if (motivo != null) return motivo;
-  } else if (!evento.hasTag('t') && !evento.hasTag('r')) {
+  } else if (!event.hasTag('t') && !event.hasTag('r')) {
     return null;
   }
-  for (final t in evento.tags) {
+  for (final t in event.tags) {
     if (t.isEmpty) continue;
-    // 30382: t es tema común de la aserción NIP-85 (string
-    // libre), ya validado en assertions.dart.
     // 30382: t is the common topic of the NIP-85 assertion
     // (free-form string), already validated in
     // assertions.dart.
     if (t[0] == 't' &&
-        evento.kind != 2003 &&
-        evento.kind != 30382 &&
-        !isKindGit(evento.kind)) {
+        event.kind != 2003 &&
+        event.kind != 30382 &&
+        !isKindGit(event.kind)) {
       if (t.length < 2 ||
           t[1].isEmpty ||
           t[1] != t[1].toLowerCase() ||
@@ -149,12 +103,12 @@ String? motivoPerfilInvalido(Event evento) {
       }
     }
     if (t[0] == 'r' &&
-        evento.kind != 10002 &&
-        evento.kind != 10067 &&
-        evento.kind != 37516 &&
-        evento.kind != 30315 &&
-        evento.kind != 9802 &&
-        !isKindGit(evento.kind)) {
+        event.kind != 10002 &&
+        event.kind != 10067 &&
+        event.kind != 37516 &&
+        event.kind != 30315 &&
+        event.kind != 9802 &&
+        !isKindGit(event.kind)) {
       if (t.length < 2 || !_urlWebValida(t[1])) {
         return 'invalid: tag r debe ser URL web http(s) '
             '(NIP-24)';
@@ -164,10 +118,10 @@ String? motivoPerfilInvalido(Event evento) {
   return null;
 }
 
-String? _motivoKind0(Event evento) {
+String? _motivoKind0(Event event) {
   Object? datos;
   try {
-    datos = jsonDecodeAcotado(evento.content);
+    datos = jsonDecodeAcotado(event.content);
   } catch (_) {
     return 'invalid: metadata kind 0 no es JSON (NIP-24)';
   }
@@ -209,7 +163,7 @@ String? _motivoKind0(Event evento) {
     int? parte(String clave, int minimo, int maximo) {
       final valor = cumple[clave];
       if (valor == null) return null;
-      // JSON puede traer 1990.0: vale si es entero exacto.
+      // JSON may carry 1990.0: valid if it is an exact integer.
       // JSON may carry 1990.0: fine if it is an exact integer.
       if (valor is! num || valor != valor.roundToDouble()) {
         return -1;

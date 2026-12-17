@@ -934,7 +934,7 @@ class Sesion {
 
   /// Manda un mensaje ya en bytes UTF-8: la difusión codifica
   /// una vez por subId y comparte los mismos bytes entre
-  /// suscriptores (difusion.dart), sin re-codificar por
+  /// suscriptores (broadcast.dart), sin re-codificar por
   /// conexión. Sin cola se descarta en silencio.
   ///
   /// Sends already UTF-8-encoded bytes: broadcast encodes

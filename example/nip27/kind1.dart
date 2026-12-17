@@ -21,7 +21,7 @@
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip21.dart';
-import 'package:ndart/referencias_texto.dart';
+import 'package:ndart/text_references.dart';
 
 void main() {
   final autora = NostrKeys.generate();
@@ -36,7 +36,7 @@ void main() {
     autora,
     kind: 1,
     content: texto,
-    tags: tagsParaReferencias(texto),
+    tags: tagsForReferences(texto),
   );
   print('content: ${nota.content}');
   print('tags: ${nota.tags}');
@@ -44,14 +44,14 @@ void main() {
   // Reading side: each valid reference knows its span in
   // the text and its decoded entity, so a client can
   // render a name or a preview in place of the URI.
-  for (final ref in extraerReferencias(texto)) {
-    print('${ref.entidad.tipo} at ${ref.inicio}..${ref.fin}');
+  for (final ref in extractReferences(texto)) {
+    print('${ref.entity.tipo} at ${ref.start}..${ref.end}');
   }
-  print(reemplazarReferencias(texto, (ref) => '@${ref.entidad.tipo}'));
+  print(replaceReferences(texto, (ref) => '@${ref.entity.tipo}'));
 
   // What does not validate stays free text: a bare NIP-19
   // code without the `nostr:` prefix, or a broken URI,
   // produces no reference and no tag.
   print('free text: '
-      '${extraerReferencias('nostr:npub1ejemplo').length} references');
+      '${extractReferences('nostr:npub1ejemplo').length} references');
 }

@@ -12,7 +12,7 @@
 /// al cliente adivinando). `tracker` opcional, repetible, URL
 /// udp/http/https sin repetir. Categorías `t`: la spec sugiere
 /// `movie`/`tv`/`HD`/`UHD`, así que acá la categoría puede ir
-/// en mayúscula y perfil.dart (NIP-24, hashtag minúscula) no
+/// en mayúscula y profile.dart (NIP-24, hashtag minúscula) no
 /// la toca en este kind; se exige una sola palabra sin
 /// espacios y sin repetir. Referencias `i` a catálogos
 /// externos con los prefijos de la spec (`tcat:` camino de

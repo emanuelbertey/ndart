@@ -10,11 +10,11 @@ import '../conexion_ws.dart';
 import '../wallet.dart';
 import '../draft.dart';
 import '../app_data.dart';
-import '../difusion.dart';
+import '../broadcast.dart';
 import '../event.dart';
 import '../remote_signing.dart';
 import '../gift_wrap.dart';
-import '../porton_grupo.dart';
+import '../group_gate.dart';
 import '../direct_message.dart';
 import '../sesion.dart';
 
@@ -45,15 +45,15 @@ void broadcastEvent(Sesion sesion, Event evento) {
   final destinatario04 =
       isDirectMessage(evento.kind) ? directMessageRecipient(evento) : null;
   // The event is encoded once and per distinct subId only the
-  // prefix is concatenated (difusion.dart): before, every distinct
+  // prefix is concatenated (broadcast.dart): before, every distinct
   // subId paid the full jsonEncode, and with 1,000 connections each
   // with its own subId a 2 KB event cost 31.4 ms of main thread per
   // broadcast (0.8 ms with the prefix,
   // banco/bench_difusion_subids.dart).
-  final textos = TextosEvento(evento);
+  final textos = EventTexts(evento);
   // NIP-29: the group gate is resolved once per event (tags plus
-  // state), not per client (see portonGrupo in porton_grupo.dart).
-  final porton = portonGrupo(sesion, evento);
+  // state), not per client (see groupGate in group_gate.dart).
+  final porton = groupGate(sesion, evento);
   // Only the candidate subscriptions by kind/author (indexes in
   // sesion.dart): before, every live subscription was tested
   // against every event, even when it asked for unrelated kinds or
@@ -98,7 +98,7 @@ void broadcastEvent(Sesion sesion, Event evento) {
   for (final sub in sesion.candidatas(evento)) {
     if (!pasa(sub.ws)) continue;
     if (sub.filtros.any((f) => f.matches(evento))) {
-      sesion.enviarBytes(sub.ws, textos.para(sub.subId));
+      sesion.enviarBytes(sub.ws, textos.bytesFor(sub.subId));
     }
   }
 }

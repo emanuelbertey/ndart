@@ -14,7 +14,7 @@ import 'package:ndart/expiration.dart';
 import 'package:ndart/imeta.dart';
 import 'package:ndart/app_handler.dart';
 import 'package:ndart/zap_target.dart';
-import 'package:ndart/perfil.dart';
+import 'package:ndart/profile.dart';
 import 'package:ndart/protected.dart';
 import 'package:ndart/zap.dart';
 import 'package:test/test.dart';
@@ -59,7 +59,7 @@ void main() {
     expect(invalidAppHandlerReason(e), isNull);
     expect(invalidImetaReason(e), isNull);
     expect(invalidExternalContentReason(e), isNull);
-    expect(motivoPerfilInvalido(e), isNull);
+    expect(invalidProfileReason(e), isNull);
     expect(invalidEmojiReason(e), isNull);
     expect(invalidContentWarningReason(e), isNull);
     expect(invalidLabelReason(e), isNull);
@@ -94,12 +94,12 @@ void main() {
         ])),
         isNotNull); // falta el k compañero
     expect(
-        motivoPerfilInvalido(_evento(1, [
+        invalidProfileReason(_evento(1, [
           ['t', 'Mayúscula'],
         ])),
         isNotNull);
     expect(
-        motivoPerfilInvalido(_evento(1, [
+        invalidProfileReason(_evento(1, [
           ['r', 'no-es-url'],
         ])),
         isNotNull);
@@ -188,6 +188,6 @@ void main() {
         isNotNull);
     expect(invalidAppHandlerReason(_evento(31989, [])), isNotNull);
     expect(invalidZapReason(_evento(9735, [], content: '')), isNotNull);
-    expect(motivoPerfilInvalido(_evento(0, [], content: 'no json')), isNotNull);
+    expect(invalidProfileReason(_evento(0, [], content: 'no json')), isNotNull);
   });
 }

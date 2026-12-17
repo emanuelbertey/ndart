@@ -34,7 +34,7 @@ void main() {
 
   // Account 0 is the default; the account index and an
   // optional passphrase each yield a different key.
-  final derived = derivarClaveNip06(phrase);
+  final derived = deriveNip06Key(phrase);
   print('public key: ${derived.publicKey}');
   print('npub: ${encodeNpub(derived.publicKey)}');
 
@@ -53,7 +53,7 @@ void main() {
   // One changed word breaks the BIP39 checksum, so the
   // phrase is rejected instead of deriving a wrong key.
   try {
-    derivarClaveNip06(phrase.replaceAll('bean', 'zoo'));
+    deriveNip06Key(phrase.replaceAll('bean', 'zoo'));
     print('corrupted phrase accepted: true');
   } on FormatException catch (e) {
     print('corrupted phrase rejected: ${e.message}');

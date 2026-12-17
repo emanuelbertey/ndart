@@ -8,7 +8,7 @@ import 'dart:convert';
 import 'package:ndart/bech32.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/nip49.dart';
-import 'package:ndart/normalizacion_nfkc.dart';
+import 'package:ndart/nfkc_normalization.dart';
 import 'package:ndart/scrypt.dart';
 import 'package:test/test.dart';
 
@@ -33,16 +33,16 @@ void main() {
 
   test('NFKC: ejemplo de la spec y casos de compatibilidad', () {
     // U+212B U+2126 U+1E9B U+0323 -> U+00C5 U+03A9 U+1E69.
-    final normalizada = normalizarNfkc('\u212b\u2126\u1e9b\u0323');
+    final normalizada = normalizeNfkc('\u212b\u2126\u1e9b\u0323');
     expect(normalizada.runes.toList(), [0x00c5, 0x03a9, 0x1e69]);
     expect(
         utf8.encode(normalizada), [0xc3, 0x85, 0xce, 0xa9, 0xe1, 0xb9, 0xa9]);
-    expect(normalizarNfkc('mate'), 'mate');
-    expect(normalizarNfkc('\ufb01'), 'fi'); // ligadura ﬁ
-    expect(normalizarNfkc('\u2460'), '1'); // ①
-    expect(normalizarNfkc('\uff21'), 'A'); // Ａ ancho completo
-    expect(normalizarNfkc('e\u0301'), '\u00e9'); // composición
-    expect(normalizarNfkc('\u1100\u1161\u11a8'), '\uac01'); // Hangul
+    expect(normalizeNfkc('mate'), 'mate');
+    expect(normalizeNfkc('\ufb01'), 'fi'); // ligadura ﬁ
+    expect(normalizeNfkc('\u2460'), '1'); // ①
+    expect(normalizeNfkc('\uff21'), 'A'); // Ａ ancho completo
+    expect(normalizeNfkc('e\u0301'), '\u00e9'); // composición
+    expect(normalizeNfkc('\u1100\u1161\u11a8'), '\uac01'); // Hangul
   });
 
   test('scrypt: vectores RFC 7914', () {

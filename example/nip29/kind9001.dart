@@ -6,7 +6,7 @@
 // the group's canonical moderation sequence and republishes
 // the rebuilt member list as kind 39002. Even in a private
 // group, the removed user still receives this event (the
-// broadcast gate in `porton_grupo.dart` lets the target of a
+// broadcast gate in `group_gate.dart` lets the target of a
 // 9000/9001 through), so their client learns about the
 // removal instead of silently going deaf.
 //

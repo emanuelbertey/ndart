@@ -8,7 +8,7 @@
 /// libre que el relay guarda tal cual. NIP-11 declara 8.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/menciones_legadas.dart';
+import 'package:ndart/legacy_mentions.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -26,14 +26,14 @@ void main() {
       ['e', otra],
     ];
     const texto = 'hola #[0], mirá #[2] y otra vez #[0]';
-    final menciones = extraerMencionesLegadas(texto, tags);
-    expect(menciones.map((m) => (m.indiceTag, m.tipo, m.valor)),
+    final menciones = extractLegacyMentions(texto, tags);
+    expect(menciones.map((m) => (m.tagIndex, m.type, m.value)),
         [(0, 'p', pub), (2, 'e', otra), (0, 'p', pub)]);
     expect(
-        texto.substring(menciones.first.inicio, menciones.first.fin), '#[0]');
+        texto.substring(menciones.first.start, menciones.first.end), '#[0]');
     expect(
-        reemplazarMencionesLegadas(
-            texto, tags, (m) => '@${m.valor.substring(0, 4)}'),
+        replaceLegacyMentions(
+            texto, tags, (m) => '@${m.value.substring(0, 4)}'),
         'hola @2786, mirá @79be y otra vez @2786');
 
     // Lo inválido no se reemplaza: fuera de rango, tag t, valor
@@ -54,24 +54,24 @@ void main() {
       'espacio #[ 0]',
       'sin cerrar #[0',
     ]) {
-      expect(extraerMencionesLegadas(libre, tagsMal), isEmpty, reason: libre);
-      expect(reemplazarMencionesLegadas(libre, tagsMal, (_) => '@x'), libre,
+      expect(extractLegacyMentions(libre, tagsMal), isEmpty, reason: libre);
+      expect(replaceLegacyMentions(libre, tagsMal, (_) => '@x'), libre,
           reason: libre);
     }
     // El #[1] sobre tags buenos también es tag t: texto libre.
-    expect(extraerMencionesLegadas('tema #[1]', tags), isEmpty);
+    expect(extractLegacyMentions('tema #[1]', tags), isEmpty);
 
     // Creador: agrega al final, reusa el igual sin duplicar y
     // no muta la lista recibida.
-    final nuevo = mencionarLegado(tags, 'p', otra);
-    expect(nuevo.texto, '#[3]');
+    final nuevo = legacyMention(tags, 'p', otra);
+    expect(nuevo.text, '#[3]');
     expect(nuevo.tags.last, ['p', otra]);
     expect(tags, hasLength(3));
-    final reusado = mencionarLegado(tags, 'p', pub);
-    expect(reusado.texto, '#[0]');
+    final reusado = legacyMention(tags, 'p', pub);
+    expect(reusado.text, '#[0]');
     expect(reusado.tags, tags);
-    expect(() => mencionarLegado(tags, 't', pub), throwsArgumentError);
-    expect(() => mencionarLegado(tags, 'p', 'xyz'), throwsArgumentError);
+    expect(() => legacyMention(tags, 't', pub), throwsArgumentError);
+    expect(() => legacyMention(tags, 'p', 'xyz'), throwsArgumentError);
   });
 
   test('NIP-08 por WebSocket: mención válida y texto libre', () async {
@@ -99,13 +99,13 @@ void main() {
     expect((await lector.siguiente())[2]['id'], citada.id);
 
     var tags = <List<String>>[];
-    final mPub = mencionarLegado(tags, 'p', mencionado.publicKey);
+    final mPub = legacyMention(tags, 'p', mencionado.publicKey);
     tags = mPub.tags;
-    final mEv = mencionarLegado(tags, 'e', citada.id);
+    final mEv = legacyMention(tags, 'e', citada.id);
     tags = mEv.tags;
     final nota = Event.create(autor,
         kind: 1,
-        content: 'hola ${mPub.texto}, mirá ${mEv.texto}',
+        content: 'hola ${mPub.text}, mirá ${mEv.text}',
         tags: tags,
         createdAt: ahora + 1);
     expect(nota.content, 'hola #[0], mirá #[1]');

@@ -19,7 +19,7 @@ import 'estado_grupo.dart';
 import 'event.dart';
 import 'invitaciones_grupo.dart';
 import 'membresia_grupo.dart';
-import 'porton_grupo.dart';
+import 'group_gate.dart';
 import 'publicacion_grupo.dart';
 import 'reconstruccion_grupo.dart';
 import 'sesion.dart';
@@ -158,7 +158,7 @@ class ManejadorModeracionGrupo {
     invalidarCacheGrupo(sesion, _id);
     final nuevo = estadoGrupo(sesion, _id)!;
     _ok(true, 'info: grupo $_id creado, sos admin');
-    difundirGrupo(sesion, e);
+    broadcastGroup(sesion, e);
     publicarEstadoGrupo(sesion, nuevo);
     return;
   }
@@ -175,7 +175,7 @@ class ManejadorModeracionGrupo {
     invalidarCacheGrupo(sesion, _id);
     final vigente = estadoGrupo(sesion, _id);
     _ok(true, info);
-    difundirGrupo(sesion, e);
+    broadcastGroup(sesion, e);
     if (vigente != null && (metadata || miembros || pins)) {
       publicarEstadoGrupo(sesion, vigente,
           metadata: metadata, miembros: miembros, pins: pins);
@@ -311,7 +311,7 @@ class ManejadorModeracionGrupo {
       return;
     }
     _ok(true, 'info: grupo $_id borrado');
-    difundirGrupo(sesion, e);
+    broadcastGroup(sesion, e);
     final db = sesion.almacen.db;
     final ids = db.select(
         'SELECT id FROM events WHERE id IN (SELECT event_id FROM '

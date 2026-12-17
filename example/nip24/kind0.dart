@@ -25,7 +25,7 @@ import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/perfil.dart';
+import 'package:ndart/profile.dart';
 
 void main() {
   final author = NostrKeys.generate();
@@ -47,7 +47,7 @@ void main() {
   // Null means well formed under NIP-24.
   print('profile event id: ${profile.id}');
   print('valid profile rejected for: '
-      '${motivoPerfilInvalido(profile)}');
+      '${invalidProfileReason(profile)}');
 
   final note = Event.create(
     author,
@@ -60,7 +60,7 @@ void main() {
       ['r', 'https://example.com/article'],
     ],
   );
-  print('valid note rejected for: ${motivoPerfilInvalido(note)}');
+  print('valid note rejected for: ${invalidProfileReason(note)}');
 
   final invalid = Event.create(
     author,
@@ -72,5 +72,5 @@ void main() {
     }),
   );
   print('invalid profile rejected for: '
-      '${motivoPerfilInvalido(invalid)}');
+      '${invalidProfileReason(invalid)}');
 }

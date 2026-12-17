@@ -1,10 +1,3 @@
-/// Lista de palabras inglesa BIP39 (2048 palabras, orden
-/// alfabético, prefijo de 4 letras único): es el dato de la
-/// spec BIP39, el mismo que usa cualquier billetera. La usa
-/// nip06.dart; el test verifica largo, orden, unicidad y los
-/// vectores oficiales de NIP-06 (que fijan los índices de las
-/// palabras de esos vectores vía el checksum).
-///
 /// The English BIP39 word list (2048 words, alphabetical
 /// order, unique 4-letter prefixes): this is the data from
 /// the BIP39 spec, the same list every wallet uses. It is
@@ -16,13 +9,11 @@
 /// never change.
 library;
 
-/// Las 2048 palabras separadas por un espacio, en orden BIP39.
-///
 /// The 2048 words separated by single spaces, in BIP39
 /// order, as one constant string. Split it on spaces to get
 /// the list; the index of each word is its BIP39 value
 /// (for example `abandon` is 0 and `zoo` is 2047).
-const palabrasBip39Texto =
+const bip39WordsText =
     'abandon ability able about above absent absorb abstract absurd abuse '
     'access accident account accuse achieve acid acoustic acquire across act '
     'action actor actress actual adapt add addict address adjust admit adult '

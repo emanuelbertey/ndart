@@ -13,7 +13,7 @@
 /// El relay valida forma, guarda y difunde; resaltar la
 /// sintaxis, copiar o ejecutar el fragmento es del
 /// cliente. Tags desconocidos pasan (p. ej. `t` de tema,
-/// que valida perfil.dart como en cualquier kind).
+/// que valida profile.dart como en cualquier kind).
 ///
 /// NIP-C0, relay side: kind 1337 code snippets. The
 /// `content` is the code itself, and the optional tags
@@ -31,7 +31,7 @@
 /// The relay validates the shape, stores, and broadcasts;
 /// syntax highlighting, copying, or running the snippet
 /// is the client's job. Unknown tags pass through (for
-/// example a `t` topic tag, which perfil.dart validates
+/// example a `t` topic tag, which profile.dart validates
 /// as it does for any kind).
 library;
 

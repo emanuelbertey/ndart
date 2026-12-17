@@ -94,19 +94,19 @@ bool isValidNip05Identifier(String valor) {
 
 /// null si el evento está bien formado según NIP-05.
 /// Solo mira kind 0; si el content no es un objeto JSON lo
-/// rechaza NIP-24 (perfil.dart), acá no se duplica el error.
+/// rechaza NIP-24 (profile.dart), acá no se duplica el error.
 ///
 /// Null when the event is well formed per NIP-05. Only kind
 /// 0 is inspected; when `content` is not a JSON object,
-/// NIP-24 (perfil.dart) rejects it, so the error is not
+/// NIP-24 (profile.dart) rejects it, so the error is not
 /// duplicated here. Otherwise returns the rejection reason
 /// the relay sends back to the publisher.
 String? invalidDnsIdentifierReason(Event evento) {
   if (evento.kind != 0) return null;
   // Sin la clave en el texto no hay nada que parsear: la
-  // mayoría de los kind 0 ni la traen y perfil.dart ya parsea.
+  // mayoría de los kind 0 ni la traen y profile.dart ya parsea.
   // Without the key in the text there is nothing to parse:
-  // most kind 0 events do not carry it, and perfil.dart
+  // most kind 0 events do not carry it, and profile.dart
   // already parses the content.
   if (!evento.content.contains('"nip05"')) return null;
   Object? datos;
