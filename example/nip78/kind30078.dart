@@ -19,17 +19,17 @@
 //   dart run example/nip78/kind30078.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/datos_app.dart';
+import 'package:ndart/app_data.dart';
 import 'package:ndart/evento.dart';
 
 void main() {
   final me = ClavesNostr.generar();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-  print('app-data kinds: $kindsDatosApp');
-  print('kind 30078 is app data: ${esDatosApp(30078)}');
-  print('filter asks for app data: ${pideDatosApp([1, 30078])}');
-  print('broad filter does not: ${pideDatosApp(null)}');
+  print('app-data kinds: $kindsAppData');
+  print('kind 30078 is app data: ${isDataApp(30078)}');
+  print('filter asks for app data: ${requestsDataApp([1, 30078])}');
+  print('broad filter does not: ${requestsDataApp(null)}');
 
   // App settings under the app/context name in the `d` tag.
   final settings = Evento.crear(me,
@@ -39,11 +39,11 @@ void main() {
       tags: [
         ['d', 'my-app/settings'],
       ]);
-  print('settings valid: ${motivoDatosAppInvalido(settings) == null}');
+  print('settings valid: ${invalidAppDataReason(settings) == null}');
 
   // Without a `d` tag the relay cannot tell which app the
   // data belongs to, so it rejects the event.
   final unnamed = Evento.crear(me,
       kind: 30078, content: '{"theme":"dark"}', createdAt: now + 1, tags: []);
-  print('missing d rejected: ${motivoDatosAppInvalido(unnamed)}');
+  print('missing d rejected: ${invalidAppDataReason(unnamed)}');
 }

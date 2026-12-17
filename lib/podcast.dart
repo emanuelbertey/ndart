@@ -156,11 +156,11 @@ String? motivoPodcastInvalido(Evento evento) {
   }
 
   // 10064 authored / 10054 favoritos: la forma de ítem ya la
-  // valida NIP-51 (lib/listas.dart); acá se cierra lo propio
+  // valida NIP-51 (lib/lists.dart); acá se cierra lo propio
   // de F4: sin ítems repetidos y, en 10064, solo `p` de
   // podcasts (un `url` ahí es favorito, no authored).
   // 10064 authored / 10054 favorites: the item shape is
-  // already validated by NIP-51 (lib/listas.dart); what is
+  // already validated by NIP-51 (lib/lists.dart); what is
   // specific to F4 is closed here: no repeated items and,
   // in 10064, only podcast `p` items (a `url` there is a
   // favorite, not authored).

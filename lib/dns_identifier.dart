@@ -23,7 +23,7 @@
 /// identificador al editar el perfil, igual que `picture`
 /// vacío en NIP-24. La misma forma se exige en el `content`
 /// tipo metadata de la ficha 31990 (NIP-89), que reusa
-/// [esIdentificadorNip05Valido].
+/// [isValidNip05Identifier].
 ///
 /// NIP-05, relay side: DNS identifier in profile metadata.
 ///
@@ -51,7 +51,7 @@
 /// the identifier when editing a profile, just like an empty
 /// `picture` in NIP-24. The same shape is required in the
 /// metadata-like `content` of the kind 31990 handler card
-/// (NIP-89), which reuses [esIdentificadorNip05Valido].
+/// (NIP-89), which reuses [isValidNip05Identifier].
 library;
 
 
@@ -67,7 +67,7 @@ final _soloDigitos = RegExp(r'^\d+$');
 ///
 /// True when [valor] is a well-formed NIP-05 identifier: a
 /// `<local-part>@<domain>` a client can resolve.
-bool esIdentificadorNip05Valido(String valor) {
+bool isValidNip05Identifier(String valor) {
   final partes = valor.split('@');
   if (partes.length != 2) return false;
   final local = partes[0];
@@ -101,7 +101,7 @@ bool esIdentificadorNip05Valido(String valor) {
 /// NIP-24 (perfil.dart) rejects it, so the error is not
 /// duplicated here. Otherwise returns the rejection reason
 /// the relay sends back to the publisher.
-String? motivoIdentificadorDnsInvalido(Evento evento) {
+String? invalidDnsIdentifierReason(Evento evento) {
   if (evento.kind != 0) return null;
   // Sin la clave en el texto no hay nada que parsear: la
   // mayoría de los kind 0 ni la traen y perfil.dart ya parsea.
@@ -123,7 +123,7 @@ String? motivoIdentificadorDnsInvalido(Evento evento) {
         'ser string (NIP-05)';
   }
   if (valor.isEmpty) return null;
-  if (!esIdentificadorNip05Valido(valor)) {
+  if (!isValidNip05Identifier(valor)) {
     return 'invalid: nip05 no es un identificador DNS '
         '<local-part>@<domain> válido, local-part solo '
         'a-z0-9-_. (NIP-05)';

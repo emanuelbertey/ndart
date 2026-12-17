@@ -6,7 +6,7 @@
 /// formado sigue rechazado, bien formado pasa, y el kind
 /// propio se valida entero aunque no traiga el tag especial.
 import 'package:ndart/content_warning.dart';
-import 'package:ndart/contenido_externo.dart';
+import 'package:ndart/external_content.dart';
 import 'package:ndart/emoji.dart';
 import 'package:ndart/label.dart';
 import 'package:ndart/evento.dart';
@@ -58,7 +58,7 @@ void main() {
     expect(motivoObjetivoZapInvalido(e), isNull);
     expect(motivoManejadorAppInvalido(e), isNull);
     expect(invalidImetaReason(e), isNull);
-    expect(motivoContenidoExternoInvalido(e), isNull);
+    expect(invalidExternalContentReason(e), isNull);
     expect(motivoPerfilInvalido(e), isNull);
     expect(invalidEmojiReason(e), isNull);
     expect(invalidContentWarningReason(e), isNull);
@@ -89,7 +89,7 @@ void main() {
         ])),
         isNotNull);
     expect(
-        motivoContenidoExternoInvalido(_evento(1, [
+        invalidExternalContentReason(_evento(1, [
           ['i', 'isbn:9780765382030'],
         ])),
         isNotNull); // falta el k compañero
@@ -149,7 +149,7 @@ void main() {
         ])),
         isNull);
     expect(
-        motivoContenidoExternoInvalido(_evento(1, [
+        invalidExternalContentReason(_evento(1, [
           ['i', 'isbn:9780765382030'],
           ['k', 'isbn'],
         ])),

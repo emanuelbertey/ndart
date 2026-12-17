@@ -80,39 +80,39 @@ import 'nip44.dart';
 
 /// Kind 13194: public, replaceable wallet-service info
 /// (capabilities, encryption schemes, extensions).
-const kindInfoBilletera = 13194;
+const kindInfoWallet = 13194;
 
 /// Kind 23194: ephemeral, encrypted wallet request.
-const kindPedidoBilletera = 23194;
+const kindRequestWallet = 23194;
 
 /// Kind 23195: ephemeral, encrypted wallet response.
-const kindRespuestaBilletera = 23195;
+const kindResponseWallet = 23195;
 
 /// Kind 23196: ephemeral wallet notification, NIP-04 form.
-const kindNotificacionBilleteraNip04 = 23196;
+const kindNotificationWalletNip04 = 23196;
 
 /// Kind 23197: ephemeral wallet notification, NIP-44 form.
-const kindNotificacionBilleteraNip44 = 23197;
+const kindNotificationWalletNip44 = 23197;
 
 /// Kinds privados/efímeros de NIP-47 (no el info público).
 ///
 /// The private, ephemeral NIP-47 kinds (not the public info
 /// kind): requests, responses and notifications, diffused
 /// only to their authenticated recipient and never stored.
-const kindsPrivadosBilletera = {
-  kindPedidoBilletera,
-  kindRespuestaBilletera,
-  kindNotificacionBilleteraNip04,
-  kindNotificacionBilleteraNip44,
+const kindsPrivateWallet = {
+  kindRequestWallet,
+  kindResponseWallet,
+  kindNotificationWalletNip04,
+  kindNotificationWalletNip44,
 };
 
 /// Whether [kind] is any NIP-47 kind, info included.
-bool esBilletera(int kind) =>
-    kind == kindInfoBilletera || kindsPrivadosBilletera.contains(kind);
+bool isWallet(int kind) =>
+    kind == kindInfoWallet || kindsPrivateWallet.contains(kind);
 
 /// Whether [kind] is a private NIP-47 kind (request,
 /// response or notification), as opposed to public info.
-bool esPrivadoBilletera(int kind) => kindsPrivadosBilletera.contains(kind);
+bool isPrivateWallet(int kind) => kindsPrivateWallet.contains(kind);
 
 /// ¿El filtro pide explícitamente kinds privados de billetera?
 /// (sin kinds no cuenta: un REQ amplio no se rechaza, la
@@ -121,14 +121,14 @@ bool esPrivadoBilletera(int kind) => kindsPrivadosBilletera.contains(kind);
 /// Whether a filter explicitly asks for private wallet
 /// kinds. A filter without kinds does not count: a broad
 /// REQ is not rejected, diffusion simply hides them.
-bool pideBilletera(Iterable<int>? kinds) =>
-    kinds != null && kinds.any(esPrivadoBilletera);
+bool requestsWallet(Iterable<int>? kinds) =>
+    kinds != null && kinds.any(isPrivateWallet);
 
 /// Destinatario `p` de un evento privado (ya validado).
 ///
 /// The `p`-tag recipient of a private event (already
 /// validated), or null when it has none.
-String? destinatarioBilletera(Evento evento) {
+String? walletRecipient(Evento evento) {
   for (final t in evento.tags) {
     if (t.length >= 2 && t[0] == 'p') return t[1];
   }
@@ -258,7 +258,7 @@ String? _motivoPrivadoInvalido(
         }
         esquema = tag[1];
       case 'e':
-        if (kind != kindRespuestaBilletera) {
+        if (kind != kindResponseWallet) {
           return invalido('tag e en kind $kind: solo la respuesta '
               '23195 referencia su pedido');
         }
@@ -279,7 +279,7 @@ String? _motivoPrivadoInvalido(
         }
       case 'd':
         // Legacy multipago: la respuesta diferenciaba por d.
-        if (kind != kindRespuestaBilletera) {
+        if (kind != kindResponseWallet) {
           return invalido('tag d en kind $kind: solo en la respuesta');
         }
         ds++;
@@ -299,27 +299,27 @@ String? _motivoPrivadoInvalido(
   if (destinatario == evento.pubkey) {
     return invalido('kind $kind p-tagueado a su propio autor');
   }
-  if (kind == kindRespuestaBilletera && pedidos == 0) {
+  if (kind == kindResponseWallet && pedidos == 0) {
     return invalido('kind 23195 sin tag e al pedido que responde');
   }
   // Esquema efectivo: el declarado, o el que fija el kind de
   // notificación, o NIP-04 si no hay tag (compatibilidad).
   final efectivo = esquema ??
       switch (kind) {
-        kindNotificacionBilleteraNip44 => 'nip44_v2',
+        kindNotificationWalletNip44 => 'nip44_v2',
         _ => 'nip04',
       };
-  if (kind == kindNotificacionBilleteraNip04 && efectivo != 'nip04') {
+  if (kind == kindNotificationWalletNip04 && efectivo != 'nip04') {
     return invalido('kind 23196 es notificación NIP-04; '
         'para NIP-44 va kind 23197');
   }
-  if (kind == kindNotificacionBilleteraNip44 && efectivo != 'nip44_v2') {
+  if (kind == kindNotificationWalletNip44 && efectivo != 'nip44_v2') {
     return invalido('kind 23197 es notificación NIP-44; '
         'para NIP-04 va kind 23196');
   }
   // Respuesta sin tag: va cifrada con el esquema que pidió el
   // cliente y no siempre lo declara; vale cualquiera de los dos.
-  final formaOk = kind == kindRespuestaBilletera && esquema == null
+  final formaOk = kind == kindResponseWallet && esquema == null
       ? esPayloadNip44Valido(evento.content) ||
           _esPayloadNip04Valido(evento.content)
       : efectivo == 'nip44_v2'
@@ -337,10 +337,10 @@ String? _motivoPrivadoInvalido(
 /// when it is not NIP-47 at all or is well formed. Shape
 /// only: encrypted payloads are checked for form, never
 /// decrypted.
-String? motivoBilleteraInvalida(Evento evento) {
-  if (!esBilletera(evento.kind)) return null;
+String? invalidWalletReason(Evento evento) {
+  if (!isWallet(evento.kind)) return null;
   String invalido(String detalle) => 'invalid: $detalle (NIP-47)';
-  return evento.kind == kindInfoBilletera
+  return evento.kind == kindInfoWallet
       ? _motivoInfoInvalido(evento, invalido)
       : _motivoPrivadoInvalido(evento, invalido);
 }

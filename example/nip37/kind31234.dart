@@ -13,7 +13,7 @@
 //
 // This example encrypts an article draft to its own author,
 // validates the kind 31234 event with
-// motivoBorradorInvalido, decrypts it back, and shows the
+// invalidDraftReason, decrypts it back, and shows the
 // empty-content deletion signal and a rejected plaintext
 // draft.
 //
@@ -23,7 +23,7 @@
 
 import 'dart:convert';
 
-import 'package:ndart/borrador.dart';
+import 'package:ndart/draft.dart';
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
 import 'package:ndart/nip44.dart';
@@ -56,8 +56,8 @@ void main() {
     createdAt: ahora,
   );
 
-  print('is a NIP-37 kind: ${esBorrador(borrador.kind)}');
-  print('draft valid: ${motivoBorradorInvalido(borrador) == null}');
+  print('is a NIP-37 kind: ${isDraft(borrador.kind)}');
+  print('draft valid: ${invalidDraftReason(borrador) == null}');
   print('decrypts back: '
       '${descifrarDeNip44(borrador.content, claves.privada, claves.publica) == borradorJson}');
 
@@ -74,7 +74,7 @@ void main() {
     createdAt: ahora + 1,
   );
   print('deletion signal valid: '
-      '${motivoBorradorInvalido(borrado) == null}');
+      '${invalidDraftReason(borrado) == null}');
 
   // Plaintext content would leak the draft, so it is
   // rejected with a reason.
@@ -88,5 +88,5 @@ void main() {
     ],
     createdAt: ahora + 2,
   );
-  print('plaintext rejected: ${motivoBorradorInvalido(enClaro)}');
+  print('plaintext rejected: ${invalidDraftReason(enClaro)}');
 }

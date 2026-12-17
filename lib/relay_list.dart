@@ -31,7 +31,7 @@ import 'evento.dart';
 /// A valid ws(s) relay URL in its normalized form for
 /// duplicate comparison; null if it is not a sound relay
 /// URL.
-String? urlRelayNormalizada(String valor) {
+String? urlRelayNormalized(String valor) {
   final uri = Uri.tryParse(valor);
   if (uri == null ||
       (uri.scheme != 'ws' && uri.scheme != 'wss') ||
@@ -52,7 +52,7 @@ String? urlRelayNormalizada(String valor) {
 ///
 /// Null if it is not kind 10002 or if it is well formed;
 /// otherwise the rejection reason.
-String? motivoListaRelaysInvalida(Evento evento) {
+String? invalidRelayListReason(Evento evento) {
   if (evento.kind != 10002) return null;
   if (evento.content.isNotEmpty) {
     return 'invalid: content de lista de relays debe ir vacío (NIP-65)';
@@ -65,7 +65,7 @@ String? motivoListaRelaysInvalida(Evento evento) {
     if (t.length < 2 || t.length > 3) {
       return 'invalid: tag r debe ser [r, url, read|write?] (NIP-65)';
     }
-    final normalizada = urlRelayNormalizada(t[1]);
+    final normalizada = urlRelayNormalized(t[1]);
     if (normalizada == null) {
       return 'invalid: tag r no es URL de relay ws(s) (NIP-65)';
     }

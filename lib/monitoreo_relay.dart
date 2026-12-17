@@ -29,7 +29,7 @@ library;
 
 
 import 'evento.dart';
-import 'lista_relays.dart';
+import 'relay_list.dart';
 import 'limites.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -83,7 +83,7 @@ String? _motivo30166(Evento evento) {
     if (nombre == 'd') {
       d++;
       if (t.length != 2 ||
-          (urlRelayNormalizada(t[1]) == null && !_hex64.hasMatch(t[1]))) {
+          (urlRelayNormalized(t[1]) == null && !_hex64.hasMatch(t[1]))) {
         return 'invalid: tag d debe ser URL de relay ws(s) o '
             'pubkey hex64 (NIP-66)';
       }

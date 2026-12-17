@@ -19,7 +19,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/listas.dart';
+import 'package:ndart/lists.dart';
 
 void main() {
   final me = ClavesNostr.generar();
@@ -33,18 +33,18 @@ void main() {
     ['t', 'spam'],
     ['word', 'spoiler'],
   ]);
-  print('mute list valid: ${motivoListaInvalida(list) == null}');
+  print('mute list valid: ${invalidListReason(list) == null}');
 
   // Muted words must be lowercase.
   final upper =
       Evento.crear(me, kind: 10000, content: '', createdAt: now + 1, tags: [
     ['word', 'Spoiler'],
   ]);
-  print('uppercase word rejected: ${motivoListaInvalida(upper)}');
+  print('uppercase word rejected: ${invalidListReason(upper)}');
 
   // Private items in plain text are never stored; they
   // must be encrypted in `content`.
   final plain = Evento.crear(me,
       kind: 10000, content: '[["p","${other.publica}"]]', createdAt: now + 2);
-  print('plain private items rejected: ${motivoListaInvalida(plain)}');
+  print('plain private items rejected: ${invalidListReason(plain)}');
 }

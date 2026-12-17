@@ -15,7 +15,7 @@
 //
 //   dart run example/nip99/kind30402.dart
 
-import 'package:ndart/clasificado.dart';
+import 'package:ndart/classified.dart';
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
 
@@ -25,7 +25,7 @@ void main() {
 
   // A complete published listing.
   final listing = Evento.crear(ana,
-      kind: kindClasificado,
+      kind: kindClassified,
       content: 'Selling a **bicycle**, barely used.',
       createdAt: now,
       tags: [
@@ -41,21 +41,21 @@ void main() {
         ['g', '6gydj'],
       ]);
   print('listing kind ${listing.kind}: ${listing.content}');
-  print('valid: ${motivoClasificadoInvalido(listing) == null}');
+  print('valid: ${invalidClassifiedReason(listing) == null}');
 
   // A draft may be incomplete: no title or description yet.
   final draft =
-      Evento.crear(ana, kind: kindBorradorClasificado, content: '', tags: [
+      Evento.crear(ana, kind: kindDraftClassified, content: '', tags: [
     ['d', 'next-listing'],
   ]);
-  print('draft valid: ${motivoClasificadoInvalido(draft) == null}');
+  print('draft valid: ${invalidClassifiedReason(draft) == null}');
 
   // A published listing without a title is rejected.
   final noTitle = Evento.crear(ana,
-      kind: kindClasificado,
+      kind: kindClassified,
       content: 'No title here.',
       tags: [
         ['d', 'untitled'],
       ]);
-  print('no title rejected: ${motivoClasificadoInvalido(noTitle)}');
+  print('no title rejected: ${invalidClassifiedReason(noTitle)}');
 }

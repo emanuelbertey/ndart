@@ -17,20 +17,20 @@ library;
 import '../archivos_http.dart';
 import '../content_warning.dart';
 import '../blossom.dart';
-import '../borrador.dart';
+import '../draft.dart';
 import '../cashu.dart';
 import '../comando_slash.dart';
 import '../community.dart';
-import '../contenido_externo.dart';
-import '../datos_app.dart';
+import '../external_content.dart';
+import '../app_data.dart';
 import '../delegacion.dart';
 import '../emoji.dart';
 import '../evento.dart';
 import '../geocaching.dart';
-import '../identidades_externas.dart';
-import '../identificador_dns.dart';
-import '../lista_relays.dart';
-import '../listas.dart';
+import '../external_identities.dart';
+import '../dns_identifier.dart';
+import '../relay_list.dart';
+import '../lists.dart';
 import '../monitoreo_relay.dart';
 import '../mint_ecash.dart';
 import '../nutzap.dart';
@@ -87,7 +87,7 @@ String? motivoListasInvalido(Evento evento) {
   // NIP-65: lista de relays 10002 (r ws(s) sin repetir,
   // marcador read/write opcional). Servir/validar siempre;
   // publicar la propia solo con auto_push (publicacion_relay).
-  final motivoRelays = motivoListaRelaysInvalida(evento);
+  final motivoRelays = invalidRelayListReason(evento);
   if (motivoRelays != null) return motivoRelays;
   // NIP-66: descubrimiento 30166 (d URL/pubkey, rtt/n/T/N/R/
   // t/k/g) y anuncio de monitor 10166 (frequency/timeout/c/g).
@@ -95,7 +95,7 @@ String? motivoListasInvalido(Evento evento) {
   if (motivoMonitoreo != null) return motivoMonitoreo;
   // NIP-51: lista/set bien formado (ítems por kind, d en sets,
   // privados cifrados; kind 10002 es NIP-65, validado arriba).
-  final motivoLista = motivoListaInvalida(evento);
+  final motivoLista = invalidListReason(evento);
   if (motivoLista != null) return motivoLista;
   // NIP-CD: definición slash 31992 (command/title/description,
   // arg ordenados, alcances s) e instalados 10992 (a solo a
@@ -113,7 +113,7 @@ String? motivoListasInvalido(Evento evento) {
   if (motivoGeocaching != null) return motivoGeocaching;
   // NIP-39: identidades externas kind 10011 bien formadas
   // (tag i plataforma:identidad + prueba, forma por plataforma).
-  final motivoIdentidades = motivoIdentidadesExternasInvalido(evento);
+  final motivoIdentidades = invalidExternalIdentitiesReason(evento);
   if (motivoIdentidades != null) return motivoIdentidades;
   // NIP-87: anuncio de mint ecash 38172 Cashu / 38173
   // Fedimint y recomendación 38000 bien formados (d único,
@@ -143,10 +143,10 @@ String? motivoListasInvalido(Evento evento) {
   // propio, content NIP-44) y relays privados 10013 (sin tags
   // públicos, content NIP-44). Antes de NIP-51: el 10013 no es
   // una lista pública.
-  final motivoBorrador = motivoBorradorInvalido(evento);
+  final motivoBorrador = invalidDraftReason(evento);
   if (motivoBorrador != null) return motivoBorrador;
   // NIP-78: 30078 con un tag d no vacío (app/contexto).
-  final motivoDatosApp = motivoDatosAppInvalido(evento);
+  final motivoDatosApp = invalidAppDataReason(evento);
   if (motivoDatosApp != null) return motivoDatosApp;
   // NIP-35: torrent 2003 (title + x info hash v1 + file con
   // tamaño, tracker/categoría t/referencia i de catálogo) y
@@ -174,14 +174,14 @@ String? motivoListasInvalido(Evento evento) {
   // k/K de tipo (salvo fuente i de destacado 9802, NIP-84;
   // i de 10011/1063 es de NIP-39/94 y no se toca). Va después
   // de los específicos para que 22/25/84 rechacen con su NIP.
-  final motivoExterno = motivoContenidoExternoInvalido(evento);
+  final motivoExterno = invalidExternalContentReason(evento);
   if (motivoExterno != null) return motivoExterno;
   // NIP-05: identificador DNS nip05 de kind 0 bien formado
   // (<local-part>@<domain>, local-part solo a-z0-9-_.); que el
   // dominio lo respalde lo comprueba el cliente, el relay no
   // descarga el .well-known. Va antes de NIP-24 para que el
   // rechazo nombre su NIP.
-  final motivoNip05 = motivoIdentificadorDnsInvalido(evento);
+  final motivoNip05 = invalidDnsIdentifierReason(evento);
   if (motivoNip05 != null) return motivoNip05;
   // NIP-24: metadata kind 0 bien formada y tags genéricos
   // t (hashtag minúscula) / r (URL web) en cualquier kind.

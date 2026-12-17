@@ -17,12 +17,12 @@ library;
 
 import '../conexion_ws.dart';
 
-import '../billetera.dart';
-import '../borrador.dart';
-import '../datos_app.dart';
+import '../wallet.dart';
+import '../draft.dart';
+import '../app_data.dart';
 import '../gift_wrap.dart';
 import '../filtro.dart';
-import '../firma_remota.dart';
+import '../remote_signing.dart';
 import '../grupos_ocultos.dart';
 import '../limites.dart';
 import '../mensaje_directo.dart';
@@ -93,11 +93,11 @@ void alCount(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   // SQL gate only counts the ones owned by or addressed to that
   // user (the ephemeral 24133 is never stored: it counts 0).
   if (filtros.any((f) =>
-          pideGiftWrap(f.kinds) ||
-          pideDatosApp(f.kinds) ||
-          pideBorrador(f.kinds) ||
-          pideFirmaRemota(f.kinds) ||
-          pideBilletera(f.kinds) ||
+          requestsGiftWrap(f.kinds) ||
+          requestsDataApp(f.kinds) ||
+          requestsDraft(f.kinds) ||
+          requestsRemoteSigning(f.kinds) ||
+          requestsWallet(f.kinds) ||
           pideMensajeDirecto(f.kinds)) &&
       (sesion.autenticados[ws]?.isEmpty ?? true)) {
     sesion.emitirDesafio(ws);

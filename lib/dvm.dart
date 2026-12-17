@@ -100,7 +100,7 @@ import 'limites.dart';
 /// Kind 5128 falls in the request range but is the NIP-5A
 /// nsite manifest snapshot, not a DVM job, so it is
 /// excluded.
-bool esDvm(int kind) => kind >= 5000 && kind <= 7000 && kind != 5128;
+bool isDvm(int kind) => kind >= 5000 && kind <= 7000 && kind != 5128;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _enteroCanonico = RegExp(r'^(0|[1-9]\d*)$');
@@ -131,7 +131,7 @@ bool _url(String valor, Set<String> esquemas) {
 
 /// Forma NIP-04: `<base64>?iv=<base64 de 16 bytes>`, canónico
 /// y cifrado múltiplo de bloque AES (16). Misma regla que
-/// billetera.dart para el legacy de NIP-47.
+/// wallet.dart para el legacy de NIP-47.
 bool _esPayloadNip04(String payload) {
   final partes = payload.split('?iv=');
   if (partes.length != 2) return false;
@@ -318,7 +318,7 @@ String? _motivoRequest(Evento evento, String idPedido, String pubkeyCliente) {
     return _invalido('kind de resultado ${evento.kind} no es '
         'pedido ${pedido.kind} + 1000');
   }
-  return motivoDvmInvalido(pedido);
+  return invalidDvmReason(pedido);
 }
 
 String? _motivoPedido(Evento evento, bool cifrado) {
@@ -442,14 +442,14 @@ String? _motivoFeedback(Evento evento, bool cifrado) {
 /// null si no es DVM o si está bien formado; motivo si no.
 ///
 /// Why [evento] is a malformed NIP-90 DVM event, or `null`
-/// when it is not a DVM kind at all (see [esDvm]) or when
+/// when it is not a DVM kind at all (see [isDvm]) or when
 /// it is well formed. Requests (5000-5999), results
 /// (6000-6999) and feedback (7000) are each checked against
 /// their own tag shapes, including the `encrypted` rules;
 /// the returned reason is the `invalid: ... (NIP-90)`
 /// message the relay answers with.
-String? motivoDvmInvalido(Evento evento) {
-  if (!esDvm(evento.kind)) return null;
+String? invalidDvmReason(Evento evento) {
+  if (!isDvm(evento.kind)) return null;
   final (cifrado, motivoCifrado) = _cifrado(evento);
   if (motivoCifrado != null) return motivoCifrado;
   if (evento.kind <= 5999) return _motivoPedido(evento, cifrado as bool);

@@ -16,7 +16,7 @@ import 'dart:convert';
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/firma_remota.dart';
+import 'package:ndart/remote_signing.dart';
 import 'package:ndart/nip44.dart';
 
 void main() {
@@ -25,7 +25,7 @@ void main() {
 
   final pedido = Evento.crear(
     cliente,
-    kind: kindFirmaRemota,
+    kind: kindRemoteSigning,
     content: cifrarParaNip44(
       jsonEncode({
         'id': 'req-1',
@@ -42,10 +42,10 @@ void main() {
 
   print('kind: ${pedido.kind}');
   print('recipient is the signer: '
-      '${destinatarioFirmaRemota(pedido) == firmante.publica}');
+      '${remoteSigningRecipient(pedido) == firmante.publica}');
   // Null means well formed: NIP-44 payload, one p tag, no leaks.
-  print('rejection reason: ${motivoFirmaRemotaInvalida(pedido)}');
-  print('filter asks for 24133: ${pideFirmaRemota([24133])}');
+  print('rejection reason: ${invalidRemoteSigningReason(pedido)}');
+  print('filter asks for 24133: ${requestsRemoteSigning([24133])}');
 
   // The signer decrypts what the relay could not.
   final claro = descifrarDeNip44(

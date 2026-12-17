@@ -66,7 +66,7 @@ import 'nip44.dart';
 const kindsGiftWrap = {1059, 21059};
 
 /// Whether [kind] is a gift wrap kind (1059 or 21059).
-bool esGiftWrap(int kind) => kindsGiftWrap.contains(kind);
+bool isGiftWrap(int kind) => kindsGiftWrap.contains(kind);
 
 /// ¿El filtro pide explícitamente gift wrap? (sin kinds no
 /// cuenta: un REQ amplio no se rechaza, el portón oculta).
@@ -74,13 +74,13 @@ bool esGiftWrap(int kind) => kindsGiftWrap.contains(kind);
 /// Whether the filter explicitly asks for gift wrap (no kinds
 /// does not count: a broad REQ is not rejected, the gate
 /// hides them instead).
-bool pideGiftWrap(Iterable<int>? kinds) =>
-    kinds != null && kinds.any(esGiftWrap);
+bool requestsGiftWrap(Iterable<int>? kinds) =>
+    kinds != null && kinds.any(isGiftWrap);
 
 /// Destinatarios `p` de un wrap (ya validados al entrar).
 ///
 /// `p` recipients of a wrap (already validated on entry).
-List<String> destinatariosGiftWrap(Evento evento) => [
+List<String> giftWrapRecipients(Evento evento) => [
       for (final t in evento.tags)
         if (t.length >= 2 && t[0] == 'p') t[1],
     ];
@@ -104,7 +104,7 @@ bool _urlRelayValida(String valor) {
 /// least one `p` tag holding a hex64 recipient pubkey, with
 /// no repeated recipient and, when present, a ws/wss relay
 /// hint. The relay never decrypts: it has no keys for this.
-String? motivoGiftWrapInvalido(Evento evento) {
+String? invalidGiftWrapReason(Evento evento) {
   String invalido(String detalle) => 'invalid: $detalle (NIP-59)';
   if (evento.kind == 13) {
     if (evento.tags.isNotEmpty) {
@@ -115,7 +115,7 @@ String? motivoGiftWrapInvalido(Evento evento) {
     }
     return null;
   }
-  if (!esGiftWrap(evento.kind)) return null;
+  if (!isGiftWrap(evento.kind)) return null;
   if (!esPayloadNip44Valido(evento.content)) {
     return invalido(
         'gift wrap kind ${evento.kind} sin payload NIP-44 v2 válido');

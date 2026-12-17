@@ -9,7 +9,7 @@
 /// `d` único en sets (en 30007 el `d` es el kind silenciado) y
 /// nada de ítems privados en texto plano en `content`.
 /// Kind 10002 queda fuera de NIP-51: es NIP-65 y lo valida
-/// lista_relays.dart (r ws(s) sin repetir, read/write).
+/// relay_list.dart (r ws(s) sin repetir, read/write).
 ///
 /// NIP-51 lists, relay side: standard replaceable lists
 /// (mute 10000, pinned 10001, bookmarks 10003, and so on)
@@ -24,7 +24,7 @@
 /// sound values, exactly one `d` on sets (on 30007 the `d`
 /// is the muted kind), and no private items in plain text
 /// in `content`. Kind 10002 is not NIP-51: it is NIP-65
-/// and is validated by lista_relays.dart (ws(s) `r` tags,
+/// and is validated by relay_list.dart (ws(s) `r` tags,
 /// no repeats, read/write markers).
 library;
 
@@ -49,7 +49,7 @@ const _itemsPorKind = <int, Set<String>>{
   10009: {'group', 'r'}, // simple groups (NIP-29)
   10012: {'relay', 'a'}, // relay feeds
   // 10013 no va acá: relays privados NIP-37, la lista va
-  // cifrada en content sin tags públicos (lib/borrador.dart).
+  // cifrada en content sin tags públicos (lib/draft.dart).
   10015: {'t', 'a'}, // interests
   10017: {'p'}, // git authors (NIP-34)
   10018: {'a'}, // git repositories (NIP-34)
@@ -179,7 +179,7 @@ String? _motivoItem(List<String> tag) {
 ///
 /// Null if the event is not a NIP-51 list/set or is well
 /// formed; otherwise the rejection reason.
-String? motivoListaInvalida(Evento evento) {
+String? invalidListReason(Evento evento) {
   final esperados = _itemsPorKind[evento.kind];
   if (esperados == null) return null;
 

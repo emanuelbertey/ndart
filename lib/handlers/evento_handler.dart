@@ -1,7 +1,7 @@
 /// Handler del mensaje EVENT: valida, guarda y difunde.
 ///
 /// La cadena de validadores de forma vive en
-/// validadores_contenido/sociales/multimedia/listas.dart (en
+/// validadores_contenido/sociales/multimedia/lists.dart (en
 /// ese orden, con el módulo de grupos NIP-29 en el medio,
 /// como siempre), los portones de entrada en
 /// portones_evento.dart y la difusión en vivo en
@@ -11,7 +11,7 @@
 ///
 /// Handler for the EVENT message: validates, stores and
 /// broadcasts. The shape-validator chain lives in
-/// validadores_contenido/sociales/multimedia/listas.dart (in
+/// validadores_contenido/sociales/multimedia/lists.dart (in
 /// that order, with the NIP-29 group module in the middle, as
 /// always), the entry gates in portones_evento.dart and the
 /// live broadcast in difusion_evento.dart. What stays here is

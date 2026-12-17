@@ -19,7 +19,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/lista_relays.dart';
+import 'package:ndart/relay_list.dart';
 
 void main() {
   final me = ClavesNostr.generar();
@@ -33,8 +33,8 @@ void main() {
     ['r', 'wss://expensive.example.com', 'write'],
     ['r', 'wss://nostr.example.com', 'read'],
   ]);
-  print('relay list valid: ${motivoListaRelaysInvalida(list) == null}');
-  print('normalized: ${urlRelayNormalizada('wss://Relay.Example.com/')}');
+  print('relay list valid: ${invalidRelayListReason(list) == null}');
+  print('normalized: ${urlRelayNormalized('wss://Relay.Example.com/')}');
 
   // The same relay twice, trailing slash included, is
   // not a valid list.
@@ -43,7 +43,7 @@ void main() {
     ['r', 'wss://relay.example.com'],
     ['r', 'wss://relay.example.com/'],
   ]);
-  print('repeated relay rejected: ${motivoListaRelaysInvalida(repeated)}');
+  print('repeated relay rejected: ${invalidRelayListReason(repeated)}');
 
   // Relay URLs must be ws/wss, and the marker must be
   // read or write.
@@ -51,5 +51,5 @@ void main() {
       Evento.crear(me, kind: 10002, content: '', createdAt: now + 2, tags: [
     ['r', 'https://relay.example.com'],
   ]);
-  print('https relay rejected: ${motivoListaRelaysInvalida(bad)}');
+  print('https relay rejected: ${invalidRelayListReason(bad)}');
 }

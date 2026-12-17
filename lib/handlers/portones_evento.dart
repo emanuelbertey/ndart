@@ -13,8 +13,8 @@ library;
 
 import '../conexion_ws.dart';
 
-import '../borrador.dart';
-import '../datos_app.dart';
+import '../draft.dart';
+import '../app_data.dart';
 import '../evento.dart';
 import '../pow.dart';
 import '../protegido.dart';
@@ -104,7 +104,7 @@ bool pasaPortonesEvento(Sesion sesion, ConexionWs ws, Evento evento) {
   // NIP-78: datos de app 78/30078 solo los publica su dueño
   // autenticado (NIP-42); sin eso, desafío AUTH y OK
   // auth-required, y no se guarda nada.
-  if (esDatosApp(evento.kind) &&
+  if (isDataApp(evento.kind) &&
       !(sesion.autenticados[ws]?.contains(evento.pubkey) ?? false)) {
     sesion.emitirDesafio(ws);
     sesion.enviar(ws, [
@@ -119,7 +119,7 @@ bool pasaPortonesEvento(Sesion sesion, ConexionWs ws, Evento evento) {
   // NIP-37: borrador 31234 / checkpoint 1234 / relays privados
   // 10013 solo los publica su autor autenticado (NIP-42), como
   // los datos de app; sin eso, desafío AUTH y no se guarda nada.
-  if (esBorrador(evento.kind) &&
+  if (isDraft(evento.kind) &&
       !(sesion.autenticados[ws]?.contains(evento.pubkey) ?? false)) {
     sesion.emitirDesafio(ws);
     sesion.enviar(ws, [

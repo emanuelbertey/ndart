@@ -139,7 +139,7 @@ String? motivoPerfilInvalido(Evento evento) {
     if (t[0] == 't' &&
         evento.kind != 2003 &&
         evento.kind != 30382 &&
-        !esKindGit(evento.kind)) {
+        !isKindGit(evento.kind)) {
       if (t.length < 2 ||
           t[1].isEmpty ||
           t[1] != t[1].toLowerCase() ||
@@ -154,7 +154,7 @@ String? motivoPerfilInvalido(Evento evento) {
         evento.kind != 37516 &&
         evento.kind != 30315 &&
         evento.kind != 9802 &&
-        !esKindGit(evento.kind)) {
+        !isKindGit(evento.kind)) {
       if (t.length < 2 || !_urlWebValida(t[1])) {
         return 'invalid: tag r debe ser URL web http(s) '
             '(NIP-24)';

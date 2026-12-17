@@ -11,14 +11,14 @@
 // recipient, never decrypting them.
 //
 // This example builds a kind 13194 info event, validates
-// it with motivoBilleteraInvalida, and shows a malformed
+// it with invalidWalletReason, and shows a malformed
 // one (an unknown encryption scheme) rejected.
 //
 // Run it from the package root:
 //
 //   dart run example/nip47/kind13194.dart
 
-import 'package:ndart/billetera.dart';
+import 'package:ndart/wallet.dart';
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
 
@@ -26,7 +26,7 @@ void main() {
   final wallet = ClavesNostr.generar();
   final info = Evento.crear(
     wallet,
-    kind: kindInfoBilletera,
+    kind: kindInfoWallet,
     content: 'pay_invoice get_balance make_invoice',
     tags: [
       ['encryption', 'nip44_v2 nip04'],
@@ -34,19 +34,19 @@ void main() {
     ],
   );
   print('kind: ${info.kind}');
-  print('is wallet kind: ${esBilletera(info.kind)}');
-  print('is private: ${esPrivadoBilletera(info.kind)}');
-  print('rejection reason: ${motivoBilleteraInvalida(info)}');
+  print('is wallet kind: ${isWallet(info.kind)}');
+  print('is private: ${isPrivateWallet(info.kind)}');
+  print('rejection reason: ${invalidWalletReason(info)}');
 
   // An unknown scheme is not a capability the relay can
   // pass on, so the info event is rejected as malformed.
   final broken = Evento.crear(
     wallet,
-    kind: kindInfoBilletera,
+    kind: kindInfoWallet,
     content: 'pay_invoice',
     tags: [
       ['encryption', 'rot13'],
     ],
   );
-  print('broken rejection reason: ${motivoBilleteraInvalida(broken)}');
+  print('broken rejection reason: ${invalidWalletReason(broken)}');
 }

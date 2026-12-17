@@ -71,7 +71,7 @@ const kindsGit = {
 };
 
 /// Whether [kind] is one of the NIP-34 git kinds.
-bool esKindGit(int kind) => kindsGit.contains(kind);
+bool isKindGit(int kind) => kindsGit.contains(kind);
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 
@@ -127,8 +127,8 @@ String _invalido(String detalle) => 'invalid: $detalle (NIP-34)';
 /// `g` tags with ws/wss server URLs. Commit ids are hex40
 /// (SHA-1) or hex64 (SHA-256); repeated tags or values are
 /// rejected where the spec allows only one.
-String? motivoGitInvalido(Evento evento) {
-  if (!esKindGit(evento.kind)) return null;
+String? invalidGitReason(Evento evento) {
+  if (!isKindGit(evento.kind)) return null;
   final v = _Validador(evento);
   return switch (evento.kind) {
     30617 => v.repo(),

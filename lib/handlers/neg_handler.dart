@@ -10,12 +10,12 @@ library;
 
 import '../conexion_ws.dart';
 
-import '../billetera.dart';
-import '../borrador.dart';
-import '../datos_app.dart';
+import '../wallet.dart';
+import '../draft.dart';
+import '../app_data.dart';
 import '../gift_wrap.dart';
 import '../filtro.dart';
-import '../firma_remota.dart';
+import '../remote_signing.dart';
 import '../grupos_ocultos.dart';
 import '../hex.dart';
 import '../limites.dart';
@@ -91,11 +91,11 @@ void alNegOpen(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
   // 23194/23195/23196/23197 sin auth revelaría ids ajenos; autenticado, el portón SQL
   // deja solo los propios/destinados (el 24133 efímero nunca
   // se guarda: no reconcilia nada).
-  if ((pideGiftWrap(filtro.kinds) ||
-          pideDatosApp(filtro.kinds) ||
-          pideBorrador(filtro.kinds) ||
-          pideFirmaRemota(filtro.kinds) ||
-          pideBilletera(filtro.kinds) ||
+  if ((requestsGiftWrap(filtro.kinds) ||
+          requestsDataApp(filtro.kinds) ||
+          requestsDraft(filtro.kinds) ||
+          requestsRemoteSigning(filtro.kinds) ||
+          requestsWallet(filtro.kinds) ||
           pideMensajeDirecto(filtro.kinds)) &&
       (s.autenticados[ws]?.isEmpty ?? true)) {
     s.emitirDesafio(ws);

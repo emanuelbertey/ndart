@@ -38,7 +38,7 @@ void main() {
     ['relays', 'wss://relay.example.com'],
     ['p', provider.publica],
   ]);
-  print('request valid: ${motivoDvmInvalido(request) == null}');
+  print('request valid: ${invalidDvmReason(request) == null}');
 
   // The provider answers with feedback first: payment is
   // required before it starts, so the amount is mandatory.
@@ -52,7 +52,7 @@ void main() {
         ['p', customer.publica],
         ['amount', '5000'],
       ]);
-  print('feedback valid: ${motivoDvmInvalido(feedback) == null}');
+  print('feedback valid: ${invalidDvmReason(feedback) == null}');
 
   // The result is kind 5050 + 1000 = 6050, with the payload
   // in content and single `e`/`p` tags back to the request
@@ -69,7 +69,7 @@ void main() {
         ['i', 'Write a haiku about relays', 'text'],
         ['amount', '5000'],
       ]);
-  print('result valid: ${motivoDvmInvalido(result) == null}');
+  print('result valid: ${invalidDvmReason(result) == null}');
 
   // A request with data in content instead of tags is
   // rejected: unencrypted, the data goes in `i`/`param`.
@@ -80,5 +80,5 @@ void main() {
       tags: [
         ['i', 'Write a haiku about relays', 'text'],
       ]);
-  print('content in request: ${motivoDvmInvalido(malformed)}');
+  print('content in request: ${invalidDvmReason(malformed)}');
 }

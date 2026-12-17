@@ -64,7 +64,7 @@
 /// pass.
 library;
 
-import 'contenido_externo.dart';
+import 'external_content.dart';
 import 'evento.dart';
 import 'hex.dart';
 import 'nip44.dart';
@@ -177,7 +177,7 @@ String? _motivoAsercion(Evento evento) {
             'direccionable kind:pubkey:d (kind 30000-39999)');
       }
     case 30385:
-      tipoExterno = tipoContenidoExterno(sujeto);
+      tipoExterno = externalContentType(sujeto);
       if (tipoExterno == null) {
         return _invalido('d de 30385 debe ser un identificador '
             'externo NIP-73 normalizado');

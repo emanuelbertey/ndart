@@ -60,7 +60,7 @@ String? motivoSocialInvalido(Evento evento) {
   // NIP-34: git bien formado (repo 30617/estado 30618, patch
   // 1617, PR 1618/update 1619, issue 1621, estados 1630-1633,
   // grasp 10317; r es commit y t etiqueta libre, no NIP-24).
-  final motivoGit = motivoGitInvalido(evento);
+  final motivoGit = invalidGitReason(evento);
   if (motivoGit != null) return motivoGit;
   // NIP-02: lista de seguidos kind 3 bien formada (p hex64 sin
   // repetir, relay hint ws/wss, content vacío o JSON de relays).
@@ -118,7 +118,7 @@ String? motivoSocialInvalido(Evento evento) {
   // pedido+1000 con e/p/request coherentes, feedback 7000
   // con status; cifrado sin filtrar i/param en claro). Va
   // antes de NIP-73, cuyo i es otro: el de DVM es la entrada.
-  final motivoDvm = motivoDvmInvalido(evento);
+  final motivoDvm = invalidDvmReason(evento);
   if (motivoDvm != null) return motivoDvm;
   return null;
 }

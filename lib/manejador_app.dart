@@ -70,7 +70,7 @@ library;
 
 
 import 'evento.dart';
-import 'identificador_dns.dart';
+import 'dns_identifier.dart';
 import 'limites.dart';
 
 /// Kind 31989: a user's recommendation of apps for the
@@ -254,7 +254,7 @@ String? _motivoContenidoFicha(Evento evento) {
     // forma NIP-05 que en el perfil (vacío = sin identificador).
     if (campo == 'nip05' &&
         valor.isNotEmpty &&
-        !esIdentificadorNip05Valido(valor)) {
+        !isValidNip05Identifier(valor)) {
       return 'invalid: campo nip05 de la ficha 31990 no es un '
           'identificador DNS <local-part>@<domain> válido '
           '(NIP-05)';

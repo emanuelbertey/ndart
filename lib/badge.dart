@@ -6,7 +6,7 @@
 /// en perfil kind 10008 / set kind 30008 (pares ordenados y
 /// consecutivos `a` definición + `e` premio; en 10008 también
 /// puede ir un `a` suelto a un set 30008). El `d` del set y la
-/// forma de lista NIP-51 los valida listas.dart; acá va lo
+/// forma de lista NIP-51 los valida lists.dart; acá va lo
 /// propio de insignias. El premio solo lo firma el emisor de
 /// la definición (la pubkey de la coordenada `a` tiene que
 /// ser el autor del kind 8): si no, cualquiera premiaría con
@@ -22,7 +22,7 @@
 /// kind 30008 (ordered, consecutive `a` definition + `e` award
 /// pairs; in 10008 a lone `a` may also reference a whole 30008
 /// set). The set's `d` and the NIP-51 list shape are validated
-/// by listas.dart; this file covers what is specific to
+/// by lists.dart; this file covers what is specific to
 /// badges. Only the definition's issuer may sign the award
 /// (the pubkey in the `a` coordinate must be the kind 8
 /// author): otherwise anyone could award someone else's

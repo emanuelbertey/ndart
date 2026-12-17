@@ -32,7 +32,7 @@ import 'dart:io';
 import 'config_relay.dart';
 import 'evento.dart';
 import 'identidad.dart';
-import 'lista_relays.dart';
+import 'relay_list.dart';
 import 'limites.dart';
 import 'nips_soportados.dart';
 
@@ -69,7 +69,7 @@ class PublicacionRelay {
   /// no es una URL de relay ws(s) válida.
   String? get _urlPropia {
     final url = config.urlPublica;
-    return url == null ? null : urlRelayNormalizada(url);
+    return url == null ? null : urlRelayNormalized(url);
   }
 
   /// Arranca la publicación si auto_push = true; si está

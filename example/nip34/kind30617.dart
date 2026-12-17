@@ -21,7 +21,7 @@
 // tag holding its `30617:pubkey:repo-id` coordinate.
 //
 // This example builds a real announcement and checks its
-// shape with motivoGitInvalido, the same validation the relay
+// shape with invalidGitReason, the same validation the relay
 // runs before storing it.
 //
 // Run it from the package root:
@@ -58,12 +58,12 @@ void main() {
   );
 
   print('kind: ${announcement.kind}, git kind: '
-      '${esKindGit(announcement.kind)}');
+      '${isKindGit(announcement.kind)}');
   print('git kinds: ${kindsGit.toList()..sort()}');
   print('coordinate other events reference: '
       '30617:${ana.publica}:my-repo');
   print('relay shape check: '
-      '${motivoGitInvalido(announcement) ?? 'valid'}');
+      '${invalidGitReason(announcement) ?? 'valid'}');
 
   // The same announcement without the `d` tag is rejected:
   // without it the repository has no stable identity.
@@ -76,5 +76,5 @@ void main() {
       ['name', 'My Repo'],
     ],
   );
-  print('without d tag: ${motivoGitInvalido(noId)}');
+  print('without d tag: ${invalidGitReason(noId)}');
 }

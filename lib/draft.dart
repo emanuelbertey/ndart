@@ -90,11 +90,11 @@ import 'nip44.dart';
 ///
 /// The private NIP-37 kinds: draft (31234), checkpoint
 /// (1234), and private relay list (10013).
-const kindsBorrador = {31234, 1234, 10013};
+const kindsDraft = {31234, 1234, 10013};
 
 /// Whether [kind] is one of the private NIP-37 kinds in
-/// [kindsBorrador].
-bool esBorrador(int kind) => kindsBorrador.contains(kind);
+/// [kindsDraft].
+bool isDraft(int kind) => kindsDraft.contains(kind);
 
 /// ¿El filtro pide explícitamente borradores? (sin kinds no
 /// cuenta: un REQ amplio no se rechaza, el portón SQL oculta).
@@ -102,8 +102,8 @@ bool esBorrador(int kind) => kindsBorrador.contains(kind);
 /// Whether a filter explicitly asks for drafts. A filter
 /// without kinds does not count: a broad REQ is not
 /// rejected, the SQL gate just hides the drafts.
-bool pideBorrador(Iterable<int>? kinds) =>
-    kinds != null && kinds.any(esBorrador);
+bool requestsDraft(Iterable<int>? kinds) =>
+    kinds != null && kinds.any(isDraft);
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _kindCanonico = RegExp(r'^(0|[1-9]\d*)$');
@@ -151,7 +151,7 @@ String? _motivoTagsK(Evento evento, {required bool requerido}) {
 /// NIP-44 payload is never decrypted, and who may publish
 /// or read the event is enforced elsewhere (see the library
 /// documentation above).
-String? motivoBorradorInvalido(Evento evento) {
+String? invalidDraftReason(Evento evento) {
   String invalido(String detalle) => 'invalid: $detalle (NIP-37)';
   switch (evento.kind) {
     case 31234:

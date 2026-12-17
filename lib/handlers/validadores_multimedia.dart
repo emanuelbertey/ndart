@@ -14,12 +14,12 @@ library;
 
 import '../file.dart';
 import '../assertions.dart';
-import '../billetera.dart';
+import '../wallet.dart';
 import '../calendar.dart';
 import '../channel.dart';
 import '../live.dart';
 import '../evento.dart';
-import '../firma_remota.dart';
+import '../remote_signing.dart';
 import '../picture.dart';
 import '../gift_wrap.dart';
 import '../imeta.dart';
@@ -89,7 +89,7 @@ String? motivoMultimediaInvalido(Evento evento) {
   // (payload NIP-44 con forma válida + p destinatario) bien
   // formados. El sello es capa interna: publicarlo suelto
   // revelaría al autor real, así que no entra por WebSocket.
-  final motivoGiftWrap = motivoGiftWrapInvalido(evento);
+  final motivoGiftWrap = invalidGiftWrapReason(evento);
   if (motivoGiftWrap != null) return motivoGiftWrap;
   if (evento.kind == 13) {
     return 'invalid: sello kind 13 es capa interna del gift wrap, '
@@ -99,7 +99,7 @@ String? motivoMultimediaInvalido(Evento evento) {
   // destinatario distinto del autor, content NIP-44, sin tags
   // que filtren metadatos). Efímero: se difunde solo a su
   // destinatario autenticado (ver _difundir) y no se guarda.
-  final motivoFirmaRemota = motivoFirmaRemotaInvalida(evento);
+  final motivoFirmaRemota = invalidRemoteSigningReason(evento);
   if (motivoFirmaRemota != null) return motivoFirmaRemota;
   // NIP-04: mensaje directo legacy kind 4 bien formado (un
   // solo p destinatario, e anterior opcional, content
@@ -114,7 +114,7 @@ String? motivoMultimediaInvalido(Evento evento) {
   // (NIP-44 o NIP-04 legacy según tag encryption) con un
   // solo p destinatario. Se difunden solo a su destinatario
   // autenticado (ver _difundir) y no se guardan.
-  final motivoBilletera = motivoBilleteraInvalida(evento);
+  final motivoBilletera = invalidWalletReason(evento);
   if (motivoBilletera != null) return motivoBilletera;
   // NIP-28: canal público 40/41/42/43/44 bien formado (JSON
   // name/about/picture, e root/reply, ocultar e, silenciar p).

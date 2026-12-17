@@ -49,10 +49,10 @@ library;
 import 'evento.dart';
 
 /// Kind of a published NIP-99 classified listing.
-const kindClasificado = 30402;
+const kindClassified = 30402;
 
 /// Kind of a draft or inactive NIP-99 classified listing.
-const kindBorradorClasificado = 30403;
+const kindDraftClassified = 30403;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _geohash = RegExp(r'^[0-9bcdefghjkmnpqrstuvwxyz]+$');
@@ -79,12 +79,12 @@ bool _urlValida(String valor, Set<String> esquemas) {
 /// tag present (`summary`, `location`, `published_at`,
 /// `price`, `status`, `image`, `g`, `e`, `a`) must keep
 /// the shape described in the library documentation.
-String? motivoClasificadoInvalido(Evento evento) {
-  if (evento.kind != kindClasificado &&
-      evento.kind != kindBorradorClasificado) {
+String? invalidClassifiedReason(Evento evento) {
+  if (evento.kind != kindClassified &&
+      evento.kind != kindDraftClassified) {
     return null;
   }
-  final publicado = evento.kind == kindClasificado;
+  final publicado = evento.kind == kindClassified;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)
           if (t.isNotEmpty && t[0] == nombre) t

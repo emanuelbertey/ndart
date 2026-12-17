@@ -14,7 +14,7 @@ library;
 
 import '../article.dart';
 import '../chat_c7.dart';
-import '../clasificado.dart';
+import '../classified.dart';
 import '../highlight.dart';
 import '../payment_target.dart';
 import '../evento.dart';
@@ -59,7 +59,7 @@ String? motivoContenidoInvalido(Evento evento) {
   if (motivoC7 != null) return motivoC7;
   // NIP-99: clasificado 30402 / borrador 30403 bien formado
   // (d+title+descripción, price/status/published_at/image/g).
-  final motivoClasificado = motivoClasificadoInvalido(evento);
+  final motivoClasificado = invalidClassifiedReason(evento);
   if (motivoClasificado != null) return motivoClasificado;
   // NIP-15: mercado bien formado (puesto 30017, producto
   // 30018, vidriera 30019, subasta 30020, oferta 1021,

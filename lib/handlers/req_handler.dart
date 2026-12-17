@@ -15,12 +15,12 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../acceso.dart';
-import '../billetera.dart';
-import '../borrador.dart';
-import '../datos_app.dart';
+import '../wallet.dart';
+import '../draft.dart';
+import '../app_data.dart';
 import '../gift_wrap.dart';
 import '../filtro.dart';
-import '../firma_remota.dart';
+import '../remote_signing.dart';
 import '../grupos_ocultos.dart';
 import '../limites.dart';
 import '../mensaje_directo.dart';
@@ -102,11 +102,11 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
   // 24133 o billetera 23194/23195/23196/23197 sin autenticar exige AUTH primero (solo
   // destinatario/dueño).
   if (filtros.any((f) =>
-          pideGiftWrap(f.kinds) ||
-          pideDatosApp(f.kinds) ||
-          pideBorrador(f.kinds) ||
-          pideFirmaRemota(f.kinds) ||
-          pideBilletera(f.kinds) ||
+          requestsGiftWrap(f.kinds) ||
+          requestsDataApp(f.kinds) ||
+          requestsDraft(f.kinds) ||
+          requestsRemoteSigning(f.kinds) ||
+          requestsWallet(f.kinds) ||
           pideMensajeDirecto(f.kinds)) &&
       (sesion.autenticados[ws]?.isEmpty ?? true)) {
     sesion.emitirDesafio(ws);
@@ -158,8 +158,8 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
       f.kinds == null ||
       f.kinds!.contains(1059) ||
       pideMensajeDirecto(f.kinds) ||
-      pideDatosApp(f.kinds) ||
-      pideBorrador(f.kinds));
+      requestsDataApp(f.kinds) ||
+      requestsDraft(f.kinds));
   final puedeGrupo =
       ocultos.mensajes.isNotEmpty || ocultos.metadatos.isNotEmpty;
   final faltaAuth = autenticados.isEmpty &&

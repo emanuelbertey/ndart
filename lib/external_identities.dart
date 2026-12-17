@@ -54,7 +54,7 @@ library;
 import 'evento.dart';
 
 /// NIP-39 external identity claims list kind (replaceable).
-const kindIdentidadesExternas = 10011;
+const kindExternalIdentities = 10011;
 
 final _plataforma = RegExp(r'^[a-z0-9._/-]+$');
 final _sinEspacios = RegExp(r'^\S+$');
@@ -152,8 +152,8 @@ String? _motivoReclamo(String plataforma, String identidad, String prueba) {
 /// shaped for that platform; the same claim twice (even with a
 /// different proof or identity case) is invalid, while two
 /// different identities on the same platform are fine.
-String? motivoIdentidadesExternasInvalido(Evento evento) {
-  if (evento.kind != kindIdentidadesExternas) return null;
+String? invalidExternalIdentitiesReason(Evento evento) {
+  if (evento.kind != kindExternalIdentities) return null;
   if (evento.content.isNotEmpty) {
     return _invalido('content de kind 10011 debe ir vacío, '
         'los reclamos van en tags i');

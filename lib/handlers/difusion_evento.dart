@@ -13,12 +13,12 @@ library;
 
 import '../conexion_ws.dart';
 
-import '../billetera.dart';
-import '../borrador.dart';
-import '../datos_app.dart';
+import '../wallet.dart';
+import '../draft.dart';
+import '../app_data.dart';
 import '../difusion.dart';
 import '../evento.dart';
-import '../firma_remota.dart';
+import '../remote_signing.dart';
 import '../gift_wrap.dart';
 import '../porton_grupo.dart';
 import '../mensaje_directo.dart';
@@ -50,19 +50,19 @@ void difundirEvento(Sesion sesion, Evento evento) {
   // NIP-17/59: gift wrap recipients (stored 1059 and ephemeral
   // 21059), computed once per event (the list used to be rebuilt
   // for every connected client).
-  final destinatarios = esGiftWrap(evento.kind)
-      ? destinatariosGiftWrap(evento)
+  final destinatarios = isGiftWrap(evento.kind)
+      ? giftWrapRecipients(evento)
       : const <String>[];
   // NIP-46: destinatario del 24133, una sola vez por evento.
   // NIP-46: recipient of the 24133, once per event.
   final destinatario46 =
-      esFirmaRemota(evento.kind) ? destinatarioFirmaRemota(evento) : null;
+      isRemoteSigning(evento.kind) ? remoteSigningRecipient(evento) : null;
   // NIP-47: destinatario del pedido/respuesta/notificación de
   // billetera, una sola vez por evento.
   // NIP-47: recipient of the wallet request/reply/notification,
   // once per event.
   final destinatario47 =
-      esPrivadoBilletera(evento.kind) ? destinatarioBilletera(evento) : null;
+      isPrivateWallet(evento.kind) ? walletRecipient(evento) : null;
   // NIP-04: destinatario del kind 4, una sola vez por evento.
   // NIP-04: recipient of the kind 4, once per event.
   final destinatario04 =
@@ -105,7 +105,7 @@ void difundirEvento(Sesion sesion, Evento evento) {
         // NIP-17/59: live gift wrap (1059 and the ephemeral 21059)
         // only goes to its recipient authenticated on that
         // connection.
-        if (esGiftWrap(evento.kind) && !destinatarios.any(aut.contains)) {
+        if (isGiftWrap(evento.kind) && !destinatarios.any(aut.contains)) {
           return false;
         }
         // NIP-46: el pedido/respuesta de firma remota en vivo
@@ -135,7 +135,7 @@ void difundirEvento(Sesion sesion, Evento evento) {
         // dueño autenticado en esa conexión.
         // NIP-78/37: live app data and drafts only go to their owner
         // authenticated on that connection.
-        if ((esDatosApp(evento.kind) || esBorrador(evento.kind)) &&
+        if ((isDataApp(evento.kind) || isDraft(evento.kind)) &&
             !aut.contains(evento.pubkey)) {
           return false;
         }

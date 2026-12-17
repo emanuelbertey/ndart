@@ -37,11 +37,11 @@ import 'evento.dart';
 /// Kinds de datos de app NIP-78.
 ///
 /// The NIP-78 app-data kinds.
-const kindsDatosApp = {78, 30078};
+const kindsAppData = {78, 30078};
 
 /// Whether [kind] is one of the NIP-78 app-data kinds
 /// (78 or 30078).
-bool esDatosApp(int kind) => kindsDatosApp.contains(kind);
+bool isDataApp(int kind) => kindsAppData.contains(kind);
 
 /// ¿El filtro pide explícitamente datos de app? (sin kinds no
 /// cuenta: un REQ amplio no se rechaza, el portón SQL oculta).
@@ -49,8 +49,8 @@ bool esDatosApp(int kind) => kindsDatosApp.contains(kind);
 /// Whether a filter explicitly asks for app data. A filter
 /// without kinds does not count: a broad REQ is not
 /// rejected, the SQL gate hides the events instead.
-bool pideDatosApp(Iterable<int>? kinds) =>
-    kinds != null && kinds.any(esDatosApp);
+bool requestsDataApp(Iterable<int>? kinds) =>
+    kinds != null && kinds.any(isDataApp);
 
 /// null si el evento está bien formado según NIP-78.
 ///
@@ -59,7 +59,7 @@ bool pideDatosApp(Iterable<int>? kinds) =>
 /// checked here: it must carry exactly one non-empty `d`
 /// tag naming the app/context. Other kinds, including
 /// kind 78, always return null.
-String? motivoDatosAppInvalido(Evento evento) {
+String? invalidAppDataReason(Evento evento) {
   if (evento.kind != 30078) return null;
   final ds = [
     for (final t in evento.tags)

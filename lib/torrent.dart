@@ -20,7 +20,7 @@
 /// `imdb:tt…`, `tmdb:`/`ttvdb:`/`mal:`/`anilist:` id numérico
 /// con segundo nivel opcional donde la base distingue tipo,
 /// p. ej. `tmdb:movie:693134`); ese `i` no es el de NIP-73 y
-/// contenido_externo.dart no lo toca en este kind. El
+/// external_content.dart no lo toca en este kind. El
 /// `content` es la descripción larga y puede ir vacío.
 ///
 /// Kind 2004: comentario que responde a un torrent, como un

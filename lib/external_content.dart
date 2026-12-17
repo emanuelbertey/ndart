@@ -92,7 +92,7 @@ bool _urlWeb(String valor, {required bool normalizada}) {
 /// `&lt;chain>:tx` / `&lt;chain>:address` for blockchain
 /// transactions and addresses, where the chain name is
 /// free. Empty or space-padded values return null.
-String? tipoContenidoExterno(String valor) {
+String? externalContentType(String valor) {
   if (valor.isEmpty || valor.trim() != valor) return null;
   if (valor.startsWith('http://') || valor.startsWith('https://')) {
     return _urlWeb(valor, normalizada: true) ? 'web' : null;
@@ -143,7 +143,7 @@ String? _par(Evento evento, String letraI, String letraK,
       return invalido('tag $letraI debe ser ["$letraI", <id>] con '
           'hint http(s) opcional');
     }
-    final tipo = tipoContenidoExterno(tag[1]);
+    final tipo = externalContentType(tag[1]);
     if (tipo == null) {
       return invalido('tag $letraI "${tag[1]}" no es un '
           'identificador externo normalizado de la tabla NIP-73 '
@@ -190,7 +190,7 @@ String? _par(Evento evento, String letraI, String letraK,
 /// Returns null when [evento] carries no NIP-73 `i`/`I`
 /// tags or is well formed; otherwise a rejection reason.
 /// Each `i` must be a normalized identifier from the spec
-/// table (see [tipoContenidoExterno]) with an optional
+/// table (see [externalContentType]) with an optional
 /// http(s) hint, must not repeat, and needs a `k` tag
 /// declaring its type; a `k` type with no matching `i` is
 /// also rejected, while a numeric `k` (the referenced kind
@@ -201,7 +201,7 @@ String? _par(Evento evento, String letraI, String letraK,
 /// range 5000-7000) are skipped, and in kind 9802
 /// highlights the `k` is optional but must match when
 /// present.
-String? motivoContenidoExternoInvalido(Evento evento) {
+String? invalidExternalContentReason(Evento evento) {
   // i con otro significado: identidad NIP-39 / infohash
   // NIP-94 / catálogo NIP-35 / entrada DVM NIP-90 / id de
   // app en release y asset NIP-82.

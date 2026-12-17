@@ -17,7 +17,7 @@
 // ephemeral twin kind 21059 only live, never stored.
 //
 // This example builds a real wrap, checks its shape with
-// motivoGiftWrapInvalido (the same validation the relay
+// invalidGiftWrapReason (the same validation the relay
 // runs), then opens both layers as the recipient would.
 //
 // Run it from the package root:
@@ -72,14 +72,14 @@ void main() {
     ],
   );
 
-  print('wrap kind: ${wrap.kind}, gift wrap: ${esGiftWrap(wrap.kind)}');
+  print('wrap kind: ${wrap.kind}, gift wrap: ${isGiftWrap(wrap.kind)}');
   print(
       'wrap author is the throwaway key: ${wrap.pubkey == throwaway.publica}');
-  final recipients = destinatariosGiftWrap(wrap);
+  final recipients = giftWrapRecipients(wrap);
   print(
       'recipients: ${recipients.length == 1 && recipients.single == ana.publica ? 'ana only' : 'unexpected'}');
-  print('relay shape check: ${motivoGiftWrapInvalido(wrap) ?? 'valid'}');
-  print('seal shape check: ${motivoGiftWrapInvalido(seal) ?? 'valid'}');
+  print('relay shape check: ${invalidGiftWrapReason(wrap) ?? 'valid'}');
+  print('seal shape check: ${invalidGiftWrapReason(seal) ?? 'valid'}');
 
   // Ana opens the wrap, then the seal, and reaches the rumor.
   final openedSeal =

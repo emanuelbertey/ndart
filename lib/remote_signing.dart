@@ -66,10 +66,10 @@ import 'nip44.dart';
 
 /// Kind de pedido/respuesta de firma remota NIP-46.
 /// NIP-46 remote-signing request/response kind.
-const kindFirmaRemota = 24133;
+const kindRemoteSigning = 24133;
 
 /// Whether [kind] is the NIP-46 remote-signing kind (24133).
-bool esFirmaRemota(int kind) => kind == kindFirmaRemota;
+bool isRemoteSigning(int kind) => kind == kindRemoteSigning;
 
 /// ¿El filtro pide explícitamente firma remota? (sin kinds no
 /// cuenta: un REQ amplio no se rechaza, la difusión oculta).
@@ -77,14 +77,14 @@ bool esFirmaRemota(int kind) => kind == kindFirmaRemota;
 /// Whether a filter explicitly asks for remote signing. With
 /// no kinds it does not count: a broad REQ is not rejected,
 /// broadcast simply hides these events from it.
-bool pideFirmaRemota(Iterable<int>? kinds) =>
-    kinds != null && kinds.any(esFirmaRemota);
+bool requestsRemoteSigning(Iterable<int>? kinds) =>
+    kinds != null && kinds.any(isRemoteSigning);
 
 /// Destinatario `p` de un 24133 (ya validado al entrar).
 ///
 /// The `p` recipient of a kind 24133 event (already validated
 /// on the way in), or null when it has no `p` tag.
-String? destinatarioFirmaRemota(Evento evento) {
+String? remoteSigningRecipient(Evento evento) {
   for (final t in evento.tags) {
     if (t.length >= 2 && t[0] == 'p') return t[1];
   }
@@ -112,8 +112,8 @@ const _tagsRuteo = {'expiration', 'nonce', '-'};
 /// ws/wss relay hint), and no tags beyond generic routing
 /// ones. The returned reason is ready to send back in an
 /// `OK`/`CLOSED` message.
-String? motivoFirmaRemotaInvalida(Evento evento) {
-  if (!esFirmaRemota(evento.kind)) return null;
+String? invalidRemoteSigningReason(Evento evento) {
+  if (!isRemoteSigning(evento.kind)) return null;
   String invalido(String detalle) => 'invalid: $detalle (NIP-46)';
   if (!esPayloadNip44Valido(evento.content)) {
     return invalido('kind 24133 sin payload NIP-44 v2 válido en content');

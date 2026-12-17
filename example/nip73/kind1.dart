@@ -19,7 +19,7 @@
 //   dart run example/nip73/kind1.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/contenido_externo.dart';
+import 'package:ndart/external_content.dart';
 import 'package:ndart/evento.dart';
 
 void main() {
@@ -28,8 +28,8 @@ void main() {
 
   // The type each identifier declares, which is what the
   // matching `k` tag must carry.
-  print('isbn type: ${tipoContenidoExterno('isbn:9780765382030')}');
-  print('web type: ${tipoContenidoExterno('https://example.com/book')}');
+  print('isbn type: ${externalContentType('isbn:9780765382030')}');
+  print('web type: ${externalContentType('https://example.com/book')}');
 
   // A note about a book and its web page: one `k` per type.
   final note = Evento.crear(me,
@@ -42,14 +42,14 @@ void main() {
         ['i', 'https://example.com/book'],
         ['k', 'web'],
       ]);
-  print('note valid: ${motivoContenidoExternoInvalido(note) == null}');
+  print('note valid: ${invalidExternalContentReason(note) == null}');
 
   // An `i` without its `k` is not accepted.
   final missingK =
       Evento.crear(me, kind: 1, content: 'hi', createdAt: now + 1, tags: [
     ['i', 'isbn:9780765382030'],
   ]);
-  print('missing k rejected: ${motivoContenidoExternoInvalido(missingK)}');
+  print('missing k rejected: ${invalidExternalContentReason(missingK)}');
 
   // A `k` type with no matching `i` is not accepted either.
   final orphanK =
@@ -58,5 +58,5 @@ void main() {
     ['k', 'isbn'],
     ['k', 'web'],
   ]);
-  print('orphan k rejected: ${motivoContenidoExternoInvalido(orphanK)}');
+  print('orphan k rejected: ${invalidExternalContentReason(orphanK)}');
 }
