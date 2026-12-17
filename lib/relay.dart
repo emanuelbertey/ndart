@@ -17,7 +17,7 @@ import 'publicacion_relay.dart';
 import 'limites.dart';
 import 'config_relay.dart';
 import 'gestion_rpc.dart';
-import 'ip_cliente.dart';
+import 'client_ip.dart';
 import 'handlers/auth_handler.dart';
 import 'handlers/close_handler.dart';
 import 'handlers/count_handler.dart';
@@ -165,9 +165,9 @@ class RelayNostr {
     // NIP-86: IP bloqueada no entra ni por HTTP ni por WS.
     // Detrás de Caddy local la IP TCP es siempre 127.0.0.1 y
     // los límites por IP se compartirían entre todos los
-    // visitantes: ipCliente toma la IP real de
+    // visitantes: clientIp toma la IP real de
     // X-Forwarded-For solo si quien conecta es loopback.
-    final ip = ipCliente(solicitud.connectionInfo?.remoteAddress.address,
+    final ip = clientIp(solicitud.connectionInfo?.remoteAddress.address,
         solicitud.headers.value('x-forwarded-for'));
     if (sesion.gestion.tiene('blockip', ip)) {
       solicitud.response.statusCode = 403;
@@ -251,11 +251,11 @@ class RelayNostr {
     // tope de concurrentes no acota el churn conectar/cerrar.
     // Antes de reservar cupo: un rechazo por ritmo no ocupa
     // lugar ni paga el handshake.
-    final ipConexion = ip;
+    final connectionIp = ip;
     // Enfriamiento tras abuso (config reconnect_wait_seconds):
     // la IP desconectada por cola llena/exceso/rate sostenido
     // espera; la que cerró normal nunca entra acá.
-    final espera = sesion.esperaReconexionSegundos(ipConexion);
+    final espera = sesion.esperaReconexionSegundos(connectionIp);
     if (espera > 0) {
       solicitud.response.statusCode = 429;
       solicitud.response.headers.set('Retry-After', '$espera');
@@ -263,7 +263,7 @@ class RelayNostr {
       await solicitud.response.close();
       return;
     }
-    if (!sesion.permitirUpgrade(ipConexion)) {
+    if (!sesion.permitirUpgrade(connectionIp)) {
       solicitud.response.statusCode = 429;
       solicitud.response.headers.set('Retry-After', '1');
       solicitud.response.persistentConnection = false;
@@ -272,9 +272,9 @@ class RelayNostr {
     }
     // Tope de conexiones por IP y total (ver limites.dart):
     // reservar antes del upgrade, 429 sin gastar el handshake.
-    if (!sesion.reservarConexion(ipConexion)) {
+    if (!sesion.reservarConexion(connectionIp)) {
       // Exceso de conexiones = abuso: enfría la IP.
-      sesion.marcarAbusoIp(ipConexion);
+      sesion.marcarAbusoIp(connectionIp);
       solicitud.response.statusCode = 429;
       await solicitud.response.close();
       return;
@@ -294,15 +294,15 @@ class RelayNostr {
           maxBytesMensaje: sesion.config.maxMensaje * 3,
           intervaloPing: intervaloPing);
     } catch (_) {
-      sesion.liberarReserva(ipConexion);
+      sesion.liberarReserva(connectionIp);
       rethrow;
     }
     if (ws == null) {
-      sesion.liberarReserva(ipConexion);
+      sesion.liberarReserva(connectionIp);
       return;
     }
     final conexion = ws;
-    sesion.registrar(conexion, ipConexion);
+    sesion.registrar(conexion, connectionIp);
     // Ping periódico dentro de la conexión: sin pong en el
     // intervalo destruye el socket y onDone libera cupo y
     // suscripciones (ver limites.dart).

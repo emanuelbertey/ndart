@@ -36,23 +36,23 @@ library;
 import 'dart:io';
 
 /// True when [ip] is a loopback address (127.0.0.0/8 or ::1).
-bool esLoopback(String? ip) {
+bool isLoopback(String? ip) {
   if (ip == null) return false;
-  final direccion = InternetAddress.tryParse(ip);
-  return direccion != null && direccion.isLoopback;
+  final address = InternetAddress.tryParse(ip);
+  return address != null && address.isLoopback;
 }
 
-/// The IP the per-IP limits should key on: [ipConexion] (the
+/// The IP the per-IP limits should key on: [connectionIp] (the
 /// TCP peer) unless that peer is loopback and [xForwardedFor]
 /// carries a valid last entry, which is then the real client
 /// behind the local proxy. A missing or malformed header
-/// falls back to [ipConexion].
-String ipCliente(String? ipConexion, String? xForwardedFor) {
-  if (!esLoopback(ipConexion) || xForwardedFor == null) {
-    return ipConexion ?? '';
+/// falls back to [connectionIp].
+String clientIp(String? connectionIp, String? xForwardedFor) {
+  if (!isLoopback(connectionIp) || xForwardedFor == null) {
+    return connectionIp ?? '';
   }
-  final ultima = xForwardedFor.split(',').last.trim();
-  final direccion = InternetAddress.tryParse(ultima);
-  if (direccion == null) return ipConexion ?? '';
-  return direccion.address;
+  final last = xForwardedFor.split(',').last.trim();
+  final address = InternetAddress.tryParse(last);
+  if (address == null) return connectionIp ?? '';
+  return address.address;
 }
