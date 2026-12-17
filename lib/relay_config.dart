@@ -1,21 +1,3 @@
-/// Configuración del relay en TOML (`relay.toml`): todo lo
-/// ajustable en un archivo — identidad NIP-11, presupuesto MB
-/// de CADA cache por tipo, límites y espera de reconexión.
-///
-/// Emanuel (2026-12-14): "cada uno con su mb y se limpia el mas
-/// viejo se va de la cache, uno por tipo separa mb para cache
-/// de verificacion otro para grupos y asi, donde se configura
-/// los limites y demas un toml o yaml" y "aqui limite de
-/// mensaje 128k, el nombre del server, la version y el
-/// software, aqui va todo lo ajustable, limite por ip, si se
-/// desconecta una ip cuanto para reconectarlo 5 segundos".
-///
-/// Precedencia: entorno > relay.toml > defaults de este archivo.
-/// Sin dependencias: parser propio del subconjunto TOML que
-/// usamos (secciones [x], clave = número/bool/string/lista de
-/// strings, comentarios #). Archivo inválido = aviso claro y
-/// defaults, nunca crash. Ejemplo completo: relay.example.toml.
-///
 /// Relay configuration in TOML (`relay.toml`): everything
 /// tunable in one file — the NIP-11 identity, the MB budget
 /// of EACH cache per type, the limits and the reconnect
@@ -31,11 +13,6 @@ import 'dart:io';
 
 import 'ruta_config.dart';
 
-/// Configuración efectiva del relay. Los defaults de cache
-/// suman ~464 MB (sin contar la cola de salida, que es por
-/// conexión): bajar todo a ~128 MB o subir a GB es editar los
-/// números de [cache] en relay.toml, cada cache con su MB.
-///
 /// The effective relay configuration. The cache defaults add
 /// up to about 464 MB (not counting the output queue, which
 /// is per connection): lowering everything to about 128 MB
@@ -80,9 +57,7 @@ class RelayConfig {
     this.publicationIntervalSeconds = 3600,
   });
 
-  // [server] — identidad declarada en NIP-11. El nombre es el
-  // valor inicial: NIP-86 changerelayname lo pisa en runtime
-  // mientras el relay corre (gestion.info('name') manda).
+  // [server]
   /// Relay name declared in NIP-11 (initial value; NIP-86
   /// changerelayname overrides it at runtime).
   final String name;
@@ -96,14 +71,9 @@ class RelayConfig {
   /// Relay description declared in NIP-11.
   final String description;
 
-  /// URL de perfil del relay (NIP-11 `icon`), banner y contacto
-  /// (NIP-11 `banner`/`contact`): se declaran solo si están
-  /// configurados. NIP-86 changeicon/changedescription en
-  /// runtime pisan estos valores mientras el relay corre.
-  ///
   /// Relay profile icon URL (NIP-11 `icon`); declared only
   /// when configured. NIP-86 changeicon / changedescription
-  /// override these values at runtime.
+  /// override these values at runtime while the relay runs.
   final String? iconUrl;
 
   /// Banner URL (NIP-11 `banner`), declared only when set.
@@ -121,10 +91,8 @@ class RelayConfig {
   /// Minimum proof-of-work difficulty (NIP-13) required.
   final int minPow;
 
-  // [cache] — MB por tipo, desalojo LRU por bytes estimados
-  // (cache_lru.dart). Verificación reparte su MB entre firmas
-  // (1/2), tokens de delegación (1/4) y puntos de pubkey por
-  // isolate (1/4): son tres caches del mismo tipo.
+  // [cache] — MB per type, LRU eviction by estimated bytes
+  // (cache_lru.dart).
   /// MB for the verification caches, split between
   /// signatures (1/2), delegation tokens (1/4) and pubkey
   /// points per isolate (1/4).
@@ -139,15 +107,10 @@ class RelayConfig {
   /// MB for the prepared-statement caches.
   final int preparedCacheMb;
 
-  /// Cola de salida por conexión (no es cache compartido: cada
-  /// conexión lenta retiene hasta esto).
-  ///
   /// Output queue MB per connection (not a shared cache:
   /// each slow connection holds up to this much).
   final int outputQueueMb;
 
-  /// Cache de páginas de SQLite (PRAGMA cache_size).
-  ///
   /// SQLite page cache MB (PRAGMA cache_size).
   final int sqliteCacheMb;
 
@@ -185,29 +148,21 @@ class RelayConfig {
   /// Sustained messages per second per connection.
   final int messagesPerSecond;
 
-  /// Enfriamiento de reconexión por IP tras desconexión por
-  /// ABUSO (cola de salida llena, exceso de conexiones, rate
-  /// limit sostenido): durante la espera el upgrade WS de esa
-  /// IP se rechaza 429 con Retry-After. Una desconexión normal
-  /// NO enfría: el cliente honesto reconecta al instante.
-  /// Default 0 = desactivado (relay.example.toml muestra 5).
-  ///
   /// Per-IP reconnect cooldown in seconds after a disconnect
   /// for ABUSE (full output queue, too many connections,
   /// sustained rate limit): during the wait that IP's
   /// WebSocket upgrade is rejected with 429 and Retry-After.
   /// A normal disconnect does NOT cool down: honest clients
-  /// reconnect instantly. Default 0 = off.
+  /// reconnect instantly. Default 0 = off
+  /// (relay.example.toml shows 5).
   final int reconnectWaitSeconds;
 
-  // [publication] — publicación propia NIP-65/66 hacia afuera
-  // (orden de Emanuel 2026-12-14). autoPush=false (default):
-  // 65/66 de publicación propia APAGADOS, el relay no publica
-  // nada afuera. true: firma su 10002/30166/10166 y los manda
-  // a publicationRelays cada publicationIntervalSeconds.
+  // [publication]
   /// Self-publication switch (NIP-65/66): false (default)
   /// publishes nothing outside; true signs and sends the
-  /// relay's own 10002/30166/10166 events.
+  /// relay's own 10002/30166/10166 events to
+  /// [publicationRelays] every [publicationIntervalSeconds]
+  /// seconds.
   final bool autoPush;
 
   /// Seed relays the self-publication goes to.
@@ -216,9 +171,6 @@ class RelayConfig {
   /// Seconds between self-publication rounds.
   final int publicationIntervalSeconds;
 
-  /// URL pública efectiva: la de [server] url tal cual.
-  /// Vacía o ausente = no configurada (null).
-  ///
   /// The effective public URL: the configured server url
   /// as-is. Empty or absent means not configured (null).
   String? effectivePublicUrl(int puerto) {
@@ -255,9 +207,6 @@ class RelayConfig {
   /// SQLite page cache size in KiB.
   int get sqliteCacheKiB => sqliteCacheMb * 1024;
 
-  /// Suma de presupuestos de cache compartidos (sin cola por
-  /// conexión), para reportar el total al arrancar.
-  ///
   /// Sum of the shared cache budgets in MB (without the
   /// per-connection queue), for reporting the total at
   /// startup.
@@ -340,27 +289,18 @@ class RelayConfig {
             publicationIntervalSeconds ?? this.publicationIntervalSeconds,
       );
 
-  /// Config del proceso (archivo + entorno), cargada una vez.
-  /// La usan los caches estáticos por isolate (firmas, tokens,
-  /// puntos); el resto recibe la config por constructor.
-  ///
   /// The process configuration (file plus environment),
   /// loaded once. The per-isolate static caches (signatures,
   /// tokens, points) use it; everything else receives the
   /// config through its constructor.
   static final current = load().$1;
 
-  /// Carga relay.toml y aplica el entorno encima. Ruta:
-  /// explícita > RELAY_CONFIG > ./relay.toml > junto al
-  /// ejecutable > carpeta padre del ejecutable (layout
-  /// bin/ + raíz del zip Windows; ver ruta_config.dart).
-  /// Devuelve la config y los avisos (archivo inválido, claves
-  /// desconocidas, valores fuera de rango): nunca tira.
-  ///
   /// Loads relay.toml and applies the environment on top.
   /// Path resolution: explicit, then RELAY_CONFIG, then
   /// ./relay.toml, then next to the executable, then the
-  /// executable's parent folder. Returns the config and the
+  /// executable's parent folder (the bin/ + root layout of
+  /// the Windows zip; see ruta_config.dart). Returns the
+  /// config and the
   /// warnings (invalid file, unknown keys, out-of-range
   /// values); it never throws.
   static (RelayConfig, List<String>) load(
@@ -483,8 +423,8 @@ class RelayConfig {
 
     String? urlHttp(String clave) {
       final v = tabla['server']?[clave];
-      // Vacía = no configurada (así viene en el ejemplo):
-      // silencio, sin aviso.
+      // Empty means not configured (as in the example):
+      // stay silent, no warning.
       if (v == null || (v is String && v.trim().isEmpty)) return null;
       final uri = v is String ? Uri.tryParse(v) : null;
       if (uri == null ||
@@ -551,7 +491,7 @@ class RelayConfig {
       contact: tabla['server']?['contact'] is String
           ? tabla['server']!['contact'] as String
           : c.contact,
-      // url vacía = no configurada.
+      // An empty url means not configured.
       publicUrl: textoOpcional('server', 'url') ?? c.publicUrl,
       admins: adminsCrudos is List
           ? adminsCrudos.whereType<String>().toSet()
@@ -645,9 +585,10 @@ class RelayConfig {
     return c;
   }
 
-  /// El entorno pisa al TOML (las variables de siempre) y
-  /// RELAY_RAM_MB queda como atajo: reparte ese total entre los
-  /// caches en la proporción de los defaults.
+  /// The environment overrides the TOML (the usual
+  /// variables), and RELAY_RAM_MB remains as a shortcut: it
+  /// splits that total among the caches in the proportion
+  /// of the defaults.
   static RelayConfig _desdeEntorno(
       RelayConfig c, Map<String, String> env, List<String> avisos) {
     final ramMb = int.tryParse(env['RELAY_RAM_MB'] ?? '');
@@ -712,12 +653,6 @@ class RelayConfig {
   }
 }
 
-/// Parser TOML chico para el subconjunto de relay.toml:
-/// secciones `[nombre]`, `clave = valor` con enteros, booleanos,
-/// strings "..." o '...' y listas de strings ["a", "b"];
-/// comentarios `#` fuera de string. Lo demás es FormatException
-/// con número de línea.
-///
 /// Small TOML parser for the relay.toml subset: sections,
 /// `key = value` with integers, booleans, double- or
 /// single-quoted strings and string lists; `#` comments
