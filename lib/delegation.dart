@@ -63,7 +63,7 @@ import 'keys.dart';
 import 'event.dart';
 import 'hex.dart';
 import 'cache_lru.dart';
-import 'config_relay.dart';
+import 'relay_config.dart';
 import 'verificar.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -294,6 +294,6 @@ void cacheDelegationToken(String clave, bool verifica) =>
 /// budget: a quarter of the [cache] verification_mb in
 /// relay.toml, LRU eviction by bytes (fixed key + overhead).
 final _tokensVerificados = CacheLruBytes<String, bool>(
-  presupuestoBytes: ConfigRelay.actual.bytesTokens,
+  presupuestoBytes: RelayConfig.current.bytesTokens,
   estimarBytes: (clave, _) => clave.length + 64,
 );

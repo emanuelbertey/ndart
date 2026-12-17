@@ -70,7 +70,7 @@ void main() {
     final def2 = Event.create(duena,
         kind: 34550,
         content: '',
-        tags: definicion(nombre: 'Dart y Nostr'),
+        tags: definicion(name: 'Dart y Nostr'),
         createdAt: ahora + 10);
     expect((await publicar(cDuena, def2))[2], isTrue);
     var r = await pedir(cLector, 'q-def', {
@@ -509,7 +509,7 @@ void main() {
       final ok = await publicar(cMod, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-72'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+      print('rechazo $name: ${ok[3]}');
     }
 
     // Solo quedaron los válidos.

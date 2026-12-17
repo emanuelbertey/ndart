@@ -15,7 +15,7 @@ import 'identity.dart';
 import 'nips_soportados.dart';
 import 'publicacion_relay.dart';
 import 'limites.dart';
-import 'config_relay.dart';
+import 'relay_config.dart';
 import 'gestion_rpc.dart';
 import 'client_ip.dart';
 import 'handlers/auth_handler.dart';
@@ -36,7 +36,7 @@ class RelayNostr {
   /// [identidad] is the relay's own key pair (only its
   /// public key is exposed, in the NIP-11 document);
   /// [admins] are extra NIP-86 administrator public keys;
-  /// [urlPublica] is the public `ws://` or `wss://` address
+  /// [publicUrl] is the public `ws://` or `wss://` address
   /// used by NIP-62/86/98; [dificultadMinimaPow] is the
   /// minimum NIP-13 proof-of-work difficulty required from
   /// each EVENT. The remaining caps ([topeConexionesPorIp],
@@ -51,13 +51,13 @@ class RelayNostr {
   RelayNostr(AlmacenSqlite almacen,
       {this.identidad,
       Set<String>? admins,
-      String? urlPublica,
+      String? publicUrl,
       int? dificultadMinimaPow,
       int? topeConexionesPorIp,
       int? topeConexiones,
       int? trabajadoresVerificacion,
       int colaVerificacion = maxColaVerificacion,
-      ConfigRelay? config,
+      RelayConfig? config,
       int? topeColaSalida,
       int rafagaHttp = rafagaHttpPorIp,
       int httpPorSegundo = httpPorIpPorSegundo,
@@ -71,7 +71,7 @@ class RelayNostr {
       : sesion = Sesion(almacen,
             identidad: identidad,
             admins: admins,
-            urlPublica: urlPublica,
+            publicUrl: publicUrl,
             dificultadMinimaPow: dificultadMinimaPow,
             topeConexionesPorIp: topeConexionesPorIp,
             topeConexiones: topeConexiones,
@@ -87,7 +87,7 @@ class RelayNostr {
             topeRegistrosNeg: topeRegistrosNeg,
             topeCadenaEventos: topeCadenaEventos),
         publicacion = PublicacionRelay(
-            (config ?? ConfigRelay.actual).copiar(urlPublica: urlPublica),
+            (config ?? RelayConfig.current).copyWith(publicUrl: publicUrl),
             identidad);
 
   /// Shared relay state: connected clients, subscriptions,
@@ -211,9 +211,9 @@ class RelayNostr {
         ..headers.set('Access-Control-Allow-Headers', 'Accept, Content-Type')
         ..headers.set('Access-Control-Allow-Methods', 'GET, OPTIONS')
         ..write(jsonEncode({
-          'name': sesion.gestion.info('name') ?? sesion.config.nombre,
+          'name': sesion.gestion.info('name') ?? sesion.config.name,
           'description':
-              sesion.gestion.info('description') ?? sesion.config.descripcion,
+              sesion.gestion.info('description') ?? sesion.config.description,
           // NIP-11: la lista vive en nips_soportados.dart
           // (extensiones con letra aparte; 19/21/27/44 son
           // librerías del proyecto; 65/66 se sirven siempre y
@@ -221,9 +221,9 @@ class RelayNostr {
           'supported_nips': nipsSoportados,
           'supported_nip_extensions': extensionesNipSoportadas,
           'limitation': {
-            'max_message_length': sesion.config.maxMensaje,
-            'max_subscriptions': sesion.config.maxSuscripciones,
-            'max_filters': sesion.config.maxFiltros,
+            'max_message_length': sesion.config.maxMessage,
+            'max_subscriptions': sesion.config.maxSubscriptions,
+            'max_filters': sesion.config.maxFilters,
             'max_limit': sesion.config.maxLimit,
             'max_event_tags': sesion.config.maxTags,
             // NIP-11/NIP-13: 0 = no se exige prueba de trabajo.
@@ -234,13 +234,13 @@ class RelayNostr {
           },
           if (identidad != null) 'pubkey': identidad!.publicKey,
           if (identidad != null) 'self': identidad!.publicKey,
-          // Icono/banner/contacto: NIP-86 en runtime pisa al
+          // Icono/banner/contact: NIP-86 en runtime pisa al
           // TOML; sin ninguno de los dos, no se declara.
-          if ((sesion.gestion.info('icon') ?? sesion.config.iconoUrl) != null)
-            'icon': sesion.gestion.info('icon') ?? sesion.config.iconoUrl,
+          if ((sesion.gestion.info('icon') ?? sesion.config.iconUrl) != null)
+            'icon': sesion.gestion.info('icon') ?? sesion.config.iconUrl,
           if (sesion.config.bannerUrl != null)
             'banner': sesion.config.bannerUrl,
-          if (sesion.config.contacto != null) 'contact': sesion.config.contacto,
+          if (sesion.config.contact != null) 'contact': sesion.config.contact,
           'software': sesion.config.software,
           'version': sesion.config.version,
         }));
@@ -282,16 +282,16 @@ class RelayNostr {
     // Framing propio con tope de ensamblado (conexion_ws.dart):
     // dart:io entregaba el mensaje ya ensamblado sin límite, así
     // que frames de continuación sin FIN acumulaban en memoria
-    // antes de que maxMensaje pudiera rechazar nada (30 MiB sin
+    // antes de que maxMessage pudiera rechazar nada (30 MiB sin
     // FIN, RSS +40 MiB, banco/bench_fragmentos_ws.py), y con
     // permessage-deflate un frame de 65 KB inflaba 64 MB
     // (banco/deflate.py). Acá no se negocia extensión alguna y
-    // el tope en bytes (3x maxMensaje, ver conexion_ws.dart) se
+    // el tope en bytes (3x maxMessage, ver conexion_ws.dart) se
     // decide en la cabecera del frame: 1009 sin leer el payload.
     ConexionWs? ws;
     try {
       ws = await ConexionWs.aceptar(solicitud,
-          maxBytesMensaje: sesion.config.maxMensaje * 3,
+          maxBytesMensaje: sesion.config.maxMessage * 3,
           intervaloPing: intervaloPing);
     } catch (_) {
       sesion.liberarReserva(connectionIp);
@@ -336,11 +336,11 @@ class RelayNostr {
     }
     // Tope antes de parsear: un mensaje gigante no debe costar
     // JSON + hash + Schnorr + SQLite (ver limites.dart).
-    if (datos is! String || datos.length > sesion.config.maxMensaje) {
+    if (datos is! String || datos.length > sesion.config.maxMessage) {
       sesion.enviar(ws, [
         'NOTICE',
         'error: mensaje demasiado grande o no es texto '
-            '(máximo ${sesion.config.maxMensaje} caracteres)'
+            '(máximo ${sesion.config.maxMessage} caracteres)'
       ]);
       return;
     }

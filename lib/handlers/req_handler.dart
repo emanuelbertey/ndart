@@ -69,14 +69,14 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
     return;
   }
   final crudos = mensaje.sublist(2);
-  if (crudos.length > sesion.config.maxFiltros) {
+  if (crudos.length > sesion.config.maxFilters) {
     rechazar(
-        subId, 'error: ${sesion.config.maxFiltros} filtros máximo por REQ');
+        subId, 'error: ${sesion.config.maxFilters} filtros máximo por REQ');
     return;
   }
   for (final f in crudos) {
     final motivo =
-        motivoFiltroInvalido(f as Map, sesion.config.maxValoresFiltro);
+        motivoFiltroInvalido(f as Map, sesion.config.maxFilterValues);
     if (motivo != null) {
       rechazar(subId, motivo);
       return;
@@ -85,9 +85,9 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
   final subs = sesion.clientes[ws];
   if (subs != null &&
       !subs.containsKey(subId) &&
-      subs.length >= sesion.config.maxSuscripciones) {
+      subs.length >= sesion.config.maxSubscriptions) {
     rechazar(subId,
-        'error: ${sesion.config.maxSuscripciones} suscripciones máximo por conexión');
+        'error: ${sesion.config.maxSubscriptions} suscripciones máximo por conexión');
     return;
   }
   // Sin copias del mismo filtro: cada una pagaría su SELECT y
@@ -185,7 +185,7 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
   bool sigueViva() => identical(sesion.clientes[ws]?[subId], filtros);
   final tanda = sesion.topeColaSalida ~/ 8;
   var desde = 0;
-  var cantidad = (tanda ~/ sesion.config.maxMensaje).clamp(1, 32);
+  var cantidad = (tanda ~/ sesion.config.maxMessage).clamp(1, 32);
   while (desde < ids.length) {
     final hasta = desde + cantidad > ids.length ? ids.length : desde + cantidad;
     final textos = sesion.almacen.bytesPorIds(ids.sublist(desde, hasta));

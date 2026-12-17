@@ -32,7 +32,7 @@ import 'event.dart';
 import 'filter.dart';
 import 'guardado_sqlite.dart';
 import 'portones_sqlite.dart';
-import 'config_relay.dart';
+import 'relay_config.dart';
 import 'sqlite_pragmas.dart';
 import 'sqlite_preparadas.dart';
 import 'ventana_busqueda.dart';
@@ -43,9 +43,9 @@ import 'ventana_busqueda.dart';
 /// [config] defaults to the current relay configuration.
 /// Most callers should use [AlmacenSqlite.abrir] instead.
 class AlmacenSqlite {
-  AlmacenSqlite(this._db, [ConfigRelay? config])
-      : config = config ?? ConfigRelay.actual,
-        _preparadas = SentenciasPreparadas(_db, config ?? ConfigRelay.actual),
+  AlmacenSqlite(this._db, [RelayConfig? config])
+      : config = config ?? RelayConfig.current,
+        _preparadas = SentenciasPreparadas(_db, config ?? RelayConfig.current),
         _portones = PortonesSqlite(_db) {
     _borrados = BorradosSqlite(_db, _preparadas);
     _guardado = GuardadoSqlite(_db, _preparadas, _borrados);
@@ -61,7 +61,7 @@ class AlmacenSqlite {
   /// caches de sentencias/conteos y el cache_size de SQLite.
   /// English: RAM budget (RELAY_RAM_MB) of this store: it
   /// scales the statement/count caches and SQLite cache_size.
-  final ConfigRelay config;
+  final RelayConfig config;
   final SentenciasPreparadas _preparadas;
   final PortonesSqlite _portones;
   late final BorradosSqlite _borrados;
@@ -143,7 +143,7 @@ class AlmacenSqlite {
   /// database at [ruta], applies the speed pragmas, creates
   /// the event tables and runs the schema migrations in
   /// user_version order before returning the store.
-  factory AlmacenSqlite.abrir(String ruta, [ConfigRelay? config]) {
+  factory AlmacenSqlite.abrir(String ruta, [RelayConfig? config]) {
     final db = sqlite3.open(ruta);
     aplicarPragmasVelocidad(db, config);
     crearTablasEventos(db);

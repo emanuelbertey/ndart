@@ -8,7 +8,7 @@ library;
 import 'package:sqlite3/sqlite3.dart';
 
 import 'cache_lru.dart';
-import 'config_relay.dart';
+import 'relay_config.dart';
 
 /// Prepared statements and bounded caches owned by the store.
 ///
@@ -19,8 +19,8 @@ import 'config_relay.dart';
 class SentenciasPreparadas {
   /// Creates the holder over an open database; [config]
   /// defaults to the relay's current configuration.
-  SentenciasPreparadas(this._db, [ConfigRelay? config])
-      : config = config ?? ConfigRelay.actual;
+  SentenciasPreparadas(this._db, [RelayConfig? config])
+      : config = config ?? RelayConfig.current;
 
   final Database _db;
 
@@ -31,7 +31,7 @@ class SentenciasPreparadas {
   /// Configuration: the preparadas_mb cache setting is these
   /// caches' own budget (half for SELECTs, half for tag
   /// INSERTs), with LRU eviction by estimated bytes.
-  final ConfigRelay config;
+  final RelayConfig config;
 
   // Prepared statements del camino caliente (paquete sqlite3:
   // prepare una vez, execute con parámetros; persistent = reuso).
@@ -123,7 +123,7 @@ class SentenciasPreparadas {
   // with LRU eviction; all access is synchronous in one
   // isolate, so reuse never interleaves with a running query.
   late final _selectsPreparadas = CacheLruBytes<String, PreparedStatement>(
-    presupuestoBytes: config.bytesPreparadas ~/ 2,
+    presupuestoBytes: config.preparedBytes ~/ 2,
     estimarBytes: (sql, _) => sql.length + 1024,
   );
 
@@ -147,7 +147,7 @@ class SentenciasPreparadas {
   // ~257 µs de guardar uno nuevo. Cache acotada como la de
   // SELECTs: variar la cantidad no la hace crecer sin límite.
   late final _insertTagsPorCantidad = CacheLruBytes<int, PreparedStatement>(
-    presupuestoBytes: config.bytesPreparadas ~/ 2,
+    presupuestoBytes: config.preparedBytes ~/ 2,
     estimarBytes: (cantidad, _) => 512 + cantidad * 16,
   );
 

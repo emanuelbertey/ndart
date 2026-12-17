@@ -6,7 +6,7 @@ library;
 
 import 'package:sqlite3/sqlite3.dart';
 
-import 'config_relay.dart';
+import 'relay_config.dart';
 
 /// WAL + synchronous=NORMAL: en WAL, NORMAL sincroniza en
 /// checkpoint y no en cada commit; un corte de luz puede perder
@@ -15,7 +15,7 @@ import 'config_relay.dart';
 /// busy_timeout: esperar el lock en vez de SQLITE_BUSY inmediato.
 ///
 /// cache_size sale de [cache] sqlite_mb en relay.toml
-/// (config_relay.dart), en KiB negativos: su propio
+/// (relay_config.dart), en KiB negativos: su propio
 /// presupuesto MB, como cada cache. A 50k filas no se midió
 /// mejora (banco/bench_cache.dart, la base entra en cache del
 /// SO); el punto no es velocidad a base chica sino que el
@@ -32,7 +32,7 @@ import 'config_relay.dart';
 /// database), a 5 second `busy_timeout` so writers wait for the
 /// lock instead of failing with SQLITE_BUSY at once, and a page
 /// `cache_size` taken from the `[cache]` sqlite_mb budget in
-/// relay.toml (see config_relay.dart), given as negative KiB so
+/// relay.toml (see relay_config.dart), given as negative KiB so
 /// the page cache has the ceiling the operator set instead of
 /// SQLite's default of about 2 MiB. At 50k rows no speedup was
 /// measured (banco/bench_cache.dart; the database fits in the
@@ -40,12 +40,12 @@ import 'config_relay.dart';
 /// on a small database.
 ///
 /// When [config] is omitted, the current relay configuration
-/// (`ConfigRelay.actual`) supplies the cache budget.
+/// (`RelayConfig.current`) supplies the cache budget.
 ///
 /// Tried and NOT applied: mmap_size=256MiB and
 /// temp_store=MEMORY (no measurable improvement at 50k rows).
-void aplicarPragmasVelocidad(Database db, [ConfigRelay? config]) {
-  final cacheKiB = (config ?? ConfigRelay.actual).sqliteCacheKiB;
+void aplicarPragmasVelocidad(Database db, [RelayConfig? config]) {
+  final cacheKiB = (config ?? RelayConfig.current).sqliteCacheKiB;
   db.execute('''
     PRAGMA journal_mode = WAL;
     PRAGMA synchronous = NORMAL;

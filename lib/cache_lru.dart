@@ -1,5 +1,5 @@
 /// Cache LRU acotada por BYTES estimados contra un presupuesto
-/// en MB propio de cada cache (config_relay.dart): al insertar,
+/// en MB propio de cada cache (relay_config.dart): al insertar,
 /// se desaloja el más viejo hasta entrar en el presupuesto.
 /// Emanuel (2026-12-14): "cada uno con su mb y se limpia el mas
 /// viejo se va de la cache, uno por tipo".
@@ -12,7 +12,7 @@
 /// entero no se guarda (desalojaría todo y seguiría sin entrar).
 ///
 /// LRU cache bounded by estimated BYTES against a per-cache MB
-/// budget (see config_relay.dart): on insert, the oldest entries
+/// budget (see relay_config.dart): on insert, the oldest entries
 /// are evicted until the cache fits its budget. Each cache has
 /// its own budget, so filling one never evicts from another.
 /// The caller estimates each entry's size (key + value + object

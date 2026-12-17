@@ -150,7 +150,7 @@ class Gestion {
           int? orden) =>
       _db.execute(
           'INSERT INTO roles VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) '
-          'DO UPDATE SET label=excluded.label, descripcion=excluded.descripcion, '
+          'DO UPDATE SET label=excluded.label, descripcion=excluded.description, '
           'color=excluded.color, orden=excluded.orden',
           [id, label, descripcion, color, orden]);
 

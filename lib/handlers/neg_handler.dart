@@ -79,7 +79,7 @@ void alNegOpen(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
     return;
   }
   final motivo =
-      motivoFiltroInvalido(mensaje[2] as Map, s.config.maxValoresFiltro);
+      motivoFiltroInvalido(mensaje[2] as Map, s.config.maxFilterValues);
   if (motivo != null) {
     _err(s, ws, subId, motivo);
     return;
@@ -109,9 +109,9 @@ void alNegOpen(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
     return;
   }
   final vivas = s.negentropias.putIfAbsent(ws, () => {});
-  if (!vivas.containsKey(subId) && vivas.length >= s.config.maxSuscripciones) {
+  if (!vivas.containsKey(subId) && vivas.length >= s.config.maxSubscriptions) {
     _err(s, ws, subId,
-        'blocked: ${s.config.maxSuscripciones} reconciliaciones máximo por conexión');
+        'blocked: ${s.config.maxSubscriptions} reconciliaciones máximo por conexión');
     return;
   }
   // Presupuesto de registros retenidos por conexión entre todas

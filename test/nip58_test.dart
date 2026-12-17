@@ -298,7 +298,7 @@ void main() {
       final ev = Event.create(claves,
           kind: kind, content: '', tags: tags, createdAt: t++);
       final ok = await publicar(claves == ana ? cAna : cBeto, ev);
-      print('rechazo $nombre: $ok');
+      print('rechazo $name: $ok');
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-58'), reason: nombre);
     }

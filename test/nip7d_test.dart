@@ -181,7 +181,7 @@ void main() {
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-7D'), reason: nombre);
-      print('  rechazo $nombre: ${ok[3]}');
+      print('  rechazo $name: ${ok[3]}');
     }
 
     // El title multilínea de otro kind no es asunto de 7D.

@@ -300,7 +300,7 @@ void _procesar(Sesion sesion, ConexionWs ws, Event evento,
           ['OK', evento.id, false, 'invalid: vanish sin tag relay (NIP-62)']);
       return;
     }
-    if (vanishApplies(evento, sesion.urlPublica)) {
+    if (vanishApplies(evento, sesion.publicUrl)) {
       invalidarCacheGrupo(sesion);
       sesion.almacen.aplicarVanish(evento.pubkey, evento.createdAt);
       g.registrarVanish(

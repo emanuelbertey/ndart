@@ -33,8 +33,8 @@ Future<void> main() async {
   // `cargar` returns the configuration plus a list of
   // human-readable warnings (unknown keys, bad values);
   // a broken file never crashes the relay.
-  final (config, warnings) = ConfigRelay.cargar(
-    ruta: File('relay.toml').existsSync() ? 'relay.toml' : null,
+  final (config, warnings) = RelayConfig.load(
+    path: File('relay.toml').existsSync() ? 'relay.toml' : null,
   );
   for (final warning in warnings) {
     stderr.writeln('config warning: $warning');

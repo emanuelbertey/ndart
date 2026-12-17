@@ -3,7 +3,7 @@
 /// nuevas a 20/s para siempre, y cada REQ pagaba ordenar/unir
 /// ese conjunto y un IN con 2 parámetros por pubkey
 /// (banco/bench_auth_muchas.py: 40 aceptadas en 99 ms).
-/// Entran maxAutenticadosPorConexion, la siguiente se rechaza
+/// Entran maxAuthenticatedPerConnection, la siguiente se rechaza
 /// y re-autenticar una ya autenticada sigue andando.
 import 'dart:io';
 
@@ -42,21 +42,21 @@ void main() {
     expect((await cliente.siguiente())[0], 'CLOSED');
 
     final claves = [
-      for (var i = 0; i <= maxAutenticadosPorConexion; i++)
+      for (var i = 0; i <= maxAuthenticatedPerConnection; i++)
         NostrKeys.generate()
     ];
-    for (var i = 0; i < maxAutenticadosPorConexion; i++) {
+    for (var i = 0; i < maxAuthenticatedPerConnection; i++) {
       cliente.enviar(['AUTH', auth(claves[i], desafio).toJson()]);
       final ok = await cliente.siguiente();
       expect(ok[2], isTrue, reason: 'AUTH $i: $ok');
     }
     // La siguiente clave nueva no entra.
     cliente.enviar(
-        ['AUTH', auth(claves[maxAutenticadosPorConexion], desafio).toJson()]);
+        ['AUTH', auth(claves[maxAuthenticatedPerConnection], desafio).toJson()]);
     final ok = await cliente.siguiente();
     print('AUTH de más -> $ok');
     expect(ok[2], isFalse, reason: '$ok');
-    expect(ok[3], contains('$maxAutenticadosPorConexion'));
+    expect(ok[3], contains('$maxAuthenticatedPerConnection'));
     // Re-autenticar una ya autenticada no consume cupo.
     cliente.enviar(['AUTH', auth(claves.first, desafio).toJson()]);
     expect((await cliente.siguiente())[2], isTrue);

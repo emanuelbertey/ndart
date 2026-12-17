@@ -36,7 +36,7 @@ import 'hex.dart';
 /// conexion_ws.dart): with compression, 65 KB on the wire
 /// inflated to 64 MB before the cap, and fragmenting without
 /// FIN accumulated without limit.
-const maxMensaje = 131072; // 128 KiB
+const maxMessage = 131072; // 128 KiB
 
 /// Fragmentos WS por mensaje ensamblado. El tope de bytes no
 /// alcanza: una continuación vacía suma 0 bytes pero queda
@@ -217,7 +217,7 @@ const maxAdelantoCreatedAtSegundos = 900;
 /// Suscripciones vivas por conexión.
 ///
 /// Live subscriptions per connection.
-const maxSuscripciones = 20;
+const maxSubscriptions = 20;
 
 /// Pubkeys autenticadas (NIP-42) por conexión. El desafío no
 /// vence y se reusa, así que sin tope una conexión autentica
@@ -246,14 +246,14 @@ const maxSuscripciones = 20;
 /// for a multi-account client (the norm is 1); going over is
 /// rejected before verifying the signature, and re-authenticating
 /// an already authenticated pubkey consumes no quota.
-const maxAutenticadosPorConexion = 16;
+const maxAuthenticatedPerConnection = 16;
 
 /// Tamaño máximo de un evento de autenticación (AUTH NIP-42
 /// kind 22242 y token NIP-98 kind 27235): caracteres entre
 /// `content` y todos los elementos de los tags, cantidad de
 /// tags y de elementos en total. El legítimo trae content
 /// vacío y 2-3 tags cortos (relay/challenge, u/method/payload),
-/// pero sin tope propio valía el maxMensaje entero: medido con
+/// pero sin tope propio valía el maxMessage entero: medido con
 /// banco/bench_auth_grande.py, 10 conexiones x 40 AUTH de
 /// 110 KB con challenge correcto autenticaron todos y un REQ
 /// honesto esperó 1.093 ms su EOSE (drenaje 1.907 ms), porque
@@ -270,7 +270,7 @@ const maxAutenticadosPorConexion = 16;
 /// `content` and every tag element, number of tags and total
 /// number of elements. The legitimate one carries empty content
 /// and 2-3 short tags (relay/challenge, u/method/payload), but
-/// without its own cap the whole maxMensaje applied: measured
+/// without its own cap the whole maxMessage applied: measured
 /// with banco/bench_auth_grande.py, 10 connections x 40 AUTH of
 /// 110 KB with the right challenge all authenticated and an
 /// honest REQ waited 1,093 ms for its EOSE (drain 1,907 ms),
@@ -329,10 +329,10 @@ bool authDemasiadoGrande(String contenido, List<List<String>> tags) {
 /// NAT and for the broadcast bench (41 connections); 1,000 in
 /// total bounds descriptors/memory even across many IPs.
 /// Rejected with HTTP 429 before the WS upgrade.
-const maxConexionesPorIp = 100;
+const maxConnectionsPerIp = 100;
 
 /// Maximum live WS connections in total.
-const maxConexiones = 1000;
+const maxConnections = 1000;
 
 /// Ping WS periódico: una conexión muerta sin FIN (cliente que
 /// desapareció, red cortada) retenía su cupo de conexiones y sus
@@ -443,7 +443,7 @@ const intervaloIdleHttp = Duration(seconds: 15);
 
 /// Eco máximo de texto del cliente en una respuesta de rechazo.
 /// Sin acotar, un id/subId/tipo/clave de filtro de ~100 KB (entra
-/// en maxMensaje) volvía entero en el OK/CLOSED/NOTICE/NEG-ERR:
+/// en maxMessage) volvía entero en el OK/CLOSED/NOTICE/NEG-ERR:
 /// medido con banco/bench_eco.py, cada rechazo devolvía ~100 KB
 /// y una ráfaga de 50 dentro del rate limit, 5 MB de salida con
 /// texto que elige el cliente, sin guardar nada. Un id válido
@@ -454,7 +454,7 @@ const intervaloIdleHttp = Duration(seconds: 15);
 ///
 /// Maximum echo of client text in a rejection reply. Unbounded,
 /// an id/subId/type/filter key of about 100 KB (it fits in
-/// maxMensaje) came back whole in the OK/CLOSED/NOTICE/NEG-ERR:
+/// maxMessage) came back whole in the OK/CLOSED/NOTICE/NEG-ERR:
 /// measured with banco/bench_eco.py, each rejection returned
 /// about 100 KB and a burst of 50 within the rate limit, 5 MB
 /// of output with text the client chooses, storing nothing. A
@@ -482,14 +482,14 @@ String ecoAcotado(String valor, [int maximo = maxEcoId]) =>
 /// Filtros por mensaje REQ.
 ///
 /// Filters per REQ message.
-const maxFiltros = 10;
+const maxFilters = 10;
 
 /// Valores totales por filtro (ids + authors + kinds + tags `#x`):
 /// cada valor es un parámetro SQL y una condición OR.
 ///
 /// Total values per filter (ids + authors + kinds + `#x` tags):
 /// each value is a SQL parameter and an OR condition.
-const maxValoresFiltro = 1000;
+const maxFilterValues = 1000;
 
 /// Filas máximas por filtro en un REQ, pida lo que pida el cliente
 /// (sin `limit` también: devolver 30.000 filas costaba ~187 ms).
@@ -583,7 +583,7 @@ const maxCadenaEventos = 1024;
 /// ráfaga de difusión (un evento máximo x20 subs = 2,5 MiB) y
 /// acota cada conexión lenta a ~16 MiB + el buffer interno del
 /// socket (~2,6 MB medidos). Es el default de [cache]
-/// output_queue_mb en relay.toml (config_relay.dart);
+/// output_queue_mb en relay.toml (relay_config.dart);
 /// RELAY_COLA_SALIDA_BYTES lo pisa explícito si se configura.
 ///
 /// Maximum output queue per connection, in bytes queued without
@@ -605,7 +605,7 @@ const maxCadenaEventos = 1024;
 /// bounds each slow connection to about 16 MiB + the socket's
 /// internal buffer (about 2.6 MB measured). It is the default of
 /// the `[cache]` output_queue_mb in relay.toml
-/// (config_relay.dart); RELAY_COLA_SALIDA_BYTES overrides it
+/// (relay_config.dart); RELAY_COLA_SALIDA_BYTES overrides it
 /// explicitly if configured.
 const maxColaSalidaBytes = 16 * 1024 * 1024;
 
@@ -643,7 +643,7 @@ const maxClaimsPendientes = 1000;
 /// Registros Negentropy (NIP-77) retenidos en total por
 /// conexión, sumando todas sus sesiones vivas. El tope por
 /// reconciliación (50.000, neg_handler.dart) y el de sesiones
-/// por conexión (maxSuscripciones) no acotaban el producto:
+/// por conexión (maxSubscriptions) no acotaban el producto:
 /// medido con banco/bench_neg_sesiones.py sembrando 50.000
 /// kind 1, una conexión abrió 20 NEG-OPEN con el mismo filtro
 /// amplio y el RSS subió de 304 a 413 MiB (+109 MiB por
@@ -660,7 +660,7 @@ const maxClaimsPendientes = 1000;
 /// Negentropy (NIP-77) records retained in total per connection,
 /// summing all its live sessions. The per-reconciliation cap
 /// (50,000, neg_handler.dart) and the sessions-per-connection cap
-/// (maxSuscripciones) did not bound the product: measured with
+/// (maxSubscriptions) did not bound the product: measured with
 /// banco/bench_neg_sesiones.py seeding 50,000 kind 1, one
 /// connection opened 20 NEG-OPEN with the same broad filter and
 /// RSS rose from 304 to 413 MiB (+109 MiB for 1,000,000 retained
@@ -715,10 +715,10 @@ const tandaPurgaExpirados = 100;
 /// burst of 60 + 20/s is plenty for a human client (the
 /// 10-user benchmark sends about 20 messages per connection)
 /// and cuts abuse before parsing JSON or verifying signatures.
-const rafagaMensajes = 60;
+const messageBurst = 60;
 
 /// Sustained messages per second per connection.
-const mensajesPorSegundo = 20;
+const messagesPerSecond = 20;
 
 /// Rate limit HTTP por IP (info NIP-11 y RPC NIP-86, no el
 /// upgrade WS: ese ya tiene tope de conexiones por IP y un
@@ -816,8 +816,8 @@ class CubetaTokens {
   /// Creates a bucket with [rafaga] burst tokens refilling at
   /// [porSegundo] per second; [ahoraMs] injects the clock.
   CubetaTokens(
-      {this.rafaga = rafagaMensajes,
-      this.porSegundo = mensajesPorSegundo,
+      {this.rafaga = messageBurst,
+      this.porSegundo = messagesPerSecond,
       int Function()? ahoraMs})
       : _ahoraMs = ahoraMs ?? (() => DateTime.now().millisecondsSinceEpoch),
         _tokens = rafaga.toDouble() {
@@ -876,8 +876,8 @@ const avisoRateLimitCadaMs = 1000;
 /// The notice text already encoded: it is constant, JSON is not
 /// re-encoded for every rejected message.
 const textoAvisoRateLimit = '["NOTICE","rate-limited: máximo '
-    '$mensajesPorSegundo mensajes/s por conexión '
-    '(ráfaga $rafagaMensajes)"]';
+    '$messagesPerSecond mensajes/s por conexión '
+    '(ráfaga $messageBurst)"]';
 
 /// Limitador del aviso con reloj inyectable para testearlo.
 ///
@@ -919,7 +919,7 @@ bool _esTagLetra(String clave) {
 /// validates types: a mistyped filter (`kinds: ["x"]`) used to
 /// blow up in Filter's getters instead of answering CLOSED.
 String? motivoFiltroInvalido(Map<dynamic, dynamic> raw,
-    [int maxValores = maxValoresFiltro]) {
+    [int maxValores = maxFilterValues]) {
   // Sin RegExp por filtro: corre por cada REQ/COUNT en el hilo
   // principal y un filtro puede traer 1.000 valores hex64
   // (ver hex.dart, esHexMinuscula).

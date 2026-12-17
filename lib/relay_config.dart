@@ -41,43 +41,43 @@ import 'ruta_config.dart';
 /// is per connection): lowering everything to about 128 MB
 /// or raising it to GB is just editing the numbers in the
 /// cache section of relay.toml, one MB budget per cache.
-class ConfigRelay {
+class RelayConfig {
   /// Creates a configuration; every field defaults to the
-  /// relay's built-in value, so `const ConfigRelay()` is
+  /// relay's built-in value, so `const RelayConfig()` is
   /// the stock setup.
 
-  const ConfigRelay({
-    this.nombre = 'ndart',
+  const RelayConfig({
+    this.name = 'ndart',
     this.software = 'spacebit',
     this.version = '0.0.1',
-    this.descripcion = 'Nostr relay in Dart + SQLite',
-    this.iconoUrl,
+    this.description = 'Nostr relay in Dart + SQLite',
+    this.iconUrl,
     this.bannerUrl,
-    this.contacto,
-    this.urlPublica,
+    this.contact,
+    this.publicUrl,
     this.admins = const {},
-    this.powMinimo = 0,
-    this.cacheVerificacionMb = 32,
-    this.cacheGruposMb = 128,
-    this.cacheConteosMb = 16,
-    this.cachePreparadasMb = 16,
-    this.colaSalidaMb = 16,
-    this.cacheSqliteMb = 256,
-    this.maxMensaje = 131072,
-    this.maxSuscripciones = 20,
-    this.maxFiltros = 10,
-    this.maxValoresFiltro = 1000,
+    this.minPow = 0,
+    this.verificationCacheMb = 32,
+    this.groupsCacheMb = 128,
+    this.countsCacheMb = 16,
+    this.preparedCacheMb = 16,
+    this.outputQueueMb = 16,
+    this.sqliteCacheMb = 256,
+    this.maxMessage = 131072,
+    this.maxSubscriptions = 20,
+    this.maxFilters = 10,
+    this.maxFilterValues = 1000,
     this.maxLimit = 1000,
     this.maxTags = 2000,
-    this.maxAutenticadosPorConexion = 16,
-    this.maxConexionesPorIp = 100,
-    this.maxConexiones = 1000,
-    this.rafagaMensajes = 60,
-    this.mensajesPorSegundo = 20,
-    this.reconexionEsperaSegundos = 0,
+    this.maxAuthenticatedPerConnection = 16,
+    this.maxConnectionsPerIp = 100,
+    this.maxConnections = 1000,
+    this.messageBurst = 60,
+    this.messagesPerSecond = 20,
+    this.reconnectWaitSeconds = 0,
     this.autoPush = false,
-    this.relaysPublicacion = const [],
-    this.intervaloPublicacionSegundos = 3600,
+    this.publicationRelays = const [],
+    this.publicationIntervalSeconds = 3600,
   });
 
   // [server] — identidad declarada en NIP-11. El nombre es el
@@ -85,7 +85,7 @@ class ConfigRelay {
   // mientras el relay corre (gestion.info('name') manda).
   /// Relay name declared in NIP-11 (initial value; NIP-86
   /// changerelayname overrides it at runtime).
-  final String nombre;
+  final String name;
 
   /// Software name declared in NIP-11.
   final String software;
@@ -94,7 +94,7 @@ class ConfigRelay {
   final String version;
 
   /// Relay description declared in NIP-11.
-  final String descripcion;
+  final String description;
 
   /// URL de perfil del relay (NIP-11 `icon`), banner y contacto
   /// (NIP-11 `banner`/`contact`): se declaran solo si están
@@ -104,22 +104,22 @@ class ConfigRelay {
   /// Relay profile icon URL (NIP-11 `icon`); declared only
   /// when configured. NIP-86 changeicon / changedescription
   /// override these values at runtime.
-  final String? iconoUrl;
+  final String? iconUrl;
 
   /// Banner URL (NIP-11 `banner`), declared only when set.
   final String? bannerUrl;
 
   /// Contact (NIP-11 `contact`), declared only when set.
-  final String? contacto;
+  final String? contact;
 
   /// Public relay URL as configured, if any.
-  final String? urlPublica;
+  final String? publicUrl;
 
   /// Admin pubkeys (hex) allowed to manage the relay.
   final Set<String> admins;
 
   /// Minimum proof-of-work difficulty (NIP-13) required.
-  final int powMinimo;
+  final int minPow;
 
   // [cache] — MB por tipo, desalojo LRU por bytes estimados
   // (cache_lru.dart). Verificación reparte su MB entre firmas
@@ -128,41 +128,41 @@ class ConfigRelay {
   /// MB for the verification caches, split between
   /// signatures (1/2), delegation tokens (1/4) and pubkey
   /// points per isolate (1/4).
-  final int cacheVerificacionMb;
+  final int verificationCacheMb;
 
   /// MB for the NIP-29 group caches.
-  final int cacheGruposMb;
+  final int groupsCacheMb;
 
   /// MB for the count caches.
-  final int cacheConteosMb;
+  final int countsCacheMb;
 
   /// MB for the prepared-statement caches.
-  final int cachePreparadasMb;
+  final int preparedCacheMb;
 
   /// Cola de salida por conexión (no es cache compartido: cada
   /// conexión lenta retiene hasta esto).
   ///
   /// Output queue MB per connection (not a shared cache:
   /// each slow connection holds up to this much).
-  final int colaSalidaMb;
+  final int outputQueueMb;
 
   /// Cache de páginas de SQLite (PRAGMA cache_size).
   ///
   /// SQLite page cache MB (PRAGMA cache_size).
-  final int cacheSqliteMb;
+  final int sqliteCacheMb;
 
   // [limits]
   /// Maximum accepted message size in bytes.
-  final int maxMensaje;
+  final int maxMessage;
 
   /// Maximum subscriptions per connection.
-  final int maxSuscripciones;
+  final int maxSubscriptions;
 
   /// Maximum filters per subscription.
-  final int maxFiltros;
+  final int maxFilters;
 
   /// Maximum values in one filter field.
-  final int maxValoresFiltro;
+  final int maxFilterValues;
 
   /// Maximum `limit` a filter may ask for.
   final int maxLimit;
@@ -171,19 +171,19 @@ class ConfigRelay {
   final int maxTags;
 
   /// Maximum authenticated pubkeys per connection.
-  final int maxAutenticadosPorConexion;
+  final int maxAuthenticatedPerConnection;
 
   /// Maximum simultaneous connections from one IP.
-  final int maxConexionesPorIp;
+  final int maxConnectionsPerIp;
 
   /// Maximum simultaneous connections overall.
-  final int maxConexiones;
+  final int maxConnections;
 
   /// Message burst allowance per connection.
-  final int rafagaMensajes;
+  final int messageBurst;
 
   /// Sustained messages per second per connection.
-  final int mensajesPorSegundo;
+  final int messagesPerSecond;
 
   /// Enfriamiento de reconexión por IP tras desconexión por
   /// ABUSO (cola de salida llena, exceso de conexiones, rate
@@ -198,31 +198,31 @@ class ConfigRelay {
   /// WebSocket upgrade is rejected with 429 and Retry-After.
   /// A normal disconnect does NOT cool down: honest clients
   /// reconnect instantly. Default 0 = off.
-  final int reconexionEsperaSegundos;
+  final int reconnectWaitSeconds;
 
   // [publication] — publicación propia NIP-65/66 hacia afuera
   // (orden de Emanuel 2026-12-14). autoPush=false (default):
   // 65/66 de publicación propia APAGADOS, el relay no publica
   // nada afuera. true: firma su 10002/30166/10166 y los manda
-  // a relaysPublicacion cada intervaloPublicacionSegundos.
+  // a publicationRelays cada publicationIntervalSeconds.
   /// Self-publication switch (NIP-65/66): false (default)
   /// publishes nothing outside; true signs and sends the
   /// relay's own 10002/30166/10166 events.
   final bool autoPush;
 
   /// Seed relays the self-publication goes to.
-  final List<String> relaysPublicacion;
+  final List<String> publicationRelays;
 
   /// Seconds between self-publication rounds.
-  final int intervaloPublicacionSegundos;
+  final int publicationIntervalSeconds;
 
   /// URL pública efectiva: la de [server] url tal cual.
   /// Vacía o ausente = no configurada (null).
   ///
   /// The effective public URL: the configured server url
   /// as-is. Empty or absent means not configured (null).
-  String? urlPublicaEfectiva(int puerto) {
-    final explicita = urlPublica?.trim();
+  String? effectivePublicUrl(int puerto) {
+    final explicita = publicUrl?.trim();
     return (explicita == null || explicita.isEmpty) ? null : explicita;
   }
 
@@ -230,30 +230,30 @@ class ConfigRelay {
 
   /// Byte budget for the signature cache (half of the
   /// verification MB).
-  int get bytesFirmas => cacheVerificacionMb * _mb ~/ 2;
+  int get signatureBytes => verificationCacheMb * _mb ~/ 2;
 
   /// Byte budget for the delegation-token cache (a quarter
   /// of the verification MB).
-  int get bytesTokens => cacheVerificacionMb * _mb ~/ 4;
+  int get bytesTokens => verificationCacheMb * _mb ~/ 4;
 
   /// Byte budget for the pubkey-point cache (a quarter of
   /// the verification MB).
-  int get bytesPuntos => cacheVerificacionMb * _mb ~/ 4;
+  int get pointBytes => verificationCacheMb * _mb ~/ 4;
 
   /// Byte budget for the group caches.
-  int get bytesGrupos => cacheGruposMb * _mb;
+  int get groupBytes => groupsCacheMb * _mb;
 
   /// Byte budget for the count caches.
-  int get bytesConteos => cacheConteosMb * _mb;
+  int get countBytes => countsCacheMb * _mb;
 
   /// Byte budget for the prepared-statement caches.
-  int get bytesPreparadas => cachePreparadasMb * _mb;
+  int get preparedBytes => preparedCacheMb * _mb;
 
   /// Output queue byte budget per connection.
-  int get colaSalidaBytes => colaSalidaMb * _mb;
+  int get outputQueueBytes => outputQueueMb * _mb;
 
   /// SQLite page cache size in KiB.
-  int get sqliteCacheKiB => cacheSqliteMb * 1024;
+  int get sqliteCacheKiB => sqliteCacheMb * 1024;
 
   /// Suma de presupuestos de cache compartidos (sin cola por
   /// conexión), para reportar el total al arrancar.
@@ -262,82 +262,82 @@ class ConfigRelay {
   /// per-connection queue), for reporting the total at
   /// startup.
   int get totalCacheMb =>
-      cacheVerificacionMb +
-      cacheGruposMb +
-      cacheConteosMb +
-      cachePreparadasMb +
-      cacheSqliteMb;
+      verificationCacheMb +
+      groupsCacheMb +
+      countsCacheMb +
+      preparedCacheMb +
+      sqliteCacheMb;
 
   /// Returns a copy with the given fields replaced; fields
   /// left null keep their current value.
-  ConfigRelay copiar({
-    String? nombre,
+  RelayConfig copyWith({
+    String? name,
     String? software,
     String? version,
-    String? descripcion,
-    String? iconoUrl,
+    String? description,
+    String? iconUrl,
     String? bannerUrl,
-    String? contacto,
-    String? urlPublica,
+    String? contact,
+    String? publicUrl,
     Set<String>? admins,
-    int? powMinimo,
-    int? cacheVerificacionMb,
-    int? cacheGruposMb,
-    int? cacheConteosMb,
-    int? cachePreparadasMb,
-    int? colaSalidaMb,
-    int? cacheSqliteMb,
-    int? maxMensaje,
-    int? maxSuscripciones,
-    int? maxFiltros,
-    int? maxValoresFiltro,
+    int? minPow,
+    int? verificationCacheMb,
+    int? groupsCacheMb,
+    int? countsCacheMb,
+    int? preparedCacheMb,
+    int? outputQueueMb,
+    int? sqliteCacheMb,
+    int? maxMessage,
+    int? maxSubscriptions,
+    int? maxFilters,
+    int? maxFilterValues,
     int? maxLimit,
     int? maxTags,
-    int? maxAutenticadosPorConexion,
-    int? maxConexionesPorIp,
-    int? maxConexiones,
-    int? rafagaMensajes,
-    int? mensajesPorSegundo,
-    int? reconexionEsperaSegundos,
+    int? maxAuthenticatedPerConnection,
+    int? maxConnectionsPerIp,
+    int? maxConnections,
+    int? messageBurst,
+    int? messagesPerSecond,
+    int? reconnectWaitSeconds,
     bool? autoPush,
-    List<String>? relaysPublicacion,
-    int? intervaloPublicacionSegundos,
+    List<String>? publicationRelays,
+    int? publicationIntervalSeconds,
   }) =>
-      ConfigRelay(
-        nombre: nombre ?? this.nombre,
+      RelayConfig(
+        name: name ?? this.name,
         software: software ?? this.software,
         version: version ?? this.version,
-        descripcion: descripcion ?? this.descripcion,
-        iconoUrl: iconoUrl ?? this.iconoUrl,
+        description: description ?? this.description,
+        iconUrl: iconUrl ?? this.iconUrl,
         bannerUrl: bannerUrl ?? this.bannerUrl,
-        contacto: contacto ?? this.contacto,
-        urlPublica: urlPublica ?? this.urlPublica,
+        contact: contact ?? this.contact,
+        publicUrl: publicUrl ?? this.publicUrl,
         admins: admins ?? this.admins,
-        powMinimo: powMinimo ?? this.powMinimo,
-        cacheVerificacionMb: cacheVerificacionMb ?? this.cacheVerificacionMb,
-        cacheGruposMb: cacheGruposMb ?? this.cacheGruposMb,
-        cacheConteosMb: cacheConteosMb ?? this.cacheConteosMb,
-        cachePreparadasMb: cachePreparadasMb ?? this.cachePreparadasMb,
-        colaSalidaMb: colaSalidaMb ?? this.colaSalidaMb,
-        cacheSqliteMb: cacheSqliteMb ?? this.cacheSqliteMb,
-        maxMensaje: maxMensaje ?? this.maxMensaje,
-        maxSuscripciones: maxSuscripciones ?? this.maxSuscripciones,
-        maxFiltros: maxFiltros ?? this.maxFiltros,
-        maxValoresFiltro: maxValoresFiltro ?? this.maxValoresFiltro,
+        minPow: minPow ?? this.minPow,
+        verificationCacheMb: verificationCacheMb ?? this.verificationCacheMb,
+        groupsCacheMb: groupsCacheMb ?? this.groupsCacheMb,
+        countsCacheMb: countsCacheMb ?? this.countsCacheMb,
+        preparedCacheMb: preparedCacheMb ?? this.preparedCacheMb,
+        outputQueueMb: outputQueueMb ?? this.outputQueueMb,
+        sqliteCacheMb: sqliteCacheMb ?? this.sqliteCacheMb,
+        maxMessage: maxMessage ?? this.maxMessage,
+        maxSubscriptions: maxSubscriptions ?? this.maxSubscriptions,
+        maxFilters: maxFilters ?? this.maxFilters,
+        maxFilterValues: maxFilterValues ?? this.maxFilterValues,
         maxLimit: maxLimit ?? this.maxLimit,
         maxTags: maxTags ?? this.maxTags,
-        maxAutenticadosPorConexion:
-            maxAutenticadosPorConexion ?? this.maxAutenticadosPorConexion,
-        maxConexionesPorIp: maxConexionesPorIp ?? this.maxConexionesPorIp,
-        maxConexiones: maxConexiones ?? this.maxConexiones,
-        rafagaMensajes: rafagaMensajes ?? this.rafagaMensajes,
-        mensajesPorSegundo: mensajesPorSegundo ?? this.mensajesPorSegundo,
-        reconexionEsperaSegundos:
-            reconexionEsperaSegundos ?? this.reconexionEsperaSegundos,
+        maxAuthenticatedPerConnection:
+            maxAuthenticatedPerConnection ?? this.maxAuthenticatedPerConnection,
+        maxConnectionsPerIp: maxConnectionsPerIp ?? this.maxConnectionsPerIp,
+        maxConnections: maxConnections ?? this.maxConnections,
+        messageBurst: messageBurst ?? this.messageBurst,
+        messagesPerSecond: messagesPerSecond ?? this.messagesPerSecond,
+        reconnectWaitSeconds:
+            reconnectWaitSeconds ?? this.reconnectWaitSeconds,
         autoPush: autoPush ?? this.autoPush,
-        relaysPublicacion: relaysPublicacion ?? this.relaysPublicacion,
-        intervaloPublicacionSegundos:
-            intervaloPublicacionSegundos ?? this.intervaloPublicacionSegundos,
+        publicationRelays: publicationRelays ?? this.publicationRelays,
+        publicationIntervalSeconds:
+            publicationIntervalSeconds ?? this.publicationIntervalSeconds,
       );
 
   /// Config del proceso (archivo + entorno), cargada una vez.
@@ -348,7 +348,7 @@ class ConfigRelay {
   /// loaded once. The per-isolate static caches (signatures,
   /// tokens, points) use it; everything else receives the
   /// config through its constructor.
-  static final actual = cargar().$1;
+  static final current = load().$1;
 
   /// Carga relay.toml y aplica el entorno encima. Ruta:
   /// explícita > RELAY_CONFIG > ./relay.toml > junto al
@@ -363,13 +363,13 @@ class ConfigRelay {
   /// executable's parent folder. Returns the config and the
   /// warnings (invalid file, unknown keys, out-of-range
   /// values); it never throws.
-  static (ConfigRelay, List<String>) cargar(
-      {String? ruta, Map<String, String>? entorno}) {
-    final env = entorno ?? Platform.environment;
+  static (RelayConfig, List<String>) load(
+      {String? path, Map<String, String>? environment}) {
+    final env = environment ?? Platform.environment;
     final avisos = <String>[];
-    var config = const ConfigRelay();
+    var config = const RelayConfig();
     final camino = resolverRutaConfig(
-      rutaExplicita: ruta,
+      rutaExplicita: path,
       entorno: env,
       directorioActual: Directory.current.path,
       rutaEjecutable: Platform.resolvedExecutable,
@@ -378,14 +378,14 @@ class ConfigRelay {
     final archivo = File(camino);
     if (archivo.existsSync()) {
       try {
-        final tabla = parsearToml(archivo.readAsStringSync());
+        final tabla = parseToml(archivo.readAsStringSync());
         config = _desdeTabla(_normalizarTabla(tabla), avisos);
       } on FormatException catch (e) {
         avisos.add('$camino is invalid (${e.message}); using defaults');
       } catch (e) {
         avisos.add('could not read $camino ($e); using defaults');
       }
-    } else if (ruta != null || (env['RELAY_CONFIG'] ?? '').isNotEmpty) {
+    } else if (path != null || (env['RELAY_CONFIG'] ?? '').isNotEmpty) {
       avisos.add('$camino does not exist; using defaults');
     }
     config = _desdeEntorno(config, env, avisos);
@@ -454,9 +454,9 @@ class ConfigRelay {
     return salida;
   }
 
-  static ConfigRelay _desdeTabla(
+  static RelayConfig _desdeTabla(
       Map<String, Map<String, Object?>> tabla, List<String> avisos) {
-    var c = const ConfigRelay();
+    var c = const RelayConfig();
     int entero(String seccion, String clave, int actual,
         {int min = 0, int? max}) {
       final v = tabla[seccion]?[clave];
@@ -519,11 +519,11 @@ class ConfigRelay {
 
     List<String> relaysSemilla() {
       final v = tabla['publication']?['relays'];
-      if (v == null) return c.relaysPublicacion;
+      if (v == null) return c.publicationRelays;
       if (v is! List) {
         avisos.add('[publication] relays is invalid (list of '
             'strings); ignoring it');
-        return c.relaysPublicacion;
+        return c.publicationRelays;
       }
       final sanos = <String>[];
       for (final r in v.whereType<String>()) {
@@ -541,56 +541,56 @@ class ConfigRelay {
     }
 
     final adminsCrudos = tabla['server']?['admins'];
-    c = c.copiar(
-      nombre: texto('server', 'name', c.nombre),
+    c = c.copyWith(
+      name: texto('server', 'name', c.name),
       software: texto('server', 'software', c.software),
       version: texto('server', 'version', c.version),
-      descripcion: texto('server', 'description', c.descripcion),
-      iconoUrl: urlHttp('icon_url'),
+      description: texto('server', 'description', c.description),
+      iconUrl: urlHttp('icon_url'),
       bannerUrl: urlHttp('banner_url'),
-      contacto: tabla['server']?['contact'] is String
+      contact: tabla['server']?['contact'] is String
           ? tabla['server']!['contact'] as String
-          : c.contacto,
+          : c.contact,
       // url vacía = no configurada.
-      urlPublica: textoOpcional('server', 'url') ?? c.urlPublica,
+      publicUrl: textoOpcional('server', 'url') ?? c.publicUrl,
       admins: adminsCrudos is List
           ? adminsCrudos.whereType<String>().toSet()
           : c.admins,
-      powMinimo: entero('server', 'min_pow', c.powMinimo),
-      cacheVerificacionMb:
-          entero('cache', 'verification_mb', c.cacheVerificacionMb, min: 1),
-      cacheGruposMb: entero('cache', 'groups_mb', c.cacheGruposMb, min: 1),
-      cacheConteosMb: entero('cache', 'counts_mb', c.cacheConteosMb, min: 1),
-      cachePreparadasMb:
-          entero('cache', 'prepared_mb', c.cachePreparadasMb, min: 1),
-      colaSalidaMb: entero('cache', 'output_queue_mb', c.colaSalidaMb, min: 1),
-      cacheSqliteMb: entero('cache', 'sqlite_mb', c.cacheSqliteMb, min: 1),
-      maxMensaje: entero('limits', 'max_message', c.maxMensaje, min: 1024),
-      maxSuscripciones:
-          entero('limits', 'max_subscriptions', c.maxSuscripciones, min: 1),
-      maxFiltros: entero('limits', 'max_filters', c.maxFiltros, min: 1),
-      maxValoresFiltro:
-          entero('limits', 'max_filter_values', c.maxValoresFiltro, min: 1),
+      minPow: entero('server', 'min_pow', c.minPow),
+      verificationCacheMb:
+          entero('cache', 'verification_mb', c.verificationCacheMb, min: 1),
+      groupsCacheMb: entero('cache', 'groups_mb', c.groupsCacheMb, min: 1),
+      countsCacheMb: entero('cache', 'counts_mb', c.countsCacheMb, min: 1),
+      preparedCacheMb:
+          entero('cache', 'prepared_mb', c.preparedCacheMb, min: 1),
+      outputQueueMb: entero('cache', 'output_queue_mb', c.outputQueueMb, min: 1),
+      sqliteCacheMb: entero('cache', 'sqlite_mb', c.sqliteCacheMb, min: 1),
+      maxMessage: entero('limits', 'max_message', c.maxMessage, min: 1024),
+      maxSubscriptions:
+          entero('limits', 'max_subscriptions', c.maxSubscriptions, min: 1),
+      maxFilters: entero('limits', 'max_filters', c.maxFilters, min: 1),
+      maxFilterValues:
+          entero('limits', 'max_filter_values', c.maxFilterValues, min: 1),
       maxLimit: entero('limits', 'max_limit', c.maxLimit, min: 1),
       maxTags: entero('limits', 'max_tags', c.maxTags, min: 1),
-      maxAutenticadosPorConexion: entero('limits',
-          'max_authenticated_per_connection', c.maxAutenticadosPorConexion,
+      maxAuthenticatedPerConnection: entero('limits',
+          'max_authenticated_per_connection', c.maxAuthenticatedPerConnection,
           min: 1),
-      maxConexionesPorIp: entero(
-          'limits', 'max_connections_per_ip', c.maxConexionesPorIp,
+      maxConnectionsPerIp: entero(
+          'limits', 'max_connections_per_ip', c.maxConnectionsPerIp,
           min: 1),
-      maxConexiones:
-          entero('limits', 'max_connections', c.maxConexiones, min: 1),
-      rafagaMensajes:
-          entero('limits', 'message_burst', c.rafagaMensajes, min: 1),
-      mensajesPorSegundo:
-          entero('limits', 'messages_per_second', c.mensajesPorSegundo, min: 1),
-      reconexionEsperaSegundos: entero(
-          'limits', 'reconnect_wait_seconds', c.reconexionEsperaSegundos),
+      maxConnections:
+          entero('limits', 'max_connections', c.maxConnections, min: 1),
+      messageBurst:
+          entero('limits', 'message_burst', c.messageBurst, min: 1),
+      messagesPerSecond:
+          entero('limits', 'messages_per_second', c.messagesPerSecond, min: 1),
+      reconnectWaitSeconds: entero(
+          'limits', 'reconnect_wait_seconds', c.reconnectWaitSeconds),
       autoPush: booleano('publication', 'auto_push', c.autoPush),
-      relaysPublicacion: relaysSemilla(),
-      intervaloPublicacionSegundos: entero(
-          'publication', 'interval_seconds', c.intervaloPublicacionSegundos,
+      publicationRelays: relaysSemilla(),
+      publicationIntervalSeconds: entero(
+          'publication', 'interval_seconds', c.publicationIntervalSeconds,
           min: 1),
     );
     const conocidas = {
@@ -648,8 +648,8 @@ class ConfigRelay {
   /// El entorno pisa al TOML (las variables de siempre) y
   /// RELAY_RAM_MB queda como atajo: reparte ese total entre los
   /// caches en la proporción de los defaults.
-  static ConfigRelay _desdeEntorno(
-      ConfigRelay c, Map<String, String> env, List<String> avisos) {
+  static RelayConfig _desdeEntorno(
+      RelayConfig c, Map<String, String> env, List<String> avisos) {
     final ramMb = int.tryParse(env['RELAY_RAM_MB'] ?? '');
     if (env.containsKey('RELAY_RAM_MB') && ramMb == null) {
       avisos.add('RELAY_RAM_MB="${env['RELAY_RAM_MB']}" no es un entero; '
@@ -657,16 +657,16 @@ class ConfigRelay {
     }
     if (ramMb != null) {
       final total = ramMb.clamp(16, 65536);
-      const base = ConfigRelay();
+      const base = RelayConfig();
       int parte(int mb) =>
           (total * mb / base.totalCacheMb).round().clamp(1, 65536);
-      c = c.copiar(
-        cacheVerificacionMb: parte(base.cacheVerificacionMb),
-        cacheGruposMb: parte(base.cacheGruposMb),
-        cacheConteosMb: parte(base.cacheConteosMb),
-        cachePreparadasMb: parte(base.cachePreparadasMb),
-        cacheSqliteMb: parte(base.cacheSqliteMb),
-        colaSalidaMb: (total / 32).round().clamp(1, 64),
+      c = c.copyWith(
+        verificationCacheMb: parte(base.verificationCacheMb),
+        groupsCacheMb: parte(base.groupsCacheMb),
+        countsCacheMb: parte(base.countsCacheMb),
+        preparedCacheMb: parte(base.preparedCacheMb),
+        sqliteCacheMb: parte(base.sqliteCacheMb),
+        outputQueueMb: (total / 32).round().clamp(1, 64),
       );
     }
     int? enteroEnv(String clave) {
@@ -690,24 +690,24 @@ class ConfigRelay {
           return null;
         }(),
     };
-    return c.copiar(
-      urlPublica: env['RELAY_URL'] ?? c.urlPublica,
+    return c.copyWith(
+      publicUrl: env['RELAY_URL'] ?? c.publicUrl,
       admins: env.containsKey('RELAY_ADMINS')
           ? env['RELAY_ADMINS']!.split(',').where((a) => a.isNotEmpty).toSet()
           : c.admins,
-      powMinimo: enteroEnv('RELAY_MIN_POW') ?? c.powMinimo,
-      colaSalidaMb: colaBytes == null
-          ? c.colaSalidaMb
+      minPow: enteroEnv('RELAY_MIN_POW') ?? c.minPow,
+      outputQueueMb: colaBytes == null
+          ? c.outputQueueMb
           : (colaBytes / _mb).ceil().clamp(1, 65536),
       autoPush: autoPushEnv ?? c.autoPush,
-      relaysPublicacion: env.containsKey('RELAY_PUBLICACION_RELAYS')
+      publicationRelays: env.containsKey('RELAY_PUBLICACION_RELAYS')
           ? env['RELAY_PUBLICACION_RELAYS']!
               .split(',')
               .where((r) => r.isNotEmpty)
               .toList()
-          : c.relaysPublicacion,
-      intervaloPublicacionSegundos: enteroEnv('RELAY_PUBLICACION_INTERVALO') ??
-          c.intervaloPublicacionSegundos,
+          : c.publicationRelays,
+      publicationIntervalSeconds: enteroEnv('RELAY_PUBLICACION_INTERVALO') ??
+          c.publicationIntervalSeconds,
     );
   }
 }
@@ -723,7 +723,7 @@ class ConfigRelay {
 /// single-quoted strings and string lists; `#` comments
 /// outside strings. Anything else is a FormatException
 /// carrying the line number.
-Map<String, Map<String, Object?>> parsearToml(String texto) {
+Map<String, Map<String, Object?>> parseToml(String texto) {
   final tabla = <String, Map<String, Object?>>{};
   var seccion = '';
   final lineas = texto.split('\n');

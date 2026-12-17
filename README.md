@@ -70,7 +70,7 @@ Future<void> main() async {
   // relay.toml is optional: without it, every setting keeps
   // its default value. Warnings list unknown keys or bad
   // values; a broken file never crashes the relay.
-  final (config, warnings) = ConfigRelay.cargar(
+  final (config, warnings) = RelayConfig.load(
     ruta: File('relay.toml').existsSync() ? 'relay.toml' : null,
   );
   for (final warning in warnings) {
@@ -97,7 +97,7 @@ Future<void> main() async {
 ```
 
 The public entry point `package:ndart/ndart.dart` exports
-`RelayNostr`, `AlmacenSqlite`, `ConfigRelay`,
+`RelayNostr`, `AlmacenSqlite`, `RelayConfig`,
 `RelayIdentity`, and the declared NIP lists
 (`nipsSoportados`, `extensionesNipSoportadas`). A commented,
 runnable version of this example lives in

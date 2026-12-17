@@ -233,9 +233,9 @@ void main() {
           tags: tags,
           createdAt: ahora + 10 + i);
       final ok = await publicar(cDev, ev);
-      expect(ok[2], isFalse, reason: '$nombre: $ok');
-      expect(ok[3], contains('NIP-C0'), reason: '$nombre: $ok');
-      print('rechazo $nombre: ${ok[3]}');
+      expect(ok[2], isFalse, reason: '$name: $ok');
+      expect(ok[3], contains('NIP-C0'), reason: '$name: $ok');
+      print('rechazo $name: ${ok[3]}');
     }
 
     // Guardados solo los válidos.

@@ -125,7 +125,7 @@ void main() {
       final ev = Event.create(i.isEven ? ana : beto,
           kind: 64, content: pgn, tags: tags, createdAt: ahora + i);
       final ok = await publicar(i.isEven ? cAna : cBeto, ev);
-      expect(ok[2], isTrue, reason: '$nombre: $ok');
+      expect(ok[2], isTrue, reason: '$name: $ok');
       final m = await cLector.siguiente();
       expect(m[0], 'EVENT', reason: nombre);
       expect(m[2]['id'], ev.id, reason: nombre);
@@ -173,7 +173,7 @@ void main() {
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-64'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+      print('rechazo $name: ${ok[3]}');
     }
 
     r = await pedir(cLector, 'q3', {

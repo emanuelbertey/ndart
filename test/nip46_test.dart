@@ -280,7 +280,7 @@ void main() {
       final ok = await publicar(cCliente, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-46'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+      print('rechazo $name: ${ok[3]}');
     }
     // El próximo 24133 que recibe el firmante es este ping
     // válido: ninguno de los rechazados se difundió.

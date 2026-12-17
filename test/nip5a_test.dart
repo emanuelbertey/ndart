@@ -368,7 +368,7 @@ void main() {
       final ok = await publicar(conn, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-5A'), reason: nombre);
-      print('  rechazo $nombre: ${ok[3]}');
+      print('  rechazo $name: ${ok[3]}');
     }
 
     // Nada inválido quedó ni pisó la raíz válida.

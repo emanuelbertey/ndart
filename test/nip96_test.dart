@@ -319,7 +319,7 @@ void main() {
       final ok = await publicar(cAutor, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-96'), reason: nombre);
-      print('  rechazo $nombre: ${ok[3]}');
+      print('  rechazo $name: ${ok[3]}');
     }
 
     pedido = await pedir(cLector, 'final', {

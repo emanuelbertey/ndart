@@ -92,7 +92,7 @@ Future<({String? pubkey, bool saturado})> _autorizado(
     header: req.headers.value('authorization'),
     method: req.method,
     urls: urlsNip98(
-        req.headers.value('host') ?? '', pathQuery, sesion.urlPublica),
+        req.headers.value('host') ?? '', pathQuery, sesion.publicUrl),
     body: body,
     now: DateTime.now().millisecondsSinceEpoch ~/ 1000,
   );
@@ -132,7 +132,7 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
   // Python: 2.238 ms y RSS del relay 259 -> 758 MB (+499 MB por
   // 32 MiB, la lista de enteros caja cada byte). Un pedido RPC
   // legítimo (método + params cortos) entra sobrado en el mismo
-  // maxMensaje del WS. Con Content-Length declarado se rechaza
+  // maxMessage del WS. Con Content-Length declarado se rechaza
   // sin leer un byte; en chunked se corta al pasar el tope.
   // Responder 413 cerrando con el cliente todavia mandando el
   // body resetea la conexion (en Windows el cliente no llega
@@ -142,7 +142,7 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
   // que manda infinito se corta al llegar al tope de drenaje.
   Future<void> rechazar413(Stream<List<int>> resto) async {
     var drenado = 0;
-    final topeDrenaje = sesion.config.maxMensaje * 4;
+    final topeDrenaje = sesion.config.maxMessage * 4;
     try {
       await for (final trozo in resto.timeout(const Duration(seconds: 5))) {
         drenado += trozo.length;
@@ -152,10 +152,10 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
       // Timeout o cliente que corto: se responde igual.
     }
     responder(413, null,
-        'error: body RPC supera ${sesion.config.maxMensaje} bytes');
+        'error: body RPC supera ${sesion.config.maxMessage} bytes');
   }
 
-  if (req.contentLength > sesion.config.maxMensaje) {
+  if (req.contentLength > sesion.config.maxMessage) {
     await rechazar413(req);
     return;
   }
@@ -168,10 +168,10 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
         // Mismo drenaje acotado que rechazar413, sin volver a
         // escuchar el stream (es de una sola suscripcion).
         drenado += trozo.length;
-        if (drenado > sesion.config.maxMensaje * 4) break;
+        if (drenado > sesion.config.maxMessage * 4) break;
         continue;
       }
-      if (body.length + trozo.length > sesion.config.maxMensaje) {
+      if (body.length + trozo.length > sesion.config.maxMessage) {
         excedido = true;
         continue;
       }
@@ -182,7 +182,7 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
   }
   if (excedido) {
     responder(413, null,
-        'error: body RPC supera ${sesion.config.maxMensaje} bytes');
+        'error: body RPC supera ${sesion.config.maxMessage} bytes');
     return;
   }
 

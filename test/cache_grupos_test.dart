@@ -9,7 +9,7 @@ import 'dart:io';
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/grupo_nip29.dart';
-import 'package:ndart/config_relay.dart';
+import 'package:ndart/relay_config.dart';
 import 'package:ndart/sesion.dart';
 import 'package:test/test.dart';
 
@@ -25,7 +25,7 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     // Presupuesto propio chico (grupos_mb=1): la inundación
     // supera los bytes y el LRU desaloja los más viejos.
-    final config = ConfigRelay(cacheGruposMb: 1);
+    final config = RelayConfig(groupsCacheMb: 1);
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db', config);
     // Cerrar antes de borrar: en Windows la SQLite abierta
     // bloquea el delete del temporal (errno 32). Los
@@ -64,13 +64,13 @@ void main() {
       expect(estadoGrupo(i.isEven ? sesion : otra, 'falso-$i'), isNull);
     }
     expect(sesion.cacheGrupos.bytes,
-        lessThanOrEqualTo(config.bytesGrupos * 3 ~/ 4));
+        lessThanOrEqualTo(config.groupBytes * 3 ~/ 4));
     expect(sesion.cacheGrupos.length, lessThan(20000));
     for (var i = 0; i < 5000; i++) {
       expect(gruposOcultos(otra, {hexDe('usuario-$i')}).mensajes, {'club'});
     }
     expect(sesion.cacheGruposGlobal.ocultos.bytes,
-        lessThanOrEqualTo(config.bytesGrupos ~/ 4));
+        lessThanOrEqualTo(config.groupBytes ~/ 4));
 
     // Tras el desalojo, el grupo real se reconstruye igual y el
     // miembro sigue viendo lo que el anónimo no.

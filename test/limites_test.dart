@@ -87,7 +87,7 @@ void main() {
     cliente.enviar([
       'REQ',
       'muchos',
-      for (var i = 0; i <= maxFiltros; i++)
+      for (var i = 0; i <= maxFilters; i++)
         {
           'kinds': [1]
         },
@@ -97,14 +97,14 @@ void main() {
       'REQ',
       'valores',
       {
-        'authors': [for (var i = 0; i <= maxValoresFiltro; i++) '$i']
+        'authors': [for (var i = 0; i <= maxFilterValues; i++) '$i']
       }
     ]);
     expect((await cliente.siguiente())[0], 'CLOSED');
 
-    // Suscripciones: entran maxSuscripciones, la siguiente CLOSED;
+    // Suscripciones: entran maxSubscriptions, la siguiente CLOSED;
     // re-usar un id existente sigue permitido.
-    for (var i = 0; i < maxSuscripciones; i++) {
+    for (var i = 0; i < maxSubscriptions; i++) {
       cliente.enviar([
         'REQ',
         'sub$i',
@@ -160,19 +160,19 @@ void main() {
   test('cubeta de tokens: ráfaga, corte y recarga', () {
     var ahora = 1000000;
     final cubeta = CubetaTokens(ahoraMs: () => ahora);
-    for (var i = 0; i < rafagaMensajes; i++) {
+    for (var i = 0; i < messageBurst; i++) {
       expect(cubeta.permitir(), isTrue, reason: 'ráfaga $i');
     }
     expect(cubeta.permitir(), isFalse);
-    // 1 s después recargó mensajesPorSegundo tokens, ni uno más.
+    // 1 s después recargó messagesPerSecond tokens, ni uno más.
     ahora += 1000;
-    for (var i = 0; i < mensajesPorSegundo; i++) {
+    for (var i = 0; i < messagesPerSecond; i++) {
       expect(cubeta.permitir(), isTrue, reason: 'recarga $i');
     }
     expect(cubeta.permitir(), isFalse);
     // Esperar mucho no acumula más que la ráfaga.
     ahora += 3600000;
-    for (var i = 0; i < rafagaMensajes; i++) {
+    for (var i = 0; i < messageBurst; i++) {
       expect(cubeta.permitir(), isTrue);
     }
     expect(cubeta.permitir(), isFalse);
@@ -203,7 +203,7 @@ void main() {
 
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
     final abusivo = ClienteWs(ws);
-    const total = rafagaMensajes + 40;
+    const total = messageBurst + 40;
     for (var i = 0; i < total; i++) {
       abusivo.enviar(['EVENT', ev.toJson()]);
     }
@@ -263,7 +263,7 @@ void main() {
 
     // Sin tope, esto se acumulaba entero en memoria y daba 401
     // recién al final (32 MiB -> +499 MB de RSS, banco/limites.py).
-    expect(await postRpc(List.filled(maxMensaje + 1, 0x78)), 413);
+    expect(await postRpc(List.filled(maxMessage + 1, 0x78)), 413);
     // Un pedido de tamaño normal llega a la autenticación: 401.
     expect(await postRpc('{"method":"supportedmethods","params":[]}'.codeUnits),
         401);
@@ -280,7 +280,7 @@ void main() {
     await relay.escuchar(puerto: 0);
     // Handshake crudo ofreciendo la extensión: dart:io la acepta
     // por defecto y no acota lo descomprimido, así que 65 KB en
-    // el cable inflaban 64 MB antes del tope maxMensaje
+    // el cable inflaban 64 MB antes del tope maxMessage
     // (banco/deflate.py). Sin negociar, el frame comprimido no
     // tiene cómo entrar y un cliente normal sigue andando.
     final socket = await Socket.connect('127.0.0.1', relay.puerto);

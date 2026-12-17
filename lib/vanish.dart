@@ -28,14 +28,14 @@ String _normalizar(String url) =>
 ///
 /// Whether the vanish request applies to this relay. It does
 /// when a `relay` tag says `ALL_RELAYS`, or when one names
-/// [urlPublica] (this relay's public URL). URL comparison
+/// [publicUrl] (this relay's public URL). URL comparison
 /// ignores letter case, surrounding spaces and trailing
 /// slashes. With no public URL known, only `ALL_RELAYS`
 /// applies.
-bool vanishApplies(Event e, String? urlPublica) {
+bool vanishApplies(Event e, String? publicUrl) {
   final relays = relaysVanish(e);
   if (relays.contains('ALL_RELAYS')) return true;
-  if (urlPublica == null) return false;
-  final propia = _normalizar(urlPublica);
+  if (publicUrl == null) return false;
+  final propia = _normalizar(publicUrl);
   return relays.any((r) => _normalizar(r) == propia);
 }

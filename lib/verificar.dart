@@ -8,7 +8,7 @@ import 'keys.dart';
 import 'curva.dart';
 import 'hex.dart';
 import 'cache_lru.dart';
-import 'config_relay.dart';
+import 'relay_config.dart';
 
 /// Caché pubkey -> punto levantado: levantarX es un modPow caro y
 /// los autores se repiten entre eventos. Presupuesto propio por
@@ -24,7 +24,7 @@ import 'config_relay.dart';
 /// point), so a flood of distinct pubkeys cannot grow it without
 /// bound (only pubkeys actually on the curve are stored).
 final _puntosPub = CacheLruBytes<String, Punto>(
-  presupuestoBytes: ConfigRelay.actual.bytesPuntos,
+  presupuestoBytes: RelayConfig.current.pointBytes,
   estimarBytes: (clave, _) => clave.length + 160,
 );
 

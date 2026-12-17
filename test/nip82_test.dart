@@ -80,7 +80,7 @@ void main() {
     final ficha2 = Event.create(dev,
         kind: 32267,
         content: '# ndart 2',
-        tags: ficha(nombre: 'ndart relay'),
+        tags: ficha(name: 'ndart relay'),
         createdAt: ahora + 10);
     expect((await publicar(cDev, ficha2))[2], isTrue);
     var r = await pedir(cLector, 'q-ficha', {
@@ -411,7 +411,7 @@ void main() {
       final ok = await publicar(cDev, evento);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-82'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+      print('rechazo $name: ${ok[3]}');
     }
 
     // Solo quedaron los válidos (ficha y catálogo nuevos).

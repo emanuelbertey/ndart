@@ -1,7 +1,7 @@
 /// Transporte WebSocket propio (RFC 6455, solo servidor): el
 /// framing lo hace el relay y no dart:io, porque dart:io
 /// ensambla el mensaje entero sin tope y recién lo entrega
-/// completo — el maxMensaje de limites.dart se chequeaba
+/// completo — el maxMessage de limites.dart se chequeaba
 /// sobre el string ya inflado, así que un cliente crudo
 /// mandando frames de continuación sin FIN (o un frame con
 /// largo declarado gigante) acumulaba sin límite en memoria
@@ -16,7 +16,7 @@
 /// Acá el largo declarado se mira en la cabecera del frame:
 /// si el mensaje ensamblado pasaría [ConexionWs.maxBytesMensaje]
 /// se cierra con 1009 sin leer el payload. El tope es en
-/// bytes y vale 3x maxMensaje: un mensaje que pasa el tope
+/// bytes y vale 3x maxMessage: un mensaje que pasa el tope
 /// de caracteres de relay.dart ocupa como mucho 3 bytes
 /// UTF-8 por code unit UTF-16, así que ningún mensaje
 /// honesto se corta antes que antes y la memoria por
@@ -32,7 +32,7 @@
 /// Own WebSocket transport (RFC 6455, server only): the relay
 /// does the framing itself instead of dart:io, because dart:io
 /// assembles the whole message with no cap and only delivers it
-/// complete — the maxMensaje cap in limites.dart was checked on
+/// complete — the maxMessage cap in limites.dart was checked on
 /// the already inflated string, so a raw client sending
 /// continuation frames without FIN (or a frame with a huge
 /// declared length) piled up without limit in memory before any
@@ -41,7 +41,7 @@
 /// read in the frame header: if the assembled message would
 /// pass [ConexionWs.maxBytesMensaje] the connection closes with
 /// 1009 without reading the payload. The cap is in bytes and is
-/// 3x maxMensaje: a message passing the character cap in
+/// 3x maxMessage: a message passing the character cap in
 /// relay.dart takes at most 3 UTF-8 bytes per UTF-16 code unit,
 /// so no honest message is cut earlier than before and memory
 /// per connection stays bounded by that cap plus one socket

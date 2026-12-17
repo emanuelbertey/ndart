@@ -8,7 +8,7 @@ import 'ayuda_relay.dart';
 
 void main() {
   test('NIP-62 ALL_RELAYS', () async {
-    final t = await levantar(urlPublica: 'ws://127.0.0.1:7777');
+    final t = await levantar(publicUrl: 'ws://127.0.0.1:7777');
     final yo = NostrKeys.generate();
     final otro = NostrKeys.generate();
     final cli = await t.conectar();
@@ -68,7 +68,7 @@ void main() {
   });
 
   test('NIP-62 por URL propia', () async {
-    final t = await levantar(urlPublica: 'ws://127.0.0.1:7777');
+    final t = await levantar(publicUrl: 'ws://127.0.0.1:7777');
     final yo = NostrKeys.generate();
     final cli = await t.conectar();
     expect((await publicar(cli, Event.create(yo, kind: 1, content: 'x')))[2],

@@ -62,15 +62,15 @@ enum MetodoNip55 {
   nip44Decrypt('nip44_decrypt'),
   decryptZapEvent('decrypt_zap_event');
 
-  /// Creates a method with its wire [nombre].
-  const MetodoNip55(this.nombre);
+  /// Creates a method with its wire [name].
+  const MetodoNip55(this.name);
 
   /// Wire name, for example `sign_event`.
-  final String nombre;
+  final String name;
 
   /// Tipo del Content Resolver: `content://<package>.SIGN_EVENT`.
   /// Content Resolver type: `content://<package>.SIGN_EVENT`.
-  String get tipoContentResolver => nombre.toUpperCase();
+  String get tipoContentResolver => name.toUpperCase();
 
   /// Whether this is an encrypt/decrypt method, which needs
   /// the other party's pubkey.
@@ -83,7 +83,7 @@ enum MetodoNip55 {
   /// Parses a wire name; unknown names throw [FormatException].
   static MetodoNip55 desdeNombre(String nombre) {
     for (final m in values) {
-      if (m.nombre == nombre) return m;
+      if (m.name == nombre) return m;
     }
     throw FormatException('NIP-55: método desconocido: $nombre');
   }
@@ -118,7 +118,7 @@ class PermisoNip55 {
 
   /// JSON form sent in the `permissions` extra.
   Map<String, dynamic> toJson() => {
-        'type': metodo.nombre,
+        'type': metodo.name,
         if (kind != null) 'kind': kind,
       };
 
@@ -195,7 +195,7 @@ class SolicitudNip55 {
         metodo == MetodoNip55.decryptZapEvent) {
       // El payload es el JSON del evento: debe parsear como
       // objeto; sign_event además con los campos firmables.
-      final j = _jsonObjeto(payload, metodo.nombre);
+      final j = _jsonObjeto(payload, metodo.name);
       if (metodo == MetodoNip55.signEvent) EventoSinFirmar.fromJson(j);
     }
   }
@@ -222,7 +222,7 @@ class SolicitudNip55 {
   /// Kind of the payload event (sign_event), for permissions.
   int? get kindEvento {
     if (metodo != MetodoNip55.signEvent) return null;
-    return (_jsonObjeto(payload, metodo.nombre))['kind'] as int?;
+    return (_jsonObjeto(payload, metodo.name))['kind'] as int?;
   }
 
   static Map<String, dynamic> _jsonObjeto(String payload, String metodo) {
@@ -382,7 +382,7 @@ List<ResultadoNip55> decodificarResultadosNip55(String json) {
     uri: 'nostrsigner:${s.payload}',
     package: package,
     extras: {
-      'type': s.metodo.nombre,
+      'type': s.metodo.name,
       if (s.id != null) 'id': s.id,
       if (s.currentUser != null) 'current_user': s.currentUser,
       if (s.pubkey != null) 'pubkey': s.pubkey,
@@ -432,7 +432,7 @@ String urlWebNip55(
         compressionType, 'compressionType', 'none o gzip');
   }
   final query = {
-    'type': s.metodo.nombre,
+    'type': s.metodo.name,
     if (s.pubkey != null) 'pubkey': s.pubkey!,
     if (callbackUrl != null) 'callbackUrl': callbackUrl,
     if (returnType != null) 'returnType': returnType,
@@ -573,7 +573,7 @@ class FirmanteAndroidLocal {
             'NIP-55 nip04: opcional y deprecado, sin AES en Dart '
             'en el proyecto; no se finge');
       case MetodoNip55.decryptZapEvent:
-        final zap = SolicitudNip55._jsonObjeto(s.payload, s.metodo.nombre);
+        final zap = SolicitudNip55._jsonObjeto(s.payload, s.metodo.name);
         final tags = zap['tags'];
         final anon = tags is List &&
             tags.any((t) => t is List && t.isNotEmpty && t[0] == 'anon');

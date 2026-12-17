@@ -12,7 +12,7 @@ import 'dart:typed_data';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'search.dart';
-import 'config_relay.dart';
+import 'relay_config.dart';
 import 'consulta_sql.dart';
 import 'event.dart';
 import 'event_row.dart';
@@ -39,14 +39,14 @@ class ConsultasSqlite {
   /// relay configuration currently in effect.
   ConsultasSqlite(
       this._preparadas, this._portones, this._ventana, this._purgarExpirados,
-      [ConfigRelay? config])
-      : config = config ?? ConfigRelay.actual;
+      [RelayConfig? config])
+      : config = config ?? RelayConfig.current;
 
   /// Config: [limits] max_limit sale de relay.toml.
   ///
   /// Relay configuration; its max limit caps every filter,
   /// even when the client asks for no limit.
-  final ConfigRelay config;
+  final RelayConfig config;
 
   final SentenciasPreparadas _preparadas;
   final PortonesSqlite _portones;

@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/keys.dart';
-import 'package:ndart/config_relay.dart';
+import 'package:ndart/relay_config.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/identity.dart';
 import 'package:ndart/relay.dart';
@@ -44,17 +44,17 @@ class RelayTest {
 
 Future<RelayTest> levantar(
     {Set<String> admins = const {},
-    String? urlPublica,
+    String? publicUrl,
     int dificultadMinimaPow = 0,
     int topeClaimsPendientes = 1000,
-    ConfigRelay? config}) async {
+    RelayConfig? config}) async {
   final dir = await Directory.systemTemp.createTemp('relay_test');
   final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
   final identidad = RelayIdentity.loadOrCreate('${dir.path}/id.key');
   final relay = RelayNostr(almacen,
       identidad: identidad,
       admins: admins,
-      urlPublica: urlPublica,
+      publicUrl: publicUrl,
       dificultadMinimaPow: dificultadMinimaPow,
       topeClaimsPendientes: topeClaimsPendientes,
       config: config);

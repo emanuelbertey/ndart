@@ -22,7 +22,7 @@ import 'filter.dart';
 import 'limites.dart';
 import 'pool_verificacion.dart';
 import 'cache_lru.dart';
-import 'config_relay.dart';
+import 'relay_config.dart';
 
 /// Una suscripción viva: conexión, subId y sus filtros. Es la
 /// referencia que guardan los índices por id/kind/autor/tag de [Sesion].
@@ -42,19 +42,19 @@ typedef Suscripcion = ({ConexionWs ws, String subId, List<Filter> filtros});
 class Sesion {
   /// Creates the session state over [almacen].
   ///
-  /// Optional values default to the effective [ConfigRelay]
+  /// Optional values default to the effective [RelayConfig]
   /// (relay.toml plus environment); explicit arguments win,
   /// which is how tests shrink limits without flooding.
   Sesion(this.almacen,
       {this.identidad,
       Set<String>? admins,
-      String? urlPublica,
+      String? publicUrl,
       int? dificultadMinimaPow,
       int? topeConexionesPorIp,
       int? topeConexiones,
       int? trabajadoresVerificacion,
       int colaVerificacion = maxColaVerificacion,
-      ConfigRelay? config,
+      RelayConfig? config,
       int? topeColaSalida,
       this.rafagaHttp = rafagaHttpPorIp,
       this.httpPorSegundo = httpPorIpPorSegundo,
@@ -63,19 +63,19 @@ class Sesion {
       this.topeClaimsPendientes = maxClaimsPendientes,
       this.topeRegistrosNeg = maxRegistrosNegPorConexion,
       this.topeCadenaEventos = maxCadenaEventos})
-      : config = config ?? ConfigRelay.actual,
-        admins = admins ?? (config ?? ConfigRelay.actual).admins,
-        urlPublica = urlPublica ?? (config ?? ConfigRelay.actual).urlPublica,
+      : config = config ?? RelayConfig.current,
+        admins = admins ?? (config ?? RelayConfig.current).admins,
+        publicUrl = publicUrl ?? (config ?? RelayConfig.current).publicUrl,
         dificultadMinimaPow =
-            dificultadMinimaPow ?? (config ?? ConfigRelay.actual).powMinimo,
+            dificultadMinimaPow ?? (config ?? RelayConfig.current).minPow,
         topeConexionesPorIp = topeConexionesPorIp ??
-            (config ?? ConfigRelay.actual).maxConexionesPorIp,
+            (config ?? RelayConfig.current).maxConnectionsPerIp,
         topeConexiones =
-            topeConexiones ?? (config ?? ConfigRelay.actual).maxConexiones,
+            topeConexiones ?? (config ?? RelayConfig.current).maxConnections,
         topeColaSalida =
-            topeColaSalida ?? (config ?? ConfigRelay.actual).colaSalidaBytes,
+            topeColaSalida ?? (config ?? RelayConfig.current).outputQueueBytes,
         cacheGruposGlobal =
-            cacheGruposDe(almacen, config ?? ConfigRelay.actual),
+            cacheGruposDe(almacen, config ?? RelayConfig.current),
         gestion = Gestion(almacen.db),
         poolVerificacion = PoolVerificacion(
             trabajadores: trabajadoresVerificacion, colaMax: colaVerificacion);
@@ -86,12 +86,12 @@ class Sesion {
   final Gestion gestion;
 
   /// Configuración efectiva (relay.toml + entorno): identidad
-  /// NIP-11, MB por cache y límites (config_relay.dart).
+  /// NIP-11, MB por cache y límites (relay_config.dart).
   ///
   /// The effective configuration (relay.toml plus
   /// environment): NIP-11 identity, per-cache MB budgets
-  /// and limits (see config_relay.dart).
-  final ConfigRelay config;
+  /// and limits (see relay_config.dart).
+  final RelayConfig config;
 
   /// Pool de isolates que verifica firmas Schnorr en paralelo;
   /// el hilo principal atiende WS, SQLite y difusión.
@@ -161,7 +161,7 @@ class Sesion {
   ///
   /// Public relay URL (ws://...), for NIP-62/86/98. When
   /// null it is derived from each request's Host header.
-  final String? urlPublica;
+  final String? publicUrl;
 
   /// NIP-13: dificultad PoW mínima exigida a cada EVENT.
   /// 0 (defecto) = no exige, no rompe clientes sin minar.
@@ -734,12 +734,12 @@ class Sesion {
       .putIfAbsent(
           ws,
           () => CubetaTokens(
-              rafaga: config.rafagaMensajes,
-              porSegundo: config.mensajesPorSegundo))
+              rafaga: config.messageBurst,
+              porSegundo: config.messagesPerSecond))
       .permitir();
 
   /// Enfriamiento de reconexión por IP tras abuso
-  /// (config.reconexionEsperaSegundos; 0 = desactivado): IP ->
+  /// (config.reconnectWaitSeconds; 0 = desactivado): IP ->
   /// instante hasta el que el upgrade WS se rechaza 429. Solo
   /// se marca por abuso (cola de salida llena, exceso de
   /// conexiones, rate-limit sostenido), nunca por una
@@ -751,7 +751,7 @@ class Sesion {
   /// reconnect cooldown before upgrading again. Never called
   /// for a normal disconnect.
   void marcarAbusoIp(String ip) {
-    final espera = config.reconexionEsperaSegundos;
+    final espera = config.reconnectWaitSeconds;
     if (espera <= 0 || ip.isEmpty) return;
     _enfriamientoIp[ip] = DateTime.now().add(Duration(seconds: espera));
     // Poda: el mapa no crece con IPs viejas ya enfriadas.
@@ -849,7 +849,7 @@ class Sesion {
 
   /// Manda el desafío AUTH de la conexión, generándolo solo la
   /// primera vez: el desafío es por conexión y se reusa (ver
-  /// limites.dart, maxAutenticadosPorConexion), pero cada
+  /// limites.dart, maxAuthenticatedPerConnection), pero cada
   /// REQ/COUNT/NEG-OPEN/EVENT que exige auth volvía a llamar
   /// acá y se generaba uno nuevo (Random.secure + 32 bytes a
   /// hex, ~60-90 µs en el hilo principal) pisando el anterior.

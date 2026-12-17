@@ -7,7 +7,7 @@
 /// 2 millones de estados, aunque el estado de un grupo es el
 /// mismo para todos. Ahora hay un solo cache por almacén con
 /// su propio presupuesto MB ([cache] grupos_mb en relay.toml,
-/// config_relay.dart; 3/4 estados, 1/4 conjuntos ocultos) y
+/// relay_config.dart; 3/4 estados, 1/4 conjuntos ocultos) y
 /// desalojo LRU por bytes estimados: se va el más viejo. Dos
 /// relays/almacenes en el mismo proceso no se comparten nada
 /// (clave débil por almacén).
@@ -24,7 +24,7 @@ library;
 
 import 'almacen_sqlite.dart';
 import 'cache_lru.dart';
-import 'config_relay.dart';
+import 'relay_config.dart';
 import 'estado_grupo.dart';
 import 'sesion.dart';
 
@@ -39,12 +39,12 @@ class CacheGrupos {
   /// sets.
   CacheGrupos(this.config)
       : estados = CacheLruBytes<String, Object?>(
-          presupuestoBytes: config.bytesGrupos * 3 ~/ 4,
+          presupuestoBytes: config.groupBytes * 3 ~/ 4,
           estimarBytes: _estimarEstado,
         ),
         ocultos = CacheLruBytes<String,
             ({Set<String> mensajes, Set<String> metadatos})>(
-          presupuestoBytes: config.bytesGrupos ~/ 4,
+          presupuestoBytes: config.groupBytes ~/ 4,
           estimarBytes: (clave, v) =>
               clave.length +
               64 +
@@ -53,7 +53,7 @@ class CacheGrupos {
         );
 
   /// The relay configuration the byte budgets came from.
-  final ConfigRelay config;
+  final RelayConfig config;
 
   /// Estado reconstruido por id de grupo (EstadoGrupo?; null =
   /// no es grupo gestionado, también se cachea).
@@ -123,7 +123,7 @@ final _porAlmacen = Expando<CacheGrupos>('cacheGrupos');
 /// with [config] on first use. One cache per store, held by a
 /// weak key: when the store dies, its cache dies with it. The
 /// budget of whoever creates it first wins.
-CacheGrupos cacheGruposDe(AlmacenSqlite almacen, ConfigRelay config) =>
+CacheGrupos cacheGruposDe(AlmacenSqlite almacen, RelayConfig config) =>
     _porAlmacen[almacen] ??= CacheGrupos(config);
 
 /// Sin

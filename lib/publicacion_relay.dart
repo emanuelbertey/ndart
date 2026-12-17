@@ -29,7 +29,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'config_relay.dart';
+import 'relay_config.dart';
 import 'event.dart';
 import 'identity.dart';
 import 'relay_list.dart';
@@ -49,7 +49,7 @@ class PublicacionRelay {
 
   /// Relay configuration; its `[publication]` settings
   /// govern whether and where anything is published.
-  final ConfigRelay config;
+  final RelayConfig config;
 
   /// The relay identity that signs the self-events, or
   /// null when the relay has none.
@@ -68,7 +68,7 @@ class PublicacionRelay {
   /// URL propia normalizada, o null si no está configurada o
   /// no es una URL de relay ws(s) válida.
   String? get _urlPropia {
-    final url = config.urlPublica;
+    final url = config.publicUrl;
     return url == null ? null : urlRelayNormalized(url);
   }
 
@@ -92,13 +92,13 @@ class PublicacionRelay {
           'not publishing 65/66');
       return;
     }
-    if (config.relaysPublicacion.isEmpty) {
+    if (config.publicationRelays.isEmpty) {
       _alAvisar('[publication] auto_push=true without seed relays; '
           'not publishing 65/66');
       return;
     }
     _reloj = Timer.periodic(
-        Duration(seconds: config.intervaloPublicacionSegundos),
+        Duration(seconds: config.publicationIntervalSeconds),
         (_) => unawaited(publicarAhora()));
     unawaited(publicarAhora());
   }
@@ -123,8 +123,8 @@ class PublicacionRelay {
     final url = _urlPropia;
     if (!config.autoPush || id == null || url == null) return const [];
     final info11 = jsonEncode({
-      'name': config.nombre,
-      'description': config.descripcion,
+      'name': config.name,
+      'description': config.description,
       'software': config.software,
       'version': config.version,
       'supported_nips': nipsSoportados,
@@ -140,10 +140,10 @@ class PublicacionRelay {
         for (final nip in nipsSoportados) ['N', '$nip'],
         ['R', '!payment'],
         ['R', '!auth'],
-        ['R', config.powMinimo > 0 ? 'pow' : '!pow'],
+        ['R', config.minPow > 0 ? 'pow' : '!pow'],
       ]),
       Event.create(id.keys, kind: 10166, content: '', tags: [
-        ['frequency', '${config.intervaloPublicacionSegundos}'],
+        ['frequency', '${config.publicationIntervalSeconds}'],
         ['timeout', 'open', '5000'],
         ['c', 'open'],
         ['c', 'read'],
@@ -165,7 +165,7 @@ class PublicacionRelay {
   Future<int> publicarAhora() async {
     if (!config.autoPush || _publicando) return 0;
     final eventos = eventosPropios();
-    if (eventos.isEmpty || config.relaysPublicacion.isEmpty) return 0;
+    if (eventos.isEmpty || config.publicationRelays.isEmpty) return 0;
     _publicando = true;
     try {
       // Todas las semillas a la vez: en serie, una semilla lenta
@@ -180,7 +180,7 @@ class PublicacionRelay {
       // the operator (relay.toml) and does not grow with
       // clients, so the parallelism needs no bound.
       final resultados = await Future.wait([
-        for (final semilla in config.relaysPublicacion)
+        for (final semilla in config.publicationRelays)
           _publicarEn(semilla, eventos),
       ]);
       return resultados.fold<int>(0, (suma, n) => suma + n);

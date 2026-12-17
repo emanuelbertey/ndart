@@ -16,7 +16,7 @@ import 'consulta_sql.dart';
 import 'filter.dart';
 import 'limites.dart' show tandaPurgaExpirados;
 import 'portones_sqlite.dart';
-import 'config_relay.dart';
+import 'relay_config.dart';
 import 'sqlite_preparadas.dart';
 import 'driver_tag.dart';
 
@@ -32,8 +32,8 @@ class ConteosSqlite {
   /// relay-wide configuration.
   ConteosSqlite(
       this._db, this._preparadas, this._portones, this._purgarExpirados,
-      [ConfigRelay? config])
-      : config = config ?? ConfigRelay.actual;
+      [RelayConfig? config])
+      : config = config ?? RelayConfig.current;
 
   /// Config: [cache] conteos_mb es el presupuesto propio de
   /// este cache, con desalojo LRU por bytes estimados.
@@ -41,10 +41,10 @@ class ConteosSqlite {
   /// The relay configuration; its count-cache budget
   /// (conteos_mb) bounds this cache, with LRU eviction by
   /// estimated bytes.
-  final ConfigRelay config;
+  final RelayConfig config;
 
   late final _conteosCache = CacheLruBytes<String, (int, int, int)>(
-    presupuestoBytes: config.bytesConteos,
+    presupuestoBytes: config.countBytes,
     // Clave (consulta traducida) + 3 enteros + overhead.
     estimarBytes: (clave, _) => clave.length + 64,
   );

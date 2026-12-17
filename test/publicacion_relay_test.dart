@@ -7,7 +7,7 @@
 /// TOML y entorno RELAY_AUTO_PUSH pisan al default apagado.
 import 'dart:io';
 
-import 'package:ndart/config_relay.dart';
+import 'package:ndart/relay_config.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -15,7 +15,7 @@ import 'ayuda_relay.dart';
 
 void main() {
   test('config [publication]: default apagado, TOML y entorno', () async {
-    expect(const ConfigRelay().autoPush, isFalse);
+    expect(const RelayConfig().autoPush, isFalse);
     final dir = await Directory.systemTemp.createTemp('pub_config');
     addTearDown(() => dir.delete(recursive: true));
     final f = File('${dir.path}/relay.toml');
@@ -27,14 +27,14 @@ auto_push = true
 relays = ["wss://relay.example.com", "no-es-url", "ws://127.0.0.1:7777"]
 interval_seconds = 60
 ''');
-    final (c, avisos) = ConfigRelay.cargar(ruta: f.path, entorno: {});
+    final (c, avisos) = RelayConfig.load(path: f.path, environment: {});
     expect(c.autoPush, isTrue);
-    expect(c.relaysPublicacion,
+    expect(c.publicationRelays,
         ['wss://relay.example.com', 'ws://127.0.0.1:7777']);
-    expect(c.intervaloPublicacionSegundos, 60);
+    expect(c.publicationIntervalSeconds, 60);
     expect(avisos.join(), contains('no-es-url'));
-    final (apagado, _) = ConfigRelay.cargar(
-        ruta: f.path, entorno: {'RELAY_AUTO_PUSH': 'false'});
+    final (apagado, _) = RelayConfig.load(
+        path: f.path, environment: {'RELAY_AUTO_PUSH': 'false'});
     expect(apagado.autoPush, isFalse);
   });
 
@@ -46,15 +46,15 @@ interval_seconds = 60
 
     // Apagado: URL y semilla configuradas, pero no publica.
     final apagado = await levantar(
-        config: ConfigRelay(
-            urlPublica: urlPropia,
+        config: RelayConfig(
+            publicUrl: urlPropia,
             autoPush: false,
-            relaysPublicacion: [semilla.url],
-            intervaloPublicacionSegundos: 1));
+            publicationRelays: [semilla.url],
+            publicationIntervalSeconds: 1));
     addTearDown(apagado.cerrar);
-    expect(apagado.relay.publicKeycion.activa, isFalse);
-    expect(apagado.relay.publicKeycion.eventosPropios(), isEmpty);
-    expect(await apagado.relay.publicKeycion.publicKeyrAhora(), 0);
+    expect(apagado.relay.publicacion.activa, isFalse);
+    expect(apagado.relay.publicacion.eventosPropios(), isEmpty);
+    expect(await apagado.relay.publicacion.publicarAhora(), 0);
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final lectorSemilla = await semilla.conectar();
     var pedido = await pedir(lectorSemilla, 'q0', {
@@ -65,13 +65,13 @@ interval_seconds = 60
 
     // Encendido: publica al arrancar hacia la semilla.
     final encendido = await levantar(
-        config: ConfigRelay(
-            urlPublica: urlPropia,
+        config: RelayConfig(
+            publicUrl: urlPropia,
             autoPush: true,
-            relaysPublicacion: [semilla.url],
-            intervaloPublicacionSegundos: 3600));
+            publicationRelays: [semilla.url],
+            publicationIntervalSeconds: 3600));
     addTearDown(encendido.cerrar);
-    expect(encendido.relay.publicKeycion.activa, isTrue);
+    expect(encendido.relay.publicacion.activa, isTrue);
     List<Map<String, dynamic>> eventos = const [];
     for (var i = 0; i < 50 && eventos.length < 3; i++) {
       pedido = await pedir(lectorSemilla, 'q$i', {
@@ -107,12 +107,12 @@ interval_seconds = 60
     final semilla = await levantar();
     addTearDown(semilla.cerrar);
     final sinUrl = await levantar(
-        config: ConfigRelay(
+        config: RelayConfig(
             autoPush: true,
-            relaysPublicacion: [semilla.url],
-            intervaloPublicacionSegundos: 1));
+            publicationRelays: [semilla.url],
+            publicationIntervalSeconds: 1));
     addTearDown(sinUrl.cerrar);
-    expect(sinUrl.relay.publicKeycion.activa, isFalse);
-    expect(await sinUrl.relay.publicKeycion.publicKeyrAhora(), 0);
+    expect(sinUrl.relay.publicacion.activa, isFalse);
+    expect(await sinUrl.relay.publicacion.publicarAhora(), 0);
   });
 }

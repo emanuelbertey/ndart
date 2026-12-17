@@ -21,7 +21,7 @@
 
 import 'dart:io';
 
-import 'package:ndart/config_relay.dart';
+import 'package:ndart/relay_config.dart';
 import 'package:ndart/identity.dart';
 import 'package:ndart/publicacion_relay.dart';
 
@@ -32,7 +32,7 @@ Future<void> main() async {
 
     // Default: auto_push off, so no self-events and
     // publishing is a no-op that opens no connection.
-    final apagada = PublicacionRelay(const ConfigRelay(), identidad);
+    final apagada = PublicacionRelay(const RelayConfig(), identidad);
     print('off, self-events: ${apagada.eventosPropios().length}');
     print('off, accepted OKs: ${await apagada.publicKeyrAhora()}');
 
@@ -40,10 +40,10 @@ Future<void> main() async {
     // built and signed. Publishing them to the seed
     // relays is iniciar()/publicarAhora()'s job.
     final encendida = PublicacionRelay(
-      const ConfigRelay(
-        urlPublica: 'wss://relay.example.com',
+      const RelayConfig(
+        publicUrl: 'wss://relay.example.com',
         autoPush: true,
-        relaysPublicacion: ['wss://seed.example.com'],
+        publicationRelays: ['wss://seed.example.com'],
       ),
       identidad,
     );

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/config_relay.dart';
+import 'package:ndart/relay_config.dart';
 import 'package:ndart/identity.dart';
 import 'package:ndart/relay.dart';
 import 'package:ndart/ruta_config.dart';
@@ -57,17 +57,17 @@ Future<void> _correr(List<String> args) async {
   // (unless RELAY_CONFIG points at a missing file).
   final hayToml = File(rutaToml).existsSync() ||
       (Platform.environment['RELAY_CONFIG'] ?? '').isNotEmpty;
-  var (config, avisos) = ConfigRelay.cargar(ruta: hayToml ? rutaToml : null);
+  var (config, avisos) = RelayConfig.load(path: hayToml ? rutaToml : null);
   for (final aviso in avisos) {
     stderr.writeln('aviso: $aviso');
   }
-  final urlPublica = config.urlPublicaEfectiva(puerto);
-  if (urlPublica != null) config = config.copiar(urlPublica: urlPublica);
+  final publicUrl = config.effectivePublicUrl(puerto);
+  if (publicUrl != null) config = config.copyWith(publicUrl: publicUrl);
   final almacen = AlmacenSqlite.abrir(ruta, config);
   final relay = RelayNostr(almacen,
       identidad: identidad,
       config: config,
-      urlPublica: urlPublica,
+      publicUrl: publicUrl,
       trabajadoresVerificacion: int.tryParse(
           Platform.environment['RELAY_ISOLATES_VERIFICACION'] ?? ''),
       colaVerificacion:
@@ -99,16 +99,16 @@ Future<void> _correr(List<String> args) async {
       }));
   await relay.escuchar(puerto: puerto, host: '0.0.0.0');
   stdout.writeln('ndart escuchando ws://0.0.0.0:$puerto  sqlite=$ruta');
-  if (urlPublica != null) {
-    stdout.writeln('dirección pública: $urlPublica');
+  if (publicUrl != null) {
+    stdout.writeln('dirección pública: $publicUrl');
   }
-  stdout.writeln('config: ${config.nombre} (${config.software} '
+  stdout.writeln('config: ${config.name} (${config.software} '
       '${config.version}), caches ${config.totalCacheMb} MB en total '
-      '(verificación ${config.cacheVerificacionMb}, grupos '
-      '${config.cacheGruposMb}, conteos ${config.cacheConteosMb}, '
-      'preparadas ${config.cachePreparadasMb}, sqlite '
-      '${config.cacheSqliteMb}), cola de salida '
-      '${config.colaSalidaMb} MiB/conexión');
+      '(verificación ${config.verificationCacheMb}, grupos '
+      '${config.groupsCacheMb}, conteos ${config.countsCacheMb}, '
+      'preparadas ${config.preparedCacheMb}, sqlite '
+      '${config.sqliteCacheMb}), cola de salida '
+      '${config.outputQueueMb} MiB/conexión');
   stdout.writeln('verificación Schnorr: '
       '${relay.sesion.poolVerificacion.trabajadores} isolates, '
       'cola máxima ${relay.sesion.poolVerificacion.colaMax}');
@@ -118,7 +118,7 @@ Future<void> _correr(List<String> args) async {
   stdout.writeln('npub: ${identidad.npub}');
   stdout.writeln('publicación propia NIP-65/66: '
       '${config.autoPush ? 'ENCENDIDA (auto_push=true) hacia '
-          '${config.relaysPublicacion.join(', ')}' : 'apagada '
+          '${config.publicationRelays.join(', ')}' : 'apagada '
           '(auto_push=false)'}');
   stdout.writeln('Ctrl+C para detener.');
   await ProcessSignal.sigint.watch().first;

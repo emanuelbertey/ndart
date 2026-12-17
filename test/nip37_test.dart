@@ -317,7 +317,7 @@ void main() {
       ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-37'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+      print('rechazo $name: ${ok[3]}');
     }
 
     // Lo válido sigue: borrado + checkpoint + 10013 + vivo.

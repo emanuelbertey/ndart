@@ -55,17 +55,17 @@ void alCount(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     return;
   }
   final crudos = mensaje.sublist(2);
-  if (crudos.length > sesion.config.maxFiltros) {
+  if (crudos.length > sesion.config.maxFilters) {
     sesion.enviar(ws, [
       'CLOSED',
       ecoAcotado(queryId),
-      'error: ${sesion.config.maxFiltros} filtros máximo por COUNT'
+      'error: ${sesion.config.maxFilters} filtros máximo por COUNT'
     ]);
     return;
   }
   for (final f in crudos) {
     final motivo =
-        motivoFiltroInvalido(f as Map, sesion.config.maxValoresFiltro);
+        motivoFiltroInvalido(f as Map, sesion.config.maxFilterValues);
     if (motivo != null) {
       sesion.enviar(ws, ['CLOSED', ecoAcotado(queryId), motivo]);
       return;

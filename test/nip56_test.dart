@@ -181,7 +181,7 @@ void main() {
       final ev = Event.create(beto,
           kind: 1984, content: nombre, tags: tags, createdAt: t++);
       final ok = await publicar(cBeto, ev);
-      print('rechazo $nombre: $ok');
+      print('rechazo $name: $ok');
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-56'), reason: nombre);
     }

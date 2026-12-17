@@ -10,7 +10,7 @@ import 'package:crypto/crypto.dart';
 import 'keys.dart';
 import 'hex.dart';
 import 'cache_lru.dart';
-import 'config_relay.dart';
+import 'relay_config.dart';
 import 'verificar.dart';
 
 /// An immutable Nostr event (NIP-01).
@@ -277,7 +277,7 @@ class Event {
   // relay.toml, LRU eviction by bytes (id:sig key +
   // overhead).
   static final _firmasVerificadas = CacheLruBytes<String, bool>(
-    presupuestoBytes: ConfigRelay.actual.bytesFirmas,
+    presupuestoBytes: RelayConfig.current.signatureBytes,
     estimarBytes: (clave, _) => clave.length + 64,
   );
 

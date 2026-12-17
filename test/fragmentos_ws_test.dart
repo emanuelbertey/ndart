@@ -12,7 +12,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ndart/keys.dart';
-import 'package:ndart/config_relay.dart';
+import 'package:ndart/relay_config.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -124,10 +124,10 @@ class Crudo {
 }
 
 void main() {
-  // maxMensaje chico: el tope de bytes ensamblados es 3x.
+  // maxMessage chico: el tope de bytes ensamblados es 3x.
   late RelayTest rt;
   setUp(() async =>
-      rt = await levantar(config: const ConfigRelay(maxMensaje: 1024)));
+      rt = await levantar(config: const RelayConfig(maxMessage: 1024)));
   tearDown(() => rt.cerrar());
 
   test('mensaje fragmentado legítimo se ensambla y responde', () async {
@@ -259,7 +259,7 @@ void main() {
     // 1 byte, 34,6 s de freno). Tope grande para que el frame
     // de 40.000 bytes entre y junte miles de chunks.
     final grande =
-        await levantar(config: const ConfigRelay(maxMensaje: 131072));
+        await levantar(config: const RelayConfig(maxMessage: 131072));
     try {
       final crudo = await Crudo.conectar(grande.puerto);
       final datos = frame(true, 1, List.filled(40000, 0x61));
@@ -301,7 +301,7 @@ void main() {
     // 5.001 caracteres solo da OK si cada byte desenmascarado
     // es exacto (el hash cubre todo el contenido).
     final grande =
-        await levantar(config: const ConfigRelay(maxMensaje: 131072));
+        await levantar(config: const RelayConfig(maxMessage: 131072));
     try {
       final crudoGrande = await Crudo.conectar(grande.puerto);
       final contenido =

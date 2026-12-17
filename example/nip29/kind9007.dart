@@ -19,7 +19,7 @@
 
 import 'package:ndart/cache_grupos.dart';
 import 'package:ndart/keys.dart';
-import 'package:ndart/config_relay.dart';
+import 'package:ndart/relay_config.dart';
 import 'package:ndart/event.dart';
 
 void main() {
@@ -39,7 +39,7 @@ void main() {
   // One cache per store; here it is built directly from the
   // relay configuration, whose groups budget is split three
   // quarters for states and one quarter for hidden sets.
-  final cache = CacheGrupos(const ConfigRelay(cacheGruposMb: 1));
+  final cache = CacheGrupos(const RelayConfig(groupsCacheMb: 1));
 
   // A null state means "not a managed group" and is cached
   // too, so repeated lookups of unknown ids stay cheap.

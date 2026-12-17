@@ -26,20 +26,20 @@ import '../pool_verificacion.dart';
 import '../sesion.dart';
 
 /// ¿La conexión ya llegó al tope de pubkeys autenticadas y esta
-/// sería una nueva? (ver limites.dart, maxAutenticadosPorConexion).
+/// sería una nueva? (ver limites.dart, maxAuthenticatedPerConnection).
 ///
 /// Has this connection already reached the cap of authenticated
 /// pubkeys, and would this one be a new entry? (See limites.dart,
-/// maxAutenticadosPorConexion.)
+/// maxAuthenticatedPerConnection.)
 bool _sinCupo(Sesion sesion, ConexionWs ws, String pubkey) {
   final autenticados = sesion.autenticados[ws];
   return autenticados != null &&
-      autenticados.length >= sesion.config.maxAutenticadosPorConexion &&
+      autenticados.length >= sesion.config.maxAuthenticatedPerConnection &&
       !autenticados.contains(pubkey);
 }
 
 String _motivoSinCupo(Sesion sesion) =>
-    'blocked: máximo ${sesion.config.maxAutenticadosPorConexion} pubkeys '
+    'blocked: máximo ${sesion.config.maxAuthenticatedPerConnection} pubkeys '
     'autenticadas por conexión';
 
 /// Atiende un mensaje AUTH de un cliente.

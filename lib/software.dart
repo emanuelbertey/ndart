@@ -144,7 +144,7 @@ bool _hintValido(List<String> tag) =>
   Event evento,
   String nombre, {
   required bool requerido,
-  required String descripcion,
+  required String description,
 }) {
   final tags = _tags(evento, nombre);
   if (tags.isEmpty) {
@@ -152,7 +152,7 @@ bool _hintValido(List<String> tag) =>
         ? (
             valor: null,
             motivo: 'invalid: kind ${evento.kind} exige un tag '
-                '$nombre ($descripcion) (NIP-82)'
+                '$nombre ($description) (NIP-82)'
           )
         : (valor: null, motivo: null);
   }
@@ -163,7 +163,7 @@ bool _hintValido(List<String> tag) =>
     return (
       valor: null,
       motivo: 'invalid: tag $nombre debe ser único y no vacío '
-          '($descripcion) (NIP-82)'
+          '($description) (NIP-82)'
     );
   }
   return (valor: tags.single[1], motivo: null);
@@ -216,20 +216,20 @@ String? _plataformasInvalidas(Event evento, {bool exactamenteUna = false}) {
 }
 
 String? _fichaInvalida(Event evento) {
-  final d = _unico(evento, 'd', requerido: true, descripcion: 'id de la app');
+  final d = _unico(evento, 'd', requerido: true, description: 'id de la app');
   if (d.motivo != null) return d.motivo;
   if (!_idAppValido(d.valor!)) {
     return 'invalid: d de la ficha debe ser el id de la app, '
         'sin espacios ni @ (NIP-82)';
   }
-  final name = _unico(evento, 'name', requerido: true, descripcion: 'nombre');
+  final name = _unico(evento, 'name', requerido: true, description: 'nombre');
   if (name.motivo != null) return name.motivo;
   final motivoF = _plataformasInvalidas(evento);
   if (motivoF != null) return motivoF;
   final summary =
-      _unico(evento, 'summary', requerido: false, descripcion: 'resumen');
+      _unico(evento, 'summary', requerido: false, description: 'resumen');
   if (summary.motivo != null) return summary.motivo;
-  final icon = _unico(evento, 'icon', requerido: false, descripcion: 'icono');
+  final icon = _unico(evento, 'icon', requerido: false, description: 'icono');
   if (icon.motivo != null) return icon.motivo;
   if (icon.valor != null && !_urlConHost(icon.valor!, {'http', 'https'})) {
     return 'invalid: tag icon debe ser URL http(s) (NIP-82)';
@@ -244,13 +244,13 @@ String? _fichaInvalida(Event evento) {
       return 'invalid: tag image repetido (NIP-82)';
     }
   }
-  final url = _unico(evento, 'url', requerido: false, descripcion: 'web');
+  final url = _unico(evento, 'url', requerido: false, description: 'web');
   if (url.motivo != null) return url.motivo;
   if (url.valor != null && !_urlConHost(url.valor!, {'http', 'https'})) {
     return 'invalid: tag url debe ser URL http(s) (NIP-82)';
   }
   final repo = _unico(evento, 'repository',
-      requerido: false, descripcion: 'repo clonable');
+      requerido: false, description: 'repo clonable');
   if (repo.motivo != null) return repo.motivo;
   if (repo.valor != null &&
       !_urlConHost(repo.valor!, {'https', 'git', 'ssh'}) &&
@@ -276,7 +276,7 @@ String? _fichaInvalida(Event evento) {
     }
   }
   final license =
-      _unico(evento, 'license', requerido: false, descripcion: 'SPDX');
+      _unico(evento, 'license', requerido: false, description: 'SPDX');
   if (license.motivo != null) return license.motivo;
   if (license.valor != null && !_spdx.hasMatch(license.valor!)) {
     return 'invalid: tag license debe ser un id SPDX (NIP-82)';
@@ -285,25 +285,25 @@ String? _fichaInvalida(Event evento) {
 }
 
 String? _releaseInvalido(Event evento) {
-  final i = _unico(evento, 'i', requerido: true, descripcion: 'id de la app');
+  final i = _unico(evento, 'i', requerido: true, description: 'id de la app');
   if (i.motivo != null) return i.motivo;
   if (!_idAppValido(i.valor!)) {
     return 'invalid: i del release debe ser el id de la app, '
         'sin espacios ni @ (NIP-82)';
   }
   final version =
-      _unico(evento, 'version', requerido: true, descripcion: 'versión');
+      _unico(evento, 'version', requerido: true, description: 'versión');
   if (version.motivo != null) return version.motivo;
   if (!_version.hasMatch(version.valor!)) {
     return 'invalid: version del release mal formada (NIP-82)';
   }
-  final d = _unico(evento, 'd', requerido: true, descripcion: 'app@versión');
+  final d = _unico(evento, 'd', requerido: true, description: 'app@versión');
   if (d.motivo != null) return d.motivo;
   if (d.valor != '${i.valor}@${version.valor}') {
     return 'invalid: d del release debe ser '
         '<app-id>@<version> de sus tags i/version (NIP-82)';
   }
-  final c = _unico(evento, 'c', requerido: true, descripcion: 'canal');
+  final c = _unico(evento, 'c', requerido: true, description: 'canal');
   if (c.motivo != null) return c.motivo;
   if (!_canal.hasMatch(c.valor!)) {
     return 'invalid: canal c debe ser main/beta/nightly/dev '
@@ -329,25 +329,25 @@ String? _releaseInvalido(Event evento) {
 }
 
 String? _assetInvalido(Event evento) {
-  final i = _unico(evento, 'i', requerido: true, descripcion: 'id de la app');
+  final i = _unico(evento, 'i', requerido: true, description: 'id de la app');
   if (i.motivo != null) return i.motivo;
   if (!_idAppValido(i.valor!)) {
     return 'invalid: i del asset debe ser el id de la app, '
         'sin espacios ni @ (NIP-82)';
   }
-  final x = _unico(evento, 'x', requerido: true, descripcion: 'SHA-256');
+  final x = _unico(evento, 'x', requerido: true, description: 'SHA-256');
   if (x.motivo != null) return x.motivo;
   if (!_hex64.hasMatch(x.valor!)) {
     return 'invalid: x del asset debe ser el SHA-256 hex64 '
         'del archivo (NIP-82)';
   }
   final version =
-      _unico(evento, 'version', requerido: true, descripcion: 'versión');
+      _unico(evento, 'version', requerido: true, description: 'versión');
   if (version.motivo != null) return version.motivo;
   if (!_version.hasMatch(version.valor!)) {
     return 'invalid: version del asset mal formada (NIP-82)';
   }
-  final m = _unico(evento, 'm', requerido: true, descripcion: 'MIME');
+  final m = _unico(evento, 'm', requerido: true, description: 'MIME');
   if (m.motivo != null) return m.motivo;
   if (!_mimes.contains(m.valor)) {
     return 'invalid: m del asset no es un MIME instalable '
@@ -372,7 +372,7 @@ String? _assetInvalido(Event evento) {
     'min_allowed_version_code',
   ]) {
     final tag = _unico(evento, nombre,
-        requerido: false, descripcion: 'entero positivo');
+        requerido: false, description: 'entero positivo');
     if (tag.motivo != null) return tag.motivo;
     if (tag.valor != null && !_enteroPositivo.hasMatch(tag.valor!)) {
       return 'invalid: tag $nombre del asset debe ser un '
@@ -387,7 +387,7 @@ String? _assetInvalido(Event evento) {
     'min_allowed_version',
   ]) {
     final tag =
-        _unico(evento, nombre, requerido: false, descripcion: 'opcional');
+        _unico(evento, nombre, requerido: false, description: 'opcional');
     if (tag.motivo != null) return tag.motivo;
     if (tag.valor != null &&
         (nombre == 'filename' && tag.valor!.contains('/'))) {
@@ -411,7 +411,7 @@ String? _assetInvalido(Event evento) {
     }
   }
   final commit =
-      _unico(evento, 'commit', requerido: false, descripcion: 'commit');
+      _unico(evento, 'commit', requerido: false, description: 'commit');
   if (commit.motivo != null) return commit.motivo;
   if (commit.valor != null && !_commit.hasMatch(commit.valor!)) {
     return 'invalid: commit del asset debe ser hex de 40 o '
@@ -439,15 +439,15 @@ String? _assetInvalido(Event evento) {
 }
 
 String? _curaduriaInvalida(Event evento) {
-  final d = _unico(evento, 'd', requerido: true, descripcion: 'id del set');
+  final d = _unico(evento, 'd', requerido: true, description: 'id del set');
   if (d.motivo != null) return d.motivo;
   for (final nombre in ['title', 'description']) {
     final tag =
-        _unico(evento, nombre, requerido: false, descripcion: 'metadata');
+        _unico(evento, nombre, requerido: false, description: 'metadata');
     if (tag.motivo != null) return tag.motivo;
   }
   final image =
-      _unico(evento, 'image', requerido: false, descripcion: 'imagen');
+      _unico(evento, 'image', requerido: false, description: 'imagen');
   if (image.motivo != null) return image.motivo;
   if (image.valor != null && !_urlConHost(image.valor!, {'http', 'https'})) {
     return 'invalid: tag image del set debe ser URL http(s) '
@@ -474,14 +474,14 @@ String? _curaduriaInvalida(Event evento) {
 }
 
 String? _pruebaInvalida(Event evento) {
-  final d = _unico(evento, 'd', requerido: true, descripcion: 'certificado');
+  final d = _unico(evento, 'd', requerido: true, description: 'certificado');
   if (d.motivo != null) return d.motivo;
   if (!_hex64.hasMatch(d.valor!)) {
     return 'invalid: d de la prueba debe ser el SHA-256 '
         'hex64 del certificado DER (NIP-82)';
   }
   final firma =
-      _unico(evento, 'signature', requerido: true, descripcion: 'firma');
+      _unico(evento, 'signature', requerido: true, description: 'firma');
   if (firma.motivo != null) return firma.motivo;
   try {
     if (base64Decode(firma.valor!).isEmpty) {
@@ -492,7 +492,7 @@ String? _pruebaInvalida(Event evento) {
         '(NIP-82)';
   }
   final expiry =
-      _unico(evento, 'expiry', requerido: true, descripcion: 'vencimiento');
+      _unico(evento, 'expiry', requerido: true, description: 'vencimiento');
   if (expiry.motivo != null) return expiry.motivo;
   final vence = int.tryParse(expiry.valor!);
   if (vence == null || vence <= evento.createdAt) {

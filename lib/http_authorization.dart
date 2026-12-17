@@ -165,7 +165,7 @@ String? pubkeyNip98({
 
 /// URLs aceptadas en el tag `u` para un pedido que llegó a
 /// [host] con [pathQuery] (path + `?query` si vino): las variantes
-/// ws/wss/http/https del relay y la [urlPublica] si está
+/// ws/wss/http/https del relay y la [publicUrl] si está
 /// configurada, todas con el mismo path y query del pedido. En la
 /// raíz también vale la base sin `/` final, que es como firman
 /// los clientes NIP-86 (`u` = URL del relay).
@@ -173,14 +173,14 @@ String? pubkeyNip98({
 /// URLs accepted in the `u` tag for a request that arrived at
 /// [host] with [pathQuery] (the path plus `?query` when one
 /// was sent): the relay's ws/wss/http/https variants and
-/// [urlPublica] when configured, all with the request's own
+/// [publicUrl] when configured, all with the request's own
 /// path and query. At the root the bare base without a
 /// trailing `/` is also accepted, which is how NIP-86 clients
 /// sign (`u` = the relay URL). Pass the result as the `urls`
 /// argument of [nip98EventWithoutSignature] or [pubkeyNip98].
-Set<String> urlsNip98(String host, String pathQuery, String? urlPublica) {
+Set<String> urlsNip98(String host, String pathQuery, String? publicUrl) {
   final bases = <String>{
-    if (urlPublica != null) urlPublica,
+    if (publicUrl != null) publicUrl,
     'ws://$host',
     'wss://$host',
     'http://$host',

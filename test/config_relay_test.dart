@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/cache_lru.dart';
-import 'package:ndart/config_relay.dart';
+import 'package:ndart/relay_config.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
@@ -20,7 +20,7 @@ Future<File> _toml(Directory dir, String contenido) async {
 void main() {
   group('parser TOML', () {
     test('secciones, tipos y comentarios', () {
-      final tabla = parsearToml('''
+      final tabla = parseToml('''
 # comentario
 [server]
 name = "mi relay"  # comentario tras valor
@@ -35,9 +35,9 @@ reconnect_wait_seconds = 5
     });
 
     test('inválido tira FormatException con línea', () {
-      expect(() => parsearToml('[cache]\ngroups_mb =\n'),
+      expect(() => parseToml('[cache]\ngroups_mb =\n'),
           throwsFormatException);
-      expect(() => parsearToml('esto no es toml'), throwsFormatException);
+      expect(() => parseToml('esto no es toml'), throwsFormatException);
     });
   });
 
@@ -48,10 +48,10 @@ reconnect_wait_seconds = 5
 
     test('sin archivo: defaults, sin avisos', () {
       final (c, avisos) =
-          ConfigRelay.cargar(ruta: '${dir.path}/no.toml', entorno: {});
+          RelayConfig.load(path: '${dir.path}/no.toml', environment: {});
       // Ruta explícita inexistente avisa; los valores son default.
-      expect(c.nombre, 'ndart');
-      expect(c.maxConexionesPorIp, 100);
+      expect(c.name, 'ndart');
+      expect(c.maxConnectionsPerIp, 100);
       expect(avisos, isNotEmpty);
     });
 
@@ -68,46 +68,46 @@ verification_mb = 4
 max_connections_per_ip = 10
 max_message = 65536
 ''');
-      final (c, avisos) = ConfigRelay.cargar(ruta: f.path, entorno: {});
+      final (c, avisos) = RelayConfig.load(path: f.path, environment: {});
       expect(avisos, isEmpty);
-      expect(c.nombre, 'xlbit');
-      expect(c.iconoUrl, 'https://example.com/icon.png');
-      expect(c.cacheGruposMb, 8);
-      expect(c.cacheVerificacionMb, 4);
-      expect(c.maxConexionesPorIp, 10);
-      expect(c.maxMensaje, 65536);
+      expect(c.name, 'xlbit');
+      expect(c.iconUrl, 'https://example.com/icon.png');
+      expect(c.groupsCacheMb, 8);
+      expect(c.verificationCacheMb, 4);
+      expect(c.maxConnectionsPerIp, 10);
+      expect(c.maxMessage, 65536);
     });
 
     test('claves en español de 0.0.1 siguen como alias; inglés gana',
         () async {
       final f = await _toml(dir, '[servidor]\nnombre = "viejo"\ndescripcion = "relay viejo"\nicono_url = "https://example.com/icon.png"\npow_minimo = 3\n[cache]\ngrupos_mb = 8\ncola_salida_mb = 4\n[limites]\nmax_mensaje = 65536\nmax_conexiones_por_ip = 10\nreconexion_espera_segundos = 5\n[publicacion]\nauto_push = true\nrelays = ["wss://relay.example.com"]\nintervalo_segundos = 60\n[server]\nname = "nuevo"\n');
-      final (c, avisos) = ConfigRelay.cargar(ruta: f.path, entorno: {});
+      final (c, avisos) = RelayConfig.load(path: f.path, environment: {});
       expect(avisos, isEmpty);
-      expect(c.nombre, 'nuevo'); // English wins over the alias
-      expect(c.descripcion, 'relay viejo');
-      expect(c.iconoUrl, 'https://example.com/icon.png');
-      expect(c.powMinimo, 3);
-      expect(c.cacheGruposMb, 8);
-      expect(c.colaSalidaMb, 4);
-      expect(c.maxMensaje, 65536);
-      expect(c.maxConexionesPorIp, 10);
-      expect(c.reconexionEsperaSegundos, 5);
+      expect(c.name, 'nuevo'); // English wins over the alias
+      expect(c.description, 'relay viejo');
+      expect(c.iconUrl, 'https://example.com/icon.png');
+      expect(c.minPow, 3);
+      expect(c.groupsCacheMb, 8);
+      expect(c.outputQueueMb, 4);
+      expect(c.maxMessage, 65536);
+      expect(c.maxConnectionsPerIp, 10);
+      expect(c.reconnectWaitSeconds, 5);
       expect(c.autoPush, isTrue);
-      expect(c.relaysPublicacion, ['wss://relay.example.com']);
-      expect(c.intervaloPublicacionSegundos, 60);
+      expect(c.publicationRelays, ['wss://relay.example.com']);
+      expect(c.publicationIntervalSeconds, 60);
     });
 
     test('archivo inválido: aviso claro y defaults, no crash', () async {
       final f = await _toml(dir, '[cache]\ngroups_mb = "mucho"\n');
-      final (c, avisos) = ConfigRelay.cargar(ruta: f.path, entorno: {});
-      expect(c.cacheGruposMb, const ConfigRelay().cacheGruposMb);
+      final (c, avisos) = RelayConfig.load(path: f.path, environment: {});
+      expect(c.groupsCacheMb, const RelayConfig().groupsCacheMb);
       expect(avisos.join(), contains('groups_mb'));
     });
 
     test('icono_url inválida se ignora con aviso', () async {
       final f = await _toml(dir, '[server]\nicon_url = "no-es-url"\n');
-      final (c, avisos) = ConfigRelay.cargar(ruta: f.path, entorno: {});
-      expect(c.iconoUrl, isNull);
+      final (c, avisos) = RelayConfig.load(path: f.path, environment: {});
+      expect(c.iconUrl, isNull);
       expect(avisos.join(), contains('icon_url'));
     });
 
@@ -115,22 +115,22 @@ max_message = 65536
         () async {
       final f = await _toml(dir,
           '[server]\nicon_url = ""\nbanner_url = ""\nurl = ""\n');
-      final (c, avisos) = ConfigRelay.cargar(ruta: f.path, entorno: {});
-      expect(c.iconoUrl, isNull);
+      final (c, avisos) = RelayConfig.load(path: f.path, environment: {});
+      expect(c.iconUrl, isNull);
       expect(c.bannerUrl, isNull);
-      expect(c.urlPublica, isNull);
+      expect(c.publicUrl, isNull);
       expect(avisos, isEmpty);
     });
 
     test('entorno pisa al TOML; RELAY_RAM_MB reparte', () async {
       final f = await _toml(dir, '[server]\nmin_pow = 8\n');
-      final (c, _) = ConfigRelay.cargar(
-          ruta: f.path, entorno: {'RELAY_MIN_POW': '12'});
-      expect(c.powMinimo, 12);
-      final (chico, _) = ConfigRelay.cargar(
-          ruta: f.path, entorno: {'RELAY_RAM_MB': '128'});
+      final (c, _) = RelayConfig.load(
+          path: f.path, environment: {'RELAY_MIN_POW': '12'});
+      expect(c.minPow, 12);
+      final (chico, _) = RelayConfig.load(
+          path: f.path, environment: {'RELAY_RAM_MB': '128'});
       expect(chico.totalCacheMb, lessThan(160));
-      expect(chico.cacheGruposMb, lessThan(c.cacheGruposMb));
+      expect(chico.groupsCacheMb, lessThan(c.groupsCacheMb));
     });
   });
 
@@ -176,7 +176,7 @@ max_message = 65536
 
   group('enfriamiento de reconexión por IP', () {
     Future<({RelayNostr relay, AlmacenSqlite almacen, Directory dir})>
-        levantar(ConfigRelay config) async {
+        levantar(RelayConfig config) async {
       final dir = await Directory.systemTemp.createTemp('config_ws');
       final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db', config);
       final relay = RelayNostr(almacen, config: config);
@@ -187,8 +187,8 @@ max_message = 65536
     test('abuso enfría, cierre normal no, espera=0 desactiva', () async {
       // Abuso: tope 1 por IP, la segunda conexión se rechaza y
       // marca la IP; al cerrar la primera, reconectar espera.
-      final config = ConfigRelay(
-          maxConexionesPorIp: 1, reconexionEsperaSegundos: 5);
+      final config = RelayConfig(
+          maxConnectionsPerIp: 1, reconnectWaitSeconds: 5);
       final r = await levantar(config);
       addTearDown(() async {
         await r.relay.detener();
@@ -205,7 +205,7 @@ max_message = 65536
 
       // Honesto: cierra normal y reconecta al instante.
       final r2 = await levantar(
-          ConfigRelay(maxConexionesPorIp: 10, reconexionEsperaSegundos: 5));
+          RelayConfig(maxConnectionsPerIp: 10, reconnectWaitSeconds: 5));
       addTearDown(() async {
         await r2.relay.detener();
         r2.almacen.cerrar();
@@ -220,7 +220,7 @@ max_message = 65536
 
       // Espera 0: ni tras abuso hay enfriamiento.
       final r3 = await levantar(
-          ConfigRelay(maxConexionesPorIp: 1, reconexionEsperaSegundos: 0));
+          RelayConfig(maxConnectionsPerIp: 1, reconnectWaitSeconds: 0));
       addTearDown(() async {
         await r3.relay.detener();
         r3.almacen.cerrar();
@@ -236,13 +236,13 @@ max_message = 65536
     });
 
     test('NIP-11 declara identidad e icono del TOML', () async {
-      final config = ConfigRelay(
-        nombre: 'xlbit',
+      final config = RelayConfig(
+        name: 'xlbit',
         software: 'spacebit',
         version: '0.0.1',
-        descripcion: 'mi relay',
-        iconoUrl: 'https://example.com/icon.png',
-        maxConexionesPorIp: 10,
+        description: 'mi relay',
+        iconUrl: 'https://example.com/icon.png',
+        maxConnectionsPerIp: 10,
       );
       final r = await levantar(config);
       addTearDown(() async {

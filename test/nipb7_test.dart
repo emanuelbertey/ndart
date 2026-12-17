@@ -203,7 +203,7 @@ void main() {
       final ok = await publicar(cAutor, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-B7'), reason: nombre);
-      print('  rechazo $nombre: ${ok[3]}');
+      print('  rechazo $name: ${ok[3]}');
     }
 
     // Nada de lo rechazado pisó la lista válida.

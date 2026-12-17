@@ -140,7 +140,7 @@ String? _motivoZapSplit(Event evento) {
 /// Factura BOLT11 parseada: monto en millisats (null si la
 /// factura no trae monto), payment_hash y description_hash
 /// en hex.
-typedef _Factura = ({BigInt? millisats, String pago, String descripcion});
+typedef _Factura = ({BigInt? millisats, String pago, String description});
 
 int _polymodBolt11(List<int> valores) {
   const gen = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
@@ -246,7 +246,7 @@ _Factura? _parsearBolt11(String texto) {
     pos = inicio + largo;
   }
   if (pos != finCampos || pago == null || descripcion == null) return null;
-  return (millisats: millisats, pago: pago, descripcion: descripcion);
+  return (millisats: millisats, pago: pago, description: descripcion);
 }
 
 /// Valida el zap request 9734 embebido en el `description`:
@@ -471,7 +471,7 @@ String? invalidZapReason(Event evento) {
   }
   final hashDescripcion =
       sha256.convert(utf8.encode(description[1])).toString();
-  if (factura.descripcion != hashDescripcion) {
+  if (factura.description != hashDescripcion) {
     return _invalido('el description_hash de la factura no es el '
         'SHA-256 del tag description');
   }

@@ -348,7 +348,7 @@ void main() {
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-73'), reason: nombre);
-      print('  rechazo $nombre: ${ok[3]}');
+      print('  rechazo $name: ${ok[3]}');
     }
     // Raíz I con K que no coincide (pasa NIP-22, cae en 73).
     final comentarioRoto = Event.create(ana,
