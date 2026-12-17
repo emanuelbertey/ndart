@@ -1,6 +1,3 @@
-/// NIP-62 Request to Vanish: kind 62 con tags `relay`. Aplica a
-/// este relay si trae `ALL_RELAYS` o nuestra URL pública.
-///
 /// NIP-62 Request to Vanish: a kind 62 event with `relay` tags.
 /// It applies to this relay when it carries `ALL_RELAYS` or this
 /// relay's own public URL. This library only reads the request
@@ -11,31 +8,27 @@ library;
 
 import 'event.dart';
 
-/// Los relays nombrados por los tags `relay` del pedido.
-///
 /// The relays named by the request's `relay` tags, in tag order.
 /// Each value is either a relay URL or the special `ALL_RELAYS`.
 /// Tags with no value are skipped.
-List<String> relaysVanish(Event e) => [
-      for (final t in e.tags)
+List<String> relaysVanish(Event event) => [
+      for (final t in event.tags)
         if (t.length >= 2 && t[0] == 'relay') t[1],
     ];
 
-String _normalizar(String url) =>
+String _normalize(String url) =>
     url.trim().toLowerCase().replaceAll(RegExp(r'/+$'), '');
 
-/// Si el pedido de vanish aplica a este relay.
-///
 /// Whether the vanish request applies to this relay. It does
 /// when a `relay` tag says `ALL_RELAYS`, or when one names
 /// [publicUrl] (this relay's public URL). URL comparison
 /// ignores letter case, surrounding spaces and trailing
 /// slashes. With no public URL known, only `ALL_RELAYS`
 /// applies.
-bool vanishApplies(Event e, String? publicUrl) {
-  final relays = relaysVanish(e);
+bool vanishApplies(Event event, String? publicUrl) {
+  final relays = relaysVanish(event);
   if (relays.contains('ALL_RELAYS')) return true;
   if (publicUrl == null) return false;
-  final propia = _normalizar(publicUrl);
-  return relays.any((r) => _normalizar(r) == propia);
+  final own = _normalize(publicUrl);
+  return relays.any((r) => _normalize(r) == own);
 }

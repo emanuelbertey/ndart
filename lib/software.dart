@@ -1,33 +1,4 @@
-/// NIP-82, parte relay: aplicaciones de software. La ficha
-/// es el direccionable kind 32267 (`d` id de la app, `name`,
-/// plataformas `f` del Apéndice A, `summary`/`icon`/`image`/
-/// `t`/`url`/`repository`/`a` a un repo NIP-34/`license`
-/// SPDX), el release es el direccionable kind 30063 (`i` id
-/// de la app + `version` unidos en el `d` con `@`, canal
-/// `c`, plataformas `f` y assets `e`), el asset es el kind
-/// 3063 (`i`/`x` SHA-256/`version`/`m` MIME del Apéndice C/
-/// `f`, `url`/`size` y demás opcionales; Android exige
-/// `version_code` y un APK exige `apk_certificate_hash`),
-/// el set de curaduría es el direccionable kind 30267
-/// (NIP-51 con `f` de plataforma y `a` solo a fichas
-/// 32267), la prueba de identidad es el direccionable
-/// kind 30509 (`d` hash del certificado X.509, `signature`
-/// base64, `expiry` posterior al evento, `revoked`
-/// opcional) y el catálogo de relays es el reemplazable
-/// kind 10067 (tags `r` ws(s) con marca `read`/`write`,
-/// privados cifrados en `content` como en NIP-51).
-///
-/// El relay valida forma, guarda y difunde: verificar la
-/// firma del certificado contra el APK, que el hash `x`
-/// sea el del archivo descargado o que el release apunte a
-/// assets reales es del cliente que instala. El `i` de
-/// 30063/3063 es identificador de app, no contenido
-/// externo NIP-73, y el `r` de 10067 es relay ws(s), no
-/// URL web NIP-24 (esas exenciones viven en
-/// external_content.dart y profile.dart). Tags
-/// desconocidos pasan.
-///
-/// English: NIP-82, relay side: software applications. The
+/// NIP-82, relay side: software applications. The
 /// listing is the addressable kind 32267 (`d` app id, `name`,
 /// Appendix A platform `f` tags, `summary`/`icon`/`image`/
 /// `t`/`url`/`repository`/`a` to a NIP-34 repository/
@@ -65,17 +36,17 @@ import 'limits.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _control = RegExp(r'[\x00-\x1f\x7f]');
-final _espacios = RegExp(r'\s');
+final _spaces = RegExp(r'\s');
 final _version = RegExp(r'^v?[0-9A-Za-z]+([.\-_+][0-9A-Za-z]+)*$');
-final _canal = RegExp(r'^[a-z0-9][a-z0-9_-]*$');
-final _enteroPositivo = RegExp(r'^[1-9][0-9]*$');
+final _channel = RegExp(r'^[a-z0-9][a-z0-9_-]*$');
+final _positiveInt = RegExp(r'^[1-9][0-9]*$');
 final _spdx = RegExp(r'^[A-Za-z0-9][A-Za-z0-9.+-]*$');
 final _nipId = RegExp(r'^[0-9A-Za-z]{1,4}$');
 final _commit = RegExp(r'^([0-9a-f]{40}|[0-9a-f]{64})$');
 final _scpGit = RegExp(r'^[^@\s]+@[^:\s]+:.+$');
 
-/// Apéndice A: identificadores de plataforma.
-const _plataformas = {
+/// Appendix A: platform identifiers.
+const _platforms = {
   'android-arm64-v8a',
   'android-armeabi-v7a',
   'android-x86',
@@ -97,9 +68,9 @@ const _plataformas = {
   'wasi-wasm64',
 };
 
-/// Apéndice C: MIME de asset instalable/ejecutable. Los
-/// archivos genéricos (zip/gzip) y paquetes con
-/// dependencias (.deb/.rpm) quedan fuera de la spec.
+/// Appendix C: installable/executable asset MIME types.
+/// Generic archives (zip/gzip) and packages with
+/// dependencies (.deb/.rpm) are outside the spec.
 const _mimes = {
   'application/vnd.android.package-archive',
   'application/vnd.apple.ipa',
@@ -119,154 +90,156 @@ const _mimes = {
   'application/webbundle',
 };
 
-List<List<String>> _tags(Event evento, String nombre) => [
-      for (final t in evento.tags)
-        if (t.isNotEmpty && t[0] == nombre) t
+List<List<String>> _tags(Event event, String name) => [
+      for (final t in event.tags)
+        if (t.isNotEmpty && t[0] == name) t
     ];
 
-bool _urlConHost(String valor, Set<String> esquemas) {
-  if (_control.hasMatch(valor) || valor.contains(' ')) return false;
-  final uri = Uri.tryParse(valor);
+bool _urlWithHost(String value, Set<String> schemes) {
+  if (_control.hasMatch(value) || value.contains(' ')) return false;
+  final uri = Uri.tryParse(value);
   return uri != null &&
-      esquemas.contains(uri.scheme) &&
+      schemes.contains(uri.scheme) &&
       uri.host.isNotEmpty &&
       uri.userInfo.isEmpty;
 }
 
-/// Hint de relay en la posición 2 de un tag `a`/`e`:
-/// ausente o vacío vale, si viene es URL ws(s).
-bool _hintValido(List<String> tag) =>
-    tag.length < 3 || tag[2].isEmpty || _urlConHost(tag[2], {'ws', 'wss'});
+/// Relay hint at position 2 of an `a`/`e` tag: absent or
+/// empty is fine; when present it is a ws(s) URL.
+bool _validHint(List<String> tag) =>
+    tag.length < 3 || tag[2].isEmpty || _urlWithHost(tag[2], {'ws', 'wss'});
 
-/// Tag único `["nombre", valor]` no vacío; devuelve el
-/// valor o null dejando el motivo en [motivo].
-({String? valor, String? motivo}) _unico(
-  Event evento,
-  String nombre, {
-  required bool requerido,
+/// Single non-empty `["name", value]` tag; returns the
+/// value, or null leaving the reason in [reason].
+({String? value, String? reason}) _single(
+  Event event,
+  String name, {
+  required bool requiredValue,
   required String description,
 }) {
-  final tags = _tags(evento, nombre);
+  final tags = _tags(event, name);
   if (tags.isEmpty) {
-    return requerido
+    return requiredValue
         ? (
-            valor: null,
-            motivo: 'invalid: kind ${evento.kind} exige un tag '
-                '$nombre ($description) (NIP-82)'
+            value: null,
+            reason: 'invalid: kind ${event.kind} exige un tag '
+                '$name ($description) (NIP-82)'
           )
-        : (valor: null, motivo: null);
+        : (value: null, reason: null);
   }
   if (tags.length > 1 ||
       tags.single.length != 2 ||
       tags.single[1].isEmpty ||
       _control.hasMatch(tags.single[1])) {
     return (
-      valor: null,
-      motivo: 'invalid: tag $nombre debe ser único y no vacío '
+      value: null,
+      reason: 'invalid: tag $name debe ser único y no vacío '
           '($description) (NIP-82)'
     );
   }
-  return (valor: tags.single[1], motivo: null);
+  return (value: tags.single[1], reason: null);
 }
 
-/// Id de app: cualquier string según la spec (reverse
-/// domain recomendado), pero sin espacios ni `@` para que
-/// el `d` del release (`<app-id>@<version>`) se pueda
-/// partir sin ambigüedad.
-bool _idAppValido(String valor) =>
-    valor.isNotEmpty &&
-    !valor.contains('@') &&
-    !_espacios.hasMatch(valor) &&
-    !_control.hasMatch(valor);
+/// App id: any string per the spec (reverse domain
+/// recommended), but with no spaces or `@` so the release
+/// `d` (`<app-id>@<version>`) can be split unambiguously.
+bool _validAppId(String value) =>
+    value.isNotEmpty &&
+    !value.contains('@') &&
+    !_spaces.hasMatch(value) &&
+    !_control.hasMatch(value);
 
-/// Plataformas `f`: al menos una (o exactamente una si
-/// [exactamenteUna]), del Apéndice A y sin repetir.
-String? _plataformasInvalidas(Event evento, {bool exactamenteUna = false}) {
-  final fs = _tags(evento, 'f');
-  if (fs.isEmpty || (exactamenteUna && fs.length != 1)) {
-    return 'invalid: kind ${evento.kind} exige '
-        '${exactamenteUna ? 'un solo' : 'al menos un'} tag f '
+/// `f` platforms: at least one (or exactly one when
+/// [exactlyOne]), from Appendix A, with no repeats.
+String? _invalidPlatforms(Event event, {bool exactlyOne = false}) {
+  final fs = _tags(event, 'f');
+  if (fs.isEmpty || (exactlyOne && fs.length != 1)) {
+    return 'invalid: kind ${event.kind} exige '
+        '${exactlyOne ? 'un solo' : 'al menos un'} tag f '
         'de plataforma (NIP-82)';
   }
-  final vistas = <String>{};
+  final seen = <String>{};
   for (final f in fs) {
-    if (f.length != 2 || !_plataformas.contains(f[1])) {
+    if (f.length != 2 || !_platforms.contains(f[1])) {
       return 'invalid: plataforma f "${f.length > 1 ? f[1] : ''}" '
           'no es del Apéndice A (NIP-82)';
     }
-    if (!vistas.add(f[1])) {
+    if (!seen.add(f[1])) {
       return 'invalid: plataforma f repetida ${f[1]} (NIP-82)';
     }
   }
   return null;
 }
 
-/// Coordenada `kind:pubkey:d` ya partida; el `d` puede
-/// traer `:` adentro. null si no tiene esa forma.
-({int kind, String pubkey, String d})? _coordenada(String valor) {
-  final i1 = valor.indexOf(':');
+/// Already-split `kind:pubkey:d` coordinate; the `d` may
+/// contain `:` inside. Null when it does not have that shape.
+({int kind, String pubkey, String d})? _coordinate(String value) {
+  final i1 = value.indexOf(':');
   if (i1 <= 0) return null;
-  final i2 = valor.indexOf(':', i1 + 1);
+  final i2 = value.indexOf(':', i1 + 1);
   if (i2 < 0) return null;
-  final kind = int.tryParse(valor.substring(0, i1));
+  final kind = int.tryParse(value.substring(0, i1));
   if (kind == null || kind < 0 || kind > 65535) return null;
-  final pubkey = valor.substring(i1 + 1, i2);
+  final pubkey = value.substring(i1 + 1, i2);
   if (!_hex64.hasMatch(pubkey)) return null;
-  return (kind: kind, pubkey: pubkey, d: valor.substring(i2 + 1));
+  return (kind: kind, pubkey: pubkey, d: value.substring(i2 + 1));
 }
 
-String? _fichaInvalida(Event evento) {
-  final d = _unico(evento, 'd', requerido: true, description: 'id de la app');
-  if (d.motivo != null) return d.motivo;
-  if (!_idAppValido(d.valor!)) {
+String? _invalidListing(Event event) {
+  final d =
+      _single(event, 'd', requiredValue: true, description: 'id de la app');
+  if (d.reason != null) return d.reason;
+  if (!_validAppId(d.value!)) {
     return 'invalid: d de la ficha debe ser el id de la app, '
         'sin espacios ni @ (NIP-82)';
   }
-  final name = _unico(evento, 'name', requerido: true, description: 'nombre');
-  if (name.motivo != null) return name.motivo;
-  final motivoF = _plataformasInvalidas(evento);
-  if (motivoF != null) return motivoF;
+  final name =
+      _single(event, 'name', requiredValue: true, description: 'nombre');
+  if (name.reason != null) return name.reason;
+  final fReason = _invalidPlatforms(event);
+  if (fReason != null) return fReason;
   final summary =
-      _unico(evento, 'summary', requerido: false, description: 'resumen');
-  if (summary.motivo != null) return summary.motivo;
-  final icon = _unico(evento, 'icon', requerido: false, description: 'icono');
-  if (icon.motivo != null) return icon.motivo;
-  if (icon.valor != null && !_urlConHost(icon.valor!, {'http', 'https'})) {
+      _single(event, 'summary', requiredValue: false, description: 'resumen');
+  if (summary.reason != null) return summary.reason;
+  final icon =
+      _single(event, 'icon', requiredValue: false, description: 'icono');
+  if (icon.reason != null) return icon.reason;
+  if (icon.value != null && !_urlWithHost(icon.value!, {'http', 'https'})) {
     return 'invalid: tag icon debe ser URL http(s) (NIP-82)';
   }
-  final imagenes = <String>{};
-  for (final imagen in _tags(evento, 'image')) {
-    if (imagen.length != 2 || !_urlConHost(imagen[1], {'http', 'https'})) {
+  final images = <String>{};
+  for (final image in _tags(event, 'image')) {
+    if (image.length != 2 || !_urlWithHost(image[1], {'http', 'https'})) {
       return 'invalid: tag image debe ser '
           '["image", <url http(s)>] (NIP-82)';
     }
-    if (!imagenes.add(imagen[1])) {
+    if (!images.add(image[1])) {
       return 'invalid: tag image repetido (NIP-82)';
     }
   }
-  final url = _unico(evento, 'url', requerido: false, description: 'web');
-  if (url.motivo != null) return url.motivo;
-  if (url.valor != null && !_urlConHost(url.valor!, {'http', 'https'})) {
+  final url = _single(event, 'url', requiredValue: false, description: 'web');
+  if (url.reason != null) return url.reason;
+  if (url.value != null && !_urlWithHost(url.value!, {'http', 'https'})) {
     return 'invalid: tag url debe ser URL http(s) (NIP-82)';
   }
-  final repo = _unico(evento, 'repository',
-      requerido: false, description: 'repo clonable');
-  if (repo.motivo != null) return repo.motivo;
-  if (repo.valor != null &&
-      !_urlConHost(repo.valor!, {'https', 'git', 'ssh'}) &&
-      !_scpGit.hasMatch(repo.valor!)) {
+  final repo = _single(event, 'repository',
+      requiredValue: false, description: 'repo clonable');
+  if (repo.reason != null) return repo.reason;
+  if (repo.value != null &&
+      !_urlWithHost(repo.value!, {'https', 'git', 'ssh'}) &&
+      !_scpGit.hasMatch(repo.value!)) {
     return 'invalid: tag repository debe ser una URL que '
         'git clone acepte (https/git/ssh o git@host:path) '
         '(NIP-82)';
   }
-  // Puntero opcional al repo NIP-34: solo coordenadas 30617.
+  // Optional pointer to the NIP-34 repo: 30617 coordinates only.
   final repos = <String>{};
-  for (final a in _tags(evento, 'a')) {
-    if (a.length < 2 || !_hintValido(a)) {
+  for (final a in _tags(event, 'a')) {
+    if (a.length < 2 || !_validHint(a)) {
       return 'invalid: tag a de la ficha sin coordenada o con '
           'relay hint que no es ws(s) (NIP-82)';
     }
-    final coord = _coordenada(a[1]);
+    final coord = _coordinate(a[1]);
     if (coord == null || coord.kind != 30617 || coord.d.isEmpty) {
       return 'invalid: tag a de la ficha solo apunta a un repo '
           '30617:<pubkey>:<repo-id> (NIP-82)';
@@ -276,44 +249,46 @@ String? _fichaInvalida(Event evento) {
     }
   }
   final license =
-      _unico(evento, 'license', requerido: false, description: 'SPDX');
-  if (license.motivo != null) return license.motivo;
-  if (license.valor != null && !_spdx.hasMatch(license.valor!)) {
+      _single(event, 'license', requiredValue: false, description: 'SPDX');
+  if (license.reason != null) return license.reason;
+  if (license.value != null && !_spdx.hasMatch(license.value!)) {
     return 'invalid: tag license debe ser un id SPDX (NIP-82)';
   }
   return null;
 }
 
-String? _releaseInvalido(Event evento) {
-  final i = _unico(evento, 'i', requerido: true, description: 'id de la app');
-  if (i.motivo != null) return i.motivo;
-  if (!_idAppValido(i.valor!)) {
+String? _invalidRelease(Event event) {
+  final i =
+      _single(event, 'i', requiredValue: true, description: 'id de la app');
+  if (i.reason != null) return i.reason;
+  if (!_validAppId(i.value!)) {
     return 'invalid: i del release debe ser el id de la app, '
         'sin espacios ni @ (NIP-82)';
   }
   final version =
-      _unico(evento, 'version', requerido: true, description: 'versión');
-  if (version.motivo != null) return version.motivo;
-  if (!_version.hasMatch(version.valor!)) {
+      _single(event, 'version', requiredValue: true, description: 'versión');
+  if (version.reason != null) return version.reason;
+  if (!_version.hasMatch(version.value!)) {
     return 'invalid: version del release mal formada (NIP-82)';
   }
-  final d = _unico(evento, 'd', requerido: true, description: 'app@versión');
-  if (d.motivo != null) return d.motivo;
-  if (d.valor != '${i.valor}@${version.valor}') {
+  final d =
+      _single(event, 'd', requiredValue: true, description: 'app@versión');
+  if (d.reason != null) return d.reason;
+  if (d.value != '${i.value}@${version.value}') {
     return 'invalid: d del release debe ser '
         '<app-id>@<version> de sus tags i/version (NIP-82)';
   }
-  final c = _unico(evento, 'c', requerido: true, description: 'canal');
-  if (c.motivo != null) return c.motivo;
-  if (!_canal.hasMatch(c.valor!)) {
+  final c = _single(event, 'c', requiredValue: true, description: 'canal');
+  if (c.reason != null) return c.reason;
+  if (!_channel.hasMatch(c.value!)) {
     return 'invalid: canal c debe ser main/beta/nightly/dev '
         'o un id custom en minúsculas (NIP-82)';
   }
-  final motivoF = _plataformasInvalidas(evento);
-  if (motivoF != null) return motivoF;
+  final fReason = _invalidPlatforms(event);
+  if (fReason != null) return fReason;
   final assets = <String>{};
-  for (final e in _tags(evento, 'e')) {
-    if (e.length < 2 || !_hex64.hasMatch(e[1]) || !_hintValido(e)) {
+  for (final e in _tags(event, 'e')) {
+    if (e.length < 2 || !_hex64.hasMatch(e[1]) || !_validHint(e)) {
       return 'invalid: tag e del release debe ser '
           '["e", <id de asset hex64>, <relay hint ws(s)>] '
           '(NIP-82)';
@@ -328,37 +303,38 @@ String? _releaseInvalido(Event evento) {
   return null;
 }
 
-String? _assetInvalido(Event evento) {
-  final i = _unico(evento, 'i', requerido: true, description: 'id de la app');
-  if (i.motivo != null) return i.motivo;
-  if (!_idAppValido(i.valor!)) {
+String? _invalidAsset(Event event) {
+  final i =
+      _single(event, 'i', requiredValue: true, description: 'id de la app');
+  if (i.reason != null) return i.reason;
+  if (!_validAppId(i.value!)) {
     return 'invalid: i del asset debe ser el id de la app, '
         'sin espacios ni @ (NIP-82)';
   }
-  final x = _unico(evento, 'x', requerido: true, description: 'SHA-256');
-  if (x.motivo != null) return x.motivo;
-  if (!_hex64.hasMatch(x.valor!)) {
+  final x = _single(event, 'x', requiredValue: true, description: 'SHA-256');
+  if (x.reason != null) return x.reason;
+  if (!_hex64.hasMatch(x.value!)) {
     return 'invalid: x del asset debe ser el SHA-256 hex64 '
         'del archivo (NIP-82)';
   }
   final version =
-      _unico(evento, 'version', requerido: true, description: 'versión');
-  if (version.motivo != null) return version.motivo;
-  if (!_version.hasMatch(version.valor!)) {
+      _single(event, 'version', requiredValue: true, description: 'versión');
+  if (version.reason != null) return version.reason;
+  if (!_version.hasMatch(version.value!)) {
     return 'invalid: version del asset mal formada (NIP-82)';
   }
-  final m = _unico(evento, 'm', requerido: true, description: 'MIME');
-  if (m.motivo != null) return m.motivo;
-  if (!_mimes.contains(m.valor)) {
+  final m = _single(event, 'm', requiredValue: true, description: 'MIME');
+  if (m.reason != null) return m.reason;
+  if (!_mimes.contains(m.value)) {
     return 'invalid: m del asset no es un MIME instalable '
         'del Apéndice C (NIP-82)';
   }
-  final motivoF = _plataformasInvalidas(evento);
-  if (motivoF != null) return motivoF;
-  final plataformas = [for (final f in _tags(evento, 'f')) f[1]];
+  final fReason = _invalidPlatforms(event);
+  if (fReason != null) return fReason;
+  final platforms = [for (final f in _tags(event, 'f')) f[1]];
   final urls = <String>{};
-  for (final url in _tags(evento, 'url')) {
-    if (url.length != 2 || !_urlConHost(url[1], {'http', 'https'})) {
+  for (final url in _tags(event, 'url')) {
+    if (url.length != 2 || !_urlWithHost(url[1], {'http', 'https'})) {
       return 'invalid: tag url del asset debe ser '
           '["url", <url http(s)>] (NIP-82)';
     }
@@ -366,20 +342,20 @@ String? _assetInvalido(Event evento) {
       return 'invalid: tag url del asset repetido (NIP-82)';
     }
   }
-  for (final nombre in [
+  for (final name in [
     'size',
     'version_code',
     'min_allowed_version_code',
   ]) {
-    final tag = _unico(evento, nombre,
-        requerido: false, description: 'entero positivo');
-    if (tag.motivo != null) return tag.motivo;
-    if (tag.valor != null && !_enteroPositivo.hasMatch(tag.valor!)) {
-      return 'invalid: tag $nombre del asset debe ser un '
+    final tag = _single(event, name,
+        requiredValue: false, description: 'entero positivo');
+    if (tag.reason != null) return tag.reason;
+    if (tag.value != null && !_positiveInt.hasMatch(tag.value!)) {
+      return 'invalid: tag $name del asset debe ser un '
           'entero positivo (NIP-82)';
     }
   }
-  for (final nombre in [
+  for (final name in [
     'min_platform_version',
     'target_platform_version',
     'variant',
@@ -387,21 +363,20 @@ String? _assetInvalido(Event evento) {
     'min_allowed_version',
   ]) {
     final tag =
-        _unico(evento, nombre, requerido: false, description: 'opcional');
-    if (tag.motivo != null) return tag.motivo;
-    if (tag.valor != null &&
-        (nombre == 'filename' && tag.valor!.contains('/'))) {
+        _single(event, name, requiredValue: false, description: 'opcional');
+    if (tag.reason != null) return tag.reason;
+    if (tag.value != null && (name == 'filename' && tag.value!.contains('/'))) {
       return 'invalid: filename del asset es el nombre '
           'original, sin ruta (NIP-82)';
     }
-    if (tag.valor != null &&
-        nombre == 'min_allowed_version' &&
-        !_version.hasMatch(tag.valor!)) {
+    if (tag.value != null &&
+        name == 'min_allowed_version' &&
+        !_version.hasMatch(tag.value!)) {
       return 'invalid: min_allowed_version mal formada (NIP-82)';
     }
   }
   final nips = <String>{};
-  for (final nip in _tags(evento, 'supported_nip')) {
+  for (final nip in _tags(event, 'supported_nip')) {
     if (nip.length != 2 || !_nipId.hasMatch(nip[1])) {
       return 'invalid: supported_nip debe ser un id de NIP '
           '(NIP-82)';
@@ -411,18 +386,18 @@ String? _assetInvalido(Event evento) {
     }
   }
   final commit =
-      _unico(evento, 'commit', requerido: false, description: 'commit');
-  if (commit.motivo != null) return commit.motivo;
-  if (commit.valor != null && !_commit.hasMatch(commit.valor!)) {
+      _single(event, 'commit', requiredValue: false, description: 'commit');
+  if (commit.reason != null) return commit.reason;
+  if (commit.value != null && !_commit.hasMatch(commit.value!)) {
     return 'invalid: commit del asset debe ser hex de 40 o '
         '64 (NIP-82)';
   }
-  final esAndroid = plataformas.any((f) => f.startsWith('android-'));
-  if (esAndroid && _tags(evento, 'version_code').isEmpty) {
+  final isAndroid = platforms.any((f) => f.startsWith('android-'));
+  if (isAndroid && _tags(event, 'version_code').isEmpty) {
     return 'invalid: asset Android exige version_code (NIP-82)';
   }
   final hashes = <String>{};
-  for (final hash in _tags(evento, 'apk_certificate_hash')) {
+  for (final hash in _tags(event, 'apk_certificate_hash')) {
     if (hash.length != 2 || !_hex64.hasMatch(hash[1])) {
       return 'invalid: apk_certificate_hash debe ser el '
           'SHA-256 hex64 del certificado (NIP-82)';
@@ -431,37 +406,37 @@ String? _assetInvalido(Event evento) {
       return 'invalid: apk_certificate_hash repetido (NIP-82)';
     }
   }
-  if (m.valor == 'application/vnd.android.package-archive' && hashes.isEmpty) {
+  if (m.value == 'application/vnd.android.package-archive' && hashes.isEmpty) {
     return 'invalid: asset APK exige apk_certificate_hash '
         '(NIP-82)';
   }
   return null;
 }
 
-String? _curaduriaInvalida(Event evento) {
-  final d = _unico(evento, 'd', requerido: true, description: 'id del set');
-  if (d.motivo != null) return d.motivo;
-  for (final nombre in ['title', 'description']) {
+String? _invalidCuration(Event event) {
+  final d = _single(event, 'd', requiredValue: true, description: 'id del set');
+  if (d.reason != null) return d.reason;
+  for (final name in ['title', 'description']) {
     final tag =
-        _unico(evento, nombre, requerido: false, description: 'metadata');
-    if (tag.motivo != null) return tag.motivo;
+        _single(event, name, requiredValue: false, description: 'metadata');
+    if (tag.reason != null) return tag.reason;
   }
   final image =
-      _unico(evento, 'image', requerido: false, description: 'imagen');
-  if (image.motivo != null) return image.motivo;
-  if (image.valor != null && !_urlConHost(image.valor!, {'http', 'https'})) {
+      _single(event, 'image', requiredValue: false, description: 'imagen');
+  if (image.reason != null) return image.reason;
+  if (image.value != null && !_urlWithHost(image.value!, {'http', 'https'})) {
     return 'invalid: tag image del set debe ser URL http(s) '
         '(NIP-82)';
   }
-  final motivoF = _plataformasInvalidas(evento, exactamenteUna: true);
-  if (motivoF != null) return motivoF;
+  final fReason = _invalidPlatforms(event, exactlyOne: true);
+  if (fReason != null) return fReason;
   final apps = <String>{};
-  for (final a in _tags(evento, 'a')) {
-    if (a.length < 2 || !_hintValido(a)) {
+  for (final a in _tags(event, 'a')) {
+    if (a.length < 2 || !_validHint(a)) {
       return 'invalid: tag a del set sin coordenada o con '
           'relay hint que no es ws(s) (NIP-82)';
     }
-    final coord = _coordenada(a[1]);
+    final coord = _coordinate(a[1]);
     if (coord == null || coord.kind != 32267 || coord.d.isEmpty) {
       return 'invalid: el set solo admite a a fichas '
           '32267:<pubkey>:<app-id> (NIP-82)';
@@ -473,18 +448,19 @@ String? _curaduriaInvalida(Event evento) {
   return null;
 }
 
-String? _pruebaInvalida(Event evento) {
-  final d = _unico(evento, 'd', requerido: true, description: 'certificado');
-  if (d.motivo != null) return d.motivo;
-  if (!_hex64.hasMatch(d.valor!)) {
+String? _invalidProof(Event event) {
+  final d =
+      _single(event, 'd', requiredValue: true, description: 'certificado');
+  if (d.reason != null) return d.reason;
+  if (!_hex64.hasMatch(d.value!)) {
     return 'invalid: d de la prueba debe ser el SHA-256 '
         'hex64 del certificado DER (NIP-82)';
   }
-  final firma =
-      _unico(evento, 'signature', requerido: true, description: 'firma');
-  if (firma.motivo != null) return firma.motivo;
+  final signature =
+      _single(event, 'signature', requiredValue: true, description: 'firma');
+  if (signature.reason != null) return signature.reason;
   try {
-    if (base64Decode(firma.valor!).isEmpty) {
+    if (base64Decode(signature.value!).isEmpty) {
       return 'invalid: signature de la prueba vacía (NIP-82)';
     }
   } catch (_) {
@@ -492,40 +468,40 @@ String? _pruebaInvalida(Event evento) {
         '(NIP-82)';
   }
   final expiry =
-      _unico(evento, 'expiry', requerido: true, description: 'vencimiento');
-  if (expiry.motivo != null) return expiry.motivo;
-  final vence = int.tryParse(expiry.valor!);
-  if (vence == null || vence <= evento.createdAt) {
+      _single(event, 'expiry', requiredValue: true, description: 'vencimiento');
+  if (expiry.reason != null) return expiry.reason;
+  final expiryValue = int.tryParse(expiry.value!);
+  if (expiryValue == null || expiryValue <= event.createdAt) {
     return 'invalid: expiry de la prueba debe ser un unix '
         'posterior al created_at (NIP-82)';
   }
-  final revocados = _tags(evento, 'revoked');
-  if (revocados.length > 1 ||
-      (revocados.isNotEmpty && revocados.single.length != 2)) {
+  final revoked = _tags(event, 'revoked');
+  if (revoked.length > 1 ||
+      (revoked.isNotEmpty && revoked.single.length != 2)) {
     return 'invalid: tag revoked debe ser único '
         '["revoked", <motivo>] (NIP-82)';
   }
   return null;
 }
 
-String? _catalogoInvalido(Event evento) {
-  // Privados cifrados en content (NIP-51); en texto plano
-  // no entran, igual que en lists.dart.
-  final contenido = evento.content.trim();
-  if (contenido.startsWith('[') || contenido.startsWith('{')) {
+String? _invalidCatalog(Event event) {
+  // Private entries encrypted in content (NIP-51); plain
+  // text ones do not get in, as in lists.dart.
+  final contentValue = event.content.trim();
+  if (contentValue.startsWith('[') || contentValue.startsWith('{')) {
     try {
-      boundedJsonDecode(contenido);
+      boundedJsonDecode(contentValue);
       return 'invalid: relays privados del catálogo en texto '
           'plano, deben ir cifrados (NIP-82)';
     } catch (_) {
-      // No es JSON: es ciphertext, no es asunto del relay.
+      // Not JSON: it is ciphertext, none of the relay's business.
     }
   }
   final relays = <String>{};
-  for (final r in _tags(evento, 'r')) {
+  for (final r in _tags(event, 'r')) {
     if (r.length < 2 ||
         r.length > 3 ||
-        !_urlConHost(r[1], {'ws', 'wss'}) ||
+        !_urlWithHost(r[1], {'ws', 'wss'}) ||
         (r.length == 3 && !{'read', 'write'}.contains(r[2]))) {
       return 'invalid: tag r del catálogo debe ser '
           '["r", <url ws(s)>, read|write opcional] (NIP-82)';
@@ -538,27 +514,24 @@ String? _catalogoInvalido(Event evento) {
   return null;
 }
 
-/// null si no es de software o si está bien formado según
-/// NIP-82.
-///
-/// English: null when the event is not a software event
+/// Null when the event is not a software event
 /// (kinds 32267, 30063, 3063, 30267, 30509 and 10067) or
 /// when it is well formed under NIP-82; otherwise the
 /// rejection reason.
-String? invalidSoftwareReason(Event evento) {
-  switch (evento.kind) {
+String? invalidSoftwareReason(Event event) {
+  switch (event.kind) {
     case 32267:
-      return _fichaInvalida(evento);
+      return _invalidListing(event);
     case 30063:
-      return _releaseInvalido(evento);
+      return _invalidRelease(event);
     case 3063:
-      return _assetInvalido(evento);
+      return _invalidAsset(event);
     case 30267:
-      return _curaduriaInvalida(evento);
+      return _invalidCuration(event);
     case 30509:
-      return _pruebaInvalida(evento);
+      return _invalidProof(event);
     case 10067:
-      return _catalogoInvalido(evento);
+      return _invalidCatalog(event);
     default:
       return null;
   }

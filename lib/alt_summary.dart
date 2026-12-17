@@ -1,29 +1,3 @@
-/// NIP-31, parte relay: resumen legible para kinds desconocidos.
-///
-/// Forma de la spec: `["alt", <resumen en texto plano>]` en un
-/// evento de un kind custom que no se lee como texto, para que
-/// un cliente que solo conoce kind 1 pueda mostrar de qué se
-/// trata cuando el evento aparece referenciado. Mostrarlo (o
-/// no) es del cliente; el relay guarda y difunde tal cual.
-///
-/// La spec está marcada `unrecommended` ("unnecessarily
-/// bloated") y el tag es un SHOULD del cliente que crea el
-/// kind, no un requisito del relay: sin `alt` el evento entra
-/// igual, porque el relay no sabe qué kinds son "custom" para
-/// cada cliente ni puede exigir un resumen a kinds conocidos
-/// que ya lo traen por su propia NIP (p. ej. 1063/21/64).
-///
-/// Acá se valida la forma donde aparezca: a lo sumo un tag
-/// (dos resúmenes serían ambiguos para el cliente que muestra
-/// el fallback), exactamente dos elementos y resumen no vacío
-/// ni solo espacios. Que sea "corto" es recomendación sin
-/// número en la spec, no un límite: un resumen largo entra y
-/// el cliente lo recorta al mostrar. Como no es tag de una
-/// letra, no se filtra por `#alt` (NIP-01/12). Archivo (94),
-/// video (71) y billetera (13194) ya rechazaban su `alt` con
-/// su propio mensaje; este validador corre después de esos
-/// para no cambiarles el rechazo.
-///
 /// NIP-31, relay side: a human-readable summary for unknown
 /// kinds.
 ///
@@ -57,9 +31,7 @@ library;
 
 import 'event.dart';
 
-/// null si el evento está bien formado según NIP-31.
-///
-/// Returns `null` when [evento] is well formed under NIP-31,
+/// Returns `null` when [event] is well formed under NIP-31,
 /// and the rejection reason otherwise.
 ///
 /// An event with no `alt` tag is always fine: the summary is
@@ -70,13 +42,13 @@ import 'event.dart';
 /// element, and that summary must be non-empty plain text
 /// with no control characters other than newlines. Its
 /// length is not capped: "short" has no number in the spec.
-String? invalidAltSummaryReason(Event evento) {
-  if (!evento.hasTag('alt')) return null;
-  var vistos = 0;
-  for (final t in evento.tags) {
+String? invalidAltSummaryReason(Event event) {
+  if (!event.hasTag('alt')) return null;
+  var seen = 0;
+  for (final t in event.tags) {
     if (t.isEmpty || t[0] != 'alt') continue;
-    vistos++;
-    if (vistos > 1) {
+    seen++;
+    if (seen > 1) {
       return 'invalid: tag alt duplicado (NIP-31)';
     }
     if (t.length != 2) {
