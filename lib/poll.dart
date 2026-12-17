@@ -54,7 +54,7 @@ bool _urlRelayValida(String valor) {
 /// Returns null when [evento] is neither a poll nor a poll
 /// response, or when it is well formed; otherwise returns
 /// the rejection reason for the relay to send back.
-String? motivoEncuestaInvalida(Evento evento) {
+String? invalidPollReason(Evento evento) {
   if (evento.kind == 1068) return _motivoEncuesta(evento);
   if (evento.kind == 1018) return _motivoRespuesta(evento);
   return null;

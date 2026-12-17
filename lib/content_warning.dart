@@ -9,7 +9,7 @@
 /// evento tal cual, sin censurar ni ocultar nada por su
 /// cuenta. La calificación fina va con `L`/`l` de NIP-32
 /// (namespace `content-warning` u otro), que ya valida
-/// etiqueta.dart y sí es filtrable por `#L`/`#l`;
+/// label.dart y sí es filtrable por `#L`/`#l`;
 /// `content-warning` no es tag de una letra, así que no se
 /// filtra por `#content-warning` (NIP-01/12).
 ///
@@ -32,7 +32,7 @@
 /// broadcasts the event as-is, censoring or hiding nothing
 /// on its own. Fine-grained labeling goes through the
 /// NIP-32 `L`/`l` tags (namespace `content-warning` or
-/// another), which etiqueta.dart already validates and
+/// another), which label.dart already validates and
 /// which are filterable by `#L`/`#l`; `content-warning` is
 /// not a single-letter tag, so it cannot be filtered by
 /// `#content-warning` (NIP-01/12).

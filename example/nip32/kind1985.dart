@@ -20,7 +20,7 @@
 //   dart run example/nip32/kind1985.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/etiqueta.dart';
+import 'package:ndart/label.dart';
 import 'package:ndart/evento.dart';
 
 void main() {
@@ -43,7 +43,7 @@ void main() {
         ['e', note.id],
         ['p', ana.publica],
       ]);
-  print('license valid: ${motivoEtiquetaInvalida(license) == null}');
+  print('license valid: ${invalidLabelReason(license) == null}');
 
   // Without `L`, the mark is optional (`ugc` is implied):
   // here a topic label over two people.
@@ -53,7 +53,7 @@ void main() {
     ['p', ana.publica],
     ['p', beto.publica],
   ]);
-  print('topic valid: ${motivoEtiquetaInvalida(topic) == null}');
+  print('topic valid: ${invalidLabelReason(topic) == null}');
 
   // Self-report: `L`/`l` on a kind 1 label the note itself.
   final selfReport = Evento.crear(ana,
@@ -65,7 +65,7 @@ void main() {
         ['l', 'MIT', 'license'],
       ]);
   print('self-report valid: '
-      '${motivoEtiquetaInvalida(selfReport) == null}');
+      '${invalidLabelReason(selfReport) == null}');
 
   // The mark must match a declared `L`, so the relay
   // rejects this label instead of storing it.
@@ -75,5 +75,5 @@ void main() {
     ['l', 'MIT', 'other-namespace'],
     ['e', note.id],
   ]);
-  print('undeclared mark: ${motivoEtiquetaInvalida(broken)}');
+  print('undeclared mark: ${invalidLabelReason(broken)}');
 }

@@ -23,9 +23,9 @@
 /// `t` es etiqueta libre del repo/PR/issue —, y `r` URL web
 /// http(s) — salvo kind 30315,
 /// donde NIP-38 define `r` como enlace URI cualquiera
-/// (p. ej. `spotify:...`) y ya lo valida estado.dart, kind
+/// (p. ej. `spotify:...`) y ya lo valida status.dart, kind
 /// 9802, donde NIP-84 define `r` como URL o texto libre de
-/// la fuente y ya lo valida destacado.dart, los kinds git
+/// la fuente y ya lo valida highlight.dart, los kinds git
 /// de NIP-34, donde `r` es id de commit (git.dart), y kind
 /// 10067, donde NIP-82 define `r` como relay ws(s) del
 /// catálogo de apps (software.dart) y kind 37516, donde
@@ -64,9 +64,9 @@
 /// where `t` is a free repo/PR/issue label — and `r` is an
 /// http(s) web URL — except kind 10002 (relay list), kind
 /// 30315, where NIP-38 defines `r` as any URI link (for
-/// example `spotify:...`) and estado.dart already validates
+/// example `spotify:...`) and status.dart already validates
 /// it, kind 9802, where NIP-84 defines `r` as a URL or
-/// free source text and destacado.dart already validates
+/// free source text and highlight.dart already validates
 /// it, the NIP-34 git kinds, where `r` is a commit id
 /// (git.dart), kind 10067, where NIP-82 defines `r` as a
 /// ws(s) relay of the app catalog (software.dart), and kind

@@ -21,7 +21,7 @@
 //   dart run example/nip53/kind30311.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/en_vivo.dart';
+import 'package:ndart/live.dart';
 import 'package:ndart/evento.dart';
 
 void main() {
@@ -49,7 +49,7 @@ void main() {
     ['p', host.publica, '', 'Host'],
     ['p', speaker.publica, 'wss://relay.example.com', 'Speaker'],
   ]);
-  print('live event valid: ${motivoEnVivoInvalido(live) == null}');
+  print('live event valid: ${invalidLiveReason(live) == null}');
 
   // A live chat message points back at the activity with
   // a single `a` tag holding its coordinate.
@@ -60,7 +60,7 @@ void main() {
       tags: [
         ['a', '30311:${host.publica}:charla-1', 'wss://relay.example.com'],
       ]);
-  print('live chat valid: ${motivoEnVivoInvalido(chat) == null}');
+  print('live chat valid: ${invalidLiveReason(chat) == null}');
 
   // An end before the start makes no sense, so the relay
   // rejects the announcement instead of storing it.
@@ -71,5 +71,5 @@ void main() {
     ['ends', '$now'],
     ['status', 'planned'],
   ]);
-  print('ends before starts: ${motivoEnVivoInvalido(broken)}');
+  print('ends before starts: ${invalidLiveReason(broken)}');
 }

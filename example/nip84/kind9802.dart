@@ -22,7 +22,7 @@
 //   dart run example/nip84/kind9802.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/destacado.dart';
+import 'package:ndart/highlight.dart';
 import 'package:ndart/evento.dart';
 
 void main() {
@@ -45,7 +45,7 @@ void main() {
   // point at the source, `p` credits its author and
   // `context` keeps the surrounding sentence.
   final highlight = Evento.crear(reader,
-      kind: kindDestacado,
+      kind: kindHighlight,
       content: 'stores signed events',
       createdAt: now + 10,
       tags: [
@@ -58,13 +58,13 @@ void main() {
               'whoever asks by filter.'
         ],
       ]);
-  print('highlight valid: ${motivoDestacadoInvalido(highlight) == null}');
+  print('highlight valid: ${invalidHighlightReason(highlight) == null}');
 
   // Quote highlight of a web page: the source `r` is marked
   // `source`, while the URL and the person mentioned in the
   // comment are marked `mention`.
   final quote = Evento.crear(reader,
-      kind: kindDestacado,
+      kind: kindHighlight,
       content: 'serves them to whoever asks by filter',
       createdAt: now + 20,
       tags: [
@@ -73,17 +73,17 @@ void main() {
         ['p', author.publica, '', 'mention'],
         ['comment', 'this is the part worth reading'],
       ]);
-  print('quote highlight valid: ${motivoDestacadoInvalido(quote) == null}');
+  print('quote highlight valid: ${invalidHighlightReason(quote) == null}');
 
   // A comment with no source cites nothing: the relay
   // rejects it, because nothing identifies what was
   // highlighted.
   final sourceless = Evento.crear(reader,
-      kind: kindDestacado,
+      kind: kindHighlight,
       content: 'great line',
       createdAt: now + 30,
       tags: [
         ['comment', 'loved this'],
       ]);
-  print('comment without source: ${motivoDestacadoInvalido(sourceless)}');
+  print('comment without source: ${invalidHighlightReason(sourceless)}');
 }

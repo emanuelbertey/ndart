@@ -105,7 +105,7 @@ bool _coordenadaValida(String valor, Set<int> kinds) {
 /// otherwise a short rejection reason for the relay to
 /// send back. Only shape is checked, never what the
 /// status or the participant agreement proof mean.
-String? motivoEnVivoInvalido(Evento evento) {
+String? invalidLiveReason(Evento evento) {
   if (!_direccionables.contains(evento.kind) &&
       evento.kind != 10312 &&
       evento.kind != 1311) {

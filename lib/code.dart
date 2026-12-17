@@ -2,7 +2,7 @@
 /// El `content` es el código y los tags opcionales de la
 /// spec describen el fragmento: `l` lenguaje en minúscula
 /// (acá `l` es el lenguaje, no una etiqueta NIP-32; esa
-/// exención vive en etiqueta.dart), `name` nombre de
+/// exención vive en label.dart), `name` nombre de
 /// archivo, `extension` sin punto, `description`,
 /// `runtime`, `license` SPDX repetible (multi-licencia,
 /// con referencia opcional al texto), `dep` repetible y
@@ -19,7 +19,7 @@
 /// `content` is the code itself, and the optional tags
 /// from the spec describe the snippet: `l` for the
 /// lowercase language (here `l` means language, not a
-/// NIP-32 label; that exemption lives in etiqueta.dart),
+/// NIP-32 label; that exemption lives in label.dart),
 /// `name` for the file name, `extension` without the dot,
 /// `description`, `runtime`, a repeatable SPDX `license`
 /// (multi-licensing, with an optional reference to the

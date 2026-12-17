@@ -69,7 +69,7 @@ final _blancoOControl = RegExp(r'[\s\x00-\x1f\x7f]');
 /// the rejection reason. A kind 10133 without `payto`
 /// tags is valid (the emptied list); the tag shape is
 /// required wherever the tag appears.
-String? motivoDestinoPagoInvalido(Evento evento) {
+String? invalidPaymentTargetReason(Evento evento) {
   // Sin tag payto no hay nada que validar (el 10133 sin
   // payto es la lista vaciada): no escanear los tags de
   // cada EVENT (ver Evento.nombresTags).

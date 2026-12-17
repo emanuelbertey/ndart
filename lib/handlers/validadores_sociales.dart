@@ -17,12 +17,12 @@ import '../code.dart';
 import '../comment.dart';
 import '../contacts.dart';
 import '../dvm.dart';
-import '../encuesta.dart';
-import '../estado.dart';
-import '../etiqueta.dart';
+import '../poll.dart';
+import '../status.dart';
+import '../label.dart';
 import '../evento.dart';
 import '../git.dart';
-import '../insignia.dart';
+import '../badge.dart';
 import '../reaccion.dart';
 import '../reporte.dart';
 import '../repost.dart';
@@ -94,19 +94,19 @@ String? motivoSocialInvalido(Evento evento) {
   if (motivoAsunto != null) return motivoAsunto;
   // NIP-32: etiqueta kind 1985 (l + objetivo e/p/a/r/t, marca
   // de namespace L) y auto-reporte L/l en otros kinds.
-  final motivoEtiqueta = motivoEtiquetaInvalida(evento);
+  final motivoEtiqueta = invalidLabelReason(evento);
   if (motivoEtiqueta != null) return motivoEtiqueta;
   // NIP-58: insignias (definición 30009, premio 8 solo del
   // emisor, pares a/e en perfil 10008 y set 30008).
-  final motivoInsignia = motivoInsigniaInvalida(evento);
+  final motivoInsignia = invalidBadgeReason(evento);
   if (motivoInsignia != null) return motivoInsignia;
   // NIP-38: estado kind 30315 bien formado (d de tipo, a lo
   // sumo un enlace r/p/e/a, emoji custom con forma NIP-30).
-  final motivoEstado = motivoEstadoInvalido(evento);
+  final motivoEstado = invalidStateReason(evento);
   if (motivoEstado != null) return motivoEstado;
   // NIP-88: encuesta kind 1068 / respuesta kind 1018 bien
   // formada (option/polltype/endsAt; e único + response).
-  final motivoEncuesta = motivoEncuestaInvalida(evento);
+  final motivoEncuesta = invalidPollReason(evento);
   if (motivoEncuesta != null) return motivoEncuesta;
   // NIP-64: ajedrez kind 64 con PGN sintácticamente válido
   // en content (el relay MAY rechazar PGN inválido; la

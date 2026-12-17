@@ -15,10 +15,10 @@ library;
 import '../article.dart';
 import '../chat_c7.dart';
 import '../clasificado.dart';
-import '../destacado.dart';
-import '../destino_pago.dart';
+import '../highlight.dart';
+import '../payment_target.dart';
 import '../evento.dart';
-import '../foro.dart';
+import '../forum.dart';
 import '../manejador_app.dart';
 import '../marcador_web.dart';
 import '../mensaje_publico.dart';
@@ -79,12 +79,12 @@ String? motivoContenidoInvalido(Evento evento) {
   // aparezca (tipo en minúscula, dirección sin blancos,
   // par sin repetir; kind 10133 reemplazable, sin payto
   // vacía la lista; validar la red es del cliente).
-  final motivoDestinoPago = motivoDestinoPagoInvalido(evento);
+  final motivoDestinoPago = invalidPaymentTargetReason(evento);
   if (motivoDestinoPago != null) return motivoDestinoPago;
   // NIP-7D: hilo de foro kind 11 bien formado (texto y
   // title único de una línea si viene; sin title entra,
   // es SHOULD. Las respuestas son 1111 NIP-22 raíz K=11).
-  final motivoForo = motivoForoInvalido(evento);
+  final motivoForo = invalidForumReason(evento);
   if (motivoForo != null) return motivoForo;
   // NIP-03: atestación OpenTimestamps kind 1040 bien
   // formada (e/k únicos y .ots en base64 que parsea
@@ -109,7 +109,7 @@ String? motivoContenidoInvalido(Evento evento) {
   // NIP-84: destacado 9802 bien formado (fuente e/a/i/r,
   // p author/editor/mention, context/comment; en quote
   // highlight menciones y fuente marcadas).
-  final motivoDestacado = motivoDestacadoInvalido(evento);
+  final motivoDestacado = invalidHighlightReason(evento);
   if (motivoDestacado != null) return motivoDestacado;
   // NIP-57: el zap request 9734 va directo al callback LNURL
   // del destinatario, nunca se publica en relays; el receipt

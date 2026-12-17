@@ -81,7 +81,7 @@ bool _hintValido(List<String> tag) {
 /// 30008: consecutive `a` definition + `e` award pairs with
 /// no repeats; only 10008 may carry a lone `a` to a 30008
 /// set). Any other kind returns null.
-String? motivoInsigniaInvalida(Evento evento) {
+String? invalidBadgeReason(Evento evento) {
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)
           if (t.isNotEmpty && t[0] == nombre) t

@@ -52,7 +52,7 @@ import 'evento.dart';
 
 /// Kind del destacado NIP-84.
 /// Kind of the NIP-84 highlight.
-const kindDestacado = 9802;
+const kindHighlight = 9802;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _coordenada = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
@@ -83,8 +83,8 @@ bool _hintWeb(String valor) {
 ///
 /// Null when the event is not a highlight or is well
 /// formed; the rejection reason otherwise.
-String? motivoDestacadoInvalido(Evento evento) {
-  if (evento.kind != kindDestacado) return null;
+String? invalidHighlightReason(Evento evento) {
+  if (evento.kind != kindHighlight) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)
           if (t.isNotEmpty && t[0] == nombre) t

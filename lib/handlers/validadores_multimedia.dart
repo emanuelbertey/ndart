@@ -17,10 +17,10 @@ import '../assertions.dart';
 import '../billetera.dart';
 import '../calendar.dart';
 import '../channel.dart';
-import '../en_vivo.dart';
+import '../live.dart';
 import '../evento.dart';
 import '../firma_remota.dart';
-import '../foto.dart';
+import '../picture.dart';
 import '../gift_wrap.dart';
 import '../imeta.dart';
 import '../mensaje_directo.dart';
@@ -64,7 +64,7 @@ String? motivoMultimediaInvalido(Evento evento) {
   if (motivoArchivo != null) return motivoArchivo;
   // NIP-92: tag imeta bien formado donde aparezca (url + otro
   // campo, campos NIP-94 con su forma, un imeta por URL).
-  final motivoImeta = motivoImetaInvalido(evento);
+  final motivoImeta = invalidImetaReason(evento);
   if (motivoImeta != null) return motivoImeta;
   // NIP-71: video 21/22/34235/34236 bien formado (title, d en
   // direccionables, variante imeta de video o HLS, pista de
@@ -76,7 +76,7 @@ String? motivoMultimediaInvalido(Evento evento) {
   // imagen aceptado, annotate-user, m/x sueltos espejo de los
   // imeta, p/location/g). Va después de NIP-92, que ya validó
   // la forma de cada imeta.
-  final motivoFoto = motivoFotoInvalida(evento);
+  final motivoFoto = invalidPictureReason(evento);
   if (motivoFoto != null) return motivoFoto;
   // NIP-F4: podcast 10154 (title/image/description, website,
   // autores p con rol), episodio 54 (title + audio con media
@@ -128,7 +128,7 @@ String? motivoMultimediaInvalido(Evento evento) {
   // starts/ends, conteos, relays, pinned, participantes p
   // con rol y prueba opcional), presencia 10312 y chat 1311
   // atados por tag a a la coordenada de la actividad.
-  final motivoEnVivo = motivoEnVivoInvalido(evento);
+  final motivoEnVivo = invalidLiveReason(evento);
   if (motivoEnVivo != null) return motivoEnVivo;
   // NIP-85: aserción de confianza 30382-30385 (d = sujeto,
   // resultados de la tabla por kind, k NIP-73 en 30385) y

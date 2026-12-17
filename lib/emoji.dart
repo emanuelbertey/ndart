@@ -10,7 +10,7 @@
 /// kinds (chat, artículos): acá se valida la forma donde
 /// aparezca, sin rechazar un kind por traerlo. La URL tiene
 /// que ser http(s) con host, como ya exigían reaccion.dart
-/// (NIP-25) y estado.dart (NIP-38), y un shortcode repetido
+/// (NIP-25) y status.dart (NIP-38), y un shortcode repetido
 /// se rechaza: dos imágenes para el mismo `:shortcode:` es
 /// ambiguo para el cliente que emojifica.
 ///
@@ -34,7 +34,7 @@
 /// kinds too (chat, articles): here the shape is validated
 /// wherever it appears, without rejecting a kind for
 /// carrying it. The URL must be http(s) with a host, as
-/// reaccion.dart (NIP-25) and estado.dart (NIP-38) already
+/// reaccion.dart (NIP-25) and status.dart (NIP-38) already
 /// required, and a repeated shortcode is rejected: two
 /// images for the same `:shortcode:` would be ambiguous for
 /// the client doing the emojifying.
@@ -72,7 +72,7 @@ bool _urlImagenValida(String valor) {
 /// `30030:&lt;pubkey hex64&gt;:&lt;d&gt;`, or a shortcode
 /// repeated within the same event. Events without any
 /// `emoji` tag always pass.
-String? motivoEmojiInvalido(Evento evento) {
+String? invalidEmojiReason(Evento evento) {
   if (!evento.tieneTag('emoji')) return null;
   final vistos = <String>{};
   for (final t in evento.tags) {

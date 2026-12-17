@@ -181,7 +181,7 @@ String? _motivoValor(String clave, String valor) {
 /// `imeta` tags for the same URL, or a `fallback` equal
 /// to the `url`. Unknown fields are accepted, and the
 /// relay never downloads the attachment.
-String? motivoImetaInvalido(Evento evento) {
+String? invalidImetaReason(Evento evento) {
   if (!evento.tieneTag('imeta')) return null;
   final urls = <String>{};
   for (final tag in evento.tags) {

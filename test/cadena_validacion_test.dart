@@ -8,7 +8,7 @@
 import 'package:ndart/content_warning.dart';
 import 'package:ndart/contenido_externo.dart';
 import 'package:ndart/emoji.dart';
-import 'package:ndart/etiqueta.dart';
+import 'package:ndart/label.dart';
 import 'package:ndart/evento.dart';
 import 'package:ndart/expiracion.dart';
 import 'package:ndart/imeta.dart';
@@ -57,12 +57,12 @@ void main() {
     expect(motivoZapInvalido(e), isNull);
     expect(motivoObjetivoZapInvalido(e), isNull);
     expect(motivoManejadorAppInvalido(e), isNull);
-    expect(motivoImetaInvalido(e), isNull);
+    expect(invalidImetaReason(e), isNull);
     expect(motivoContenidoExternoInvalido(e), isNull);
     expect(motivoPerfilInvalido(e), isNull);
-    expect(motivoEmojiInvalido(e), isNull);
+    expect(invalidEmojiReason(e), isNull);
     expect(invalidContentWarningReason(e), isNull);
-    expect(motivoEtiquetaInvalida(e), isNull);
+    expect(invalidLabelReason(e), isNull);
     expect(esProtegido(e), isFalse);
     expect(Expiracion.desdeEvento(e).error, isNull);
   });
@@ -84,7 +84,7 @@ void main() {
         ])),
         isNotNull);
     expect(
-        motivoImetaInvalido(_evento(1, [
+        invalidImetaReason(_evento(1, [
           ['imeta', 'url https://example.com/a.jpg'],
         ])),
         isNotNull);
@@ -104,7 +104,7 @@ void main() {
         ])),
         isNotNull);
     expect(
-        motivoEmojiInvalido(_evento(1, [
+        invalidEmojiReason(_evento(1, [
           ['emoji', 'mal shortcode!', 'https://example.com/e.png'],
         ])),
         isNotNull);
@@ -115,7 +115,7 @@ void main() {
         ])),
         isNotNull);
     expect(
-        motivoEtiquetaInvalida(_evento(1, [
+        invalidLabelReason(_evento(1, [
           ['L', 'ugc'],
           ['l', 'tema'],
         ])),
@@ -155,7 +155,7 @@ void main() {
         ])),
         isNull);
     expect(
-        motivoEmojiInvalido(_evento(1, [
+        invalidEmojiReason(_evento(1, [
           ['emoji', 'ok', 'https://example.com/e.png'],
         ])),
         isNull);
@@ -165,7 +165,7 @@ void main() {
         ])),
         isNull);
     expect(
-        motivoEtiquetaInvalida(_evento(1, [
+        invalidLabelReason(_evento(1, [
           ['L', 'ugc'],
           ['l', 'tema', 'ugc'],
         ])),
@@ -182,7 +182,7 @@ void main() {
     // guarda por tag no los deja pasar.
     expect(motivoObjetivoZapInvalido(_evento(9041, [])), isNotNull);
     expect(
-        motivoEtiquetaInvalida(_evento(1985, [
+        invalidLabelReason(_evento(1985, [
           ['e', _hex],
         ])),
         isNotNull);

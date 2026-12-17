@@ -47,7 +47,7 @@ void main() {
           'fallback https://example.org/puerto.jpg',
         ],
       ]);
-  print('note valid: ${motivoImetaInvalido(note) == null}');
+  print('note valid: ${invalidImetaReason(note) == null}');
 
   // `url` alone says nothing a client can use, so the
   // relay rejects it instead of storing it.
@@ -55,7 +55,7 @@ void main() {
       Evento.crear(ana, kind: 1, content: url, createdAt: now + 10, tags: [
     ['imeta', 'url $url'],
   ]);
-  print('url only: ${motivoImetaInvalido(bare)}');
+  print('url only: ${invalidImetaReason(bare)}');
 
   // One `imeta` per URL: two tags for the same file
   // could disagree, with no way to tell which wins.
@@ -64,5 +64,5 @@ void main() {
     ['imeta', 'url $url', 'm image/jpeg'],
     ['imeta', 'url $url', 'm image/png'],
   ]);
-  print('two tags, one url: ${motivoImetaInvalido(doubled)}');
+  print('two tags, one url: ${invalidImetaReason(doubled)}');
 }

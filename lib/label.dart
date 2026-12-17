@@ -37,7 +37,7 @@ final _coord = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
 /// Returns null when [evento] is well formed (or does not
 /// use labels); otherwise a rejection reason starting with
 /// `invalid:`, ready to send back to the client.
-String? motivoEtiquetaInvalida(Evento evento) {
+String? invalidLabelReason(Evento evento) {
   // El l del fragmento de código 1337 es el lenguaje
   // (NIP-C0, code.dart), no una etiqueta NIP-32.
   if (evento.kind == 1337) return null;

@@ -19,7 +19,7 @@
 //   dart run example/nipa3/kind10133.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/destino_pago.dart';
+import 'package:ndart/payment_target.dart';
 import 'package:ndart/evento.dart';
 
 void main() {
@@ -37,14 +37,14 @@ void main() {
     ['payto', 'bip352', 'sp1qexample'],
   ]);
   print('destinations valid: '
-      '${motivoDestinoPagoInvalido(destinations) == null}');
+      '${invalidPaymentTargetReason(destinations) == null}');
 
   // No payto tags: the emptied list, which replaces the
   // previous destinations.
   final emptied = Evento.crear(author,
       kind: 10133, content: '', createdAt: now + 10, tags: []);
   print('emptied list valid: '
-      '${motivoDestinoPagoInvalido(emptied) == null}');
+      '${invalidPaymentTargetReason(emptied) == null}');
 
   // The type must be lowercase; an uppercase type is
   // rejected wherever the tag appears.
@@ -55,5 +55,5 @@ void main() {
       tags: [
         ['payto', 'Bitcoin', 'bc1qexample'],
       ]);
-  print('uppercase type: ${motivoDestinoPagoInvalido(malformed)}');
+  print('uppercase type: ${invalidPaymentTargetReason(malformed)}');
 }

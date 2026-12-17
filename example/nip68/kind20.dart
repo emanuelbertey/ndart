@@ -16,7 +16,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/foto.dart';
+import 'package:ndart/picture.dart';
 
 void main() {
   final autor = ClavesNostr.generar();
@@ -46,7 +46,7 @@ void main() {
   print('kind: ${foto.kind}');
   print('title: ${foto.tags.first[1]}');
   // Null means well formed: title plus an image imeta.
-  print('rejection reason: ${motivoFotoInvalida(foto)}');
+  print('rejection reason: ${invalidPictureReason(foto)}');
 
   // A video is not a photo: only apng/avif/gif/jpeg/png/webp
   // are accepted in the imeta `m` field.
@@ -59,5 +59,5 @@ void main() {
       ['imeta', 'url https://example.com/clip.mp4', 'm video/mp4'],
     ],
   );
-  print('video instead of photo: ${motivoFotoInvalida(video)}');
+  print('video instead of photo: ${invalidPictureReason(video)}');
 }

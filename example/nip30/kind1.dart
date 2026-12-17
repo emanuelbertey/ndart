@@ -44,14 +44,14 @@ void main() {
         ],
         ['emoji', 'termo-2', 'https://example.com/termo.png'],
       ]);
-  print('note valid: ${motivoEmojiInvalido(note) == null}');
+  print('note valid: ${invalidEmojiReason(note) == null}');
 
   // A `:shortcode:` with no tag is not an error: it stays
   // plain text, so this note passes too.
   final plain = Evento.crear(author,
       kind: 1, content: 'just text :mate:', createdAt: now + 10);
   print('untagged shortcode valid: '
-      '${motivoEmojiInvalido(plain) == null}');
+      '${invalidEmojiReason(plain) == null}');
 
   // Two images for the same shortcode would be ambiguous
   // for the client, so a repeated shortcode is rejected.
@@ -63,5 +63,5 @@ void main() {
         ['emoji', 'mate', 'https://example.com/a.png'],
         ['emoji', 'mate', 'https://example.com/b.png'],
       ]);
-  print('repeated shortcode: ${motivoEmojiInvalido(repeated)}');
+  print('repeated shortcode: ${invalidEmojiReason(repeated)}');
 }

@@ -13,7 +13,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/foro.dart';
+import 'package:ndart/forum.dart';
 
 void main() {
   final autor = ClavesNostr.generar();
@@ -31,10 +31,10 @@ void main() {
   print('kind: ${hilo.kind}');
   print('title: ${hilo.tags.first[1]}');
   // Null means well formed: text plus one single-line title.
-  print('rejection reason: ${motivoForoInvalido(hilo)}');
+  print('rejection reason: ${invalidForumReason(hilo)}');
 
   // Without a title it still gets in (SHOULD, not MUST), but
   // an empty thread or two titles are rejected.
   final sinTexto = Evento.crear(autor, kind: 11, content: '  ');
-  print('empty thread: ${motivoForoInvalido(sinTexto)}');
+  print('empty thread: ${invalidForumReason(sinTexto)}');
 }

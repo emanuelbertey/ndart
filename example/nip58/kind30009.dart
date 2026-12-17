@@ -22,7 +22,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/insignia.dart';
+import 'package:ndart/badge.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
@@ -37,7 +37,7 @@ void main() {
     ['image', 'https://example.com/bravery.png', '1024x1024'],
     ['thumb', 'https://example.com/bravery_256.png', '256x256'],
   ]);
-  print('definition valid: ${motivoInsigniaInvalida(definition) == null}');
+  print('definition valid: ${invalidBadgeReason(definition) == null}');
   print('award coordinate: 30009:${ana.publica}:bravery');
 
   // The image must be an http(s) URL clients can load,
@@ -47,7 +47,7 @@ void main() {
     ['d', 'bravery'],
     ['image', 'bravery.png'],
   ]);
-  print('image not a url: ${motivoInsigniaInvalida(bareImage)}');
+  print('image not a url: ${invalidBadgeReason(bareImage)}');
 
   // One `name` only: two could disagree, with no way
   // to tell which one a client should show.
@@ -57,5 +57,5 @@ void main() {
     ['name', 'Medal of Bravery'],
     ['name', 'Medalla de Valentía'],
   ]);
-  print('two names: ${motivoInsigniaInvalida(twoNames)}');
+  print('two names: ${invalidBadgeReason(twoNames)}');
 }

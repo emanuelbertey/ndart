@@ -58,7 +58,7 @@ String _invalido(String detalle) => 'invalid: $detalle (NIP-7D)';
 /// of exactly two elements, non-empty and a single line
 /// with no control characters. The returned reason is ready
 /// to send back in an `OK`/`CLOSED` message.
-String? motivoForoInvalido(Evento evento) {
+String? invalidForumReason(Evento evento) {
   if (evento.kind != 11) return null;
 
   if (evento.content.trim().isEmpty) {

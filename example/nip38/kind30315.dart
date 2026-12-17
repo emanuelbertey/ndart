@@ -20,7 +20,7 @@
 //   dart run example/nip38/kind30315.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/estado.dart';
+import 'package:ndart/status.dart';
 import 'package:ndart/evento.dart';
 
 void main() {
@@ -36,7 +36,7 @@ void main() {
         ['d', 'general'],
         ['expiration', '${now + 3600}'],
       ]);
-  print('general valid: ${motivoEstadoInvalido(general) == null}');
+  print('general valid: ${invalidStateReason(general) == null}');
 
   // A music status with its single `r` link.
   final music = Evento.crear(ana,
@@ -47,7 +47,7 @@ void main() {
         ['d', 'music'],
         ['r', 'spotify:search:something'],
       ]);
-  print('music valid: ${motivoEstadoInvalido(music) == null}');
+  print('music valid: ${invalidStateReason(music) == null}');
 
   // Only one link is allowed, so the relay rejects this
   // status instead of storing it.
@@ -60,5 +60,5 @@ void main() {
         ['r', 'https://example.com'],
         ['p', ana.publica],
       ]);
-  print('two links: ${motivoEstadoInvalido(broken)}');
+  print('two links: ${invalidStateReason(broken)}');
 }

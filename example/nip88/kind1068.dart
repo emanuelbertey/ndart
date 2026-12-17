@@ -19,7 +19,7 @@
 //   dart run example/nip88/kind1068.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/encuesta.dart';
+import 'package:ndart/poll.dart';
 import 'package:ndart/evento.dart';
 
 void main() {
@@ -41,7 +41,7 @@ void main() {
         ['polltype', 'singlechoice'],
         ['endsAt', '${now + 86400}'],
       ]);
-  print('poll valid: ${motivoEncuestaInvalida(poll) == null}');
+  print('poll valid: ${invalidPollReason(poll) == null}');
 
   // A response points at the poll with a single `e` tag
   // and names the chosen option ids in `response` tags.
@@ -50,7 +50,7 @@ void main() {
     ['e', poll.id, 'wss://relay.example.com'],
     ['response', 'spaces'],
   ]);
-  print('response valid: ${motivoEncuestaInvalida(response) == null}');
+  print('response valid: ${invalidPollReason(response) == null}');
 
   // A poll needs at least two options, so the relay
   // rejects this one instead of storing it.
@@ -61,5 +61,5 @@ void main() {
       tags: [
         ['option', 'yes', 'Yes'],
       ]);
-  print('one option only: ${motivoEncuestaInvalida(broken)}');
+  print('one option only: ${invalidPollReason(broken)}');
 }

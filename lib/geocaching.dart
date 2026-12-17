@@ -197,7 +197,7 @@ String? _urls(Evento evento, String nombre, String que, Set<String> esquemas,
 /// treasure) or when it is well formed. The returned
 /// reason is ready to send back in an `OK`/`CLOSED`
 /// message.
-String? motivoGeocachingInvalido(Evento evento) {
+String? invalidGeocachingReason(Evento evento) {
   switch (evento.kind) {
     case 37516:
       return _motivoTesoro(evento);

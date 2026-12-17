@@ -49,7 +49,7 @@ void main() {
   print('name: ${treasure.tags[1][1]}');
   // Null means well formed: prefix chain, ratings and size
   // all in shape.
-  print('rejection reason: ${motivoGeocachingInvalido(treasure)}');
+  print('rejection reason: ${invalidGeocachingReason(treasure)}');
 
   // The winner tag `F` only makes sense on a
   // `first-to-find` cache; without that modifier the
@@ -69,5 +69,5 @@ void main() {
       ['F', winner.publica],
     ],
   );
-  print('winner without modifier: ${motivoGeocachingInvalido(premature)}');
+  print('winner without modifier: ${invalidGeocachingReason(premature)}');
 }

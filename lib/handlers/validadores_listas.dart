@@ -109,7 +109,7 @@ String? motivoListasInvalido(Evento evento) {
   // 7517 embebido firmado y coherente, colección con a a
   // tesoros). Va antes de NIP-24: el r del tesoro es relay
   // ws(s), no URL web.
-  final motivoGeocaching = motivoGeocachingInvalido(evento);
+  final motivoGeocaching = invalidGeocachingReason(evento);
   if (motivoGeocaching != null) return motivoGeocaching;
   // NIP-39: identidades externas kind 10011 bien formadas
   // (tag i plataforma:identidad + prueba, forma por plataforma).
@@ -193,7 +193,7 @@ String? motivoListasInvalido(Evento evento) {
   // 0/1/1111/7/30315 de la spec, ítems 10030/30030 y demás
   // kinds que lo usan); va después de los específicos para
   // que 25/38/51 sigan rechazando con su propio mensaje.
-  final motivoEmoji = motivoEmojiInvalido(evento);
+  final motivoEmoji = invalidEmojiReason(evento);
   if (motivoEmoji != null) return motivoEmoji;
   // NIP-36: tag content-warning bien formado donde aparezca
   // (a lo sumo uno, motivo opcional no vacío). Va después de
