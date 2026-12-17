@@ -39,7 +39,7 @@ void main() {
       String cuerpo = '{"method":"supportedmethods","params":[]}',
     }) async {
       final tags = <List<String>>[
-        ['u', u ?? 'ws://127.0.0.1:${t.puerto}$ruta'],
+        ['u', u ?? 'ws://127.0.0.1:${t.port}$ruta'],
         ['method', metodo],
         if (!sinPayload)
           [
@@ -54,7 +54,7 @@ void main() {
       if (romperFirma) json['sig'] = '00' * 64;
       final cliente = HttpClient();
       final req =
-          await cliente.postUrl(Uri.parse('http://127.0.0.1:${t.puerto}$ruta'));
+          await cliente.postUrl(Uri.parse('http://127.0.0.1:${t.port}$ruta'));
       req.headers.contentType = ContentType('application', 'nostr+json+rpc');
       req.headers.set('authorization',
           'Nostr ${base64Encode(utf8.encode(jsonEncode(json)))}');
@@ -68,7 +68,7 @@ void main() {
     // Válidos: u como URL ws del relay (como firman los clientes
     // NIP-86), u http exacta, y con query atada al pedido.
     expect(await rpc(), 200);
-    expect(await rpc(u: 'http://127.0.0.1:${t.puerto}/'), 200);
+    expect(await rpc(u: 'http://127.0.0.1:${t.port}/'), 200);
     expect(await rpc(ruta: '/?x=1'), 200);
 
     // Inválidos: todos 401, ninguno ejecuta el RPC.
@@ -77,9 +77,9 @@ void main() {
       'futuro (61 s)': () => rpc(createdAt: ahora() + 61),
       'método GET': () => rpc(metodo: 'GET'),
       'método minúscula': () => rpc(metodo: 'post'),
-      'otra URL': () => rpc(u: 'ws://127.0.0.1:${t.puerto}/otro'),
+      'otra URL': () => rpc(u: 'ws://127.0.0.1:${t.port}/otro'),
       'query distinta': () =>
-          rpc(ruta: '/?x=1', u: 'ws://127.0.0.1:${t.puerto}/'),
+          rpc(ruta: '/?x=1', u: 'ws://127.0.0.1:${t.port}/'),
       'otro puerto': () => rpc(u: 'ws://127.0.0.1:9'),
       'payload de otro cuerpo': () =>
           rpc(payload: sha256.convert(utf8.encode('otro')).toString()),
@@ -91,7 +91,7 @@ void main() {
       'sin payload': () => rpc(sinPayload: true),
       'content no vacío': () => rpc(content: 'hola'),
       'u duplicado': () => rpc(tagsExtra: [
-            ['u', 'ws://127.0.0.1:${t.puerto}']
+            ['u', 'ws://127.0.0.1:${t.port}']
           ]),
       'method duplicado': () => rpc(tagsExtra: [
             ['method', 'POST']
@@ -123,7 +123,7 @@ void main() {
     ]);
     expect((await espia.siguiente())[0], 'EOSE');
     final token = Event.create(admin, kind: 27235, content: '', tags: [
-      ['u', 'ws://127.0.0.1:${t.puerto}'],
+      ['u', 'ws://127.0.0.1:${t.port}'],
       ['method', 'POST'],
       ['payload', sha256.convert(utf8.encode('x')).toString()],
     ]);

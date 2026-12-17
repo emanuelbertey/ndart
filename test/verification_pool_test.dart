@@ -82,15 +82,15 @@ void main() {
   test('relay: order, duplicate, replaceable and deletion with pool', () async {
     final dir = await Directory.systemTemp.createTemp('relay_pool');
     final storage = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(storage, trabajadoresVerificacion: 3);
-    await relay.escuchar(puerto: 0);
+    final relay = RelayNostr(storage, verificationWorkers: 3);
+    await relay.listen(port: 0);
     addTearDown(() async {
-      await relay.detener();
+      await relay.stop();
       storage.close();
       await dir.delete(recursive: true);
     });
     final c =
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
+        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
     final keys = NostrKeys.generate();
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
@@ -142,15 +142,15 @@ void main() {
   test('relay with pool disabled still verifies', () async {
     final dir = await Directory.systemTemp.createTemp('relay_sin_pool');
     final storage = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(storage, trabajadoresVerificacion: 0);
-    await relay.escuchar(puerto: 0);
+    final relay = RelayNostr(storage, verificationWorkers: 0);
+    await relay.listen(port: 0);
     addTearDown(() async {
-      await relay.detener();
+      await relay.stop();
       storage.close();
       await dir.delete(recursive: true);
     });
     final c =
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
+        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
     final keys = NostrKeys.generate();
     expect((await publicar(c, _note(keys, 'sin pool')))[2], isTrue);
     expect((await publicar(c, _badSig(_note(keys, 'mala'))))[2], isFalse);
@@ -164,15 +164,15 @@ void main() {
     // 1 worker and queue 0: with the only verifier busy, an
     // EVENT needing a signature is rejected rate-limited.
     final relay =
-        RelayNostr(storage, trabajadoresVerificacion: 1, colaVerificacion: 0);
-    await relay.escuchar(puerto: 0);
+        RelayNostr(storage, verificationWorkers: 1, verificationQueueCap: 0);
+    await relay.listen(port: 0);
     addTearDown(() async {
-      await relay.detener();
+      await relay.stop();
       storage.close();
       await dir.delete(recursive: true);
     });
     final c =
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
+        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
     final keys = NostrKeys.generate();
     final note = _note(keys, 'ya guardada');
     expect((await publicar(c, note))[2], isTrue);
@@ -207,11 +207,11 @@ void main() {
     // 1 worker and queue 63: total capacity 64 jobs.
     final relay = RelayNostr(storage,
         admins: {admin.publicKey},
-        trabajadoresVerificacion: 1,
-        colaVerificacion: 63);
-    await relay.escuchar(puerto: 0);
+        verificationWorkers: 1,
+        verificationQueueCap: 63);
+    await relay.listen(port: 0);
     addTearDown(() async {
-      await relay.detener();
+      await relay.stop();
       storage.close();
       await dir.delete(recursive: true);
     });
@@ -220,7 +220,7 @@ void main() {
     // after filling the queue took longer than the drain.
     const body = '{"method":"supportedmethods","params":[]}';
     final token = Event.create(admin, kind: 27235, content: '', tags: [
-      ['u', 'ws://127.0.0.1:${relay.puerto}'],
+      ['u', 'ws://127.0.0.1:${relay.port}'],
       ['method', 'POST'],
       ['payload', sha256.convert(utf8.encode(body)).toString()],
     ]);
@@ -231,7 +231,7 @@ void main() {
 
     Future<HttpClientRequest> prepareRpc() async {
       final req =
-          await client.postUrl(Uri.parse('http://127.0.0.1:${relay.puerto}/'));
+          await client.postUrl(Uri.parse('http://127.0.0.1:${relay.port}/'));
       req.headers.contentType = ContentType('application', 'nostr+json+rpc');
       req.headers.set('authorization', authorization);
       req.write(body);

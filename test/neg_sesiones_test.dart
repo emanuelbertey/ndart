@@ -36,10 +36,10 @@ void main() {
     sembrar(100, 6, 2);
     // Presupuesto chico para no sembrar 50.000: 10 + 5 entran,
     // 10 + 6 no.
-    final relay = RelayNostr(almacen, topeRegistrosNeg: 15);
-    await relay.escuchar(puerto: 0);
+    final relay = RelayNostr(almacen, negRecordsCap: 15);
+    await relay.listen(port: 0);
     final cli =
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
+        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
     final inicio = bytesToHex(Negentropy([]).initiate());
 
     Future<List<dynamic>> abrir(String sub, Map<String, dynamic> filtro) {
@@ -87,7 +87,7 @@ void main() {
     expect(m[0], 'NEG-MSG', reason: '$m');
     // Otra conexión tiene su propio presupuesto.
     final otra =
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
+        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
     otra.enviar([
       'NEG-OPEN',
       'x1',
@@ -100,7 +100,7 @@ void main() {
     expect(m[0], 'NEG-MSG', reason: '$m');
     await cli.ws.close();
     await otra.ws.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });

@@ -107,7 +107,7 @@ void main() {
   });
 
   test('NIP-20: sin PoW suficiente, false pow:', () async {
-    final rt = await levantar(dificultadMinimaPow: 8);
+    final rt = await levantar(minPowDifficulty: 8);
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final c = await rt.conectar();

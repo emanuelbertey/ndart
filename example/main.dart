@@ -61,12 +61,12 @@ Future<void> main() async {
   // your own TLS reverse proxy in front of it for wss://
   // and declare the public address as [server] url in
   // relay.toml so announcements point at the right place.
-  await relay.escuchar(puerto: 7777, host: '0.0.0.0');
+  await relay.listen(port: 7777, host: '0.0.0.0');
 
   // From here on, clients can publish and query events.
   // Print what this relay declares in NIP-11: 86 numeric
   // NIPs plus the letter extensions.
-  print('ndart listening on ws://localhost:${relay.puerto}');
+  print('ndart listening on ws://localhost:${relay.port}');
   print('relay npub: ${identity.npub}');
   print('declared NIPs: ${supportedNips.length} numeric, '
       '${supportedNipExtensions.length} extensions');
@@ -75,5 +75,5 @@ Future<void> main() async {
   // close client connections and the verification pool.
   await ProcessSignal.sigint.watch().first;
   print('shutting down...');
-  await relay.detener();
+  await relay.stop();
 }

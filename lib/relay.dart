@@ -1,6 +1,3 @@
-/// Servidor del relay: HTTP (info NIP-11) + WebSocket, despacha
-/// cada mensaje a su handler. Nada más.
-///
 /// The relay server: HTTP (NIP-11 information) plus
 /// WebSocket, dispatching each message to its handler.
 /// Nothing else.
@@ -31,62 +28,62 @@ import 'session.dart';
 /// each message to its handler. Embed it as shown in
 /// `example/main.dart`, or run the `ndart` executable.
 class RelayNostr {
-  /// Creates a relay over the SQLite store [almacen].
+  /// Creates a relay over the SQLite store [store].
   ///
   /// [identity] is the relay's own key pair (only its
   /// public key is exposed, in the NIP-11 document);
   /// [admins] are extra NIP-86 administrator public keys;
   /// [publicUrl] is the public `ws://` or `wss://` address
-  /// used by NIP-62/86/98; [dificultadMinimaPow] is the
+  /// used by NIP-62/86/98; [minPowDifficulty] is the
   /// minimum NIP-13 proof-of-work difficulty required from
-  /// each EVENT. The remaining caps ([topeConexionesPorIp],
-  /// [topeConexiones], [trabajadoresVerificacion],
-  /// [colaVerificacion], [topeColaSalida], the HTTP and
-  /// upgrade rate limits, [topeClaimsPendientes],
-  /// [topeRegistrosNeg] and [topeCadenaEventos]) override
+  /// each EVENT. The remaining caps ([connectionsPerIpCap],
+  /// [connectionsCap], [verificationWorkers],
+  /// [verificationQueueCap], [outputQueueCap], the HTTP and
+  /// upgrade rate limits, [pendingClaimsCap],
+  /// [negRecordsCap] and [eventChainCap]) override
   /// [config] when given; without [config] the process-wide
   /// configuration loaded from `relay.toml` is used.
-  /// [intervaloPing] and [idleHttp] tune the WebSocket ping
+  /// [pingInterval] and [idleHttp] tune the WebSocket ping
   /// and the HTTP idle timeout.
-  RelayNostr(SqliteStore almacen,
+  RelayNostr(SqliteStore store,
       {this.identity,
       Set<String>? admins,
       String? publicUrl,
-      int? dificultadMinimaPow,
-      int? topeConexionesPorIp,
-      int? topeConexiones,
-      int? trabajadoresVerificacion,
-      int colaVerificacion = maxVerificationQueue,
+      int? minPowDifficulty,
+      int? connectionsPerIpCap,
+      int? connectionsCap,
+      int? verificationWorkers,
+      int verificationQueueCap = maxVerificationQueue,
       RelayConfig? config,
-      int? topeColaSalida,
-      int rafagaHttp = httpBurstPerIp,
-      int httpPorSegundo = httpPerIpPerSecond,
-      int rafagaUpgrade = upgradeBurstPerIp,
-      int upgradePorSegundo = upgradesPerIpPerSecond,
-      int topeClaimsPendientes = maxPendingClaims,
-      int topeRegistrosNeg = maxNegRecordsPerConnection,
-      int topeCadenaEventos = maxEventChain,
-      this.intervaloPing = wsPingInterval,
+      int? outputQueueCap,
+      int httpBurst = httpBurstPerIp,
+      int httpPerSecond = httpPerIpPerSecond,
+      int upgradeBurst = upgradeBurstPerIp,
+      int upgradesPerSecond = upgradesPerIpPerSecond,
+      int pendingClaimsCap = maxPendingClaims,
+      int negRecordsCap = maxNegRecordsPerConnection,
+      int eventChainCap = maxEventChain,
+      this.pingInterval = wsPingInterval,
       this.idleHttp = httpIdleInterval})
-      : session = Session(almacen,
+      : session = Session(store,
             identity: identity,
             admins: admins,
             publicUrl: publicUrl,
-            minPowDifficulty: dificultadMinimaPow,
-            connectionsPerIpCap: topeConexionesPorIp,
-            connectionsCap: topeConexiones,
-            verificationWorkers: trabajadoresVerificacion,
-            verificationQueueCap: colaVerificacion,
+            minPowDifficulty: minPowDifficulty,
+            connectionsPerIpCap: connectionsPerIpCap,
+            connectionsCap: connectionsCap,
+            verificationWorkers: verificationWorkers,
+            verificationQueueCap: verificationQueueCap,
             config: config,
-            outputQueueCap: topeColaSalida,
-            httpBurst: rafagaHttp,
-            httpPerSecond: httpPorSegundo,
-            upgradeBurst: rafagaUpgrade,
-            upgradesPerSecond: upgradePorSegundo,
-            pendingClaimsCap: topeClaimsPendientes,
-            negRecordsCap: topeRegistrosNeg,
-            eventChainCap: topeCadenaEventos),
-        publicacion = RelayPublication(
+            outputQueueCap: outputQueueCap,
+            httpBurst: httpBurst,
+            httpPerSecond: httpPerSecond,
+            upgradeBurst: upgradeBurst,
+            upgradesPerSecond: upgradesPerSecond,
+            pendingClaimsCap: pendingClaimsCap,
+            negRecordsCap: negRecordsCap,
+            eventChainCap: eventChainCap),
+        publication = RelayPublication(
             (config ?? RelayConfig.current).copyWith(publicUrl: publicUrl),
             identity);
 
@@ -94,120 +91,113 @@ class RelayNostr {
   /// limits, management state and the verification pool.
   final Session session;
 
-  /// Publicación propia NIP-65/66: apagada salvo
-  /// [publication] auto_push = true en relay.toml.
-  ///
   /// The relay's own NIP-65/66 announcements: off unless
   /// [publication] auto_push = true in relay.toml.
-  final RelayPublication publicacion;
+  final RelayPublication publication;
 
-  /// Ping WS para cortar conexiones muertas (ver limits.dart).
-  ///
   /// WebSocket ping interval used to drop dead connections
   /// (see limits.dart).
-  final Duration intervaloPing;
+  final Duration pingInterval;
 
-  /// Idle HTTP para cortar slowloris (ver limits.dart).
-  ///
   /// HTTP idle timeout used to cut slowloris connections
   /// (see limits.dart).
   final Duration idleHttp;
 
-  /// Identidad propia del relay; solo su pública se expone (NIP-11).
-  ///
   /// The relay's own identity; only its public key is
   /// exposed (NIP-11).
   final RelayIdentity? identity;
-  HttpServer? _servidor;
+  HttpServer? _server;
 
   /// The TCP port the server is bound to. Only valid after
-  /// [escuchar] has completed; with port 0 this is the port
+  /// [listen] has completed; with port 0 this is the port
   /// the operating system assigned.
-  int get puerto => _servidor!.port;
+  int get port => _server!.port;
 
-  /// Starts listening on [host]:[puerto] (defaults
+  /// Starts listening on [host]:[port] (defaults
   /// `127.0.0.1:7777`; pass `0.0.0.0` to accept clients
   /// from other machines, and port 0 to let the operating
-  /// system pick a free port, readable from [puerto]).
+  /// system pick a free port, readable from [port]).
   ///
   /// The signature-verification pool is started first, and
   /// the NIP-65/66 self-announcement only starts when
   /// auto_push is enabled in the configuration.
-  Future<void> escuchar({int puerto = 7777, String host = '127.0.0.1'}) async {
-    // Pool de verificación listo (isolates levantados y
-    // calentados) antes de aceptar clientes; si no puede, el
-    // pool cae a verificación local y se escucha igual.
+  Future<void> listen({int port = 7777, String host = '127.0.0.1'}) async {
+    // Verification pool ready (isolates up and warmed) before
+    // accepting clients; if it cannot start, the pool falls
+    // back to local verification and listening proceeds anyway.
     await session.verificationPool.start();
-    _servidor = await HttpServer.bind(host, puerto);
-    // Slowloris: sin esto dart:io deja la conexión a medio abrir
-    // hasta 2 x 120 s (ver limits.dart).
-    _servidor!.idleTimeout = idleHttp;
-    _servidor!.listen(_alPedido);
-    // NIP-65/66 propios: solo si auto_push = true en el TOML.
-    publicacion.start();
+    _server = await HttpServer.bind(host, port);
+    // Slowloris: without this, dart:io leaves a half-open
+    // connection for up to 2 x 120 s (see limits.dart).
+    _server!.idleTimeout = idleHttp;
+    _server!.listen(_onRequest);
+    // Own NIP-65/66 announcements: only if auto_push = true
+    // in the TOML.
+    publication.start();
   }
 
   /// Stops the relay: halts the self-announcement, closes
   /// every client connection, closes the HTTP server and
   /// shuts the verification pool down cleanly.
-  Future<void> detener() async {
-    publicacion.stop();
+  Future<void> stop() async {
+    publication.stop();
     await Future.wait([
       for (final ws in session.clients.keys.toList())
         session.closeConnection(ws),
     ]);
-    await _servidor?.close(force: true);
-    // Apagado limpio del pool: espera lo en vuelo y mata los
-    // isolates de verificación.
+    await _server?.close(force: true);
+    // Clean pool shutdown: waits for in-flight work and kills
+    // the verification isolates.
     await session.verificationPool.close();
   }
 
-  Future<void> _alPedido(HttpRequest solicitud) async {
-    // NIP-86: IP bloqueada no entra ni por HTTP ni por WS.
-    // Detrás de Caddy local la IP TCP es siempre 127.0.0.1 y
-    // los límites por IP se compartirían entre todos los
-    // visitantes: clientIp toma la IP real de
-    // X-Forwarded-For solo si quien conecta es loopback.
-    final ip = clientIp(solicitud.connectionInfo?.remoteAddress.address,
-        solicitud.headers.value('x-forwarded-for'));
+  Future<void> _onRequest(HttpRequest request) async {
+    // NIP-86: a blocked IP gets in neither over HTTP nor WS.
+    // Behind a local Caddy the TCP IP is always 127.0.0.1 and
+    // the per-IP limits would be shared by every visitor:
+    // clientIp takes the real IP from X-Forwarded-For only
+    // when the connecting peer is loopback.
+    final ip = clientIp(request.connectionInfo?.remoteAddress.address,
+        request.headers.value('x-forwarded-for'));
     if (session.management.has('blockip', ip)) {
-      solicitud.response.statusCode = 403;
-      await solicitud.response.close();
+      request.response.statusCode = 403;
+      await request.response.close();
       return;
     }
-    // Rate limit HTTP por IP (info NIP-11 y RPC NIP-86): sin él
-    // inundar GET/POST competía por el hilo principal sin tope
-    // (ver limits.dart). El upgrade WS no pasa por acá: tiene
-    // su propio ritmo por IP/global más abajo, con ráfaga
-    // mayor que el cupo concurrente para que reconectar en
-    // ráfaga siga siendo legítimo. Se rechaza antes de leer
-    // cuerpo o codificar.
-    if (!WebSocketTransformer.isUpgradeRequest(solicitud) &&
+    // Per-IP HTTP rate limit (NIP-11 info and NIP-86 RPC):
+    // without it, flooding GET/POST competed for the main
+    // thread with no cap (see limits.dart). The WS upgrade
+    // does not pass through here: it has its own per-IP and
+    // global rate below, with a burst larger than the
+    // concurrent cap so reconnecting in a burst stays
+    // legitimate. Rejected before reading a body or encoding.
+    if (!WebSocketTransformer.isUpgradeRequest(request) &&
         !session.allowHttp(ip)) {
-      solicitud.response.statusCode = 429;
-      solicitud.response.headers.set('Retry-After', '1');
-      // Sin keep-alive: si la conexión quedara viva, inundar
-      // seguiría costando un parseo HTTP + respuesta por pedido
-      // en el hilo principal aunque ya no se sirva nada útil
-      // (banco/bench_nip11_http.py: 10.307 rechazos en 3 s por
-      // las mismas 8 conexiones). Cerrando, cada reintento paga
-      // conexión nueva y el honesto que se pasó de ráfaga
-      // reconecta cuando vence el Retry-After.
-      solicitud.response.persistentConnection = false;
-      await solicitud.response.close();
+      request.response.statusCode = 429;
+      request.response.headers.set('Retry-After', '1');
+      // No keep-alive: if the connection stayed alive, flooding
+      // would keep costing an HTTP parse plus a response per
+      // request on the main thread even though nothing useful
+      // is served anymore (banco/bench_nip11_http.py: 10,307
+      // rejections in 3 s over the same 8 connections). By
+      // closing, every retry pays for a new connection and the
+      // honest client that exceeded its burst reconnects when
+      // Retry-After expires.
+      request.response.persistentConnection = false;
+      await request.response.close();
       return;
     }
-    // NIP-86: JSON-RPC de gestión en la misma URI.
-    if (solicitud.method == 'POST' &&
-        (solicitud.headers.contentType?.mimeType ==
+    // NIP-86: management JSON-RPC on the same URI.
+    if (request.method == 'POST' &&
+        (request.headers.contentType?.mimeType ==
             'application/nostr+json+rpc')) {
-      await handleRpc(session, solicitud);
+      await handleRpc(session, request);
       return;
     }
-    if (!WebSocketTransformer.isUpgradeRequest(solicitud)) {
-      solicitud.response
+    if (!WebSocketTransformer.isUpgradeRequest(request)) {
+      request.response
         ..headers.contentType = ContentType.json
-        // NIP-11: CORS para que cualquier cliente lea la info.
+        // NIP-11: CORS so any client can read the information.
         ..headers.set('Access-Control-Allow-Origin', '*')
         ..headers.set('Access-Control-Allow-Headers', 'Accept, Content-Type')
         ..headers.set('Access-Control-Allow-Methods', 'GET, OPTIONS')
@@ -215,10 +205,10 @@ class RelayNostr {
           'name': session.management.info('name') ?? session.config.name,
           'description': session.management.info('description') ??
               session.config.description,
-          // NIP-11: la lista vive en supported_nips.dart
-          // (extensiones con letra aparte; 19/21/27/44 son
-          // librerías del proyecto; 65/66 se sirven siempre y
-          // la publicación propia solo con auto_push = true).
+          // NIP-11: the list lives in supported_nips.dart
+          // (letter extensions apart; 19/21/27/44 are project
+          // libraries; 65/66 are always served and the relay's
+          // own announcement only with auto_push = true).
           'supported_nips': supportedNips,
           'supported_nip_extensions': supportedNipExtensions,
           'limitation': {
@@ -227,16 +217,16 @@ class RelayNostr {
             'max_filters': session.config.maxFilters,
             'max_limit': session.config.maxLimit,
             'max_event_tags': session.config.maxTags,
-            // NIP-11/NIP-13: 0 = no se exige prueba de trabajo.
+            // NIP-11/NIP-13: 0 = no proof of work required.
             'min_pow_difficulty': session.minPowDifficulty,
-            // NIP-11: adelanto máximo de created_at en segundos
-            // sobre el reloj del relay (ver limits.dart).
+            // NIP-11: maximum created_at lead in seconds over
+            // the relay clock (see limits.dart).
             'created_at_upper_limit': maxCreatedAtLeadSeconds,
           },
           if (identity != null) 'pubkey': identity!.publicKey,
           if (identity != null) 'self': identity!.publicKey,
-          // Icono/banner/contact: NIP-86 en runtime pisa al
-          // TOML; sin ninguno de los dos, no se declara.
+          // Icon/banner/contact: runtime NIP-86 overrides the
+          // TOML; with neither, it is not declared.
           if ((session.management.info('icon') ?? session.config.iconUrl) !=
               null)
             'icon': session.management.info('icon') ?? session.config.iconUrl,
@@ -246,55 +236,58 @@ class RelayNostr {
           'software': session.config.software,
           'version': session.config.version,
         }));
-      await solicitud.response.close();
+      await request.response.close();
       return;
     }
-    // Ritmo de upgrades por IP y global (ver limits.dart): el
-    // tope de concurrentes no acota el churn conectar/cerrar.
-    // Antes de reservar cupo: un rechazo por ritmo no ocupa
-    // lugar ni paga el handshake.
+    // Per-IP and global upgrade rate (see limits.dart): the
+    // concurrent cap does not bound connect/close churn.
+    // Before reserving a slot: a rate rejection takes no
+    // place and does not pay for the handshake.
     final connectionIp = ip;
-    // Enfriamiento tras abuso (config reconnect_wait_seconds):
-    // la IP desconectada por cola llena/exceso/rate sostenido
-    // espera; la que cerró normal nunca entra acá.
-    final espera = session.reconnectWaitSeconds(connectionIp);
-    if (espera > 0) {
-      solicitud.response.statusCode = 429;
-      solicitud.response.headers.set('Retry-After', '$espera');
-      solicitud.response.persistentConnection = false;
-      await solicitud.response.close();
+    // Cooldown after abuse (config reconnect_wait_seconds):
+    // an IP disconnected for a full queue, excess, or a
+    // sustained rate waits; one that closed normally never
+    // lands here.
+    final wait = session.reconnectWaitSeconds(connectionIp);
+    if (wait > 0) {
+      request.response.statusCode = 429;
+      request.response.headers.set('Retry-After', '$wait');
+      request.response.persistentConnection = false;
+      await request.response.close();
       return;
     }
     if (!session.allowUpgrade(connectionIp)) {
-      solicitud.response.statusCode = 429;
-      solicitud.response.headers.set('Retry-After', '1');
-      solicitud.response.persistentConnection = false;
-      await solicitud.response.close();
+      request.response.statusCode = 429;
+      request.response.headers.set('Retry-After', '1');
+      request.response.persistentConnection = false;
+      await request.response.close();
       return;
     }
-    // Tope de conexiones por IP y total (ver limits.dart):
-    // reservar antes del upgrade, 429 sin gastar el handshake.
+    // Per-IP and total connection caps (see limits.dart):
+    // reserve before the upgrade, 429 without spending the
+    // handshake.
     if (!session.reserveConnection(connectionIp)) {
-      // Exceso de conexiones = abuso: enfría la IP.
+      // Excess connections = abuse: cool the IP down.
       session.markIpAbuse(connectionIp);
-      solicitud.response.statusCode = 429;
-      await solicitud.response.close();
+      request.response.statusCode = 429;
+      await request.response.close();
       return;
     }
-    // Framing propio con tope de ensamblado (ws_connection.dart):
-    // dart:io entregaba el mensaje ya ensamblado sin límite, así
-    // que frames de continuación sin FIN acumulaban en memoria
-    // antes de que maxMessage pudiera rechazar nada (30 MiB sin
-    // FIN, RSS +40 MiB, banco/bench_fragmentos_ws.py), y con
-    // permessage-deflate un frame de 65 KB inflaba 64 MB
-    // (banco/deflate.py). Acá no se negocia extensión alguna y
-    // el tope en bytes (3x maxMessage, ver ws_connection.dart) se
-    // decide en la cabecera del frame: 1009 sin leer el payload.
+    // Own framing with an assembly cap (ws_connection.dart):
+    // dart:io delivered the message already assembled with no
+    // limit, so continuation frames without FIN accumulated in
+    // memory before maxMessage could reject anything (30 MiB
+    // without FIN, RSS +40 MiB, banco/bench_fragmentos_ws.py),
+    // and with permessage-deflate a 65 KB frame inflated to
+    // 64 MB (banco/deflate.py). Here no extension is negotiated
+    // and the byte cap (3x maxMessage, see ws_connection.dart)
+    // is decided in the frame header: 1009 without reading
+    // the payload.
     WsConnection? ws;
     try {
-      ws = await WsConnection.accept(solicitud,
+      ws = await WsConnection.accept(request,
           maxMessageBytes: session.config.maxMessage * 3,
-          pingInterval: intervaloPing);
+          pingInterval: pingInterval);
     } catch (_) {
       session.releaseReservation(connectionIp);
       rethrow;
@@ -303,42 +296,43 @@ class RelayNostr {
       session.releaseReservation(connectionIp);
       return;
     }
-    final conexion = ws;
-    session.register(conexion, connectionIp);
-    // Ping periódico dentro de la conexión: sin pong en el
-    // intervalo destruye el socket y onDone libera cupo y
-    // suscripciones (ver limits.dart).
-    conexion.messages.listen(
-      (datos) => _alMensaje(conexion, datos),
-      onDone: () => session.forget(conexion),
-      onError: (_) => session.forget(conexion),
+    final connection = ws;
+    session.register(connection, connectionIp);
+    // Periodic ping inside the connection: with no pong in
+    // the interval it destroys the socket and onDone frees
+    // the slot and the subscriptions (see limits.dart).
+    connection.messages.listen(
+      (data) => _onMessage(connection, data),
+      onDone: () => session.forget(connection),
+      onError: (_) => session.forget(connection),
     );
   }
 
-  void _alMensaje(WsConnection ws, dynamic datos) {
-    // Conexión cortada por cola de salida saturada (o ya
-    // olvidada) cuyo socket todavía no murió: no se atiende.
+  void _onMessage(WsConnection ws, dynamic data) {
+    // A connection cut for a saturated output queue (or
+    // already forgotten) whose socket has not died yet: not
+    // served.
     if (!session.clients.containsKey(ws)) return;
-    // Rate limit antes de todo: inundar no debe costar ni el
-    // parseo JSON (ver limits.dart, medido 926 ms de espera
-    // para un usuario normal sin este tope).
+    // Rate limit before everything: flooding must not even
+    // cost the JSON parse (see limits.dart; measured 926 ms
+    // of waiting for a normal user without this cap).
     if (!session.allowMessage(ws)) {
-      // Avisar como mucho 1 vez/s: un NOTICE por rechazo dejaba
-      // que la inundación forzara 19.929 envíos con 20.000
-      // mensajes (ver limits.dart); el resto cae en silencio.
+      // Warn at most once per second: one NOTICE per rejection
+      // let flooding force 19,929 sends with 20,000 messages
+      // (see limits.dart); the rest drop silently.
       if (session.shouldWarnRateLimit(ws)) {
         session.sendText(ws, rateLimitNoticeText);
       }
-      // Rate-limit sostenido = abuso: cortar y enfriar la IP.
+      // Sustained rate limiting = abuse: cut and cool the IP.
       if (session.recordRateRejection(ws)) {
         session.forget(ws);
         ws.close(1008, 'rate-limit sostenido').ignore();
       }
       return;
     }
-    // Tope antes de parsear: un mensaje gigante no debe costar
-    // JSON + hash + Schnorr + SQLite (ver limits.dart).
-    if (datos is! String || datos.length > session.config.maxMessage) {
+    // Cap before parsing: a giant message must not cost
+    // JSON + hash + Schnorr + SQLite (see limits.dart).
+    if (data is! String || data.length > session.config.maxMessage) {
       session.send(ws, [
         'NOTICE',
         'error: mensaje demasiado grande o no es texto '
@@ -346,51 +340,51 @@ class RelayNostr {
       ]);
       return;
     }
-    // Profundidad antes de parsear: 60.000 niveles en 128 KiB
-    // costaban ~30 ms de jsonDecode en el hilo principal por
-    // mensaje (ver limits.dart, maxJsonDepth).
-    if (jsonTooDeep(datos)) {
+    // Depth before parsing: 60,000 levels in 128 KiB cost
+    // ~30 ms of jsonDecode on the main thread per message
+    // (see limits.dart, maxJsonDepth).
+    if (jsonTooDeep(data)) {
       session.send(
           ws, ['NOTICE', 'error: JSON anidado más de $maxJsonDepth niveles']);
       return;
     }
-    dynamic mensaje;
+    dynamic message;
     try {
-      mensaje = jsonDecode(datos);
+      message = jsonDecode(data);
     } catch (_) {
       session.send(ws, ['NOTICE', 'error: JSON inválido']);
       return;
     }
-    if (mensaje is! List || mensaje.isEmpty) {
+    if (message is! List || message.isEmpty) {
       session.send(ws, ['NOTICE', 'error: mensaje no es una lista']);
       return;
     }
-    switch (mensaje[0]) {
+    switch (message[0]) {
       case 'EVENT':
-        handleEvent(session, ws, mensaje);
+        handleEvent(session, ws, message);
       case 'REQ':
-        handleReq(session, ws, mensaje);
+        handleReq(session, ws, message);
       case 'CLOSE':
-        handleClose(session, ws, mensaje);
+        handleClose(session, ws, message);
       case 'COUNT':
-        handleCount(session, ws, mensaje);
+        handleCount(session, ws, message);
       case 'AUTH':
-        handleAuth(session, ws, mensaje);
+        handleAuth(session, ws, message);
       case 'NEG-OPEN':
-        handleNegOpen(session, ws, mensaje);
+        handleNegOpen(session, ws, message);
       case 'NEG-MSG':
-        handleNegMsg(session, ws, mensaje);
+        handleNegMsg(session, ws, message);
       case 'NEG-CLOSE':
-        handleNegClose(session, ws, mensaje);
+        handleNegClose(session, ws, message);
       default:
-        // Sin eco gigante: el tipo puede ser un string de
-        // 100 KB o una estructura que al interpolarla se
-        // expande entera (ver limits.dart, boundedEcho).
-        final tipo = mensaje[0];
+        // No giant echo: the type can be a 100 KB string or a
+        // structure that expands in full when interpolated
+        // (see limits.dart, boundedEcho).
+        final type = message[0];
         session.send(ws, [
           'NOTICE',
           'error: tipo desconocido '
-              '${tipo is String ? boundedEcho(tipo) : tipo.runtimeType}'
+              '${type is String ? boundedEcho(type) : type.runtimeType}'
         ]);
     }
   }

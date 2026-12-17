@@ -17,8 +17,8 @@ void main() {
     final rutaDb = '${dir.path}/relay.db';
     var almacen = SqliteStore.open(rutaDb);
     var relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0); // efímero
-    final puerto = relay.puerto;
+    await relay.listen(port: 0); // efímero
+    final port = relay.port;
     print('relay de test en ws://127.0.0.1:$puerto  sqlite=$rutaDb');
 
     final claves = NostrKeys.generate();
@@ -80,15 +80,15 @@ void main() {
     expect(eose, ['EOSE', 'sub1', ['finish']]); // NIP-67
 
     await ws.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
 
     // Persistencia: reabrir SQLite y el evento sigue.
     almacen = SqliteStore.open(rutaDb);
     expect(almacen.totalCount, 1);
     relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0);
-    final ws2 = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    await relay.listen(port: 0);
+    final ws2 = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     final cliente2 = ClienteWs(ws2);
     cliente2.enviar([
       'REQ',
@@ -104,7 +104,7 @@ void main() {
     expect(await cliente2.siguiente(), ['EOSE', 'sub2', ['finish']]);
 
     await ws2.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });

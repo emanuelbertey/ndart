@@ -18,8 +18,8 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_nip50_test');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0);
-    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    await relay.listen(port: 0);
+    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     final cliente = ClienteWs(ws);
     final ana = NostrKeys.generate();
     var q = 0;
@@ -106,14 +106,14 @@ void main() {
     expect((difundido[2] as Map)['id'], conEso.id);
 
     final http = HttpClient();
-    final pedido = await http.get('127.0.0.1', relay.puerto, '/');
+    final pedido = await http.get('127.0.0.1', relay.port, '/');
     final respuesta = await pedido.close();
     final info = jsonDecode(await respuesta.transform(utf8.decoder).join());
     print('NIP-11 supported_nips: ${info['supported_nips']}');
     expect(info['supported_nips'], contains(50));
 
     await ws.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });

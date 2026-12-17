@@ -178,7 +178,7 @@ max_message = 65536
       final dir = await Directory.systemTemp.createTemp('config_ws');
       final almacen = SqliteStore.open('${dir.path}/relay.db', config);
       final relay = RelayNostr(almacen, config: config);
-      await relay.escuchar(puerto: 0);
+      await relay.listen(port: 0);
       return (relay: relay, store: almacen, dir: dir);
     }
 
@@ -189,11 +189,11 @@ max_message = 65536
           RelayConfig(maxConnectionsPerIp: 1, reconnectWaitSeconds: 5);
       final r = await levantar(config);
       addTearDown(() async {
-        await r.relay.detener();
+        await r.relay.stop();
         r.store.close();
         await r.dir.delete(recursive: true);
       });
-      final url = 'ws://127.0.0.1:${r.relay.puerto}';
+      final url = 'ws://127.0.0.1:${r.relay.port}';
       final ws1 = await WebSocket.connect(url);
       await expectLater(WebSocket.connect(url), throwsA(anything));
       await ws1.close();
@@ -205,11 +205,11 @@ max_message = 65536
       final r2 = await levantar(
           RelayConfig(maxConnectionsPerIp: 10, reconnectWaitSeconds: 5));
       addTearDown(() async {
-        await r2.relay.detener();
+        await r2.relay.stop();
         r2.store.close();
         await r2.dir.delete(recursive: true);
       });
-      final url2 = 'ws://127.0.0.1:${r2.relay.puerto}';
+      final url2 = 'ws://127.0.0.1:${r2.relay.port}';
       final ws2 = await WebSocket.connect(url2);
       await ws2.close();
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -220,11 +220,11 @@ max_message = 65536
       final r3 = await levantar(
           RelayConfig(maxConnectionsPerIp: 1, reconnectWaitSeconds: 0));
       addTearDown(() async {
-        await r3.relay.detener();
+        await r3.relay.stop();
         r3.store.close();
         await r3.dir.delete(recursive: true);
       });
-      final url3 = 'ws://127.0.0.1:${r3.relay.puerto}';
+      final url3 = 'ws://127.0.0.1:${r3.relay.port}';
       final ws4 = await WebSocket.connect(url3);
       await expectLater(WebSocket.connect(url3), throwsA(anything));
       await ws4.close();
@@ -244,13 +244,13 @@ max_message = 65536
       );
       final r = await levantar(config);
       addTearDown(() async {
-        await r.relay.detener();
+        await r.relay.stop();
         r.store.close();
         await r.dir.delete(recursive: true);
       });
       final cliente = HttpClient();
       final req = await cliente
-          .getUrl(Uri.parse('http://127.0.0.1:${r.relay.puerto}/'));
+          .getUrl(Uri.parse('http://127.0.0.1:${r.relay.port}/'));
       final resp = await req.close();
       final info = jsonDecode(await resp.transform(utf8.decoder).join())
           as Map<String, dynamic>;

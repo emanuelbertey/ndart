@@ -24,14 +24,14 @@ Future<ClienteWs> _levantar() async {
   final dir = await Directory.systemTemp.createTemp('firma_repetida');
   final almacen = SqliteStore.open('${dir.path}/relay.db');
   final relay = RelayNostr(almacen,
-      trabajadoresVerificacion: 2, colaVerificacion: 64);
-  await relay.escuchar(puerto: 0);
+      verificationWorkers: 2, verificationQueueCap: 64);
+  await relay.listen(port: 0);
   addTearDown(() async {
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
-  return ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
+  return ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
 }
 
 void main() {

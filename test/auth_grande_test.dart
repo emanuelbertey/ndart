@@ -47,8 +47,8 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_auth_grande');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0);
-    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    await relay.listen(port: 0);
+    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     final cliente = ClienteWs(ws);
     final ana = NostrKeys.generate();
 
@@ -97,7 +97,7 @@ void main() {
         contains('demasiado grande'));
 
     await ws.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });

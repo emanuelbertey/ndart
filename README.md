@@ -86,13 +86,13 @@ Future<void> main() async {
   final store = SqliteStore.open('relay.db', config);
 
   final relay = RelayNostr(store, identidad: identity, config: config);
-  await relay.escuchar(puerto: 7777, host: '0.0.0.0');
-  print('ndart listening on ws://localhost:${relay.puerto}');
+  await relay.listen(port: 7777, host: '0.0.0.0');
+  print('ndart listening on ws://localhost:${relay.port}');
   print('relay npub: ${identity.npub}');
 
   // Keep running until Ctrl+C, then shut down cleanly.
   await ProcessSignal.sigint.watch().first;
-  await relay.detener();
+  await relay.stop();
 }
 ```
 

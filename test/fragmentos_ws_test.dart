@@ -131,7 +131,7 @@ void main() {
   tearDown(() => rt.close());
 
   test('mensaje fragmentado legítimo se ensambla y responde', () async {
-    final crudo = await Crudo.conectar(rt.puerto);
+    final crudo = await Crudo.conectar(rt.port);
     final req = utf8.encode('["REQ","s1",{"kinds":[1]}]');
     crudo.socket
       ..add(frame(false, 1, req.sublist(0, 10)))
@@ -146,7 +146,7 @@ void main() {
   test('handshake y primer frame en el mismo envío no se pierden', () async {
     final req = utf8.encode('["REQ","s1",{"kinds":[1]}]');
     final crudo =
-        await Crudo.conectar(rt.puerto, trasHandshake: frame(true, 1, req));
+        await Crudo.conectar(rt.port, trasHandshake: frame(true, 1, req));
     final (opcode, payload) = await crudo.siguienteFrame();
     expect(opcode, 1);
     expect(jsonDecode(utf8.decode(payload))[0], 'EOSE');
@@ -154,7 +154,7 @@ void main() {
   });
 
   test('fragmentado que pasa el tope de bytes: cierre 1009', () async {
-    final crudo = await Crudo.conectar(rt.puerto);
+    final crudo = await Crudo.conectar(rt.port);
     // 2.000 + 2.000 bytes > 3 x 1.024: el segundo frame ya
     // sobra por su cabecera, sin esperar a que termine.
     crudo.socket
@@ -170,7 +170,7 @@ void main() {
     // 10 millones subían el RSS +534 MiB sin corte
     // (banco/bench_fragmentos_vacios.py). Ahora el conteo de
     // fragmentos por mensaje tiene tope (limits.dart).
-    final crudo = await Crudo.conectar(rt.puerto);
+    final crudo = await Crudo.conectar(rt.port);
     final flood = BytesBuilder()..add(frame(false, 1, const []));
     for (var i = 0; i < 5000; i++) {
       flood.add(frame(false, 0, const []));
@@ -193,21 +193,21 @@ void main() {
   });
 
   test('frame único con largo declarado gigante: 1009 sin payload', () async {
-    final crudo = await Crudo.conectar(rt.puerto);
+    final crudo = await Crudo.conectar(rt.port);
     crudo.socket.add(frame(true, 1, const [0x61], largoDeclarado: 1 << 30));
     expect(await crudo.codigoCierre(), 1009);
     crudo.socket.destroy();
   });
 
   test('frame sin máscara: cierre 1002', () async {
-    final crudo = await Crudo.conectar(rt.puerto);
+    final crudo = await Crudo.conectar(rt.port);
     crudo.socket.add(frame(true, 1, utf8.encode('[]'), enmascarar: false));
     expect(await crudo.codigoCierre(), 1002);
     crudo.socket.destroy();
   });
 
   test('ping se responde pong con el mismo payload', () async {
-    final crudo = await Crudo.conectar(rt.puerto);
+    final crudo = await Crudo.conectar(rt.port);
     crudo.socket.add(frame(true, 0x9, utf8.encode('hola')));
     final (opcode, payload) = await crudo.siguienteFrame();
     expect(opcode, 0xA);
@@ -221,7 +221,7 @@ void main() {
     // (58.670/s, banco/bench_ping_ws.py) fuera de la cola de
     // salida acotada. Ahora la cubeta de control
     // (limits.dart) corta con 1008 al pasar la ráfaga.
-    final crudo = await Crudo.conectar(rt.puerto);
+    final crudo = await Crudo.conectar(rt.port);
     final flood = BytesBuilder();
     for (var i = 0; i < 200; i++) {
       flood.add(frame(true, 0x9, const []));
@@ -261,7 +261,7 @@ void main() {
     final grande =
         await levantar(config: const RelayConfig(maxMessage: 131072));
     try {
-      final crudo = await Crudo.conectar(grande.puerto);
+      final crudo = await Crudo.conectar(grande.port);
       final datos = frame(true, 1, List.filled(40000, 0x61));
       for (var i = 0; i < datos.length; i++) {
         crudo.socket.add([datos[i]]);
@@ -285,7 +285,7 @@ void main() {
     // tipo desconocido vuelve en el NOTICE y tiene que llegar
     // idéntico en cada largo, sobre todo cruzando múltiplos de
     // 4 y de 8.
-    final crudo = await Crudo.conectar(rt.puerto);
+    final crudo = await Crudo.conectar(rt.port);
     for (final largo in [...List.generate(21, (i) => i), 60, 61]) {
       final tipo =
           List.generate(largo, (i) => String.fromCharCode(97 + i % 26)).join();
@@ -303,7 +303,7 @@ void main() {
     final grande =
         await levantar(config: const RelayConfig(maxMessage: 131072));
     try {
-      final crudoGrande = await Crudo.conectar(grande.puerto);
+      final crudoGrande = await Crudo.conectar(grande.port);
       final contenido =
           List.generate(5001, (i) => String.fromCharCode(97 + i % 26)).join();
       final evento =
@@ -323,7 +323,7 @@ void main() {
   });
 
   test('tras el abuso, un cliente honesto sigue atendido', () async {
-    final crudo = await Crudo.conectar(rt.puerto);
+    final crudo = await Crudo.conectar(rt.port);
     crudo.socket.add(frame(false, 1, List.filled(4000, 0x61)));
     expect(await crudo.codigoCierre(), 1009);
     crudo.socket.destroy();

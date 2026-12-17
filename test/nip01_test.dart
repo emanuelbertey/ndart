@@ -41,10 +41,10 @@ void main() {
   test('conformidad WS NIP-01', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nip01');
     final relay = RelayNostr(SqliteStore.open('${dir.path}/relay.db'));
-    await relay.escuchar(puerto: 0);
-    addTearDown(relay.detener);
+    await relay.listen(port: 0);
+    addTearDown(relay.stop);
     final cliente =
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
+        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
     final claves = NostrKeys.generate();
     final nota = Event.create(claves, kind: 1, content: 'hola nip01');
     cliente.enviar(['EVENT', nota.toJson()]);

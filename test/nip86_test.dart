@@ -23,11 +23,11 @@ void main() {
       final cuerpo = jsonEncode({'method': metodo, 'params': params});
       final cliente = HttpClient();
       final req =
-          await cliente.postUrl(Uri.parse('http://127.0.0.1:${t.puerto}/'));
+          await cliente.postUrl(Uri.parse('http://127.0.0.1:${t.port}/'));
       req.headers.contentType = ContentType('application', 'nostr+json+rpc');
       if (quien != null) {
         final auth = Event.create(quien, kind: 27235, content: '', tags: [
-          ['u', 'ws://127.0.0.1:${t.puerto}'],
+          ['u', 'ws://127.0.0.1:${t.port}'],
           ['method', 'POST'],
           ['payload', sha256.convert(utf8.encode(cuerpo)).toString()],
         ]);
@@ -137,7 +137,7 @@ void main() {
     await rpc('blockip', ['127.0.0.1', 'prueba'], quien: admin);
     final cliente = HttpClient();
     final req =
-        await cliente.getUrl(Uri.parse('http://127.0.0.1:${t.puerto}/'));
+        await cliente.getUrl(Uri.parse('http://127.0.0.1:${t.port}/'));
     final resp = await req.close();
     expect(resp.statusCode, 403);
     cliente.close();

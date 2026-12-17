@@ -17,9 +17,9 @@ void main() {
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     // Ráfaga chica para no hacer 120 handshakes en el test;
     // recarga 2/s para ver la recuperación en ~0,5 s.
-    final relay = RelayNostr(almacen, rafagaUpgrade: 3, upgradePorSegundo: 2);
-    await relay.escuchar(puerto: 0);
-    final url = 'ws://127.0.0.1:${relay.puerto}';
+    final relay = RelayNostr(almacen, upgradeBurst: 3, upgradesPerSecond: 2);
+    await relay.listen(port: 0);
+    final url = 'ws://127.0.0.1:${relay.port}';
     // Conectar y cerrar libera el cupo concurrente: sin ritmo
     // esto se podía repetir sin techo.
     for (var i = 0; i < 3; i++) {
@@ -31,7 +31,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 700));
     final ws = await WebSocket.connect(url);
     await ws.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });

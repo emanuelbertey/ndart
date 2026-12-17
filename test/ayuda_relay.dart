@@ -21,7 +21,7 @@ class RelayTest {
   final RelayNostr relay;
   final RelayIdentity identity;
 
-  int get puerto => relay.puerto;
+  int get port => relay.port;
   String get url => 'ws://127.0.0.1:$puerto';
 
   Future<ClienteWs> conectar() async => ClienteWs(await WebSocket.connect(url));
@@ -36,7 +36,7 @@ class RelayTest {
   }
 
   Future<void> close() async {
-    await relay.detener();
+    await relay.stop();
     store.close();
     await dir.delete(recursive: true);
   }
@@ -45,8 +45,8 @@ class RelayTest {
 Future<RelayTest> levantar(
     {Set<String> admins = const {},
     String? publicUrl,
-    int dificultadMinimaPow = 0,
-    int topeClaimsPendientes = 1000,
+    int minPowDifficulty = 0,
+    int pendingClaimsCap = 1000,
     RelayConfig? config}) async {
   final dir = await Directory.systemTemp.createTemp('relay_test');
   final almacen = SqliteStore.open('${dir.path}/relay.db');
@@ -55,10 +55,10 @@ Future<RelayTest> levantar(
       identity: identidad,
       admins: admins,
       publicUrl: publicUrl,
-      dificultadMinimaPow: dificultadMinimaPow,
-      topeClaimsPendientes: topeClaimsPendientes,
+      minPowDifficulty: minPowDifficulty,
+      pendingClaimsCap: pendingClaimsCap,
       config: config);
-  await relay.escuchar(puerto: 0);
+  await relay.listen(port: 0);
   return RelayTest(dir, almacen, relay, identidad);
 }
 

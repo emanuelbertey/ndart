@@ -17,8 +17,8 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_desafio_test');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0);
-    final url = 'ws://127.0.0.1:${relay.puerto}';
+    await relay.listen(port: 0);
+    final url = 'ws://127.0.0.1:${relay.port}';
     final ws = await WebSocket.connect(url);
     final cliente = ClienteWs(ws);
 
@@ -89,7 +89,7 @@ void main() {
 
     await ws.close();
     await ws2.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });

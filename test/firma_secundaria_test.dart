@@ -30,14 +30,14 @@ Future<ClienteWs> _levantar(
   final dir = await Directory.systemTemp.createTemp('firma_secundaria');
   final almacen = SqliteStore.open('${dir.path}/relay.db');
   final relay = RelayNostr(almacen,
-      trabajadoresVerificacion: trabajadores, colaVerificacion: cola);
-  await relay.escuchar(puerto: 0);
+      verificationWorkers: trabajadores, verificationQueueCap: cola);
+  await relay.listen(port: 0);
   addTearDown(() async {
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
-  return ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
+  return ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
 }
 
 Event _delegadaBasura(String semilla) {

@@ -18,8 +18,8 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_nip45_test');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0);
-    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    await relay.listen(port: 0);
+    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     final cliente = ClienteWs(ws);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
@@ -282,7 +282,7 @@ void main() {
     // NIP-11 declara 45.
     final http = HttpClient();
     final pedido =
-        await http.getUrl(Uri.parse('http://127.0.0.1:${relay.puerto}/'));
+        await http.getUrl(Uri.parse('http://127.0.0.1:${relay.port}/'));
     final respuesta = await pedido.close();
     final info = jsonDecode(await utf8.decodeStream(respuesta)) as Map;
     print('NIP-11 supported_nips: ${info['supported_nips']}');
@@ -290,7 +290,7 @@ void main() {
     http.close();
 
     await ws.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });

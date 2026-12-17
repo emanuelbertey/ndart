@@ -42,9 +42,9 @@ void main() {
 
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen, identity: segunda);
-    await relay.escuchar(puerto: 0);
+    await relay.listen(port: 0);
     final cliente = HttpClient();
-    final pedido = await cliente.get('127.0.0.1', relay.puerto, '/');
+    final pedido = await cliente.get('127.0.0.1', relay.port, '/');
     final respuesta = await pedido.close();
     final cuerpo = await respuesta.transform(utf8.decoder).join();
     print('NIP-11: $cuerpo');
@@ -58,7 +58,7 @@ void main() {
         reason: 'la privada no aparece en NIP-11');
 
     cliente.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });

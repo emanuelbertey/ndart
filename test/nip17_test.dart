@@ -19,13 +19,13 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_nip17_test');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0);
+    await relay.listen(port: 0);
     final ana = NostrKeys.generate(); // destinataria
     final beto = NostrKeys.generate(); // tercero
     final envoltorio = NostrKeys.generate(); // clave descartable
 
     Future<ClienteWs> conectar() async =>
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
+        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
     final pub = await conectar();
     final lectorAna = await conectar();
     final lectorBeto = await conectar();
@@ -153,12 +153,12 @@ void main() {
 
     final http = HttpClient();
     final respuesta =
-        await (await http.get('127.0.0.1', relay.puerto, '/')).close();
+        await (await http.get('127.0.0.1', relay.port, '/')).close();
     final info = jsonDecode(await respuesta.transform(utf8.decoder).join());
     print('NIP-11 supported_nips: ${info['supported_nips']}');
     expect(info['supported_nips'], contains(17));
 
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });

@@ -38,17 +38,17 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('client_ip');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen,
-        topeConexionesPorIp: 1,
-        trabajadoresVerificacion: 1,
-        colaVerificacion: 16);
-    await relay.escuchar(puerto: 0);
+        connectionsPerIpCap: 1,
+        verificationWorkers: 1,
+        verificationQueueCap: 16);
+    await relay.listen(port: 0);
     addTearDown(() async {
-      await relay.detener();
+      await relay.stop();
       almacen.close();
       await dir.delete(recursive: true);
     });
     Future<WebSocket> conectar(String ipReal) =>
-        WebSocket.connect('ws://127.0.0.1:${relay.puerto}',
+        WebSocket.connect('ws://127.0.0.1:${relay.port}',
             headers: {'x-forwarded-for': ipReal});
     // Dos visitantes distintos detrás del mismo proxy local:
     // antes el segundo rebotaba 429 por compartir 127.0.0.1.

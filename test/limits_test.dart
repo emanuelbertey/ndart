@@ -53,8 +53,8 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_limites_ws');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0);
-    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    await relay.listen(port: 0);
+    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     final cliente = ClienteWs(ws);
     final claves = NostrKeys.generate();
 
@@ -152,7 +152,7 @@ void main() {
         isTrue);
 
     await ws.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -197,11 +197,11 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_rate');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0);
+    await relay.listen(port: 0);
     final claves = NostrKeys.generate();
     final ev = Event.create(claves, kind: 1, content: 'inundación');
 
-    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     final abusivo = ClienteWs(ws);
     const total = messageBurst + 40;
     for (var i = 0; i < total; i++) {
@@ -230,7 +230,7 @@ void main() {
     expect(ok + rateLimited, lessThan(total));
 
     // Otra conexión no comparte cubeta: publica normal.
-    final ws2 = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    final ws2 = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     final normal = ClienteWs(ws2);
     final ev2 = Event.create(claves, kind: 1, content: 'normal');
     normal.enviar(['EVENT', ev2.toJson()]);
@@ -240,7 +240,7 @@ void main() {
 
     await ws.close();
     await ws2.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -249,11 +249,11 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_rpc_tope');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0);
+    await relay.listen(port: 0);
     final http = HttpClient();
     Future<int> postRpc(List<int> cuerpo) async {
       final req =
-          await http.postUrl(Uri.parse('http://127.0.0.1:${relay.puerto}/'));
+          await http.postUrl(Uri.parse('http://127.0.0.1:${relay.port}/'));
       req.headers.contentType = ContentType('application', 'nostr+json+rpc');
       req.add(cuerpo);
       final resp = await req.close();
@@ -268,7 +268,7 @@ void main() {
     expect(await postRpc('{"method":"supportedmethods","params":[]}'.codeUnits),
         401);
     http.close(force: true);
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -277,14 +277,14 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_deflate');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0);
+    await relay.listen(port: 0);
     // Handshake crudo ofreciendo la extensión: dart:io la acepta
     // por defecto y no acota lo descomprimido, así que 65 KB en
     // el cable inflaban 64 MB antes del tope maxMessage
     // (banco/deflate.py). Sin negociar, el frame comprimido no
     // tiene cómo entrar y un cliente normal sigue andando.
-    final socket = await Socket.connect('127.0.0.1', relay.puerto);
-    socket.write('GET / HTTP/1.1\r\nHost: 127.0.0.1:${relay.puerto}\r\n'
+    final socket = await Socket.connect('127.0.0.1', relay.port);
+    socket.write('GET / HTTP/1.1\r\nHost: 127.0.0.1:${relay.port}\r\n'
         'Upgrade: websocket\r\nConnection: Upgrade\r\n'
         'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n'
         'Sec-WebSocket-Version: 13\r\n'
@@ -298,9 +298,9 @@ void main() {
     expect(respuesta, contains('101'));
     expect(respuesta.toLowerCase(), isNot(contains('permessage-deflate')));
     socket.destroy();
-    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     await ws.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -309,9 +309,9 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_conexiones');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     // Topes chicos para no abrir 100 conexiones en el test.
-    final relay = RelayNostr(almacen, topeConexionesPorIp: 3);
-    await relay.escuchar(puerto: 0);
-    final url = 'ws://127.0.0.1:${relay.puerto}';
+    final relay = RelayNostr(almacen, connectionsPerIpCap: 3);
+    await relay.listen(port: 0);
+    final url = 'ws://127.0.0.1:${relay.port}';
     final abiertas = [
       for (var i = 0; i < 3; i++) await WebSocket.connect(url),
     ];
@@ -334,7 +334,7 @@ void main() {
     for (final ws in abiertas.skip(1)) {
       await ws.close();
     }
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -346,13 +346,13 @@ void main() {
     // nadie más entra. Sin ping, el mudo retenía cupo y
     // suscripciones para siempre (banco/limites.py).
     final relay = RelayNostr(almacen,
-        topeConexionesPorIp: 1,
-        intervaloPing: const Duration(milliseconds: 100));
-    await relay.escuchar(puerto: 0);
+        connectionsPerIpCap: 1,
+        pingInterval: const Duration(milliseconds: 100));
+    await relay.listen(port: 0);
     // Handshake crudo: después no lee ni responde pong, como un
     // cliente que desapareció sin mandar FIN.
-    final socket = await Socket.connect('127.0.0.1', relay.puerto);
-    socket.write('GET / HTTP/1.1\r\nHost: 127.0.0.1:${relay.puerto}\r\n'
+    final socket = await Socket.connect('127.0.0.1', relay.port);
+    socket.write('GET / HTTP/1.1\r\nHost: 127.0.0.1:${relay.port}\r\n'
         'Upgrade: websocket\r\nConnection: Upgrade\r\n'
         'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n'
         'Sec-WebSocket-Version: 13\r\n\r\n');
@@ -365,7 +365,7 @@ void main() {
         reason: 'debió llegar un ping');
     // Cupo liberado: un cliente normal (responde pong solo)
     // entra y sigue vivo varios intervalos de ping.
-    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     final cliente = ClienteWs(ws);
     await Future<void>.delayed(const Duration(milliseconds: 550));
     cliente.enviar([
@@ -380,7 +380,7 @@ void main() {
     expect(m[0], 'EOSE');
     await ws.close();
     socket.destroy();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -394,9 +394,9 @@ void main() {
     // cola, lo difundido se acumulaba en memoria del relay sin
     // techo (banco/bench_consumidor_lento.py: RSS +278 MB).
     final relay =
-        RelayNostr(almacen, topeConexionesPorIp: 2, topeColaSalida: 512 * 1024);
-    await relay.escuchar(puerto: 0);
-    final url = 'ws://127.0.0.1:${relay.puerto}';
+        RelayNostr(almacen, connectionsPerIpCap: 2, outputQueueCap: 512 * 1024);
+    await relay.listen(port: 0);
+    final url = 'ws://127.0.0.1:${relay.port}';
     final lento = await WebSocket.connect(url);
     var eoses = 0;
     final escucha = lento.listen((datos) {
@@ -445,7 +445,7 @@ void main() {
         .timeout(const Duration(seconds: 2), onTimeout: () => lento);
     await publicador.ws.close();
     await nueva.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -467,10 +467,10 @@ void main() {
         sig: 'b' * 128,
       ));
     }
-    final relay = RelayNostr(almacen, topeColaSalida: 512 * 1024);
-    await relay.escuchar(puerto: 0);
+    final relay = RelayNostr(almacen, outputQueueCap: 512 * 1024);
+    await relay.listen(port: 0);
     final cliente =
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
+        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
     cliente.enviar([
       'REQ',
       'grande',
@@ -488,7 +488,7 @@ void main() {
     }
     expect(eventos, 60);
     await cliente.ws.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -527,12 +527,12 @@ void main() {
     // banco/bench_slowloris_http.py).
     final relay =
         RelayNostr(almacen, idleHttp: const Duration(milliseconds: 200));
-    await relay.escuchar(puerto: 0);
+    await relay.listen(port: 0);
     // WS honesto abierto antes: el idle HTTP no debe cortarlo
     // (socket detached tras el upgrade; su vida es el ping).
-    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     final cliente = ClienteWs(ws);
-    final socket = await Socket.connect('127.0.0.1', relay.puerto);
+    final socket = await Socket.connect('127.0.0.1', relay.port);
     socket.write('GET / HTTP/1.1\r\nHost: x\r\n'); // sin CRLF final
     await socket.listen((_) {}).asFuture<void>().timeout(
         const Duration(seconds: 5),
@@ -551,7 +551,7 @@ void main() {
     expect(m[0], 'EOSE');
     await ws.close();
     socket.destroy();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -561,12 +561,12 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_http_rate');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     // Ráfaga chica y recarga lenta: el test no espera tiempo real.
-    final relay = RelayNostr(almacen, rafagaHttp: 3, httpPorSegundo: 1);
-    await relay.escuchar(puerto: 0);
+    final relay = RelayNostr(almacen, httpBurst: 3, httpPerSecond: 1);
+    await relay.listen(port: 0);
     final http = HttpClient();
     Future<int> getInfo() async {
       final req =
-          await http.getUrl(Uri.parse('http://127.0.0.1:${relay.puerto}/'));
+          await http.getUrl(Uri.parse('http://127.0.0.1:${relay.port}/'));
       final resp = await req.close();
       await resp.drain<void>();
       return resp.statusCode;
@@ -583,7 +583,7 @@ void main() {
     // El upgrade WS no consume la cubeta HTTP: con la cubeta
     // vacía igual conecta y atiende (reconectar en ráfaga es
     // legítimo; su tope es el de conexiones por IP).
-    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     final cliente = ClienteWs(ws);
     cliente.enviar([
       'REQ',
@@ -595,7 +595,7 @@ void main() {
     ]);
     expect((await cliente.siguiente())[0], 'EOSE');
     await ws.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -604,8 +604,8 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_eco');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0);
-    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    await relay.listen(port: 0);
+    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     final cliente = ClienteWs(ws);
     final grande = 'x' * 100000;
 
@@ -692,7 +692,7 @@ void main() {
     ]);
     expect((await cliente.siguiente())[0], 'EOSE');
     await ws.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -702,8 +702,8 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_futuro');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0);
-    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
+    await relay.listen(port: 0);
+    final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     final cliente = ClienteWs(ws);
     final claves = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -735,7 +735,7 @@ void main() {
     // NIP-11 declara el tope.
     final http = HttpClient();
     final req =
-        await http.getUrl(Uri.parse('http://127.0.0.1:${relay.puerto}/'));
+        await http.getUrl(Uri.parse('http://127.0.0.1:${relay.port}/'));
     final resp = await req.close();
     final info = await resp.transform(utf8.decoder).join();
     http.close();
@@ -745,7 +745,7 @@ void main() {
             '$maxCreatedAtLeadSeconds'));
 
     await ws.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });

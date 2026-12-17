@@ -65,7 +65,7 @@ void main() {
   });
 
   test('mínima 12: pow: a lo que no cumple, minado sí entra', () async {
-    final r = await levantar(dificultadMinimaPow: 12);
+    final r = await levantar(minPowDifficulty: 12);
     addTearDown(r.close);
     final c = await r.conectar();
     final ana = NostrKeys.generate();

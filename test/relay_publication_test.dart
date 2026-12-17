@@ -56,9 +56,9 @@ interval_seconds = 60
             publicationRelays: [seed.url],
             publicationIntervalSeconds: 1));
     addTearDown(off.close);
-    expect(off.relay.publicacion.active, isFalse);
-    expect(off.relay.publicacion.selfEvents(), isEmpty);
-    expect(await off.relay.publicacion.publishNow(), 0);
+    expect(off.relay.publication.active, isFalse);
+    expect(off.relay.publication.selfEvents(), isEmpty);
+    expect(await off.relay.publication.publishNow(), 0);
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final seedReader = await seed.conectar();
     var request = await pedir(seedReader, 'q0', {
@@ -75,7 +75,7 @@ interval_seconds = 60
             publicationRelays: [seed.url],
             publicationIntervalSeconds: 3600));
     addTearDown(on.close);
-    expect(on.relay.publicacion.active, isTrue);
+    expect(on.relay.publication.active, isTrue);
     List<Map<String, dynamic>> events = const [];
     for (var i = 0; i < 50 && events.length < 3; i++) {
       request = await pedir(seedReader, 'q$i', {
@@ -116,7 +116,7 @@ interval_seconds = 60
             publicationRelays: [seed.url],
             publicationIntervalSeconds: 1));
     addTearDown(noUrl.close);
-    expect(noUrl.relay.publicacion.active, isFalse);
-    expect(await noUrl.relay.publicacion.publishNow(), 0);
+    expect(noUrl.relay.publication.active, isFalse);
+    expect(await noUrl.relay.publication.publishNow(), 0);
   });
 }

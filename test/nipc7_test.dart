@@ -18,8 +18,8 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_nipc7_test');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
-    await relay.escuchar(puerto: 0);
-    final url = 'ws://127.0.0.1:${relay.puerto}';
+    await relay.listen(port: 0);
+    final url = 'ws://127.0.0.1:${relay.port}';
     final ana = ClienteWs(await WebSocket.connect(url));
     final beto = ClienteWs(await WebSocket.connect(url));
     final clavesAna = NostrKeys.generate();
@@ -127,7 +127,7 @@ void main() {
 
     // NIP-11: supported_nips numérico sin C7, extensión aparte.
     final http = HttpClient();
-    final pedido = await http.get('127.0.0.1', relay.puerto, '/');
+    final pedido = await http.get('127.0.0.1', relay.port, '/');
     final info =
         jsonDecode(await (await pedido.close()).transform(utf8.decoder).join());
     print('NIP-11 supported_nips: ${info['supported_nips']} '
@@ -136,7 +136,7 @@ void main() {
 
     await ana.ws.close();
     await beto.ws.close();
-    await relay.detener();
+    await relay.stop();
     almacen.close();
     await dir.delete(recursive: true);
   });
