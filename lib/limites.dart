@@ -683,7 +683,7 @@ const maxRegistrosNegPorConexion = 50000;
 /// todos los demás (banco/bench_purga_masiva.dart: borrar
 /// cobra ~90 µs/evento entre índices, tags y trigger FTS).
 /// Ahora la condición de expiración va en el WHERE de cada
-/// consulta (consulta_sql.dart), así que lo vencido no se
+/// consulta (sql_query.dart), así que lo vencido no se
 /// sirve aunque siga en la base, y la purga física avanza de
 /// a esta tanda por consulta (primera consulta tras el
 /// vencimiento masivo: mediana 26,2 ms contra los 2.370 de

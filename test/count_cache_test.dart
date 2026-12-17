@@ -100,12 +100,12 @@ void main() {
         createdAt: ahora - 9));
     final todo = [Filter({})];
     expect(almacen.count(todo), 1); // solo el de grupo, sin ocultar
-    expect(almacen.count(todo, autenticados: {ana.publicKey}), 2);
+    expect(almacen.count(todo, authenticated: {ana.publicKey}), 2);
     expect(almacen.count(todo), 1); // el cache no mezcla claves
-    expect(almacen.count(todo, ocultarGrupos: {'grupo1'}), 0);
+    expect(almacen.count(todo, hideGroups: {'grupo1'}), 0);
     expect(
         almacen.count(todo,
-            autenticados: {ana.publicKey}, ocultarGrupos: {'grupo1'}),
+            authenticated: {ana.publicKey}, hideGroups: {'grupo1'}),
         1);
     expect(almacen.count(todo), 1);
     almacen.close();

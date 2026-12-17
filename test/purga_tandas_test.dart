@@ -57,7 +57,7 @@ void main() {
     expect(enBase(), vencidos + 1);
 
     // La consulta sirve solo el vivo y purga una tanda.
-    final ids = almacen.consultarIdsConMas([
+    final ids = almacen.queryIdsWithMore([
       Filter({
         'kinds': [1],
         'limit': 10
@@ -81,7 +81,7 @@ void main() {
         Filter({
           'kinds': [1]
         }),
-        limite: 10);
+        limit: 10);
     expect(registros.map((r) => r.$2), ['f' * 64]);
 
     // textsByIds no revive un vencido que sigue en la base.

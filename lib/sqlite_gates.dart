@@ -5,15 +5,15 @@ library;
 
 import 'package:sqlite3/sqlite3.dart';
 
-import 'consulta_sql.dart';
+import 'sql_query.dart';
 
 /// WHERE clause joining several queries with OR, each with its
-/// FTS prefilter inside the parentheses (consulta_sql.dart,
+/// FTS prefilter inside the parentheses (sql_query.dart,
 /// matchFts): counting or searching hidden events with `search`
 /// also goes through the trigram index and the LIKE check only
 /// verifies the candidates exactly, instead of scanning the
 /// whole table. Returns the SQL text and its parameters.
-(String, List<Object?>) orWhereOfQueries(List<ConsultaSql> queries) {
+(String, List<Object?>) orWhereOfQueries(List<SqlQuery> queries) {
   final parts = <String>[];
   final params = <Object?>[];
   for (final c in queries) {

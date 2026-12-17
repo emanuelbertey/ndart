@@ -1,0 +1,413 @@
+/// Exact NIP-45 counts with a cache keyed by the database
+/// generation, the NIP-67 `auth` hint and records for
+/// NIP-77 negentropy.
+library;
+
+import 'dart:convert';
+
+import 'package:sqlite3/sqlite3.dart';
+
+import 'cache_lru.dart';
+import 'sql_query.dart';
+import 'filter.dart';
+import 'limites.dart' show tandaPurgaExpirados;
+import 'sqlite_gates.dart';
+import 'relay_config.dart';
+import 'sqlite_prepared.dart';
+import 'driver_tag.dart';
+
+/// Exact counts and existence checks over the stored events:
+/// NIP-45 COUNT, the NIP-67 `auth` hint and the
+/// (created_at, id) records NIP-77 negentropy reconciles.
+/// Results respect the same privacy gates as regular queries:
+/// private kinds are only visible to their authenticated
+/// owners and private NIP-29 groups stay hidden.
+class SqliteCounts {
+  /// Creates the counter over the shared database, prepared
+  /// statements and privacy gates; [config] defaults to the
+  /// relay-wide configuration.
+  SqliteCounts(this._db, this._prepared, this._gates, this._purgeExpired,
+      [RelayConfig? config])
+      : config = config ?? RelayConfig.current;
+
+  /// The relay configuration; its count-cache budget
+  /// (counts_mb) bounds this cache, with LRU eviction by
+  /// estimated bytes.
+  final RelayConfig config;
+
+  late final _countsCache = CacheLruBytes<String, (int, int, int)>(
+    byteBudget: config.countBytes,
+    // Key (translated query) + 3 integers + overhead.
+    estimateBytes: (key, _) => key.length + 64,
+  );
+
+  final Database _db;
+  final PreparedStatements _prepared;
+  final SqliteGates _gates;
+  final int Function([int?, int?]) _purgeExpired;
+
+  // Exact-count cache keyed by (query, gates, hidden
+  // groups), valid only while the database has not changed:
+  // the generation is SQLite's (total_changes,
+  // data_version). total_changes counts every write on this
+  // connection (save, deletion, vanish, NIP-86 RPC, NIP-29
+  // group, NIP-40 purge, FTS triggers and even the hidden
+  // groups' temporary table, which is therefore
+  // materialized before reading it) and data_version
+  // changes if another connection wrote to the same
+  // database. Any write invalidates everything without
+  // having to remember it on every path that touches
+  // `events`; a write that does not affect the count only
+  // costs a miss. Bounded by its MB budget (counts_mb)
+  // with LRU eviction by bytes: varying filters does not
+  // make it grow.
+
+  /// NIP-45: how many stored events match [filters] (OR
+  /// between filters, without duplicates). The count is exact,
+  /// never approximated, and a filter's `limit` does not cap
+  /// it: the limit bounds how many events are returned, and
+  /// here none are. Expired events (NIP-40) are purged first.
+  /// [authenticated] are the pubkeys authenticated on the
+  /// connection, whose private events may be counted;
+  /// [hideGroups] and [hideGroupMetadata] are the
+  /// private NIP-29 groups to hide. Repeating the same count
+  /// with no writes in between is served from a cache that any
+  /// database write invalidates.
+  int count(List<Filter> filters,
+      {Set<String> authenticated = const {},
+      Set<String> hideGroups = const {},
+      Set<String> hideGroupMetadata = const {}}) {
+    // One purge batch; the count filters expiration in SQL
+    // anyway (sql_query.dart).
+    _purgeExpired(null, tandaPurgaExpirados);
+    if (filters.isEmpty) return 0;
+    final queries = [for (final f in filters) filterToSql(f)];
+    final (orWhere, params) = orWhereOfQueries(queries);
+    final (gate, gateParams) = _gates.privateGate(authenticated);
+    final (groupGate, groupGateParams) =
+        _gates.groupsGate(hideGroups, hideGroupMetadata);
+    // The key is the already translated query (where +
+    // params + gates): two filters that translate the same
+    // count the same, and the hidden groups go explicitly
+    // because they travel through the temporary table, not
+    // through params.
+    final key = jsonEncode([
+      orWhere,
+      params,
+      gate,
+      gateParams,
+      groupGate,
+      hideGroups.toList()..sort(),
+      hideGroupMetadata.toList()..sort(),
+    ]);
+    final changes = _prepared.selectPrepared(
+        'SELECT total_changes() AS t', const []).first['t'] as int;
+    final version = _prepared
+        .selectPrepared('PRAGMA data_version', const [])
+        .first
+        .values
+        .first as int;
+    final cached = _countsCache[key];
+    if (cached != null && cached.$1 == changes && cached.$2 == version) {
+      return cached.$3;
+    }
+    final (where, whereParams, branches) =
+        _whereForFilters(filters, queries, gate, gateParams);
+    // With every filter by rest, one UNION branch per
+    // filter: the OR between branches scanned the table
+    // probing each branch per row (10 kinds[7] + common #t
+    // filters: 26.2 ms returning zero), while each branch
+    // alone enters through its rest's index and UNION
+    // deduplicates the ids between filters. With some dense
+    // filter the usual OR remains: UNION would materialize
+    // its ids.
+    final countValue = branches == null
+        ? _prepared.selectPrepared(
+            'SELECT COUNT(*) AS c FROM events '
+            'WHERE ($where) AND $gate AND $groupGate',
+            [
+                ...whereParams,
+                ...gateParams,
+                ...groupGateParams,
+              ]).first['c'] as int
+        : _prepared.selectPrepared(
+            'SELECT COUNT(*) AS c FROM (${[
+              for (final branch in branches)
+                'SELECT id FROM events WHERE (${branch.$1}) '
+                    'AND $gate AND $groupGate',
+            ].join(' UNION ')})',
+            [
+                for (final branch in branches) ...[
+                  ...branch.$2,
+                  ...gateParams,
+                  ...groupGateParams,
+                ],
+              ]).first['c'] as int;
+    _countsCache.save(key, (changes, version, countValue));
+    return countValue;
+  }
+
+  /// OR condition over several filters for [count] and the
+  /// multi-filter `auth` hint: each filter uses its
+  /// [_whereByRest] when that pays off, otherwise its usual
+  /// where with the FTS prefilter. Before, [_whereByRest]
+  /// only applied to a single filter and with 2..10 filters
+  /// every branch materialized its tag ids.
+  ///
+  ///
+  /// The third value holds the per-filter rest branches when
+  /// EVERY filter goes by rest (to count by UNION, see
+  /// [count]); null when any filter uses its usual where.
+  (String, List<Object?>, List<(String, List<Object?>)>?) _whereForFilters(
+      List<Filter> filters,
+      List<SqlQuery> queries,
+      String gate,
+      List<Object?> gateParams) {
+    final parts = <String>[];
+    final params = <Object?>[];
+    final branches = <(String, List<Object?>)>[];
+    var allByRest = true;
+    for (var i = 0; i < filters.length; i++) {
+      final byRest = _whereByRest(filters[i], queries[i], gate, gateParams);
+      if (byRest != null) {
+        parts.add('(${byRest.$1})');
+        params.addAll(byRest.$2);
+        branches.add(byRest);
+      } else if (queries[i].matchFts == null) {
+        allByRest = false;
+        parts.add('(${queries[i].where})');
+        params.addAll(queries[i].params);
+      } else {
+        allByRest = false;
+        parts.add('(${queries[i].where} AND events.rowid IN '
+            '(SELECT rowid FROM events_fts WHERE events_fts MATCH ?))');
+        params
+          ..addAll(queries[i].params)
+          ..add(queries[i].matchFts);
+      }
+    }
+    return (parts.join(' OR '), params, allByRest ? branches : null);
+  }
+
+  /// Alternative condition for a filter with tag letters
+  /// and a rest (kinds/authors/ids) rarer than the driving
+  /// letter, or null when it does not pay off: `events`
+  /// drives through the rest's index and each letter is
+  /// probed by primary key with EXISTS, instead of the
+  /// where's `id IN (SELECT ...)`, which materializes every
+  /// tag id even when the result is empty. REQ already
+  /// chose sides this way (driver_tag.dart,
+  /// banco/bench_tag_resto.py), but COUNT and records
+  /// (NEG-OPEN) did not: with 60,000 kind 1 and #t topic in
+  /// 30,000, COUNT kinds[7] + #t took 70.4 ms over
+  /// WebSocket returning zero, authors with 30 events + #t
+  /// 33.1-33.8 and #t [topic, other] + kinds[7] 143.7
+  /// (varying `since` to dodge the count cache;
+  /// banco/bench_count_tag_resto.py). EXISTS and not JOIN:
+  /// an event with two accepted values is not duplicated,
+  /// so COUNT needs no DISTINCT and records no GROUP BY
+  /// (the GROUP BY also scanned the whole primary key in
+  /// records). With `search` it is not used: the FTS
+  /// prefilter goes in the usual where. The dense case
+  /// (rest also common) keeps the usual where, which
+  /// already touches only matches.
+  (String, List<Object?>)? _whereByRest(
+      Filter filter, SqlQuery sqlQuery, String gate, List<Object?> gateParams) {
+    if (sqlQuery.terms.isNotEmpty || sqlQuery.tagLetters.isEmpty) {
+      return null;
+    }
+    final driver = drivingLetter(_prepared, sqlQuery.tagLetters);
+    if (driver == null ||
+        !restRarerThanTag(_prepared, filter, driver, gate, gateParams)) {
+      return null;
+    }
+    final cond = [sqlQuery.whereWithoutTags];
+    final params = [...sqlQuery.paramsWithoutTags];
+    for (final letter in sqlQuery.tagLetters) {
+      cond.add('EXISTS (SELECT 1 FROM event_tags WHERE '
+          'event_tags.event_id = events.id AND event_tags.name = ? '
+          'AND event_tags.value IN '
+          '(${List.filled(letter.$2.length, '?').join(', ')}))');
+      params.add(letter.$1);
+      params.addAll(letter.$2);
+    }
+    return (cond.join(' AND '), params);
+  }
+
+  /// NIP-67 `auth` hint: whether any event matches [filters]
+  /// but stayed hidden because the connection is not
+  /// authenticated (legacy DM kind 4, gift wrap 1059, app data
+  /// 78/30078, drafts, or a private NIP-29 group). It is an
+  /// existence check with LIMIT 1, not a count, so an
+  /// anonymous REQ can be told that authenticating might
+  /// reveal more.
+  bool hasAuthHidden(List<Filter> filters,
+      {Set<String> hideGroups = const {},
+      Set<String> hideGroupMetadata = const {}}) {
+    if (filters.isEmpty) return false;
+    final queries = [for (final f in filters) filterToSql(f)];
+    final (orWhere, params) = orWhereOfQueries(queries);
+    final (groupGate, groupGateParams) =
+        _gates.groupsGate(hideGroups, hideGroupMetadata);
+    // Hidden = matches but is not served anonymously:
+    // legacy DM kind 4 (NIP-04), gift wrap 1059, app data
+    // 78/30078 (NIP-78), drafts 31234/1234/10013 (NIP-37) or
+    // private-group message/metadata (NIP-29);
+    // authenticating might reveal it, hence the hint.
+    // Without hidden groups only the private kinds remain
+    // and the kind condition goes first and alone, without
+    // OR: with the OR the planner did not use the (kind,
+    // created_at) index and probed the filter against every
+    // candidate — with common search over 60,000 events
+    // that was ~51 ms for this hint alone
+    // (banco/bench_busqueda.py), against ~0 with no private
+    // events entering through the kind index.
+    // A single filter with tag letters: JOIN against
+    // event_tags instead of the where's
+    // `id IN (SELECT ...)`, which materializes every tag id
+    // before probing the first kind — a #t REQ with 30,000
+    // matches and no kinds (the hint runs because it could
+    // match a 1059) paid 160-324 ms in this existence check
+    // alone, with the event query already resolved through
+    // the tag index (banco/bench_tag_comun.py), with two
+    // common values as much again
+    // (banco/bench_tag_valores.py) and with two letters
+    // (`#t + #p`) its own share
+    // (banco/bench_tag_letras.py). The rarest letter drives
+    // (driver_tag.dart) and the others are probed by
+    // primary key. With the JOIN the planner drives from
+    // the private kind probing the tag by primary key
+    // (value IN with the values, one probe per value and
+    // private event) or from the tag, whichever is smaller,
+    // and cuts at LIMIT 1. The same value cap as the
+    // sqlite_queries.dart branches: with hundreds of values
+    // the probes per private event cost more than
+    // materializing, and the usual where remains.
+    final single = queries.length == 1 ? queries.single : null;
+    final driver = single == null || single.tagLetters.isEmpty
+        ? null
+        : drivingLetter(_prepared, single.tagLetters);
+    final byTag = driver != null;
+    final others =
+        driver == null ? null : probeOtherLetters(single!.tagLetters, driver);
+    final from = !byTag
+        ? 'events'
+        : 'events JOIN event_tags ON event_tags.event_id = events.id'
+            '${others!.joins}';
+    // With several filters there is no driving letter
+    // (above) and the OR where materialized each tag's ids,
+    // just as in count: each filter with a rare rest probes
+    // its letters by primary key (see _whereForFilters).
+    // The rest estimate uses the anonymous gate: a
+    // kinds[1059] + #t filter estimates zero servable and
+    // enters through the kind index probing the tag, which
+    // is the cheap thing here.
+    final (whereMulti, multiParams, _) = queries.length > 1
+        ? _whereForFilters(filters, queries,
+            'kind NOT IN (4, 1059, 78, 30078, 31234, 1234, 10013)', const [])
+        : (orWhere, params, null);
+    final where = !byTag
+        ? '($whereMulti)'
+        : '(${single!.whereWithoutTags} AND event_tags.name = ? '
+            'AND event_tags.value IN '
+            '(${List.filled(driver.$2.length, '?').join(', ')}) '
+            'AND ${others!.where})';
+    final whereParams = !byTag
+        ? multiParams
+        : [
+            // The FROM parameters (other letters' JOIN) come
+            // before the WHERE ones in the SQL text.
+            ...others!.paramsJoins,
+            ...single!.paramsWithoutTags,
+            driver.$1,
+            ...driver.$2,
+            ...others.whereParams,
+          ];
+    if (hideGroups.isEmpty && hideGroupMetadata.isEmpty) {
+      // CROSS JOIN: events first, so it enters through the
+      // private-kind index and probes the tag by primary
+      // key. Without fixing the order, the planner walked
+      // the tag's 30,000 matches probing each event's kind,
+      // even with no private event at all (110 ms of the #t
+      // REQ in the bench, against 0.01 ms of SQL entering by
+      // kind).
+      // With exact authors the planner entered through the
+      // pubkey index and probed the kind on EVERY event of
+      // those authors before concluding there are no hidden
+      // ones: the feed of 100 prolific accounts (600 events
+      // each) paid ~173 ms of SQL for this hint alone
+      // (46.8 ms the whole REQ over WebSocket,
+      // banco/bench_authors_valores.py), even with no
+      // private event. INDEXED BY on the kind index leaves
+      // it at 7 lookups (0.02 ms); if there are many private
+      // ones, it walks them probing the filter, just as the
+      // tag case already did with the CROSS JOIN. Without
+      // authors nothing is forced: with ids the primary key
+      // rules and with search the where's FTS.
+      final kindIndex = single != null && single.exactAuthors
+          ? ' INDEXED BY idx_events_kind_created'
+          : '';
+      final fromKind = !byTag
+          ? 'events$kindIndex'
+          : 'events$kindIndex CROSS JOIN event_tags '
+              'ON event_tags.event_id = events.id${others!.joins}';
+      return _prepared
+          .selectPrepared(
+              'SELECT 1 FROM $fromKind WHERE kind IN '
+              '(4, 1059, 78, 30078, 31234, 1234, 10013) '
+              'AND $where LIMIT 1',
+              whereParams)
+          .isNotEmpty;
+    }
+    return _prepared.selectPrepared(
+        'SELECT 1 FROM $from WHERE $where '
+        'AND (kind IN (4, 1059, 78, 30078, 31234, 1234, 10013) '
+        'OR NOT ($groupGate)) LIMIT 1',
+        [...whereParams, ...groupGateParams]).isNotEmpty;
+  }
+
+  /// Total number of stored events, not counting expired
+  /// ones (NIP-40): the count filters expiration in SQL and
+  /// one purge batch runs, instead of purging everything
+  /// before counting (limites.dart, tandaPurgaExpirados).
+  int get totalCount {
+    _purgeExpired(null, tandaPurgaExpirados);
+    return _db.select(
+        'SELECT COUNT(*) AS c FROM events WHERE expiration IS NULL '
+        'OR expiration >= ?',
+        [DateTime.now().millisecondsSinceEpoch ~/ 1000]).first['c'] as int;
+  }
+
+  /// The (created_at, id) records matching [filter], oldest
+  /// first, for NIP-77 negentropy. [limit] bounds the query:
+  /// the handler asks for cap + 1 and rejects when the extra
+  /// row arrives, without loading the whole set first. The
+  /// same privacy gates as [count] apply.
+  List<(int, String)> records(Filter filter,
+      {required int limit,
+      Set<String> authenticated = const {},
+      Set<String> hideGroups = const {},
+      Set<String> hideGroupMetadata = const {}}) {
+    _purgeExpired(null, tandaPurgaExpirados);
+    final sqlQuery = filterToSql(filter);
+    final (where, whereParams) = orWhereOfQueries([sqlQuery]);
+    final (gate, params) = _gates.privateGate(authenticated);
+    final (groupGate, groupGateParams) =
+        _gates.groupsGate(hideGroups, hideGroupMetadata);
+    final byRest = _whereByRest(filter, sqlQuery, gate, params);
+    return [
+      for (final f in _prepared.selectPrepared(
+          'SELECT created_at, id FROM events '
+          'WHERE (${byRest?.$1 ?? where}) '
+          'AND $gate AND $groupGate ORDER BY created_at ASC, id ASC '
+          'LIMIT ?',
+          [
+            ...(byRest?.$2 ?? whereParams),
+            ...params,
+            ...groupGateParams,
+            limit
+          ]))
+        (f['created_at'] as int, f['id'] as String),
+    ];
+  }
+}

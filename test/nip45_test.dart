@@ -183,7 +183,7 @@ void main() {
         4);
 
     // Tag común + resto raro: contar maneja desde el resto y
-    // prueba el tag por PK (conteos_sqlite.dart _dondePorResto);
+    // prueba el tag por PK (sqlite_counts.dart _whereByRest);
     // el resultado es el mismo que materializando los ids.
     for (var i = 0; i < 8; i++) {
       await publicar(Event.create(beto, kind: 1, content: 'mate $i', tags: [
@@ -241,7 +241,7 @@ void main() {
         reason: 'control denso sin resto');
 
     // Varios filtros: cada uno elige su lado igual que solo
-    // (conteos_sqlite.dart _dondeFiltros) y el OR no duplica.
+    // (sqlite_counts.dart _whereForFilters) y el OR no duplica.
     expect(
         await contar([
           {

@@ -512,8 +512,8 @@ void main() {
     });
     // Con limite 4 vienen 4 (el handler pide tope+1 y rechaza si
     // sobra la fila extra, sin cargar el set entero).
-    expect(almacen.records(filtro, limite: 4).length, 4);
-    expect(almacen.records(filtro, limite: 11).length, 10);
+    expect(almacen.records(filtro, limit: 4).length, 4);
+    expect(almacen.records(filtro, limit: 11).length, 10);
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -734,12 +734,15 @@ void main() {
 
     // NIP-11 declara el tope.
     final http = HttpClient();
-    final req = await http.getUrl(Uri.parse('http://127.0.0.1:${relay.puerto}/'));
+    final req =
+        await http.getUrl(Uri.parse('http://127.0.0.1:${relay.puerto}/'));
     final resp = await req.close();
     final info = await resp.transform(utf8.decoder).join();
     http.close();
-    expect(info, contains('"created_at_upper_limit":'
-        '$maxAdelantoCreatedAtSegundos'));
+    expect(
+        info,
+        contains('"created_at_upper_limit":'
+            '$maxAdelantoCreatedAtSegundos'));
 
     await ws.close();
     await relay.detener();

@@ -138,10 +138,10 @@ void handleNegOpen(Sesion session, ConexionWs ws, List<dynamic> message) {
   final hidden = hiddenGroups(session, authenticated);
   // cap+1: the extra row proves there is excess without loading the whole set.
   final records = session.almacen.records(filter,
-      limite: (remaining < maxNegRecords ? remaining : maxNegRecords) + 1,
-      autenticados: authenticated,
-      ocultarGrupos: hidden.messages,
-      ocultarMetadatosGrupos: hidden.metadata);
+      limit: (remaining < maxNegRecords ? remaining : maxNegRecords) + 1,
+      authenticated: authenticated,
+      hideGroups: hidden.messages,
+      hideGroupMetadata: hidden.metadata);
   if (records.length > maxNegRecords) {
     _err(session, ws, subId, 'blocked: demasiados registros', maxNegRecords);
     return;

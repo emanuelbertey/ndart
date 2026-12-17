@@ -170,7 +170,7 @@ void main() {
           Filter({
             'kinds': [9, 39000]
           })
-        ], ocultarGrupos: messages, ocultarMetadatosGrupos: metadata);
+        ], hideGroups: messages, hideGroupMetadata: metadata);
     // Anonymous hides everything; a g0 member hides the rest;
     // alternating does not mix, and repeating a set neither.
     for (var vuelta = 0; vuelta < 2; vuelta++) {

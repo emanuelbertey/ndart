@@ -1,25 +1,3 @@
-/// Elección de la letra de tag que maneja una consulta con
-/// varias letras (`#t` + `#p`): se camina el índice
-/// (name, value, created_at DESC, event_id) de la letra más
-/// rara y las demás se prueban por PK, en vez de
-/// materializar los ids de cada letra con `IN (SELECT ...)`
-/// y ordenar antes del LIMIT — con 60.000 eventos sembrados,
-/// `#t [tema] + #p [autor]` (30.000 contra 30 menciones)
-/// tardaba ~98-101 ms por WebSocket y `#t + #s` denso
-/// 333 ms, contra 3,5 ms de `#t` solo
-/// (banco/bench_tag_letras.py). Manejar desde la letra común
-/// probando la rara sería peor que materializar si la
-/// intersección es rala (caminar 30.000 filas probando PK),
-/// así que la rareza se mide, no se adivina por la letra:
-/// conteo por el índice acotado a [tagCountCap] filas
-/// (~0,6 ms una letra común; una rara cuenta exacto en
-/// menos, y el tope distingue una letra de 3.000
-/// coincidencias —`#p` x100 autores— de una de 30.000). Con
-/// todas comunes el conteo empata en el tope y maneja la
-/// primera: si la intersección es densa el LIMIT corta
-/// enseguida y si es disjunta se camina una letra entera
-/// probando la otra por PK.
-///
 /// Choosing which tag letter drives a query with several
 /// letters (`#t` plus `#p`): walk the (name, value,
 /// created_at DESC, event_id) index of the rarest letter
@@ -33,16 +11,10 @@
 /// probing the other by primary key.
 library;
 
-import 'consulta_sql.dart';
+import 'sql_query.dart';
 import 'filter.dart';
 import 'sqlite_prepared.dart';
 
-/// Tope del conteo de rareza por letra: alcanza para
-/// distinguir una letra rara de una común sin caminarla
-/// entera; el conteo de la siguiente letra se acota además
-/// a lo que ya se sabe de la mejor (si la mejor tiene 30,
-/// contar la otra hasta 31 basta para descartarla).
-///
 /// Cap for the per-letter rarity count: enough to tell a
 /// rare letter from a common one without walking it whole;
 /// each next letter is also bounded by what is already
@@ -50,71 +22,42 @@ import 'sqlite_prepared.dart';
 
 const tagCountCap = 8193;
 
-/// La letra conductora entre [letras] (todas con valores):
-/// la de menor conteo acotado, entre las que pueden manejar
-/// por ramas ([maxValoresTagRamas] valores como mucho; una
-/// letra con cientos de valores queda como EXISTS probada
-/// por PK). null si ninguna puede manejar y toca el `where`
-/// de siempre. Con una sola letra no se cuenta nada: es la
-/// conductora, como antes de existir este archivo.
-///
-/// The driving letter among [letras] (all with values): the
+/// The driving letter among [letters] (all with values): the
 /// one with the lowest bounded count, among those able to
-/// drive by branches ([maxValoresTagRamas] values at most;
+/// drive by branches ([maxTagBranchValues] values at most;
 /// a letter with hundreds of values stays an EXISTS probed
 /// by primary key). Null when none can drive and the usual
 /// `where` applies. With a single letter nothing is
 /// counted: it is the driver, as before this file existed.
 
-(String, List<String>)? letraConductora(
-    PreparedStatements prepared, List<(String, List<String>)> letras) {
-  final candidatas = [
-    for (final letra in letras)
-      if (letra.$2.length <= maxValoresTagRamas) letra,
+(String, List<String>)? drivingLetter(
+    PreparedStatements prepared, List<(String, List<String>)> letters) {
+  final candidates = [
+    for (final letter in letters)
+      if (letter.$2.length <= maxTagBranchValues) letter,
   ];
-  if (candidatas.isEmpty) return null;
-  if (letras.length == 1) return candidatas.single;
-  (String, List<String>)? mejor;
-  var mejorConteo = tagCountCap;
-  for (final letra in candidatas) {
-    // Contar hasta mejorConteo: si llega al tope no es más
-    // rara que la mejor conocida y no hace falta el total.
-    // Count only up to mejorConteo: reaching the cap means
+  if (candidates.isEmpty) return null;
+  if (letters.length == 1) return candidates.single;
+  (String, List<String>)? best;
+  var bestCount = tagCountCap;
+  for (final letter in candidates) {
+    // Count only up to bestCount: reaching the cap means
     // it is no rarer than the best known, total unneeded.
-    final conteo = prepared.selectPrepared(
+    final count = prepared.selectPrepared(
         'SELECT count(*) AS c FROM (SELECT 1 FROM event_tags '
         'WHERE name = ? AND value IN '
-        '(${List.filled(letra.$2.length, '?').join(', ')}) '
-        'LIMIT $mejorConteo)',
-        [letra.$1, ...letra.$2]).first['c'] as int;
-    if (mejor == null || conteo < mejorConteo) {
-      mejor = letra;
-      mejorConteo = conteo;
-      if (conteo == 0) break; // nada puede ser más raro
-      // Nothing can be rarer than zero.
+        '(${List.filled(letter.$2.length, '?').join(', ')}) '
+        'LIMIT $bestCount)',
+        [letter.$1, ...letter.$2]).first['c'] as int;
+    if (best == null || count < bestCount) {
+      best = letter;
+      bestCount = count;
+      if (count == 0) break; // Nothing can be rarer than zero.
     }
   }
-  return mejor;
+  return best;
 }
 
-/// Cómo se prueban las letras que no manejan, sin
-/// materializar sus ids: una de un solo valor va como JOIN
-/// contra la PK (event_id, name, value) de event_tags —a lo
-/// sumo una fila por evento, no duplica— y una de varios
-/// valores como EXISTS por la misma PK (un JOIN
-/// multiplicaría el evento si trae dos valores aceptados y
-/// se comería el LIMIT). Devuelve los JOIN para el FROM
-/// (con sus parámetros, que en el SQL van antes que los del
-/// WHERE) y la condición EXISTS para el WHERE (con los
-/// suyos). El EXISTS referencia `event_tags.event_id` y no
-/// `events.id`: así el planificador prueba la otra letra
-/// antes de buscar el evento y solo lo busca si cumple —
-/// en el peor caso (dos letras comunes disjuntas) caminar
-/// la conductora probando la otra bajó de ~459 a ~392 ms de
-/// SQL con 120.000 eventos, y el JOIN de un valor con el
-/// orden fijado por CROSS JOIN en consultas_sqlite.dart a
-/// ~238 ms, contra ~392 materializando ambas letras.
-///
 /// How the non-driving letters are probed without
 /// materializing their ids: a single-value letter becomes
 /// a JOIN against the event_tags primary key (event_id,
@@ -133,48 +76,40 @@ const tagCountCap = 8193;
 ({
   String joins,
   List<Object?> paramsJoins,
-  String donde,
-  List<Object?> paramsDonde
-}) pruebanOtrasLetras(
-    List<(String, List<String>)> letras, (String, List<String>) conductora) {
+  String where,
+  List<Object?> whereParams
+}) probeOtherLetters(
+    List<(String, List<String>)> letters, (String, List<String>) driver) {
   final joins = StringBuffer();
   final paramsJoins = <Object?>[];
   final cond = <String>[];
-  final paramsDonde = <Object?>[];
+  final whereParams = <Object?>[];
   var n = 0;
-  for (final letra in letras) {
-    if (identical(letra, conductora)) continue;
-    if (letra.$2.length == 1) {
-      joins.write(' CROSS JOIN event_tags otra$n '
-          'ON otra$n.event_id = event_tags.event_id '
-          'AND otra$n.name = ? AND otra$n.value = ?');
-      paramsJoins.addAll([letra.$1, letra.$2.single]);
+  for (final letter in letters) {
+    if (identical(letter, driver)) continue;
+    if (letter.$2.length == 1) {
+      joins.write(' CROSS JOIN event_tags other$n '
+          'ON other$n.event_id = event_tags.event_id '
+          'AND other$n.name = ? AND other$n.value = ?');
+      paramsJoins.addAll([letter.$1, letter.$2.single]);
       n++;
     } else {
-      cond.add('EXISTS (SELECT 1 FROM event_tags otra '
-          'WHERE otra.event_id = event_tags.event_id '
-          'AND otra.name = ? AND otra.value IN '
-          '(${List.filled(letra.$2.length, '?').join(', ')}))');
-      paramsDonde.add(letra.$1);
-      paramsDonde.addAll(letra.$2);
+      cond.add('EXISTS (SELECT 1 FROM event_tags other '
+          'WHERE other.event_id = event_tags.event_id '
+          'AND other.name = ? AND other.value IN '
+          '(${List.filled(letter.$2.length, '?').join(', ')}))');
+      whereParams.add(letter.$1);
+      whereParams.addAll(letter.$2);
     }
   }
   return (
     joins: joins.toString(),
     paramsJoins: paramsJoins,
-    donde: cond.isEmpty ? '1' : cond.join(' AND '),
-    paramsDonde: paramsDonde,
+    where: cond.isEmpty ? '1' : cond.join(' AND '),
+    whereParams: whereParams,
   );
 }
 
-/// Tope del conteo de rareza del resto del filtro (ver
-/// [restRarerThanTag]): si una dimensión del resto matchea
-/// más que esto, manejar desde events juntaría y ordenaría
-/// demasiadas filas y conviene caminar el tag cortando en el
-/// LIMIT. Contar hasta el tope cuesta ~0,07 ms por kinds y
-/// ~0,5 ms por authors (el portón prueba el kind sobre la fila)
-/// en el caso denso, contra los ~3 ms del REQ denso entero.
-///
 /// Cap for the rarity count of the rest of the filter (see
 /// [restRarerThanTag]): if a dimension of the rest
 /// matches more than this, driving from events would join
@@ -183,34 +118,6 @@ const tagCountCap = 8193;
 
 const restCountCap = 1024;
 
-/// ¿Conviene manejar la consulta desde `events` en vez de
-/// desde la letra conductora? Caminar el tag prueba el resto
-/// del filtro sobre cada evento del tag: con un #t de 30.000
-/// coincidencias y un resto vacío o raro (kinds[7] sin ese
-/// tag, un autor con 30 eventos ninguno con el tag) eran
-/// 39,5-77,7 ms por WebSocket devolviendo cero o 30 eventos,
-/// contra 2,9 ms del caso denso kinds[1] + #t
-/// (banco/bench_tag_resto.py). Desde events, por el índice de
-/// kind/pubkey/PK, el tag se prueba por PK sobre los pocos
-/// candidatos y se ordenan solo esos.
-///
-/// La rareza del resto se estima por dimensión, no por la
-/// intersección: conteo acotado de kinds y de authors exactos
-/// por su índice (ids ya se sabe cuántos son), y manda la
-/// dimensión más rara. Contar la intersección misma podría
-/// escanear una dimensión entera probando la otra cuando cada
-/// una es densa pero juntas son vacías; con la estimación por
-/// dimensión ese caso queda caminando el tag, como antes, y
-/// el conteo nunca pasa del tope. since/until no cuentan: el
-/// rango ya acota la caminata del tag por su índice. El
-/// portón de privados entra en el conteo (kinds[1059] anónimo
-/// matchea cero servibles aunque haya 30.000 wraps) y el de
-/// grupos no: es solo una estimación y probarlo por fila
-/// saldría más caro que lo que ahorra. Si el resto estimado
-/// no supera el tope y la letra conductora tiene más
-/// coincidencias que él (conteo acotado a estimado + 1),
-/// maneja events; si el tag es lo raro, sigue manejando él.
-///
 /// Whether the query should drive from `events` instead of
 /// from the driving tag letter. Walking the tag probes the
 /// rest of the filter on every tagged event, which is slow
@@ -236,41 +143,37 @@ const restCountCap = 1024;
 /// estimate + 1), events drives; if the tag is the rare
 /// side, it keeps driving.
 
-bool restRarerThanTag(
-    PreparedStatements prepared,
-    Filter filtro,
-    (String, List<String>) conductora,
-    String porton,
-    List<Object?> paramsPorton) {
-  int? estimado;
-  void considerar(int conteo) {
-    if (estimado == null || conteo < estimado!) estimado = conteo;
+bool restRarerThanTag(PreparedStatements prepared, Filter filter,
+    (String, List<String>) driver, String gate, List<Object?> gateParams) {
+  int? estimated;
+  void consider(int count) {
+    if (estimated == null || count < estimated!) estimated = count;
   }
 
-  int conteoAcotado(String condicion, List<Object?> params) =>
+  int boundedCount(String condition, List<Object?> params) =>
       prepared.selectPrepared(
           'SELECT count(*) AS c FROM (SELECT 1 FROM events '
-          'WHERE $condicion AND $porton LIMIT ${restCountCap + 1})',
-          [...params, ...paramsPorton]).first['c'] as int;
-  if (filtro.ids != null) considerar(filtro.ids!.length);
-  if (filtro.kinds != null && filtro.kinds!.isNotEmpty) {
-    considerar(conteoAcotado(
-        'kind IN (${List.filled(filtro.kinds!.length, '?').join(', ')})',
-        filtro.kinds!));
+          'WHERE $condition AND $gate LIMIT ${restCountCap + 1})',
+          [...params, ...gateParams]).first['c'] as int;
+  if (filter.ids != null) consider(filter.ids!.length);
+  if (filter.kinds != null && filter.kinds!.isNotEmpty) {
+    consider(boundedCount(
+        'kind IN (${List.filled(filter.kinds!.length, '?').join(', ')})',
+        filter.kinds!));
   }
-  final authors = filtro.authors;
+  final authors = filter.authors;
   if (authors != null &&
       authors.isNotEmpty &&
       authors.every((a) => a.length == 64)) {
-    considerar(conteoAcotado(
+    consider(boundedCount(
         'pubkey IN (${List.filled(authors.length, '?').join(', ')})', authors));
   }
-  if (estimado == null || estimado! > restCountCap) return false;
-  final delTag = prepared.selectPrepared(
+  if (estimated == null || estimated! > restCountCap) return false;
+  final tagCount = prepared.selectPrepared(
       'SELECT count(*) AS c FROM (SELECT 1 FROM event_tags '
       'WHERE name = ? AND value IN '
-      '(${List.filled(conductora.$2.length, '?').join(', ')}) '
-      'LIMIT ${estimado! + 1})',
-      [conductora.$1, ...conductora.$2]).first['c'] as int;
-  return delTag > estimado!;
+      '(${List.filled(driver.$2.length, '?').join(', ')}) '
+      'LIMIT ${estimated! + 1})',
+      [driver.$1, ...driver.$2]).first['c'] as int;
+  return tagCount > estimated!;
 }

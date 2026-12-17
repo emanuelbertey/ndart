@@ -1,5 +1,6 @@
-/// consultar en SQL debe dar exactamente lo mismo que filtrar en
-/// Dart con Filter.coincide: orden, limit por filtro y dedupe.
+/// Querying in SQL must give exactly the same as filtering
+/// in Dart with Filter.coincide: order, per-filter limit
+/// and deduplication.
 library;
 
 import 'dart:convert';
@@ -56,7 +57,7 @@ List<String> esperado(List<Event> todos, List<Filter> filtros) {
 
 void main() {
   test('SQL == Dart en filtros variados', () async {
-    final dir = await Directory.systemTemp.createTemp('consulta_sql');
+    final dir = await Directory.systemTemp.createTemp('sql_query');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     final guardados = <Event>[];
@@ -67,70 +68,131 @@ void main() {
     final casos = <List<Map<String, dynamic>>>[
       [{}],
       [
-        {'kinds': [1], 'limit': 10}
+        {
+          'kinds': [1],
+          'limit': 10
+        }
       ],
       [
-        {'authors': [hexDe('autor-3').substring(0, 8)]}
+        {
+          'authors': [hexDe('autor-3').substring(0, 8)]
+        }
       ],
       [
-        {'ids': [hexDe('ev-42').substring(0, 6), hexDe('ev-7')]}
+        {
+          'ids': [hexDe('ev-42').substring(0, 6), hexDe('ev-7')]
+        }
       ],
       [
-        {'since': 1700000010, 'until': 1700000020, 'kinds': [1, 7]}
+        {
+          'since': 1700000010,
+          'until': 1700000020,
+          'kinds': [1, 7]
+        }
       ],
-      // Varios kinds: una rama por kind
-      // (bench_kinds_valores.py), mismo resultado que Dart.
+      // Several kinds: one branch per kind
+      // (bench_kinds_valores.py), same result as Dart.
       [
-        {'kinds': [1, 7], 'limit': 10}
-      ],
-      [
-        {'kinds': [1, 7, 2], 'since': 1700000040, 'limit': 7}
-      ],
-      [
-        {'kinds': [7, 1, 1], 'authors': [hexDe('autor-2')], 'limit': 5}
-      ],
-      [
-        {'kinds': [1, 9999], 'limit': 3}
+        {
+          'kinds': [1, 7],
+          'limit': 10
+        }
       ],
       [
-        {'#t': ['tema2']}
-      ],
-      // Varios valores de una letra: una rama por valor
-      // (bench_tag_valores.py), mismo resultado que Dart.
-      [
-        {'#t': ['tema1', 'tema3'], 'limit': 10}
-      ],
-      [
-        {'#t': ['tema0', 'tema2', 'tema4'], 'kinds': [1],
-         'until': 1700000030, 'limit': 7}
+        {
+          'kinds': [1, 7, 2],
+          'since': 1700000040,
+          'limit': 7
+        }
       ],
       [
-        {'#t': ['tema1', 'noexiste'], 'authors': [hexDe('autor-2')],
-         'limit': 5}
+        {
+          'kinds': [7, 1, 1],
+          'authors': [hexDe('autor-2')],
+          'limit': 5
+        }
       ],
       [
-        {'#e': [hexDe('ev-5')], '#p': [hexDe('autor-1')]}
-      ],
-      // Varias letras: maneja la más rara y las demás van por
-      // PK (bench_tag_letras.py), mismo resultado que Dart.
-      [
-        {'#t': ['tema1', 'tema2'],
-         '#p': [hexDe('autor-1'), hexDe('autor-2')], 'limit': 10}
+        {
+          'kinds': [1, 9999],
+          'limit': 3
+        }
       ],
       [
-        {'#t': ['tema1'], '#d': ['doc1', 'doc2'], 'kinds': [1],
-         'until': 1700000030, 'limit': 7}
+        {
+          '#t': ['tema2']
+        }
+      ],
+      // Several values of one letter: one branch per value
+      // (bench_tag_valores.py), same result as Dart.
+      [
+        {
+          '#t': ['tema1', 'tema3'],
+          'limit': 10
+        }
       ],
       [
-        {'#e': [hexDe('ev-5'), hexDe('ev-6')],
-         '#p': [hexDe('autor-1')], '#t': ['tema0', 'tema3']}
+        {
+          '#t': ['tema0', 'tema2', 'tema4'],
+          'kinds': [1],
+          'until': 1700000030,
+          'limit': 7
+        }
       ],
       [
-        {'#t': ['tema1'], '#p': <String>[]}
+        {
+          '#t': ['tema1', 'noexiste'],
+          'authors': [hexDe('autor-2')],
+          'limit': 5
+        }
       ],
       [
-        {'kinds': [1], 'limit': 5},
-        {'#t': ['tema1'], 'limit': 5},
+        {
+          '#e': [hexDe('ev-5')],
+          '#p': [hexDe('autor-1')]
+        }
+      ],
+      // Several letters: the rarest drives and the others go
+      // by primary key (bench_tag_letras.py), same result
+      // as Dart.
+      [
+        {
+          '#t': ['tema1', 'tema2'],
+          '#p': [hexDe('autor-1'), hexDe('autor-2')],
+          'limit': 10
+        }
+      ],
+      [
+        {
+          '#t': ['tema1'],
+          '#d': ['doc1', 'doc2'],
+          'kinds': [1],
+          'until': 1700000030,
+          'limit': 7
+        }
+      ],
+      [
+        {
+          '#e': [hexDe('ev-5'), hexDe('ev-6')],
+          '#p': [hexDe('autor-1')],
+          '#t': ['tema0', 'tema3']
+        }
+      ],
+      [
+        {
+          '#t': ['tema1'],
+          '#p': <String>[]
+        }
+      ],
+      [
+        {
+          'kinds': [1],
+          'limit': 5
+        },
+        {
+          '#t': ['tema1'],
+          'limit': 5
+        },
       ],
       [
         {'ids': []}
@@ -142,10 +204,15 @@ void main() {
         {'#t': []}
       ],
       [
-        {'kinds': [1], 'limit': 0}
+        {
+          'kinds': [1],
+          'limit': 0
+        }
       ],
       [
-        {'authors': ['']}
+        {
+          'authors': ['']
+        }
       ],
     ];
     for (final caso in casos) {
@@ -155,9 +222,13 @@ void main() {
     }
     almacen.close();
 
-    // Reapertura: migración de tags no duplica ni pierde.
+    // Reopening: the tag migration neither duplicates nor loses.
     final reabierto = SqliteStore.open('${dir.path}/relay.db');
-    final filtros = [Filter({'#t': ['tema2']})];
+    final filtros = [
+      Filter({
+        '#t': ['tema2']
+      })
+    ];
     expect([for (final e in reabierto.query(filtros)) e.id],
         esperado(guardados, filtros));
     reabierto.close();
@@ -186,21 +257,39 @@ void main() {
     }
     db.close();
     final almacen = SqliteStore.open(ruta);
-    expect(almacen.query([Filter({'#t': ['tema1']})]).length, 1);
-    expect(almacen.query([Filter({'kinds': [1]})]).length, 3);
+    expect(
+        almacen.query([
+          Filter({
+            '#t': ['tema1']
+          })
+        ]).length,
+        1);
+    expect(
+        almacen.query([
+          Filter({
+            'kinds': [1]
+          })
+        ]).length,
+        3);
     almacen.close();
     final reabierto = SqliteStore.open(ruta);
-    expect(reabierto.query([Filter({'#t': ['tema1']})]).length, 1);
+    expect(
+        reabierto.query([
+          Filter({
+            '#t': ['tema1']
+          })
+        ]).length,
+        1);
     reabierto.close();
   });
 
   test('migración: event_tags sin created_at se completa y ordena', () async {
-    final dir = await Directory.systemTemp.createTemp('consulta_mig_tag');
+    final dir = await Directory.systemTemp.createTemp('sql_query_mig_tag');
     addTearDown(() => dir.delete(recursive: true));
     final ruta = '${dir.path}/vieja.db';
     final db = sqlite3.open(ruta);
-    // Esquema anterior a event_tags.created_at, ya en
-    // user_version 2 (tags y expiración migrados).
+    // Schema from before event_tags.created_at, already at
+    // user_version 2 (tags and expiration migrated).
     db.execute('CREATE TABLE events (id TEXT PRIMARY KEY, pubkey TEXT, '
         'created_at INTEGER, kind INTEGER, tags TEXT, content TEXT, '
         'sig TEXT, expiration INTEGER)');
@@ -228,8 +317,8 @@ void main() {
     db.execute('PRAGMA user_version = 2');
     db.close();
     final almacen = SqliteStore.open(ruta);
-    // Orden por fecha descendente salido del índice de tags:
-    // sintetico(i) tiene created_at creciente con i.
+    // Descending date order coming from the tag index:
+    // sintetico(i) has created_at increasing with i.
     final ids = [
       for (final e in almacen.query([
         Filter({
@@ -272,34 +361,56 @@ void main() {
           content: 'nota $i',
           sig: hexDe('sig-multi-$i') + hexDe('sig2-multi-$i'),
         );
-    // El más nuevo trae ambos valores: viene en las dos ramas
-    // y tiene que salir una sola vez, sin comerse el limit.
+    // The newest carries both values: it comes in both
+    // branches and must come out only once, without eating
+    // the limit.
     almacen.save(conTemas(5, ['tema', 'otro']));
     almacen.save(conTemas(4, ['tema']));
     almacen.save(conTemas(3, ['otro']));
     almacen.save(conTemas(2, ['tema', 'otro']));
     almacen.save(conTemas(1, ['ajeno']));
-    final filtro = Filter({'#t': ['tema', 'otro'], 'limit': 3});
-    final r = almacen.consultarIdsConMas([filtro]);
+    final filtro = Filter({
+      '#t': ['tema', 'otro'],
+      'limit': 3
+    });
+    final r = almacen.queryIdsWithMore([filtro]);
     expect(r.ids, [hexDe('multi-5'), hexDe('multi-4'), hexDe('multi-3')]);
-    expect(r.hayMas, isTrue);
-    final textos = almacen.consultarTextosConMas([filtro]);
-    expect(textos.textos.length, 3);
-    expect(textos.hayMas, isTrue);
-    // Sin limit que corte: los 4 únicos, hayMas falso.
-    final todos = almacen.consultarIdsConMas([
-      Filter({'#t': ['tema', 'otro'], 'limit': 10})
+    expect(r.hasMore, isTrue);
+    final textos = almacen.queryTextsWithMore([filtro]);
+    expect(textos.texts.length, 3);
+    expect(textos.hasMore, isTrue);
+    // Without a cutting limit: the 4 unique ones, hasMore false.
+    final todos = almacen.queryIdsWithMore([
+      Filter({
+        '#t': ['tema', 'otro'],
+        'limit': 10
+      })
     ]);
     expect(todos.ids.toSet().length, 4);
-    expect(todos.hayMas, isFalse);
-    // Pista auth: un 1059 con uno de los valores la enciende;
-    // con valores ajenos, no.
-    expect(almacen.hasAuthHidden([Filter({'#t': ['tema', 'otro']})]),
+    expect(todos.hasMore, isFalse);
+    // Auth hint: a 1059 with one of the values turns it on;
+    // with unrelated values, it does not.
+    expect(
+        almacen.hasAuthHidden([
+          Filter({
+            '#t': ['tema', 'otro']
+          })
+        ]),
         isFalse);
     almacen.save(conTemas(6, ['otro'], kind: 1059));
-    expect(almacen.hasAuthHidden([Filter({'#t': ['tema', 'otro']})]),
+    expect(
+        almacen.hasAuthHidden([
+          Filter({
+            '#t': ['tema', 'otro']
+          })
+        ]),
         isTrue);
-    expect(almacen.hasAuthHidden([Filter({'#t': ['ajeno', 'nada']})]),
+    expect(
+        almacen.hasAuthHidden([
+          Filter({
+            '#t': ['ajeno', 'nada']
+          })
+        ]),
         isFalse);
     almacen.close();
   });
@@ -317,31 +428,41 @@ void main() {
           content: 'nota $i',
           sig: hexDe('sig-kinds-$i') + hexDe('sig2-kinds-$i'),
         );
-    // Intercalados: el orden final mezcla las ramas por fecha.
+    // Interleaved: the final order mixes the branches by date.
     almacen.save(deKind(5, 7));
     almacen.save(deKind(4, 1));
     almacen.save(deKind(3, 30023));
     almacen.save(deKind(2, 7));
     almacen.save(deKind(1, 1));
-    final filtro = Filter({'kinds': [1, 7], 'limit': 3});
-    final r = almacen.consultarIdsConMas([filtro]);
+    final filtro = Filter({
+      'kinds': [1, 7],
+      'limit': 3
+    });
+    final r = almacen.queryIdsWithMore([filtro]);
     expect(r.ids, [hexDe('kinds-5'), hexDe('kinds-4'), hexDe('kinds-2')]);
-    expect(r.hayMas, isTrue);
-    final textos = almacen.consultarTextosConMas([filtro]);
-    expect(textos.textos.length, 3);
-    expect(textos.hayMas, isTrue);
-    // since que deja fuera todo lo pedido: cero, sin hayMas.
-    final vacio = almacen.consultarIdsConMas([
-      Filter({'kinds': [1, 7], 'since': 1700000100, 'limit': 3})
+    expect(r.hasMore, isTrue);
+    final textos = almacen.queryTextsWithMore([filtro]);
+    expect(textos.texts.length, 3);
+    expect(textos.hasMore, isTrue);
+    // A since that leaves out everything asked: zero, no hasMore.
+    final vacio = almacen.queryIdsWithMore([
+      Filter({
+        'kinds': [1, 7],
+        'since': 1700000100,
+        'limit': 3
+      })
     ]);
     expect(vacio.ids, isEmpty);
-    expect(vacio.hayMas, isFalse);
-    // Sin limit que corte: los 4 de kinds pedidos.
-    final todos = almacen.consultarIdsConMas([
-      Filter({'kinds': [1, 7], 'limit': 10})
+    expect(vacio.hasMore, isFalse);
+    // Without a cutting limit: the 4 of the requested kinds.
+    final todos = almacen.queryIdsWithMore([
+      Filter({
+        'kinds': [1, 7],
+        'limit': 10
+      })
     ]);
     expect(todos.ids.length, 4);
-    expect(todos.hayMas, isFalse);
+    expect(todos.hasMore, isFalse);
     almacen.close();
   });
 
@@ -360,8 +481,9 @@ void main() {
         );
     final ana = hexDe('ana');
     final beto = hexDe('beto');
-    // El más nuevo trae dos valores de la letra no conductora:
-    // el EXISTS no lo duplica ni se come el limit.
+    // The newest carries two values of the non-driving
+    // letter: the EXISTS does not duplicate it or eat the
+    // limit.
     almacen.save(conTags(5, [
       ['t', 'tema'],
       ['p', ana],
@@ -388,10 +510,10 @@ void main() {
       '#p': [ana, beto],
       'limit': 3,
     });
-    final r = almacen.consultarIdsConMas([filtro]);
+    final r = almacen.queryIdsWithMore([filtro]);
     expect(r.ids, [hexDe('letras-5'), hexDe('letras-4'), hexDe('letras-3')]);
-    expect(r.hayMas, isTrue);
-    final todos = almacen.consultarIdsConMas([
+    expect(r.hasMore, isTrue);
+    final todos = almacen.queryIdsWithMore([
       Filter({
         '#t': ['tema', 'otro'],
         '#p': [ana, beto],
@@ -399,9 +521,9 @@ void main() {
       })
     ]);
     expect(todos.ids.toSet().length, 4);
-    expect(todos.hayMas, isFalse);
-    // Pista auth con dos letras: un 1059 que cumple ambas la
-    // enciende; si la segunda letra no cumple, no.
+    expect(todos.hasMore, isFalse);
+    // Auth hint with two letters: a 1059 matching both turns
+    // it on; if the second letter does not match, it does not.
     expect(
         almacen.hasAuthHidden([
           Filter({
@@ -451,9 +573,10 @@ void main() {
           content: 'nota $i',
           sig: hexDe('sig-resto-$i') + hexDe('sig2-resto-$i'),
         );
-    // #t tema común (12) contra resto raro: kinds[7] solo 2,
-    // autor raro solo 1. El kind 7 más nuevo trae dos valores
-    // de la conductora: no se duplica ni se come el limit.
+    // Common #t topic (12) against a rare rest: kinds[7]
+    // only 2, rare author only 1. The newest kind 7 carries
+    // two driver values: not duplicated, does not eat the
+    // limit.
     for (var i = 0; i < 10; i++) {
       almacen.save(ev(i, [
         ['t', 'tema']
@@ -478,7 +601,7 @@ void main() {
           ['t', 'otro']
         ],
         autor: 'raro'));
-    final porKind = almacen.consultarIdsConMas([
+    final porKind = almacen.queryIdsWithMore([
       Filter({
         'kinds': [7],
         '#t': ['tema', 'otro'],
@@ -486,8 +609,8 @@ void main() {
       })
     ]);
     expect(porKind.ids, [hexDe('resto-11')]);
-    expect(porKind.hayMas, isTrue);
-    final porAutor = almacen.consultarIdsConMas([
+    expect(porKind.hasMore, isTrue);
+    final porAutor = almacen.queryIdsWithMore([
       Filter({
         'authors': [hexDe('raro')],
         '#t': ['tema', 'otro'],
@@ -495,18 +618,16 @@ void main() {
       })
     ]);
     expect(porAutor.ids, [hexDe('resto-12')]);
-    expect(porAutor.hayMas, isFalse);
-    // Resto vacío y privado anónimo: cero, sin caminar el tag.
+    expect(porAutor.hasMore, isFalse);
+    // Empty rest and anonymous private: zero, without walking the tag.
     expect(
-        almacen
-            .consultarIdsConMas([
-              Filter({
-                'kinds': [6],
-                '#t': ['tema'],
-                'limit': 10,
-              })
-            ])
-            .ids,
+        almacen.queryIdsWithMore([
+          Filter({
+            'kinds': [6],
+            '#t': ['tema'],
+            'limit': 10,
+          })
+        ]).ids,
         isEmpty);
     almacen.save(ev(
         13,
@@ -516,27 +637,24 @@ void main() {
         ],
         kind: 1059));
     expect(
-        almacen
-            .consultarIdsConMas([
-              Filter({
-                'kinds': [1059],
-                '#t': ['tema'],
-                'limit': 10,
-              })
-            ])
-            .ids,
+        almacen.queryIdsWithMore([
+          Filter({
+            'kinds': [1059],
+            '#t': ['tema'],
+            'limit': 10,
+          })
+        ]).ids,
         isEmpty);
-    // Denso de control: kinds[1] + #t sigue devolviendo lo mismo.
-    final denso = almacen.consultarIdsConMas([
+    // Dense control: kinds[1] + #t keeps returning the same.
+    final denso = almacen.queryIdsWithMore([
       Filter({
         'kinds': [1],
         '#t': ['tema'],
         'limit': 3,
       })
     ]);
-    expect(denso.ids,
-        [hexDe('resto-9'), hexDe('resto-8'), hexDe('resto-7')]);
-    expect(denso.hayMas, isTrue);
+    expect(denso.ids, [hexDe('resto-9'), hexDe('resto-8'), hexDe('resto-7')]);
+    expect(denso.hasMore, isTrue);
     almacen.close();
   });
 }

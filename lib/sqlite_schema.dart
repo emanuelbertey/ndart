@@ -98,7 +98,7 @@ class SqliteSchema {
   final int Function([int?]) _purgeExpired;
 
   /// Creates the FTS5 trigram full-text index used by NIP-50
-  /// `search` (see consulta_sql.dart), with external content
+  /// `search` (see sql_query.dart), with external content
   /// (`content='events'`, so text is not duplicated) and
   /// insert/delete/update triggers keeping it in sync —
   /// including NIP-09/40/62 deletions, which go through

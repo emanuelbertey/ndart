@@ -3,7 +3,7 @@
 /// that letter's tag, OR between values and AND between
 /// letters. [Filter.matches] is for live broadcast of a
 /// single event; the stored query goes to SQL
-/// (consulta_sql.dart) over `event_tags`.
+/// (sql_query.dart) over `event_tags`.
 ///
 /// The filter is parsed once at construction: broadcast
 /// tests it against every incoming event, and before, each
@@ -28,7 +28,7 @@
 ///
 /// And they are deduplicated at construction (first
 /// appearance order): filter semantics are set semantics,
-/// but the SQL translation (consulta_sql.dart) charged
+/// but the SQL translation (sql_query.dart) charged
 /// per copy — 1,000 copies of the same id were 1,000 OR
 /// ranges and 2.3 s of main thread per REQ with 20,000
 /// seeded events, against 0.93 ms with a single id
@@ -55,7 +55,7 @@
 /// deduplicated ([Filter.withoutDuplicates]): the cap is
 /// 10 filters, but nothing stopped them being 10 copies of
 /// the same one, and each copy paid its SELECT with its
-/// limit (consultas_sqlite.dart), an OR of 10 identical
+/// limit (sqlite_queries.dart), an OR of 10 identical
 /// conditions in the exact COUNT and one retained copy per
 /// subscription for broadcast. Measured with
 /// banco/bench_filtros_repetidos.py (20,000 kind 1, Python

@@ -1,0 +1,488 @@
+/// Filtered event queries, all in SQL: events, JSON texts
+/// assembled by SQLite and ids in batches, with the NIP-67
+/// `more` hint without counting everything.
+library;
+
+import 'dart:typed_data';
+
+import 'package:sqlite3/sqlite3.dart';
+
+import 'search.dart';
+import 'relay_config.dart';
+import 'sql_query.dart';
+import 'event.dart';
+import 'event_row.dart';
+import 'filter.dart';
+import 'limites.dart' show tandaPurgaExpirados;
+import 'sqlite_gates.dart';
+import 'sqlite_prepared.dart';
+import 'driver_tag.dart';
+import 'search_window.dart';
+
+/// Runs filtered event queries against the SQLite store.
+///
+/// Each filter becomes one indexed SELECT with its own limit;
+/// results are deduplicated across filters and ordered by
+/// created_at descending, then id ascending. Private events
+/// (NIP-04/17) and hidden groups are gated in SQL, expired
+/// events (NIP-40) are purged before serving, and the NIP-67
+/// `more` hint is derived from one extra row per filter
+/// instead of counting every match.
+class SqliteQueries {
+  /// Creates the query helper over the prepared statements,
+  /// the privacy/group gates, the search window and the
+  /// expired-event purge callback. [config] defaults to the
+  /// relay configuration currently in effect.
+  SqliteQueries(this._prepared, this._gates, this._window, this._purgeExpired,
+      [RelayConfig? config])
+      : config = config ?? RelayConfig.current;
+
+  /// Relay configuration; its max limit caps every filter,
+  /// even when the client asks for no limit.
+  final RelayConfig config;
+
+  final PreparedStatements _prepared;
+  final SqliteGates _gates;
+  final SearchWindow _window;
+  final int Function([int?, int?]) _purgeExpired;
+
+  /// Queries with [filters], all in SQL: one indexed SELECT
+  /// per filter with its own limit (NIP-01), deduplication
+  /// across filters and a final order of created_at
+  /// descending, id ascending. NIP-09 tombstones already
+  /// deleted the event and block storing it again; NIP-40
+  /// expiration is purged before serving. [authenticated]
+  /// holds the authenticated pubkeys allowed to see private
+  /// events; [hideGroups] and [hideGroupMetadata]
+  /// hide the named groups and their metadata.
+  List<Event> query(List<Filter> filters,
+          {Set<String> authenticated = const {},
+          Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) =>
+      queryWithMore(filters,
+              authenticated: authenticated,
+              hideGroups: hideGroups,
+              hideGroupMetadata: hideGroupMetadata)
+          .events;
+
+  /// Like [query], but also reports whether anything was
+  /// left unsent (the NIP-67 `more` hint) without counting
+  /// every match: each filter asks for `limit + 1` rows and
+  /// the extra row proves there is more. `hasMore` is null
+  /// only when it cannot be known without counting: the extra
+  /// row already came through another filter (overlap), or
+  /// some filter carries `limit: 0` (nothing is asked for,
+  /// but matches may exist); then the handler falls back to
+  /// an exact count.
+  ({List<Event> events, bool? hasMore}) queryWithMore(List<Filter> filters,
+          {Set<String> authenticated = const {},
+          Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) =>
+      _queryWithMore(filters,
+          columns: 'events.*',
+          fromRow: eventFromRow,
+          idOf: (e) => e.id,
+          dateOf: (e) => e.createdAt,
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata);
+
+  /// Like [queryWithMore] but returns each event's JSON
+  /// already assembled by SQLite (`json_object` plus
+  /// `json(tags)`: tags are stored as JSON text and embedded
+  /// without parsing). The REQ handler sends it as is,
+  /// skipping the decode/rebuild/encode round trip per row.
+  ({List<String> texts, bool? hasMore}) queryTextsWithMore(List<Filter> filters,
+      {Set<String> authenticated = const {},
+      Set<String> hideGroups = const {},
+      Set<String> hideGroupMetadata = const {}}) {
+    final r = _queryWithMore<(String, int, String)>(filters,
+        columns: "events.id, events.created_at, "
+            "json_object('id', events.id, "
+            "'pubkey', events.pubkey, 'created_at', events.created_at, "
+            "'kind', events.kind, 'tags', json(events.tags), "
+            "'content', events.content, 'sig', events.sig) AS text",
+        fromRow: (f) =>
+            (f['id'] as String, f['created_at'] as int, f['text'] as String),
+        idOf: (e) => e.$1,
+        dateOf: (e) => e.$2,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata);
+    return (texts: [for (final e in r.events) e.$3], hasMore: r.hasMore);
+  }
+
+  /// Like [queryTextsWithMore] but only the ids, in the
+  /// same order and with the same hint: the REQ handler
+  /// fetches the texts in batches with [textsByIds]
+  /// between drains of the output queue, instead of
+  /// materializing the whole result before sending, so a
+  /// large result does not sit in memory while the client
+  /// is not reading.
+  ({List<String> ids, bool? hasMore}) queryIdsWithMore(List<Filter> filters,
+      {Set<String> authenticated = const {},
+      Set<String> hideGroups = const {},
+      Set<String> hideGroupMetadata = const {}}) {
+    final r = _queryWithMore<(String, int)>(filters,
+        columns: 'events.id, events.created_at',
+        fromRow: (f) => (f['id'] as String, f['created_at'] as int),
+        idOf: (e) => e.$1,
+        dateOf: (e) => e.$2,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata);
+    return (ids: [for (final e in r.events) e.$1], hasMore: r.hasMore);
+  }
+
+  /// JSON text of each event in [ids] (the same `json_object`
+  /// as [queryTextsWithMore]), keyed by id: the handler
+  /// asks for one batch at a time and sends in the order of
+  /// [queryIdsWithMore]. An id deleted — or expired
+  /// (NIP-40) — between the query and the batch simply does
+  /// not come back.
+  Map<String, String> textsByIds(List<String> ids) =>
+      _jsonByIds(ids, blob: false);
+
+  /// Like [textsByIds] but each event's JSON as UTF-8 bytes
+  /// already built by SQLite (`CAST(... AS BLOB)`): this is
+  /// the REQ handler path, which sends bytes. With text, every
+  /// event paid three passes on the main thread — materialize
+  /// the String out of SQLite, concatenate it with the
+  /// `["EVENT",subId,` prefix and UTF-8 encode it in the
+  /// output queue — to reach the same bytes SQLite already
+  /// held in UTF-8.
+  Map<String, Uint8List> bytesByIds(List<String> ids) =>
+      _jsonByIds(ids, blob: true);
+
+  Map<String, T> _jsonByIds<T>(List<String> ids, {required bool blob}) {
+    if (ids.isEmpty) return const {};
+    final placeholders = List.filled(ids.length, '?').join(', ');
+    const eventJson = "json_object('id', events.id, "
+        "'pubkey', events.pubkey, 'created_at', events.created_at, "
+        "'kind', events.kind, 'tags', json(events.tags), "
+        "'content', events.content, 'sig', events.sig)";
+    final rows = _prepared.selectPrepared(
+        'SELECT events.id AS id, '
+        '${blob ? 'CAST($eventJson AS BLOB)' : eventJson} AS text '
+        'FROM events WHERE events.id IN ($placeholders) '
+        'AND (events.expiration IS NULL OR events.expiration >= ?)',
+        [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);
+    return {for (final f in rows) f['id'] as String: f['text'] as T};
+  }
+
+  ({List<T> events, bool? hasMore}) _queryWithMore<T>(List<Filter> filters,
+      {required String columns,
+      required T Function(Row) fromRow,
+      required String Function(T) idOf,
+      required int Function(T) dateOf,
+      Set<String> authenticated = const {},
+      Set<String> hideGroups = const {},
+      Set<String> hideGroupMetadata = const {}}) {
+    // NIP-40: one purge batch per query; whatever expired
+    // remains is still not served, the WHERE filters
+    // expiration (sql_query.dart, limites.dart
+    // tandaPurgaExpirados).
+    _purgeExpired(null, tandaPurgaExpirados);
+    final seen = <String>{};
+    final output = <T>[];
+    final extras = <String>{};
+    var uncertain = false;
+    for (final filter in filters) {
+      if (filter.limit != null && filter.limit! <= 0) {
+        uncertain = true;
+        continue;
+      }
+      // Own cap even when the client asks for no limit (limites.dart).
+      final limit = filter.limit == null || filter.limit! > config.maxLimit
+          ? config.maxLimit
+          : filter.limit!;
+      final sqlQuery = filterToSql(filter);
+      // NIP-04/17: kind 4 only to the authenticated
+      // author/recipient and kind 1059 only to its
+      // authenticated recipient (p tag); to nobody else,
+      // not even in broad filters.
+      final (gate, gateParams) = _gates.privateGate(authenticated);
+      final (groupGate, groupGateParams) =
+          _gates.groupsGate(hideGroups, hideGroupMetadata);
+      // NIP-50: with search, relevance rules; without it,
+      // date alone, so the ORDER BY comes from the index and
+      // the LIMIT cuts without sorting every match
+      // (sql_query.dart). With indexable terms the FTS JOIN
+      // brings candidates through the trigram index and
+      // orders by bm25; with only short terms the
+      // occurrences expression over the scan remains, as
+      // before.
+      final matchFts = sqlQuery.matchFts;
+      // Tag letters without search: drive the event_tags
+      // (name, value, created_at DESC, event_id) index and
+      // the order comes from there, cutting at the LIMIT
+      // (sql_query.dart). The since/until bounds repeat on
+      // event_tags.created_at so the index range uses them:
+      // without the until one, an old until walked every
+      // new match probing the event (43 ms of SQL with
+      // 30,000 #t against 0.07 with the bound). The rest of
+      // the conditions (kinds, authors, gates) filter over
+      // the probed row; if another condition is far more
+      // selective the planner may still drive from it,
+      // since it is a plain JOIN. With several values there
+      // is one branch per value (below): each cuts at
+      // limit+1 walking its range, instead of materializing
+      // every id of every value with the where's `IN` — #t
+      // [topic, other] with 30,000 matches each and limit=50
+      // took 735 ms over WebSocket, x10 values 825 ms
+      // (banco/bench_tag_valores.py). With several letters
+      // the rarest drives (driver_tag.dart) and the others
+      // are probed by primary key (driver_tag.dart):
+      // `#t + #p` materialized both letters' ids (98-333 ms
+      // over WebSocket with 60,000 events,
+      // banco/bench_tag_letras.py). The cap on the driver's
+      // values and on total parameters (each branch repeats
+      // the rest of the query: large authors/gates/other
+      // letters per branch would pass SQLite's variable
+      // limit) leave the usual `IN` for oversized filters.
+      final driver = sqlQuery.terms.isEmpty && sqlQuery.tagLetters.isNotEmpty
+          ? drivingLetter(_prepared, sqlQuery.tagLetters)
+          : null;
+      final tagValues = driver?.$2 ?? const <String>[];
+      final others = driver == null
+          ? null
+          : probeOtherLetters(sqlQuery.tagLetters, driver);
+      final paramsPerBranch = sqlQuery.paramsWithoutTags.length +
+          (others?.paramsJoins.length ?? 0) +
+          (others?.whereParams.length ?? 0) +
+          gateParams.length +
+          groupGateParams.length +
+          4;
+      final byBranches =
+          driver != null && tagValues.length * paramsPerBranch <= 30000;
+      // Common tag but a rare/empty rest of the filter
+      // (kinds[7] without that tag, an author with few
+      // events): walking the tag probed the rest over its
+      // 30,000 rows (39.5-77.7 ms over WebSocket returning
+      // zero, banco/bench_tag_resto.py). If the rest,
+      // estimated by a bounded count, is rarer than the
+      // driver, events drives through its index and the tag
+      // is probed by primary key, sorting only the
+      // candidates (restCountCap at most).
+      final byRest = byBranches &&
+          restRarerThanTag(_prepared, filter, driver, gate, gateParams);
+      // Without tags or search, several kinds go by
+      // branches just like tag values (sql_query.dart,
+      // kindBranches): each branch walks (kind, created_at
+      // DESC, id) and cuts at limit+1, instead of scanning
+      // idx_events_created probing the kind row by row when
+      // the requested kinds are old/scarce among the new
+      // ones. With tags the driver above rules (the kind is
+      // probed over the tag row) and with search the
+      // window/FTS. Same total-parameter cap as the tag
+      // branches.
+      // Several authors without tags or search: the flat
+      // query with INDEXED BY on the pubkey index (below),
+      // not branches per author or per kind. The
+      // `pubkey IN (?, ...)` with that index already cuts
+      // per author at the LIMIT (SQLite enters per value
+      // and the order temp B-tree only gathers limit+1 per
+      // author: x100 prolific authors 0.41 ms of SQL), but
+      // unforced, at x500 the planner flips to scanning
+      // idx_events_created probing the pubkey row by row —
+      // 58 ms of SQL returning 51 rows, against 2.45
+      // forcing the index (banco/bench_authors_valores.py).
+      // UNION ALL branches per author came out worse
+      // (11.5 ms at x100: they materialize limit+1 rows per
+      // author and sort the total). With several kinds this
+      // wins over the kind branches: each author probes the
+      // kind over its recent rows instead of walking other
+      // people's new events probing the pubkey. The
+      // accepted cost: a very old until no longer enters
+      // through idx_events_created (x500: 0.40 -> 2.45 ms),
+      // bounded by the number of authors.
+      final authorsByIndex = !byBranches &&
+          sqlQuery.terms.isEmpty &&
+          sqlQuery.tagLetters.isEmpty &&
+          sqlQuery.exactAuthors &&
+          (filter.authors?.length ?? 0) >= 2;
+      final byKindBranches = !byBranches &&
+          !authorsByIndex &&
+          sqlQuery.terms.isEmpty &&
+          sqlQuery.tagLetters.isEmpty &&
+          sqlQuery.kindBranches.isNotEmpty &&
+          sqlQuery.kindBranches.length *
+                  (sqlQuery.paramsWithoutKinds.length +
+                      gateParams.length +
+                      groupGateParams.length +
+                      2) <=
+              30000;
+      // With another single-value letter, the JOIN against
+      // its primary key goes between the driver and events
+      // with the order fixed by CROSS JOIN
+      // (driver_tag.dart): walk the driver, probe the other
+      // letter and fetch the event only if it matches.
+      // Without that JOIN the plain JOIN remains and the
+      // planner chooses where to drive from.
+      final from = matchFts != null
+          ? 'events JOIN events_fts ON events_fts.rowid = events.rowid'
+          : byBranches && others!.joins.isNotEmpty
+              ? 'event_tags${others.joins} '
+                  'CROSS JOIN events ON events.id = event_tags.event_id'
+              : byBranches
+                  ? 'events JOIN event_tags '
+                      'ON event_tags.event_id = events.id'
+                  : authorsByIndex
+                      ? 'events INDEXED BY idx_events_pubkey_created'
+                      : 'events';
+      final order = matchFts != null
+          ? 'bm25(events_fts) ASC, events.created_at DESC, events.id ASC'
+          : byBranches
+              ? 'event_tags.created_at DESC, event_tags.event_id ASC'
+              : sqlQuery.relevance == null
+                  ? 'created_at DESC, id ASC'
+                  : '(${sqlQuery.relevance}) DESC, created_at DESC, id ASC';
+      final where = !byBranches
+          ? sqlQuery.where
+          : '${sqlQuery.whereWithoutTags} AND event_tags.name = ? '
+              'AND event_tags.value = ?'
+              '${filter.since == null ? '' : ' AND event_tags.created_at >= ?'}'
+              '${filter.until == null ? '' : ' AND event_tags.created_at <= ?'}'
+              ' AND ${others!.where}';
+      List<Object?> branchParams(String value) => [
+            // The FROM parameters (other letters' JOIN) come
+            // before the WHERE ones in the SQL text.
+            ...others!.paramsJoins,
+            ...sqlQuery.paramsWithoutTags,
+            driver!.$1,
+            value,
+            if (filter.since != null) filter.since,
+            if (filter.until != null) filter.until,
+            ...others.whereParams,
+            ...gateParams,
+            ...groupGateParams,
+            limit + 1,
+          ];
+      // With `search`, first the bounded recent window; the
+      // exact one below remains for a rare/old term, where
+      // ranking everything is cheap (see searchWindowRows).
+      // Tag with several values: one branch per value
+      // joined with UNION ALL; an event with two of the
+      // values comes in two branches and the outer GROUP BY
+      // id leaves it once (the duplicate rows are
+      // identical), sorting and cutting at limit+1 unique
+      // rows — limit+1 per branch is enough because the
+      // first limit+1 of the total are among the first
+      // limit+1 of their value. So the `hasMore` hint below
+      // still holds as is.
+      final rows = (sqlQuery.terms.isEmpty
+              ? null
+              : _window.searchWindowRows(
+                  columns: columns,
+                  query: sqlQuery,
+                  gate: gate,
+                  gateParams: gateParams,
+                  groupGate: groupGate,
+                  groupGateParams: groupGateParams,
+                  limit: limit,
+                )) ??
+          (byRest
+              ? _prepared.selectPrepared(
+                  // CROSS JOIN: events first, so it enters
+                  // through the rest's index (kind/pubkey/PK)
+                  // and probes the driver by its primary key;
+                  // the other letters just as when walking
+                  // the tag. An event with two driver values
+                  // comes twice: GROUP BY id leaves it once,
+                  // sorting only the rest's candidates.
+                  'SELECT * FROM (SELECT $columns FROM events '
+                  'CROSS JOIN event_tags '
+                  'ON event_tags.event_id = events.id '
+                  'AND event_tags.name = ? AND event_tags.value IN '
+                  '(${List.filled(tagValues.length, '?').join(', ')})'
+                  '${others!.joins} '
+                  'WHERE ${sqlQuery.whereWithoutTags} AND ${others.where} '
+                  'AND $gate AND $groupGate) '
+                  'GROUP BY id ORDER BY created_at DESC, id ASC LIMIT ?',
+                  [
+                    driver.$1,
+                    ...tagValues,
+                    ...others.paramsJoins,
+                    ...sqlQuery.paramsWithoutTags,
+                    ...others.whereParams,
+                    ...gateParams,
+                    ...groupGateParams,
+                    limit + 1,
+                  ],
+                )
+              : byKindBranches
+                  ? _prepared.selectPrepared(
+                      'SELECT * FROM (${[
+                        for (final _ in sqlQuery.kindBranches)
+                          'SELECT * FROM (SELECT $columns FROM events '
+                              'WHERE ${sqlQuery.whereWithoutKinds} AND kind = ? '
+                              'AND $gate AND $groupGate '
+                              'ORDER BY created_at DESC, id ASC LIMIT ?)',
+                      ].join(' UNION ALL ')}) '
+                      'GROUP BY id ORDER BY created_at DESC, id ASC LIMIT ?',
+                      [
+                        for (final kind in sqlQuery.kindBranches) ...[
+                          ...sqlQuery.paramsWithoutKinds,
+                          kind,
+                          ...gateParams,
+                          ...groupGateParams,
+                          limit + 1,
+                        ],
+                        limit + 1,
+                      ],
+                    )
+                  : byBranches && tagValues.length > 1
+                      ? _prepared.selectPrepared(
+                          'SELECT * FROM (${[
+                            for (final _ in tagValues)
+                              'SELECT * FROM (SELECT $columns FROM $from '
+                                  'WHERE $where AND $gate AND $groupGate '
+                                  'ORDER BY $order LIMIT ?)',
+                          ].join(' UNION ALL ')}) '
+                          'GROUP BY id ORDER BY created_at DESC, id ASC LIMIT ?',
+                          [
+                            for (final value in tagValues)
+                              ...branchParams(value),
+                            limit + 1,
+                          ],
+                        )
+                      : _prepared.selectPrepared(
+                          'SELECT $columns FROM $from WHERE $where AND $gate '
+                          'AND $groupGate '
+                          '${matchFts == null ? '' : 'AND events_fts MATCH ? '}'
+                          'ORDER BY $order LIMIT ?',
+                          byBranches
+                              ? branchParams(tagValues.single)
+                              : [
+                                  ...sqlQuery.params,
+                                  ...gateParams,
+                                  ...groupGateParams,
+                                  if (matchFts != null) matchFts,
+                                  if (matchFts == null)
+                                    ...sqlQuery.relevanceParams,
+                                  limit + 1,
+                                ],
+                        ));
+      for (final f in rows.take(limit)) {
+        final e = fromRow(f);
+        if (seen.add(idOf(e))) output.add(e);
+      }
+      if (rows.length > limit) extras.add(rows[limit]['id'] as String);
+    }
+    if (!filters.any((f) => searchTerms(f.search).isNotEmpty)) {
+      output.sort((a, b) {
+        final c = dateOf(b).compareTo(dateOf(a));
+        return c != 0 ? c : idOf(a).compareTo(idOf(b));
+      });
+    }
+    final bool? hasMore;
+    if (extras.any((id) => !seen.contains(id))) {
+      hasMore = true;
+    } else if (extras.isNotEmpty || uncertain) {
+      hasMore = null;
+    } else {
+      hasMore = false;
+    }
+    return (events: output, hasMore: hasMore);
+  }
+}

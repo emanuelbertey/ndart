@@ -8,7 +8,7 @@ library;
 
 import 'package:sqlite3/sqlite3.dart';
 
-import 'consulta_sql.dart';
+import 'sql_query.dart';
 import 'sqlite_prepared.dart';
 
 /// The recent search window, built on the store's prepared
@@ -55,7 +55,7 @@ class SearchWindow {
   /// list means the window was exhausted with no matches.
   List<Row>? searchWindowRows({
     required String columns,
-    required ConsultaSql query,
+    required SqlQuery query,
     required String gate,
     required List<Object?> gateParams,
     required String groupGate,
@@ -79,10 +79,10 @@ class SearchWindow {
       final recent = _prepared.selectPrepared(
         'SELECT events.id AS id, events.created_at AS created_at, '
         'events.content AS content FROM events '
-        'WHERE ${query.whereSinSearch} AND $gate AND $groupGate '
+        'WHERE ${query.whereWithoutSearch} AND $gate AND $groupGate '
         'ORDER BY events.created_at DESC, events.id ASC LIMIT ? OFFSET ?',
         [
-          ...query.paramsSinSearch,
+          ...query.paramsWithoutSearch,
           ...gateParams,
           ...groupGateParams,
           upTo - examined,

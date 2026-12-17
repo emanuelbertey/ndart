@@ -6,10 +6,10 @@
 /// (sqlite_prepared.dart), [SqliteSchema]
 /// (sqlite_schema.dart), [SqliteStorage]
 /// (sqlite_storage.dart), [SqliteDeletions]
-/// (sqlite_deletions.dart), [ConsultasSqlite]
-/// (consultas_sqlite.dart) with [SearchWindow]
-/// (search_window.dart), [ConteosSqlite]
-/// (conteos_sqlite.dart) and [SqliteGates]
+/// (sqlite_deletions.dart), [SqliteQueries]
+/// (sqlite_queries.dart) with [SearchWindow]
+/// (search_window.dart), [SqliteCounts]
+/// (sqlite_counts.dart) and [SqliteGates]
 /// (sqlite_gates.dart) — and this class composes and
 /// delegates to them, keeping the same public API.
 library;
@@ -20,8 +20,8 @@ import 'dart:typed_data';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'sqlite_deletions.dart';
-import 'consultas_sqlite.dart';
-import 'conteos_sqlite.dart';
+import 'sqlite_queries.dart';
+import 'sqlite_counts.dart';
 import 'database_encryption.dart';
 import 'sqlite_schema.dart';
 import 'event.dart';
@@ -46,10 +46,10 @@ class SqliteStore {
         _gates = SqliteGates(_db) {
     _deletions = SqliteDeletions(_db, _prepared);
     _storage = SqliteStorage(_db, _prepared, _deletions);
-    _consultas = ConsultasSqlite(_prepared, _gates, SearchWindow(_prepared),
+    _queries = SqliteQueries(_prepared, _gates, SearchWindow(_prepared),
         _deletions.purgeExpired, config);
-    _conteos =
-        ConteosSqlite(_db, _prepared, _gates, _deletions.purgeExpired, config);
+    _counts =
+        SqliteCounts(_db, _prepared, _gates, _deletions.purgeExpired, config);
   }
 
   final Database _db;
@@ -61,8 +61,8 @@ class SqliteStore {
   final SqliteGates _gates;
   late final SqliteDeletions _deletions;
   late final SqliteStorage _storage;
-  late final ConsultasSqlite _consultas;
-  late final ConteosSqlite _conteos;
+  late final SqliteQueries _queries;
+  late final SqliteCounts _counts;
 
   /// True when that id is already stored with that
   /// same signature, so re-verifying Schnorr on every
@@ -224,97 +224,94 @@ class SqliteStore {
   int applyVanish(String pubkey, int until) =>
       _deletions.applyVanish(pubkey, until);
 
-  /// Queries events by [filtros], entirely in SQL (see
-  /// consultas_sqlite.dart).
-  /// [autenticados] holds pubkeys authenticated on the
-  /// connection; [ocultarGrupos] and [ocultarMetadatosGrupos]
+  /// Queries events by [filters], entirely in SQL (see
+  /// sqlite_queries.dart).
+  /// [authenticated] holds pubkeys authenticated on the
+  /// connection; [hideGroups] and [hideGroupMetadata]
   /// hide group content/metadata the caller may not see.
-  List<Event> query(List<Filter> filtros,
-          {Set<String> autenticados = const {},
-          Set<String> ocultarGrupos = const {},
-          Set<String> ocultarMetadatosGrupos = const {}}) =>
-      _consultas.query(filtros,
-          autenticados: autenticados,
-          ocultarGrupos: ocultarGrupos,
-          ocultarMetadatosGrupos: ocultarMetadatosGrupos);
+  List<Event> query(List<Filter> filters,
+          {Set<String> authenticated = const {},
+          Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) =>
+      _queries.query(filters,
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata);
 
   /// Like [query], plus the NIP-67 `more` hint
   /// telling whether more matching events exist.
-  ({List<Event> eventos, bool? hayMas}) consultarConMas(List<Filter> filtros,
-          {Set<String> autenticados = const {},
-          Set<String> ocultarGrupos = const {},
-          Set<String> ocultarMetadatosGrupos = const {}}) =>
-      _consultas.consultarConMas(filtros,
-          autenticados: autenticados,
-          ocultarGrupos: ocultarGrupos,
-          ocultarMetadatosGrupos: ocultarMetadatosGrupos);
+  ({List<Event> events, bool? hasMore}) queryWithMore(List<Filter> filters,
+          {Set<String> authenticated = const {},
+          Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) =>
+      _queries.queryWithMore(filters,
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata);
 
-  /// Like [consultarConMas], but each event comes
+  /// Like [queryWithMore], but each event comes
   /// back as JSON text assembled by SQLite itself.
-  ({List<String> textos, bool? hayMas}) consultarTextosConMas(
-          List<Filter> filtros,
-          {Set<String> autenticados = const {},
-          Set<String> ocultarGrupos = const {},
-          Set<String> ocultarMetadatosGrupos = const {}}) =>
-      _consultas.consultarTextosConMas(filtros,
-          autenticados: autenticados,
-          ocultarGrupos: ocultarGrupos,
-          ocultarMetadatosGrupos: ocultarMetadatosGrupos);
+  ({List<String> texts, bool? hasMore}) queryTextsWithMore(List<Filter> filters,
+          {Set<String> authenticated = const {},
+          Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) =>
+      _queries.queryTextsWithMore(filters,
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata);
 
-  /// Like [consultarTextosConMas], but only ids.
-  ({List<String> ids, bool? hayMas}) consultarIdsConMas(List<Filter> filtros,
-          {Set<String> autenticados = const {},
-          Set<String> ocultarGrupos = const {},
-          Set<String> ocultarMetadatosGrupos = const {}}) =>
-      _consultas.consultarIdsConMas(filtros,
-          autenticados: autenticados,
-          ocultarGrupos: ocultarGrupos,
-          ocultarMetadatosGrupos: ocultarMetadatosGrupos);
+  /// Like [queryTextsWithMore], but only ids.
+  ({List<String> ids, bool? hasMore}) queryIdsWithMore(List<Filter> filters,
+          {Set<String> authenticated = const {},
+          Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) =>
+      _queries.queryIdsWithMore(filters,
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata);
 
   /// JSON text of each event in [ids], keyed by id.
-  Map<String, String> textsByIds(List<String> ids) =>
-      _consultas.textsByIds(ids);
+  Map<String, String> textsByIds(List<String> ids) => _queries.textsByIds(ids);
 
   /// Like [textsByIds] but as UTF-8 bytes built by SQLite,
-  /// to send without re-encoding (see consultas_sqlite.dart).
+  /// to send without re-encoding (see sqlite_queries.dart).
   Map<String, Uint8List> bytesByIds(List<String> ids) =>
-      _consultas.bytesByIds(ids);
+      _queries.bytesByIds(ids);
 
-  /// NIP-45: exact count of events matching [filtros],
+  /// NIP-45: exact count of events matching [filters],
   /// with the same visibility rules as [query].
-  int count(List<Filter> filtros,
-          {Set<String> autenticados = const {},
-          Set<String> ocultarGrupos = const {},
-          Set<String> ocultarMetadatosGrupos = const {}}) =>
-      _conteos.count(filtros,
-          autenticados: autenticados,
-          ocultarGrupos: ocultarGrupos,
-          ocultarMetadatosGrupos: ocultarMetadatosGrupos);
+  int count(List<Filter> filters,
+          {Set<String> authenticated = const {},
+          Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) =>
+      _counts.count(filters,
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata);
 
   /// NIP-67 `auth` hint: is anything matching
-  /// [filtros] hidden because the client is not authenticated?
-  bool hasAuthHidden(List<Filter> filtros,
-          {Set<String> ocultarGrupos = const {},
-          Set<String> ocultarMetadatosGrupos = const {}}) =>
-      _conteos.hasAuthHidden(filtros,
-          ocultarGrupos: ocultarGrupos,
-          ocultarMetadatosGrupos: ocultarMetadatosGrupos);
+  /// [filters] hidden because the client is not authenticated?
+  bool hasAuthHidden(List<Filter> filters,
+          {Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) =>
+      _counts.hasAuthHidden(filters,
+          hideGroups: hideGroups, hideGroupMetadata: hideGroupMetadata);
 
-  /// (created_at, id) records matching [filtro],
-  /// capped at [limite], for NIP-77 negentropy sync.
-  List<(int, String)> records(Filter filtro,
-          {required int limite,
-          Set<String> autenticados = const {},
-          Set<String> ocultarGrupos = const {},
-          Set<String> ocultarMetadatosGrupos = const {}}) =>
-      _conteos.records(filtro,
-          limite: limite,
-          autenticados: autenticados,
-          ocultarGrupos: ocultarGrupos,
-          ocultarMetadatosGrupos: ocultarMetadatosGrupos);
+  /// (created_at, id) records matching [filter],
+  /// capped at [limit], for NIP-77 negentropy sync.
+  List<(int, String)> records(Filter filter,
+          {required int limit,
+          Set<String> authenticated = const {},
+          Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) =>
+      _counts.records(filter,
+          limit: limit,
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata);
 
   /// Total number of events currently stored.
-  int get totalCount => _conteos.totalCount;
+  int get totalCount => _counts.totalCount;
 
   /// Runs PRAGMA optimize, closes the prepared
   /// statements and then the database. Do not use the store

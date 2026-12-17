@@ -17,8 +17,7 @@ import 'package:test/test.dart';
 
 String hexDe(String s) => sha256.convert(utf8.encode(s)).toString();
 
-Event nota(String id, String contenido, {int createdAt = 1700000000}) =>
-    Event(
+Event nota(String id, String contenido, {int createdAt = 1700000000}) => Event(
       id: hexDe(id),
       pubkey: hexDe('autor'),
       createdAt: createdAt,
@@ -109,19 +108,19 @@ void main() {
     for (var i = 0; i < 2099; i++) {
       almacen.save(nota('n$i', 'nota comun $i', createdAt: 1700000001 + i));
     }
-    final r = almacen.consultarConMas([
+    final r = almacen.queryWithMore([
       Filter({'search': 'comun', 'limit': 10})
     ]);
-    expect(r.eventos.length, 10);
-    expect(r.hayMas, isTrue);
-    expect(r.eventos.map((e) => e.content),
+    expect(r.events.length, 10);
+    expect(r.hasMore, isTrue);
+    expect(r.events.map((e) => e.content),
         isNot(contains('comun comun comun comun quirquincho')));
     // Término corto común: mismo camino de ventana.
-    final corto = almacen.consultarConMas([
+    final corto = almacen.queryWithMore([
       Filter({'search': 'co', 'limit': 10})
     ]);
-    expect(corto.eventos.length, 10);
-    expect(corto.hayMas, isTrue);
+    expect(corto.events.length, 10);
+    expect(corto.hasMore, isTrue);
     // Raro y viejo: la ventana no alcanza y la exacta FTS lo
     // encuentra igual, sin perderlo por la ventana.
     expect(buscar(almacen, 'quirquincho'),

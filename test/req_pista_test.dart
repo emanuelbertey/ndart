@@ -1,5 +1,5 @@
 /// Pista `more`/`finish` de NIP-67 sin COUNT(*) por REQ: sale de
-/// pedir limite+1 filas por filtro (consultarConMas). El conteo
+/// pedir limite+1 filas por filtro (queryWithMore). El conteo
 /// exacto solo queda para el solape entre filtros y limit: 0,
 /// donde la fila extra no alcanza para decidir.
 import 'package:ndart/keys.dart';

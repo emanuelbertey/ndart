@@ -95,9 +95,9 @@ void handleCount(Sesion session, ConexionWs ws, List<dynamic> message) {
         final authenticated = session.autenticados[ws] ?? const <String>{};
         final hidden = hiddenGroups(session, authenticated);
         return session.almacen.count(filters,
-            autenticados: authenticated,
-            ocultarGrupos: hidden.messages,
-            ocultarMetadatosGrupos: hidden.metadata);
+            authenticated: authenticated,
+            hideGroups: hidden.messages,
+            hideGroupMetadata: hidden.metadata);
       }(),
       'approximate': false
     },

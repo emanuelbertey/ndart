@@ -6,7 +6,7 @@
 library;
 
 import 'package:ndart/search.dart';
-import 'package:ndart/consulta_sql.dart';
+import 'package:ndart/sql_query.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
@@ -174,7 +174,7 @@ void main() {
     test('SQL: hex64 exacto va por IN, prefijo por rango, >64 nada', () {
       // La condición NIP-40 de expiración va primera en toda
       // variante, con su parámetro (ahora fijo para el test).
-      final exactos = filtroASql(
+      final exactos = filterToSql(
           Filter({
             'ids': ['a' * 64, 'b' * 64, 'a' * 64]
           }),
@@ -183,7 +183,7 @@ void main() {
       expect(exactos.where, contains('id IN (?, ?)'));
       expect(exactos.params, [123, 'a' * 64, 'b' * 64]);
 
-      final prefijo = filtroASql(
+      final prefijo = filterToSql(
           Filter({
             'authors': ['bb']
           }),
@@ -191,7 +191,7 @@ void main() {
       expect(prefijo.where, contains('pubkey >= ? AND pubkey < ?'));
       expect(prefijo.params, [123, 'bb', 'bc']);
 
-      final mixto = filtroASql(
+      final mixto = filterToSql(
           Filter({
             'ids': ['a' * 64, 'bb', 'c' * 65]
           }),
@@ -200,7 +200,7 @@ void main() {
       expect(mixto.where, contains('id >= ? AND id < ?'));
       expect(mixto.params, [123, 'a' * 64, 'bb', 'bc']);
 
-      final imposible = filtroASql(
+      final imposible = filterToSql(
           Filter({
             'ids': ['c' * 65]
           }),

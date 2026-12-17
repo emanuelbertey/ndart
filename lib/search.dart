@@ -25,13 +25,13 @@ library;
 List<String> searchTerms(String? search) {
   if (search == null) return const [];
   // Sin duplicados (orden de primera aparición): cada término se
-  // traduce a un LIKE + un término FTS en consulta_sql.dart, y un
+  // traduce a un LIKE + un término FTS en sql_query.dart, y un
   // search de 256 caracteres puede repetir el mismo ~50 veces sin
   // cambiar qué matchea. El conjunto de resultados es el mismo;
   // solo deja de pesar doble en la relevancia de términos cortos.
   //
   // Deduplicated (first-appearance order): each term becomes a
-  // LIKE plus an FTS term in consulta_sql.dart, and a
+  // LIKE plus an FTS term in sql_query.dart, and a
   // 256-character search can repeat the same one ~50 times
   // without changing what matches. The result set is the same;
   // it just stops double-counting in short-term relevance.
@@ -56,11 +56,11 @@ bool contentMatchesSearch(String contenido, String? search) {
 
 /// Patrón LIKE con comodines escapados, para buscar el término
 /// literal dentro de `content` (LIKE insensible a mayúsculas
-/// ASCII; ver consulta_sql.dart).
+/// ASCII; ver sql_query.dart).
 ///
 /// A LIKE pattern with its wildcards escaped, to look for the
 /// literal term inside `content` (LIKE is ASCII
-/// case-insensitive; see consulta_sql.dart). The `%`, `_` and
+/// case-insensitive; see sql_query.dart). The `%`, `_` and
 /// `\` characters of the term are escaped with a backslash, so
 /// they match themselves instead of acting as wildcards, and
 /// the term is wrapped in `%` on both sides for a substring

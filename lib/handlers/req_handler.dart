@@ -119,15 +119,15 @@ Future<void> handleReq(
   final authenticated = session.autenticados[ws] ?? const <String>{};
   // NIP-29: a private/hidden group is not served to non-members.
   final hidden = hiddenGroups(session, authenticated);
-  // Ids + size first (consultarIdsConMas): the JSON texts built
+  // Ids + size first (queryIdsWithMore): the JSON texts built
   // by SQLite are fetched in batches when sending; the whole
   // result is never materialized (a REQ with limit=1000 of
   // 90 KB events retained ~90 MB while the client was not
   // reading, see banco/bench_req_memoria.py).
-  final (:ids, hayMas: hasMore) = session.almacen.consultarIdsConMas(filters,
-      autenticados: authenticated,
-      ocultarGrupos: hidden.messages,
-      ocultarMetadatosGrupos: hidden.metadata);
+  final (:ids, hasMore: hasMore) = session.almacen.queryIdsWithMore(filters,
+      authenticated: authenticated,
+      hideGroups: hidden.messages,
+      hideGroupMetadata: hidden.metadata);
   // Byte prefix built once: events arrive as UTF-8 bytes from
   // SQLite (bytesByIds) and prefix+bytes+']' is assembled
   // without materializing or re-encoding each event's JSON.
@@ -135,15 +135,15 @@ Future<void> handleReq(
   // NIP-67 completeness hint: more if something stayed unsent
   // (own cap or limit), auth if there are hidden 1059s that
   // could be seen once authenticated, finish if everything was
-  // sent. consultarIdsConMas knows from the limit+1 row without
+  // sent. queryIdsWithMore knows from the limit+1 row without
   // counting every match; the exact COUNT(*) only runs when
   // hasMore is null (overlap between filters or limit: 0).
   final hints = <String>[];
   if (hasMore ??
       session.almacen.count(filters,
-              autenticados: authenticated,
-              ocultarGrupos: hidden.messages,
-              ocultarMetadatosGrupos: hidden.metadata) >
+              authenticated: authenticated,
+              hideGroups: hidden.messages,
+              hideGroupMetadata: hidden.metadata) >
           ids.length) {
     hints.add('more');
   }
@@ -164,8 +164,7 @@ Future<void> handleReq(
   final needsAuth = authenticated.isEmpty &&
       (canMatch1059 || mayHideGroups) &&
       session.almacen.hasAuthHidden(filters,
-          ocultarGrupos: hidden.messages,
-          ocultarMetadatosGrupos: hidden.metadata);
+          hideGroups: hidden.messages, hideGroupMetadata: hidden.metadata);
   if (needsAuth) hints.add('auth');
   if (hints.isEmpty) hints.add('finish');
   // Batched sending with backpressure (output_queue.dart): a REQ
