@@ -11,7 +11,7 @@ import 'dart:typed_data';
 
 import 'package:sqlite3/sqlite3.dart';
 
-import 'busqueda.dart';
+import 'search.dart';
 import 'config_relay.dart';
 import 'consulta_sql.dart';
 import 'event.dart';
@@ -532,7 +532,7 @@ class ConsultasSqlite {
       }
       if (filas.length > limite) extras.add(filas[limite]['id'] as String);
     }
-    if (!filtros.any((f) => terminosBusqueda(f.search).isNotEmpty)) {
+    if (!filtros.any((f) => searchTerms(f.search).isNotEmpty)) {
       salida.sort((a, b) {
         final c = fechaDe(b).compareTo(fechaDe(a));
         return c != 0 ? c : idDe(a).compareTo(idDe(b));

@@ -8,7 +8,7 @@
 //
 // This example signs a note, then signs a kind 5 asking for
 // that note and for an addressable article to be deleted,
-// parses the request back with Borrado.desdeEvento, and
+// parses the request back with Deletion.fromEvent, and
 // prints both. In ndart the relay applies it through
 // AlmacenSqlite.aplicarBorrado.
 //
@@ -18,7 +18,7 @@
 
 import 'dart:convert';
 
-import 'package:ndart/borrado.dart';
+import 'package:ndart/deletion.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
@@ -52,9 +52,9 @@ void main() {
 
   // Parsing it back: ids from the "e" tags, coordinates
   // from the "a" tags. Malformed tags would be ignored.
-  final pedido = Borrado.desdeEvento(borrado);
+  final pedido = Deletion.fromEvent(borrado);
   print('ids to delete: ${pedido.ids}');
-  for (final c in pedido.coordenadas) {
+  for (final c in pedido.coordinates) {
     print('coordinate: kind ${c.kind}, d "${c.d}", '
         'addressable: ${c.isAddressable}');
   }

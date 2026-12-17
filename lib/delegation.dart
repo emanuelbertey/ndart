@@ -79,7 +79,7 @@ final _condCreado = RegExp(r'^created_at([<>])(\d+)$');
 /// the event (for example `kind=1&amp;created_at&gt;1700000000`).
 /// [pubkeyDelegado] is the delegate's hex pubkey, the one
 /// that will sign the event itself.
-List<String> tagDelegacion(
+List<String> delegationTag(
     NostrKeys delegante, String pubkeyDelegado, String condiciones) {
   final resumen = sha256
       .convert(utf8.encode('nostr:delegation:$pubkeyDelegado:$condiciones'))
@@ -102,7 +102,7 @@ List<String> tagDelegacion(
 /// conditions met by the event kind and `created_at`, and
 /// finally that the token verifies against the delegator
 /// pubkey, the event pubkey and the exact conditions.
-String? motivoDelegacionInvalida(Event evento) {
+String? invalidDelegationReason(Event evento) {
   if (!evento.hasTag('delegation')) return null;
   List<String>? tag;
   for (final t in evento.tags) {
@@ -193,8 +193,8 @@ String? motivoDelegacionInvalida(Event evento) {
   // conditions were already checked above, outside the
   // cache: what is cached is only whether the token verifies
   // for that digest.
-  final resumen = resumenDelegacion(evento.pubkey, condiciones);
-  final clave = claveTokenDelegacion(delegante, resumen, token);
+  final resumen = delegationDigest(evento.pubkey, condiciones);
+  final clave = delegationTokenKey(delegante, resumen, token);
   var verifica = _tokensVerificados[clave];
   if (verifica == null) {
     verifica = verificarFirma(delegante, resumen, token);
@@ -212,7 +212,7 @@ String? motivoDelegacionInvalida(Event evento) {
 ///
 /// The digest the token signs: SHA-256 of
 /// `nostr:delegation:<delegate>:<conditions>`.
-List<int> resumenDelegacion(String pubkeyDelegado, String condiciones) => sha256
+List<int> delegationDigest(String pubkeyDelegado, String condiciones) => sha256
     .convert(utf8.encode('nostr:delegation:$pubkeyDelegado:$condiciones'))
     .bytes;
 
@@ -221,7 +221,7 @@ List<int> resumenDelegacion(String pubkeyDelegado, String condiciones) => sha256
 ///
 /// The token-cache key for (delegator, digest, token):
 /// fixed size, without retaining the raw conditions.
-String claveTokenDelegacion(
+String delegationTokenKey(
         String delegante, List<int> resumen, String token) =>
     '$delegante:${bytesAHex(resumen)}:$token';
 
@@ -229,7 +229,7 @@ String claveTokenDelegacion(
 /// en otro isolate, o null si no trae tag `delegation`
 /// único y bien formado (forma barata: 4 elementos, hex y
 /// condiciones no vacías; las condiciones contra kind/
-/// created_at las sigue probando [motivoDelegacionInvalida]
+/// created_at las sigue probando [invalidDelegationReason]
 /// fuera del cache). Lo usa el handler EVENT para mandar
 /// el token al pool solo si falta en el cache
 /// (handlers/firmas_secundarias.dart): sin eso, variar el
@@ -258,12 +258,12 @@ String claveTokenDelegacion(
       !_hex128.hasMatch(t[3])) {
     return null;
   }
-  final resumen = resumenDelegacion(evento.pubkey, t[2]);
+  final resumen = delegationDigest(evento.pubkey, t[2]);
   return (
     delegante: t[1],
     resumen: resumen,
     token: t[3],
-    clave: claveTokenDelegacion(t[1], resumen, t[3]),
+    clave: delegationTokenKey(t[1], resumen, t[3]),
   );
 }
 
@@ -272,18 +272,18 @@ String claveTokenDelegacion(
 ///
 /// The cached result of the token under [clave], or null
 /// if it was never verified.
-bool? tokenDelegacionEnCache(String clave) => _tokensVerificados[clave];
+bool? cachedDelegationToken(String clave) => _tokensVerificados[clave];
 
 /// Guarda en el cache el resultado de verificar el token
 /// con [clave] hecho en otro isolate (el pool), para que
-/// [motivoDelegacionInvalida] lo encuentre y no
+/// [invalidDelegationReason] lo encuentre y no
 /// re-verifique sincrónico.
 ///
 /// Stores in the cache the token result under [clave]
 /// computed on another isolate (the pool), so
-/// [motivoDelegacionInvalida] finds it instead of
+/// [invalidDelegationReason] finds it instead of
 /// re-verifying synchronously.
-void guardarTokenDelegacionEnCache(String clave, bool verifica) =>
+void cacheDelegationToken(String clave, bool verifica) =>
     _tokensVerificados.guardar(clave, verifica);
 
 /// Resultado de verificar el token por delegante+resumen+token.

@@ -135,7 +135,7 @@ void main() {
     expect(r.eventos, isEmpty);
     print('21059 en vivo solo a Ana y no guardado');
 
-    // Borrado: un tercero no borra el wrap de Ana; Ana sí, y
+    // Deletion: un tercero no borra el wrap de Ana; Ana sí, y
     // republicarlo no lo resucita.
     final wrap2 = envolver(1059, ahora - 7000);
     expect((await publicar(pub, wrap2))[2], isTrue);

@@ -1,11 +1,11 @@
 /// NIP-98 Autorización HTTP: el cliente firma un evento efímero
 /// kind 27235 con `content` vacío y tags `u` (URL completa del
 /// pedido, query incluida), `method` (método HTTP en mayúsculas)
-/// y `payload` (SHA-256 hex del cuerpo, obligatorio si el cuerpo
+/// y `payload` (SHA-256 hex del body, obligatorio si el body
 /// no está vacío); lo manda base64 en `Authorization: Nostr ...`.
 /// El servidor verifica firma, que `created_at` esté a ±60 s,
 /// y que `u`/`method`/`payload` sean exactamente los del pedido:
-/// un token firmado para otra URL, otro método u otro cuerpo no
+/// un token firmado para otra URL, otro método u otro body no
 /// sirve acá (anti-replay entre pedidos distintos).
 ///
 /// Acá se usa para autorizar el RPC NIP-86 (solo admins). El
@@ -43,16 +43,16 @@ import 'verificar.dart';
 /// Token validity window, in seconds (NIP-98 spec): the
 /// event's `created_at` must be within this many seconds of
 /// the server clock, in either direction.
-const ventanaNip98Segundos = 60;
+const nip98WindowSeconds = 60;
 
 /// Valida el header `Authorization` NIP-98 de un pedido, todo
 /// menos la firma Schnorr: formato, id, ventana de tiempo y
 /// tags `u`/`method`/`payload` contra el pedido real.
 ///
-/// [metodo] es el método HTTP real (p. ej. `POST`), [urls] las
+/// [method] es el método HTTP real (p. ej. `POST`), [urls] las
 /// URLs aceptadas para el tag `u` (la del pedido y sus variantes
-/// ws/http del relay, con path y query), [cuerpo] los bytes
-/// exactos recibidos y [ahora] el reloj del servidor en segundos
+/// ws/http del relay, con path y query), [body] los bytes
+/// exactos recibidos y [now] el reloj del servidor en segundos
 /// unix. Devuelve el evento candidato o null si algo no cierra;
 /// la firma la verifica el llamador (el RPC NIP-86 la manda al
 /// pool de isolates y chequea admin antes: una inundación de
@@ -65,22 +65,22 @@ const ventanaNip98Segundos = 60;
 /// event id, time window, and the `u`, `method` and `payload`
 /// tags against the real request.
 ///
-/// [metodo] is the real HTTP method (for example `POST`),
+/// [method] is the real HTTP method (for example `POST`),
 /// [urls] the URLs accepted for the `u` tag (the request URL
 /// and its ws/http relay variants, with path and query; see
-/// [urlsNip98]), [cuerpo] the exact body bytes received and
-/// [ahora] the server clock in Unix seconds. Returns the
+/// [urlsNip98]), [body] the exact body bytes received and
+/// [now] the server clock in Unix seconds. Returns the
 /// candidate event, or null when anything does not line up.
 /// The caller verifies the signature (the NIP-86 RPC sends it
 /// to the isolate pool and checks admin first, so a flood of
 /// junk tokens does not cost Schnorr verification on the main
 /// isolate) and also decides who is authorized (admin, etc.).
-Event? eventoNip98SinFirma({
+Event? nip98EventWithoutSignature({
   required String? header,
-  required String metodo,
+  required String method,
   required Set<String> urls,
-  required List<int> cuerpo,
-  required int ahora,
+  required List<int> body,
+  required int now,
 }) {
   if (header == null || !header.startsWith('Nostr ')) return null;
   Event? e;
@@ -104,7 +104,7 @@ Event? eventoNip98SinFirma({
   // isolate.
   if (authDemasiadoGrande(e.content, e.tags)) return null;
   if (e.validateWithoutSignature() != null) return null; // formato + id
-  if ((ahora - e.createdAt).abs() > ventanaNip98Segundos) return null;
+  if ((now - e.createdAt).abs() > nip98WindowSeconds) return null;
 
   // Un solo tag de cada uno, con exactamente [nombre, valor]:
   // con duplicados el firmante podría mostrar un valor y que el
@@ -128,37 +128,37 @@ Event? eventoNip98SinFirma({
   final u = unico('u');
   if (u == null || duplicado('u') || !urls.contains(u)) return null;
   final metodoTag = unico('method');
-  if (metodoTag == null || duplicado('method') || metodoTag != metodo) {
+  if (metodoTag == null || duplicado('method') || metodoTag != method) {
     return null;
   }
   final payload = unico('payload');
   if (duplicado('payload')) return null;
-  if (cuerpo.isNotEmpty && payload == null) return null;
-  if (payload != null && payload != sha256.convert(cuerpo).toString()) {
+  if (body.isNotEmpty && payload == null) return null;
+  if (payload != null && payload != sha256.convert(body).toString()) {
     return null;
   }
   return e;
 }
 
-/// Como [eventoNip98SinFirma] pero verificando también la firma
+/// Como [nip98EventWithoutSignature] pero verificando también la firma
 /// Schnorr acá mismo, en el isolate que llama. Devuelve la
 /// pubkey firmante o null. Para el camino caliente del relay
 /// (RPC NIP-86) va la versión sin firma + pool de isolates.
 ///
-/// Like [eventoNip98SinFirma], but also verifying the Schnorr
+/// Like [nip98EventWithoutSignature], but also verifying the Schnorr
 /// signature right here, on the calling isolate. Returns the
 /// signer's pubkey, or null when the header does not validate.
 /// The relay's hot path (NIP-86 RPC) uses the unsigned-check
 /// version plus the isolate pool instead.
 String? pubkeyNip98({
   required String? header,
-  required String metodo,
+  required String method,
   required Set<String> urls,
-  required List<int> cuerpo,
-  required int ahora,
+  required List<int> body,
+  required int now,
 }) {
-  final e = eventoNip98SinFirma(
-      header: header, metodo: metodo, urls: urls, cuerpo: cuerpo, ahora: ahora);
+  final e = nip98EventWithoutSignature(
+      header: header, method: method, urls: urls, body: body, now: now);
   if (e == null) return null;
   return verificarFirma(e.pubkey, hexABytes(e.id), e.sig) ? e.pubkey : null;
 }
@@ -177,7 +177,7 @@ String? pubkeyNip98({
 /// path and query. At the root the bare base without a
 /// trailing `/` is also accepted, which is how NIP-86 clients
 /// sign (`u` = the relay URL). Pass the result as the `urls`
-/// argument of [eventoNip98SinFirma] or [pubkeyNip98].
+/// argument of [nip98EventWithoutSignature] or [pubkeyNip98].
 Set<String> urlsNip98(String host, String pathQuery, String? urlPublica) {
   final bases = <String>{
     if (urlPublica != null) urlPublica,

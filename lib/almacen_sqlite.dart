@@ -168,8 +168,8 @@ class AlmacenSqlite {
   /// English: NIP-40: deletes already-expired events from
   /// SQLite and returns how many were removed; with [limite]
   /// at most that batch, without it all of them.
-  int purgarExpirados([int? ahoraSegundos, int? limite]) =>
-      _borrados.purgarExpirados(ahoraSegundos, limite);
+  int purgarExpirados([int? nowSeconds, int? limite]) =>
+      _borrados.purgarExpirados(nowSeconds, limite);
 
   /// true si se guardó, false si ya existía o quedó reemplazado
   /// por uno más nuevo (reemplazable/direccionable, NIP-01).

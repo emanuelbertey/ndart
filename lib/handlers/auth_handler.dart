@@ -20,7 +20,7 @@ library;
 
 import '../conexion_ws.dart';
 
-import '../autenticacion.dart';
+import '../authentication.dart';
 import '../event.dart';
 import '../pool_verificacion.dart';
 import '../sesion.dart';
@@ -69,7 +69,7 @@ void alAuth(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     return;
   }
   final desafio = sesion.desafios[ws];
-  final motivo = motivoAuthSinFirma(evento, desafio);
+  final motivo = authReasonWithoutSignature(evento, desafio);
   if (motivo != null) {
     sesion.enviar(ws, ['OK', evento.id, false, motivo]);
     return;
@@ -85,11 +85,11 @@ void alAuth(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     return;
   }
   // Mismo cache id+sig que EVENT (ver event_handler.dart):
-  // motivoAuthSinFirma ya probó que el id es el hash de los
+  // authReasonWithoutSignature ya probó que el id es el hash de los
   // campos, así que repetir el mismo AUTH —válido o con firma
   // basura— no vuelve a pagar Schnorr en el pool.
   // Same id+sig cache as EVENT (see event_handler.dart):
-  // motivoAuthSinFirma already proved the id is the hash of
+  // authReasonWithoutSignature already proved the id is the hash of
   // the fields, so repeating the same AUTH, valid or with a
   // garbage signature, does not pay Schnorr in the pool again.
   final firmaCache = Event.signatureInCache(evento.id, evento.sig);

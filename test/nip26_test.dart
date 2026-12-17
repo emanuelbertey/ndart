@@ -10,7 +10,7 @@
 /// tag duplicado / corto / con pubkey o token no hex.
 /// NIP-11 declara 26 (no 65/66).
 import 'package:ndart/keys.dart';
-import 'package:ndart/delegacion.dart';
+import 'package:ndart/delegation.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -42,7 +42,7 @@ void main() {
     final delegada = Event.create(delegado,
         kind: 1,
         content: 'hola de parte del delegante',
-        tags: [tagDelegacion(delegante, delegado.publicKey, condiciones)],
+        tags: [delegationTag(delegante, delegado.publicKey, condiciones)],
         createdAt: ahora);
     expect((await publicar(cDelegado, delegada))[2], isTrue);
     var m = await cLector.siguiente();
@@ -56,7 +56,7 @@ void main() {
         kind: 1,
         content: 'kind entre varios',
         tags: [
-          tagDelegacion(delegante, delegado.publicKey,
+          delegationTag(delegante, delegado.publicKey,
               'kind=0&kind=1&created_at>${ahora - 60}')
         ],
         createdAt: ahora + 1);
@@ -81,12 +81,12 @@ void main() {
     final servida = r.eventos.firstWhere((e) => e['id'] == delegada.id);
     expect(servida['tags'], contains(equals(delegada.tags[0])));
 
-    final tokenBueno = tagDelegacion(delegante, delegado.publicKey, condiciones);
+    final tokenBueno = delegationTag(delegante, delegado.publicKey, condiciones);
     final invalidos = <(String, List<List<String>>, int)>[
       // Token firmado para otro delegado, usado por este.
       (
         'token de otro delegado',
-        [tagDelegacion(delegante, otro.publicKey, condiciones)],
+        [delegationTag(delegante, otro.publicKey, condiciones)],
         ahora + 10
       ),
       // Condiciones estiradas después de firmar el token.
@@ -106,7 +106,7 @@ void main() {
       (
         'kind fuera de condiciones',
         [
-          tagDelegacion(
+          delegationTag(
               delegante, delegado.publicKey, 'kind=0&created_at>${ahora - 60}')
         ],
         ahora + 12
@@ -115,25 +115,25 @@ void main() {
       (
         'created_at en la cota',
         [
-          tagDelegacion(delegante, delegado.publicKey, 'kind=1&created_at>$ahora')
+          delegationTag(delegante, delegado.publicKey, 'kind=1&created_at>$ahora')
         ],
         ahora
       ),
       (
         'created_at vencido',
         [
-          tagDelegacion(delegante, delegado.publicKey, 'kind=1&created_at<$ahora')
+          delegationTag(delegante, delegado.publicKey, 'kind=1&created_at<$ahora')
         ],
         ahora + 13
       ),
       (
         'condición no soportada',
-        [tagDelegacion(delegante, delegado.publicKey, 'kind=1&content=hola')],
+        [delegationTag(delegante, delegado.publicKey, 'kind=1&content=hola')],
         ahora + 14
       ),
       (
         'sin condiciones',
-        [tagDelegacion(delegante, delegado.publicKey, '')],
+        [delegationTag(delegante, delegado.publicKey, '')],
         ahora + 15
       ),
       ('tag duplicado', [tokenBueno, tokenBueno], ahora + 16),
@@ -191,13 +191,13 @@ void main() {
     final delegado = NostrKeys.generate();
     final otro = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final tag = tagDelegacion(delegante, delegado.publicKey, 'kind=1');
+    final tag = delegationTag(delegante, delegado.publicKey, 'kind=1');
     Event nota(NostrKeys autor, List<List<String>> tags, String texto) =>
         Event.create(autor,
             kind: 1, content: texto, tags: tags, createdAt: ahora);
 
-    expect(motivoDelegacionInvalida(nota(delegado, [tag], 'una')), isNull);
-    expect(motivoDelegacionInvalida(nota(delegado, [tag], 'otra')), isNull);
+    expect(invalidDelegationReason(nota(delegado, [tag], 'una')), isNull);
+    expect(invalidDelegationReason(nota(delegado, [tag], 'otra')), isNull);
     // Condiciones cambiadas tras firmar: otro resumen, no verifica.
     final cambiadas = [
       'delegation',
@@ -205,12 +205,12 @@ void main() {
       'kind=1&created_at>0',
       tag[3]
     ];
-    expect(motivoDelegacionInvalida(nota(delegado, [cambiadas], 'x')),
+    expect(invalidDelegationReason(nota(delegado, [cambiadas], 'x')),
         contains('no verifica'));
     // El mismo token presentado por otro delegado: no verifica.
-    expect(motivoDelegacionInvalida(nota(otro, [tag], 'x')),
+    expect(invalidDelegationReason(nota(otro, [tag], 'x')),
         contains('no verifica'));
     // Y el válido sigue entrando después de los rechazos.
-    expect(motivoDelegacionInvalida(nota(delegado, [tag], 'tres')), isNull);
+    expect(invalidDelegationReason(nota(delegado, [tag], 'tres')), isNull);
   });
 }

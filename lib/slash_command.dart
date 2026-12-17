@@ -107,7 +107,7 @@ bool _alcanceValido(String valor) {
 /// optional non-text argument, a single `text` argument
 /// last, options only for `enum`) and well-formed,
 /// non-repeated `s` scopes.
-String? motivoComandoSlashInvalido(Event evento) {
+String? invalidSlashCommandReason(Event evento) {
   if (evento.kind != 31992 && evento.kind != 10992) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)
@@ -241,29 +241,29 @@ String? motivoComandoSlashInvalido(Event evento) {
 /// One argument declared in a kind 31992 definition,
 /// mirroring a single `arg` tag: `[arg, name, type,
 /// required|optional, label, options...]`.
-class ArgumentoSlash {
+class SlashArgument {
   /// Creates an argument declaration; [opciones] is only
   /// used by `enum` arguments.
-  const ArgumentoSlash(this.nombre, this.tipo, this.requerido, this.etiqueta,
-      [this.opciones = const []]);
+  const SlashArgument(this.name, this.type, this.required, this.label,
+      [this.options = const []]);
 
   /// Argument name, unique within the definition and
   /// without whitespace; invocation values are keyed by it.
-  final String nombre;
+  final String name;
 
   /// Argument type: `pubkey`, `event`, `address`,
   /// `relay`, `number`, `bool`, `enum`, `word` or `text`.
-  final String tipo;
+  final String type;
 
   /// Whether the invocation must supply this argument.
-  final bool requerido;
+  final bool required;
 
   /// Human-readable label shown by clients.
-  final String etiqueta;
+  final String label;
 
   /// Allowed values for an `enum` argument; empty for
   /// every other type.
-  final List<String> opciones;
+  final List<String> options;
 }
 
 /// Definición 31992 parseada, lista para matchear
@@ -271,44 +271,44 @@ class ArgumentoSlash {
 ///
 /// A parsed kind 31992 definition, ready to match
 /// invocations against. Build it from an event that
-/// already passed [motivoComandoSlashInvalido], with
-/// [DefinicionSlash.desdeEvento].
-class DefinicionSlash {
+/// already passed [invalidSlashCommandReason], with
+/// [SlashDefinition.fromEvent].
+class SlashDefinition {
   /// Creates a definition from its already-parsed parts.
-  const DefinicionSlash(
-      this.autor, this.comando, this.argumentos, this.alcances);
+  const SlashDefinition(
+      this.author, this.command, this.arguments, this.scopes);
 
   /// Pubkey of the service that owns the command, as
   /// lowercase hex; the `@nostr:npub...` qualifier of an
   /// invocation must point at this key.
-  final String autor;
+  final String author;
 
   /// Command trigger without the leading `/` (for
   /// example `ban`, invoked as `/ban ...`).
-  final String comando;
+  final String command;
 
   /// Declared arguments, in invocation order.
-  final List<ArgumentoSlash> argumentos;
+  final List<SlashArgument> arguments;
 
   /// Raw `s` scope values (`kind:...`, `relay:...`,
   /// `author:...`, `tag:...`), checked by
-  /// [alcanceSlashIncluye].
-  final List<String> alcances;
+  /// [slashScopeIncludes].
+  final List<String> scopes;
 
   /// Parses a validated kind 31992 [evento] into a
   /// definition: author from the event pubkey, trigger
   /// from the `command` tag, arguments from the `arg`
   /// tags in order and scopes from the `s` tags.
-  factory DefinicionSlash.desdeEvento(Event evento) {
+  factory SlashDefinition.fromEvent(Event evento) {
     String unico(String nombre) =>
         evento.tags.firstWhere((t) => t.isNotEmpty && t[0] == nombre)[1];
-    return DefinicionSlash(
+    return SlashDefinition(
       evento.pubkey,
       unico('command'),
       [
         for (final t in evento.tags)
           if (t.isNotEmpty && t[0] == 'arg')
-            ArgumentoSlash(t[1], t[2], t[3] == 'required', t[4], t.sublist(5)),
+            SlashArgument(t[1], t[2], t[3] == 'required', t[4], t.sublist(5)),
       ],
       [
         for (final t in evento.tags)
@@ -319,7 +319,7 @@ class DefinicionSlash {
 }
 
 /// ¿El alcance de la definición incluye a este evento?
-/// [urlRelay] es el relay donde escucha el ejecutor; si la
+/// [relayUrl] es el relay donde escucha el ejecutor; si la
 /// definición acota por `relay:` y no se sabe cuál es, no
 /// incluye (el ejecutor solo escucha en esa URL).
 ///
@@ -328,14 +328,14 @@ class DefinicionSlash {
 /// (and, for `tag:`, of the same tag name) are
 /// alternatives, while different types must all match;
 /// a type with no scope value imposes no restriction.
-/// [urlRelay] is the relay the executor listens on; if
+/// [relayUrl] is the relay the executor listens on; if
 /// the definition is scoped by `relay:` and that URL is
 /// unknown, the event is not included, since the
 /// executor only listens at that URL.
-bool alcanceSlashIncluye(DefinicionSlash definicion, Event evento,
-    {String? urlRelay}) {
+bool slashScopeIncludes(SlashDefinition definicion, Event evento,
+    {String? relayUrl}) {
   final porTipo = <String, List<String>>{};
-  for (final alcance in definicion.alcances) {
+  for (final alcance in definicion.scopes) {
     final corte = alcance.indexOf(':');
     final tipo = alcance.substring(0, corte);
     final resto = alcance.substring(corte + 1);
@@ -348,7 +348,7 @@ bool alcanceSlashIncluye(DefinicionSlash definicion, Event evento,
     final ok = switch (entrada.key) {
       'kind' => valores.contains('${evento.kind}'),
       'author' => valores.contains(evento.pubkey),
-      'relay' => urlRelay != null && valores.contains(urlRelay),
+      'relay' => relayUrl != null && valores.contains(relayUrl),
       _ => valores.any((resto) {
           final corte = resto.indexOf(':');
           final nombre = corte < 0 ? resto : resto.substring(0, corte);
@@ -364,7 +364,7 @@ bool alcanceSlashIncluye(DefinicionSlash definicion, Event evento,
   return true;
 }
 
-bool _valorArgValido(ArgumentoSlash arg, String valor) {
+bool _valorArgValido(SlashArgument arg, String valor) {
   bool entidad(Set<String> tipos) {
     final pelado = valor.startsWith('nostr:') ? valor.substring(6) : valor;
     try {
@@ -374,14 +374,14 @@ bool _valorArgValido(ArgumentoSlash arg, String valor) {
     }
   }
 
-  return switch (arg.tipo) {
+  return switch (arg.type) {
     'pubkey' => _hex64.hasMatch(valor) || entidad({'npub', 'nprofile'}),
     'event' => _hex64.hasMatch(valor) || entidad({'note', 'nevent'}),
     'address' => entidad({'naddr'}),
     'relay' => _urlWsValida(valor),
     'number' => RegExp(r'^[0-9]+$').hasMatch(valor),
     'bool' => _bool.contains(valor),
-    'enum' => arg.opciones.contains(valor),
+    'enum' => arg.options.contains(valor),
     _ => _sinBlancos.hasMatch(valor), // word
   };
 }
@@ -408,10 +408,10 @@ bool _valorArgValido(ArgumentoSlash arg, String valor) {
 /// `@npub...`, and typed values accept the NIP-19 forms
 /// for their type (`npub`/`nprofile`, `note`/`nevent`,
 /// `naddr`), with an optional `nostr:` prefix.
-Map<String, String>? invocacionSlash(
-    DefinicionSlash definicion, Event evento) {
+Map<String, String>? slashInvocation(
+    SlashDefinition definicion, Event evento) {
   final content = evento.content;
-  final prefijo = '/${definicion.comando}';
+  final prefijo = '/${definicion.command}';
   if (!content.startsWith(prefijo)) return null;
   var resto = content.substring(prefijo.length);
 
@@ -424,7 +424,7 @@ Map<String, String>? invocacionSlash(
     final npub = fin < 0 ? token : token.substring(0, fin);
     try {
       final entidad = decodeNip19(npub);
-      if (entidad.tipo != 'npub' || entidad.especial != definicion.autor) {
+      if (entidad.tipo != 'npub' || entidad.especial != definicion.author) {
         return null;
       }
     } catch (_) {
@@ -438,24 +438,24 @@ Map<String, String>? invocacionSlash(
   resto = resto.replaceFirst(RegExp(r'^\s+'), '');
 
   final valores = <String, String>{};
-  for (final arg in definicion.argumentos) {
-    if (arg.tipo == 'text') {
+  for (final arg in definicion.arguments) {
+    if (arg.type == 'text') {
       if (resto.isEmpty) {
-        if (arg.requerido) return null;
+        if (arg.required) return null;
       } else {
-        valores[arg.nombre] = resto;
+        valores[arg.name] = resto;
       }
       resto = '';
       break;
     }
     if (resto.isEmpty) {
-      if (arg.requerido) return null;
+      if (arg.required) return null;
       continue;
     }
     final corte = resto.indexOf(RegExp(r'\s'));
     final token = corte < 0 ? resto : resto.substring(0, corte);
     if (!_valorArgValido(arg, token)) return null;
-    valores[arg.nombre] = token;
+    valores[arg.name] = token;
     resto = corte < 0
         ? ''
         : resto.substring(corte).replaceFirst(RegExp(r'^\s+'), '');

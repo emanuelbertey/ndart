@@ -13,8 +13,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'acceso.dart';
-import 'autorizacion_http.dart';
+import 'access.dart';
+import 'http_authorization.dart';
 import 'cache_grupos.dart';
 import 'limites.dart';
 import 'pool_verificacion.dart';
@@ -60,10 +60,10 @@ const metodos86 = [
 bool _esAdmin(Sesion s, String pubkey) =>
     s.admins.contains(pubkey) || s.identidad?.publicKey == pubkey;
 
-/// Valida el header Authorization NIP-98 (lib/autorizacion_http.dart)
+/// Valida el header Authorization NIP-98 (lib/http_authorization.dart)
 /// y que el firmante sea admin. El tag `u` tiene que ser la URL
 /// de este pedido (path y query incluidos, en cualquiera de las
-/// variantes ws/http del relay) y `payload` el sha256 del cuerpo
+/// variantes ws/http del relay) y `payload` el sha256 del body
 /// exacto, obligatorio en 86.
 ///
 /// Orden pensado contra inundación (banco/bench_rpc_firma.py:
@@ -84,17 +84,17 @@ bool _esAdmin(Sesion s, String pubkey) =>
 /// thread. Returns the admin pubkey, or null, plus whether the
 /// verification pool was saturated.
 Future<({String? pubkey, bool saturado})> _autorizado(
-    Sesion sesion, HttpRequest req, List<int> cuerpo) async {
+    Sesion sesion, HttpRequest req, List<int> body) async {
   final uri = req.uri;
   final pathQuery =
       '${uri.path.isEmpty ? '/' : uri.path}${uri.hasQuery ? '?${uri.query}' : ''}';
-  final evento = eventoNip98SinFirma(
+  final evento = nip98EventWithoutSignature(
     header: req.headers.value('authorization'),
-    metodo: req.method,
+    method: req.method,
     urls: urlsNip98(
         req.headers.value('host') ?? '', pathQuery, sesion.urlPublica),
-    cuerpo: cuerpo,
-    ahora: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    body: body,
+    now: DateTime.now().millisecondsSinceEpoch ~/ 1000,
   );
   if (evento == null || !_esAdmin(sesion, evento.pubkey)) {
     return (pubkey: null, saturado: false);
@@ -125,8 +125,8 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
     req.response.close();
   }
 
-  // Tope de cuerpo ANTES de autenticar (el payload NIP-98 se
-  // hashea sobre el cuerpo, así que hay que leerlo para
+  // Tope de body ANTES de autenticar (el payload NIP-98 se
+  // hashea sobre el body, así que hay que leerlo para
   // autorizar): sin tope, un POST sin auth de 32 MiB se acumulaba
   // entero en memoria y recién ahí daba 401 — medido con banco
   // Python: 2.238 ms y RSS del relay 259 -> 758 MB (+499 MB por
@@ -135,7 +135,7 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
   // maxMensaje del WS. Con Content-Length declarado se rechaza
   // sin leer un byte; en chunked se corta al pasar el tope.
   // Responder 413 cerrando con el cliente todavia mandando el
-  // cuerpo resetea la conexion (en Windows el cliente no llega
+  // body resetea la conexion (en Windows el cliente no llega
   // a leer el 413: HttpException connection closed). Se drena
   // y descarta el resto con tope y timeout antes de responder:
   // el cliente honesto que se paso un poco recibe su 413, y el
@@ -152,14 +152,14 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
       // Timeout o cliente que corto: se responde igual.
     }
     responder(413, null,
-        'error: cuerpo RPC supera ${sesion.config.maxMensaje} bytes');
+        'error: body RPC supera ${sesion.config.maxMensaje} bytes');
   }
 
   if (req.contentLength > sesion.config.maxMensaje) {
     await rechazar413(req);
     return;
   }
-  final cuerpo = <int>[];
+  final body = <int>[];
   var excedido = false;
   var drenado = 0;
   try {
@@ -171,22 +171,22 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
         if (drenado > sesion.config.maxMensaje * 4) break;
         continue;
       }
-      if (cuerpo.length + trozo.length > sesion.config.maxMensaje) {
+      if (body.length + trozo.length > sesion.config.maxMensaje) {
         excedido = true;
         continue;
       }
-      cuerpo.addAll(trozo);
+      body.addAll(trozo);
     }
   } catch (_) {
     if (!excedido) rethrow;
   }
   if (excedido) {
     responder(413, null,
-        'error: cuerpo RPC supera ${sesion.config.maxMensaje} bytes');
+        'error: body RPC supera ${sesion.config.maxMensaje} bytes');
     return;
   }
 
-  final autorizacion = await _autorizado(sesion, req, cuerpo);
+  final autorizacion = await _autorizado(sesion, req, body);
   if (autorizacion.saturado) {
     responder(429, null, 'rate-limited: cola de verificación llena, reintentá');
     return;
@@ -197,19 +197,19 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
   }
   dynamic pedido;
   try {
-    pedido = jsonDecodeAcotado(utf8.decode(cuerpo));
+    pedido = jsonDecodeAcotado(utf8.decode(body));
   } catch (_) {
     responder(400, null, 'error: JSON inválido');
     return;
   }
-  final metodo = pedido is Map ? pedido['method'] : null;
+  final method = pedido is Map ? pedido['method'] : null;
   final params = pedido is Map && pedido['params'] is List
       ? pedido['params'] as List
       : const [];
   String p(int i) => i < params.length ? '${params[i]}' : '';
   final g = sesion.gestion;
   try {
-    final Object? result = switch (metodo) {
+    final Object? result = switch (method) {
       'supportedmethods' => metodos86,
       'banpubkey' => _lista(g, 'banpubkey', p(0), p(1), quitar: 'allowpubkey'),
       'unbanpubkey' => _quitar(g, 'banpubkey', p(0)),
@@ -246,7 +246,7 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
       'blockip' => _lista(g, 'blockip', p(0), p(1)),
       'unblockip' => _quitar(g, 'blockip', p(0)),
       'listblockedips' => g.listar('blockip', 'ip'),
-      _ => throw ArgumentError('método no soportado: $metodo'),
+      _ => throw ArgumentError('método no soportado: $method'),
     };
     responder(200, result, null);
   } catch (e) {
@@ -297,7 +297,7 @@ bool _rol(Sesion sesion, List params) {
   final id = s(0);
   if (id == null || id.isEmpty) throw ArgumentError('falta id de rol');
   sesion.gestion.guardarRol(id, s(1), s(2), n(3), n(4));
-  publicarRol(sesion, id, s(1), s(2), n(3), n(4));
+  publishRole(sesion, id, s(1), s(2), n(3), n(4));
   return true;
 }
 
@@ -310,7 +310,7 @@ bool _asignar(Sesion sesion, String pubkey, String? rol) {
   final g = sesion.gestion;
   if (rol != null && !g.rolExiste(rol)) throw ArgumentError('rol inexistente');
   g.asignarRol(pubkey, rol);
-  publicarMiembros(sesion); // el rol se ve en la lista 13534
+  publishMembers(sesion); // el rol se ve en la lista 13534
   return true;
 }
 

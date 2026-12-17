@@ -11,7 +11,7 @@ import 'dart:convert';
 
 import 'package:sqlite3/sqlite3.dart';
 
-import 'borrado.dart';
+import 'deletion.dart';
 import 'event.dart';
 import 'sqlite_preparadas.dart';
 
@@ -152,14 +152,14 @@ class BorradosSqlite {
   /// la expiración). Sin [limite] purga todo (apertura).
   ///
   /// NIP-40: deletes already-expired events from SQLite and
-  /// returns how many were removed. [ahoraSegundos] defaults
+  /// returns how many were removed. [nowSeconds] defaults
   /// to the current time; with [limite] at most that batch is
   /// deleted (the per-query path), without it everything is
   /// purged (database open). When nothing has expired this is
   /// a single cheap probe with no write.
-  int purgarExpirados([int? ahoraSegundos, int? limite]) {
+  int purgarExpirados([int? nowSeconds, int? limite]) {
     final ahora =
-        ahoraSegundos ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        nowSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
     if (limite != null) {
       // La tanda sale por el índice de expiración y se borra
       // en una transacción, como el vanish: dos DELETE por
@@ -281,7 +281,7 @@ class BorradosSqlite {
   /// belongs to someone else nothing is applied and the
   /// rejection reason is returned; null means it applied.
   String? aplicarBorrado(Event e) {
-    final borrado = Borrado.desdeEvento(e);
+    final borrado = Deletion.fromEvent(e);
     // Por lotes, no por id: un kind 5 puede traer ~1.000 ids en
     // un mensaje (tope 128 KiB) y el camino viejo corría tres
     // sentencias sin preparar por id —36 ms de mediana en el
@@ -325,7 +325,7 @@ class BorradosSqlite {
     if (wrapsParaMi.length != wrapsAjenos.length) {
       return 'invalid: no podés borrar eventos de otro autor (NIP-09)';
     }
-    for (final c in borrado.coordenadas) {
+    for (final c in borrado.coordinates) {
       if (c.pubkey != e.pubkey) {
         return 'invalid: no podés borrar eventos de otro autor (NIP-09)';
       }
@@ -348,7 +348,7 @@ class BorradosSqlite {
           if (entrada.value.$1 == e.pubkey || wrapsParaMi.contains(entrada.key))
             entrada.key,
       };
-      for (final lote in lotesSql(borrado.coordenadas)) {
+      for (final lote in lotesSql(borrado.coordinates)) {
         _db.execute(
             'INSERT INTO borrados_coord (kind, pubkey, d, hasta) VALUES '
             '${List.filled(lote.length, '(?, ?, ?, ?)').join(', ')} '
@@ -361,12 +361,12 @@ class BorradosSqlite {
               for (final c in lote) ...[
                 c.kind,
                 c.pubkey,
-                c.dNormalizado,
+                c.normalizedD,
                 e.createdAt
               ]
             ]);
       }
-      aBorrar.addAll(_idsPorCoordenadas(borrado.coordenadas, e.createdAt));
+      aBorrar.addAll(_idsPorCoordenadas(borrado.coordinates, e.createdAt));
       borrarEventos(aBorrar.toList());
       _preparadas.commit.execute();
     } catch (_) {
@@ -392,7 +392,7 @@ class BorradosSqlite {
   /// grupo. Coordenadas de kinds que no son reemplazables ni
   /// direccionables no borran nada, como antes (la tumba igual
   /// se deja: la pone el llamador para todas).
-  Set<String> _idsPorCoordenadas(List<Coordenada> coordenadas, int hasta) {
+  Set<String> _idsPorCoordenadas(List<Coordinate> coordenadas, int hasta) {
     final ids = <String>{};
     final reemplazables = <(int, String)>{};
     final direccionables = <(int, String), Set<String>>{};

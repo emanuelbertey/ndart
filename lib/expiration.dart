@@ -13,10 +13,10 @@ import 'event.dart';
 /// The parsed NIP-40 expiration of an event: either a
 /// [timestamp], an [error] for a malformed tag, or neither
 /// when the event never expires.
-class Expiracion {
+class Expiration {
   /// Creates an expiration result directly; normally built
-  /// with [Expiracion.desdeEvento] from a received event.
-  const Expiracion(this.timestamp, this.error);
+  /// with [Expiration.fromEvent] from a received event.
+  const Expiration(this.timestamp, this.error);
 
   /// Unix en segundos; null si el evento no expira.
   ///
@@ -36,33 +36,33 @@ class Expiracion {
   /// Parses the `expiration` tags of [e]. With several tags
   /// the earliest one wins, being the most restrictive; a
   /// single malformed tag makes the whole result an [error].
-  factory Expiracion.desdeEvento(Event e) {
-    if (!e.hasTag('expiration')) return const Expiracion(null, null);
+  factory Expiration.fromEvent(Event e) {
+    if (!e.hasTag('expiration')) return const Expiration(null, null);
     int? menor;
     for (final t in e.tags) {
       if (t.isEmpty || t[0] != 'expiration') continue;
       final valor = t.length >= 2 ? int.tryParse(t[1]) : null;
       if (valor == null || valor < 0) {
-        return const Expiracion(
+        return const Expiration(
             null, 'invalid: tag expiration mal formado (NIP-40)');
       }
       if (menor == null || valor < menor) menor = valor;
     }
-    return Expiracion(menor, null);
+    return Expiration(menor, null);
   }
 
   /// Como rust-nostr: expira cuando `expiration < ahora`; en el
   /// segundo exacto todavía vive.
   ///
-  /// Whether the event has expired at [ahoraSegundos] (Unix
+  /// Whether the event has expired at [nowSeconds] (Unix
   /// seconds). Like rust-nostr, it expires once the timestamp
   /// is strictly before now: at the exact expiration second
   /// the event is still alive.
-  bool expiradoEn(int ahoraSegundos) =>
-      timestamp != null && timestamp! < ahoraSegundos;
+  bool expiredAt(int nowSeconds) =>
+      timestamp != null && timestamp! < nowSeconds;
 
   /// Whether the event has already expired at the current
-  /// time; see [expiradoEn] for the exact-second rule.
-  bool get expirado =>
-      expiradoEn(DateTime.now().millisecondsSinceEpoch ~/ 1000);
+  /// time; see [expiredAt] for the exact-second rule.
+  bool get expired =>
+      expiredAt(DateTime.now().millisecondsSinceEpoch ~/ 1000);
 }

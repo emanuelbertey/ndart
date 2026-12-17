@@ -10,7 +10,7 @@ import 'package:ndart/external_content.dart';
 import 'package:ndart/emoji.dart';
 import 'package:ndart/label.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/expiracion.dart';
+import 'package:ndart/expiration.dart';
 import 'package:ndart/imeta.dart';
 import 'package:ndart/app_handler.dart';
 import 'package:ndart/zap_target.dart';
@@ -64,7 +64,7 @@ void main() {
     expect(invalidContentWarningReason(e), isNull);
     expect(invalidLabelReason(e), isNull);
     expect(isProtected(e), isFalse);
-    expect(Expiracion.desdeEvento(e).error, isNull);
+    expect(Expiration.fromEvent(e).error, isNull);
   });
 
   test('tag especial mal formado sigue rechazado en cualquier kind', () {
@@ -126,7 +126,7 @@ void main() {
         ])),
         isTrue);
     expect(
-        Expiracion.desdeEvento(_evento(1, [
+        Expiration.fromEvent(_evento(1, [
           ['expiration', 'mañana'],
         ])).error,
         isNotNull);
@@ -171,7 +171,7 @@ void main() {
         ])),
         isNull);
     expect(
-        Expiracion.desdeEvento(_evento(1, [
+        Expiration.fromEvent(_evento(1, [
           ['expiration', '1893456000'],
         ])).timestamp,
         1893456000);

@@ -21,7 +21,7 @@
 //   dart run example/nip26/kind1.dart
 
 import 'package:ndart/keys.dart';
-import 'package:ndart/delegacion.dart';
+import 'package:ndart/delegation.dart';
 import 'package:ndart/event.dart';
 
 void main() {
@@ -32,7 +32,7 @@ void main() {
   // Kind 1 only, valid for the next 30 days.
   final conditions =
       'kind=1&created_at>${now - 60}&created_at<${now + 2592000}';
-  final tag = tagDelegacion(delegator, delegate.publicKey, conditions);
+  final tag = delegationTag(delegator, delegate.publicKey, conditions);
   print('delegation tag: [${tag[0]}, ${tag[1]}, ${tag[2]}, ...]');
 
   // The delegate signs the note; the tag proves the
@@ -42,17 +42,17 @@ void main() {
       content: 'hello on behalf of the delegator',
       createdAt: now,
       tags: [tag]);
-  print('delegated note valid: ${motivoDelegacionInvalida(note) == null}');
+  print('delegated note valid: ${invalidDelegationReason(note) == null}');
 
   // Same tag on a kind the conditions do not allow: the
   // relay rejects it instead of attributing it falsely.
   final outside = Event.create(delegate,
       kind: 0, content: '{}', createdAt: now, tags: [tag]);
-  print('kind outside conditions: ${motivoDelegacionInvalida(outside)}');
+  print('kind outside conditions: ${invalidDelegationReason(outside)}');
 
   // Without the tag there is nothing to check: the event
   // is just the delegate speaking for itself.
   final plain = Event.create(delegate,
       kind: 1, content: 'my own note', createdAt: now, tags: []);
-  print('no tag valid: ${motivoDelegacionInvalida(plain) == null}');
+  print('no tag valid: ${invalidDelegationReason(plain) == null}');
 }

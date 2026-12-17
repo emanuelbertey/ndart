@@ -74,7 +74,7 @@ void _difundir(Sesion sesion, Event e) {
 /// member's role id as the third tag element when it has one.
 ///
 /// Republicar la lista 13534 vigente (reemplazable).
-void publicarMiembros(Sesion sesion) => _firmado(sesion, 13534, [
+void publishMembers(Sesion sesion) => _firmado(sesion, 13534, [
       for (final (pubkey, rol) in sesion.gestion.miembros())
         ['member', pubkey, if (rol != null) rol],
     ]);
@@ -82,21 +82,21 @@ void publicarMiembros(Sesion sesion) => _firmado(sesion, 13534, [
 /// Announces that [pubkey] was added as a member: publishes
 /// a kind 8000 event tagging the new member, then refreshes
 /// the kind 13534 member list.
-void publicarAlta(Sesion sesion, String pubkey) {
+void publishJoin(Sesion sesion, String pubkey) {
   _firmado(sesion, 8000, [
     ['p', pubkey]
   ]);
-  publicarMiembros(sesion);
+  publishMembers(sesion);
 }
 
 /// Announces that [pubkey] was removed as a member:
 /// publishes a kind 8001 event tagging the former member,
 /// then refreshes the kind 13534 member list.
-void publicarBaja(Sesion sesion, String pubkey) {
+void publishLeave(Sesion sesion, String pubkey) {
   _firmado(sesion, 8001, [
     ['p', pubkey]
   ]);
-  publicarMiembros(sesion);
+  publishMembers(sesion);
 }
 
 /// Publishes (or updates) the addressable kind 33534
@@ -105,7 +105,7 @@ void publicarBaja(Sesion sesion, String pubkey) {
 /// and [descripcion] as `label` and `description`, [color]
 /// as a decimal `color` tag, and [orden] as an `order` tag
 /// that sorts roles for display.
-void publicarRol(Sesion sesion, String id, String? label, String? descripcion,
+void publishRole(Sesion sesion, String id, String? label, String? descripcion,
         int? color, int? orden) =>
     _firmado(sesion, 33534, [
       ['d', id],
@@ -122,7 +122,7 @@ void publicarRol(Sesion sesion, String id, String? label, String? descripcion,
 /// `null` when there is no relay identity.
 ///
 /// Invitación efímera 28935 firmada por el relay (no se guarda).
-Event? invitacion(Sesion sesion, String claim) {
+Event? invite(Sesion sesion, String claim) {
   final identidad = sesion.identidad;
   if (identidad == null) return null;
   return Event.create(identidad.keys, kind: 28935, content: '', tags: [

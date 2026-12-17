@@ -22,7 +22,7 @@
 //   dart run example/nipcd/kind31992.dart
 
 import 'package:ndart/keys.dart';
-import 'package:ndart/comando_slash.dart';
+import 'package:ndart/slash_command.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 
@@ -45,7 +45,7 @@ void main() {
     ['s', 'kind:9'],
   ]);
   print('definition kind ${definition.kind}: /ban');
-  print('valid: ${motivoComandoSlashInvalido(definition) == null}');
+  print('valid: ${invalidSlashCommandReason(definition) == null}');
 
   // The user installs it: kind 10992 with an `a` item
   // pointing at the 31992 coordinate.
@@ -54,18 +54,18 @@ void main() {
     ['a', '31992:${service.publicKey}:ban1'],
   ]);
   print('installed valid: '
-      '${motivoComandoSlashInvalido(installed) == null}');
+      '${invalidSlashCommandReason(installed) == null}');
 
   // An invocation is plain text; the executor parses it
   // against the definition and checks the scope.
-  final parsed = DefinicionSlash.desdeEvento(definition);
+  final parsed = SlashDefinition.fromEvent(definition);
   final invocation = Event.create(user,
       kind: 9,
       content: '/ban@nostr:${encodeNpub(service.publicKey)} '
           '${target.publicKey} repeated spam',
       createdAt: now);
-  print('in scope: ${alcanceSlashIncluye(parsed, invocation)}');
-  print('arguments: ${invocacionSlash(parsed, invocation)}');
+  print('in scope: ${slashScopeIncludes(parsed, invocation)}');
+  print('arguments: ${slashInvocation(parsed, invocation)}');
 
   // The trigger goes without the leading `/`.
   final badTrigger =
@@ -76,5 +76,5 @@ void main() {
     ['description', 'Removes a user from the group.'],
   ]);
   print('trigger with slash rejected: '
-      '${motivoComandoSlashInvalido(badTrigger)}');
+      '${invalidSlashCommandReason(badTrigger)}');
 }

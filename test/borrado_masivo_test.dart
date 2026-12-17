@@ -1,4 +1,4 @@
-/// Borrado NIP-09 por lote (bench_borrado_masivo.dart): un kind 5
+/// Deletion NIP-09 por lote (bench_borrado_masivo.dart): un kind 5
 /// con cientos de ids se aplica con las mismas reglas que de a
 /// uno —propios e inexistentes caen/dejan tumba, el wrap 1059
 /// p-tagueado a quien borra cae, y un solo objetivo ajeno

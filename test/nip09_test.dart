@@ -141,7 +141,7 @@ void main() {
         }),
         [articuloV2.id]);
 
-    // Borrado anticipado: el kind 5 llega antes que la nota.
+    // Deletion anticipado: el kind 5 llega antes que la nota.
     final notaFutura =
         Event.create(autor, kind: 1, content: 'nunca', createdAt: t0 + 6);
     final borradoPrevio = Event.create(autor,

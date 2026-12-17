@@ -18,7 +18,7 @@
 //
 //   dart run example/nip50/kind1.dart
 
-import 'package:ndart/busqueda.dart';
+import 'package:ndart/search.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
@@ -32,18 +32,18 @@ void main() {
 
   // Terms are lowercased, deduplicated and stripped of
   // `key:value` extensions.
-  print('terms: ${terminosBusqueda('Mate mate AMARGO include:spam')}');
+  print('terms: ${searchTerms('Mate mate AMARGO include:spam')}');
 
   // Every term must appear in the content, ignoring case.
   print('matches "mate amargo": '
-      '${contenidoCoincideBusqueda(nota.content, 'mate amargo')}');
+      '${contentMatchesSearch(nota.content, 'mate amargo')}');
   print('matches "mate dulce": '
-      '${contenidoCoincideBusqueda(nota.content, 'mate dulce')}');
+      '${contentMatchesSearch(nota.content, 'mate dulce')}');
   // No useful terms matches anything.
   print('matches empty search: '
-      '${contenidoCoincideBusqueda(nota.content, null)}');
+      '${contentMatchesSearch(nota.content, null)}');
 
   // The LIKE pattern escapes `%`, `_` and `\` so a term like
   // `100%` is searched literally, not as a wildcard.
-  print('LIKE pattern for "100%": ${patronLike('100%')}');
+  print('LIKE pattern for "100%": ${likePattern('100%')}');
 }

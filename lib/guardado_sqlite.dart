@@ -13,7 +13,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'borrados_sqlite.dart';
 import 'event.dart';
-import 'expiracion.dart';
+import 'expiration.dart';
 import 'sqlite_preparadas.dart';
 
 /// Guarda eventos en SQLite aplicando las reglas de NIP-01
@@ -50,8 +50,8 @@ class GuardadoSqlite {
   /// it wins, the older events at that coordinate are removed
   /// in the same transaction. On ties the smaller id wins.
   bool guardar(Event e) {
-    final expiracion = Expiracion.desdeEvento(e);
-    if (expiracion.expirado) return false; // NIP-40
+    final expiracion = Expiration.fromEvent(e);
+    if (expiracion.expired) return false; // NIP-40
     // Duplicado y borrado se descartan sin abrir transacción de
     // escritura: re-publicar lo ya guardado es el caso común
     // entre relays y no escribe nada (banco/bench_guardar.dart:

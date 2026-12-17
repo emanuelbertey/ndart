@@ -22,7 +22,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:ndart/autorizacion_http.dart';
+import 'package:ndart/http_authorization.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 

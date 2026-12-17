@@ -18,7 +18,7 @@
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/expiracion.dart';
+import 'package:ndart/expiration.dart';
 
 void main() {
   final ana = NostrKeys.generate();
@@ -33,23 +33,23 @@ void main() {
       tags: [
         ['expiration', '$hour'],
       ]);
-  final parsed = Expiracion.desdeEvento(note);
+  final parsed = Expiration.fromEvent(note);
   print('expires at: ${parsed.timestamp}');
-  print('expired now: ${parsed.expirado}');
-  print('alive at the exact second: ${!parsed.expiradoEn(hour)}');
-  print('expired one second later: ${parsed.expiradoEn(hour + 1)}');
+  print('expired now: ${parsed.expired}');
+  print('alive at the exact second: ${!parsed.expiredAt(hour)}');
+  print('expired one second later: ${parsed.expiredAt(hour + 1)}');
 
   // No tag: the event never expires.
   final forever =
       Event.create(ana, kind: 1, content: 'Forever', createdAt: now);
-  print('no expiration: ${Expiracion.desdeEvento(forever).timestamp}');
+  print('no expiration: ${Expiration.fromEvent(forever).timestamp}');
 
   // Already expired when published: the relay rejects it.
   final dead =
       Event.create(ana, kind: 1, content: 'Too late', createdAt: now, tags: [
     ['expiration', '${now - 10}'],
   ]);
-  print('already expired: ${Expiracion.desdeEvento(dead).expirado}');
+  print('already expired: ${Expiration.fromEvent(dead).expired}');
 
   // A malformed tag is an error, and the relay rejects it
   // instead of guessing a date.
@@ -57,5 +57,5 @@ void main() {
       Event.create(ana, kind: 1, content: 'Broken tag', createdAt: now, tags: [
     ['expiration', 'tomorrow'],
   ]);
-  print('malformed: ${Expiracion.desdeEvento(broken).error}');
+  print('malformed: ${Expiration.fromEvent(broken).error}');
 }

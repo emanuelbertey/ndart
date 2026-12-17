@@ -11,14 +11,14 @@ library;
 import 'event.dart';
 import 'hex.dart';
 
-/// Coordenada `kind:pubkey:d` de un tag `a`.
+/// Coordinate `kind:pubkey:d` de un tag `a`.
 ///
 /// The `kind:pubkey:d` coordinate from an `a` tag.
-class Coordenada {
+class Coordinate {
   /// Crea la coordenada con sus tres partes ya parseadas.
   ///
   /// Creates the coordinate from its three parsed parts.
-  const Coordenada(this.kind, this.pubkey, this.d);
+  const Coordinate(this.kind, this.pubkey, this.d);
 
   /// Kind del evento apuntado.
   ///
@@ -52,18 +52,18 @@ class Coordenada {
   /// For replaceable kinds the `d` does not identify the
   /// event, so it is normalized to empty; only addressable
   /// kinds keep it.
-  String get dNormalizado => isAddressable ? d : '';
+  String get normalizedD => isAddressable ? d : '';
 }
 
 /// Pedido de borrado ya parseado: ids y coordenadas a borrar.
 ///
 /// A parsed deletion request: the ids and coordinates to
 /// delete.
-class Borrado {
+class Deletion {
   /// Crea el pedido con las listas ya parseadas.
   ///
   /// Creates the request from the already parsed lists.
-  Borrado(this.ids, this.coordenadas);
+  Deletion(this.ids, this.coordinates);
 
   /// Ids de evento de los tags `e` bien formados.
   ///
@@ -74,7 +74,7 @@ class Borrado {
   ///
   /// Coordinates from the well-formed `a` tags, with
   /// duplicates removed.
-  final List<Coordenada> coordenadas;
+  final List<Coordinate> coordinates;
 
   // Sin RegExp por tag (hex.dart, esHexMinuscula): el hasMatch
   // hex64 costaba ~5 µs por tag y un kind 5 puede traer 1.200
@@ -111,9 +111,9 @@ class Borrado {
   /// deduplicated (banco/bench_borrado_coords.py). The
   /// semantics are set-like: one copy's tombstone and
   /// candidates are every copy's.
-  factory Borrado.desdeEvento(Event e) {
+  factory Deletion.fromEvent(Event e) {
     final ids = <String>[];
-    final coordenadas = <Coordenada>[];
+    final coordenadas = <Coordinate>[];
     final vistas = <(int, String, String)>{};
     for (final t in e.tags) {
       if (t.length < 2) continue;
@@ -121,15 +121,15 @@ class Borrado {
         ids.add(t[1]);
       } else if (t[0] == 'a') {
         final c = _coordenada(t[1]);
-        if (c != null && vistas.add((c.kind, c.pubkey, c.dNormalizado))) {
+        if (c != null && vistas.add((c.kind, c.pubkey, c.normalizedD))) {
           coordenadas.add(c);
         }
       }
     }
-    return Borrado(ids, coordenadas);
+    return Deletion(ids, coordenadas);
   }
 
-  static Coordenada? _coordenada(String valor) {
+  static Coordinate? _coordenada(String valor) {
     final i1 = valor.indexOf(':');
     if (i1 <= 0) return null;
     final i2 = valor.indexOf(':', i1 + 1);
@@ -140,6 +140,6 @@ class Borrado {
     if (!esHexMinuscula(pubkey, 64)) return null;
     // El d puede contener ':'; todo lo que sigue es suyo.
     // The d may contain ':'; everything after it is its.
-    return Coordenada(kind, pubkey, valor.substring(i2 + 1));
+    return Coordinate(kind, pubkey, valor.substring(i2 + 1));
   }
 }

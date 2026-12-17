@@ -15,7 +15,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/keys.dart';
-import 'package:ndart/delegacion.dart';
+import 'package:ndart/delegation.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -92,7 +92,7 @@ void main() {
     final buena = Event.create(delegado,
         kind: 1,
         content: 'delegada buena',
-        tags: [tagDelegacion(delegante, delegado.publicKey, 'kind=1')]);
+        tags: [delegationTag(delegante, delegado.publicKey, 'kind=1')]);
     c.enviar(['EVENT', buena.toJson()]);
     var ok = await c.siguiente();
     expect(ok[2], isTrue, reason: '$ok');

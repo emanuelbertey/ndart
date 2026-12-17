@@ -7,7 +7,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/autenticacion.dart';
+import 'package:ndart/authentication.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/limites.dart';
@@ -93,7 +93,7 @@ void main() {
     expect(ok[2], isTrue, reason: '$ok');
 
     // Y la librería lo rechaza sin WS también.
-    expect(motivoAuthSinFirma(auth('x' * 20000, const []), desafio),
+    expect(authReasonWithoutSignature(auth('x' * 20000, const []), desafio),
         contains('demasiado grande'));
 
     await ws.close();

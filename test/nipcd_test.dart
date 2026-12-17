@@ -17,7 +17,7 @@
 /// ws(s) o repetidos. NIP-11 declara CD en extensiones
 /// (no 65/66).
 import 'package:ndart/keys.dart';
-import 'package:ndart/comando_slash.dart';
+import 'package:ndart/slash_command.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 import 'package:test/test.dart';
@@ -157,14 +157,14 @@ void main() {
     print('CD: definición reemplaza, instalados e invocación OK');
 
     // Librería de ejecutor: parseo + alcance contra def2.
-    final definicion = DefinicionSlash.desdeEvento(def2);
-    expect(definicion.comando, 'ban');
+    final definicion = SlashDefinition.fromEvent(def2);
+    expect(definicion.command, 'ban');
     expect(
-        alcanceSlashIncluye(definicion, invocacion,
-            urlRelay: 'wss://relay.example'),
+        slashScopeIncludes(definicion, invocacion,
+            relayUrl: 'wss://relay.example'),
         isTrue);
     // Sin saber el relay, el alcance relay: no incluye.
-    expect(alcanceSlashIncluye(definicion, invocacion), isFalse);
+    expect(slashScopeIncludes(definicion, invocacion), isFalse);
     // Kind fuera de alcance y grupo distinto quedan fuera.
     final notaKind1 = Event.create(usuaria,
         kind: 1,
@@ -174,8 +174,8 @@ void main() {
         ],
         createdAt: ahora + 20);
     expect(
-        alcanceSlashIncluye(definicion, notaKind1,
-            urlRelay: 'wss://relay.example'),
+        slashScopeIncludes(definicion, notaKind1,
+            relayUrl: 'wss://relay.example'),
         isFalse);
     final otroGrupo = Event.create(usuaria,
         kind: 9,
@@ -185,11 +185,11 @@ void main() {
         ],
         createdAt: ahora + 21);
     expect(
-        alcanceSlashIncluye(definicion, otroGrupo,
-            urlRelay: 'wss://relay.example'),
+        slashScopeIncludes(definicion, otroGrupo,
+            relayUrl: 'wss://relay.example'),
         isFalse);
 
-    final valores = invocacionSlash(definicion, invocacion);
+    final valores = slashInvocation(definicion, invocacion);
     expect(valores?['target'], 'nostr:${encodeNpub(molesto.publicKey)}');
     expect(valores?['reason'], 'repeatedly spamming links');
     // Calificador pelado y target hex también parsean; sin
@@ -202,7 +202,7 @@ void main() {
           ['h', '62af9b0']
         ],
         createdAt: ahora + 22);
-    expect(invocacionSlash(definicion, pelada), {'target': molesto.publicKey});
+    expect(slashInvocation(definicion, pelada), {'target': molesto.publicKey});
     // Calificador a otro ejecutor, falta el requerido y
     // /banana no son invocación de esta definición.
     final ajena = Event.create(usuaria,
@@ -211,28 +211,28 @@ void main() {
             '${molesto.publicKey} x',
         tags: [],
         createdAt: ahora + 23);
-    expect(invocacionSlash(definicion, ajena), isNull);
+    expect(slashInvocation(definicion, ajena), isNull);
     final sinTarget = Event.create(usuaria,
         kind: 9, content: '/ban', tags: [], createdAt: ahora + 24);
-    expect(invocacionSlash(definicion, sinTarget), isNull);
+    expect(slashInvocation(definicion, sinTarget), isNull);
     final banana = Event.create(usuaria,
         kind: 9,
         content: '/banana ${molesto.publicKey}',
         tags: [],
         createdAt: ahora + 25);
-    expect(invocacionSlash(definicion, banana), isNull);
+    expect(slashInvocation(definicion, banana), isNull);
 
     // /poll: enum fuera de opciones y token de más no parsean.
-    final defPollP = DefinicionSlash.desdeEvento(defPoll);
+    final defPollP = SlashDefinition.fromEvent(defPoll);
     Event invPoll(String content, int t) => Event.create(usuaria,
         kind: 9, content: content, tags: [], createdAt: t);
     expect(
-        invocacionSlash(defPollP, invPoll('/poll mate abierta 3', ahora + 26)),
+        slashInvocation(defPollP, invPoll('/poll mate abierta 3', ahora + 26)),
         {'tema': 'mate', 'modo': 'abierta', 'dias': '3'});
-    expect(invocacionSlash(defPollP, invPoll('/poll mate secreta', ahora + 27)),
+    expect(slashInvocation(defPollP, invPoll('/poll mate secreta', ahora + 27)),
         isNull);
     expect(
-        invocacionSlash(
+        slashInvocation(
             defPollP, invPoll('/poll mate abierta 3 extra', ahora + 28)),
         isNull);
     print('CD: parser de invocación y alcance OK');

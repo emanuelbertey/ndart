@@ -10,7 +10,7 @@
 // connection.
 //
 // This example signs such an event and checks it with
-// validarAuth (the same validation ndart runs), then shows
+// validateAuth (the same validation ndart runs), then shows
 // a wrong challenge and a stale event being rejected.
 //
 // Run it from the package root:
@@ -19,7 +19,7 @@
 
 import 'dart:convert';
 
-import 'package:ndart/autenticacion.dart';
+import 'package:ndart/authentication.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
@@ -42,15 +42,15 @@ void main() {
   const challenge = 'ejemplo-desafio-123';
 
   final auth = authEvent(ana, challenge);
-  final result = validarAuth(auth, challenge);
+  final result = validateAuth(auth, challenge);
   print('authenticated pubkey: ${result.pubkey}');
   print('matches signer: ${result.pubkey == ana.publicKey}');
 
-  final wrong = validarAuth(authEvent(ana, 'otro-desafio'), challenge);
+  final wrong = validateAuth(authEvent(ana, 'otro-desafio'), challenge);
   print('wrong challenge rejected: ${wrong.error}');
 
   final staleAt = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 3600;
-  final stale = validarAuth(
+  final stale = validateAuth(
     authEvent(ana, challenge, createdAt: staleAt),
     challenge,
   );

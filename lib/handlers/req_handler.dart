@@ -14,7 +14,7 @@ import '../conexion_ws.dart';
 import 'dart:math';
 import 'dart:typed_data';
 
-import '../acceso.dart';
+import '../access.dart';
 import '../wallet.dart';
 import '../draft.dart';
 import '../app_data.dart';
@@ -235,7 +235,7 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
       final claim = List.generate(
           16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
       sesion.gestion.crearClaim(claim);
-      final inv = invitacion(sesion, claim);
+      final inv = invite(sesion, claim);
       if (inv != null) {
         sesion.invitaciones[ws] = inv;
         sesion.enviar(ws, ['EVENT', subId, inv.toJson()]);

@@ -10,7 +10,7 @@
 /// `#x` tags through the `event_tags` table.
 library;
 
-import 'busqueda.dart';
+import 'search.dart';
 import 'filter.dart';
 
 /// Tope de valores de una letra de tag para resolverla por
@@ -318,8 +318,8 @@ String _marcas(int n) => List.filled(n, '?').join(', ');
 /// without it a kind count over 60,000 events went from
 /// 4.4 ms to 34.6 ms of row lookups
 /// (banco/sonda_expiracion_where.dart).
-ConsultaSql filtroASql(Filter f, {int? ahoraSegundos}) {
-  final ahora = ahoraSegundos ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+ConsultaSql filtroASql(Filter f, {int? nowSeconds}) {
+  final ahora = nowSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
   // NIP-40: vencido no se sirve, purgado o no (ver arriba).
   // `events.expiration` calificado: la consulta de tags hace
   // JOIN con event_tags y el nombre pelado sería ambiguo si
@@ -389,12 +389,12 @@ ConsultaSql filtroASql(Filter f, {int? ahoraSegundos}) {
   // NIP-50: cada término debe estar en el contenido (AND).
   // Sin `lower(content)`: el LIKE de SQLite ya es insensible a
   // mayúsculas ASCII (el término viene en minúsculas de
-  // terminosBusqueda) y lower() también solo baja ASCII, así
+  // searchTerms) y lower() también solo baja ASCII, así
   // que el resultado es el mismo sin asignar una copia del
   // contenido por fila escaneada. `events.content` calificado:
   // con el JOIN a events_fts (que también tiene content) el
   // nombre pelado sería ambiguo.
-  final terms = terminosBusqueda(f.search);
+  final terms = searchTerms(f.search);
   // Foto antes de agregar los LIKE: la ventana reciente prueba
   // los términos en Dart sobre esta condición sola.
   final whereSinSearch = cond.isEmpty ? '1' : cond.join(' AND ');
@@ -405,11 +405,11 @@ ConsultaSql filtroASql(Filter f, {int? ahoraSegundos}) {
   ];
   for (final t in terms) {
     cond.add("events.content LIKE ? ESCAPE '\\'");
-    params.add(patronLike(t));
+    params.add(likePattern(t));
     condSinTags.add("events.content LIKE ? ESCAPE '\\'");
-    paramsSinTags.add(patronLike(t));
+    paramsSinTags.add(likePattern(t));
     condSinKinds.add("events.content LIKE ? ESCAPE '\\'");
-    paramsSinKinds.add(patronLike(t));
+    paramsSinKinds.add(likePattern(t));
   }
   final relevancia = terms.isEmpty
       ? null

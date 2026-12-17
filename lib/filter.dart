@@ -1,95 +1,89 @@
-/// Filter REQ NIP-01 + NIP-12: cualquier `#<una letra>` (también
-/// mayúscula) filtra por el segundo elemento del tag de esa
-/// letra, OR entre valores y AND entre letras. [coincide] es
-/// para difusión en vivo de un evento suelto; la consulta
-/// guardada va a SQL (consulta_sql.dart) sobre `event_tags`.
+/// NIP-01 REQ filter plus NIP-12: any `#<one letter>` key
+/// (upper case allowed) filters by the second element of
+/// that letter's tag, OR between values and AND between
+/// letters. [Filter.matches] is for live broadcast of a
+/// single event; the stored query goes to SQL
+/// (consulta_sql.dart) over `event_tags`.
 ///
-/// El filtro se parsea una sola vez al construirlo: la difusión lo
-/// prueba contra cada evento que entra, y antes cada getter
-/// realocaba sus listas/mapa (y `coincide` bajaba el contenido a
-/// minúsculas aunque no hubiera `search`). Medido con
-/// banco/bench_difusion.dart (50 clientes × 20 suscripciones):
-/// ~1,1 ms/evento solo en probar filtros; parseando una vez,
-/// ~0,11 ms/evento con las mismas entregas.
+/// The filter is parsed once at construction: broadcast
+/// tests it against every incoming event, and before, each
+/// getter reallocated its lists/map (and `matches`
+/// lowercased the content even without a `search`).
+/// Measured with banco/bench_difusion.dart (50 clients x
+/// 20 subscriptions): ~1.1 ms/event just testing filters;
+/// parsing once, ~0.11 ms/event with the same deliveries.
 ///
-/// Los valores se indexan en sets al construir: un filtro puede
-/// traer 1.000 valores (limites.dart) y una conexión dejar 200
-/// filtros vivos, así que escanear la lista por evento hacía que
-/// 10 conexiones abusivas cobraran decenas de ms a cada evento
-/// honesto en el hilo principal (banco/bench_difusion_abusiva.dart:
-/// authors ×1.000 31-60 ms/evento, #p ×1.000 ~6 ms/evento, search
-/// sobre 32 KiB 116-144 ms/evento re-bajando a minúsculas por
-/// filtro). Con sets y, por evento, el contenido en minúsculas,
-/// el resultado por término de búsqueda y los tags por letra
-/// cacheados (clave débil), los cuatro escenarios bajan a
-/// <0,21 ms/evento y el costo por filtro es O(1) en valores.
+/// Values are indexed in sets at construction: a filter
+/// can carry 1,000 values (limites.dart) and a connection
+/// keep 200 live filters, so scanning the list per event
+/// made 10 abusive connections charge tens of ms to every
+/// honest event on the main thread
+/// (banco/bench_difusion_abusiva.dart: authors x1,000
+/// 31-60 ms/event, #p x1,000 ~6 ms/event, search over
+/// 32 KiB 116-144 ms/event re-lowercasing per filter).
+/// With sets and, per event, the lowercased content, the
+/// result per search term and the tags by letter cached
+/// (weak key), the four scenarios drop to <0.21 ms/event
+/// and the per-filter cost is O(1) in values.
 ///
-/// Y se deduplican al construir (orden de primera aparición):
-/// la semántica del filtro es de conjunto, pero la traducción a
-/// SQL (consulta_sql.dart) cobraba por copia — 1.000 copias del
-/// mismo id eran 1.000 rangos OR y 2,3 s de hilo principal por
-/// REQ con 20.000 eventos sembrados, contra 0,93 ms con un solo
-/// id (banco/bench_filtro_duplicados.py). Deduplicar acá arregla
-/// de una el SQL, la difusión y los chequeos de kinds.
+/// And they are deduplicated at construction (first
+/// appearance order): filter semantics are set semantics,
+/// but the SQL translation (consulta_sql.dart) charged
+/// per copy — 1,000 copies of the same id were 1,000 OR
+/// ranges and 2.3 s of main thread per REQ with 20,000
+/// seeded events, against 0.93 ms with a single id
+/// (banco/bench_filtro_duplicados.py). Deduplicating here
+/// fixes SQL, broadcast and the kind checks at once.
 ///
-/// El `search` en vivo tiene su propio índice por evento
-/// ([_IndiceBusqueda]): el cache por término cubre el mismo
-/// término repetido, pero 200 filtros con términos DISTINTOS
-/// (una conexión: 20 subs × 10 filtros) re-escaneaban el
-/// contenido entero por término — medido con
-/// banco/bench_difusion_search.dart, un evento honesto de
-/// 32 KiB pagaba 34 ms de hilo principal por esa sola conexión
-/// (10 conexiones: 387 ms; 90 KiB: 95/968 ms), y el atacante
-/// paga solo el REQ inicial. Desde el tercer término distinto
-/// se arma un bitset de uni/bi/trigramas del contenido y cada
-/// término nuevo se descarta en O(largo del término) si algún
-/// n-grama no está; si puede estar, confirma `contains`, así
-/// que la semántica es exacta (sin falsos negativos: si el
-/// término ocurre, todos sus n-gramas ocurren).
+/// Live `search` has its own per-event index
+/// ([_IndiceBusqueda]): the per-term cache covers the same
+/// term repeated, but 200 filters with DISTINCT terms (one
+/// connection: 20 subs x 10 filters) re-scanned the whole
+/// content per term — measured with
+/// banco/bench_difusion_search.dart, an honest 32 KiB
+/// event paid 34 ms of main thread for that single
+/// connection (10 connections: 387 ms; 90 KiB: 95/968 ms),
+/// and the attacker pays only the initial REQ. From the
+/// third distinct term on, a bitset of the content's
+/// uni/bi/trigrams is built and each new term is discarded
+/// in O(term length) if some n-gram is absent; if it may
+/// be present, `contains` confirms it, so the semantics
+/// are exact (no false negatives: if the term occurs, all
+/// its n-grams occur).
 ///
-/// Y entre filtros de un mismo REQ/COUNT también se deduplica
-/// ([Filter.withoutDuplicates]): el tope es 10 filtros, pero nada
-/// impedía que fueran 10 copias del mismo, y cada copia pagaba
-/// su SELECT con su limit (consultas_sqlite.dart), un OR de 10
-/// condiciones idénticas en el COUNT exacto y una copia retenida
-/// por suscripción para la difusión. Medido con
-/// banco/bench_filtros_repetidos.py (20.000 kind 1, usuario
-/// Python por WS): COUNT kinds[1] x10 copias 32-49 ms contra
-/// 1,4-2,2 ms con uno, y REQ search corto limit=1 x10 copias
-/// 4,7-5,8 ms contra 1,7-2,9 ms, devolviendo lo mismo;
-/// deduplicando, x10 copias cuesta lo mismo que uno (COUNT
-/// 0,4-0,5 ms —misma clave de cache que el filtro solo— y
-/// search 1,4-1,6 ms). La
-/// comparación es por conjuntos (el orden de los valores no
-/// cambia qué matchea) y de a pares: son como mucho 10 filtros
-/// y los distintos cortan en el primer campo que difiere.
+/// And between filters of one REQ/COUNT they are also
+/// deduplicated ([Filter.withoutDuplicates]): the cap is
+/// 10 filters, but nothing stopped them being 10 copies of
+/// the same one, and each copy paid its SELECT with its
+/// limit (consultas_sqlite.dart), an OR of 10 identical
+/// conditions in the exact COUNT and one retained copy per
+/// subscription for broadcast. Measured with
+/// banco/bench_filtros_repetidos.py (20,000 kind 1, Python
+/// user over WS): COUNT kinds[1] x10 copies 32-49 ms
+/// against 1.4-2.2 ms with one, and REQ short search
+/// limit=1 x10 copies 4.7-5.8 ms against 1.7-2.9 ms,
+/// returning the same; deduplicating, x10 copies costs the
+/// same as one (COUNT 0.4-0.5 ms — same cache key as the
+/// single filter — and search 1.4-1.6 ms). The comparison
+/// is by sets (value order does not change what matches)
+/// and pairwise: at most 10 filters, and distinct ones cut
+/// off at the first differing field.
 ///
-/// Y el mapa crudo no se retiene: parseado el filtro, [Filter]
-/// guarda solo los campos que usa. Antes guardaba también el
-/// `raw` entero, así que el relleno de una clave desconocida
-/// (NIP-01 manda ignorarla) y las copias duplicadas ya
-/// deduplicadas quedaban vivos mientras viviera la suscripción
-/// — medido con banco/bench_filtro_crudo.py: 30 conexiones x
-/// 20 subs x 10 filtros con 12 KB de clave desconocida (72 MB
-/// que no filtran nada) subieron el RSS de 282 a 376 MB
-/// (+94 MB); sin retener el crudo, +4 MB: el relleno muere con
-/// el mensaje.
-///
-/// A NIP-01 REQ filter plus NIP-12 generic tag queries: any
-/// `#x` key (one letter, upper case allowed) matches against
-/// the second element of that letter's tags, OR within one
-/// letter and AND across letters. [Filter.coincide] tests a
-/// single event for live broadcast; stored queries go to SQL
-/// instead (consulta_sql.dart). The raw map is parsed once at
-/// construction and not retained: values are deduplicated and
-/// indexed in sets, so matching one event costs O(1) in the
-/// number of filter values, and duplicate filters in one
-/// REQ/COUNT are dropped by [Filter.withoutDuplicates].
+/// And the raw map is not retained: once parsed, [Filter]
+/// keeps only the fields it uses. Before it also kept the
+/// whole `raw`, so the padding of an unknown key (NIP-01
+/// says to ignore it) and the already deduplicated copies
+/// stayed alive as long as the subscription lived —
+/// measured with banco/bench_filtro_crudo.py: 30
+/// connections x 20 subs x 10 filters with 12 KB of unknown
+/// key (72 MB that filter nothing) raised RSS from 282 to
+/// 376 MB (+94 MB); without retaining the raw map, +4 MB:
+/// the padding dies with the message.
 library;
 
 import 'dart:typed_data';
 
-import 'busqueda.dart';
+import 'search.dart';
 import 'event.dart';
 
 /// A parsed subscription filter: ids, authors, kinds, a time
@@ -98,8 +92,6 @@ import 'event.dart';
 /// matches everything, while a present but empty list matches
 /// nothing.
 class Filter {
-  /// Parsea [raw] una sola vez y no lo retiene (ver arriba).
-  ///
   /// Parses [raw] once and does not retain it (see above).
   /// Unknown keys are ignored, as NIP-01 requires, and
   /// duplicate values are dropped keeping first appearance.
@@ -114,7 +106,7 @@ class Filter {
         until = (raw['until'] as num?)?.toInt(),
         limit = (raw['limit'] as num?)?.toInt(),
         search = raw['search'] as String?,
-        terms = terminosBusqueda(raw['search'] as String?),
+        terms = searchTerms(raw['search'] as String?),
         tagFilters = {
           for (final entrada in raw.entries)
             if (entrada.key.startsWith('#') && entrada.key.length == 2)
@@ -152,20 +144,16 @@ class Filter {
   /// The raw NIP-50 `search` string, if present.
   final String? search;
 
-  /// Términos NIP-50 ya parseados (vacío si no hay `search` útil).
-  ///
   /// The parsed NIP-50 search terms (empty when there is no
   /// usable `search`); every term must occur in the content.
   final List<String> terms;
 
-  /// Tags `#e`, `#p`, `#x`...: letra -> valores aceptados.
-  ///
   /// NIP-12 tag filters: letter to accepted values.
   final Map<String, List<String>> tagFilters;
 
-  // Índices para coincide: hex64 exacto va a set O(1); solo los
-  // prefijos cortos (< 64) se escanean, y un valor de más de 64
-  // nunca puede ser prefijo de un id/pubkey de 64.
+  // Indexes for matches: exact hex64 goes to an O(1) set;
+  // only short prefixes (< 64) are scanned, and a value
+  // longer than 64 can never prefix a 64-char id/pubkey.
   late final Set<String>? _idsExactos;
   late final List<String> _idsPrefijos;
   late final Set<String>? _autoresExactos;
@@ -188,10 +176,6 @@ class Filter {
           if (v.length < 64) v,
       ];
 
-  /// [filtros] sin copias del mismo filtro (ver arriba): se
-  /// queda la primera aparición y el orden de los demás no
-  /// cambia. Con 0/1 filtros devuelve la lista tal cual.
-  ///
   /// [filtros] with copies of the same filter removed (see
   /// above): the first occurrence stays and the order of the
   /// rest is unchanged. With 0 or 1 filters the list is
@@ -209,13 +193,8 @@ class Filter {
   /// as [otro] and returns the same ones: same ids, authors,
   /// kinds and tags as sets, same since/until/limit and same
   /// search terms (the raw `search` may differ in case or
-  /// spacing without changing the meaning).
-  ///
-  /// true si este filtro matchea exactamente lo mismo que
-  /// [otro] y devuelve lo mismo: mismos ids/authors/kinds/tags
-  /// como conjuntos, mismos since/until/limit y mismos términos
-  /// de búsqueda (el `search` crudo puede diferir en mayúsculas
-  /// o espacios sin cambiar la semántica, ver busqueda.dart).
+  /// spacing without changing the meaning; see
+  /// busqueda.dart).
   bool sameAs(Filter otro) {
     if (since != otro.since ||
         until != otro.until ||
@@ -235,8 +214,9 @@ class Filter {
     return true;
   }
 
-  // Las listas ya vienen deduplicadas del constructor: mismo
-  // largo y contención en un sentido alcanza para conjuntos.
+  // The lists already come deduplicated from the
+  // constructor: same length and one-way containment is
+  // enough for sets.
   static bool _mismosValores(List<String>? a, List<String>? b) =>
       a == null || b == null
           ? a == b
@@ -251,10 +231,10 @@ class Filter {
       (exactos?.contains(valor) ?? false) ||
       prefijos.any((prefijo) => valor.startsWith(prefijo));
 
-  // Cache por evento (clave débil: muere con el evento): el
-  // índice de búsqueda y los tags por letra se arman una vez
-  // y los reusan todos los filtros que prueban ese evento, en vez
-  // de re-bajar/re-escanear por cada suscripción.
+  // Per-event cache (weak key: dies with the event): the
+  // search index and the tags by letter are built once and
+  // reused by every filter testing that event, instead of
+  // re-lowercasing/re-scanning per subscription.
   static final _busqueda = Expando<_IndiceBusqueda>('busqueda');
   static final _tagsPorLetra =
       Expando<Map<String, Set<String>>>('tagsPorLetra');
@@ -293,8 +273,8 @@ class Filter {
       }
       for (final tag in _tagsSet.entries) {
         final valores = delEvento[tag.key];
-        // Intersección recorriendo el set más chico: el evento
-        // puede traer 2.000 tags de la misma letra.
+        // Intersect by walking the smaller set: the event
+        // can carry 2,000 tags of the same letter.
         final hay = valores != null &&
             (valores.length <= tag.value.length
                 ? valores.any(tag.value.contains)
@@ -306,21 +286,22 @@ class Filter {
   }
 }
 
-/// Índice de búsqueda por evento para la difusión en vivo: el
-/// contenido en minúsculas, el resultado cacheado por término y,
-/// desde el tercer término distinto, un bitset de 2^18 bits con
-/// los uni/bi/trigramas del contenido. Armarlo cuesta menos que
-/// dos escaneos `contains` de un contenido grande
-/// (banco/bench_indice_trigramas.dart: 32 KiB, bitset ~0,31 ms
-/// contra ~0,20 ms por escaneo ausente), así que con 1-2
-/// términos —el caso honesto— no se arma y se escanea directo;
-/// con cientos de términos distintos cada uno se descarta
-/// mirando sus n-gramas en el bitset. Es solo prefiltro: un
-/// término que puede estar se confirma con `contains`, y uno
-/// que está seguro tiene todos sus n-gramas en el bitset (sin
-/// falsos negativos, la semántica no cambia). Las colisiones
-/// del hash solo fuerzan el escaneo de confirmación. El bitset
-/// (32 KiB) vive atado al evento por Expando y muere con él.
+/// Per-event search index for live broadcast: the
+/// lowercased content, the cached result per term and,
+/// from the third distinct term on, a 2^18-bit bitset with
+/// the content's uni/bi/trigrams. Building it costs less
+/// than two `contains` scans of large content
+/// (banco/bench_indice_trigramas.dart: 32 KiB, bitset
+/// ~0.31 ms against ~0.20 ms per absent scan), so with 1-2
+/// terms — the honest case — it is not built and scanning
+/// is direct; with hundreds of distinct terms each one is
+/// discarded by looking up its n-grams in the bitset. It
+/// is only a prefilter: a term that may be present is
+/// confirmed with `contains`, and one that is present for
+/// sure has all its n-grams in the bitset (no false
+/// negatives, semantics unchanged). Hash collisions only
+/// force the confirmation scan. The bitset (32 KiB) lives
+/// attached to the event via Expando and dies with it.
 class _IndiceBusqueda {
   _IndiceBusqueda(String contenido) : _bajo = contenido.toLowerCase();
 
@@ -344,9 +325,9 @@ class _IndiceBusqueda {
     return esta;
   }
 
-  // Hash con dominio por tamaño de n-grama: un unigrama, un
-  // bigrama y un trigrama que comparten code units no comparten
-  // bit salvo colisión.
+  // Hash domain-separated by n-gram size: a unigram, a
+  // bigram and a trigram sharing code units do not share a
+  // bit except by collision.
   static int _hash1(int a) => (a * 0x9E3779B1 ^ 0x11) & 0x3FFFF;
   static int _hash2(int a, int b) =>
       (a * 0x9E3779B1 ^ b * 0x85EBCA6B ^ 0x22) & 0x3FFFF;
@@ -374,9 +355,9 @@ class _IndiceBusqueda {
 
   bool _tiene(int h) => _bits![h >> 3] & (1 << (h & 7)) != 0;
 
-  /// Condición necesaria para que [termino] ocurra: todos sus
-  /// n-gramas (del tamaño que le toca: 1, 2 o 3) están en el
-  /// contenido. Si falta uno, el término seguro no está.
+  /// Necessary condition for [termino] to occur: all its
+  /// n-grams (of its size: 1, 2 or 3) are in the content.
+  /// If one is missing, the term is surely absent.
   bool _puedeContener(String termino) {
     final n = termino.length;
     if (n == 1) return _tiene(_hash1(termino.codeUnitAt(0)));

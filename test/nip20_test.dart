@@ -72,7 +72,7 @@ void main() {
     expect(desafio[0], 'AUTH', reason: '$desafio');
     _okRechazado(await c.siguiente(), protegido.id, 'auth-required');
 
-    // Borrado por su autor y republicado: false blocked:.
+    // Deletion por su autor y republicado: false blocked:.
     final borrado = Event.create(ana, kind: 5, content: '', tags: [
       ['e', nota.id]
     ]);

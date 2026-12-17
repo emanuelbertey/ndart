@@ -222,7 +222,7 @@ void main() {
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {regular1.id, regular2.id});
 
-    // Borrado por coordenada (NIP-09): kind 5 con tag a borra
+    // Deletion por coordenada (NIP-09): kind 5 con tag a borra
     // la versión vigente y deja tumba; re-publicar algo no más
     // nuevo que el borrado no resucita, uno más nuevo sí entra.
     final borrado = Event.create(ana,

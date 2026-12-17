@@ -48,7 +48,7 @@ void main() {
     expect(contarKind1(), 3);
     expect(contarKind1(), 3);
 
-    // Borrado NIP-09 invalida.
+    // Deletion NIP-09 invalida.
     final borrado = nota(ana, '', kind: 5, tags: [
       ['e', n1.id]
     ]);

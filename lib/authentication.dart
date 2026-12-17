@@ -8,24 +8,24 @@
 /// connection; the client answers with a signed kind 22242
 /// event carrying that exact `challenge` tag, a `relay` tag
 /// with the relay URL (ws or wss), and a recent `created_at`
-/// (within 10 minutes here). [validarAuth] returns the
+/// (within 10 minutes here). [validateAuth] returns the
 /// authenticated pubkey, or null plus a reason in
-/// [ResultadoAuth.error].
+/// [AuthResult.error].
 library;
 
 import 'event.dart';
 import 'limites.dart';
 
-/// Outcome of [validarAuth]: exactly one of [pubkey] and
+/// Outcome of [validateAuth]: exactly one of [pubkey] and
 /// [error] is non-null.
-class ResultadoAuth {
+class AuthResult {
   /// Successful authentication: [pubkey] is the pubkey that
   /// signed the AUTH event.
-  ResultadoAuth.ok(this.pubkey) : error = null;
+  AuthResult.ok(this.pubkey) : error = null;
 
   /// Failed authentication: [error] explains why, in a form
   /// suitable for the OK message sent back to the client.
-  ResultadoAuth.fallo(this.error) : pubkey = null;
+  AuthResult.failure(this.error) : pubkey = null;
 
   /// Authenticated pubkey on success, null on failure.
   final String? pubkey;
@@ -56,9 +56,9 @@ class ResultadoAuth {
 /// the signature to the isolate pool, like EVENT, only when
 /// this passes. [desafio] is the challenge issued on this
 /// connection (null when none was issued), and
-/// [ahoraSegundos] overrides the current time, in Unix
+/// [nowSeconds] overrides the current time, in Unix
 /// seconds, mainly for tests.
-String? motivoAuthSinFirma(Event e, String? desafio, {int? ahoraSegundos}) {
+String? authReasonWithoutSignature(Event e, String? desafio, {int? nowSeconds}) {
   if (desafio == null) {
     return 'auth-required: no hay desafío AUTH en esta conexión';
   }
@@ -93,7 +93,7 @@ String? motivoAuthSinFirma(Event e, String? desafio, {int? ahoraSegundos}) {
       !(relay.startsWith('ws://') || relay.startsWith('wss://'))) {
     return 'invalid: falta tag relay ws/wss';
   }
-  final ahora = ahoraSegundos ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  final ahora = nowSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
   if ((ahora - e.createdAt).abs() > 600) {
     return 'invalid: AUTH vencido (10 min)';
   }
@@ -102,17 +102,17 @@ String? motivoAuthSinFirma(Event e, String? desafio, {int? ahoraSegundos}) {
 
 /// Validación completa sincrónica (firma en este isolate), para
 /// quien no tiene pool a mano. El handler WS usa
-/// [motivoAuthSinFirma] + pool.
+/// [authReasonWithoutSignature] + pool.
 ///
 /// Full synchronous validation, signature included, on this
 /// isolate: for callers without an isolate pool at hand.
-/// The WebSocket handler instead uses [motivoAuthSinFirma]
-/// plus the pool. [desafio] and [ahoraSegundos] mean the
-/// same as in [motivoAuthSinFirma].
-ResultadoAuth validarAuth(Event e, String? desafio, {int? ahoraSegundos}) {
-  final motivo = motivoAuthSinFirma(e, desafio, ahoraSegundos: ahoraSegundos);
-  if (motivo != null) return ResultadoAuth.fallo(motivo);
+/// The WebSocket handler instead uses [authReasonWithoutSignature]
+/// plus the pool. [desafio] and [nowSeconds] mean the
+/// same as in [authReasonWithoutSignature].
+AuthResult validateAuth(Event e, String? desafio, {int? nowSeconds}) {
+  final motivo = authReasonWithoutSignature(e, desafio, nowSeconds: nowSeconds);
+  if (motivo != null) return AuthResult.failure(motivo);
   final motivoFirma = e.validate();
-  if (motivoFirma != null) return ResultadoAuth.fallo(motivoFirma);
-  return ResultadoAuth.ok(e.pubkey);
+  if (motivoFirma != null) return AuthResult.failure(motivoFirma);
+  return AuthResult.ok(e.pubkey);
 }

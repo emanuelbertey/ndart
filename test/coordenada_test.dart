@@ -96,7 +96,7 @@ void main() {
         isTrue);
     expect(ids(), ['a2', 'b1', 'd-vacio', 'solo-y', 'x2']);
 
-    // Borrado NIP-09 por coordenada: cae solo esa, no el resto.
+    // Deletion NIP-09 por coordenada: cae solo esa, no el resto.
     final borrado = ev(
         'borra-a',
         400,

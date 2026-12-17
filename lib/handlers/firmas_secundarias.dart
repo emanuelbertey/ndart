@@ -56,7 +56,7 @@
 /// synchronous path remains.
 library;
 
-import '../delegacion.dart';
+import '../delegation.dart';
 import '../event.dart';
 import '../hex.dart';
 import '../limites.dart';
@@ -84,11 +84,11 @@ List<Future<void>>? enviarFirmasSecundarias(
   // delegacion.dart; las condiciones contra kind/created_at
   // las prueba el validador fuera del cache, como siempre.
   final token = tokenDelegacion(evento);
-  if (token != null && tokenDelegacionEnCache(token.clave) == null) {
+  if (token != null && cachedDelegationToken(token.clave) == null) {
     final firma =
         pool.verificar(token.delegante, bytesAHex(token.resumen), token.token);
     if (firma == null) return null;
-    futuros.add(firma.then((resultado) => guardarTokenDelegacionEnCache(
+    futuros.add(firma.then((resultado) => cacheDelegationToken(
         token.clave, resultado == ResultadoFirma.valida)));
   }
 

@@ -22,7 +22,7 @@ library;
 /// and with `key:value` extensions dropped. A `null` search,
 /// or one with no useful terms, yields an empty list, which
 /// matches any content.
-List<String> terminosBusqueda(String? search) {
+List<String> searchTerms(String? search) {
   if (search == null) return const [];
   // Sin duplicados (orden de primera aparición): cada término se
   // traduce a un LIKE + un término FTS en consulta_sql.dart, y un
@@ -42,16 +42,16 @@ List<String> terminosBusqueda(String? search) {
 }
 
 /// Si `contenido` cumple el `search`: todos los términos de
-/// [terminosBusqueda] aparecen en el contenido, sin importar
+/// [searchTerms] aparecen en el contenido, sin importar
 /// mayúsculas. Sin términos útiles, siempre coincide.
 ///
 /// Whether `contenido` satisfies `search`: every term from
-/// [terminosBusqueda] appears in the content,
+/// [searchTerms] appears in the content,
 /// case-insensitively. With no useful terms, it always
 /// matches.
-bool contenidoCoincideBusqueda(String contenido, String? search) {
+bool contentMatchesSearch(String contenido, String? search) {
   final bajo = contenido.toLowerCase();
-  return terminosBusqueda(search).every(bajo.contains);
+  return searchTerms(search).every(bajo.contains);
 }
 
 /// Patrón LIKE con comodines escapados, para buscar el término
@@ -65,5 +65,5 @@ bool contenidoCoincideBusqueda(String contenido, String? search) {
 /// they match themselves instead of acting as wildcards, and
 /// the term is wrapped in `%` on both sides for a substring
 /// match.
-String patronLike(String termino) =>
+String likePattern(String termino) =>
     '%${termino.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_')}%';

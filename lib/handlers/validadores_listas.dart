@@ -19,11 +19,11 @@ import '../content_warning.dart';
 import '../blossom.dart';
 import '../draft.dart';
 import '../cashu.dart';
-import '../comando_slash.dart';
+import '../slash_command.dart';
 import '../community.dart';
 import '../external_content.dart';
 import '../app_data.dart';
-import '../delegacion.dart';
+import '../delegation.dart';
 import '../emoji.dart';
 import '../event.dart';
 import '../geocaching.dart';
@@ -102,7 +102,7 @@ String? motivoListasInvalido(Event evento) {
   // definiciones 31992). Va después de NIP-51, que ya validó
   // la forma de ítem de la lista. La invocación es texto
   // plano en cualquier evento: no se valida ni se ejecuta.
-  final motivoSlash = motivoComandoSlashInvalido(evento);
+  final motivoSlash = invalidSlashCommandReason(evento);
   if (motivoSlash != null) return motivoSlash;
   // NIP-CC: geocaching 37516/7516/7517/37517 y log 1111
   // sobre tesoro (d/name/g prefijos/D/T/S, verificada con
@@ -212,7 +212,7 @@ String? motivoListasInvalido(Event evento) {
   // dentro de lo delegado; sin tag entra como siempre, la
   // spec está unrecommended pero una atribución falsa no se
   // guarda). Lo caro (Schnorr) solo si el tag viene.
-  final motivoDelegacion = motivoDelegacionInvalida(evento);
+  final motivoDelegacion = invalidDelegationReason(evento);
   if (motivoDelegacion != null) return motivoDelegacion;
   // NIP-48: tag proxy de evento puenteado bien formado
   // donde aparezca (un solo origen, id según protocolo).

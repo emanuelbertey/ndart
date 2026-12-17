@@ -5,7 +5,7 @@
 /// es prefijo de un hex64 y prefijo vacío matchea todo.
 library;
 
-import 'package:ndart/busqueda.dart';
+import 'package:ndart/search.dart';
 import 'package:ndart/consulta_sql.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
@@ -160,7 +160,7 @@ void main() {
       expect(f.kinds, [1, 7]);
       expect(f.tagFilters['t'], ['tema', 'otro']);
       expect(f.terms, ['hola', 'mundo']);
-      expect(terminosBusqueda('Nota nota NOTA'), ['nota']);
+      expect(searchTerms('Nota nota NOTA'), ['nota']);
       expect(
           f.matches(evento(tags: [
             ['t', 'tema']
@@ -178,7 +178,7 @@ void main() {
           Filter({
             'ids': ['a' * 64, 'b' * 64, 'a' * 64]
           }),
-          ahoraSegundos: 123);
+          nowSeconds: 123);
       expect(exactos.where, contains('events.expiration >= ?'));
       expect(exactos.where, contains('id IN (?, ?)'));
       expect(exactos.params, [123, 'a' * 64, 'b' * 64]);
@@ -187,7 +187,7 @@ void main() {
           Filter({
             'authors': ['bb']
           }),
-          ahoraSegundos: 123);
+          nowSeconds: 123);
       expect(prefijo.where, contains('pubkey >= ? AND pubkey < ?'));
       expect(prefijo.params, [123, 'bb', 'bc']);
 
@@ -195,7 +195,7 @@ void main() {
           Filter({
             'ids': ['a' * 64, 'bb', 'c' * 65]
           }),
-          ahoraSegundos: 123);
+          nowSeconds: 123);
       expect(mixto.where, contains('id IN (?)'));
       expect(mixto.where, contains('id >= ? AND id < ?'));
       expect(mixto.params, [123, 'a' * 64, 'bb', 'bc']);
@@ -204,7 +204,7 @@ void main() {
           Filter({
             'ids': ['c' * 65]
           }),
-          ahoraSegundos: 123);
+          nowSeconds: 123);
       expect(imposible.where, contains('AND 0'));
       expect(imposible.params, [123]);
     });
