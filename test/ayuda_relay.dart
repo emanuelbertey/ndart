@@ -15,11 +15,11 @@ import 'package:ndart/relay.dart';
 import 'cliente_ws.dart';
 
 class RelayTest {
-  RelayTest(this.dir, this.almacen, this.relay, this.identidad);
+  RelayTest(this.dir, this.store, this.relay, this.identity);
   final Directory dir;
-  final SqliteStore almacen;
+  final SqliteStore store;
   final RelayNostr relay;
-  final RelayIdentity identidad;
+  final RelayIdentity identity;
 
   int get puerto => relay.puerto;
   String get url => 'ws://127.0.0.1:$puerto';
@@ -37,7 +37,7 @@ class RelayTest {
 
   Future<void> close() async {
     await relay.detener();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   }
 }
@@ -52,7 +52,7 @@ Future<RelayTest> levantar(
   final almacen = SqliteStore.open('${dir.path}/relay.db');
   final identidad = RelayIdentity.loadOrCreate('${dir.path}/id.key');
   final relay = RelayNostr(almacen,
-      identidad: identidad,
+      identity: identidad,
       admins: admins,
       publicUrl: publicUrl,
       dificultadMinimaPow: dificultadMinimaPow,

@@ -55,7 +55,7 @@ Future<void> main() async {
   // Build the relay: store, identity, and configuration.
   // Everything else (connection caps, rate limits, cache
   // budgets, proof-of-work minimum) comes from the TOML.
-  final relay = RelayNostr(store, identidad: identity, config: config);
+  final relay = RelayNostr(store, identity: identity, config: config);
 
   // Start listening. The relay speaks plain ws://; put
   // your own TLS reverse proxy in front of it for wss://

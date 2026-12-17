@@ -7,7 +7,7 @@ library;
 import 'group_state.dart';
 import 'event.dart';
 import 'group_rebuild.dart';
-import 'sesion.dart';
+import 'session.dart';
 import 'group_tags.dart';
 
 /// Checks the tags of a kind 39000 group metadata event:
@@ -48,14 +48,14 @@ String? invalidGroupMetadataReason(Event e) {
 /// an event id that already exists in this relay's store.
 /// Returns the rejection reason, or null when every reference
 /// resolves (or there are none).
-String? invalidGroupPreviousReason(Sesion session, Event e) {
+String? invalidGroupPreviousReason(Session session, Event e) {
   for (final t in groupTags(e, 'previous')) {
     for (final ref in t.sublist(1)) {
       if (!RegExp(r'^[0-9a-f]{8}$').hasMatch(ref)) {
         return 'invalid: referencia previous no es prefijo hex de '
             '8 caracteres (NIP-29)';
       }
-      final rows = session.almacen.db.select(
+      final rows = session.store.db.select(
           'SELECT 1 FROM events WHERE id >= ? AND id < ? LIMIT 1',
           [ref, '${ref}g']);
       if (rows.isEmpty) {
@@ -93,7 +93,7 @@ String? invalidLateGroupReason(Event e) {
 /// (open C7 channels) and events with no group tag pass
 /// untouched. Returns null when the event may follow the
 /// normal path, or the rejection reason.
-String? invalidGroupEventReason(Sesion session, Event e) {
+String? invalidGroupEventReason(Session session, Event e) {
   // No h tag and no group metadata: nothing to validate, and
   // no tag scan for every EVENT (see Event.tagNames).
   if ((e.kind < 39000 || e.kind > 39005) && !e.hasTag('h')) {
@@ -104,7 +104,7 @@ String? invalidGroupEventReason(Sesion session, Event e) {
     if (ds.length != 1 || ds.single.length < 2 || ds.single[1].isEmpty) {
       return 'invalid: metadata de grupo exige un tag d (NIP-29)';
     }
-    if (session.identidad == null || e.pubkey != session.identidad!.publicKey) {
+    if (session.identity == null || e.pubkey != session.identity!.publicKey) {
       return 'invalid: kind ${e.kind} solo lo firma el relay '
           '(NIP-29)';
     }

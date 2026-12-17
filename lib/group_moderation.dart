@@ -16,7 +16,7 @@ import 'group_membership.dart';
 import 'group_gate.dart';
 import 'group_publication.dart';
 import 'group_rebuild.dart';
-import 'sesion.dart';
+import 'session.dart';
 import 'group_tags.dart';
 import 'group_validation.dart';
 
@@ -37,7 +37,7 @@ class GroupModerationHandler {
   GroupModerationHandler(this.session, this.ws, this.e);
 
   /// The session that received the event.
-  final Sesion session;
+  final Session session;
 
   /// The WebSocket connection the event arrived on.
   final WsConnection ws;
@@ -52,7 +52,7 @@ class GroupModerationHandler {
   GroupState get _current => _state!;
 
   void _ok(bool accepted, String reason) =>
-      session.enviar(ws, ['OK', e.id, accepted, reason]);
+      session.send(ws, ['OK', e.id, accepted, reason]);
 
   /// Handles the event: returns true when it consumed it
   /// (always answering OK, accepted or rejected with the
@@ -126,7 +126,7 @@ class GroupModerationHandler {
       _ok(false, 'duplicate: el grupo $_id ya existe en este relay');
       return;
     }
-    if (session.identidad == null) {
+    if (session.identity == null) {
       _ok(
           false,
           'restricted: relay sin identidad no puede firmar '
@@ -138,7 +138,7 @@ class GroupModerationHandler {
       _ok(false, reason);
       return;
     }
-    if (!session.almacen.save(e)) {
+    if (!session.store.save(e)) {
       _ok(false, 'duplicate: ya estaba');
       return;
     }
@@ -155,7 +155,7 @@ class GroupModerationHandler {
       bool members = false,
       bool pins = false,
       String info = ''}) {
-    if (!session.almacen.save(e)) {
+    if (!session.store.save(e)) {
       _ok(false, 'duplicate: ya estaba');
       return;
     }
@@ -254,7 +254,7 @@ class GroupModerationHandler {
       return;
     }
     final targetId = targets.single[1];
-    final rows = session.almacen.db
+    final rows = session.store.db
         .select('SELECT * FROM events WHERE id = ?', [targetId]);
     if (rows.isEmpty) {
       _ok(false, 'invalid: evento a borrar no existe acá (NIP-29)');
@@ -269,7 +269,7 @@ class GroupModerationHandler {
           '(NIP-29)');
       return;
     }
-    final db = session.almacen.db;
+    final db = session.store.db;
     db.execute('INSERT OR IGNORE INTO borrados_id (id, pubkey) VALUES (?, ?)',
         [targetId, target.pubkey]);
     db.execute('DELETE FROM event_tags WHERE event_id = ?', [targetId]);
@@ -289,7 +289,7 @@ class GroupModerationHandler {
     }
     _ok(true, 'info: grupo $_id borrado');
     broadcastGroup(session, e);
-    final db = session.almacen.db;
+    final db = session.store.db;
     final ids = db.select(
         'SELECT id FROM events WHERE id IN (SELECT event_id FROM '
         "event_tags WHERE name = 'h' AND value = ?) UNION "
@@ -338,5 +338,5 @@ class GroupModerationHandler {
 /// Returns true when it consumed the event (always
 /// answering OK); false when it is not a special group
 /// event and the regular path should keep processing it.
-bool handleGroupEvent(Sesion session, WsConnection ws, Event e) =>
+bool handleGroupEvent(Session session, WsConnection ws, Event e) =>
     GroupModerationHandler(session, ws, e).handle();

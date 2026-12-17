@@ -38,7 +38,7 @@ Future<(String?, List<String>)> pedirInvitacion(ClienteWs c, String id) async {
 void main() {
   test('invitación 28935: reuso por conexión y techo global', () async {
     final t = await levantar(topeClaimsPendientes: 2);
-    final gestion = t.relay.sesion.gestion;
+    final gestion = t.relay.session.management;
 
     // Repetir el REQ en la misma conexión reusa el mismo claim:
     // una sola fila en claims.

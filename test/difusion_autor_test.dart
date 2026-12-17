@@ -1,4 +1,4 @@
-/// Difusión indexada por autor (sesion.dart): una suscripción
+/// Difusión indexada por autor (session.dart): una suscripción
 /// donde todos los filtros piden `authors` exactos solo es
 /// candidata de eventos de esos autores, en vez de probarse
 /// en cada evento de su kind (banco/bench_difusion_autor.py).

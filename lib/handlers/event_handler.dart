@@ -20,7 +20,7 @@ import '../group_validation.dart';
 import '../hex.dart';
 import '../limits.dart';
 import '../verification_pool.dart';
-import '../sesion.dart';
+import '../session.dart';
 import '../vanish.dart';
 import '../verify.dart';
 import 'event_broadcast.dart';
@@ -39,7 +39,7 @@ import 'social_validators.dart';
 /// store and broadcast. Replies OK true/false per NIP-01 (or
 /// NOTICE when there is not even an id), and rate-limited when
 /// the verification queue or the event chain is full.
-void handleEvent(Sesion session, WsConnection ws, List<dynamic> message) {
+void handleEvent(Session session, WsConnection ws, List<dynamic> message) {
   final event = message.length >= 2 ? Event.fromJson(message[1]) : null;
   if (event == null) {
     // NIP-01: OK is a MUST in reply to EVENT; with an id the
@@ -47,16 +47,16 @@ void handleEvent(Sesion session, WsConnection ws, List<dynamic> message) {
     final raw = message.length >= 2 ? message[1] : null;
     final id = raw is Map ? raw['id'] : null;
     if (id is String) {
-      session.enviar(
+      session.send(
           ws, ['OK', boundedEcho(id), false, 'invalid: evento mal formado']);
     } else {
-      session.enviar(ws, ['NOTICE', 'error: evento mal formado']);
+      session.send(ws, ['NOTICE', 'error: evento mal formado']);
     }
     return;
   }
   // Tag cap before verifying the signature (expensive work).
   if (event.tags.length > session.config.maxTags) {
-    session.enviar(ws, [
+    session.send(ws, [
       'OK',
       event.id,
       false,
@@ -71,7 +71,7 @@ void handleEvent(Sesion session, WsConnection ws, List<dynamic> message) {
   if (event.createdAt >
       DateTime.now().millisecondsSinceEpoch ~/ 1000 +
           maxCreatedAtLeadSeconds) {
-    session.enviar(ws, [
+    session.send(ws, [
       'OK',
       boundedEcho(event.id),
       false,
@@ -93,17 +93,17 @@ void handleEvent(Sesion session, WsConnection ws, List<dynamic> message) {
   // deletion, groups) as with any other event. A stored id
   // with any differing field does not take the shortcut: it
   // goes on below, where the hash does not match.
-  if (session.almacen.isExactDuplicate(event)) {
-    if (session.poolVerificacion.workers == 0) {
+  if (session.store.isExactDuplicate(event)) {
+    if (session.verificationPool.workers == 0) {
       _process(session, ws, event, exactDuplicate: true);
-    } else if (!session.encadenarEvento(
+    } else if (!session.enqueueEvent(
         () async => _process(session, ws, event, exactDuplicate: true),
-        esDuplicado: true)) {
+        isDuplicate: true)) {
       // Chain full (see limits.dart, maxEventChain): the
       // duplicate is already stored, retrying later answers
       // `duplicate`; queueing it without a cap let a duplicate
       // flood pile up work and memory.
-      session.enviar(ws, [
+      session.send(ws, [
         'OK',
         event.id,
         false,
@@ -118,7 +118,7 @@ void handleEvent(Sesion session, WsConnection ws, List<dynamic> message) {
   // so flooding does not fill the verification queue for free.
   final reason = event.validateWithoutSignature();
   if (reason != null) {
-    session.enviar(ws, ['OK', event.id, false, reason]);
+    session.send(ws, ['OK', event.id, false, reason]);
     return;
   }
   // The outer signature also goes through the id+sig cache in
@@ -135,17 +135,17 @@ void handleEvent(Sesion session, WsConnection ws, List<dynamic> message) {
   // 800 repeated ephemerals rejected for a full queue).
   final signatureCache = Event.signatureInCache(event.id, event.sig);
   if (signatureCache == false) {
-    session.enviar(
+    session.send(
         ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
     return;
   }
-  if (session.poolVerificacion.workers == 0) {
+  if (session.verificationPool.workers == 0) {
     // Pool disabled: synchronous verification, as before,
     // unless the cache already holds it.
     if (signatureCache == null) {
       if (!verifySignature(event.pubkey, hexToBytes(event.id), event.sig)) {
         Event.storeSignatureInCache(event.id, event.sig, false);
-        session.enviar(
+        session.send(
             ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
         return;
       }
@@ -158,7 +158,7 @@ void handleEvent(Sesion session, WsConnection ws, List<dynamic> message) {
   if (signatureCache == true) {
     signature = Future.value(SignatureResult.valid);
   } else {
-    signature = session.poolVerificacion
+    signature = session.verificationPool
         .verify(event.pubkey, event.id, event.sig)
         ?.then((result) {
       Event.storeSignatureInCache(
@@ -169,7 +169,7 @@ void handleEvent(Sesion session, WsConnection ws, List<dynamic> message) {
   if (signature == null) {
     // Backpressure: verification queue full, rejected without
     // verifying or storing (see limits.dart).
-    session.enviar(ws, [
+    session.send(ws, [
       'OK',
       event.id,
       false,
@@ -184,9 +184,9 @@ void handleEvent(Sesion session, WsConnection ws, List<dynamic> message) {
   // forced one Schnorr check per event there (see
   // secondary_signatures.dart). A full queue means the same
   // backpressure as the outer signature, without storing.
-  final secondary = sendSecondarySignatures(session.poolVerificacion, event);
+  final secondary = sendSecondarySignatures(session.verificationPool, event);
   if (secondary == null) {
-    session.enviar(ws, [
+    session.send(ws, [
       'OK',
       event.id,
       false,
@@ -198,9 +198,9 @@ void handleEvent(Sesion session, WsConnection ws, List<dynamic> message) {
   // (store, broadcast, OK) runs in arrival order through the
   // session chain, so duplicate, replaceable and deletion
   // semantics do not change.
-  final queued = session.encadenarEvento(() async {
+  final queued = session.enqueueEvent(() async {
     if (await signature == SignatureResult.invalid) {
-      session.enviar(
+      session.send(
           ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
       return;
     }
@@ -215,7 +215,7 @@ void handleEvent(Sesion session, WsConnection ws, List<dynamic> message) {
     // Only if the configured verification queue exceeds the
     // chain cap (see limits.dart): same backpressure as the
     // pool queue, without storing.
-    session.enviar(ws, [
+    session.send(ws, [
       'OK',
       event.id,
       false,
@@ -229,14 +229,14 @@ void handleEvent(Sesion session, WsConnection ws, List<dynamic> message) {
 /// [exactDuplicate] the shape validators are skipped (pure
 /// functions of the event, already passed when it was stored);
 /// the state/time gates and the group module still run.
-void _process(Sesion session, WsConnection ws, Event event,
+void _process(Session session, WsConnection ws, Event event,
     {bool exactDuplicate = false}) {
   if (!passesEventGates(session, ws, event)) return;
-  final g = session.gestion;
+  final g = session.management;
   if (!exactDuplicate) {
     final chainReason = invalidContentReason(event);
     if (chainReason != null) {
-      session.enviar(ws, ['OK', event.id, false, chainReason]);
+      session.send(ws, ['OK', event.id, false, chainReason]);
       return;
     }
   }
@@ -247,7 +247,7 @@ void _process(Sesion session, WsConnection ws, Event event,
   if (handleGroupEvent(session, ws, event)) return;
   final groupReason = invalidGroupEventReason(session, event);
   if (groupReason != null) {
-    session.enviar(ws, ['OK', event.id, false, groupReason]);
+    session.send(ws, ['OK', event.id, false, groupReason]);
     return;
   }
   if (!exactDuplicate) {
@@ -255,7 +255,7 @@ void _process(Sesion session, WsConnection ws, Event event,
         invalidMediaReason(event) ??
         invalidListsReason(event);
     if (restReason != null) {
-      session.enviar(ws, ['OK', event.id, false, restReason]);
+      session.send(ws, ['OK', event.id, false, restReason]);
       return;
     }
   }
@@ -263,17 +263,17 @@ void _process(Sesion session, WsConnection ws, Event event,
   // broadcast.
   final expiration = Expiration.fromEvent(event);
   if (expiration.error != null) {
-    session.enviar(ws, ['OK', event.id, false, expiration.error]);
+    session.send(ws, ['OK', event.id, false, expiration.error]);
     return;
   }
   if (expiration.expired) {
-    session.enviar(
+    session.send(
         ws, ['OK', event.id, false, 'invalid: evento expirado (NIP-40)']);
     return;
   }
   // NIP-09: what its author deleted does not come back in.
-  if (session.almacen.isDeleted(event)) {
-    session.enviar(ws, [
+  if (session.store.isDeleted(event)) {
+    session.send(ws, [
       'OK',
       event.id,
       false,
@@ -285,9 +285,9 @@ void _process(Sesion session, WsConnection ws, Event event,
   // stored and broadcast, so subscribers learn of the deletion.
   if (event.kind == 5) {
     invalidateGroupCache(session);
-    final deletionReason = session.almacen.applyDeletion(event);
+    final deletionReason = session.store.applyDeletion(event);
     if (deletionReason != null) {
-      session.enviar(ws, ['OK', event.id, false, deletionReason]);
+      session.send(ws, ['OK', event.id, false, deletionReason]);
       return;
     }
   }
@@ -296,15 +296,15 @@ void _process(Sesion session, WsConnection ws, Event event,
   // vanish table, not as an event.
   if (event.kind == 62) {
     if (relaysVanish(event).isEmpty) {
-      session.enviar(ws,
+      session.send(ws,
           ['OK', event.id, false, 'invalid: vanish sin tag relay (NIP-62)']);
       return;
     }
     if (vanishApplies(event, session.publicUrl)) {
       invalidateGroupCache(session);
-      session.almacen.applyVanish(event.pubkey, event.createdAt);
+      session.store.applyVanish(event.pubkey, event.createdAt);
       g.recordVanish(event.pubkey, event.createdAt, jsonEncode(event.toJson()));
-      session.enviar(ws, ['OK', event.id, true, '']);
+      session.send(ws, ['OK', event.id, true, '']);
       broadcastEvent(session, event);
       return;
     }
@@ -314,7 +314,7 @@ void _process(Sesion session, WsConnection ws, Event event,
   if (event.kind == 28934 || event.kind == 28936) {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     if ((now - event.createdAt).abs() > 600) {
-      session.enviar(ws, [
+      session.send(ws, [
         'OK',
         event.id,
         false,
@@ -326,11 +326,11 @@ void _process(Sesion session, WsConnection ws, Event event,
       final wasMember = g.isMember(event.pubkey);
       g.removeMember(event.pubkey);
       if (wasMember) publishLeave(session, event.pubkey);
-      session.enviar(ws, ['OK', event.id, true, 'info: acceso revocado']);
+      session.send(ws, ['OK', event.id, true, 'info: acceso revocado']);
       return;
     }
     if (g.isMember(event.pubkey)) {
-      session.enviar(ws, ['OK', event.id, true, 'duplicate: ya sos miembro']);
+      session.send(ws, ['OK', event.id, true, 'duplicate: ya sos miembro']);
       return;
     }
     final claim = event.tags
@@ -338,23 +338,23 @@ void _process(Sesion session, WsConnection ws, Event event,
         .map((t) => t[1])
         .firstOrNull;
     if (claim == null || !g.isValidClaim(claim)) {
-      session.enviar(
+      session.send(
           ws, ['OK', event.id, false, 'restricted: invite code inválido']);
       return;
     }
     g.deleteClaim(claim);
     g.addMember(event.pubkey);
     publishJoin(session, event.pubkey);
-    session.enviar(ws, ['OK', event.id, true, 'info: bienvenido']);
+    session.send(ws, ['OK', event.id, true, 'info: bienvenido']);
     return;
   }
   // Ephemeral (20000-29999): broadcast but not stored.
-  final isNew = event.isEphemeral || session.almacen.save(event);
+  final isNew = event.isEphemeral || session.store.save(event);
   if (isNew && event.kind >= 39000 && event.kind <= 39005) {
     invalidateGroupCache(session, event.dIdentifier);
   }
   session
-      .enviar(ws, ['OK', event.id, true, isNew ? '' : 'duplicate: ya estaba']);
+      .send(ws, ['OK', event.id, true, isNew ? '' : 'duplicate: ya estaba']);
   if (!isNew) return;
   broadcastEvent(session, event);
 }

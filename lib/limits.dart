@@ -215,7 +215,7 @@ const maxConnections = 1000;
 const wsPingInterval = Duration(seconds: 30);
 
 /// Rate limit of incoming WS control frames (ping/pong) per
-/// connection. The message rate limit belongs to Sesion and only
+/// connection. The message rate limit belongs to Session and only
 /// looks at complete text messages: control frames are handled
 /// in ws_connection.dart without going through it, and each ping
 /// is answered with a pong written straight to the socket,
@@ -264,7 +264,7 @@ const httpIdleInterval = Duration(seconds: 15);
 /// of output with text the client chooses, storing nothing. A
 /// valid id is 64 long and a valid subId at most 64, so
 /// truncating the echo to 64 touches no honest client; a
-/// rejection reason is bounded to 512 in Sesion.enviar as a
+/// rejection reason is bounded to 512 in Session.send as a
 /// safety net (some validators quote a tag value in the reason).
 const maxEchoId = 64;
 
@@ -307,7 +307,7 @@ const maxTags = 2000;
 const maxVerificationQueue = 512;
 
 /// Maximum jobs in the session's EVENT processing chain
-/// (Sesion.encadenarEvento), waiting plus in flight. The normal
+/// (Session.enqueueEvent), waiting plus in flight. The normal
 /// path already enters bounded by the pool
 /// (maxVerificationQueue), but an exact duplicate already stored
 /// skips the pool — its signature already verified on entry —

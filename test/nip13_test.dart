@@ -92,7 +92,7 @@ void main() {
         minarCon(ana, 12, (n) => ['nonce', '$n']), 'sin compromiso');
     await rechazado(
         minarCon(ana, 12, (n) => ['nonce', '$n', 'x']), 'compromiso inválido');
-    expect(r.almacen.totalCount, 0);
+    expect(r.store.totalCount, 0);
 
     // Minado honesto a 12 con compromiso 12: entra y se guarda.
     final minado = minePow(ana, kind: 1, content: 'minado', dificultad: 12);
@@ -103,7 +103,7 @@ void main() {
     final ok = await publicar(c, minado);
     print('minado -> $ok');
     expect(ok[2], isTrue, reason: '$ok');
-    expect(r.almacen.totalCount, 1);
+    expect(r.store.totalCount, 1);
 
     final info = await r.info11();
     expect((info['limitation'] as Map)['min_pow_difficulty'], 12);

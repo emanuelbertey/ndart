@@ -7,7 +7,7 @@
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
-import 'package:ndart/sesion.dart';
+import 'package:ndart/session.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -20,33 +20,33 @@ void main() {
     // amortizada corría en pleno llenado y borraba las primeras
     // (quedaban 1.764-4.086, no >4.096). Con 2 s el llenado
     // entra entero y la poda final solo espera ese plazo.
-    final sesion = Sesion(almacen,
-        trabajadoresVerificacion: 0, rafagaHttp: 2, httpPorSegundo: 1);
+    final session = Session(almacen,
+        verificationWorkers: 0, httpBurst: 2, httpPerSecond: 1);
     for (var i = 0; i < 5000; i++) {
-      expect(sesion.permitirHttp('10.${i >> 8}.${i & 255}.1'), isTrue);
+      expect(session.allowHttp('10.${i >> 8}.${i & 255}.1'), isTrue);
     }
-    final trasLlenar = sesion.httpBucketCount;
+    final trasLlenar = session.httpBucketCount;
     expect(trasLlenar, greaterThan(4096));
 
     // Recién llenado: ninguna cubeta llegó a los 2 s de
     // inactividad, así que aunque toque escanear no sale
     // ninguna; la IP nueva se suma.
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(sesion.permitirHttp('10.250.0.1'), isTrue);
-    expect(sesion.httpBucketCount, trasLlenar + 1);
+    expect(session.allowHttp('10.250.0.1'), isTrue);
+    expect(session.httpBucketCount, trasLlenar + 1);
 
     // Pasados los 2 s de inactividad (y el segundo de
     // amortización desde la última poda), el próximo pedido
     // sí poda: quedan solo las IPs recientes.
     await Future<void>.delayed(const Duration(milliseconds: 2100));
-    expect(sesion.permitirHttp('10.251.0.1'), isTrue);
-    expect(sesion.httpBucketCount, lessThan(10));
+    expect(session.allowHttp('10.251.0.1'), isTrue);
+    expect(session.httpBucketCount, lessThan(10));
 
     // Y la cubeta de una IP conocida sigue limitando igual:
     // ráfaga 2, el tercero seguido no entra.
-    expect(sesion.permitirHttp('10.252.0.1'), isTrue);
-    expect(sesion.permitirHttp('10.252.0.1'), isTrue);
-    expect(sesion.permitirHttp('10.252.0.1'), isFalse);
+    expect(session.allowHttp('10.252.0.1'), isTrue);
+    expect(session.allowHttp('10.252.0.1'), isTrue);
+    expect(session.allowHttp('10.252.0.1'), isFalse);
 
     almacen.close();
     await dir.delete(recursive: true);

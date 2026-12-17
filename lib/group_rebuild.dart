@@ -7,7 +7,7 @@
 library;
 
 import 'group_state.dart';
-import 'sesion.dart';
+import 'session.dart';
 import 'group_tags.dart';
 
 /// The rebuilt state of group [id], or null when it is not a
@@ -17,8 +17,8 @@ import 'group_tags.dart';
 /// [rebuildGroup] and cached, including the null result
 /// for unknown groups, so repeated lookups stay cheap.
 /// Callers that change a group must invalidate its entry.
-GroupState? groupState(Sesion session, String id) {
-  final states = session.cacheGruposGlobal.states;
+GroupState? groupState(Session session, String id) {
+  final states = session.globalGroupCache.states;
   if (states.containsKey(id)) {
     return states[id] as GroupState?; // touch = recent (LRU)
   }
@@ -46,12 +46,12 @@ GroupState? groupState(Sesion session, String id) {
 ///    9002 replaces the metadata and 9010 replaces the pin
 ///    list with its `e`/`a` tags. Kind 9005 (delete-event)
 ///    is part of the sequence but changes no group state.
-GroupState? rebuildGroup(Sesion session, String id) {
-  final db = session.almacen.db;
+GroupState? rebuildGroup(Session session, String id) {
+  final db = session.store.db;
   final state = GroupState(id);
   // Migration/fork: relay-signed 39000 metadata with no local
   // moderation sequence still defines the group.
-  final identity = session.identidad;
+  final identity = session.identity;
   if (identity != null) {
     final metas = db.select(
         'SELECT * FROM events WHERE kind IN (39000, 39001, 39002) '

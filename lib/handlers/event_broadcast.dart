@@ -16,10 +16,10 @@ import '../remote_signing.dart';
 import '../gift_wrap.dart';
 import '../group_gate.dart';
 import '../direct_message.dart';
-import '../sesion.dart';
+import '../session.dart';
 
 /// Broadcasts [evento], already accepted, to the candidate
-/// subscriptions by kind/author in [sesion] whose filters match,
+/// subscriptions by kind/author in [session] whose filters match,
 /// applying the privacy gates once per connection: NIP-17/59
 /// gift wrap, NIP-46 remote signing and NIP-47 wallet traffic
 /// only to the authenticated recipient, NIP-04 DMs only to the
@@ -27,7 +27,7 @@ import '../sesion.dart';
 /// drafts only to their authenticated owner, and private/hidden
 /// NIP-29 groups only to authenticated members. The event is
 /// encoded only once and per subId only the prefix is prepended.
-void broadcastEvent(Sesion sesion, Event evento) {
+void broadcastEvent(Session session, Event evento) {
   // NIP-17/59: gift wrap recipients (stored 1059 and ephemeral
   // 21059), computed once per event (the list used to be rebuilt
   // for every connected client).
@@ -53,15 +53,15 @@ void broadcastEvent(Sesion sesion, Event evento) {
   final textos = EventTexts(evento);
   // NIP-29: the group gate is resolved once per event (tags plus
   // state), not per client (see groupGate in group_gate.dart).
-  final porton = groupGate(sesion, evento);
+  final porton = groupGate(session, evento);
   // Only the candidate subscriptions by kind/author (indexes in
-  // sesion.dart): before, every live subscription was tested
+  // session.dart): before, every live subscription was tested
   // against every event, even when it asked for unrelated kinds or
   // authors. The per-connection gates are resolved once per
   // candidate connection and cached for its other subscriptions.
   final pasaPortones = <WsConnection, bool>{};
   bool pasa(WsConnection ws) => pasaPortones.putIfAbsent(ws, () {
-        final aut = sesion.autenticados[ws] ?? const <String>{};
+        final aut = session.authenticated[ws] ?? const <String>{};
         // NIP-17/59: live gift wrap (1059 and the ephemeral 21059)
         // only goes to its recipient authenticated on that
         // connection.
@@ -95,10 +95,10 @@ void broadcastEvent(Sesion sesion, Event evento) {
         // authenticated on that connection.
         return porton(aut);
       });
-  for (final sub in sesion.candidatas(evento)) {
+  for (final sub in session.candidates(evento)) {
     if (!pasa(sub.ws)) continue;
-    if (sub.filtros.any((f) => f.matches(evento))) {
-      sesion.enviarBytes(sub.ws, textos.bytesFor(sub.subId));
+    if (sub.filters.any((f) => f.matches(evento))) {
+      session.sendBytes(sub.ws, textos.bytesFor(sub.subId));
     }
   }
 }

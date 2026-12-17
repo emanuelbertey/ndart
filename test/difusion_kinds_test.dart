@@ -1,4 +1,4 @@
-/// Difusión indexada por kind (sesion.dart): la difusión solo
+/// Difusión indexada por kind (session.dart): la difusión solo
 /// prueba las suscripciones candidatas del kind del evento más
 /// las sin `kinds`, en vez de todas las vivas
 /// (banco/bench_difusion_kinds.py). Semántica intacta: comodín

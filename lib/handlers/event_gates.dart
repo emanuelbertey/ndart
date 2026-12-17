@@ -12,10 +12,10 @@ import '../app_data.dart';
 import '../event.dart';
 import '../pow.dart';
 import '../protected.dart';
-import '../sesion.dart';
+import '../session.dart';
 
 /// Runs every entry gate for [evento] on connection [ws] of
-/// [sesion], in order: NIP-98 HTTP auth tokens (kind 27235)
+/// [session], in order: NIP-98 HTTP auth tokens (kind 27235)
 /// are never accepted over WebSocket, NIP-13 proof of work
 /// must meet the relay minimum, NIP-86 bans and allowlist
 /// apply, a vanished pubkey (NIP-62) cannot publish again
@@ -26,13 +26,13 @@ import '../sesion.dart';
 /// the event may proceed; on rejection it sends the OK
 /// reply (plus an AUTH challenge for the auth-required
 /// gates) and returns false, storing nothing.
-bool passesEventGates(Sesion sesion, WsConnection ws, Event evento) {
+bool passesEventGates(Session session, WsConnection ws, Event evento) {
   // NIP-98: the HTTP token kind 27235 goes in the
   // Authorization header; it is not published over
   // WebSocket: broadcasting it would hand a valid token
   // (60 s) to any subscriber for replay against the RPC.
   if (evento.kind == 27235) {
-    sesion.enviar(ws, [
+    session.send(ws, [
       'OK',
       evento.id,
       false,
@@ -44,16 +44,16 @@ bool passesEventGates(Sesion sesion, WsConnection ws, Event evento) {
   // NIP-13: if the relay requires PoW, without difficulty
   // (real and committed in the nonce tag) it neither enters
   // nor is broadcast.
-  final motivoPowEvento = powReason(evento, sesion.dificultadMinimaPow);
+  final motivoPowEvento = powReason(evento, session.minPowDifficulty);
   if (motivoPowEvento != null) {
-    sesion.enviar(ws, ['OK', evento.id, false, motivoPowEvento]);
+    session.send(ws, ['OK', evento.id, false, motivoPowEvento]);
     return false;
   }
   // NIP-86: pubkey/event/kind bans and the allowlist if
   // one exists. hasAny is served from the in-memory cache:
   // keys() loaded the whole allowlist on every EVENT
   // (see management.dart).
-  final g = sesion.gestion;
+  final g = session.management;
   if (g.has('banpubkey', evento.pubkey) ||
       g.has('banevent', evento.id) ||
       g.has('disallowkind', '${evento.kind}') ||
@@ -61,7 +61,7 @@ bool passesEventGates(Sesion sesion, WsConnection ws, Event evento) {
     // allowkind is not an exclusive list: it only removes
     // from disallowkind, otherwise allowing one kind would
     // close the relay to every other kind.
-    sesion.enviar(
+    session.send(
         ws, ['OK', evento.id, false, 'blocked: gestión del relay (NIP-86)']);
     return false;
   }
@@ -71,13 +71,13 @@ bool passesEventGates(Sesion sesion, WsConnection ws, Event evento) {
   if (evento.kind != 62 &&
       vanishUntil != null &&
       evento.createdAt <= vanishUntil) {
-    sesion.enviar(
+    session.send(
         ws, ['OK', evento.id, false, 'blocked: pubkey desaparecida (NIP-62)']);
     return false;
   }
   // NIP-70: a repost cannot embed a protected event.
   if (repostEmbedsProtected(evento)) {
-    sesion.enviar(ws, [
+    session.send(ws, [
       'OK',
       evento.id,
       false,
@@ -90,9 +90,9 @@ bool passesEventGates(Sesion sesion, WsConnection ws, Event evento) {
   // author. Otherwise, AUTH challenge and auth-required
   // OK, as in the NIP's example flow.
   if (isProtected(evento) &&
-      !(sesion.autenticados[ws]?.contains(evento.pubkey) ?? false)) {
-    sesion.emitirDesafio(ws);
-    sesion.enviar(ws, [
+      !(session.authenticated[ws]?.contains(evento.pubkey) ?? false)) {
+    session.issueChallenge(ws);
+    session.send(ws, [
       'OK',
       evento.id,
       false,
@@ -105,9 +105,9 @@ bool passesEventGates(Sesion sesion, WsConnection ws, Event evento) {
   // authenticated owner (NIP-42); without that, AUTH
   // challenge and auth-required OK, and nothing is stored.
   if (isDataApp(evento.kind) &&
-      !(sesion.autenticados[ws]?.contains(evento.pubkey) ?? false)) {
-    sesion.emitirDesafio(ws);
-    sesion.enviar(ws, [
+      !(session.authenticated[ws]?.contains(evento.pubkey) ?? false)) {
+    session.issueChallenge(ws);
+    session.send(ws, [
       'OK',
       evento.id,
       false,
@@ -121,9 +121,9 @@ bool passesEventGates(Sesion sesion, WsConnection ws, Event evento) {
   // (NIP-42), like app data; without that, AUTH challenge
   // and nothing is stored.
   if (isDraft(evento.kind) &&
-      !(sesion.autenticados[ws]?.contains(evento.pubkey) ?? false)) {
-    sesion.emitirDesafio(ws);
-    sesion.enviar(ws, [
+      !(session.authenticated[ws]?.contains(evento.pubkey) ?? false)) {
+    session.issueChallenge(ws);
+    session.send(ws, [
       'OK',
       evento.id,
       false,

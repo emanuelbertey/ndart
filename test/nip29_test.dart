@@ -52,7 +52,7 @@ void main() {
     // Metadata firmada por el relay (self), no por Ana.
     var r = await pedir(await rt.conectar(), 'meta', {
       'kinds': [39000, 39001, 39002, 39003],
-      'authors': [rt.identidad.publicKey],
+      'authors': [rt.identity.publicKey],
       '#d': [grupo],
     });
     final porKind = {for (final e in r.eventos) e['kind'] as int: e};

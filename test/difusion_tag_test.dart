@@ -1,4 +1,4 @@
-/// Difusión indexada por tag (sesion.dart): una suscripción
+/// Difusión indexada por tag (session.dart): una suscripción
 /// donde todos los filtros comparten una letra de tag solo es
 /// candidata de eventos que traen esa letra con un valor de
 /// la unión, en vez de probarse en cada evento de su kind

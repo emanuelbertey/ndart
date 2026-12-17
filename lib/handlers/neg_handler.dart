@@ -17,16 +17,16 @@ import '../hex.dart';
 import '../limits.dart';
 import '../direct_message.dart';
 import '../negentropy.dart';
-import '../sesion.dart';
+import '../session.dart';
 
 /// Maximum records per reconciliation; above that, a blocked
 /// NEG-ERR carries this maximum as its 4th element (NIP-77).
 const maxNegRecords = 50000;
 
-void _err(Sesion session, WsConnection ws, String subId, String reason,
+void _err(Session session, WsConnection ws, String subId, String reason,
     [int? maximum]) {
-  session.negentropias[ws]?.remove(subId);
-  session.enviar(
+  session.negentropySessions[ws]?.remove(subId);
+  session.send(
       ws, ['NEG-ERR', boundedEcho(subId), reason, if (maximum != null) maximum]);
 }
 
@@ -41,12 +41,12 @@ void _err(Sesion session, WsConnection ws, String subId, String reason,
 // reconciling, as before.
 bool _isValidHex(String h) => h.length.isEven && isLowercaseHex(h, h.length);
 
-void _respond(Sesion session, WsConnection ws, String subId, Negentropy neg,
+void _respond(Session session, WsConnection ws, String subId, Negentropy neg,
     String hexMessage) {
   try {
     final result = neg.reconcile(hexToBytes(hexMessage));
     if (result.reply != null) {
-      session.enviar(ws, ['NEG-MSG', subId, bytesToHex(result.reply!)]);
+      session.send(ws, ['NEG-MSG', subId, bytesToHex(result.reply!)]);
     }
   } on FormatException catch (e) {
     _err(session, ws, subId,
@@ -58,9 +58,9 @@ void _respond(Sesion session, WsConnection ws, String subId, Negentropy neg,
 /// filter and hex payload, applies the private-kind auth gate,
 /// loads the matching records within the per-connection budget
 /// and answers with the first NEG-MSG (or NEG-ERR).
-void handleNegOpen(Sesion session, WsConnection ws, List<dynamic> message) {
+void handleNegOpen(Session session, WsConnection ws, List<dynamic> message) {
   if (message.length < 2 || message[1] is! String) {
-    session.enviar(ws, ['NOTICE', 'error: NEG-OPEN sin subscription id']);
+    session.send(ws, ['NOTICE', 'error: NEG-OPEN sin subscription id']);
     return;
   }
   final subId = message[1] as String;
@@ -93,8 +93,8 @@ void handleNegOpen(Sesion session, WsConnection ws, List<dynamic> message) {
           requestsRemoteSigning(filter.kinds) ||
           requestsWallet(filter.kinds) ||
           requestsDirectMessage(filter.kinds)) &&
-      (session.autenticados[ws]?.isEmpty ?? true)) {
-    session.emitirDesafio(ws);
+      (session.authenticated[ws]?.isEmpty ?? true)) {
+    session.issueChallenge(ws);
     _err(
         session,
         ws,
@@ -104,7 +104,7 @@ void handleNegOpen(Sesion session, WsConnection ws, List<dynamic> message) {
         'destinatario/dueño autenticado');
     return;
   }
-  final live = session.negentropias.putIfAbsent(ws, () => {});
+  final live = session.negentropySessions.putIfAbsent(ws, () => {});
   if (!live.containsKey(subId) &&
       live.length >= session.config.maxSubscriptions) {
     _err(session, ws, subId,
@@ -123,21 +123,21 @@ void handleNegOpen(Sesion session, WsConnection ws, List<dynamic> message) {
       retained += (entry.value as Negentropy).recordCount;
     }
   }
-  final remaining = session.topeRegistrosNeg - retained;
+  final remaining = session.negRecordsCap - retained;
   if (remaining <= 0) {
     _err(
         session,
         ws,
         subId,
-        'blocked: máximo ${session.topeRegistrosNeg} registros '
+        'blocked: máximo ${session.negRecordsCap} registros '
         'negentropy retenidos por conexión',
         0);
     return;
   }
-  final authenticated = session.autenticados[ws] ?? const <String>{};
+  final authenticated = session.authenticated[ws] ?? const <String>{};
   final hidden = hiddenGroups(session, authenticated);
   // cap+1: the extra row proves there is excess without loading the whole set.
-  final records = session.almacen.records(filter,
+  final records = session.store.records(filter,
       limit: (remaining < maxNegRecords ? remaining : maxNegRecords) + 1,
       authenticated: authenticated,
       hideGroups: hidden.messages,
@@ -151,7 +151,7 @@ void handleNegOpen(Sesion session, WsConnection ws, List<dynamic> message) {
         session,
         ws,
         subId,
-        'blocked: máximo ${session.topeRegistrosNeg} registros '
+        'blocked: máximo ${session.negRecordsCap} registros '
         'negentropy retenidos por conexión',
         remaining);
     return;
@@ -165,13 +165,13 @@ void handleNegOpen(Sesion session, WsConnection ws, List<dynamic> message) {
 /// Handles a NEG-MSG message on an open reconciliation: feeds
 /// the hex payload to the session and replies with the next
 /// NEG-MSG, or NEG-ERR if there is no such session.
-void handleNegMsg(Sesion session, WsConnection ws, List<dynamic> message) {
+void handleNegMsg(Session session, WsConnection ws, List<dynamic> message) {
   if (message.length < 2 || message[1] is! String) {
-    session.enviar(ws, ['NOTICE', 'error: NEG-MSG sin subscription id']);
+    session.send(ws, ['NOTICE', 'error: NEG-MSG sin subscription id']);
     return;
   }
   final subId = message[1] as String;
-  final neg = session.negentropias[ws]?[subId] as Negentropy?;
+  final neg = session.negentropySessions[ws]?[subId] as Negentropy?;
   if (neg == null) {
     _err(
         session, ws, subId, 'closed: no hay reconciliación abierta con ese id');
@@ -188,8 +188,8 @@ void handleNegMsg(Sesion session, WsConnection ws, List<dynamic> message) {
 
 /// Handles a NEG-CLOSE message: drops the reconciliation with
 /// that subscription id, if any. No reply is sent.
-void handleNegClose(Sesion session, WsConnection ws, List<dynamic> message) {
+void handleNegClose(Session session, WsConnection ws, List<dynamic> message) {
   if (message.length >= 2 && message[1] is String) {
-    session.negentropias[ws]?.remove(message[1]);
+    session.negentropySessions[ws]?.remove(message[1]);
   }
 }

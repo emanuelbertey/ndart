@@ -262,7 +262,7 @@ void main() {
     final saturatedReq = await prepareRpc();
     final occupants = [
       for (final note in notes)
-        relay.sesion.poolVerificacion.verify(note.pubkey, note.id, note.sig)!
+        relay.session.verificationPool.verify(note.pubkey, note.id, note.sig)!
     ];
     final saturatedResp = await saturatedReq.close();
     await saturatedResp.drain<void>();

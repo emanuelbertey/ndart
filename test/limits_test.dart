@@ -665,7 +665,7 @@ void main() {
     expect(rEvento[0], 'OK');
     expect((rEvento[1] as String).length, maxEchoId);
     // Con forma de evento pero id gigante: el OK tampoco lo ecoa
-    // entero (red de seguridad de Sesion.enviar).
+    // entero (red de seguridad de Session.send).
     final rForma = await rechazo([
       'EVENT',
       {

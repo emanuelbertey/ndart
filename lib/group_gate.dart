@@ -6,7 +6,7 @@ import 'ws_connection.dart';
 import 'broadcast.dart';
 import 'event.dart';
 import 'group_rebuild.dart';
-import 'sesion.dart';
+import 'session.dart';
 import 'group_tags.dart';
 
 /// Live broadcast gate: a private group goes only to
@@ -22,18 +22,18 @@ import 'group_tags.dart';
 /// and 100 clients: ~2.9 ms/event in the gate alone,
 /// banco/bench_porton_grupo.dart). Now each client only needs
 /// the membership test.
-bool Function(Set<String> authenticated) groupGate(Sesion sesion, Event e) {
+bool Function(Set<String> authenticated) groupGate(Session session, Event e) {
   if (e.kind >= 39000 && e.kind <= 39005) {
     final d = groupTagValue(e, 'd');
     if (d == null) return (_) => true;
-    final estado = groupState(sesion, d);
+    final estado = groupState(session, d);
     if (estado == null || !estado.isHidden) return (_) => true;
     final members = estado.members;
     return (aut) => aut.any(members.contains);
   }
   final h = groupTagValue(e, 'h');
   if (h == null) return (_) => true;
-  final estado = groupState(sesion, h);
+  final estado = groupState(session, h);
   if (estado == null || !estado.isPrivate) return (_) => true;
   final members = estado.members;
   // The target of a 9000/9001 does receive their own
@@ -50,8 +50,8 @@ bool Function(Set<String> authenticated) groupGate(Sesion sesion, Event e) {
 /// [groupGate]). Convenience wrapper for a single check;
 /// the broadcast path resolves the gate once per event
 /// instead.
-bool canReadGroup(Sesion sesion, Event e, Set<String> authenticated) =>
-    groupGate(sesion, e)(authenticated);
+bool canReadGroup(Session session, Event e, Set<String> authenticated) =>
+    groupGate(session, e)(authenticated);
 
 /// Broadcasts group event [e] live to every subscription that
 /// matches it and passes the NIP-29 gate.
@@ -59,20 +59,20 @@ bool canReadGroup(Sesion sesion, Event e, Set<String> authenticated) =>
 /// The event is encoded once and the gate is tested once per
 /// candidate connection, so a private or hidden group never
 /// leaks to unauthenticated or non-member clients.
-void broadcastGroup(Sesion sesion, Event e) {
-  final porton = groupGate(sesion, e);
+void broadcastGroup(Session session, Event e) {
+  final porton = groupGate(session, e);
   // Event encoded once, prefix per subId (broadcast.dart).
   // Event encoded once, prefix per subId (broadcast.dart).
   final textos = EventTexts(e);
-  // Only the kind/author candidates (indexes in sesion.dart);
+  // Only the kind/author candidates (indexes in session.dart);
   // the gate is tested once per candidate connection.
   final pasaPorton = <WsConnection, bool>{};
-  for (final sub in sesion.candidatas(e)) {
+  for (final sub in session.candidates(e)) {
     final pasa = pasaPorton.putIfAbsent(
-        sub.ws, () => porton(sesion.autenticados[sub.ws] ?? const <String>{}));
+        sub.ws, () => porton(session.authenticated[sub.ws] ?? const <String>{}));
     if (!pasa) continue;
-    if (sub.filtros.any((f) => f.matches(e))) {
-      sesion.enviarBytes(sub.ws, textos.bytesFor(sub.subId));
+    if (sub.filters.any((f) => f.matches(e))) {
+      session.sendBytes(sub.ws, textos.bytesFor(sub.subId));
     }
   }
 }

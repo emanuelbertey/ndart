@@ -26,7 +26,7 @@ void main() {
     final inv = await pedir(cli, 'inv', {'kinds': [28935]});
     expect(inv.eventos, hasLength(1));
     final eventoInv = inv.eventos.single;
-    expect(eventoInv['pubkey'], t.identidad.publicKey);
+    expect(eventoInv['pubkey'], t.identity.publicKey);
     final tags = (eventoInv['tags'] as List).cast<List>();
     expect(tags.any((x) => x[0] == '-'), isTrue);
     final claim = tags.firstWhere((x) => x[0] == 'claim')[1] as String;
@@ -40,7 +40,7 @@ void main() {
 
     // Alta 8000 y lista 13534 de self, con member yo.
     var r = await pedir(cli, 'alta', {'kinds': [8000]});
-    expect(r.eventos.single['pubkey'], t.identidad.publicKey);
+    expect(r.eventos.single['pubkey'], t.identity.publicKey);
     r = await pedir(cli, 'lista', {'kinds': [13534]});
     final miembros = (r.eventos.single['tags'] as List).cast<List>();
     expect(miembros.any((x) => x[0] == 'member' && x[1] == yo.publicKey),
@@ -70,7 +70,7 @@ void main() {
     expect(miembros2.any((x) => x[0] == 'member' && x[1] == yo.publicKey),
         isFalse);
     expect((await t.info11())['supported_nips'], contains(43));
-    expect((await t.info11())['self'], t.identidad.publicKey);
+    expect((await t.info11())['self'], t.identity.publicKey);
     await t.close();
   });
 }

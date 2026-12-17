@@ -24,7 +24,7 @@ import 'handlers/count_handler.dart';
 import 'handlers/event_handler.dart';
 import 'handlers/neg_handler.dart';
 import 'handlers/req_handler.dart';
-import 'sesion.dart';
+import 'session.dart';
 
 /// The relay server: HTTP (NIP-11 information document
 /// and NIP-86 management RPC) plus WebSocket, dispatching
@@ -33,7 +33,7 @@ import 'sesion.dart';
 class RelayNostr {
   /// Creates a relay over the SQLite store [almacen].
   ///
-  /// [identidad] is the relay's own key pair (only its
+  /// [identity] is the relay's own key pair (only its
   /// public key is exposed, in the NIP-11 document);
   /// [admins] are extra NIP-86 administrator public keys;
   /// [publicUrl] is the public `ws://` or `wss://` address
@@ -49,7 +49,7 @@ class RelayNostr {
   /// [intervaloPing] and [idleHttp] tune the WebSocket ping
   /// and the HTTP idle timeout.
   RelayNostr(SqliteStore almacen,
-      {this.identidad,
+      {this.identity,
       Set<String>? admins,
       String? publicUrl,
       int? dificultadMinimaPow,
@@ -68,31 +68,31 @@ class RelayNostr {
       int topeCadenaEventos = maxEventChain,
       this.intervaloPing = wsPingInterval,
       this.idleHttp = httpIdleInterval})
-      : sesion = Sesion(almacen,
-            identidad: identidad,
+      : session = Session(almacen,
+            identity: identity,
             admins: admins,
             publicUrl: publicUrl,
-            dificultadMinimaPow: dificultadMinimaPow,
-            topeConexionesPorIp: topeConexionesPorIp,
-            topeConexiones: topeConexiones,
-            trabajadoresVerificacion: trabajadoresVerificacion,
-            colaVerificacion: colaVerificacion,
+            minPowDifficulty: dificultadMinimaPow,
+            connectionsPerIpCap: topeConexionesPorIp,
+            connectionsCap: topeConexiones,
+            verificationWorkers: trabajadoresVerificacion,
+            verificationQueueCap: colaVerificacion,
             config: config,
-            topeColaSalida: topeColaSalida,
-            rafagaHttp: rafagaHttp,
-            httpPorSegundo: httpPorSegundo,
-            rafagaUpgrade: rafagaUpgrade,
-            upgradePorSegundo: upgradePorSegundo,
-            topeClaimsPendientes: topeClaimsPendientes,
-            topeRegistrosNeg: topeRegistrosNeg,
-            topeCadenaEventos: topeCadenaEventos),
+            outputQueueCap: topeColaSalida,
+            httpBurst: rafagaHttp,
+            httpPerSecond: httpPorSegundo,
+            upgradeBurst: rafagaUpgrade,
+            upgradesPerSecond: upgradePorSegundo,
+            pendingClaimsCap: topeClaimsPendientes,
+            negRecordsCap: topeRegistrosNeg,
+            eventChainCap: topeCadenaEventos),
         publicacion = RelayPublication(
             (config ?? RelayConfig.current).copyWith(publicUrl: publicUrl),
-            identidad);
+            identity);
 
   /// Shared relay state: connected clients, subscriptions,
   /// limits, management state and the verification pool.
-  final Sesion sesion;
+  final Session session;
 
   /// Publicación propia NIP-65/66: apagada salvo
   /// [publication] auto_push = true en relay.toml.
@@ -117,7 +117,7 @@ class RelayNostr {
   ///
   /// The relay's own identity; only its public key is
   /// exposed (NIP-11).
-  final RelayIdentity? identidad;
+  final RelayIdentity? identity;
   HttpServer? _servidor;
 
   /// The TCP port the server is bound to. Only valid after
@@ -137,7 +137,7 @@ class RelayNostr {
     // Pool de verificación listo (isolates levantados y
     // calentados) antes de aceptar clientes; si no puede, el
     // pool cae a verificación local y se escucha igual.
-    await sesion.poolVerificacion.start();
+    await session.verificationPool.start();
     _servidor = await HttpServer.bind(host, puerto);
     // Slowloris: sin esto dart:io deja la conexión a medio abrir
     // hasta 2 x 120 s (ver limits.dart).
@@ -153,12 +153,13 @@ class RelayNostr {
   Future<void> detener() async {
     publicacion.stop();
     await Future.wait([
-      for (final ws in sesion.clientes.keys.toList()) sesion.cerrarConexion(ws),
+      for (final ws in session.clients.keys.toList())
+        session.closeConnection(ws),
     ]);
     await _servidor?.close(force: true);
     // Apagado limpio del pool: espera lo en vuelo y mata los
     // isolates de verificación.
-    await sesion.poolVerificacion.close();
+    await session.verificationPool.close();
   }
 
   Future<void> _alPedido(HttpRequest solicitud) async {
@@ -169,7 +170,7 @@ class RelayNostr {
     // X-Forwarded-For solo si quien conecta es loopback.
     final ip = clientIp(solicitud.connectionInfo?.remoteAddress.address,
         solicitud.headers.value('x-forwarded-for'));
-    if (sesion.gestion.has('blockip', ip)) {
+    if (session.management.has('blockip', ip)) {
       solicitud.response.statusCode = 403;
       await solicitud.response.close();
       return;
@@ -182,7 +183,7 @@ class RelayNostr {
     // ráfaga siga siendo legítimo. Se rechaza antes de leer
     // cuerpo o codificar.
     if (!WebSocketTransformer.isUpgradeRequest(solicitud) &&
-        !sesion.permitirHttp(ip)) {
+        !session.allowHttp(ip)) {
       solicitud.response.statusCode = 429;
       solicitud.response.headers.set('Retry-After', '1');
       // Sin keep-alive: si la conexión quedara viva, inundar
@@ -200,7 +201,7 @@ class RelayNostr {
     if (solicitud.method == 'POST' &&
         (solicitud.headers.contentType?.mimeType ==
             'application/nostr+json+rpc')) {
-      await handleRpc(sesion, solicitud);
+      await handleRpc(session, solicitud);
       return;
     }
     if (!WebSocketTransformer.isUpgradeRequest(solicitud)) {
@@ -211,9 +212,9 @@ class RelayNostr {
         ..headers.set('Access-Control-Allow-Headers', 'Accept, Content-Type')
         ..headers.set('Access-Control-Allow-Methods', 'GET, OPTIONS')
         ..write(jsonEncode({
-          'name': sesion.gestion.info('name') ?? sesion.config.name,
-          'description':
-              sesion.gestion.info('description') ?? sesion.config.description,
+          'name': session.management.info('name') ?? session.config.name,
+          'description': session.management.info('description') ??
+              session.config.description,
           // NIP-11: la lista vive en supported_nips.dart
           // (extensiones con letra aparte; 19/21/27/44 son
           // librerías del proyecto; 65/66 se sirven siempre y
@@ -221,28 +222,29 @@ class RelayNostr {
           'supported_nips': supportedNips,
           'supported_nip_extensions': supportedNipExtensions,
           'limitation': {
-            'max_message_length': sesion.config.maxMessage,
-            'max_subscriptions': sesion.config.maxSubscriptions,
-            'max_filters': sesion.config.maxFilters,
-            'max_limit': sesion.config.maxLimit,
-            'max_event_tags': sesion.config.maxTags,
+            'max_message_length': session.config.maxMessage,
+            'max_subscriptions': session.config.maxSubscriptions,
+            'max_filters': session.config.maxFilters,
+            'max_limit': session.config.maxLimit,
+            'max_event_tags': session.config.maxTags,
             // NIP-11/NIP-13: 0 = no se exige prueba de trabajo.
-            'min_pow_difficulty': sesion.dificultadMinimaPow,
+            'min_pow_difficulty': session.minPowDifficulty,
             // NIP-11: adelanto máximo de created_at en segundos
             // sobre el reloj del relay (ver limits.dart).
             'created_at_upper_limit': maxCreatedAtLeadSeconds,
           },
-          if (identidad != null) 'pubkey': identidad!.publicKey,
-          if (identidad != null) 'self': identidad!.publicKey,
+          if (identity != null) 'pubkey': identity!.publicKey,
+          if (identity != null) 'self': identity!.publicKey,
           // Icono/banner/contact: NIP-86 en runtime pisa al
           // TOML; sin ninguno de los dos, no se declara.
-          if ((sesion.gestion.info('icon') ?? sesion.config.iconUrl) != null)
-            'icon': sesion.gestion.info('icon') ?? sesion.config.iconUrl,
-          if (sesion.config.bannerUrl != null)
-            'banner': sesion.config.bannerUrl,
-          if (sesion.config.contact != null) 'contact': sesion.config.contact,
-          'software': sesion.config.software,
-          'version': sesion.config.version,
+          if ((session.management.info('icon') ?? session.config.iconUrl) !=
+              null)
+            'icon': session.management.info('icon') ?? session.config.iconUrl,
+          if (session.config.bannerUrl != null)
+            'banner': session.config.bannerUrl,
+          if (session.config.contact != null) 'contact': session.config.contact,
+          'software': session.config.software,
+          'version': session.config.version,
         }));
       await solicitud.response.close();
       return;
@@ -255,7 +257,7 @@ class RelayNostr {
     // Enfriamiento tras abuso (config reconnect_wait_seconds):
     // la IP desconectada por cola llena/exceso/rate sostenido
     // espera; la que cerró normal nunca entra acá.
-    final espera = sesion.esperaReconexionSegundos(connectionIp);
+    final espera = session.reconnectWaitSeconds(connectionIp);
     if (espera > 0) {
       solicitud.response.statusCode = 429;
       solicitud.response.headers.set('Retry-After', '$espera');
@@ -263,7 +265,7 @@ class RelayNostr {
       await solicitud.response.close();
       return;
     }
-    if (!sesion.permitirUpgrade(connectionIp)) {
+    if (!session.allowUpgrade(connectionIp)) {
       solicitud.response.statusCode = 429;
       solicitud.response.headers.set('Retry-After', '1');
       solicitud.response.persistentConnection = false;
@@ -272,9 +274,9 @@ class RelayNostr {
     }
     // Tope de conexiones por IP y total (ver limits.dart):
     // reservar antes del upgrade, 429 sin gastar el handshake.
-    if (!sesion.reservarConexion(connectionIp)) {
+    if (!session.reserveConnection(connectionIp)) {
       // Exceso de conexiones = abuso: enfría la IP.
-      sesion.marcarAbusoIp(connectionIp);
+      session.markIpAbuse(connectionIp);
       solicitud.response.statusCode = 429;
       await solicitud.response.close();
       return;
@@ -291,56 +293,56 @@ class RelayNostr {
     WsConnection? ws;
     try {
       ws = await WsConnection.accept(solicitud,
-          maxMessageBytes: sesion.config.maxMessage * 3,
+          maxMessageBytes: session.config.maxMessage * 3,
           pingInterval: intervaloPing);
     } catch (_) {
-      sesion.liberarReserva(connectionIp);
+      session.releaseReservation(connectionIp);
       rethrow;
     }
     if (ws == null) {
-      sesion.liberarReserva(connectionIp);
+      session.releaseReservation(connectionIp);
       return;
     }
     final conexion = ws;
-    sesion.registrar(conexion, connectionIp);
+    session.register(conexion, connectionIp);
     // Ping periódico dentro de la conexión: sin pong en el
     // intervalo destruye el socket y onDone libera cupo y
     // suscripciones (ver limits.dart).
     conexion.messages.listen(
       (datos) => _alMensaje(conexion, datos),
-      onDone: () => sesion.olvidar(conexion),
-      onError: (_) => sesion.olvidar(conexion),
+      onDone: () => session.forget(conexion),
+      onError: (_) => session.forget(conexion),
     );
   }
 
   void _alMensaje(WsConnection ws, dynamic datos) {
     // Conexión cortada por cola de salida saturada (o ya
     // olvidada) cuyo socket todavía no murió: no se atiende.
-    if (!sesion.clientes.containsKey(ws)) return;
+    if (!session.clients.containsKey(ws)) return;
     // Rate limit antes de todo: inundar no debe costar ni el
     // parseo JSON (ver limits.dart, medido 926 ms de espera
     // para un usuario normal sin este tope).
-    if (!sesion.permitirMensaje(ws)) {
+    if (!session.allowMessage(ws)) {
       // Avisar como mucho 1 vez/s: un NOTICE por rechazo dejaba
       // que la inundación forzara 19.929 envíos con 20.000
       // mensajes (ver limits.dart); el resto cae en silencio.
-      if (sesion.debeAvisarRateLimit(ws)) {
-        sesion.enviarTexto(ws, rateLimitNoticeText);
+      if (session.shouldWarnRateLimit(ws)) {
+        session.sendText(ws, rateLimitNoticeText);
       }
       // Rate-limit sostenido = abuso: cortar y enfriar la IP.
-      if (sesion.registrarRechazoRate(ws)) {
-        sesion.olvidar(ws);
+      if (session.recordRateRejection(ws)) {
+        session.forget(ws);
         ws.close(1008, 'rate-limit sostenido').ignore();
       }
       return;
     }
     // Tope antes de parsear: un mensaje gigante no debe costar
     // JSON + hash + Schnorr + SQLite (ver limits.dart).
-    if (datos is! String || datos.length > sesion.config.maxMessage) {
-      sesion.enviar(ws, [
+    if (datos is! String || datos.length > session.config.maxMessage) {
+      session.send(ws, [
         'NOTICE',
         'error: mensaje demasiado grande o no es texto '
-            '(máximo ${sesion.config.maxMessage} caracteres)'
+            '(máximo ${session.config.maxMessage} caracteres)'
       ]);
       return;
     }
@@ -348,7 +350,7 @@ class RelayNostr {
     // costaban ~30 ms de jsonDecode en el hilo principal por
     // mensaje (ver limits.dart, maxJsonDepth).
     if (jsonTooDeep(datos)) {
-      sesion.enviar(
+      session.send(
           ws, ['NOTICE', 'error: JSON anidado más de $maxJsonDepth niveles']);
       return;
     }
@@ -356,36 +358,36 @@ class RelayNostr {
     try {
       mensaje = jsonDecode(datos);
     } catch (_) {
-      sesion.enviar(ws, ['NOTICE', 'error: JSON inválido']);
+      session.send(ws, ['NOTICE', 'error: JSON inválido']);
       return;
     }
     if (mensaje is! List || mensaje.isEmpty) {
-      sesion.enviar(ws, ['NOTICE', 'error: mensaje no es una lista']);
+      session.send(ws, ['NOTICE', 'error: mensaje no es una lista']);
       return;
     }
     switch (mensaje[0]) {
       case 'EVENT':
-        handleEvent(sesion, ws, mensaje);
+        handleEvent(session, ws, mensaje);
       case 'REQ':
-        handleReq(sesion, ws, mensaje);
+        handleReq(session, ws, mensaje);
       case 'CLOSE':
-        handleClose(sesion, ws, mensaje);
+        handleClose(session, ws, mensaje);
       case 'COUNT':
-        handleCount(sesion, ws, mensaje);
+        handleCount(session, ws, mensaje);
       case 'AUTH':
-        handleAuth(sesion, ws, mensaje);
+        handleAuth(session, ws, mensaje);
       case 'NEG-OPEN':
-        handleNegOpen(sesion, ws, mensaje);
+        handleNegOpen(session, ws, mensaje);
       case 'NEG-MSG':
-        handleNegMsg(sesion, ws, mensaje);
+        handleNegMsg(session, ws, mensaje);
       case 'NEG-CLOSE':
-        handleNegClose(sesion, ws, mensaje);
+        handleNegClose(session, ws, mensaje);
       default:
         // Sin eco gigante: el tipo puede ser un string de
         // 100 KB o una estructura que al interpolarla se
         // expande entera (ver limits.dart, boundedEcho).
         final tipo = mensaje[0];
-        sesion.enviar(ws, [
+        session.send(ws, [
           'NOTICE',
           'error: tipo desconocido '
               '${tipo is String ? boundedEcho(tipo) : tipo.runtimeType}'

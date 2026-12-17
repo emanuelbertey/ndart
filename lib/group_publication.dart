@@ -8,7 +8,7 @@ library;
 import 'group_state.dart';
 import 'event.dart';
 import 'group_gate.dart';
-import 'sesion.dart';
+import 'session.dart';
 
 /// Signs and publishes the relay-owned metadata events that
 /// mirror [state], the group's current rebuilt state. Does
@@ -36,15 +36,15 @@ import 'sesion.dart';
 /// instead of leaving a stale list in place. An event is
 /// stored first and broadcast to the group only when the store
 /// accepts it.
-void publishGroupState(Sesion session, GroupState state,
+void publishGroupState(Session session, GroupState state,
     {bool metadata = true, bool members = true, bool pins = false}) {
-  final identity = session.identidad;
+  final identity = session.identity;
   if (identity == null) return;
   Event signed(int kind, String content, List<List<String>> tags) {
     // created_at grows per kind: within the same second, the
     // addressable tie-break by id could keep the old list.
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final rows = session.almacen.db.select(
+    final rows = session.store.db.select(
         'SELECT MAX(created_at) AS m FROM events '
         'WHERE pubkey = ? AND kind = ?',
         [identity.publicKey, kind]);
@@ -55,7 +55,7 @@ void publishGroupState(Sesion session, GroupState state,
   }
 
   void emit(Event e) {
-    if (session.almacen.save(e)) broadcastGroup(session, e);
+    if (session.store.save(e)) broadcastGroup(session, e);
   }
 
   if (metadata) {

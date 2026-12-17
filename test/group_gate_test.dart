@@ -10,7 +10,7 @@ import 'dart:io';
 import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip29_group.dart';
-import 'package:ndart/sesion.dart';
+import 'package:ndart/session.dart';
 import 'package:test/test.dart';
 
 String hex(String semilla) => semilla.codeUnits
@@ -24,7 +24,7 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     final almacen = SqliteStore.open('${dir.path}/relay.db');
     addTearDown(almacen.close);
-    final sesion = Sesion(almacen, trabajadoresVerificacion: 0);
+    final session = Session(almacen, verificationWorkers: 0);
 
     Event ev(String id, int kind, List<List<String>> tags) => Event(
           id: hex(id),
@@ -49,26 +49,26 @@ void main() {
     final mensaje = ev('msg', 9, [
       ['h', 'club'],
     ]);
-    final porton = groupGate(sesion, mensaje);
+    final porton = groupGate(session, mensaje);
     expect(porton(admin), isTrue);
     expect(porton(tercero), isFalse);
     expect(porton(anonimo), isFalse);
-    expect(canReadGroup(sesion, mensaje, admin), isTrue);
+    expect(canReadGroup(session, mensaje, admin), isTrue);
 
     // Alta 9000: el destinatario la recibe aunque no sea miembro.
     final alta = ev('alta', 9000, [
       ['h', 'club'],
       ['p', hex('tercero')],
     ]);
-    expect(groupGate(sesion, alta)(tercero), isTrue);
-    expect(groupGate(sesion, alta)(anonimo), isFalse);
+    expect(groupGate(session, alta)(tercero), isTrue);
+    expect(groupGate(session, alta)(anonimo), isFalse);
 
     // Metadata 39000 de grupo oculto: solo miembros.
     final metadata = ev('meta', 39000, [
       ['d', 'club'],
     ]);
-    expect(groupGate(sesion, metadata)(admin), isTrue);
-    expect(groupGate(sesion, metadata)(tercero), isFalse);
+    expect(groupGate(session, metadata)(admin), isTrue);
+    expect(groupGate(session, metadata)(tercero), isFalse);
 
     // Sin h, con h inexistente y metadata sin d: para todos.
     for (final e in [
@@ -80,7 +80,7 @@ void main() {
       ]),
       ev('meta-sin-d', 39000, []),
     ]) {
-      expect(groupGate(sesion, e)(anonimo), isTrue, reason: e.id);
+      expect(groupGate(session, e)(anonimo), isTrue, reason: e.id);
     }
   });
 }

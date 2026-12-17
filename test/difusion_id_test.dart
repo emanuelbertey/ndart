@@ -1,4 +1,4 @@
-/// Difusión indexada por id (sesion.dart): una suscripción
+/// Difusión indexada por id (session.dart): una suscripción
 /// donde todos los filtros piden `ids` exactos solo es
 /// candidata del evento con ese id, en vez de probarse en
 /// cada evento como «sin kinds» (banco/bench_difusion_id.py).

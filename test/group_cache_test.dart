@@ -10,7 +10,7 @@ import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip29_group.dart';
 import 'package:ndart/relay_config.dart';
-import 'package:ndart/sesion.dart';
+import 'package:ndart/session.dart';
 import 'package:test/test.dart';
 
 String hexOf(String seed) => seed.codeUnits
@@ -32,12 +32,12 @@ void main() {
     // run in reverse order: this one is registered after the
     // delete above, so it runs before it.
     addTearDown(store.close);
-    final session = Sesion(store, trabajadoresVerificacion: 0, config: config);
+    final session = Session(store, verificationWorkers: 0, config: config);
     // Second session on the same store: it shares the global
     // cache, it does not get one per connection.
-    final other = Sesion(store, trabajadoresVerificacion: 0, config: config);
+    final other = Session(store, verificationWorkers: 0, config: config);
     expect(
-        identical(other.cacheGruposGlobal, session.cacheGruposGlobal), isTrue);
+        identical(other.globalGroupCache, session.globalGroupCache), isTrue);
     final admin = hexOf('admin');
     store.save(Event(
       id: hexOf('create-group'),
@@ -61,13 +61,13 @@ void main() {
       // Alternating sessions: the global budget caps the same.
       expect(groupState(i.isEven ? session : other, 'fake-$i'), isNull);
     }
-    expect(session.cacheGrupos.bytes,
+    expect(session.groupCache.bytes,
         lessThanOrEqualTo(config.groupBytes * 3 ~/ 4));
-    expect(session.cacheGrupos.length, lessThan(20000));
+    expect(session.groupCache.length, lessThan(20000));
     for (var i = 0; i < 5000; i++) {
       expect(hiddenGroups(other, {hexOf('user-$i')}).messages, {'club'});
     }
-    expect(session.cacheGruposGlobal.hidden.bytes,
+    expect(session.globalGroupCache.hidden.bytes,
         lessThanOrEqualTo(config.groupBytes ~/ 4));
 
     // After eviction, the real group rebuilds the same and the

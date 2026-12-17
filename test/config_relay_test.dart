@@ -173,13 +173,13 @@ max_message = 65536
   });
 
   group('enfriamiento de reconexión por IP', () {
-    Future<({RelayNostr relay, SqliteStore almacen, Directory dir})> levantar(
+    Future<({RelayNostr relay, SqliteStore store, Directory dir})> levantar(
         RelayConfig config) async {
       final dir = await Directory.systemTemp.createTemp('config_ws');
       final almacen = SqliteStore.open('${dir.path}/relay.db', config);
       final relay = RelayNostr(almacen, config: config);
       await relay.escuchar(puerto: 0);
-      return (relay: relay, almacen: almacen, dir: dir);
+      return (relay: relay, store: almacen, dir: dir);
     }
 
     test('abuso enfría, cierre normal no, espera=0 desactiva', () async {
@@ -190,7 +190,7 @@ max_message = 65536
       final r = await levantar(config);
       addTearDown(() async {
         await r.relay.detener();
-        r.almacen.close();
+        r.store.close();
         await r.dir.delete(recursive: true);
       });
       final url = 'ws://127.0.0.1:${r.relay.puerto}';
@@ -206,7 +206,7 @@ max_message = 65536
           RelayConfig(maxConnectionsPerIp: 10, reconnectWaitSeconds: 5));
       addTearDown(() async {
         await r2.relay.detener();
-        r2.almacen.close();
+        r2.store.close();
         await r2.dir.delete(recursive: true);
       });
       final url2 = 'ws://127.0.0.1:${r2.relay.puerto}';
@@ -221,7 +221,7 @@ max_message = 65536
           RelayConfig(maxConnectionsPerIp: 1, reconnectWaitSeconds: 0));
       addTearDown(() async {
         await r3.relay.detener();
-        r3.almacen.close();
+        r3.store.close();
         await r3.dir.delete(recursive: true);
       });
       final url3 = 'ws://127.0.0.1:${r3.relay.puerto}';
@@ -245,7 +245,7 @@ max_message = 65536
       final r = await levantar(config);
       addTearDown(() async {
         await r.relay.detener();
-        r.almacen.close();
+        r.store.close();
         await r.dir.delete(recursive: true);
       });
       final cliente = HttpClient();

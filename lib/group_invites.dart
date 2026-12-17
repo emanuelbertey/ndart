@@ -14,7 +14,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-import 'sesion.dart';
+import 'session.dart';
 
 /// Creates the invites table if it does not exist yet: one row
 /// per (group, hash) pair, with `usado` ("used") at 0 until the
@@ -22,8 +22,8 @@ import 'sesion.dart';
 /// be called before every use without checking anything first.
 /// The column names are part of the stored schema and stay as
 /// they are.
-void ensureGroupInvites(Sesion session) {
-  session.almacen.db.execute('''
+void ensureGroupInvites(Session session) {
+  session.store.db.execute('''
     CREATE TABLE IF NOT EXISTS nip29_invites (
       grupo TEXT NOT NULL, hash TEXT NOT NULL, usado INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (grupo, hash))''');

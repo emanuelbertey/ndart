@@ -9,37 +9,37 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
-import 'package:ndart/sesion.dart';
+import 'package:ndart/session.dart';
 import 'package:test/test.dart';
 
 void main() {
   test('la cadena rechaza al llegar al tope y acepta al drenar', () async {
     final dir = await Directory.systemTemp.createTemp('relay_cadena');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final sesion =
-        Sesion(almacen, trabajadoresVerificacion: 0, topeCadenaEventos: 3);
+    final session =
+        Session(almacen, verificationWorkers: 0, eventChainCap: 3);
     final porton = Completer<void>();
     final orden = <int>[];
     // Tres trabajos: el primero bloquea la cadena, los otros
     // dos esperan detrás. El cuarto no entra.
-    expect(sesion.encadenarEvento(() async {
+    expect(session.enqueueEvent(() async {
       await porton.future;
       orden.add(0);
     }), isTrue);
-    expect(sesion.encadenarEvento(() async => orden.add(1)), isTrue);
-    expect(sesion.encadenarEvento(() async => orden.add(2)), isTrue);
-    expect(sesion.enCadenaEventos, 3);
-    expect(sesion.encadenarEvento(() async => orden.add(99)), isFalse);
-    expect(sesion.enCadenaEventos, 3);
+    expect(session.enqueueEvent(() async => orden.add(1)), isTrue);
+    expect(session.enqueueEvent(() async => orden.add(2)), isTrue);
+    expect(session.eventsInChain, 3);
+    expect(session.enqueueEvent(() async => orden.add(99)), isFalse);
+    expect(session.eventsInChain, 3);
     // Al drenar, el orden de llegada se mantiene y hay lugar.
     porton.complete();
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(orden, [0, 1, 2]);
-    expect(sesion.enCadenaEventos, 0);
-    expect(sesion.encadenarEvento(() async => orden.add(3)), isTrue);
+    expect(session.eventsInChain, 0);
+    expect(session.enqueueEvent(() async => orden.add(3)), isTrue);
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(orden, [0, 1, 2, 3]);
-    expect(sesion.enCadenaEventos, 0);
+    expect(session.eventsInChain, 0);
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -47,21 +47,21 @@ void main() {
   test('el duplicado solo ocupa la mitad; el nuevo entra igual', () async {
     final dir = await Directory.systemTemp.createTemp('relay_cadena_dup');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final sesion =
-        Sesion(almacen, trabajadoresVerificacion: 0, topeCadenaEventos: 4);
+    final session =
+        Session(almacen, verificationWorkers: 0, eventChainCap: 4);
     final porton = Completer<void>();
     // Dos duplicados llenan su mitad (tope 4 ~/ 2).
     expect(
-        sesion.encadenarEvento(() => porton.future, esDuplicado: true), isTrue);
-    expect(sesion.encadenarEvento(() async {}, esDuplicado: true), isTrue);
-    expect(sesion.encadenarEvento(() async {}, esDuplicado: true), isFalse);
+        session.enqueueEvent(() => porton.future, isDuplicate: true), isTrue);
+    expect(session.enqueueEvent(() async {}, isDuplicate: true), isTrue);
+    expect(session.enqueueEvent(() async {}, isDuplicate: true), isFalse);
     // La otra mitad sigue libre para eventos nuevos.
-    expect(sesion.encadenarEvento(() async {}), isTrue);
-    expect(sesion.encadenarEvento(() async {}), isTrue);
-    expect(sesion.encadenarEvento(() async {}), isFalse);
+    expect(session.enqueueEvent(() async {}), isTrue);
+    expect(session.enqueueEvent(() async {}), isTrue);
+    expect(session.enqueueEvent(() async {}), isFalse);
     porton.complete();
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(sesion.enCadenaEventos, 0);
+    expect(session.eventsInChain, 0);
     almacen.close();
     await dir.delete(recursive: true);
   });
@@ -69,14 +69,14 @@ void main() {
   test('un trabajo que revienta no deja el contador trabado', () async {
     final dir = await Directory.systemTemp.createTemp('relay_cadena_err');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final sesion =
-        Sesion(almacen, trabajadoresVerificacion: 0, topeCadenaEventos: 1);
+    final session =
+        Session(almacen, verificationWorkers: 0, eventChainCap: 1);
     expect(
-        sesion.encadenarEvento(() async => throw StateError('boom')), isTrue);
-    expect(sesion.encadenarEvento(() async {}), isFalse);
+        session.enqueueEvent(() async => throw StateError('boom')), isTrue);
+    expect(session.enqueueEvent(() async {}), isFalse);
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(sesion.enCadenaEventos, 0);
-    expect(sesion.encadenarEvento(() async {}), isTrue);
+    expect(session.eventsInChain, 0);
+    expect(session.enqueueEvent(() async {}), isTrue);
     almacen.close();
     await dir.delete(recursive: true);
   });

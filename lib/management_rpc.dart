@@ -13,7 +13,7 @@ import 'http_authorization.dart';
 import 'group_cache.dart';
 import 'limits.dart';
 import 'verification_pool.dart';
-import 'sesion.dart';
+import 'session.dart';
 
 /// The NIP-86 method names this relay supports, returned as-is
 /// by the `supportedmethods` RPC call.
@@ -52,8 +52,8 @@ const methods86 = [
   'listblockedips',
 ];
 
-bool _isAdmin(Sesion s, String pubkey) =>
-    s.admins.contains(pubkey) || s.identidad?.publicKey == pubkey;
+bool _isAdmin(Session s, String pubkey) =>
+    s.admins.contains(pubkey) || s.identity?.publicKey == pubkey;
 
 /// Validates the NIP-98 Authorization header
 /// (lib/http_authorization.dart) and that the signer is an
@@ -74,7 +74,7 @@ bool _isAdmin(Sesion s, String pubkey) =>
 /// Returns the admin pubkey, or null, plus whether the
 /// verification pool was saturated.
 Future<({String? pubkey, bool saturated})> _authorize(
-    Sesion session, HttpRequest req, List<int> body) async {
+    Session session, HttpRequest req, List<int> body) async {
   final uri = req.uri;
   final pathQuery =
       '${uri.path.isEmpty ? '/' : uri.path}${uri.hasQuery ? '?${uri.query}' : ''}';
@@ -90,7 +90,7 @@ Future<({String? pubkey, bool saturated})> _authorize(
     return (pubkey: null, saturated: false);
   }
   final signature =
-      session.poolVerificacion.verify(event.pubkey, event.id, event.sig);
+      session.verificationPool.verify(event.pubkey, event.id, event.sig);
   if (signature == null) return (pubkey: null, saturated: true);
   final result = await signature;
   return (
@@ -106,7 +106,7 @@ Future<({String? pubkey, bool saturated})> _authorize(
 /// JSON-RPC method named in the body against the relay's
 /// management state and answers `{"result": ..., "error": ...}`
 /// as JSON. Unknown methods and bad parameters answer 400.
-Future<void> handleRpc(Sesion session, HttpRequest req) async {
+Future<void> handleRpc(Session session, HttpRequest req) async {
   void respond(int status, Object? result, String? error) {
     req.response
       ..statusCode = status
@@ -199,7 +199,7 @@ Future<void> handleRpc(Sesion session, HttpRequest req) async {
       ? request['params'] as List
       : const [];
   String p(int i) => i < params.length ? '${params[i]}' : '';
-  final g = session.gestion;
+  final g = session.management;
   try {
     final Object? result = switch (method) {
       'supportedmethods' => methods86,
@@ -273,23 +273,23 @@ bool _kind(dynamic g, String type, List params, {String? removeFrom}) {
   return _addToList(g, type, '$kind', '', removeFrom: removeFrom);
 }
 
-bool _banEvent(Sesion session, String id, String reason) {
-  _addToList(session.gestion, 'banevent', id, reason, removeFrom: 'allowevent');
-  session.almacen.db.execute('DELETE FROM event_tags WHERE event_id = ?', [id]);
-  session.almacen.db.execute('DELETE FROM events WHERE id = ?', [id]);
+bool _banEvent(Session session, String id, String reason) {
+  _addToList(session.management, 'banevent', id, reason, removeFrom: 'allowevent');
+  session.store.db.execute('DELETE FROM event_tags WHERE event_id = ?', [id]);
+  session.store.db.execute('DELETE FROM events WHERE id = ?', [id]);
   // If it was group moderation/metadata, the cached state
   // (and the hidden-groups one) is now stale.
   invalidateGroupCache(session);
   return true;
 }
 
-bool _role(Sesion session, List params) {
+bool _role(Session session, List params) {
   String? s(int i) =>
       i < params.length && params[i] != null ? '${params[i]}' : null;
   int? n(int i) => i < params.length ? (params[i] as num?)?.toInt() : null;
   final id = s(0);
   if (id == null || id.isEmpty) throw ArgumentError('falta id de rol');
-  session.gestion.saveRole(id, s(1), s(2), n(3), n(4));
+  session.management.saveRole(id, s(1), s(2), n(3), n(4));
   publishRole(session, id, s(1), s(2), n(3), n(4));
   return true;
 }
@@ -299,8 +299,8 @@ bool _deleteRole(dynamic g, String id) {
   return true;
 }
 
-bool _assign(Sesion session, String pubkey, String? role) {
-  final g = session.gestion;
+bool _assign(Session session, String pubkey, String? role) {
+  final g = session.management;
   if (role != null && !g.roleExists(role)) {
     throw ArgumentError('rol inexistente');
   }

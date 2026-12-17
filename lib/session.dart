@@ -1,0 +1,850 @@
+/// Shared relay state: connected clients and their
+/// subscriptions, plus the per-connection limits and queues.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'sqlite_store.dart';
+import 'group_cache.dart';
+import 'output_queue.dart';
+import 'ws_connection.dart';
+import 'event.dart';
+import 'management.dart';
+import 'hex.dart';
+import 'identity.dart';
+import 'filter.dart';
+import 'limits.dart';
+import 'verification_pool.dart';
+import 'cache_lru.dart';
+import 'relay_config.dart';
+
+/// A live subscription: connection, subId and its filters.
+/// This is the reference kept by the id/kind/author/tag
+/// indexes of [Session].
+typedef Subscription = ({WsConnection ws, String subId, List<Filter> filters});
+
+/// The shared state of one relay instance.
+///
+/// Holds every live connection and subscription, the
+/// subscription indexes used for live broadcast, the
+/// ordered EVENT processing chain, AUTH challenges, rate
+/// limits and the bounded outbound queues. Handlers read
+/// and update it; it does not parse wire messages itself.
+class Session {
+  /// Creates the session state over [store].
+  ///
+  /// Optional values default to the effective [RelayConfig]
+  /// (relay.toml plus environment); explicit arguments win,
+  /// which is how tests shrink limits without flooding.
+  Session(this.store,
+      {this.identity,
+      Set<String>? admins,
+      String? publicUrl,
+      int? minPowDifficulty,
+      int? connectionsPerIpCap,
+      int? connectionsCap,
+      int? verificationWorkers,
+      int verificationQueueCap = maxVerificationQueue,
+      RelayConfig? config,
+      int? outputQueueCap,
+      this.httpBurst = httpBurstPerIp,
+      this.httpPerSecond = httpPerIpPerSecond,
+      this.upgradeBurst = upgradeBurstPerIp,
+      this.upgradesPerSecond = upgradesPerIpPerSecond,
+      this.pendingClaimsCap = maxPendingClaims,
+      this.negRecordsCap = maxNegRecordsPerConnection,
+      this.eventChainCap = maxEventChain})
+      : config = config ?? RelayConfig.current,
+        admins = admins ?? (config ?? RelayConfig.current).admins,
+        publicUrl = publicUrl ?? (config ?? RelayConfig.current).publicUrl,
+        minPowDifficulty =
+            minPowDifficulty ?? (config ?? RelayConfig.current).minPow,
+        connectionsPerIpCap = connectionsPerIpCap ??
+            (config ?? RelayConfig.current).maxConnectionsPerIp,
+        connectionsCap =
+            connectionsCap ?? (config ?? RelayConfig.current).maxConnections,
+        outputQueueCap =
+            outputQueueCap ?? (config ?? RelayConfig.current).outputQueueBytes,
+        globalGroupCache = groupCacheFor(store, config ?? RelayConfig.current),
+        management = Management(store.db),
+        verificationPool = VerificationPool(
+            workers: verificationWorkers, queueCap: verificationQueueCap);
+
+  /// The SQLite event store behind this relay.
+  final SqliteStore store;
+
+  /// The NIP-86/43/62 management state kept in SQLite.
+  final Management management;
+
+  /// The effective configuration (relay.toml plus
+  /// environment): NIP-11 identity, per-cache MB budgets
+  /// and limits (see relay_config.dart).
+  final RelayConfig config;
+
+  /// Isolate pool verifying Schnorr signatures in parallel;
+  /// the main thread serves WebSocket, SQLite and broadcast.
+  final VerificationPool verificationPool;
+
+  /// Chain of verified EVENT jobs in arrival order:
+  /// signatures verify in parallel, but storing,
+  /// broadcasting and answering OK happen in the order
+  /// each event entered, as when everything was
+  /// synchronous. A kind 5 never overtakes the event it
+  /// deletes, an old replaceable never overwrites the new
+  /// one by finishing verification first, and a duplicate
+  /// is detected against the first. The chain is bounded:
+  /// the normal path enters through the pool (bounded
+  /// queue) and the exact duplicate, which skips it, is
+  /// bounded by [eventChainCap] (see limits.dart).
+  Future<void> _eventChain = Future<void>.value();
+  var _eventsInChain = 0;
+
+  /// Cap on jobs in the EVENT chain; configurable so tests
+  /// need not flood 1,024 events.
+  final int eventChainCap;
+
+  /// Jobs in the EVENT chain right now (waiting plus running).
+  int get eventsInChain => _eventsInChain;
+
+  /// True if the job entered the chain; false if it is full
+  /// and the caller must reject with `rate-limited` without
+  /// storing. An exact duplicate may only take half the
+  /// chain, so a duplicate flood cannot starve new events.
+  bool enqueueEvent(Future<void> Function() task, {bool isDuplicate = false}) {
+    final cap = isDuplicate ? eventChainCap ~/ 2 : eventChainCap;
+    if (_eventsInChain >= cap) return false;
+    _eventsInChain++;
+    _eventChain = _eventChain
+        .then((_) => task())
+        .catchError((Object e, StackTrace s) =>
+            stderr.writeln('error procesando EVENT: $e\n$s'))
+        .whenComplete(() => _eventsInChain--);
+    return true;
+  }
+
+  /// Relay identity (signs NIP-43) and extra NIP-86 admins.
+  final RelayIdentity? identity;
+  final Set<String> admins;
+
+  /// Public relay URL (ws://...), for NIP-62/86/98. When
+  /// null it is derived from each request's Host header.
+  final String? publicUrl;
+
+  /// NIP-13: minimum proof-of-work difficulty required of
+  /// every EVENT. 0 (the default) requires none.
+  final int minPowDifficulty;
+
+  /// Live NIP-77 negentropy sessions per connection:
+  /// subId to state.
+  final negentropySessions = <WsConnection, Map<String, Object>>{};
+
+  /// Live NIP-43 invite (kind 28935) per connection: a
+  /// repeated REQ reuses it instead of minting a new claim.
+  final invites = <WsConnection, Event>{};
+
+  /// Cap on pending claims for automatic minting;
+  /// configurable so tests need not mint 1,000.
+  final int pendingClaimsCap;
+
+  /// Cap on Negentropy records kept per connection across
+  /// all its sessions; configurable for tests.
+  final int negRecordsCap;
+
+  /// Global NIP-29 group cache, shared by every session of
+  /// this store under its own MB budget, not per connection.
+  final GroupCache globalGroupCache;
+
+  /// View of the global state cache (kept for tests and
+  /// benches that measure its size).
+  CacheLruBytes<String, Object?> get groupCache => globalGroupCache.states;
+
+  /// Live subscriptions per connection: subId to filters.
+  final clients = <WsConnection, Map<String, List<Filter>>>{};
+
+  /// Subscription index by kind for live broadcast:
+  /// testing every event against every live subscription
+  /// cost O(connections x 20 subs x 10 filters) on the
+  /// main thread — measured with
+  /// banco/bench_difusion_kinds.py, 90 connections with
+  /// 18,000 filters of foreign kinds raised a kind 1 OK
+  /// from 3.83 to 4.92 ms median, and at the 1,000
+  /// connection cap it would be 200,000 filters per event.
+  /// A filter with `kinds` can only match if the event
+  /// kind is in its list (Filter.matches), so each
+  /// subscription is indexed under every kind it asks
+  /// for; those with some filter without `kinds` go to
+  /// [_subsWithoutKinds] and are always candidates. A
+  /// filter with `kinds: []` never matches and indexes
+  /// nothing. Semantics do not change: broadcast tests
+  /// only the candidates with matches, and a subscription
+  /// in both sets is tested once.
+  final _subsByKind = <int, Set<Subscription>>{};
+  final _subsWithoutKinds = <Subscription>{};
+
+  /// Cap on the kind union for kind indexing, like the
+  /// id/author/tag caps below: a valid REQ brings up to
+  /// 10 filters x 1,000 distinct kinds, and uncapped the
+  /// subscription stayed referenced under all 10,000
+  /// kinds (200,000 references per connection with its 20
+  /// subs), retained while it lived and walked whole on
+  /// put/remove — measured with
+  /// banco/bench_difusion_kinds_grande.py, 30 connections
+  /// x 20 such subs took 20.7 s to build and raised RSS
+  /// from 348 to 676 MB; with the cap, 11.4 s and 351 to
+  /// 504 MB (what remains is the kind list the client
+  /// sent and the filter retains). Over the cap the
+  /// subscription goes to [_subsWithoutKinds] (always a
+  /// candidate, tested with matches, whose kind set is
+  /// O(1)): it creates no new worst case per event,
+  /// because omitting `kinds` already leaves the sub in
+  /// that set with a minimal REQ. An honest feed kind
+  /// list stays far below 64.
+  static const _maxIndexedKinds = 64;
+
+  /// Subscriptions in both sets (some filter without
+  /// `kinds` and another with kinds): the only ones that
+  /// can come out twice from [candidates]. With none,
+  /// building the candidates needs no deduplication —
+  /// before, a fresh seen set was built per broadcast
+  /// event, hashing every candidate even with no possible
+  /// overlap, costing ~1.9 ms/event with 1,800 kinds[1]
+  /// candidates of a foreign author
+  /// (banco/bench_candidatas.dart; over WS with Python
+  /// users, banco/bench_candidatas.py).
+  final _mixedSubs = <Subscription>{};
+
+  /// Index by id for live broadcast: a subscription
+  /// where EVERY filter asks for exact `ids` (hex64, as
+  /// REQ requires) can only match if the event id is in
+  /// the union of those ids, so it is indexed under each
+  /// one and enters no other index. Without this, 90
+  /// connections x 20 ids-only[foreign] subs (the client
+  /// waiting on one specific event) fell into
+  /// [_subsWithoutKinds] and were 1,800 candidates tested
+  /// with matches on every honest event (~90 µs/event on
+  /// the main thread, banco/bench_difusion_id.dart; WS
+  /// controls with Python users,
+  /// banco/bench_difusion_id.py; at the 1,000 connection
+  /// cap it would be 20,000, ~1 ms/event). The per-sub id
+  /// cap bounds the references the index multiplies: a
+  /// large list still goes by kind/without kinds, as
+  /// before. A filter without `ids`, or with a non-exact
+  /// hex64 id (prefix), disqualifies the whole
+  /// subscription: that filter could match any id. Tested
+  /// before author and tag: it is the most selective
+  /// index.
+  final _subsById = <String, Set<Subscription>>{};
+  static const _maxIndexedIds = 16;
+
+  /// Index by author for live broadcast: a subscription
+  /// where EVERY filter asks for exact `authors` (hex64,
+  /// as REQ requires) can only match if the event author
+  /// is in the union of those authors, so it is indexed
+  /// under each one and enters neither the kind index nor
+  /// [_subsWithoutKinds]. Without this, 90 connections x
+  /// 20 kinds[1] subs of a foreign author were 1,800
+  /// candidates tested with matches on every honest kind
+  /// 1 (~89 µs/event on the main thread,
+  /// banco/bench_difusion_autor.dart; WS controls with
+  /// Python users, banco/bench_difusion_autor.py; at the
+  /// 1,000 connection cap it would be 20,000, ~1
+  /// ms/event). The per-sub author cap bounds the
+  /// references the index multiplies: a large follow list
+  /// still goes by the kind index, as before. A filter
+  /// without `authors`, or with a non-exact hex64 author
+  /// (prefix), disqualifies the whole subscription: that
+  /// filter could match any author.
+  final _subsByAuthor = <String, Set<Subscription>>{};
+  static const _maxIndexedAuthors = 16;
+
+  /// Index by tag for live broadcast: a subscription
+  /// where EVERY filter shares a tag letter (`#t`
+  /// hashtag, `#h` group, `#p` mentions) can only match
+  /// if the event carries that letter with a value from
+  /// the filters' union, so it is indexed under each
+  /// (letter, value) of the common letter with the
+  /// smallest union and enters neither the kind index nor
+  /// [_subsWithoutKinds]. Without this, 90 connections x
+  /// 20 subs kinds[1] #t[foreign] were 1,800 candidates
+  /// tested with matches on every honest kind 1 (~336
+  /// µs/event on the main thread,
+  /// banco/bench_difusion_tag.dart; WS controls with
+  /// Python users, banco/bench_difusion_tag.py; at the
+  /// 1,000 connection cap it would be 20,000, ~3.7
+  /// ms/event). The per-sub value cap bounds the
+  /// references the index multiplies: a large list still
+  /// goes by the kind index, as before. Tested after the
+  /// author index, which is more selective; a filter
+  /// without the common letter disqualifies the whole
+  /// subscription.
+  final _subsByTag = <(String, String), Set<Subscription>>{};
+  static const _maxIndexedTagValues = 16;
+
+  /// (common letter, value union) of a tag-indexable
+  /// subscription (see [_subsByTag]), or null if it goes
+  /// by kind/without kinds. The empty union (every filter
+  /// with that letter in `[]`) never matches and is
+  /// indexed nowhere.
+  (String, Set<String>)? _tagOf(List<Filter> filters) {
+    if (filters.isEmpty) return null;
+    var common = filters.first.tagFilters.keys.toSet();
+    for (final f in filters.skip(1)) {
+      common.retainWhere(f.tagFilters.containsKey);
+      if (common.isEmpty) return null;
+    }
+    (String, Set<String>)? best;
+    for (final letter in common) {
+      final values = <String>{};
+      var overCap = false;
+      for (final f in filters) {
+        for (final value in f.tagFilters[letter]!) {
+          values.add(value);
+          if (values.length > _maxIndexedTagValues) {
+            overCap = true;
+            break;
+          }
+        }
+        if (overCap) break;
+      }
+      if (overCap) continue;
+      if (best == null || values.length < best.$2.length) {
+        best = (letter, values);
+        if (values.isEmpty) break;
+      }
+    }
+    return best;
+  }
+
+  /// Exact ids of an id-indexable subscription (see
+  /// [_subsById]), or null if it goes by another index.
+  /// The empty union (every filter with `ids: []`) never
+  /// matches and is indexed nowhere.
+  Set<String>? _idsOf(List<Filter> filters) {
+    if (filters.isEmpty) return null;
+    final ids = <String>{};
+    for (final f in filters) {
+      final fromFilter = f.ids;
+      if (fromFilter == null) return null;
+      for (final id in fromFilter) {
+        if (id.length != 64) return null;
+        ids.add(id);
+        if (ids.length > _maxIndexedIds) return null;
+      }
+    }
+    return ids;
+  }
+
+  /// Exact authors of an author-indexable subscription
+  /// (see [_subsByAuthor]), or null if it goes by
+  /// kind/without kinds. The empty union (every filter
+  /// with `authors: []`) never matches and is indexed
+  /// nowhere.
+  Set<String>? _authorsOf(List<Filter> filters) {
+    if (filters.isEmpty) return null;
+    final authors = <String>{};
+    for (final f in filters) {
+      final fromFilter = f.authors;
+      if (fromFilter == null) return null;
+      for (final author in fromFilter) {
+        if (author.length != 64) return null;
+        authors.add(author);
+        if (authors.length > _maxIndexedAuthors) return null;
+      }
+    }
+    return authors;
+  }
+
+  /// (requested kinds, goes to without-kinds?) of a
+  /// subscription, to index and deindex it the same way.
+  /// It goes to without-kinds if some filter has no
+  /// `kinds` or if the union passes [_maxIndexedKinds]
+  /// (then kinds comes back empty: indexed under no kind
+  /// and not mixed). The cut is early: putting/removing a
+  /// 10,000-kind sub does not build the whole union to
+  /// decide.
+  (Set<int>, bool) _kindsOf(List<Filter> filters) {
+    final kinds = <int>{};
+    var withoutKinds = false;
+    for (final f in filters) {
+      if (f.kinds == null) {
+        withoutKinds = true;
+      } else {
+        for (final kind in f.kinds!) {
+          kinds.add(kind);
+          if (kinds.length > _maxIndexedKinds) return (const {}, true);
+        }
+      }
+    }
+    return (kinds, withoutKinds);
+  }
+
+  /// Registers or replaces subscription [subId] of [ws] in
+  /// the client map and the id/kind/author/tag indexes, in
+  /// the same step.
+  void putSubscription(WsConnection ws, String subId, List<Filter> filters) {
+    final subs = clients[ws];
+    if (subs == null) return;
+    removeSubscription(ws, subId);
+    subs[subId] = filters;
+    final ref = (ws: ws, subId: subId, filters: filters);
+    final ids = _idsOf(filters);
+    if (ids != null) {
+      for (final id in ids) {
+        _subsById.putIfAbsent(id, () => {}).add(ref);
+      }
+      return;
+    }
+    final authors = _authorsOf(filters);
+    if (authors != null) {
+      for (final author in authors) {
+        _subsByAuthor.putIfAbsent(author, () => {}).add(ref);
+      }
+      return;
+    }
+    final tag = _tagOf(filters);
+    if (tag != null) {
+      for (final value in tag.$2) {
+        _subsByTag.putIfAbsent((tag.$1, value), () => {}).add(ref);
+      }
+      return;
+    }
+    final (kinds, withoutKinds) = _kindsOf(filters);
+    if (withoutKinds) {
+      _subsWithoutKinds.add(ref);
+      if (kinds.isNotEmpty) _mixedSubs.add(ref);
+    }
+    for (final kind in kinds) {
+      _subsByKind.putIfAbsent(kind, () => {}).add(ref);
+    }
+  }
+
+  /// Drops subscription [subId] of [ws] (CLOSE, rejected or
+  /// replaced REQ, disconnect) from the map and the indexes
+  /// at once, so no reference outlives the close.
+  void removeSubscription(WsConnection ws, String subId) {
+    final filters = clients[ws]?.remove(subId);
+    if (filters == null) return;
+    final ref = (ws: ws, subId: subId, filters: filters);
+    final ids = _idsOf(filters);
+    if (ids != null) {
+      for (final id in ids) {
+        final bucket = _subsById[id];
+        if (bucket != null && bucket.remove(ref) && bucket.isEmpty) {
+          _subsById.remove(id);
+        }
+      }
+      return;
+    }
+    final authors = _authorsOf(filters);
+    if (authors != null) {
+      for (final author in authors) {
+        final bucket = _subsByAuthor[author];
+        if (bucket != null && bucket.remove(ref) && bucket.isEmpty) {
+          _subsByAuthor.remove(author);
+        }
+      }
+      return;
+    }
+    final tag = _tagOf(filters);
+    if (tag != null) {
+      for (final value in tag.$2) {
+        final key = (tag.$1, value);
+        final bucket = _subsByTag[key];
+        if (bucket != null && bucket.remove(ref) && bucket.isEmpty) {
+          _subsByTag.remove(key);
+        }
+      }
+      return;
+    }
+    _subsWithoutKinds.remove(ref);
+    _mixedSubs.remove(ref);
+    for (final kind in _kindsOf(filters).$1) {
+      final bucket = _subsByKind[kind];
+      if (bucket != null && bucket.remove(ref) && bucket.isEmpty) {
+        _subsByKind.remove(kind);
+      }
+    }
+  }
+
+  /// Subscriptions that could match [event]: the kindless
+  /// ones plus those indexed under its kind, id, author or
+  /// a tag (letter, value) pair, without repeats. Callers
+  /// still confirm each candidate with the filter itself.
+  /// The only possible overlaps are without-kinds ∩ kind
+  /// (mixed) and a tag sub under two values the event
+  /// carries at once: without them each set is iterated
+  /// as is (or concatenated unhashed) and only with them
+  /// is the contains/seen set paid per candidate. The
+  /// returned iterable may be the live set, as before:
+  /// whoever broadcasts does not drop subscriptions in
+  /// the same step (queue saturation defers the drop to a
+  /// microtask, see [register]).
+  Iterable<Subscription> candidates(Event event) {
+    final byKind = _subsByKind[event.kind];
+    final byId = _subsById[event.id];
+    final byAuthor = _subsByAuthor[event.pubkey];
+    final hasKind = byKind != null && byKind.isNotEmpty;
+    final hasId = byId != null && byId.isNotEmpty;
+    final hasAuthor = byAuthor != null && byAuthor.isNotEmpty;
+    // Tag buckets the event touches, without repeating
+    // the same bucket if the event repeats the value.
+    final byTag = <Set<Subscription>>[];
+    if (_subsByTag.isNotEmpty) {
+      for (final t in event.tags) {
+        if (t.length < 2 || t[0].length != 1) continue;
+        final bucket = _subsByTag[(t[0], t[1])];
+        if (bucket != null &&
+            bucket.isNotEmpty &&
+            !byTag.any((c) => identical(c, bucket))) {
+          byTag.add(bucket);
+        }
+      }
+    }
+    final sources = (_subsWithoutKinds.isEmpty ? 0 : 1) +
+        (hasKind ? 1 : 0) +
+        (hasId ? 1 : 0) +
+        (hasAuthor ? 1 : 0) +
+        byTag.length;
+    if (sources == 0) return const [];
+    if (sources == 1) {
+      if (_subsWithoutKinds.isNotEmpty) return _subsWithoutKinds;
+      if (hasKind) return byKind;
+      if (hasId) return byId;
+      if (hasAuthor) return byAuthor;
+      return byTag.single;
+    }
+    return () sync* {
+      yield* _subsWithoutKinds;
+      if (hasKind) {
+        if (_mixedSubs.isEmpty) {
+          yield* byKind;
+        } else {
+          for (final sub in byKind) {
+            if (!_subsWithoutKinds.contains(sub)) yield sub;
+          }
+        }
+      }
+      if (hasId) yield* byId;
+      if (hasAuthor) yield* byAuthor;
+      if (byTag.length == 1) {
+        yield* byTag.single;
+      } else if (byTag.length > 1) {
+        final seen = <Subscription>{};
+        for (final bucket in byTag) {
+          for (final sub in bucket) {
+            if (seen.add(sub)) yield sub;
+          }
+        }
+      }
+    }();
+  }
+
+  /// WebSocket connection caps (see limits.dart);
+  /// configurable so tests need not open 100 connections.
+  final int connectionsPerIpCap;
+  final int connectionsCap;
+
+  /// Per-connection outbound queue cap (see limits.dart);
+  /// configurable to test the cutoff without 16 MiB.
+  final int outputQueueCap;
+
+  /// Bounded outbound queue of each live connection
+  /// (backpressure).
+  final outputQueues = <WsConnection, OutputQueue>{};
+
+  /// Registers a freshly upgraded connection: empty
+  /// subscriptions, its IP for the quota and a bounded
+  /// outbound pump. A saturated queue (a client that does
+  /// not read) drops that connection and cools its IP down.
+  void register(WsConnection ws, String ip) {
+    clients[ws] = {};
+    ips[ws] = ip;
+    late final OutputQueue queue;
+    queue = OutputQueue(outputQueueCap, onSaturate: () {
+      // Slow consumer = abuse disconnect: the IP cools
+      // down before it can reconnect (reconnect wait
+      // config).
+      markIpAbuse(ip);
+      Future.microtask(() async {
+        forget(ws);
+        await queue.pumpDone
+            .timeout(const Duration(seconds: 5), onTimeout: () {});
+        try {
+          await ws.close(1008, 'consumidor lento: cola de salida llena');
+        } catch (_) {}
+      });
+    });
+    outputQueues[ws] = queue;
+    queue.pump(ws);
+  }
+
+  /// Orderly close when stopping the relay: waits for the
+  /// pump to deliver what is queued before the close frame;
+  /// if it does not drain in 2 seconds it closes anyway.
+  Future<void> closeConnection(WsConnection ws) async {
+    final queue = outputQueues[ws];
+    forget(ws);
+    if (queue != null) {
+      await queue.pumpDone
+          .timeout(const Duration(seconds: 2), onTimeout: () {});
+    }
+    try {
+      await ws.close();
+    } catch (_) {}
+  }
+
+  /// IP of each live connection; the quota reservation is
+  /// made before the upgrade and released on close or on a
+  /// failed upgrade.
+  final ips = <WsConnection, String>{};
+  final _connectionsByIp = <String, int>{};
+  var _connections = 0;
+
+  /// Reserves one connection slot for [ip]; false when the
+  /// global or per-IP cap is already reached.
+  bool reserveConnection(String ip) {
+    if (_connections >= connectionsCap ||
+        (_connectionsByIp[ip] ?? 0) >= connectionsPerIpCap) {
+      return false;
+    }
+    _connections++;
+    _connectionsByIp[ip] = (_connectionsByIp[ip] ?? 0) + 1;
+    return true;
+  }
+
+  /// Releases a slot previously reserved for [ip].
+  void releaseReservation(String ip) {
+    _connections--;
+    final left = (_connectionsByIp[ip] ?? 1) - 1;
+    if (left <= 0) {
+      _connectionsByIp.remove(ip);
+    } else {
+      _connectionsByIp[ip] = left;
+    }
+  }
+
+  /// NIP-42: AUTH challenge issued per connection and the
+  /// pubkeys already authenticated on it. The challenge is
+  /// issued on demand, not on connect.
+  final challenges = <WsConnection, String>{};
+  final authenticated = <WsConnection, Set<String>>{};
+
+  /// Per-connection rate limit buckets (see limits.dart).
+  final buckets = <WsConnection, TokenBucket>{};
+
+  /// True if [ws] may send another message within its
+  /// per-connection rate limit.
+  bool allowMessage(WsConnection ws) => buckets
+      .putIfAbsent(
+          ws,
+          () => TokenBucket(
+              burst: config.messageBurst, perSecond: config.messagesPerSecond))
+      .allow();
+
+  /// Per-IP reconnect cooldown after abuse
+  /// (config.reconnectWaitSeconds; 0 = disabled): IP to
+  /// the instant until which the WS upgrade is rejected
+  /// with 429. Only marked for abuse (full outbound
+  /// queue, excess connections, sustained rate limit),
+  /// never for a normal disconnect: the honest client
+  /// reconnects at once.
+  final _ipCooldown = <String, DateTime>{};
+  final _rateRejections = <WsConnection, int>{};
+
+  /// Marks [ip] as abusive: it must wait out the configured
+  /// reconnect cooldown before upgrading again. Never called
+  /// for a normal disconnect.
+  void markIpAbuse(String ip) {
+    final wait = config.reconnectWaitSeconds;
+    if (wait <= 0 || ip.isEmpty) return;
+    _ipCooldown[ip] = DateTime.now().add(Duration(seconds: wait));
+    // Pruning: the map does not grow with cooled old IPs.
+    if (_ipCooldown.length > 4096) {
+      final now = DateTime.now();
+      _ipCooldown.removeWhere((_, end) => end.isBefore(now));
+    }
+  }
+
+  /// Seconds [ip] still has to wait before reconnecting
+  /// (0 means it may connect now).
+  int reconnectWaitSeconds(String ip) {
+    final end = _ipCooldown[ip];
+    if (end == null) return 0;
+    final remaining = end.difference(DateTime.now()).inSeconds;
+    if (remaining <= 0) {
+      _ipCooldown.remove(ip);
+      return 0;
+    }
+    return remaining + 1;
+  }
+
+  /// Counts a rate-limit rejection; true once it is sustained
+  /// (200 on the connection) and it must be cut and cooled.
+  bool recordRateRejection(WsConnection ws) {
+    final n = (_rateRejections[ws] ?? 0) + 1;
+    _rateRejections[ws] = n;
+    if (n < 200) return false;
+    final ip = ips[ws];
+    if (ip != null) markIpAbuse(ip);
+    return true;
+  }
+
+  /// Cap on rate-limited notices per connection: reject
+  /// silently, warn at most once per second.
+  final rateNotices = <WsConnection, LimitedNotice>{};
+
+  /// True if a rate-limited notice may be sent to [ws] now.
+  bool shouldWarnRateLimit(WsConnection ws) =>
+      rateNotices.putIfAbsent(ws, LimitedNotice.new).shouldWarn();
+
+  /// HTTP rate limit per IP (see limits.dart); configurable
+  /// so tests need not make 60 requests.
+  final int httpBurst;
+  final int httpPerSecond;
+
+  /// Per-IP buckets (HTTP and WS upgrade) with pruning:
+  /// see [_IpBuckets].
+  late final _httpBuckets = _IpBuckets(httpBurst, httpPerSecond);
+  late final _upgradeBuckets = _IpBuckets(upgradeBurst, upgradesPerSecond);
+
+  /// WebSocket upgrade rate limit per IP; configurable so
+  /// tests need not make 120 handshakes.
+  final int upgradeBurst;
+  final int upgradesPerSecond;
+
+  /// Global upgrade bucket: bounds churn rotating IPs,
+  /// where each new IP brings its whole burst.
+  final _totalUpgradeBucket =
+      TokenBucket(burst: totalUpgradeBurst, perSecond: totalUpgradesPerSecond);
+
+  /// IPs with a live HTTP bucket (for tests and diagnostics).
+  int get httpBucketCount => _httpBuckets.count;
+
+  /// True if an HTTP request from [ip] is within its rate limit.
+  bool allowHttp(String ip) => _httpBuckets.allow(ip);
+
+  /// True if a WebSocket upgrade from [ip] is within pace
+  /// (per-IP and global buckets); false means churn, reject
+  /// with 429 before reserving a slot or handshaking.
+  bool allowUpgrade(String ip) =>
+      _upgradeBuckets.allow(ip) && _totalUpgradeBucket.allow();
+
+  /// Sends the connection's AUTH challenge, generating it
+  /// only the first time: it is per connection and reused,
+  /// so an AUTH already being signed stays valid.
+  /// Re-sending the same one does not change semantics
+  /// (the client that missed it receives it anyway) and
+  /// the per-request cost stays at the AUTH jsonEncode.
+  /// Measured with banco/bench_desafio_auth.py: 50 REQ on
+  /// one connection used to mint 50 distinct challenges
+  /// and the AUTH with the first was rejected for a
+  /// mismatched challenge; generating one cost ~60-90 µs
+  /// on the main thread (Random.secure + 32 bytes to
+  /// hex), chargeable 20 times/s per connection asking
+  /// kinds[1059] (x100 connections per IP).
+  String issueChallenge(WsConnection ws) {
+    var challenge = challenges[ws];
+    if (challenge == null) {
+      final rnd = Random.secure();
+      challenge = bytesToHex(List.generate(32, (_) => rnd.nextInt(256)));
+      challenges[ws] = challenge;
+    }
+    send(ws, ['AUTH', challenge]);
+    return challenge;
+  }
+
+  /// Forgets [ws] completely: releases its IP slot, drops its
+  /// subscriptions from every index and clears its AUTH,
+  /// negentropy, invite, rate-limit and queue state.
+  /// Idempotent; safe to call twice.
+  void forget(WsConnection ws) {
+    // Idempotent: onDone and stop() may call it twice.
+    final ip = ips.remove(ws);
+    if (ip != null) releaseReservation(ip);
+    // Drop the subscriptions from the id/kind/author/tag
+    // indexes before releasing the connection: otherwise
+    // broadcast would keep testing (and retaining) the
+    // filters of a client that already left.
+    for (final subId in clients[ws]?.keys.toList() ?? const <String>[]) {
+      removeSubscription(ws, subId);
+    }
+    clients.remove(ws);
+    challenges.remove(ws);
+    authenticated.remove(ws);
+    negentropySessions.remove(ws);
+    invites.remove(ws);
+    buckets.remove(ws);
+    _rateRejections.remove(ws);
+    rateNotices.remove(ws);
+    outputQueues.remove(ws)?.close();
+  }
+
+  /// Sends a wire message (a JSON array) to [ws], bounding
+  /// echoed control text (OK/CLOSED/NOTICE/NEG-ERR) first.
+  void send(WsConnection ws, List<dynamic> message) {
+    // Echo safety net (see limits.dart, boundedEcho):
+    // control replies never need more than maxEchoControl
+    // characters per element; a reason quoting a giant
+    // tag or a malformed id does not inflate the output.
+    // EVENT/EOSE/COUNT/AUTH/NEG-MSG are untouched: they
+    // carry already validated events or ids.
+    if (message.isNotEmpty &&
+        const {'OK', 'CLOSED', 'NOTICE', 'NEG-ERR'}.contains(message[0])) {
+      message = [
+        for (final e in message)
+          e is String ? boundedEcho(e, maxEchoControl) : e,
+      ];
+    }
+    sendText(ws, jsonEncode(message));
+  }
+
+  /// Sends a text message through the connection's bounded
+  /// outbound queue, UTF-8 encoded once; silently dropped
+  /// when there is no queue (already forgotten or cut).
+  void sendText(WsConnection ws, String text) {
+    outputQueues[ws]?.enqueue(text);
+  }
+
+  /// Sends already UTF-8-encoded bytes: broadcast encodes
+  /// once per subId and shares the bytes across subscribers.
+  /// Silently dropped when there is no queue.
+  void sendBytes(WsConnection ws, Uint8List bytes) {
+    outputQueues[ws]?.enqueueBytes(bytes);
+  }
+
+  /// Waits for [ws]'s outbound queue to drain (large REQ
+  /// replies go out in batches).
+  Future<void> waitForDrain(WsConnection ws) =>
+      outputQueues[ws]?.waitForDrain() ?? Future<void>.value();
+}
+
+/// Per-IP token buckets with last-use pruning, so rotating
+/// IPs cannot grow the map without bound; pruning is
+/// amortized to at most one scan per second.
+class _IpBuckets {
+  _IpBuckets(this.burst, this.perSecond);
+
+  final int burst;
+  final int perSecond;
+  final _buckets = <String, (TokenBucket, int)>{};
+  var _lastPruneMs = 0;
+
+  int get count => _buckets.length;
+
+  bool allow(String ip) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (_buckets.length > 4096 && now - _lastPruneMs >= 1000) {
+      _lastPruneMs = now;
+      final inactiveMs = burst * 1000 ~/ perSecond;
+      _buckets.removeWhere((_, v) => now - v.$2 >= inactiveMs);
+    }
+    final bucket =
+        _buckets[ip]?.$1 ?? TokenBucket(burst: burst, perSecond: perSecond);
+    _buckets[ip] = (bucket, now);
+    return bucket.allow();
+  }
+}

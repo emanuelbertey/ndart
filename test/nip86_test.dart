@@ -103,7 +103,7 @@ void main() {
     pedido = await pedir(cli, 'rol', {
       'kinds': [33534]
     });
-    expect(pedido.eventos.single['pubkey'], t.identidad.publicKey);
+    expect(pedido.eventos.single['pubkey'], t.identity.publicKey);
     await rpc('assignrole', [yo.publicKey, 'mod'], quien: admin);
     pedido = await pedir(cli, 'lista', {
       'kinds': [13534]

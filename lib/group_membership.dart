@@ -13,7 +13,7 @@ import 'group_invites.dart';
 import 'group_gate.dart';
 import 'group_publication.dart';
 import 'group_rebuild.dart';
-import 'sesion.dart';
+import 'session.dart';
 import 'group_tags.dart';
 
 /// One instance per membership event: the session, connection,
@@ -25,7 +25,7 @@ class GroupMembershipHandler {
       this.session, this.ws, this.e, this._id, this._state, this._ok);
 
   /// The session that received the event.
-  final Sesion session;
+  final Session session;
 
   /// The WebSocket connection the event arrived on.
   final WsConnection ws;
@@ -55,7 +55,7 @@ class GroupMembershipHandler {
       return;
     }
     ensureGroupInvites(session);
-    session.almacen.db.execute(
+    session.store.db.execute(
         'INSERT OR IGNORE INTO nip29_invites (grupo, hash) '
         'VALUES (?, ?)',
         [_id, groupInviteHash(_id, code)]);
@@ -76,7 +76,7 @@ class GroupMembershipHandler {
     var withInvite = false;
     if (code != null && code.isNotEmpty) {
       ensureGroupInvites(session);
-      final rows = session.almacen.db.select(
+      final rows = session.store.db.select(
           'SELECT usado FROM nip29_invites '
           'WHERE grupo = ? AND hash = ?',
           [_id, groupInviteHash(_id, code)]);
@@ -96,7 +96,7 @@ class GroupMembershipHandler {
           'código de invitación (NIP-29)');
       return;
     }
-    if (session.identidad == null) {
+    if (session.identity == null) {
       _ok(
           false,
           'restricted: relay sin identidad no puede '
@@ -104,19 +104,19 @@ class GroupMembershipHandler {
       return;
     }
     if (withInvite) {
-      session.almacen.db.execute(
+      session.store.db.execute(
           'UPDATE nip29_invites SET usado = 1 '
           'WHERE grupo = ? AND hash = ?',
           [_id, groupInviteHash(_id, code!)]);
     }
-    final joinEvent = Event.create(session.identidad!.keys,
+    final joinEvent = Event.create(session.identity!.keys,
         kind: 9000,
         content: 'join aceptado por el relay',
         tags: [
           ['h', _id],
           ['p', e.pubkey],
         ]);
-    session.almacen.save(joinEvent);
+    session.store.save(joinEvent);
     invalidateGroupCache(session, _id);
     _ok(true, 'info: bienvenido a $_id');
     broadcastGroup(session, joinEvent);
@@ -131,21 +131,21 @@ class GroupMembershipHandler {
       _ok(false, 'duplicate: no sos miembro de $_id');
       return;
     }
-    if (session.identidad == null) {
+    if (session.identity == null) {
       _ok(
           false,
           'restricted: relay sin identidad no puede '
           'procesar leaves (NIP-29)');
       return;
     }
-    final leaveEvent = Event.create(session.identidad!.keys,
+    final leaveEvent = Event.create(session.identity!.keys,
         kind: 9001,
         content: 'leave procesado por el relay',
         tags: [
           ['h', _id],
           ['p', e.pubkey],
         ]);
-    session.almacen.save(leaveEvent);
+    session.store.save(leaveEvent);
     invalidateGroupCache(session, _id);
     _ok(true, 'info: saliste de $_id');
     broadcastGroup(session, leaveEvent);

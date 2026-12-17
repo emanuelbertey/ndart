@@ -128,7 +128,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']), [cita.id]);
 
     // Rechazos: ninguno se guarda (cantidad no cambia).
-    final antes = rt.almacen.totalCount;
+    final antes = rt.store.totalCount;
     Future<void> rechaza(Event e, String pista) async {
       final ok = await publicar(cBeto, e);
       print('rechaza ($pista) -> $ok');
@@ -221,7 +221,7 @@ void main() {
             ],
             createdAt: ahora + 15),
         'q roto');
-    expect(rt.almacen.totalCount, antes,
+    expect(rt.store.totalCount, antes,
         reason: 'un repost rechazado quedó guardado');
 
     final info = await rt.info11();

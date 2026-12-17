@@ -13,19 +13,19 @@ import '../ws_connection.dart';
 import '../authentication.dart';
 import '../event.dart';
 import '../verification_pool.dart';
-import '../sesion.dart';
+import '../session.dart';
 
 /// Has this connection already reached the cap of authenticated
 /// pubkeys, and would this one be a new entry? (See limits.dart,
 /// maxAuthenticatedPerConnection.)
-bool _atCap(Sesion session, WsConnection ws, String pubkey) {
-  final authenticated = session.autenticados[ws];
+bool _atCap(Session session, WsConnection ws, String pubkey) {
+  final authenticated = session.authenticated[ws];
   return authenticated != null &&
       authenticated.length >= session.config.maxAuthenticatedPerConnection &&
       !authenticated.contains(pubkey);
 }
 
-String _capReason(Sesion session) =>
+String _capReason(Session session) =>
     'blocked: máximo ${session.config.maxAuthenticatedPerConnection} pubkeys '
     'autenticadas por conexión';
 
@@ -47,23 +47,23 @@ String _capReason(Sesion session) =>
 /// challenge in the meantime is never authenticated against the
 /// old one, and the pubkey cap is re-checked so a parallel burst
 /// of AUTH messages cannot exceed it.
-void handleAuth(Sesion session, WsConnection ws, List<dynamic> message) {
+void handleAuth(Session session, WsConnection ws, List<dynamic> message) {
   final event = message.length >= 2 ? Event.fromJson(message[1]) : null;
   if (event == null) {
-    session.enviar(ws, ['NOTICE', 'error: AUTH mal formado']);
+    session.send(ws, ['NOTICE', 'error: AUTH mal formado']);
     return;
   }
-  final challenge = session.desafios[ws];
+  final challenge = session.challenges[ws];
   final reason = authReasonWithoutSignature(event, challenge);
   if (reason != null) {
-    session.enviar(ws, ['OK', event.id, false, reason]);
+    session.send(ws, ['OK', event.id, false, reason]);
     return;
   }
   // Per-connection pubkey cap, before paying for Schnorr: the
   // challenge is reused, and without a cap the set grew at
   // 20 per second forever (see limits.dart).
   if (_atCap(session, ws, event.pubkey)) {
-    session.enviar(ws, ['OK', event.id, false, _capReason(session)]);
+    session.send(ws, ['OK', event.id, false, _capReason(session)]);
     return;
   }
   // Same id+sig cache as EVENT (see event_handler.dart):
@@ -72,7 +72,7 @@ void handleAuth(Sesion session, WsConnection ws, List<dynamic> message) {
   // garbage signature, does not pay Schnorr in the pool again.
   final signatureCache = Event.signatureInCache(event.id, event.sig);
   if (signatureCache == false) {
-    session.enviar(
+    session.send(
         ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
     return;
   }
@@ -80,7 +80,7 @@ void handleAuth(Sesion session, WsConnection ws, List<dynamic> message) {
   if (signatureCache == true) {
     signature = Future.value(SignatureResult.valid);
   } else {
-    signature = session.poolVerificacion
+    signature = session.verificationPool
         .verify(event.pubkey, event.id, event.sig)
         ?.then((result) {
       Event.storeSignatureInCache(
@@ -90,7 +90,7 @@ void handleAuth(Sesion session, WsConnection ws, List<dynamic> message) {
   }
   if (signature == null) {
     // Backpressure: verification queue full, just like EVENT.
-    session.enviar(ws, [
+    session.send(ws, [
       'OK',
       event.id,
       false,
@@ -100,7 +100,7 @@ void handleAuth(Sesion session, WsConnection ws, List<dynamic> message) {
   }
   signature.then((result) {
     if (result == SignatureResult.invalid) {
-      session.enviar(
+      session.send(
           ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
       return;
     }
@@ -108,9 +108,9 @@ void handleAuth(Sesion session, WsConnection ws, List<dynamic> message) {
     // asked for a new challenge: never authenticate against an
     // old challenge, nor recreate state for a forgotten
     // connection.
-    if (!session.clientes.containsKey(ws) ||
-        session.desafios[ws] != challenge) {
-      session.enviar(ws, [
+    if (!session.clients.containsKey(ws) ||
+        session.challenges[ws] != challenge) {
+      session.send(ws, [
         'OK',
         event.id,
         false,
@@ -122,10 +122,10 @@ void handleAuth(Sesion session, WsConnection ws, List<dynamic> message) {
     // parallel and each one saw room on entry; the set never
     // exceeds the maximum even if the whole burst is new keys.
     if (_atCap(session, ws, event.pubkey)) {
-      session.enviar(ws, ['OK', event.id, false, _capReason(session)]);
+      session.send(ws, ['OK', event.id, false, _capReason(session)]);
       return;
     }
-    session.autenticados.putIfAbsent(ws, () => {}).add(event.pubkey);
-    session.enviar(ws, ['OK', event.id, true, '']);
+    session.authenticated.putIfAbsent(ws, () => {}).add(event.pubkey);
+    session.send(ws, ['OK', event.id, true, '']);
   });
 }

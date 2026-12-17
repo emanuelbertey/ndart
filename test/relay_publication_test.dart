@@ -63,7 +63,7 @@ interval_seconds = 60
     final seedReader = await seed.conectar();
     var request = await pedir(seedReader, 'q0', {
       'kinds': [10002, 30166, 10166],
-      'authors': [off.identidad.publicKey],
+      'authors': [off.identity.publicKey],
     });
     expect(request.eventos, isEmpty);
 
@@ -80,7 +80,7 @@ interval_seconds = 60
     for (var i = 0; i < 50 && events.length < 3; i++) {
       request = await pedir(seedReader, 'q$i', {
         'kinds': [10002, 30166, 10166],
-        'authors': [on.identidad.publicKey],
+        'authors': [on.identity.publicKey],
       });
       events = request.eventos;
       if (events.length < 3) {
@@ -90,7 +90,7 @@ interval_seconds = 60
     expect(events.map((e) => e['kind']).toSet(), {10002, 30166, 10166});
     for (final raw in events) {
       final e = Event.fromJson(raw)!;
-      expect(e.pubkey, on.identidad.publicKey);
+      expect(e.pubkey, on.identity.publicKey);
       expect(e.validate(), isNull, reason: 'signature kind ${e.kind}');
     }
     final list = events.singleWhere((e) => e['kind'] == 10002);

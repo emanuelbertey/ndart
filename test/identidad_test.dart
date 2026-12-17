@@ -27,12 +27,12 @@ void main() {
       final r = Process.runSync('icacls', [ruta]);
       expect(r.exitCode, 0);
       final acl = '${r.stdout}';
-      print('icacls identidad: $acl');
+      print('icacls identity: $acl');
       expect(acl.contains('Everyone'), isFalse);
       expect(acl.contains(r'BUILTIN\Users'), isFalse);
     } else {
       final modo = File(ruta).statSync().mode & 0x1ff;
-      print('permisos archivo identidad: ${modo.toRadixString(8)}');
+      print('permisos archivo identity: ${modo.toRadixString(8)}');
       expect(modo, 0x180, reason: '600 octal');
     }
 
@@ -41,7 +41,7 @@ void main() {
     expect(segunda.npub, primera.npub);
 
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(almacen, identidad: segunda);
+    final relay = RelayNostr(almacen, identity: segunda);
     await relay.escuchar(puerto: 0);
     final cliente = HttpClient();
     final pedido = await cliente.get('127.0.0.1', relay.puerto, '/');

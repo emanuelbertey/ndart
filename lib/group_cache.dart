@@ -23,7 +23,7 @@ import 'sqlite_store.dart';
 import 'cache_lru.dart';
 import 'relay_config.dart';
 import 'group_state.dart';
-import 'sesion.dart';
+import 'session.dart';
 
 /// The global group cache of one store. The [hidden] sets are
 /// shared between requests: do not mutate them.
@@ -112,5 +112,5 @@ GroupCache groupCacheFor(SqliteStore store, RelayConfig config) =>
 /// (moderation, join/leave, metadata kinds 39000-39005,
 /// NIP-09 deletion, vanish, NIP-86 banevent). With no [id],
 /// all cached states are dropped; the hidden sets always are.
-void invalidateGroupCache(Sesion session, [String? id]) =>
-    session.cacheGruposGlobal.invalidate(id);
+void invalidateGroupCache(Session session, [String? id]) =>
+    session.globalGroupCache.invalidate(id);

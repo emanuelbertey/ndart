@@ -1,4 +1,4 @@
-/// Difusión con lista de kinds grande (sesion.dart): la
+/// Difusión con lista de kinds grande (session.dart): la
 /// unión de kinds sobre el tope del índice (64) no se
 /// indexa bajo cada kind —un REQ válido trae 10 filtros x
 /// 1.000 kinds y multiplicaba la referencia de la

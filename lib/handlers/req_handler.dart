@@ -22,7 +22,7 @@ import '../remote_signing.dart';
 import '../hidden_groups.dart';
 import '../limits.dart';
 import '../direct_message.dart';
-import '../sesion.dart';
+import '../session.dart';
 
 /// Handles one REQ message from a client.
 ///
@@ -44,18 +44,18 @@ import '../sesion.dart';
 /// invite signed by the relay, bounded per connection and
 /// globally.
 Future<void> handleReq(
-    Sesion session, WsConnection ws, List<dynamic> message) async {
+    Session session, WsConnection ws, List<dynamic> message) async {
   // NIP-01: CLOSED is a MUST when rejecting a REQ (with the
   // subId when given); and a new REQ with the same id replaces
   // the old one, so on rejection the previous subscription is
   // dropped too.
   void reject(String subId, String reason) {
-    session.quitarSuscripcion(ws, subId);
-    session.enviar(ws, ['CLOSED', boundedEcho(subId), reason]);
+    session.removeSubscription(ws, subId);
+    session.send(ws, ['CLOSED', boundedEcho(subId), reason]);
   }
 
   if (message.length < 2 || message[1] is! String) {
-    session.enviar(ws, ['NOTICE', 'error: REQ sin subscription id']);
+    session.send(ws, ['NOTICE', 'error: REQ sin subscription id']);
     return;
   }
   final subId = message[1] as String;
@@ -79,7 +79,7 @@ Future<void> handleReq(
       return;
     }
   }
-  final subs = session.clientes[ws];
+  final subs = session.clients[ws];
   if (subs != null &&
       !subs.containsKey(subId) &&
       subs.length >= session.config.maxSubscriptions) {
@@ -106,8 +106,8 @@ Future<void> handleReq(
           requestsRemoteSigning(f.kinds) ||
           requestsWallet(f.kinds) ||
           requestsDirectMessage(f.kinds)) &&
-      (session.autenticados[ws]?.isEmpty ?? true)) {
-    session.emitirDesafio(ws);
+      (session.authenticated[ws]?.isEmpty ?? true)) {
+    session.issueChallenge(ws);
     reject(
         subId,
         'auth-required: kind 4/1059/21059/78/30078/31234/1234/10013/24133/23194/23195/23196/23197 '
@@ -115,8 +115,8 @@ Future<void> handleReq(
         'destinatario/dueño autenticado');
     return;
   }
-  session.ponerSuscripcion(ws, subId, filters);
-  final authenticated = session.autenticados[ws] ?? const <String>{};
+  session.putSubscription(ws, subId, filters);
+  final authenticated = session.authenticated[ws] ?? const <String>{};
   // NIP-29: a private/hidden group is not served to non-members.
   final hidden = hiddenGroups(session, authenticated);
   // Ids + size first (queryIdsWithMore): the JSON texts built
@@ -124,7 +124,7 @@ Future<void> handleReq(
   // result is never materialized (a REQ with limit=1000 of
   // 90 KB events retained ~90 MB while the client was not
   // reading, see banco/bench_req_memoria.py).
-  final (:ids, hasMore: hasMore) = session.almacen.queryIdsWithMore(filters,
+  final (:ids, hasMore: hasMore) = session.store.queryIdsWithMore(filters,
       authenticated: authenticated,
       hideGroups: hidden.messages,
       hideGroupMetadata: hidden.metadata);
@@ -140,7 +140,7 @@ Future<void> handleReq(
   // hasMore is null (overlap between filters or limit: 0).
   final hints = <String>[];
   if (hasMore ??
-      session.almacen.count(filters,
+      session.store.count(filters,
               authenticated: authenticated,
               hideGroups: hidden.messages,
               hideGroupMetadata: hidden.metadata) >
@@ -163,7 +163,7 @@ Future<void> handleReq(
       hidden.messages.isNotEmpty || hidden.metadata.isNotEmpty;
   final needsAuth = authenticated.isEmpty &&
       (canMatch1059 || mayHideGroups) &&
-      session.almacen.hasAuthHidden(filters,
+      session.store.hasAuthHidden(filters,
           hideGroups: hidden.messages, hideGroupMetadata: hidden.metadata);
   if (needsAuth) hints.add('auth');
   if (hints.isEmpty) hints.add('finish');
@@ -181,19 +181,19 @@ Future<void> handleReq(
   // and cut off the honest client (test/limits_test.dart,
   // large REQ). If the client closes or replaces the
   // subscription meanwhile, the reply is abandoned.
-  bool stillLive() => identical(session.clientes[ws]?[subId], filters);
-  final batchTarget = session.topeColaSalida ~/ 8;
+  bool stillLive() => identical(session.clients[ws]?[subId], filters);
+  final batchTarget = session.outputQueueCap ~/ 8;
   var from = 0;
   var count = (batchTarget ~/ session.config.maxMessage).clamp(1, 32);
   while (from < ids.length) {
     final to = from + count > ids.length ? ids.length : from + count;
-    final texts = session.almacen.bytesByIds(ids.sublist(from, to));
+    final texts = session.store.bytesByIds(ids.sublist(from, to));
     var bytes = 0;
     for (var i = from; i < to; i++) {
       final text = texts[ids[i]];
       if (text != null) {
         bytes += text.length;
-        session.enviarBytes(
+        session.sendBytes(
             ws,
             (BytesBuilder(copy: false)
                   ..add(prefix)
@@ -207,7 +207,7 @@ Future<void> handleReq(
       count = (count * batchTarget ~/ bytes).clamp(1, 1000);
     }
     if (from < ids.length) {
-      await session.esperarDrenaje(ws);
+      await session.waitForDrain(ws);
       if (!stillLive()) return;
     }
   }
@@ -220,34 +220,34 @@ Future<void> handleReq(
   // identity the claim is not created (before, the orphan row
   // stayed with no invite).
   if (filters.any((f) => f.kinds?.contains(28935) ?? false)) {
-    final previous = session.invitaciones[ws];
+    final previous = session.invites[ws];
     final previousClaim = previous?.tags
         .where((t) => t.length >= 2 && t[0] == 'claim')
         .map((t) => t[1])
         .firstOrNull;
     if (previous != null &&
         previousClaim != null &&
-        session.gestion.isValidClaim(previousClaim)) {
-      session.enviar(ws, ['EVENT', subId, previous.toJson()]);
-    } else if (session.identidad != null &&
-        session.gestion.claimCount() < session.topeClaimsPendientes) {
+        session.management.isValidClaim(previousClaim)) {
+      session.send(ws, ['EVENT', subId, previous.toJson()]);
+    } else if (session.identity != null &&
+        session.management.claimCount() < session.pendingClaimsCap) {
       final rnd = Random.secure();
       final claim = List.generate(
           16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
-      session.gestion.createClaim(claim);
+      session.management.createClaim(claim);
       final inv = invite(session, claim);
       if (inv != null) {
-        session.invitaciones[ws] = inv;
-        session.enviar(ws, ['EVENT', subId, inv.toJson()]);
+        session.invites[ws] = inv;
+        session.send(ws, ['EVENT', subId, inv.toJson()]);
       }
-    } else if (session.identidad != null) {
-      session.enviar(ws, [
+    } else if (session.identity != null) {
+      session.send(ws, [
         'NOTICE',
         'rate-limited: demasiadas invitaciones pendientes '
-            '(máximo ${session.topeClaimsPendientes})'
+            '(máximo ${session.pendingClaimsCap})'
       ]);
     }
   }
-  if (needsAuth) session.emitirDesafio(ws);
-  session.enviar(ws, ['EOSE', subId, hints]);
+  if (needsAuth) session.issueChallenge(ws);
+  session.send(ws, ['EOSE', subId, hints]);
 }

@@ -18,7 +18,7 @@ import '../remote_signing.dart';
 import '../hidden_groups.dart';
 import '../limits.dart';
 import '../direct_message.dart';
-import '../sesion.dart';
+import '../session.dart';
 
 /// Handles an already decoded COUNT message: validates the query
 /// id and the filters (count and values against the
@@ -27,9 +27,9 @@ import '../sesion.dart';
 /// exact count and `approximate: false`. Rejections go out as
 /// `NOTICE` (when there is no usable query id) or as `CLOSED`
 /// with the bounded query id.
-void handleCount(Sesion session, WsConnection ws, List<dynamic> message) {
+void handleCount(Session session, WsConnection ws, List<dynamic> message) {
   if (message.length < 3 || message[1] is! String) {
-    session.enviar(ws, ['NOTICE', 'error: COUNT sin query id o filtros']);
+    session.send(ws, ['NOTICE', 'error: COUNT sin query id o filtros']);
     return;
   }
   final queryId = message[1] as String;
@@ -37,12 +37,12 @@ void handleCount(Sesion session, WsConnection ws, List<dynamic> message) {
       queryId.length > 64 ||
       message.sublist(2).any((f) => f is! Map)) {
     session
-        .enviar(ws, ['CLOSED', boundedEcho(queryId), 'error: COUNT inválido']);
+        .send(ws, ['CLOSED', boundedEcho(queryId), 'error: COUNT inválido']);
     return;
   }
   final rawFilters = message.sublist(2);
   if (rawFilters.length > session.config.maxFilters) {
-    session.enviar(ws, [
+    session.send(ws, [
       'CLOSED',
       boundedEcho(queryId),
       'error: ${session.config.maxFilters} filtros máximo por COUNT'
@@ -53,7 +53,7 @@ void handleCount(Sesion session, WsConnection ws, List<dynamic> message) {
     final reason =
         invalidFilterReason(f as Map, session.config.maxFilterValues);
     if (reason != null) {
-      session.enviar(ws, ['CLOSED', boundedEcho(queryId), reason]);
+      session.send(ws, ['CLOSED', boundedEcho(queryId), reason]);
       return;
     }
   }
@@ -76,9 +76,9 @@ void handleCount(Sesion session, WsConnection ws, List<dynamic> message) {
           requestsRemoteSigning(f.kinds) ||
           requestsWallet(f.kinds) ||
           requestsDirectMessage(f.kinds)) &&
-      (session.autenticados[ws]?.isEmpty ?? true)) {
-    session.emitirDesafio(ws);
-    session.enviar(ws, [
+      (session.authenticated[ws]?.isEmpty ?? true)) {
+    session.issueChallenge(ws);
+    session.send(ws, [
       'CLOSED',
       boundedEcho(queryId),
       'auth-required: kind 4/1059/21059/78/30078/31234/1234/10013/24133/23194/23195/23196/23197 '
@@ -87,14 +87,14 @@ void handleCount(Sesion session, WsConnection ws, List<dynamic> message) {
     ]);
     return;
   }
-  session.enviar(ws, [
+  session.send(ws, [
     'COUNT',
     boundedEcho(queryId),
     {
       'count': () {
-        final authenticated = session.autenticados[ws] ?? const <String>{};
+        final authenticated = session.authenticated[ws] ?? const <String>{};
         final hidden = hiddenGroups(session, authenticated);
-        return session.almacen.count(filters,
+        return session.store.count(filters,
             authenticated: authenticated,
             hideGroups: hidden.messages,
             hideGroupMetadata: hidden.metadata);

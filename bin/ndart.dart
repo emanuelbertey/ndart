@@ -78,7 +78,7 @@ Future<void> _correr(List<String> args, {bool migratePlaintext = false}) async {
           migratePlaintextDatabase: migratePlaintext)
       : SqliteStore.open(ruta, config);
   final relay = RelayNostr(almacen,
-      identidad: identidad,
+      identity: identidad,
       config: config,
       publicUrl: publicUrl,
       trabajadoresVerificacion: int.tryParse(
@@ -124,8 +124,8 @@ Future<void> _correr(List<String> args, {bool migratePlaintext = false}) async {
       '${config.sqliteCacheMb}), cola de salida '
       '${config.outputQueueMb} MiB/conexión');
   stdout.writeln('verificación Schnorr: '
-      '${relay.sesion.poolVerificacion.workers} isolates, '
-      'cola máxima ${relay.sesion.poolVerificacion.queueCap}');
+      '${relay.session.verificationPool.workers} isolates, '
+      'cola máxima ${relay.session.verificationPool.queueCap}');
   // Solo la pública; la privada jamás se imprime.
   // Only the public key; the private one is never printed.
   stdout.writeln('identidad del relay: ${identidad.publicKey}');

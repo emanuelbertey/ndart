@@ -5,7 +5,7 @@ library;
 
 import '../ws_connection.dart';
 
-import '../sesion.dart';
+import '../session.dart';
 
 /// Handles one CLOSE message from a client.
 ///
@@ -16,8 +16,8 @@ import '../sesion.dart';
 /// message (missing or non-string id) and an unknown
 /// subscription id are silently ignored: NIP-01 defines no
 /// reply for CLOSE.
-void handleClose(Sesion session, WsConnection ws, List<dynamic> message) {
+void handleClose(Session session, WsConnection ws, List<dynamic> message) {
   if (message.length >= 2 && message[1] is String) {
-    session.quitarSuscripcion(ws, message[1] as String);
+    session.removeSubscription(ws, message[1] as String);
   }
 }
