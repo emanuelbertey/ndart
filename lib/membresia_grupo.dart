@@ -127,7 +127,7 @@ class ManejadorMembresiaGrupo {
           ['h', _id],
           ['p', e.pubkey],
         ]);
-    sesion.almacen.guardar(alta);
+    sesion.almacen.save(alta);
     invalidarCacheGrupo(sesion, _id);
     _ok(true, 'info: bienvenido a $_id');
     difundirGrupo(sesion, alta);
@@ -158,7 +158,7 @@ class ManejadorMembresiaGrupo {
           ['h', _id],
           ['p', e.pubkey],
         ]);
-    sesion.almacen.guardar(baja);
+    sesion.almacen.save(baja);
     invalidarCacheGrupo(sesion, _id);
     _ok(true, 'info: saliste de $_id');
     difundirGrupo(sesion, baja);

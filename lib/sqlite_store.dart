@@ -38,21 +38,21 @@ import 'sqlite_preparadas.dart';
 import 'ventana_busqueda.dart';
 
 /// SQLite-backed event store. Open it with
-/// [AlmacenSqlite.abrir] and hand it to `RelayNostr`.
+/// [SqliteStore.open] and hand it to `RelayNostr`.
 /// English: constructor from an already open [Database];
 /// [config] defaults to the current relay configuration.
-/// Most callers should use [AlmacenSqlite.abrir] instead.
-class AlmacenSqlite {
-  AlmacenSqlite(this._db, [RelayConfig? config])
+/// Most callers should use [SqliteStore.open] instead.
+class SqliteStore {
+  SqliteStore(this._db, [RelayConfig? config])
       : config = config ?? RelayConfig.current,
         _preparadas = SentenciasPreparadas(_db, config ?? RelayConfig.current),
         _portones = PortonesSqlite(_db) {
     _borrados = BorradosSqlite(_db, _preparadas);
     _guardado = GuardadoSqlite(_db, _preparadas, _borrados);
     _consultas = ConsultasSqlite(_preparadas, _portones,
-        VentanaBusqueda(_preparadas), _borrados.purgarExpirados, config);
+        VentanaBusqueda(_preparadas), _borrados.purgeExpired, config);
     _conteos = ConteosSqlite(
-        _db, _preparadas, _portones, _borrados.purgarExpirados, config);
+        _db, _preparadas, _portones, _borrados.purgeExpired, config);
   }
 
   final Database _db;
@@ -87,7 +87,7 @@ class AlmacenSqlite {
   /// protected events, deletions) still applies, in order.
   /// A different signature for the same id never takes this
   /// shortcut and is verified as usual.
-  bool yaGuardadoConFirma(String id, String sig) =>
+  bool alreadyStoredWithSignature(String id, String sig) =>
       _preparadas.existeConFirma.select([id, sig]).isNotEmpty;
 
   /// true si [e] es exactamente el evento ya guardado con ese
@@ -110,7 +110,7 @@ class AlmacenSqlite {
   /// hash, signature and shape validators when it entered, so
   /// the handler may skip all three; state- or time-dependent
   /// rules still apply, in order.
-  bool esDuplicadoExacto(Event e) {
+  bool isExactDuplicate(Event e) {
     final filas = _preparadas.filaPorId.select([e.id]);
     if (filas.isEmpty) return false;
     final f = filas.first;
@@ -143,13 +143,13 @@ class AlmacenSqlite {
   /// database at [ruta], applies the speed pragmas, creates
   /// the event tables and runs the schema migrations in
   /// user_version order before returning the store.
-  factory AlmacenSqlite.abrir(String ruta, [RelayConfig? config]) {
-    final db = sqlite3.open(ruta);
+  factory SqliteStore.open(String path, [RelayConfig? config]) {
+    final db = sqlite3.open(path);
     aplicarPragmasVelocidad(db, config);
     crearTablasEventos(db);
-    final almacen = AlmacenSqlite(db, config);
+    final almacen = SqliteStore(db, config);
     final esquema = EsquemaSqlite(
-        db, almacen._preparadas, almacen._borrados.purgarExpirados);
+        db, almacen._preparadas, almacen._borrados.purgeExpired);
     // Orden por user_version: tags es la 1 y expiración la 2;
     // al revés, la 2 taparía el backfill de tags de una base
     // vieja que todavía no lo hizo.
@@ -168,44 +168,44 @@ class AlmacenSqlite {
   /// English: NIP-40: deletes already-expired events from
   /// SQLite and returns how many were removed; with [limite]
   /// at most that batch, without it all of them.
-  int purgarExpirados([int? nowSeconds, int? limite]) =>
-      _borrados.purgarExpirados(nowSeconds, limite);
+  int purgeExpired([int? nowSeconds, int? limite]) =>
+      _borrados.purgeExpired(nowSeconds, limite);
 
   /// true si se guardó, false si ya existía o quedó reemplazado
   /// por uno más nuevo (reemplazable/direccionable, NIP-01).
   /// English: true when the event was stored, false when it
   /// already existed or a newer replaceable/addressable
   /// event superseded it (NIP-01).
-  bool guardar(Event e) => _guardado.guardar(e);
+  bool save(Event e) => _guardado.save(e);
 
   /// NIP-09: true si el autor ya pidió borrar este evento.
   /// English: NIP-09: true when the author already asked
   /// for this event to be deleted.
-  bool estaBorrado(Event e) => _borrados.estaBorrado(e);
+  bool isDeleted(Event e) => _borrados.isDeleted(e);
 
   /// Aplica un kind 5 (NIP-09). null si se aplicó, motivo si no.
   /// English: applies a kind 5 deletion request (NIP-09).
   /// Returns null when applied, or the reason when not.
-  String? aplicarBorrado(Event e) => _borrados.aplicarBorrado(e);
+  String? applyDeletion(Event e) => _borrados.applyDeletion(e);
 
   /// NIP-62: borra todo lo del autor hasta [hasta] y los gift
   /// wraps 1059 que lo p-taguean. Devuelve cuántos cayeron.
   /// English: NIP-62: deletes everything by [pubkey] up to
   /// [hasta], plus kind 1059 gift wraps p-tagging it.
   /// Returns how many events were removed.
-  int aplicarVanish(String pubkey, int hasta) =>
-      _borrados.aplicarVanish(pubkey, hasta);
+  int applyVanish(String pubkey, int hasta) =>
+      _borrados.applyVanish(pubkey, hasta);
 
   /// Consulta con filtros, todo en SQL (ver consultas_sqlite.dart).
   /// English: queries events by [filtros], entirely in SQL.
   /// [autenticados] holds pubkeys authenticated on the
   /// connection; [ocultarGrupos] and [ocultarMetadatosGrupos]
   /// hide group content/metadata the caller may not see.
-  List<Event> consultar(List<Filter> filtros,
+  List<Event> query(List<Filter> filtros,
           {Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},
           Set<String> ocultarMetadatosGrupos = const {}}) =>
-      _consultas.consultar(filtros,
+      _consultas.query(filtros,
           autenticados: autenticados,
           ocultarGrupos: ocultarGrupos,
           ocultarMetadatosGrupos: ocultarMetadatosGrupos);
@@ -248,24 +248,24 @@ class AlmacenSqlite {
 
   /// JSON de cada evento de [ids], por id.
   /// English: JSON text of each event in [ids], keyed by id.
-  Map<String, String> textosPorIds(List<String> ids) =>
-      _consultas.textosPorIds(ids);
+  Map<String, String> textsByIds(List<String> ids) =>
+      _consultas.textsByIds(ids);
 
-  /// Como [textosPorIds] pero en bytes UTF-8 de SQLite, para
+  /// Como [textsByIds] pero en bytes UTF-8 de SQLite, para
   /// mandar sin re-codificar (ver consultas_sqlite.dart).
-  /// English: like [textosPorIds] but as UTF-8 bytes built by
+  /// English: like [textsByIds] but as UTF-8 bytes built by
   /// SQLite, to send without re-encoding.
-  Map<String, Uint8List> bytesPorIds(List<String> ids) =>
-      _consultas.bytesPorIds(ids);
+  Map<String, Uint8List> bytesByIds(List<String> ids) =>
+      _consultas.bytesByIds(ids);
 
   /// NIP-45: cuántos eventos matchean los filtros, exacto.
   /// English: NIP-45: exact count of events matching
   /// [filtros], with the same visibility rules as [consultar].
-  int contar(List<Filter> filtros,
+  int count(List<Filter> filtros,
           {Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},
           Set<String> ocultarMetadatosGrupos = const {}}) =>
-      _conteos.contar(filtros,
+      _conteos.count(filtros,
           autenticados: autenticados,
           ocultarGrupos: ocultarGrupos,
           ocultarMetadatosGrupos: ocultarMetadatosGrupos);
@@ -273,38 +273,38 @@ class AlmacenSqlite {
   /// NIP-67 pista `auth`: ¿hay algo oculto por no autenticar?
   /// English: NIP-67 `auth` hint: is anything matching
   /// [filtros] hidden because the client is not authenticated?
-  bool hayOcultosPorAuth(List<Filter> filtros,
+  bool hasAuthHidden(List<Filter> filtros,
           {Set<String> ocultarGrupos = const {},
           Set<String> ocultarMetadatosGrupos = const {}}) =>
-      _conteos.hayOcultosPorAuth(filtros,
+      _conteos.hasAuthHidden(filtros,
           ocultarGrupos: ocultarGrupos,
           ocultarMetadatosGrupos: ocultarMetadatosGrupos);
 
   /// Registros (created_at, id) para negentropy NIP-77.
   /// English: (created_at, id) records matching [filtro],
   /// capped at [limite], for NIP-77 negentropy sync.
-  List<(int, String)> registros(Filter filtro,
+  List<(int, String)> records(Filter filtro,
           {required int limite,
           Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},
           Set<String> ocultarMetadatosGrupos = const {}}) =>
-      _conteos.registros(filtro,
+      _conteos.records(filtro,
           limite: limite,
           autenticados: autenticados,
           ocultarGrupos: ocultarGrupos,
           ocultarMetadatosGrupos: ocultarMetadatosGrupos);
 
   /// English: total number of events currently stored.
-  int get cantidad => _conteos.cantidad;
+  int get totalCount => _conteos.totalCount;
 
   /// English: runs PRAGMA optimize, closes the prepared
   /// statements and then the database. Do not use the store
   /// afterwards.
-  void cerrar() {
+  void close() {
     // PRAGMA optimize: ANALYZE acotado si conviene, para que el
     // planificador tenga estadísticas (sqlite.org/pragma.html).
     _db.execute('PRAGMA optimize');
-    _preparadas.cerrar();
+    _preparadas.close();
     _db.close();
   }
 }

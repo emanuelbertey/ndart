@@ -49,21 +49,21 @@ void main() {
       final (otra, _) = await pedirInvitacion(a, 'i$i');
       expect(otra, claimA);
     }
-    expect(gestion.cantidadClaims(), 1);
+    expect(gestion.claimCount(), 1);
 
     // Otra conexión acuña la suya; con eso se llega al techo (2).
     final b = await t.conectar();
     final (claimB, _) = await pedirInvitacion(b, 'i1');
     expect(claimB, isNotNull);
     expect(claimB, isNot(claimA));
-    expect(gestion.cantidadClaims(), 2);
+    expect(gestion.claimCount(), 2);
 
     // Una tercera ya no acuña: NOTICE rate-limited, sin fila nueva.
     final c = await t.conectar();
     final (claimC, avisos) = await pedirInvitacion(c, 'i1');
     expect(claimC, isNull);
     expect(avisos.single, startsWith('rate-limited:'));
-    expect(gestion.cantidadClaims(), 2);
+    expect(gestion.claimCount(), 2);
 
     // Al usarse un claim en un join, la misma conexión puede
     // acuñar una invitación nueva (la previa ya no es válida).
@@ -76,12 +76,12 @@ void main() {
           ['claim', claimA!],
         ]));
     expect(ok[2], isTrue, reason: '$ok');
-    expect(gestion.cantidadClaims(), 1);
+    expect(gestion.claimCount(), 1);
     final (claimA2, _) = await pedirInvitacion(a, 'i4');
     expect(claimA2, isNotNull);
     expect(claimA2, isNot(claimA));
-    expect(gestion.cantidadClaims(), 2);
+    expect(gestion.claimCount(), 2);
 
-    await t.cerrar();
+    await t.close();
   });
 }

@@ -83,7 +83,7 @@ Future<void> main() async {
   final identity = RelayIdentity.loadOrCreate('relay_identidad.key');
 
   // Open (or create) the SQLite database holding all events.
-  final store = AlmacenSqlite.abrir('relay.db', config);
+  final store = SqliteStore.open('relay.db', config);
 
   final relay = RelayNostr(store, identidad: identity, config: config);
   await relay.escuchar(puerto: 7777, host: '0.0.0.0');
@@ -97,7 +97,7 @@ Future<void> main() async {
 ```
 
 The public entry point `package:ndart/ndart.dart` exports
-`RelayNostr`, `AlmacenSqlite`, `RelayConfig`,
+`RelayNostr`, `SqliteStore`, `RelayConfig`,
 `RelayIdentity`, and the declared NIP lists
 (`nipsSoportados`, `extensionesNipSoportadas`). A commented,
 runnable version of this example lives in

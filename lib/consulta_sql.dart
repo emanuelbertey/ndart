@@ -78,14 +78,14 @@ class ConsultaSql {
 
   /// NIP-50: términos de `search` ya parseados y la condición
   /// sin los LIKE de contenido, para la ventana reciente de
-  /// `almacen_sqlite.dart`: traer los últimos eventos que
+  /// `sqlite_store.dart`: traer los últimos eventos que
   /// cumplen el resto del filtro y probar los términos en Dart
   /// sobre esa ventana acotada, en vez de rankear todas las
   /// coincidencias de la base.
   ///
   /// NIP-50: the already parsed `search` terms and the
   /// condition without the content LIKEs, for the recent
-  /// window in almacen_sqlite.dart: fetch the latest events
+  /// window in sqlite_store.dart: fetch the latest events
   /// matching the rest of the filter and test the terms in
   /// Dart over that bounded window, instead of ranking every
   /// match in the database.

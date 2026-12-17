@@ -198,7 +198,7 @@ String? invalidDelegationReason(Event evento) {
   var verifica = _tokensVerificados[clave];
   if (verifica == null) {
     verifica = verificarFirma(delegante, resumen, token);
-    _tokensVerificados.guardar(clave, verifica);
+    _tokensVerificados.save(clave, verifica);
   }
   if (!verifica) {
     return 'invalid: token de delegación no verifica '
@@ -284,7 +284,7 @@ bool? cachedDelegationToken(String clave) => _tokensVerificados[clave];
 /// [invalidDelegationReason] finds it instead of
 /// re-verifying synchronously.
 void cacheDelegationToken(String clave, bool verifica) =>
-    _tokensVerificados.guardar(clave, verifica);
+    _tokensVerificados.save(clave, verifica);
 
 /// Resultado de verificar el token por delegante+resumen+token.
 /// Presupuesto propio: cuarto de [cache] verification_mb en

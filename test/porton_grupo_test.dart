@@ -7,7 +7,7 @@
 /// para todos.
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/grupo_nip29.dart';
 import 'package:ndart/sesion.dart';
@@ -22,7 +22,7 @@ void main() {
   test('portonGrupo: privado, destinatario 9000, oculto y abierto', () async {
     final dir = await Directory.systemTemp.createTemp('porton_grupo');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     addTearDown(almacen.cerrar);
     final sesion = Sesion(almacen, trabajadoresVerificacion: 0);
 
@@ -37,7 +37,7 @@ void main() {
         );
 
     // Grupo privado y oculto creado por admin (miembro).
-    almacen.guardar(ev('crea', 9007, [
+    almacen.save(ev('crea', 9007, [
       ['h', 'club'],
       ['private'],
       ['hidden'],

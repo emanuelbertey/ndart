@@ -82,7 +82,7 @@ class SentenciasPreparadas {
       persistent: true);
 
   /// Fila completa por id, para comparar el duplicado exacto
-  /// campo a campo (AlmacenSqlite.esDuplicadoExacto).
+  /// campo a campo (SqliteStore.isExactDuplicate).
   ///
   /// Full row by id, to compare an exact duplicate field by
   /// field.
@@ -134,7 +134,7 @@ class SentenciasPreparadas {
     var stmt = _selectsPreparadas[sql];
     if (stmt == null) {
       stmt = _db.prepare(sql, persistent: true);
-      for (final (_, desalojada) in _selectsPreparadas.guardar(sql, stmt)) {
+      for (final (_, desalojada) in _selectsPreparadas.save(sql, stmt)) {
         desalojada.close();
       }
     }
@@ -192,7 +192,7 @@ class SentenciasPreparadas {
           '${List.filled(utiles.length, '(?, ?, ?, ?)').join(', ')}',
           persistent: true);
       for (final (_, desalojada)
-          in _insertTagsPorCantidad.guardar(utiles.length, stmt)) {
+          in _insertTagsPorCantidad.save(utiles.length, stmt)) {
         desalojada.close();
       }
     }
@@ -216,7 +216,7 @@ class SentenciasPreparadas {
   /// Cierra todas las sentencias preparadas y caches.
   ///
   /// Closes every prepared statement and both caches.
-  void cerrar() {
+  void close() {
     _stmtInsert?.close();
     _stmtExiste?.close();
     _stmtExisteConFirma?.close();

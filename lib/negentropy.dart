@@ -313,7 +313,7 @@ class Negentropy {
   ///
   /// Records retained by this session, for the per-connection
   /// cap in limites.dart.
-  int get cantidadRegistros => _items.length;
+  int get recordCount => _items.length;
 
   static int _compararRegistros(RegistroNegentropy a, RegistroNegentropy b) {
     final porTs = a.timestamp.compareTo(b.timestamp);

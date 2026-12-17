@@ -5,7 +5,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/cache_lru.dart';
 import 'package:ndart/relay_config.dart';
 import 'package:ndart/relay.dart';
@@ -140,10 +140,10 @@ max_message = 65536
         presupuestoBytes: 100,
         estimarBytes: (k, v) => k.length + v.length,
       );
-      cache.guardar('a', 'x' * 40);
-      cache.guardar('b', 'x' * 40);
+      cache.save('a', 'x' * 40);
+      cache.save('b', 'x' * 40);
       expect(cache['a'], isNotNull); // a queda reciente
-      cache.guardar('c', 'x' * 40); // desaloja b, el más viejo
+      cache.save('c', 'x' * 40); // desaloja b, el más viejo
       expect(cache.containsKey('b'), isFalse);
       expect(cache.containsKey('a'), isTrue);
       expect(cache.bytes, lessThanOrEqualTo(100));
@@ -154,7 +154,7 @@ max_message = 65536
         presupuestoBytes: 10,
         estimarBytes: (k, v) => k.length + v.length,
       );
-      cache.guardar('a', 'x' * 50);
+      cache.save('a', 'x' * 50);
       expect(cache.length, 0);
     });
 
@@ -165,9 +165,9 @@ max_message = 65536
           );
       final grupos = nuevo();
       final verificacion = nuevo();
-      verificacion.guardar('firma', 'x' * 40);
+      verificacion.save('firma', 'x' * 40);
       for (var i = 0; i < 50; i++) {
-        grupos.guardar('g$i', 'x' * 40);
+        grupos.save('g$i', 'x' * 40);
       }
       expect(verificacion.containsKey('firma'), isTrue);
       expect(grupos.bytes, lessThanOrEqualTo(100));
@@ -175,10 +175,10 @@ max_message = 65536
   });
 
   group('enfriamiento de reconexión por IP', () {
-    Future<({RelayNostr relay, AlmacenSqlite almacen, Directory dir})>
+    Future<({RelayNostr relay, SqliteStore almacen, Directory dir})>
         levantar(RelayConfig config) async {
       final dir = await Directory.systemTemp.createTemp('config_ws');
-      final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db', config);
+      final almacen = SqliteStore.open('${dir.path}/relay.db', config);
       final relay = RelayNostr(almacen, config: config);
       await relay.escuchar(puerto: 0);
       return (relay: relay, almacen: almacen, dir: dir);
@@ -192,7 +192,7 @@ max_message = 65536
       final r = await levantar(config);
       addTearDown(() async {
         await r.relay.detener();
-        r.almacen.cerrar();
+        r.almacen.close();
         await r.dir.delete(recursive: true);
       });
       final url = 'ws://127.0.0.1:${r.relay.puerto}';
@@ -208,7 +208,7 @@ max_message = 65536
           RelayConfig(maxConnectionsPerIp: 10, reconnectWaitSeconds: 5));
       addTearDown(() async {
         await r2.relay.detener();
-        r2.almacen.cerrar();
+        r2.almacen.close();
         await r2.dir.delete(recursive: true);
       });
       final url2 = 'ws://127.0.0.1:${r2.relay.puerto}';
@@ -223,7 +223,7 @@ max_message = 65536
           RelayConfig(maxConnectionsPerIp: 1, reconnectWaitSeconds: 0));
       addTearDown(() async {
         await r3.relay.detener();
-        r3.almacen.cerrar();
+        r3.almacen.close();
         await r3.dir.delete(recursive: true);
       });
       final url3 = 'ws://127.0.0.1:${r3.relay.puerto}';
@@ -247,7 +247,7 @@ max_message = 65536
       final r = await levantar(config);
       addTearDown(() async {
         await r.relay.detener();
-        r.almacen.cerrar();
+        r.almacen.close();
         await r.dir.delete(recursive: true);
       });
       final cliente = HttpClient();

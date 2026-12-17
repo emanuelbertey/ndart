@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/relay_config.dart';
 import 'package:ndart/identity.dart';
 import 'package:ndart/relay.dart';
@@ -63,7 +63,7 @@ Future<void> _correr(List<String> args) async {
   }
   final publicUrl = config.effectivePublicUrl(puerto);
   if (publicUrl != null) config = config.copyWith(publicUrl: publicUrl);
-  final almacen = AlmacenSqlite.abrir(ruta, config);
+  final almacen = SqliteStore.open(ruta, config);
   final relay = RelayNostr(almacen,
       identidad: identidad,
       config: config,
@@ -123,5 +123,5 @@ Future<void> _correr(List<String> args) async {
   stdout.writeln('Ctrl+C para detener.');
   await ProcessSignal.sigint.watch().first;
   await relay.detener();
-  almacen.cerrar();
+  almacen.close();
 }

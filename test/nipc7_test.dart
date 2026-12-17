@@ -5,7 +5,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
@@ -16,7 +16,7 @@ import 'cliente_ws.dart';
 void main() {
   test('NIP-C7: chat kind 9 con respuestas q y canal h', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nipc7_test');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final url = 'ws://127.0.0.1:${relay.puerto}';
@@ -137,7 +137,7 @@ void main() {
     await ana.ws.close();
     await beto.ws.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

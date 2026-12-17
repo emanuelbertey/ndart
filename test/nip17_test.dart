@@ -5,7 +5,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
@@ -17,7 +17,7 @@ import 'nip42_test.dart' show auth;
 void main() {
   test('NIP-17: 1059 solo para su destinatario autenticado', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nip17_test');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final ana = NostrKeys.generate(); // destinataria
@@ -159,7 +159,7 @@ void main() {
     expect(info['supported_nips'], contains(17));
 
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

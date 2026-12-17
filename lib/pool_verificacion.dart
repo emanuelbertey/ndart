@@ -281,7 +281,7 @@ class PoolVerificacion {
   /// kills the isolates. If something hangs, after 5 seconds
   /// it kills them anyway and completes whatever is pending
   /// by verifying locally.
-  Future<void> cerrar() async {
+  Future<void> close() async {
     if (_cerrado) return;
     _cerrado = true;
     final fin = DateTime.now().add(const Duration(seconds: 5));

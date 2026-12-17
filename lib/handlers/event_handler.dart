@@ -81,7 +81,7 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     return;
   }
   // Exact duplicate already stored (field by field against the
-  // row, AlmacenSqlite.esDuplicadoExacto): it already passed
+  // row, SqliteStore.isExactDuplicate): it already passed
   // hash, signature and shape validators when it came in, so
   // all three are skipped — re-verifying Schnorr saturated the
   // pool (banco/bench_duplicado.py) and re-hashing plus
@@ -93,7 +93,7 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   // deletion, groups) as with any other event. A stored id
   // with any differing field does not take the shortcut: it
   // goes on below, where the hash does not match.
-  if (sesion.almacen.esDuplicadoExacto(evento)) {
+  if (sesion.almacen.isExactDuplicate(evento)) {
     if (sesion.poolVerificacion.trabajadores == 0) {
       _procesar(sesion, ws, evento, duplicadoExacto: true);
     } else if (!sesion.encadenarEvento(
@@ -272,7 +272,7 @@ void _procesar(Sesion sesion, ConexionWs ws, Event evento,
     return;
   }
   // NIP-09: what its author deleted does not come back in.
-  if (sesion.almacen.estaBorrado(evento)) {
+  if (sesion.almacen.isDeleted(evento)) {
     sesion.enviar(ws, [
       'OK',
       evento.id,
@@ -285,7 +285,7 @@ void _procesar(Sesion sesion, ConexionWs ws, Event evento,
   // stored and broadcast, so subscribers learn of the deletion.
   if (evento.kind == 5) {
     invalidarCacheGrupo(sesion);
-    final motivoBorrado = sesion.almacen.aplicarBorrado(evento);
+    final motivoBorrado = sesion.almacen.applyDeletion(evento);
     if (motivoBorrado != null) {
       sesion.enviar(ws, ['OK', evento.id, false, motivoBorrado]);
       return;
@@ -302,7 +302,7 @@ void _procesar(Sesion sesion, ConexionWs ws, Event evento,
     }
     if (vanishApplies(evento, sesion.publicUrl)) {
       invalidarCacheGrupo(sesion);
-      sesion.almacen.aplicarVanish(evento.pubkey, evento.createdAt);
+      sesion.almacen.applyVanish(evento.pubkey, evento.createdAt);
       g.registrarVanish(
           evento.pubkey, evento.createdAt, jsonEncode(evento.toJson()));
       sesion.enviar(ws, ['OK', evento.id, true, '']);
@@ -350,7 +350,7 @@ void _procesar(Sesion sesion, ConexionWs ws, Event evento,
     return;
   }
   // Ephemeral (20000-29999): broadcast but not stored.
-  final nuevo = evento.isEphemeral || sesion.almacen.guardar(evento);
+  final nuevo = evento.isEphemeral || sesion.almacen.save(evento);
   if (nuevo && evento.kind >= 39000 && evento.kind <= 39005) {
     invalidarCacheGrupo(sesion, evento.dIdentifier);
   }

@@ -4,7 +4,7 @@
 /// Deletions and tombstones: NIP-09 (kind 5), NIP-62 (vanish),
 /// the NIP-40 expiration purge, and replaceable-coordinate
 /// candidates. This is the SQLite side of deletion handling;
-/// the relay-facing entry points live on `AlmacenSqlite`.
+/// the relay-facing entry points live on `SqliteStore`.
 library;
 
 import 'dart:convert';
@@ -52,7 +52,7 @@ String dDesdeTags(String tagsJson) {
 /// Deletion and tombstone operations over the events tables.
 ///
 /// One instance wraps the open [Database] plus the relay's
-/// prepared statements; `AlmacenSqlite` owns it and forwards
+/// prepared statements; `SqliteStore` owns it and forwards
 /// its public deletion methods here.
 class BorradosSqlite {
   /// Creates the helper over an open database and the shared
@@ -157,7 +157,7 @@ class BorradosSqlite {
   /// deleted (the per-query path), without it everything is
   /// purged (database open). When nothing has expired this is
   /// a single cheap probe with no write.
-  int purgarExpirados([int? nowSeconds, int? limite]) {
+  int purgeExpired([int? nowSeconds, int? limite]) {
     final ahora =
         nowSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
     if (limite != null) {
@@ -210,7 +210,7 @@ class BorradosSqlite {
   /// nobody can pre-delete someone else's events; the one
   /// exception is NIP-59, where the recipient of a gift wrap
   /// (kind 1059) may tombstone the wrap that `p`-tags them.
-  bool estaBorrado(Event e) {
+  bool isDeleted(Event e) {
     // Prepared: lo paga cada EVENT en el handler (y guardar);
     // sin preparar eran ~9 µs de parseo SQL por evento
     // (banco/bench_guardar.dart).
@@ -280,7 +280,7 @@ class BorradosSqlite {
   /// may delete the wrap `p`-tagging them. If any target
   /// belongs to someone else nothing is applied and the
   /// rejection reason is returned; null means it applied.
-  String? aplicarBorrado(Event e) {
+  String? applyDeletion(Event e) {
     final borrado = Deletion.fromEvent(e);
     // Por lotes, no por id: un kind 5 puede traer ~1.000 ids en
     // un mensaje (tope 128 KiB) y el camino viejo corría tres
@@ -445,7 +445,7 @@ class BorradosSqlite {
   /// NIP-62: deletes everything by the author up to [hasta],
   /// plus the gift wraps (kind 1059) that `p`-tag them, in one
   /// transaction. Returns how many events were removed.
-  int aplicarVanish(String pubkey, int hasta) {
+  int applyVanish(String pubkey, int hasta) {
     final ids = _db.select(
         'SELECT id FROM events WHERE pubkey = ? AND created_at <= ? '
         'UNION SELECT e.id FROM events e JOIN event_tags t '

@@ -9,7 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
@@ -22,13 +22,13 @@ String _basura(String semilla) =>
 
 Future<ClienteWs> _levantar() async {
   final dir = await Directory.systemTemp.createTemp('firma_repetida');
-  final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+  final almacen = SqliteStore.open('${dir.path}/relay.db');
   final relay = RelayNostr(almacen,
       trabajadoresVerificacion: 2, colaVerificacion: 64);
   await relay.escuchar(puerto: 0);
   addTearDown(() async {
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
   return ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));

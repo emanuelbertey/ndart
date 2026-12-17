@@ -25,7 +25,7 @@ void main() {
     expect(r.eventos, hasLength(2));
     expect(r.eose[2], contains('more'));
     expect((await t.info11())['supported_nips'], contains(67));
-    await t.cerrar();
+    await t.close();
   });
 
   test('NIP-67 auth con AUTH antes del EOSE', () async {
@@ -50,7 +50,7 @@ void main() {
     final m2 = await cli.siguiente();
     expect(m2[0], 'EOSE');
     expect(m2[2], contains('auth'));
-    await t.cerrar();
+    await t.close();
   });
 
   test('NIP-67 kinds[1] con wraps guardados no pide AUTH', () async {
@@ -80,6 +80,6 @@ void main() {
     final m = await cli.siguiente();
     expect(m[0], 'EOSE');
     expect(m[2], ['finish']);
-    await t.cerrar();
+    await t.close();
   });
 }

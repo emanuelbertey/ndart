@@ -9,7 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
@@ -20,7 +20,7 @@ void main() {
   test('textos SQL == eventos Dart, escapes incluidos', () async {
     final dir = await Directory.systemTemp.createTemp('req_textos');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final contenidos = [
       'simple',
       'comillas "dobles" y \'simples\'',
@@ -30,7 +30,7 @@ void main() {
       '{"json": "embebido", "tags": []}',
     ];
     for (var i = 0; i < contenidos.length; i++) {
-      almacen.guardar(Event(
+      almacen.save(Event(
         id: hexDe('texto-$i'),
         pubkey: hexDe('autor-textos'),
         createdAt: 1700000000 + i,
@@ -87,7 +87,7 @@ void main() {
       expect(porIds.hayMas, eventos.hayMas, reason: '$caso');
       expect(porIds.ids, [for (final e in eventos.eventos) e.id],
           reason: '$caso');
-      final tanda = almacen.textosPorIds(porIds.ids);
+      final tanda = almacen.textsByIds(porIds.ids);
       expect([
         for (final id in porIds.ids) jsonDecode(tanda[id]!)
       ], [
@@ -95,12 +95,12 @@ void main() {
       ], reason: '$caso');
       // Y en bytes (el camino del handler REQ): exactamente el
       // UTF-8 del texto, escapes y unicode incluidos.
-      final tandaBytes = almacen.bytesPorIds(porIds.ids);
+      final tandaBytes = almacen.bytesByIds(porIds.ids);
       expect(tandaBytes.keys.toSet(), tanda.keys.toSet(), reason: '$caso');
       for (final id in porIds.ids) {
         expect(tandaBytes[id], utf8.encode(tanda[id]!), reason: '$caso $id');
       }
     }
-    almacen.cerrar();
+    almacen.close();
   });
 }

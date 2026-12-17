@@ -68,7 +68,7 @@ class ConsultasSqlite {
   /// holds the authenticated pubkeys allowed to see private
   /// events; [ocultarGrupos] and [ocultarMetadatosGrupos]
   /// hide the named groups and their metadata.
-  List<Event> consultar(List<Filter> filtros,
+  List<Event> query(List<Filter> filtros,
           {Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},
           Set<String> ocultarMetadatosGrupos = const {}}) =>
@@ -149,7 +149,7 @@ class ConsultasSqlite {
 
   /// Como [consultarTextosConMas] pero solo los ids, en el mismo
   /// orden y con la misma pista: el handler REQ trae los textos
-  /// por tandas con [textosPorIds] entre drenajes de la cola de
+  /// por tandas con [textsByIds] entre drenajes de la cola de
   /// salida, en vez de materializar todo el resultado antes de
   /// mandar. Un REQ limit=1000 sobre eventos de 90 KB retenía
   /// ~90 MB de textos mientras el cliente no leía (RSS +111 MB
@@ -162,7 +162,7 @@ class ConsultasSqlite {
   ///
   /// Like [consultarTextosConMas] but only the ids, in the
   /// same order and with the same hint: the REQ handler
-  /// fetches the texts in batches with [textosPorIds]
+  /// fetches the texts in batches with [textsByIds]
   /// between drains of the output queue, instead of
   /// materializing the whole result before sending, so a
   /// large result does not sit in memory while the client
@@ -193,10 +193,10 @@ class ConsultasSqlite {
   /// [consultarIdsConMas]. An id deleted — or expired
   /// (NIP-40) — between the query and the batch simply does
   /// not come back.
-  Map<String, String> textosPorIds(List<String> ids) =>
+  Map<String, String> textsByIds(List<String> ids) =>
       _jsonPorIds(ids, blob: false);
 
-  /// Como [textosPorIds] pero el JSON de cada evento en bytes
+  /// Como [textsByIds] pero el JSON de cada evento en bytes
   /// UTF-8 ya hechos por SQLite (`CAST(... AS BLOB)`): es el
   /// camino del handler REQ, que manda bytes. Con texto, cada
   /// evento pagaba tres pasadas en el hilo principal —
@@ -211,7 +211,7 @@ class ConsultasSqlite {
   /// El tramo de servir solo, A/B interleaved en un proceso
   /// Dart sobre los mismos 1.000 eventos: 20,4 → 7,5 ms.
   ///
-  /// Like [textosPorIds] but each event's JSON as UTF-8 bytes
+  /// Like [textsByIds] but each event's JSON as UTF-8 bytes
   /// already built by SQLite (`CAST(... AS BLOB)`): this is
   /// the REQ handler path, which sends bytes. With text, every
   /// event paid three passes on the main thread — materialize
@@ -219,7 +219,7 @@ class ConsultasSqlite {
   /// `["EVENT",subId,` prefix and UTF-8 encode it in the
   /// output queue — to reach the same bytes SQLite already
   /// held in UTF-8.
-  Map<String, Uint8List> bytesPorIds(List<String> ids) =>
+  Map<String, Uint8List> bytesByIds(List<String> ids) =>
       _jsonPorIds(ids, blob: true);
 
   Map<String, T> _jsonPorIds<T>(List<String> ids, {required bool blob}) {

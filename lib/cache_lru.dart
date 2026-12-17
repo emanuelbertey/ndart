@@ -79,7 +79,7 @@ class CacheLruBytes<K, V> {
   /// entries so the caller can release their resources (for
   /// example, prepared statements). An entry larger than the
   /// whole budget is not stored.
-  List<(K, V)> guardar(K clave, V valor) {
+  List<(K, V)> save(K clave, V valor) {
     final desalojados = <(K, V)>[];
     final previa = _entradas.remove(clave);
     if (previa != null) _bytes -= previa.$2;

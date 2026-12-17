@@ -151,7 +151,7 @@ class ManejadorModeracionGrupo {
       _ok(false, motivo);
       return;
     }
-    if (!sesion.almacen.guardar(e)) {
+    if (!sesion.almacen.save(e)) {
       _ok(false, 'duplicate: ya estaba');
       return;
     }
@@ -168,7 +168,7 @@ class ManejadorModeracionGrupo {
       bool miembros = false,
       bool pins = false,
       String info = ''}) {
-    if (!sesion.almacen.guardar(e)) {
+    if (!sesion.almacen.save(e)) {
       _ok(false, 'duplicate: ya estaba');
       return;
     }

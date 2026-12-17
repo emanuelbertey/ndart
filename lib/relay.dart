@@ -9,7 +9,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-import 'almacen_sqlite.dart';
+import 'sqlite_store.dart';
 import 'conexion_ws.dart';
 import 'identity.dart';
 import 'nips_soportados.dart';
@@ -48,7 +48,7 @@ class RelayNostr {
   /// configuration loaded from `relay.toml` is used.
   /// [intervaloPing] and [idleHttp] tune the WebSocket ping
   /// and the HTTP idle timeout.
-  RelayNostr(AlmacenSqlite almacen,
+  RelayNostr(SqliteStore almacen,
       {this.identidad,
       Set<String>? admins,
       String? publicUrl,
@@ -158,7 +158,7 @@ class RelayNostr {
     await _servidor?.close(force: true);
     // Apagado limpio del pool: espera lo en vuelo y mata los
     // isolates de verificación.
-    await sesion.poolVerificacion.cerrar();
+    await sesion.poolVerificacion.close();
   }
 
   Future<void> _alPedido(HttpRequest solicitud) async {
@@ -330,7 +330,7 @@ class RelayNostr {
       // Rate-limit sostenido = abuso: cortar y enfriar la IP.
       if (sesion.registrarRechazoRate(ws)) {
         sesion.olvidar(ws);
-        ws.cerrar(1008, 'rate-limit sostenido').ignore();
+        ws.close(1008, 'rate-limit sostenido').ignore();
       }
       return;
     }

@@ -299,7 +299,7 @@ class Event {
   /// [validateWithoutSignature] on the owning event: the id
   /// must be the hash of its fields, as in [validate].
   static void storeSignatureInCache(String id, String sig, bool verifica) =>
-      _firmasVerificadas.guardar('$id:$sig', verifica);
+      _firmasVerificadas.save('$id:$sig', verifica);
 
   /// Full validation: [validateWithoutSignature] plus BIP-340
   /// Schnorr signature verification (with an LRU cache,
@@ -314,7 +314,7 @@ class Event {
     var verifica = _firmasVerificadas[clave];
     if (verifica == null) {
       verifica = verificarFirma(pubkey, hexABytes(id), sig);
-      _firmasVerificadas.guardar(clave, verifica);
+      _firmasVerificadas.save(clave, verifica);
     }
     if (!verifica) {
       return 'invalid: firma Schnorr no verifica';

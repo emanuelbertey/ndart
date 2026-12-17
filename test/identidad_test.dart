@@ -3,7 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/identity.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -40,7 +40,7 @@ void main() {
     expect(segunda.publicKey, primera.publicKey, reason: 'misma al reabrir');
     expect(segunda.npub, primera.npub);
 
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen, identidad: segunda);
     await relay.escuchar(puerto: 0);
     final cliente = HttpClient();
@@ -59,7 +59,7 @@ void main() {
 
     cliente.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

@@ -117,6 +117,6 @@ void main() {
   test('NIP-11 declara 49', () async {
     final t = await levantar();
     expect((await t.info11())['supported_nips'], contains(49));
-    await t.cerrar();
+    await t.close();
   });
 }

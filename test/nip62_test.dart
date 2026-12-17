@@ -64,7 +64,7 @@ void main() {
     final sinTag = Event.create(otro, kind: 62, content: '');
     expect((await publicar(cli, sinTag))[2], isFalse);
     expect((await t.info11())['supported_nips'], contains(62));
-    await t.cerrar();
+    await t.close();
   });
 
   test('NIP-62 por URL propia', () async {
@@ -81,6 +81,6 @@ void main() {
       'kinds': [1]
     });
     expect(r.eventos, isEmpty);
-    await t.cerrar();
+    await t.close();
   });
 }

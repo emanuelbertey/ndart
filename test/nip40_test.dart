@@ -4,7 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/expiration.dart';
@@ -16,7 +16,7 @@ import 'cliente_ws.dart';
 void main() {
   test('NIP-40: expiración por tag expiration', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nip40_test');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
@@ -85,7 +85,7 @@ void main() {
     expect((await publicar(efimera))[2], isTrue);
     expect((await publicar(sinTag))[2], isTrue);
     expect(await pedirIds(), containsAll([efimera.id, sinTag.id]));
-    expect(almacen.cantidad, 2);
+    expect(almacen.totalCount, 2);
 
     // Pasado el vencimiento: REQ ya no la sirve y SQLite la purgó.
     final esperaMs =
@@ -94,7 +94,7 @@ void main() {
       await Future<void>.delayed(Duration(milliseconds: esperaMs));
     }
     expect(await pedirIds(), [sinTag.id]);
-    expect(almacen.cantidad, 1, reason: 'expirada purgada de SQLite');
+    expect(almacen.totalCount, 1, reason: 'expirada purgada de SQLite');
 
     // Re-publicar la vencida tampoco entra.
     expect((await publicar(efimera))[2], isFalse);
@@ -113,7 +113,7 @@ void main() {
 
     await ws.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

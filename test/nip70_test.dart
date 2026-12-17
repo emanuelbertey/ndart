@@ -6,7 +6,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
@@ -50,7 +50,7 @@ Future<void> autenticar(
 void main() {
   test('NIP-70: protegido solo lo publica su autor autenticado', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nip70_test');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final url = 'ws://127.0.0.1:${relay.puerto}';
@@ -65,14 +65,14 @@ void main() {
     final wsAnon = await WebSocket.connect(url);
     final anon = ClienteWs(wsAnon);
     await publicarProtegidoRechazado(anon, protegido);
-    expect(almacen.cantidad, 0);
+    expect(almacen.totalCount, 0);
 
     // Bypass con ["-", "x"]: también protegido, también rechazado.
     final conExtra = Event.create(ana, kind: 1, content: 'bypass', tags: [
       ['-', 'x']
     ]);
     await publicarProtegidoRechazado(anon, conExtra);
-    expect(almacen.cantidad, 0);
+    expect(almacen.totalCount, 0);
 
     // Beto autenticado como Beto: sigue sin poder publicar lo de Ana.
     final wsBeto = await WebSocket.connect(url);
@@ -81,7 +81,7 @@ void main() {
         await publicarProtegidoRechazado(clienteBeto, protegido);
     await autenticar(clienteBeto, beto, desafioBeto);
     await publicarProtegidoRechazado(clienteBeto, protegido);
-    expect(almacen.cantidad, 0);
+    expect(almacen.totalCount, 0);
 
     // Ana: primer intento dispara AUTH, se autentica y republica.
     final wsAna = await WebSocket.connect(url);
@@ -93,9 +93,9 @@ void main() {
     print('protegido por su autor autenticado -> $ok');
     expect(ok[0], 'OK');
     expect(ok[2], isTrue, reason: '$ok');
-    expect(almacen.cantidad, 1);
+    expect(almacen.totalCount, 1);
     expect(
-        almacen.consultar([
+        almacen.query([
           Filter({
             'ids': [protegido.id]
           })
@@ -115,7 +115,7 @@ void main() {
     expect(ok[0], 'OK');
     expect(ok[2], isFalse);
     expect(ok[3], contains('NIP-70'));
-    expect(almacen.cantidad, 1);
+    expect(almacen.totalCount, 1);
 
     // Control: nota común sin auth y su repost embebido sí entran.
     final comun = Event.create(ana, kind: 1, content: 'nota común');
@@ -130,7 +130,7 @@ void main() {
     ok = await clienteBeto.siguiente();
     print('repost común -> $ok');
     expect(ok[2], isTrue, reason: '$ok');
-    expect(almacen.cantidad, 3);
+    expect(almacen.totalCount, 3);
 
     final http = HttpClient();
     final respuesta =
@@ -143,7 +143,7 @@ void main() {
     await wsBeto.close();
     await wsAna.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

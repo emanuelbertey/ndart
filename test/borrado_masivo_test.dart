@@ -9,7 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -34,20 +34,20 @@ void main() {
   test('kind 5 con 600 ids: propios y wrap caen, ajeno rechaza todo', () async {
     final dir = await Directory.systemTemp.createTemp('borrado_masivo');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     addTearDown(almacen.cerrar);
 
     final propios = [for (var i = 0; i < 600; i++) ev('propio-$i')];
     for (final e in propios) {
-      expect(almacen.guardar(e), isTrue);
+      expect(almacen.save(e), isTrue);
     }
     // Gift wrap de una clave descartable, p-tagueado al autor.
     final wrap = ev('wrap', autor: 'descartable', kind: 1059, tags: [
       ['p', hexDe('autor')],
     ]);
-    expect(almacen.guardar(wrap), isTrue);
+    expect(almacen.save(wrap), isTrue);
     final ajeno = ev('ajeno', autor: 'otro');
-    expect(almacen.guardar(ajeno), isTrue);
+    expect(almacen.save(ajeno), isTrue);
 
     Event borrado(List<String> ids) =>
         ev('borra-${ids.length}-${ids.first}', kind: 5, tags: [
@@ -61,9 +61,9 @@ void main() {
       ajeno.id,
       hexDe('inexistente'),
     ]);
-    expect(almacen.aplicarBorrado(conAjeno), isNotNull);
-    expect(almacen.estaBorrado(propios.first), isFalse);
-    expect(almacen.guardar(propios.first), isFalse); // sigue guardado
+    expect(almacen.applyDeletion(conAjeno), isNotNull);
+    expect(almacen.isDeleted(propios.first), isFalse);
+    expect(almacen.save(propios.first), isFalse); // sigue guardado
 
     // Sin el ajeno: caen propios y wrap, quedan las tumbas.
     final sinAjeno = borrado([
@@ -72,22 +72,22 @@ void main() {
       hexDe('inexistente'),
       propios.first.id, // duplicado: idempotente
     ]);
-    expect(almacen.aplicarBorrado(sinAjeno), isNull);
-    expect(almacen.estaBorrado(propios.first), isTrue);
-    expect(almacen.guardar(propios.first), isFalse); // tumba
-    expect(almacen.guardar(wrap), isFalse); // tumba del destinatario
+    expect(almacen.applyDeletion(sinAjeno), isNull);
+    expect(almacen.isDeleted(propios.first), isTrue);
+    expect(almacen.save(propios.first), isFalse); // tumba
+    expect(almacen.save(wrap), isFalse); // tumba del destinatario
     final quedan =
         almacen.db.select('SELECT COUNT(*) AS c FROM events').first['c'];
     expect(quedan, 1); // solo el ajeno
   });
 
   test('wrap 1059 con 1.200 p: la tumba del último bloquea', () async {
-    // estaBorrado prueba los p en lotes IN de 500
+    // isDeleted prueba los p en lotes IN de 500
     // (bench_wrap_borrado.dart): la tumba puede estar en
     // cualquier lote y un p sin tumba no bloquea.
     final dir = await Directory.systemTemp.createTemp('wrap_muchos_p');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     addTearDown(almacen.cerrar);
 
     Event wrap(String nombre, String ultimo) =>
@@ -96,18 +96,18 @@ void main() {
           ['p', hexDe(ultimo)],
         ]);
     final libre = wrap('wrap-libre', 'dest-ultimo');
-    expect(almacen.estaBorrado(libre), isFalse);
-    expect(almacen.guardar(libre), isTrue);
+    expect(almacen.isDeleted(libre), isFalse);
+    expect(almacen.save(libre), isTrue);
 
     final borrado = wrap('wrap-borrado', 'dest-que-borro');
-    expect(almacen.guardar(borrado), isTrue);
+    expect(almacen.save(borrado), isTrue);
     final kind5 = ev('borra-wrap', autor: 'dest-que-borro', kind: 5, tags: [
       ['e', borrado.id],
     ]);
-    expect(almacen.aplicarBorrado(kind5), isNull);
-    expect(almacen.estaBorrado(borrado), isTrue);
-    expect(almacen.guardar(borrado), isFalse); // no resucita
-    expect(almacen.estaBorrado(libre), isFalse); // otro wrap, sin tumba
+    expect(almacen.applyDeletion(kind5), isNull);
+    expect(almacen.isDeleted(borrado), isTrue);
+    expect(almacen.save(borrado), isFalse); // no resucita
+    expect(almacen.isDeleted(libre), isFalse); // otro wrap, sin tumba
   });
 
   test(
@@ -117,7 +117,7 @@ void main() {
     // (bench_borrado_coords.py): la semántica es la de a una.
     final dir = await Directory.systemTemp.createTemp('borrado_coords');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     addTearDown(almacen.cerrar);
     final autor = hexDe('autor');
     String coord(int kind, String d) => '$kind:$autor:$d';
@@ -140,7 +140,7 @@ void main() {
       ['d', 'art-3'],
     ]);
     for (final e in [articulo, otroArticulo, dobleD, sinD, perfil, futuro]) {
-      expect(almacen.guardar(e), isTrue, reason: e.content);
+      expect(almacen.save(e), isTrue, reason: e.content);
     }
 
     final kind5 = ev('borra-coords', kind: 5, tags: [
@@ -150,9 +150,9 @@ void main() {
       ['a', coord(0, 'lo-que-sea')], // reemplazable: el d no identifica
       ['a', coord(1, 'art-2')], // kind común: no borra por coordenada
     ]);
-    expect(almacen.aplicarBorrado(kind5), isNull);
+    expect(almacen.applyDeletion(kind5), isNull);
     // Re-aplicar el mismo kind 5 (duplicado) es idempotente.
-    expect(almacen.aplicarBorrado(kind5), isNull);
+    expect(almacen.applyDeletion(kind5), isNull);
 
     final quedan = {
       for (final f in almacen.db.select('SELECT id FROM events'))
@@ -163,10 +163,10 @@ void main() {
     // vieja; el de fecha posterior a la tumba sí puede entrar
     // (ya está guardado, así que guardar da duplicado, pero no
     // está borrado).
-    expect(almacen.estaBorrado(articulo), isTrue);
-    expect(almacen.estaBorrado(sinD), isTrue);
-    expect(almacen.estaBorrado(perfil), isTrue);
-    expect(almacen.estaBorrado(futuro), isFalse);
-    expect(almacen.estaBorrado(otroArticulo), isFalse);
+    expect(almacen.isDeleted(articulo), isTrue);
+    expect(almacen.isDeleted(sinD), isTrue);
+    expect(almacen.isDeleted(perfil), isTrue);
+    expect(almacen.isDeleted(futuro), isFalse);
+    expect(almacen.isDeleted(otroArticulo), isFalse);
   });
 }

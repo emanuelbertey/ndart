@@ -9,7 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/pool_verificacion.dart';
@@ -72,7 +72,7 @@ void main() {
         ResultadoFirma.invalida);
     final pool = PoolVerificacion(trabajadores: 2);
     expect(await pool.verificar(e.pubkey, e.id, e.sig), ResultadoFirma.valida);
-    await pool.cerrar();
+    await pool.close();
     // Tras cerrar, verificar no cuelga ni acepta a ciegas:
     // cae a verificación local en este hilo.
     expect(await pool.verificar(e.pubkey, e.id, e.sig), ResultadoFirma.valida);
@@ -82,12 +82,12 @@ void main() {
 
   test('relay: orden, duplicado, reemplazable y borrado con pool', () async {
     final dir = await Directory.systemTemp.createTemp('relay_pool');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen, trabajadoresVerificacion: 3);
     await relay.escuchar(puerto: 0);
     addTearDown(() async {
       await relay.detener();
-      almacen.cerrar();
+      almacen.close();
       await dir.delete(recursive: true);
     });
     final c =
@@ -142,12 +142,12 @@ void main() {
 
   test('relay con pool desactivado sigue verificando', () async {
     final dir = await Directory.systemTemp.createTemp('relay_sin_pool');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen, trabajadoresVerificacion: 0);
     await relay.escuchar(puerto: 0);
     addTearDown(() async {
       await relay.detener();
-      almacen.cerrar();
+      almacen.close();
       await dir.delete(recursive: true);
     });
     final c =
@@ -161,7 +161,7 @@ void main() {
   test('duplicado exacto no ocupa el pool; firma distinta sí verifica',
       () async {
     final dir = await Directory.systemTemp.createTemp('relay_dup');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     // 1 trabajador y cola 0: con el único verificador ocupado,
     // un EVENT que necesite firma se rechaza rate-limited.
     final relay =
@@ -169,7 +169,7 @@ void main() {
     await relay.escuchar(puerto: 0);
     addTearDown(() async {
       await relay.detener();
-      almacen.cerrar();
+      almacen.close();
       await dir.delete(recursive: true);
     });
     final c =
@@ -177,8 +177,8 @@ void main() {
     final claves = NostrKeys.generate();
     final nota = _nota(claves, 'ya guardada');
     expect((await publicar(c, nota))[2], isTrue);
-    expect(almacen.yaGuardadoConFirma(nota.id, nota.sig), isTrue);
-    expect(almacen.yaGuardadoConFirma(nota.id, '00' * 64), isFalse);
+    expect(almacen.alreadyStoredWithSignature(nota.id, nota.sig), isTrue);
+    expect(almacen.alreadyStoredWithSignature(nota.id, '00' * 64), isFalse);
 
     // Ráfaga: evento nuevo (ocupa el verificador) y detrás el
     // duplicado exacto. El duplicado no necesita firma —ya
@@ -203,7 +203,7 @@ void main() {
   test('RPC NIP-86 verifica en el pool: cola llena da 429, no bloquea',
       () async {
     final dir = await Directory.systemTemp.createTemp('relay_rpc_pool');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final admin = NostrKeys.generate();
     // 1 trabajador y cola 63: capacidad total 64 trabajos.
     final relay = RelayNostr(almacen,
@@ -213,7 +213,7 @@ void main() {
     await relay.escuchar(puerto: 0);
     addTearDown(() async {
       await relay.detener();
-      almacen.cerrar();
+      almacen.close();
       await dir.delete(recursive: true);
     });
 

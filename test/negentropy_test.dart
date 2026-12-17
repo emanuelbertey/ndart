@@ -201,14 +201,14 @@ void main() {
       expect(bytesAHex(r.id), 'ab' * 32);
       // Duplicados exactos se descartan, vengan ordenados o no;
       // mismo id con otro timestamp es otro registro.
-      expect(Negentropy([reg(1, idByte(1)), reg(1, idByte(1))]).cantidad, 1);
+      expect(Negentropy([reg(1, idByte(1)), reg(1, idByte(1))]).totalCount, 1);
       expect(
           Negentropy([
             reg(2, idByte(2)),
             reg(1, idByte(1)),
             reg(2, idByte(2)),
             reg(3, idByte(1)),
-          ]).cantidad,
+          ]).totalCount,
           3);
     });
   });

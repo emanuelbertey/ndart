@@ -71,6 +71,6 @@ void main() {
         isFalse);
     expect((await t.info11())['supported_nips'], contains(43));
     expect((await t.info11())['self'], t.identidad.publicKey);
-    await t.cerrar();
+    await t.close();
   });
 }

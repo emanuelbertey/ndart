@@ -4,7 +4,7 @@
 /// reemplazo de suscripción y de reemplazables con empate.
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
@@ -40,7 +40,7 @@ void main() {
 
   test('conformidad WS NIP-01', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nip01');
-    final relay = RelayNostr(AlmacenSqlite.abrir('${dir.path}/relay.db'));
+    final relay = RelayNostr(SqliteStore.open('${dir.path}/relay.db'));
     await relay.escuchar(puerto: 0);
     addTearDown(relay.detener);
     final cliente =

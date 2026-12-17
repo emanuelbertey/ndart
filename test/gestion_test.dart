@@ -5,14 +5,14 @@
 /// arrancar tiene que cargarse al primer uso.
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/gestion.dart';
 import 'package:test/test.dart';
 
 void main() {
   test('cache de listas y vanish coherente con las escrituras', () async {
     final dir = await Directory.systemTemp.createTemp('relay_gestion');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final g = Gestion(almacen.db);
     final pubkey = 'a' * 64;
 
@@ -59,7 +59,7 @@ void main() {
     // Y lo escrito por g también está en la base de g2.
     expect(g2.vanishHasta(pubkey), 200);
 
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

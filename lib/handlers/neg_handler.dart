@@ -122,7 +122,7 @@ void alNegOpen(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
   var retenidos = 0;
   for (final entrada in vivas.entries) {
     if (entrada.key != subId) {
-      retenidos += (entrada.value as Negentropy).cantidadRegistros;
+      retenidos += (entrada.value as Negentropy).recordCount;
     }
   }
   final restante = s.topeRegistrosNeg - retenidos;
@@ -139,7 +139,7 @@ void alNegOpen(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
   final aut = s.autenticados[ws] ?? const <String>{};
   final ocultos = gruposOcultos(s, aut);
   // tope+1: la fila extra prueba que sobra sin cargar todo el set.
-  final registros = s.almacen.registros(filtro,
+  final registros = s.almacen.records(filtro,
       limite: (restante < maxRegistrosNeg ? restante : maxRegistrosNeg) + 1,
       autenticados: aut,
       ocultarGrupos: ocultos.mensajes,

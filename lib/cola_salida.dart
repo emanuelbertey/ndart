@@ -129,7 +129,7 @@ class ColaSalida {
     _bytes += bytes.length;
     _despertar();
     if (_bytes > topeBytes) {
-      cerrar();
+      close();
       alSaturar();
     }
   }
@@ -158,7 +158,7 @@ class ColaSalida {
   /// Drops what is queued and ends the stream. What was already
   /// handed to the socket (bounded by the pump flush) stays
   /// until the client drains it or the ping cuts it off.
-  void cerrar() {
+  void close() {
     if (_cerrada) return;
     _cerrada = true;
     _cola.clear();

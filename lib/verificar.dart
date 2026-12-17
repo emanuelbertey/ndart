@@ -33,7 +33,7 @@ Punto _puntoPub(String pubkeyHex, List<int> pub) {
   if (guardado != null) return guardado;
   final punto = levantarX(aEntero(pub));
   if (punto != null) {
-    _puntosPub.guardar(pubkeyHex, punto);
+    _puntosPub.save(pubkeyHex, punto);
   }
   return punto;
 }

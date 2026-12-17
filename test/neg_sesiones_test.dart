@@ -4,7 +4,7 @@
 /// conexión (banco/bench_neg_sesiones.py).
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/negentropy.dart';
@@ -17,10 +17,10 @@ void main() {
   test('presupuesto negentropy por conexión: suma, reemplazo y cierre',
       () async {
     final dir = await Directory.systemTemp.createTemp('relay_neg_sesiones');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     void sembrar(int desde, int cantidad, int kind) {
       for (var i = 0; i < cantidad; i++) {
-        almacen.guardar(Event(
+        almacen.save(Event(
           id: (desde + i).toRadixString(16).padLeft(64, '0'),
           pubkey: 'a' * 64,
           createdAt: 1700000000 + desde + i,
@@ -101,7 +101,7 @@ void main() {
     await cli.ws.close();
     await otra.ws.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

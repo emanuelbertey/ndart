@@ -8,14 +8,14 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/sesion.dart';
 import 'package:test/test.dart';
 
 void main() {
   test('la cadena rechaza al llegar al tope y acepta al drenar', () async {
     final dir = await Directory.systemTemp.createTemp('relay_cadena');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final sesion =
         Sesion(almacen, trabajadoresVerificacion: 0, topeCadenaEventos: 3);
     final porton = Completer<void>();
@@ -40,13 +40,13 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(orden, [0, 1, 2, 3]);
     expect(sesion.enCadenaEventos, 0);
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('el duplicado solo ocupa la mitad; el nuevo entra igual', () async {
     final dir = await Directory.systemTemp.createTemp('relay_cadena_dup');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final sesion =
         Sesion(almacen, trabajadoresVerificacion: 0, topeCadenaEventos: 4);
     final porton = Completer<void>();
@@ -62,13 +62,13 @@ void main() {
     porton.complete();
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(sesion.enCadenaEventos, 0);
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('un trabajo que revienta no deja el contador trabado', () async {
     final dir = await Directory.systemTemp.createTemp('relay_cadena_err');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final sesion =
         Sesion(almacen, trabajadoresVerificacion: 0, topeCadenaEventos: 1);
     expect(
@@ -77,7 +77,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(sesion.enCadenaEventos, 0);
     expect(sesion.encadenarEvento(() async {}), isTrue);
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

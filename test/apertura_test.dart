@@ -10,7 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/filter.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
@@ -44,11 +44,11 @@ void main() {
     fila('comun', '[["t","nostr"]]', 'comun');
     db.close();
 
-    final almacen = AlmacenSqlite.abrir(ruta);
+    final almacen = SqliteStore.open(ruta);
     // La vencida se backfilleó y se purgó; quedan las otras dos.
-    expect(almacen.cantidad, 2);
+    expect(almacen.totalCount, 2);
     final contenidos = [
-      for (final e in almacen.consultar([
+      for (final e in almacen.query([
         Filter({
           '#t': ['nostr']
         })
@@ -64,7 +64,7 @@ void main() {
     // 1 tags, 2 expiración, 3 event_tags.created_at,
     // 4 índices con expiration.
     expect(version, 4);
-    almacen.cerrar();
+    almacen.close();
 
     // Reapertura: no se re-backfillea. Una fila que entra por
     // guardar ya trae la columna; si algo la deja en NULL por
@@ -73,11 +73,11 @@ void main() {
     cruda.execute(
         'UPDATE events SET expiration = NULL WHERE id = ?', [hexDe('futura')]);
     cruda.close();
-    final reabierto = AlmacenSqlite.abrir(ruta);
+    final reabierto = SqliteStore.open(ruta);
     final exp2 = reabierto.db.select(
         'SELECT expiration FROM events WHERE id = ?', [hexDe('futura')]);
     expect(exp2.first['expiration'], isNull);
-    expect(reabierto.cantidad, 2);
-    reabierto.cerrar();
+    expect(reabierto.totalCount, 2);
+    reabierto.close();
   });
 }

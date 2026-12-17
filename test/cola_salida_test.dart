@@ -34,7 +34,7 @@ void main() {
 
   test('tras cerrar, encolar texto y bytes es no-op', () {
     final cola = ColaSalida(1000, alSaturar: () {});
-    cola.cerrar();
+    cola.close();
     cola.encolar('漢' * 400);
     cola.encolarBytes(Uint8List(2000));
     expect(cola.bytesEncolados, 0);

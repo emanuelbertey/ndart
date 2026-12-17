@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
@@ -18,9 +18,9 @@ import 'cliente_ws.dart';
 void main() {
   test('consultar acota a maxLimit aunque no pidan limit', () async {
     final dir = await Directory.systemTemp.createTemp('relay_limites');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     for (var i = 0; i < maxLimit + 5; i++) {
-      almacen.guardar(Event(
+      almacen.save(Event(
         id: i.toRadixString(16).padLeft(64, '0'),
         pubkey: 'a' * 64,
         createdAt: 1700000000 + i,
@@ -31,27 +31,27 @@ void main() {
       ));
     }
     expect(
-        almacen.consultar([
+        almacen.query([
           Filter({
             'kinds': [1]
           })
         ]).length,
         maxLimit);
     expect(
-        almacen.consultar([
+        almacen.query([
           Filter({
             'kinds': [1],
             'limit': 99999
           })
         ]).length,
         maxLimit);
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('abuso por WS rechazado y relay sano', () async {
     final dir = await Directory.systemTemp.createTemp('relay_limites_ws');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
@@ -63,7 +63,7 @@ void main() {
     cliente.enviar(['EVENT', grande.toJson()]);
     final rGrande = await cliente.siguiente();
     expect(rGrande[0], 'NOTICE');
-    expect(almacen.cantidad, 0);
+    expect(almacen.totalCount, 0);
 
     // Demasiados tags: OK falso antes de verificar firma.
     final muchosTags = Event.create(claves, kind: 1, content: 'tags', tags: [
@@ -153,7 +153,7 @@ void main() {
 
     await ws.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
@@ -195,7 +195,7 @@ void main() {
 
   test('inundación por WS: rate-limited y otra conexión sana', () async {
     final dir = await Directory.systemTemp.createTemp('relay_rate');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final claves = NostrKeys.generate();
@@ -241,13 +241,13 @@ void main() {
     await ws.close();
     await ws2.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('RPC NIP-86: cuerpo gigante 413 sin auth, chico sigue 401', () async {
     final dir = await Directory.systemTemp.createTemp('relay_rpc_tope');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final http = HttpClient();
@@ -269,13 +269,13 @@ void main() {
         401);
     http.close(force: true);
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('handshake WS no negocia permessage-deflate', () async {
     final dir = await Directory.systemTemp.createTemp('relay_deflate');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     // Handshake crudo ofreciendo la extensión: dart:io la acepta
@@ -301,13 +301,13 @@ void main() {
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
     await ws.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('tope de conexiones por IP: 429 y se libera al cerrar', () async {
     final dir = await Directory.systemTemp.createTemp('relay_conexiones');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     // Topes chicos para no abrir 100 conexiones en el test.
     final relay = RelayNostr(almacen, topeConexionesPorIp: 3);
     await relay.escuchar(puerto: 0);
@@ -335,13 +335,13 @@ void main() {
       await ws.close();
     }
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('conexión muda sin pong se corta y libera el cupo', () async {
     final dir = await Directory.systemTemp.createTemp('relay_ping');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     // Ping corto y un solo cupo por IP: si el mudo no se corta,
     // nadie más entra. Sin ping, el mudo retenía cupo y
     // suscripciones para siempre (banco/limites.py).
@@ -381,14 +381,14 @@ void main() {
     await ws.close();
     socket.destroy();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('consumidor lento: cola de salida llena lo corta y libera cupo',
       () async {
     final dir = await Directory.systemTemp.createTemp('relay_lento');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     // Cola chica y 2 cupos por IP: lento + publicador llenan el
     // cupo; si el lento no se corta, nadie más entra. Sin tope de
     // cola, lo difundido se acumulaba en memoria del relay sin
@@ -446,18 +446,18 @@ void main() {
     await publicador.ws.close();
     await nueva.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('REQ grande de cliente que lee drena por tandas sin cortarse', () async {
     final dir = await Directory.systemTemp.createTemp('relay_req_grande');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     // 60 eventos de 90 KB = 5,4 MB de respuesta, 10x el tope de
     // cola: encolarlo todo de una cortaría a un cliente honesto;
     // por tandas con drenaje llega completo con su EOSE.
     for (var i = 0; i < 60; i++) {
-      almacen.guardar(Event(
+      almacen.save(Event(
         id: i.toRadixString(16).padLeft(64, '0'),
         pubkey: 'a' * 64,
         createdAt: 1700000000 + i,
@@ -489,15 +489,15 @@ void main() {
     expect(eventos, 60);
     await cliente.ws.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('registros negentropy acota con limite (tope+1)', () async {
     final dir = await Directory.systemTemp.createTemp('relay_limites_neg');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     for (var i = 0; i < 10; i++) {
-      almacen.guardar(Event(
+      almacen.save(Event(
         id: i.toRadixString(16).padLeft(64, '0'),
         pubkey: 'a' * 64,
         createdAt: 1700000000 + i,
@@ -512,15 +512,15 @@ void main() {
     });
     // Con limite 4 vienen 4 (el handler pide tope+1 y rechaza si
     // sobra la fila extra, sin cargar el set entero).
-    expect(almacen.registros(filtro, limite: 4).length, 4);
-    expect(almacen.registros(filtro, limite: 11).length, 10);
-    almacen.cerrar();
+    expect(almacen.records(filtro, limite: 4).length, 4);
+    expect(almacen.records(filtro, limite: 11).length, 10);
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('slowloris HTTP se corta por idle y el WS vivo no se toca', () async {
     final dir = await Directory.systemTemp.createTemp('relay_slowloris');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     // Idle corto: la conexión a medio abrir cae en 1-2 ticks
     // (con el defecto de dart:io vivía hasta 240 s y no contaba
     // para el tope de conexiones, que es solo WS;
@@ -552,14 +552,14 @@ void main() {
     await ws.close();
     socket.destroy();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('rate limit HTTP por IP: 429 al pasar la ráfaga, WS no se toca',
       () async {
     final dir = await Directory.systemTemp.createTemp('relay_http_rate');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     // Ráfaga chica y recarga lenta: el test no espera tiempo real.
     final relay = RelayNostr(almacen, rafagaHttp: 3, httpPorSegundo: 1);
     await relay.escuchar(puerto: 0);
@@ -596,13 +596,13 @@ void main() {
     expect((await cliente.siguiente())[0], 'EOSE');
     await ws.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('rechazos sin eco gigante: id/subId/tipo/clave acotados', () async {
     final dir = await Directory.systemTemp.createTemp('relay_eco');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
@@ -693,14 +693,14 @@ void main() {
     expect((await cliente.siguiente())[0], 'EOSE');
     await ws.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 
   test('created_at muy futuro se rechaza; adelanto chico y pasado entran',
       () async {
     final dir = await Directory.systemTemp.createTemp('relay_futuro');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
@@ -717,7 +717,7 @@ void main() {
     expect(rFuturo[0], 'OK');
     expect(rFuturo[2], isFalse);
     expect(rFuturo[3], contains('futuro'));
-    expect(almacen.cantidad, 0);
+    expect(almacen.totalCount, 0);
 
     // Reloj corrido unos minutos: dentro del adelanto, entra.
     final adelantado = Event.create(claves,
@@ -730,7 +730,7 @@ void main() {
         kind: 1, content: 'historia', createdAt: 1700000000);
     cliente.enviar(['EVENT', viejo.toJson()]);
     expect((await cliente.siguiente())[2], isTrue);
-    expect(almacen.cantidad, 2);
+    expect(almacen.totalCount, 2);
 
     // NIP-11 declara el tope.
     final http = HttpClient();
@@ -743,7 +743,7 @@ void main() {
 
     await ws.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

@@ -7,14 +7,14 @@
 /// una global contra la rotación de IPs.
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
 void main() {
   test('churn WS: la ráfaga entra, el exceso da 429 y recarga', () async {
     final dir = await Directory.systemTemp.createTemp('relay_churn');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     // Ráfaga chica para no hacer 120 handshakes en el test;
     // recarga 2/s para ver la recuperación en ~0,5 s.
     final relay = RelayNostr(almacen, rafagaUpgrade: 3, upgradePorSegundo: 2);
@@ -32,7 +32,7 @@ void main() {
     final ws = await WebSocket.connect(url);
     await ws.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

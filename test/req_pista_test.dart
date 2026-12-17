@@ -77,6 +77,6 @@ void main() {
     ]);
     expect(r.ids, isEmpty);
     expect(r.pista, contains('more'));
-    await t.cerrar();
+    await t.close();
   });
 }

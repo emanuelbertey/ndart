@@ -1,5 +1,5 @@
 /// Índice FTS5 de trigramas para `search` NIP-50
-/// (almacen_sqlite.dart, _migrarBusqueda): una base vieja sin
+/// (sqlite_store.dart, _migrarBusqueda): una base vieja sin
 /// índice se indexa al abrir, lo borrado sale de la búsqueda
 /// (trigger de DELETE), y la semántica sigue siendo subcadena
 /// literal: término corto sin trigramas, puntuación y acentos.
@@ -9,7 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -28,8 +28,8 @@ Event nota(String id, String contenido, {int createdAt = 1700000000}) =>
       sig: hexDe('sig-$id') + hexDe('sig2-$id'),
     );
 
-List<String> buscar(AlmacenSqlite almacen, String search) => [
-      for (final e in almacen.consultar([
+List<String> buscar(SqliteStore almacen, String search) => [
+      for (final e in almacen.query([
         Filter({'search': search})
       ]))
         e.content
@@ -58,23 +58,23 @@ void main() {
     }
     db.close();
 
-    final almacen = AlmacenSqlite.abrir(ruta);
+    final almacen = SqliteStore.open(ruta);
     expect(buscar(almacen, 'MATE'), ['el mate amargo']);
     expect(buscar(almacen, 'tereré'), ['tereré frío, 100% real']);
     // Puntuación literal y término corto (sin trigramas).
     expect(buscar(almacen, '100%'), ['tereré frío, 100% real']);
     expect(buscar(almacen, 'fr'), ['tereré frío, 100% real']);
     expect(
-        almacen.contar([
+        almacen.count([
           Filter({'search': 'mate'})
         ]),
         1);
 
     // Lo nuevo entra al índice y lo borrado sale.
     final nueva = nota('d', 'mate nuevo', createdAt: 1700000100);
-    expect(almacen.guardar(nueva), isTrue);
+    expect(almacen.save(nueva), isTrue);
     expect(buscar(almacen, 'mate'), contains('mate nuevo'));
-    almacen.aplicarBorrado(Event(
+    almacen.applyDeletion(Event(
       id: hexDe('borrado'),
       pubkey: nueva.pubkey,
       createdAt: 1700000200,
@@ -86,28 +86,28 @@ void main() {
       sig: hexDe('sig-b') + hexDe('sig2-b'),
     ));
     expect(buscar(almacen, 'mate'), ['el mate amargo']);
-    almacen.cerrar();
+    almacen.close();
 
     // Reapertura: el índice ya existe, no se reconstruye ni se
     // pierde nada.
-    final reabierto = AlmacenSqlite.abrir(ruta);
+    final reabierto = SqliteStore.open(ruta);
     expect(buscar(reabierto, 'mate'), ['el mate amargo']);
-    reabierto.cerrar();
+    reabierto.close();
   });
 
   test('ventana reciente: común acota, raro viejo va a la exacta', () async {
     final dir = await Directory.systemTemp.createTemp('busqueda_ventana');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     // El más relevante de todos queda fuera de la ventana de
     // 1.000 (limit chico): rankear las 2.100 coincidencias es
     // el costo que la ventana acota (bench_busqueda.py).
     expect(
-        almacen.guardar(nota('viejo', 'comun comun comun comun quirquincho',
+        almacen.save(nota('viejo', 'comun comun comun comun quirquincho',
             createdAt: 1700000000)),
         isTrue);
     for (var i = 0; i < 2099; i++) {
-      almacen.guardar(nota('n$i', 'nota comun $i', createdAt: 1700000001 + i));
+      almacen.save(nota('n$i', 'nota comun $i', createdAt: 1700000001 + i));
     }
     final r = almacen.consultarConMas([
       Filter({'search': 'comun', 'limit': 10})
@@ -126,6 +126,6 @@ void main() {
     // encuentra igual, sin perderlo por la ventana.
     expect(buscar(almacen, 'quirquincho'),
         ['comun comun comun comun quirquincho']);
-    almacen.cerrar();
+    almacen.close();
   });
 }

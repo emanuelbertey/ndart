@@ -46,5 +46,5 @@ void main() {
     mensaje = r.respuesta;
     turnoDeB = !turnoDeB;
   }
-  print('reconciled: A holds ${a.cantidad} notes, B holds ${b.cantidad}');
+  print('reconciled: A holds ${a.totalCount} notes, B holds ${b.totalCount}');
 }

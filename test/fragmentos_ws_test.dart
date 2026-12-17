@@ -128,7 +128,7 @@ void main() {
   late RelayTest rt;
   setUp(() async =>
       rt = await levantar(config: const RelayConfig(maxMessage: 1024)));
-  tearDown(() => rt.cerrar());
+  tearDown(() => rt.close());
 
   test('mensaje fragmentado legítimo se ensambla y responde', () async {
     final crudo = await Crudo.conectar(rt.puerto);
@@ -275,7 +275,7 @@ void main() {
       expect(reloj.elapsed, lessThan(const Duration(seconds: 5)));
       crudo.socket.destroy();
     } finally {
-      await grande.cerrar();
+      await grande.close();
     }
   });
 
@@ -318,7 +318,7 @@ void main() {
       expect(ok[2], isTrue);
       crudoGrande.socket.destroy();
     } finally {
-      await grande.cerrar();
+      await grande.close();
     }
   });
 

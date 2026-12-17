@@ -131,7 +131,7 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
       ocultarGrupos: ocultos.mensajes,
       ocultarMetadatosGrupos: ocultos.metadatos);
   // Prefijo en bytes una sola vez: los eventos vienen en bytes
-  // UTF-8 de SQLite (bytesPorIds) y se arma prefijo+bytes+']'
+  // UTF-8 de SQLite (bytesByIds) y se arma prefijo+bytes+']'
   // sin materializar ni re-codificar el JSON de cada evento.
   final prefijo = utf8.encode('["EVENT",${jsonEncode(subId)},');
   // NIP-67: pista de completitud. more si quedó algo sin enviar
@@ -142,7 +142,7 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
   // null (solape entre filtros o limit: 0).
   final pistas = <String>[];
   if (hayMas ??
-      sesion.almacen.contar(filtros,
+      sesion.almacen.count(filtros,
               autenticados: autenticados,
               ocultarGrupos: ocultos.mensajes,
               ocultarMetadatosGrupos: ocultos.metadatos) >
@@ -153,7 +153,7 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
   // kinds o con 1059) o hay grupos privados que ocultar. Un REQ
   // kinds[1] sin grupos privados no paga ni la existencia, y es
   // existencia LIMIT 1, no juntar destinatarios y recontar (ver
-  // hayOcultosPorAuth: ~134 ms/REQ con 20.000 wraps).
+  // hasAuthHidden: ~134 ms/REQ con 20.000 wraps).
   final puede1059 = filtros.any((f) =>
       f.kinds == null ||
       f.kinds!.contains(1059) ||
@@ -164,7 +164,7 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
       ocultos.mensajes.isNotEmpty || ocultos.metadatos.isNotEmpty;
   final faltaAuth = autenticados.isEmpty &&
       (puede1059 || puedeGrupo) &&
-      sesion.almacen.hayOcultosPorAuth(filtros,
+      sesion.almacen.hasAuthHidden(filtros,
           ocultarGrupos: ocultos.mensajes,
           ocultarMetadatosGrupos: ocultos.metadatos);
   if (faltaAuth) pistas.add('auth');
@@ -188,7 +188,7 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
   var cantidad = (tanda ~/ sesion.config.maxMessage).clamp(1, 32);
   while (desde < ids.length) {
     final hasta = desde + cantidad > ids.length ? ids.length : desde + cantidad;
-    final textos = sesion.almacen.bytesPorIds(ids.sublist(desde, hasta));
+    final textos = sesion.almacen.bytesByIds(ids.sublist(desde, hasta));
     var bytes = 0;
     for (var i = desde; i < hasta; i++) {
       final texto = textos[ids[i]];
@@ -230,7 +230,7 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
         sesion.gestion.claimValido(claimPrevio)) {
       sesion.enviar(ws, ['EVENT', subId, previa.toJson()]);
     } else if (sesion.identidad != null &&
-        sesion.gestion.cantidadClaims() < sesion.topeClaimsPendientes) {
+        sesion.gestion.claimCount() < sesion.topeClaimsPendientes) {
       final rnd = Random.secure();
       final claim = List.generate(
           16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();

@@ -7,7 +7,7 @@ library;
 
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/client_ip.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -36,7 +36,7 @@ void main() {
 
   test('relay tras proxy: el tope por IP es por visitante', () async {
     final dir = await Directory.systemTemp.createTemp('client_ip');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen,
         topeConexionesPorIp: 1,
         trabajadoresVerificacion: 1,
@@ -44,7 +44,7 @@ void main() {
     await relay.escuchar(puerto: 0);
     addTearDown(() async {
       await relay.detener();
-      almacen.cerrar();
+      almacen.close();
       await dir.delete(recursive: true);
     });
     Future<WebSocket> conectar(String ipReal) =>

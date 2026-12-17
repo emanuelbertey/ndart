@@ -3,7 +3,7 @@
 /// y que persiste en SQLite reabriendo la base.
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:ndart/keys.dart';
@@ -15,7 +15,7 @@ void main() {
   test('publicar por WS, leer con REQ y persistir en SQLite', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nostr_test');
     final rutaDb = '${dir.path}/relay.db';
-    var almacen = AlmacenSqlite.abrir(rutaDb);
+    var almacen = SqliteStore.open(rutaDb);
     var relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0); // efímero
     final puerto = relay.puerto;
@@ -81,11 +81,11 @@ void main() {
 
     await ws.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
 
     // Persistencia: reabrir SQLite y el evento sigue.
-    almacen = AlmacenSqlite.abrir(rutaDb);
-    expect(almacen.cantidad, 1);
+    almacen = SqliteStore.open(rutaDb);
+    expect(almacen.totalCount, 1);
     relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final ws2 = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
@@ -105,7 +105,7 @@ void main() {
 
     await ws2.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

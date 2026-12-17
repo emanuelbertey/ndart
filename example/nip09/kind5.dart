@@ -10,7 +10,7 @@
 // that note and for an addressable article to be deleted,
 // parses the request back with Deletion.fromEvent, and
 // prints both. In ndart the relay applies it through
-// AlmacenSqlite.aplicarBorrado.
+// SqliteStore.applyDeletion.
 //
 // Run it from the package root:
 //

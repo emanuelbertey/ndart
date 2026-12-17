@@ -6,7 +6,7 @@
 /// reconstruye de SQLite al volver.
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/grupo_nip29.dart';
 import 'package:ndart/relay_config.dart';
@@ -26,7 +26,7 @@ void main() {
     // Presupuesto propio chico (grupos_mb=1): la inundación
     // supera los bytes y el LRU desaloja los más viejos.
     final config = RelayConfig(groupsCacheMb: 1);
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db', config);
+    final almacen = SqliteStore.open('${dir.path}/relay.db', config);
     // Cerrar antes de borrar: en Windows la SQLite abierta
     // bloquea el delete del temporal (errno 32). Los
     // addTearDown corren en orden inverso: este va despues
@@ -41,7 +41,7 @@ void main() {
     expect(identical(otra.cacheGruposGlobal, sesion.cacheGruposGlobal),
         isTrue);
     final admin = hexDe('admin');
-    almacen.guardar(Event(
+    almacen.save(Event(
       id: hexDe('crear-grupo'),
       pubkey: admin,
       createdAt: 1700000000,

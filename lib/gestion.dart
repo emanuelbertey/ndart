@@ -200,7 +200,7 @@ class Gestion {
   /// minting per kind 28935 REQ (see limites.dart).
   /// `COUNT(*)` over the primary key is cheap and only
   /// runs when minting, not per event.
-  int cantidadClaims() =>
+  int claimCount() =>
       _db.select('SELECT COUNT(*) AS n FROM claims').first['n'] as int;
 
   // --- NIP-62 vanish ---

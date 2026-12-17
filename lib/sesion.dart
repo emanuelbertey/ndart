@@ -10,7 +10,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'almacen_sqlite.dart';
+import 'sqlite_store.dart';
 import 'cache_grupos.dart';
 import 'cola_salida.dart';
 import 'conexion_ws.dart';
@@ -82,7 +82,7 @@ class Sesion {
 
   /// The SQLite event store behind this relay.
   /// The NIP-86/43/62 management state kept in SQLite.
-  final AlmacenSqlite almacen;
+  final SqliteStore almacen;
   final Gestion gestion;
 
   /// Configuración efectiva (relay.toml + entorno): identidad
@@ -650,7 +650,7 @@ class Sesion {
         await cola.bombaTerminada
             .timeout(const Duration(seconds: 5), onTimeout: () {});
         try {
-          await ws.cerrar(1008, 'consumidor lento: cola de salida llena');
+          await ws.close(1008, 'consumidor lento: cola de salida llena');
         } catch (_) {}
       });
     });
@@ -673,7 +673,7 @@ class Sesion {
           .timeout(const Duration(seconds: 2), onTimeout: () {});
     }
     try {
-      await ws.cerrar();
+      await ws.close();
     } catch (_) {}
   }
 
@@ -830,7 +830,7 @@ class Sesion {
   /// IPs con cubeta HTTP viva (para tests/diagnóstico).
   ///
   /// IPs with a live HTTP bucket (for tests and diagnostics).
-  int get cantidadCubetasHttp => _cubetasHttp.cantidad;
+  int get httpBucketCount => _cubetasHttp.cantidad;
 
   /// True if an HTTP request from [ip] is within its rate limit.
   bool permitirHttp(String ip) => _cubetasHttp.permitir(ip);
@@ -900,7 +900,7 @@ class Sesion {
     cubetas.remove(ws);
     _rechazosRate.remove(ws);
     avisosRate.remove(ws);
-    colas.remove(ws)?.cerrar();
+    colas.remove(ws)?.close();
   }
 
   /// Sends a wire message (a JSON array) to [ws], bounding

@@ -30,7 +30,7 @@ EstadoGrupo? estadoGrupo(Sesion sesion, String id) {
     return estados[id] as EstadoGrupo?; // tocar = reciente (LRU)
   }
   final estado = reconstruirGrupo(sesion, id);
-  estados.guardar(id, estado);
+  estados.save(id, estado);
   return estado;
 }
 

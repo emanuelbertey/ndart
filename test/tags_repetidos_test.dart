@@ -8,7 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
@@ -20,7 +20,7 @@ void main() {
       () async {
     final dir = await Directory.systemTemp.createTemp('tags_repetidos');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     addTearDown(almacen.cerrar);
 
     final tags = [
@@ -39,7 +39,7 @@ void main() {
       content: 'nota con tags repetidos',
       sig: hexDe('sig') + hexDe('sig2'),
     );
-    expect(almacen.guardar(evento), isTrue);
+    expect(almacen.save(evento), isTrue);
 
     // Una fila por (nombre, valor) distinto: e/x, e/y, p/x, t/nostr.
     final filas = almacen.db
@@ -50,7 +50,7 @@ void main() {
     );
 
     // El evento se sirve una sola vez por #e y con sus 2.004 tags.
-    final servidos = almacen.consultar([
+    final servidos = almacen.query([
       Filter({
         '#e': ['x']
       })

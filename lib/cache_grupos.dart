@@ -22,7 +22,7 @@
 /// (the cache is keyed weakly by store).
 library;
 
-import 'almacen_sqlite.dart';
+import 'sqlite_store.dart';
 import 'cache_lru.dart';
 import 'relay_config.dart';
 import 'estado_grupo.dart';
@@ -123,7 +123,7 @@ final _porAlmacen = Expando<CacheGrupos>('cacheGrupos');
 /// with [config] on first use. One cache per store, held by a
 /// weak key: when the store dies, its cache dies with it. The
 /// budget of whoever creates it first wins.
-CacheGrupos cacheGruposDe(AlmacenSqlite almacen, RelayConfig config) =>
+CacheGrupos cacheGruposDe(SqliteStore almacen, RelayConfig config) =>
     _porAlmacen[almacen] ??= CacheGrupos(config);
 
 /// Sin

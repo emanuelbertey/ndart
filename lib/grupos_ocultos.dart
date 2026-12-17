@@ -52,6 +52,6 @@ import 'sesion.dart';
     if (estado.oculto) metadatos.add(id);
   }
   final resultado = (mensajes: mensajes, metadatos: metadatos);
-  cache.guardar(clave, resultado);
+  cache.save(clave, resultado);
   return resultado;
 }

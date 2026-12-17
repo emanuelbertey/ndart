@@ -49,7 +49,7 @@ class GuardadoSqlite {
   /// same replaceable/addressable coordinate (NIP-01); when
   /// it wins, the older events at that coordinate are removed
   /// in the same transaction. On ties the smaller id wins.
-  bool guardar(Event e) {
+  bool save(Event e) {
     final expiracion = Expiration.fromEvent(e);
     if (expiracion.expired) return false; // NIP-40
     // Duplicado y borrado se descartan sin abrir transacción de
@@ -68,7 +68,7 @@ class GuardadoSqlite {
     // existence check repeats inside in case another process
     // wrote to the same database in between.
     if (_preparadas.existe.select([e.id]).isNotEmpty) return false;
-    if (_borrados.estaBorrado(e)) return false;
+    if (_borrados.isDeleted(e)) return false;
     // Una sola transacción: un commit por evento (antes cada
     // sentencia autocommitía con su fsync) y atómico si falla.
     // A single transaction: one commit per event (before, each

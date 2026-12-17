@@ -117,7 +117,7 @@ void alCount(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
       'count': () {
         final aut = sesion.autenticados[ws] ?? const <String>{};
         final ocultos = gruposOcultos(sesion, aut);
-        return sesion.almacen.contar(filtros,
+        return sesion.almacen.count(filtros,
             autenticados: aut,
             ocultarGrupos: ocultos.mensajes,
             ocultarMetadatosGrupos: ocultos.metadatos);

@@ -6,14 +6,14 @@
 /// no cambia decisiones (cubeta recargada = cubeta nueva).
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/sesion.dart';
 import 'package:test/test.dart';
 
 void main() {
   test('la poda de cubetas HTTP se amortiza y al final poda', () async {
     final dir = await Directory.systemTemp.createTemp('relay_http_ips');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     // Inactividad = ráfaga/porSegundo = 2 s. Con 20 ms (2/100)
     // el test era una carrera: llenar 5.000 IPs con un expect
     // por vuelta tarda más que eso en una VM cargada, la poda
@@ -25,7 +25,7 @@ void main() {
     for (var i = 0; i < 5000; i++) {
       expect(sesion.permitirHttp('10.${i >> 8}.${i & 255}.1'), isTrue);
     }
-    final trasLlenar = sesion.cantidadCubetasHttp;
+    final trasLlenar = sesion.httpBucketCount;
     expect(trasLlenar, greaterThan(4096));
 
     // Recién llenado: ninguna cubeta llegó a los 2 s de
@@ -33,14 +33,14 @@ void main() {
     // ninguna; la IP nueva se suma.
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(sesion.permitirHttp('10.250.0.1'), isTrue);
-    expect(sesion.cantidadCubetasHttp, trasLlenar + 1);
+    expect(sesion.httpBucketCount, trasLlenar + 1);
 
     // Pasados los 2 s de inactividad (y el segundo de
     // amortización desde la última poda), el próximo pedido
     // sí poda: quedan solo las IPs recientes.
     await Future<void>.delayed(const Duration(milliseconds: 2100));
     expect(sesion.permitirHttp('10.251.0.1'), isTrue);
-    expect(sesion.cantidadCubetasHttp, lessThan(10));
+    expect(sesion.httpBucketCount, lessThan(10));
 
     // Y la cubeta de una IP conocida sigue limitando igual:
     // ráfaga 2, el tercero seguido no entra.
@@ -48,7 +48,7 @@ void main() {
     expect(sesion.permitirHttp('10.252.0.1'), isTrue);
     expect(sesion.permitirHttp('10.252.0.1'), isFalse);
 
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

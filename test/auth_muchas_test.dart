@@ -7,7 +7,7 @@
 /// y re-autenticar una ya autenticada sigue andando.
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/limites.dart';
@@ -25,7 +25,7 @@ Event auth(NostrKeys claves, String desafio) =>
 void main() {
   test('AUTH: tope de pubkeys por conexión', () async {
     final dir = await Directory.systemTemp.createTemp('relay_auth_muchas');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
@@ -72,7 +72,7 @@ void main() {
 
     await ws.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

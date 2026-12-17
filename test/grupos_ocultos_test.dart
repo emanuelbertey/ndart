@@ -6,7 +6,7 @@
 /// anónimo/miembro/no-miembro no puede mezclar conjuntos.
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
@@ -133,12 +133,12 @@ void main() {
   test('portón SQL alternando conjuntos ocultos por diferencia', () async {
     final dir = await Directory.systemTemp.createTemp('grupos_alt');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     addTearDown(almacen.cerrar);
     String hex(int n) => n.toRadixString(16).padLeft(64, '0');
     for (var i = 0; i < 6; i++) {
       expect(
-          almacen.guardar(Event(
+          almacen.save(Event(
             id: hex(100 + i),
             pubkey: hex(1),
             createdAt: 1700000000 + i,
@@ -151,7 +151,7 @@ void main() {
           )),
           isTrue);
       expect(
-          almacen.guardar(Event(
+          almacen.save(Event(
             id: hex(200 + i),
             pubkey: hex(1),
             createdAt: 1700000000 + i,
@@ -166,7 +166,7 @@ void main() {
     }
     final todos = {for (var i = 0; i < 6; i++) 'g$i'};
     int visibles(Set<String> mensajes, Set<String> metadatos) =>
-        almacen.contar([
+        almacen.count([
           Filter({
             'kinds': [9, 39000]
           })

@@ -227,7 +227,7 @@ const maxSubscriptions = 20;
 /// de la conexión y cada REQ/COUNT/NEG-OPEN lo ordena y lo une
 /// como clave del cache de grupos ocultos y arma un
 /// `IN (?, ...)` con 2 parámetros por pubkey en el portón de
-/// privados (almacen_sqlite.dart): memoria y costo por pedido
+/// privados (sqlite_store.dart): memoria y costo por pedido
 /// crecían con la antigüedad de la conexión, sin techo. 16
 /// sobra para un cliente multicuenta (lo normal es 1); pasarse
 /// se rechaza antes de verificar la firma, y re-autenticar una
@@ -241,7 +241,7 @@ const maxSubscriptions = 20;
 /// connection's set and every REQ/COUNT/NEG-OPEN sorts and joins
 /// it as the hidden-groups cache key and builds an
 /// `IN (?, ...)` with 2 parameters per pubkey in the private
-/// gate (almacen_sqlite.dart): memory and per-request cost grew
+/// gate (sqlite_store.dart): memory and per-request cost grew
 /// with the connection's age, without a ceiling. 16 is plenty
 /// for a multi-account client (the norm is 1); going over is
 /// rejected before verifying the signature, and re-authenticating

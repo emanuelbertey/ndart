@@ -258,6 +258,6 @@ void main() {
     expect(nips, contains(59));
     expect(nips, contains(65));
     expect(nips, contains(66));
-    await t.cerrar();
+    await t.close();
   });
 }

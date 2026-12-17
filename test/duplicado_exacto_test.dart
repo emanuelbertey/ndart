@@ -5,7 +5,7 @@
 /// invalid, sin pisar lo guardado.
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
@@ -13,17 +13,17 @@ import 'package:test/test.dart';
 import 'ayuda_relay.dart';
 
 void main() {
-  test('esDuplicadoExacto solo con todos los campos iguales', () async {
+  test('isExactDuplicate solo con todos los campos iguales', () async {
     final dir = await Directory.systemTemp.createTemp('relay_dup_exacto');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final claves = NostrKeys.generate();
     final nota = Event.create(claves, kind: 1, content: 'hola', tags: [
       ['t', 'tema'],
       ['p', 'ab' * 32]
     ]);
-    expect(almacen.esDuplicadoExacto(nota), isFalse);
-    almacen.guardar(nota);
-    expect(almacen.esDuplicadoExacto(nota), isTrue);
+    expect(almacen.isExactDuplicate(nota), isFalse);
+    almacen.save(nota);
+    expect(almacen.isExactDuplicate(nota), isTrue);
     Event variante(
             {String? content,
             List<List<String>>? tags,
@@ -37,15 +37,15 @@ void main() {
             tags: tags ?? nota.tags,
             content: content ?? nota.content,
             sig: sig ?? nota.sig);
-    expect(almacen.esDuplicadoExacto(variante(content: 'otro')), isFalse);
+    expect(almacen.isExactDuplicate(variante(content: 'otro')), isFalse);
     expect(
-        almacen.esDuplicadoExacto(variante(tags: [
+        almacen.isExactDuplicate(variante(tags: [
           ['t', 'otro']
         ])),
         isFalse);
-    expect(almacen.esDuplicadoExacto(variante(sig: '00' * 64)), isFalse);
-    expect(almacen.esDuplicadoExacto(variante(kind: 2)), isFalse);
-    almacen.cerrar();
+    expect(almacen.isExactDuplicate(variante(sig: '00' * 64)), isFalse);
+    expect(almacen.isExactDuplicate(variante(kind: 2)), isFalse);
+    almacen.close();
     await dir.delete(recursive: true);
   });
 

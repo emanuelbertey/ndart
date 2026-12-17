@@ -146,6 +146,6 @@ void main() {
     expect(info['supported_nips'], contains(98));
     expect(info['supported_nips'], contains(65));
     expect(info['supported_nips'], contains(66));
-    await t.cerrar();
+    await t.close();
   });
 }

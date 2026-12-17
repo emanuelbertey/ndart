@@ -80,6 +80,6 @@ void main() {
     m = await cli.siguiente();
     expect(m[0], 'NEG-ERR');
     expect(m[2] as String, startsWith('auth-required:'));
-    await t.cerrar();
+    await t.close();
   });
 }

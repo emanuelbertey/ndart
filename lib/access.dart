@@ -48,7 +48,7 @@ Event? _firmado(Sesion sesion, int kind, List<List<String>> tags) {
         ['-'],
         ...tags
       ]);
-  sesion.almacen.guardar(e);
+  sesion.almacen.save(e);
   _difundir(sesion, e);
   return e;
 }

@@ -4,7 +4,7 @@
 /// (banco/bench_desafio_auth.py). Otra conexión recibe otro.
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
@@ -15,7 +15,7 @@ import 'cliente_ws.dart';
 void main() {
   test('desafío AUTH estable por conexión', () async {
     final dir = await Directory.systemTemp.createTemp('relay_desafio_test');
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final url = 'ws://127.0.0.1:${relay.puerto}';
@@ -90,7 +90,7 @@ void main() {
     await ws.close();
     await ws2.close();
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   });
 }

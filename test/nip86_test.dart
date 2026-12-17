@@ -141,6 +141,6 @@ void main() {
     final resp = await req.close();
     expect(resp.statusCode, 403);
     cliente.close();
-    await t.cerrar();
+    await t.close();
   });
 }

@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -58,11 +58,11 @@ void main() {
   test('SQL == Dart en filtros variados', () async {
     final dir = await Directory.systemTemp.createTemp('consulta_sql');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     final guardados = <Event>[];
     for (var i = 0; i < 300; i++) {
       final e = sintetico(i);
-      if (almacen.guardar(e)) guardados.add(e);
+      if (almacen.save(e)) guardados.add(e);
     }
     final casos = <List<Map<String, dynamic>>>[
       [{}],
@@ -150,17 +150,17 @@ void main() {
     ];
     for (final caso in casos) {
       final filtros = [for (final f in caso) Filter(f)];
-      final obtenido = [for (final e in almacen.consultar(filtros)) e.id];
+      final obtenido = [for (final e in almacen.query(filtros)) e.id];
       expect(obtenido, esperado(guardados, filtros), reason: '$caso');
     }
-    almacen.cerrar();
+    almacen.close();
 
     // Reapertura: migración de tags no duplica ni pierde.
-    final reabierto = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final reabierto = SqliteStore.open('${dir.path}/relay.db');
     final filtros = [Filter({'#t': ['tema2']})];
-    expect([for (final e in reabierto.consultar(filtros)) e.id],
+    expect([for (final e in reabierto.query(filtros)) e.id],
         esperado(guardados, filtros));
-    reabierto.cerrar();
+    reabierto.close();
   });
 
   test('migración: base vieja sin event_tags hace backfill', () async {
@@ -185,13 +185,13 @@ void main() {
       ]);
     }
     db.close();
-    final almacen = AlmacenSqlite.abrir(ruta);
-    expect(almacen.consultar([Filter({'#t': ['tema1']})]).length, 1);
-    expect(almacen.consultar([Filter({'kinds': [1]})]).length, 3);
-    almacen.cerrar();
-    final reabierto = AlmacenSqlite.abrir(ruta);
-    expect(reabierto.consultar([Filter({'#t': ['tema1']})]).length, 1);
-    reabierto.cerrar();
+    final almacen = SqliteStore.open(ruta);
+    expect(almacen.query([Filter({'#t': ['tema1']})]).length, 1);
+    expect(almacen.query([Filter({'kinds': [1]})]).length, 3);
+    almacen.close();
+    final reabierto = SqliteStore.open(ruta);
+    expect(reabierto.query([Filter({'#t': ['tema1']})]).length, 1);
+    reabierto.close();
   });
 
   test('migración: event_tags sin created_at se completa y ordena', () async {
@@ -227,11 +227,11 @@ void main() {
     }
     db.execute('PRAGMA user_version = 2');
     db.close();
-    final almacen = AlmacenSqlite.abrir(ruta);
+    final almacen = SqliteStore.open(ruta);
     // Orden por fecha descendente salido del índice de tags:
     // sintetico(i) tiene created_at creciente con i.
     final ids = [
-      for (final e in almacen.consultar([
+      for (final e in almacen.query([
         Filter({
           '#t': ['tema'],
           'limit': 3
@@ -240,7 +240,7 @@ void main() {
         e.id
     ];
     expect(ids, [sintetico(4).id, sintetico(3).id, sintetico(2).id]);
-    almacen.cerrar();
+    almacen.close();
     final check = sqlite3.open(ruta);
     final fechas =
         check.select('SELECT created_at FROM event_tags ORDER BY created_at');
@@ -259,7 +259,7 @@ void main() {
   test('tag con varios valores: dedupe entre ramas y hayMas', () async {
     final dir = await Directory.systemTemp.createTemp('consulta_tag_valores');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     Event conTemas(int i, List<String> temas, {int kind = 1}) => Event(
           id: hexDe('multi-$i'),
           pubkey: hexDe('autor-multi'),
@@ -274,11 +274,11 @@ void main() {
         );
     // El más nuevo trae ambos valores: viene en las dos ramas
     // y tiene que salir una sola vez, sin comerse el limit.
-    almacen.guardar(conTemas(5, ['tema', 'otro']));
-    almacen.guardar(conTemas(4, ['tema']));
-    almacen.guardar(conTemas(3, ['otro']));
-    almacen.guardar(conTemas(2, ['tema', 'otro']));
-    almacen.guardar(conTemas(1, ['ajeno']));
+    almacen.save(conTemas(5, ['tema', 'otro']));
+    almacen.save(conTemas(4, ['tema']));
+    almacen.save(conTemas(3, ['otro']));
+    almacen.save(conTemas(2, ['tema', 'otro']));
+    almacen.save(conTemas(1, ['ajeno']));
     final filtro = Filter({'#t': ['tema', 'otro'], 'limit': 3});
     final r = almacen.consultarIdsConMas([filtro]);
     expect(r.ids, [hexDe('multi-5'), hexDe('multi-4'), hexDe('multi-3')]);
@@ -294,20 +294,20 @@ void main() {
     expect(todos.hayMas, isFalse);
     // Pista auth: un 1059 con uno de los valores la enciende;
     // con valores ajenos, no.
-    expect(almacen.hayOcultosPorAuth([Filter({'#t': ['tema', 'otro']})]),
+    expect(almacen.hasAuthHidden([Filter({'#t': ['tema', 'otro']})]),
         isFalse);
-    almacen.guardar(conTemas(6, ['otro'], kind: 1059));
-    expect(almacen.hayOcultosPorAuth([Filter({'#t': ['tema', 'otro']})]),
+    almacen.save(conTemas(6, ['otro'], kind: 1059));
+    expect(almacen.hasAuthHidden([Filter({'#t': ['tema', 'otro']})]),
         isTrue);
-    expect(almacen.hayOcultosPorAuth([Filter({'#t': ['ajeno', 'nada']})]),
+    expect(almacen.hasAuthHidden([Filter({'#t': ['ajeno', 'nada']})]),
         isFalse);
-    almacen.cerrar();
+    almacen.close();
   });
 
   test('varios kinds: ramas, orden entre kinds y hayMas', () async {
     final dir = await Directory.systemTemp.createTemp('consulta_kinds');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     Event deKind(int i, int kind) => Event(
           id: hexDe('kinds-$i'),
           pubkey: hexDe('autor-kinds'),
@@ -318,11 +318,11 @@ void main() {
           sig: hexDe('sig-kinds-$i') + hexDe('sig2-kinds-$i'),
         );
     // Intercalados: el orden final mezcla las ramas por fecha.
-    almacen.guardar(deKind(5, 7));
-    almacen.guardar(deKind(4, 1));
-    almacen.guardar(deKind(3, 30023));
-    almacen.guardar(deKind(2, 7));
-    almacen.guardar(deKind(1, 1));
+    almacen.save(deKind(5, 7));
+    almacen.save(deKind(4, 1));
+    almacen.save(deKind(3, 30023));
+    almacen.save(deKind(2, 7));
+    almacen.save(deKind(1, 1));
     final filtro = Filter({'kinds': [1, 7], 'limit': 3});
     final r = almacen.consultarIdsConMas([filtro]);
     expect(r.ids, [hexDe('kinds-5'), hexDe('kinds-4'), hexDe('kinds-2')]);
@@ -342,13 +342,13 @@ void main() {
     ]);
     expect(todos.ids.length, 4);
     expect(todos.hayMas, isFalse);
-    almacen.cerrar();
+    almacen.close();
   });
 
   test('varias letras de tag: conductora rara, dedupe y hayMas', () async {
     final dir = await Directory.systemTemp.createTemp('consulta_tag_letras');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     Event conTags(int i, List<List<String>> tags, {int kind = 1}) => Event(
           id: hexDe('letras-$i'),
           pubkey: hexDe('autor-letras'),
@@ -362,24 +362,24 @@ void main() {
     final beto = hexDe('beto');
     // El más nuevo trae dos valores de la letra no conductora:
     // el EXISTS no lo duplica ni se come el limit.
-    almacen.guardar(conTags(5, [
+    almacen.save(conTags(5, [
       ['t', 'tema'],
       ['p', ana],
       ['p', beto],
     ]));
-    almacen.guardar(conTags(4, [
+    almacen.save(conTags(4, [
       ['t', 'tema'],
       ['p', beto],
     ]));
-    almacen.guardar(conTags(3, [
+    almacen.save(conTags(3, [
       ['t', 'otro'],
       ['p', ana],
     ]));
-    almacen.guardar(conTags(2, [
+    almacen.save(conTags(2, [
       ['t', 'tema'],
       ['p', hexDe('carla')],
     ]));
-    almacen.guardar(conTags(1, [
+    almacen.save(conTags(1, [
       ['t', 'tema'],
       ['p', ana],
     ]));
@@ -403,14 +403,14 @@ void main() {
     // Pista auth con dos letras: un 1059 que cumple ambas la
     // enciende; si la segunda letra no cumple, no.
     expect(
-        almacen.hayOcultosPorAuth([
+        almacen.hasAuthHidden([
           Filter({
             '#t': ['tema'],
             '#p': [ana]
           })
         ]),
         isFalse);
-    almacen.guardar(conTags(
+    almacen.save(conTags(
         6,
         [
           ['t', 'tema'],
@@ -418,7 +418,7 @@ void main() {
         ],
         kind: 1059));
     expect(
-        almacen.hayOcultosPorAuth([
+        almacen.hasAuthHidden([
           Filter({
             '#t': ['tema'],
             '#p': [ana]
@@ -426,20 +426,20 @@ void main() {
         ]),
         isTrue);
     expect(
-        almacen.hayOcultosPorAuth([
+        almacen.hasAuthHidden([
           Filter({
             '#t': ['tema'],
             '#p': [hexDe('nadie')]
           })
         ]),
         isFalse);
-    almacen.cerrar();
+    almacen.close();
   });
 
   test('tag común + resto raro: maneja events, dedupe y hayMas', () async {
     final dir = await Directory.systemTemp.createTemp('consulta_tag_resto');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     Event ev(int i, List<List<String>> tags,
             {int kind = 1, String autor = 'comun'}) =>
         Event(
@@ -455,24 +455,24 @@ void main() {
     // autor raro solo 1. El kind 7 más nuevo trae dos valores
     // de la conductora: no se duplica ni se come el limit.
     for (var i = 0; i < 10; i++) {
-      almacen.guardar(ev(i, [
+      almacen.save(ev(i, [
         ['t', 'tema']
       ]));
     }
-    almacen.guardar(ev(
+    almacen.save(ev(
         10,
         [
           ['t', 'tema'],
           ['t', 'otro'],
         ],
         kind: 7));
-    almacen.guardar(ev(
+    almacen.save(ev(
         11,
         [
           ['t', 'tema']
         ],
         kind: 7));
-    almacen.guardar(ev(
+    almacen.save(ev(
         12,
         [
           ['t', 'otro']
@@ -508,7 +508,7 @@ void main() {
             ])
             .ids,
         isEmpty);
-    almacen.guardar(ev(
+    almacen.save(ev(
         13,
         [
           ['t', 'tema'],
@@ -537,6 +537,6 @@ void main() {
     expect(denso.ids,
         [hexDe('resto-9'), hexDe('resto-8'), hexDe('resto-7')]);
     expect(denso.hayMas, isTrue);
-    almacen.cerrar();
+    almacen.close();
   });
 }

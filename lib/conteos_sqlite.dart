@@ -96,7 +96,7 @@ class ConteosSqlite {
   /// private NIP-29 groups to hide. Repeating the same count
   /// with no writes in between is served from a cache that any
   /// database write invalidates.
-  int contar(List<Filter> filtros,
+  int count(List<Filter> filtros,
       {Set<String> autenticados = const {},
       Set<String> ocultarGrupos = const {},
       Set<String> ocultarMetadatosGrupos = const {}}) {
@@ -164,7 +164,7 @@ class ConteosSqlite {
                   ...paramsG,
                 ],
               ]).first['c'] as int;
-    _conteosCache.guardar(clave, (cambios, version, conteo));
+    _conteosCache.save(clave, (cambios, version, conteo));
     return conteo;
   }
 
@@ -286,7 +286,7 @@ class ConteosSqlite {
   /// existence check with LIMIT 1, not a count, so an
   /// anonymous REQ can be told that authenticating might
   /// reveal more.
-  bool hayOcultosPorAuth(List<Filter> filtros,
+  bool hasAuthHidden(List<Filter> filtros,
       {Set<String> ocultarGrupos = const {},
       Set<String> ocultarMetadatosGrupos = const {}}) {
     if (filtros.isEmpty) return false;
@@ -410,7 +410,7 @@ class ConteosSqlite {
   /// ones (NIP-40): the count filters expiration in SQL and
   /// one purge batch runs, instead of purging everything
   /// before counting (limites.dart, tandaPurgaExpirados).
-  int get cantidad {
+  int get totalCount {
     _purgarExpirados(null, tandaPurgaExpirados);
     return _db.select(
         'SELECT COUNT(*) AS c FROM events WHERE expiration IS NULL '
@@ -432,7 +432,7 @@ class ConteosSqlite {
   /// the handler asks for cap + 1 and rejects when the extra
   /// row arrives, without loading the whole set first. The
   /// same privacy gates as [contar] apply.
-  List<(int, String)> registros(Filter filtro,
+  List<(int, String)> records(Filter filtro,
       {required int limite,
       Set<String> autenticados = const {},
       Set<String> ocultarGrupos = const {},

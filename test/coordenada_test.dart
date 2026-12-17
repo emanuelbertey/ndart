@@ -8,7 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
@@ -31,11 +31,11 @@ void main() {
   test('direccionable: reemplaza solo la misma coordenada', () async {
     final dir = await Directory.systemTemp.createTemp('coordenada');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     addTearDown(almacen.cerrar);
 
     List<String> ids() => [
-          for (final e in almacen.consultar([
+          for (final e in almacen.query([
             Filter({
               'kinds': [30023]
             })
@@ -46,31 +46,31 @@ void main() {
     // d distinto coexiste; mismo d más nuevo reemplaza; más
     // viejo no pisa.
     expect(
-        almacen.guardar(ev('a1', 100, [
+        almacen.save(ev('a1', 100, [
           ['d', 'a']
         ])),
         isTrue);
     expect(
-        almacen.guardar(ev('b1', 100, [
+        almacen.save(ev('b1', 100, [
           ['d', 'b']
         ])),
         isTrue);
     expect(
-        almacen.guardar(ev('a2', 200, [
+        almacen.save(ev('a2', 200, [
           ['d', 'a']
         ])),
         isTrue);
     expect(
-        almacen.guardar(ev('a0', 50, [
+        almacen.save(ev('a0', 50, [
           ['d', 'a']
         ])),
         isFalse);
     expect(ids(), ['a2', 'b1']);
 
     // Sin tag d y con d vacío comparten coordenada ''.
-    expect(almacen.guardar(ev('sin-d', 100, [])), isTrue);
+    expect(almacen.save(ev('sin-d', 100, [])), isTrue);
     expect(
-        almacen.guardar(ev('d-vacio', 200, [
+        almacen.save(ev('d-vacio', 200, [
           ['d', '']
         ])),
         isTrue);
@@ -78,19 +78,19 @@ void main() {
 
     // Varios d: manda el primero; el segundo no es coordenada.
     expect(
-        almacen.guardar(ev('multi', 100, [
+        almacen.save(ev('multi', 100, [
           ['d', 'x'],
           ['d', 'y']
         ])),
         isTrue);
     expect(
-        almacen.guardar(ev('solo-y', 200, [
+        almacen.save(ev('solo-y', 200, [
           ['d', 'y']
         ])),
         isTrue);
     expect(ids(), ['a2', 'b1', 'd-vacio', 'multi', 'solo-y']);
     expect(
-        almacen.guardar(ev('x2', 300, [
+        almacen.save(ev('x2', 300, [
           ['d', 'x']
         ])),
         isTrue);
@@ -104,7 +104,7 @@ void main() {
           ['a', '30023:${hexDe('autor')}:a']
         ],
         kind: 5);
-    expect(almacen.aplicarBorrado(borrado), isNull);
+    expect(almacen.applyDeletion(borrado), isNull);
     expect(ids(), ['b1', 'd-vacio', 'solo-y', 'x2']);
   });
 }

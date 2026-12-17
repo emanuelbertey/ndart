@@ -5,7 +5,7 @@
 /// (banco/bench_purga_masiva.dart).
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/filter.dart';
 import 'package:ndart/limites.dart' show tandaPurgaExpirados;
 import 'package:test/test.dart';
@@ -15,7 +15,7 @@ void main() {
       () async {
     final dir = await Directory.systemTemp.createTemp('relay_purga_tandas');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
     addTearDown(almacen.cerrar);
     final db = almacen.db;
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -68,30 +68,30 @@ void main() {
 
     // COUNT y cantidad tampoco cuentan vencidos sin purgar.
     expect(
-        almacen.contar([
+        almacen.count([
           Filter({
             'kinds': [1]
           })
         ]),
         1);
-    expect(almacen.cantidad, 1);
+    expect(almacen.totalCount, 1);
 
     // Registros de negentropy: solo el vivo.
-    final registros = almacen.registros(
+    final registros = almacen.records(
         Filter({
           'kinds': [1]
         }),
         limite: 10);
     expect(registros.map((r) => r.$2), ['f' * 64]);
 
-    // textosPorIds no revive un vencido que sigue en la base.
+    // textsByIds no revive un vencido que sigue en la base.
     final vencidoEnBase = db
         .select('SELECT id FROM events WHERE expiration IS NOT NULL LIMIT 1')
         .first['id'] as String;
-    expect(almacen.textosPorIds([vencidoEnBase, 'f' * 64]).keys, ['f' * 64]);
+    expect(almacen.textsByIds([vencidoEnBase, 'f' * 64]).keys, ['f' * 64]);
 
     // La purga sin límite (apertura) sí vacía todo lo vencido.
-    almacen.purgarExpirados();
+    almacen.purgeExpired();
     expect(enBase(), 1);
   });
 }

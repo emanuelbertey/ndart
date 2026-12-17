@@ -63,7 +63,7 @@ void publicarEstadoGrupo(Sesion sesion, EstadoGrupo estado,
   }
 
   void emitir(Event e) {
-    if (sesion.almacen.guardar(e)) difundirGrupo(sesion, e);
+    if (sesion.almacen.save(e)) difundirGrupo(sesion, e);
   }
 
   if (metadata) {

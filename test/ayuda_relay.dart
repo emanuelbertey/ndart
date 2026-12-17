@@ -5,7 +5,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ndart/almacen_sqlite.dart';
+import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/relay_config.dart';
 import 'package:ndart/event.dart';
@@ -17,7 +17,7 @@ import 'cliente_ws.dart';
 class RelayTest {
   RelayTest(this.dir, this.almacen, this.relay, this.identidad);
   final Directory dir;
-  final AlmacenSqlite almacen;
+  final SqliteStore almacen;
   final RelayNostr relay;
   final RelayIdentity identidad;
 
@@ -37,7 +37,7 @@ class RelayTest {
 
   Future<void> cerrar() async {
     await relay.detener();
-    almacen.cerrar();
+    almacen.close();
     await dir.delete(recursive: true);
   }
 }
@@ -49,7 +49,7 @@ Future<RelayTest> levantar(
     int topeClaimsPendientes = 1000,
     RelayConfig? config}) async {
   final dir = await Directory.systemTemp.createTemp('relay_test');
-  final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
+  final almacen = SqliteStore.open('${dir.path}/relay.db');
   final identidad = RelayIdentity.loadOrCreate('${dir.path}/id.key');
   final relay = RelayNostr(almacen,
       identidad: identidad,

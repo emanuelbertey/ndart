@@ -43,7 +43,7 @@ void main() {
 
   // A null state means "not a managed group" and is cached
   // too, so repeated lookups of unknown ids stay cheap.
-  cache.estados.guardar('club', null);
+  cache.estados.save('club', null);
   print('cached states: ${cache.estados.length}, '
       'estimated bytes: ${cache.estados.bytes}');
   print('club is managed: ${cache.estados['club'] != null}');

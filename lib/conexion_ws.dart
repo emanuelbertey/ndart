@@ -296,7 +296,7 @@ class ConexionWs {
   /// [razon], waits for it to go out (capped, so a slow
   /// consumer cannot stall it), and destroys the socket if the
   /// client does not close its side. Idempotent.
-  Future<void> cerrar([int codigo = 1000, String razon = '']) async {
+  Future<void> close([int codigo = 1000, String razon = '']) async {
     if (_cerrada) return;
     _cerrada = true;
     _ping.cancel();
@@ -459,7 +459,7 @@ class ConexionWs {
           rsv != 0 ||
           (opcode >= 0x3 && opcode <= 0x7) ||
           opcode >= 0xB) {
-        cerrar(1002);
+        close(1002);
         return;
       }
       final largoCabecera = 2 +
@@ -481,7 +481,7 @@ class ConexionWs {
         // (RFC 6455); un largo que no entra en el tope se
         // rechaza acá, sin leer el payload.
         if (cabecera[2] & 0x80 != 0) {
-          cerrar(1002);
+          close(1002);
           return;
         }
         largo = ByteData.sublistView(cabecera, 2, 10).getUint64(0);
@@ -489,22 +489,22 @@ class ConexionWs {
       }
       final esControl = opcode >= 0x8;
       if (esControl && (!fin || largo > 125)) {
-        cerrar(1002);
+        close(1002);
         return;
       }
       if (!esControl) {
         if (opcode == 0x0 && _opcodeFragmentado == null) {
-          cerrar(1002);
+          close(1002);
           return;
         }
         if (opcode != 0x0 && _opcodeFragmentado != null) {
-          cerrar(1002);
+          close(1002);
           return;
         }
         // El tope se decide con el largo declarado: no se
         // espera ni se bufferea un payload que ya sobra.
         if (_bytesFragmentado + largo > maxBytesMensaje) {
-          cerrar(1009);
+          close(1009);
           return;
         }
       }
@@ -575,7 +575,7 @@ class ConexionWs {
     switch (opcode) {
       case 0x8: // close
         if (payload.length == 1) {
-          cerrar(1002);
+          close(1002);
           return;
         }
         var codigo = 1000;
@@ -586,22 +586,22 @@ class ConexionWs {
             codigo = 1000;
           }
         }
-        cerrar(codigo);
+        close(codigo);
       case 0x9: // ping: pong con el mismo payload
         if (!_cubetaControl.permitir()) {
-          cerrar(1008, 'control rate-limit');
+          close(1008, 'control rate-limit');
           return;
         }
         _escribirFrame(0xA, payload);
       case 0xA: // pong
         if (!_cubetaControl.permitir()) {
-          cerrar(1008, 'control rate-limit');
+          close(1008, 'control rate-limit');
           return;
         }
         _pongPendiente = false;
       default: // texto, binario o continuación
         if (++_fragmentosMensaje > maxFragmentosMensaje) {
-          cerrar(1008, 'demasiados fragmentos');
+          close(1008, 'demasiados fragmentos');
           return;
         }
         if (opcode != 0x0) _opcodeFragmentado = opcode;
@@ -618,7 +618,7 @@ class ConexionWs {
           try {
             texto = utf8.decode(bytes);
           } on FormatException {
-            cerrar(1007);
+            close(1007);
             return;
           }
           _mensajes.add(texto);

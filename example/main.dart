@@ -50,7 +50,7 @@ Future<void> main() async {
 
   // Open (or create) the SQLite database. All events live
   // here; the configuration decides the page-cache budget.
-  final store = AlmacenSqlite.abrir('relay.db', config);
+  final store = SqliteStore.open('relay.db', config);
 
   // Build the relay: store, identity, and configuration.
   // Everything else (connection caps, rate limits, cache
