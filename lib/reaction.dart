@@ -1,11 +1,3 @@
-/// NIP-25 Reacciones, parte relay: kind 7 reacciona a un evento
-/// Nostr (tag `e` obligatorio, el último es el objetivo; `p` autor,
-/// `a` coordenada si es direccionable, `k` kind reaccionado) y
-/// kind 17 reacciona a contenido externo (tags `k` tipo + `i` id,
-/// NIP-73). Contenido `+`/vacío = like, `-` = dislike, emoji o
-/// `:shortcode:` con su tag `emoji` (NIP-30). El relay valida la
-/// forma y guarda/difunde/filtra por `#e`/`#p`/`#a`/`#k`/`#i`.
-///
 /// NIP-25 reactions, relay side: kind 7 reacts to a Nostr
 /// event (an `e` tag is required and the last one is the
 /// target; `p` is the author, `a` the coordinate when the
@@ -22,11 +14,9 @@ import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _shortcode = RegExp(r'^:([A-Za-z0-9_-]+):$');
-final _coordenada = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
+final _coordinate = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
 
-/// null si no es reacción o si está bien formada; motivo si no.
-///
-/// Returns `null` when [evento] is not a reaction or is
+/// Returns `null` when [event] is not a reaction or is
 /// well formed, and the rejection reason otherwise.
 ///
 /// Kind 7 needs at least one `e` tag holding a hex64 event
@@ -38,16 +28,13 @@ final _coordenada = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
 /// tags. On either kind, a `:shortcode:` content needs
 /// exactly one matching `emoji` tag with an http(s) URL,
 /// and every `emoji` tag must be well formed.
-String? invalidReactionReason(Event evento) {
-  if (evento.kind != 7 && evento.kind != 17) return null;
-  List<List<String>> tags(String nombre) => [
-        for (final t in evento.tags)
-          if (t.isNotEmpty && t[0] == nombre) t
+String? invalidReactionReason(Event event) {
+  if (event.kind != 7 && event.kind != 17) return null;
+  List<List<String>> tags(String name) => [
+        for (final t in event.tags)
+          if (t.isNotEmpty && t[0] == name) t
       ];
 
-  // Emoji custom: contenido :shortcode: exige exactamente un tag
-  // emoji con ese shortcode y URL http(s); un tag emoji suelto
-  // también tiene que estar bien formado.
   // Custom emoji: :shortcode: content requires exactly one
   // emoji tag with that shortcode and an http(s) URL; a
   // stray emoji tag must be well formed too.
@@ -60,16 +47,14 @@ String? invalidReactionReason(Event evento) {
           '["emoji", <shortcode>, <url http(s)>] (NIP-25/30)';
     }
   }
-  final corto = _shortcode.firstMatch(evento.content);
-  if (corto != null &&
-      (emojis.length != 1 || emojis.single[1] != corto.group(1))) {
-    return 'invalid: reacción :${corto.group(1)}: sin su único '
+  final short = _shortcode.firstMatch(event.content);
+  if (short != null &&
+      (emojis.length != 1 || emojis.single[1] != short.group(1))) {
+    return 'invalid: reacción :${short.group(1)}: sin su único '
         'tag emoji (NIP-25/30)';
   }
 
-  if (evento.kind == 17) {
-    // Contenido externo: k = tipo (web, podcast:guid, ...),
-    // i = identificador externo; ambos obligatorios y no vacíos.
+  if (event.kind == 17) {
     // External content: k is the type (web, podcast:guid,
     // ...), i the external identifier; both are required
     // and non-empty.
@@ -84,8 +69,6 @@ String? invalidReactionReason(Event evento) {
     return null;
   }
 
-  // Kind 7: e obligatorio (MUST de la spec), hex64; si trae
-  // pubkey hint (4.º elemento) también hex64.
   // Kind 7: e is required (a MUST in the spec) and hex64;
   // a pubkey hint (fourth element), when present, is hex64
   // too.
@@ -107,7 +90,7 @@ String? invalidReactionReason(Event evento) {
     }
   }
   for (final t in tags('a')) {
-    if (t.length < 2 || !_coordenada.hasMatch(t[1])) {
+    if (t.length < 2 || !_coordinate.hasMatch(t[1])) {
       return 'invalid: tag a de reacción no es coordenada '
           'kind:pubkey:d (NIP-25)';
     }
