@@ -1,35 +1,3 @@
-/// NIP-54 wiki, parte relay: artículo kind 30818
-/// direccionable (varios autores pueden escribir sobre el
-/// mismo tema; la identidad es el tag `d` normalizado),
-/// pedido de merge kind 818 y redirect kind 30819
-/// direccionable. El reemplazo por autor+kind+`d` y los
-/// filtros `#d`/`#a`/`#e`/`#p` ya los resuelven
-/// NIP-01/SQLite; qué artículo mostrar entre versiones
-/// (reacciones, WoT, listas) lo decide el cliente. Acá solo
-/// se valida la forma.
-///
-/// El `d` tiene que venir ya normalizado como manda la spec:
-/// minúsculas, espacios como `-`, puntuación/símbolos fuera,
-/// `-` repetidos colapsados y sin `-` en los bordes; letras
-/// no ASCII (ñ, cirílico, japonés) y números se preservan.
-/// Sin eso, "Bitcoin" y "bitcoin" serían dos temas distintos
-/// y el wikilink del cliente no encontraría el artículo.
-///
-/// Artículo: `content` Djot no vacío (el relay no lo parsea,
-/// los wikilinks son del cliente), `title`/`summary`
-/// opcionales únicos, y a lo sumo una referencia `a`/`e` al
-/// original del que se forkeó, con marcador `fork` o `defer`
-/// en ambas si se usa marcador (la spec pide las dos juntas
-/// para identificar la versión exacta). Merge 818: un `a` al
-/// artículo destino 30818, un `p` a su autor (tiene que ser
-/// el de la coordenada), un `e` con marcador `source` a la
-/// versión a mergear y a lo sumo un `e` sin marcador a la
-/// versión base. Redirect 30819: `d` normalizado y un `a` a
-/// un 30818 de otro tema (redirigir a sí mismo es un loop).
-/// Tags desconocidos pasan: los clientes agregan los suyos
-/// (p. ej. `category`, `published_at`) sin que el relay los
-/// entienda.
-///
 /// NIP-54 wiki, relay side: the addressable article kind
 /// 30818 (several authors can write about the same topic;
 /// the identity is the normalized `d` tag), the merge
@@ -40,8 +8,8 @@
 /// lists) is the client's call. Here only the shape is
 /// validated.
 ///
-/// The `d` must arrive already normalized as the spec
-/// requires: lowercase, spaces as `-`, punctuation/symbols
+/// The `d` must arrive already normalized aTags the spec
+/// requires: lowercase, spaces aTags `-`, punctuation/symbols
 /// dropped, repeated `-` collapsed and no `-` at the edges;
 /// non-ASCII letters (ñ, Cyrillic, Japanese) and digits are
 /// preserved. Without that, "Bitcoin" and "bitcoin" would
@@ -77,194 +45,186 @@ const kindMergeWiki = 818;
 const kindRedirectWiki = 30819;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
-final _letraNumero = RegExp(r'^[\p{L}\p{M}\p{N}]$', unicode: true);
-final _espacio = RegExp(r'^\s$');
+final _letterOrDigit = RegExp(r'^[\p{L}\p{M}\p{N}]$', unicode: true);
+final _space = RegExp(r'^\s$');
 
-/// Normalización del `d` de NIP-54: minúsculas, espacios a
-/// `-`, puntuación/símbolos fuera, `-` colapsados y sin
-/// bordes. "What's Up?" -> "whats-up", "Ñoño" -> "ñoño".
-///
 /// Normalization of the NIP-54 `d` tag: lowercase, spaces
 /// to `-`, punctuation/symbols dropped, `-` collapsed and
 /// trimmed from the edges. "What's Up?" becomes "whats-up",
 /// "Ñoño" becomes "ñoño".
-String normalizeDTagWiki(String valor) {
-  final salida = StringBuffer();
-  var ultimoFueGuion = true; // también recorta el borde inicial
-  for (final runa in valor.toLowerCase().runes) {
-    final letra = String.fromCharCode(runa);
-    if (_letraNumero.hasMatch(letra)) {
-      salida.write(letra);
-      ultimoFueGuion = false;
-    } else if (letra == '-' || _espacio.hasMatch(letra)) {
-      if (!ultimoFueGuion) {
-        salida.write('-');
-        ultimoFueGuion = true;
+String normalizeDTagWiki(String value) {
+  final output = StringBuffer();
+  var lastWasHyphen = true; // also trims the leading edge
+  for (final rune in value.toLowerCase().runes) {
+    final char = String.fromCharCode(rune);
+    if (_letterOrDigit.hasMatch(char)) {
+      output.write(char);
+      lastWasHyphen = false;
+    } else if (char == '-' || _space.hasMatch(char)) {
+      if (!lastWasHyphen) {
+        output.write('-');
+        lastWasHyphen = true;
       }
     }
-    // Puntuación y símbolos se descartan sin dejar guion.
+    // Punctuation and symbols are dropped, leaving no hyphen.
   }
-  var resultado = salida.toString();
-  if (resultado.endsWith('-')) {
-    resultado = resultado.substring(0, resultado.length - 1);
+  var result = output.toString();
+  if (result.endsWith('-')) {
+    result = result.substring(0, result.length - 1);
   }
-  return resultado;
+  return result;
 }
 
-bool _hintValido(String valor) {
-  if (valor.isEmpty) return true; // hueco para el marcador
-  final uri = Uri.tryParse(valor);
+bool _isValidHint(String value) {
+  if (value.isEmpty) return true; // slot for the marker
+  final uri = Uri.tryParse(value);
   return uri != null &&
       (uri.scheme == 'ws' || uri.scheme == 'wss') &&
       uri.host.isNotEmpty;
 }
 
-/// Coordenada wiki `30818:<pubkey>:<d normalizado>`; devuelve
-/// (pubkey, d) o null si no tiene esa forma.
-(String, String)? _coordenadaWiki(String valor) {
-  final partes = valor.split(':');
-  if (partes.length < 3 || partes[0] != '$kindArticleWiki') return null;
-  final pubkey = partes[1];
-  final d = partes.sublist(2).join(':');
+/// Wiki coordinate `30818:<pubkey>:<normalized d>`; returns
+/// (pubkey, d), or null when it does not have that shape.
+(String, String)? _wikiCoordinate(String value) {
+  final parts = value.split(':');
+  if (parts.length < 3 || parts[0] != '$kindArticleWiki') return null;
+  final pubkey = parts[1];
+  final d = parts.sublist(2).join(':');
   if (!_hex64.hasMatch(pubkey) || d.isEmpty || d != normalizeDTagWiki(d)) {
     return null;
   }
   return (pubkey, d);
 }
 
-/// null si no es wiki o si está bien formado; motivo de
-/// rechazo si no.
-///
-/// Null when [evento] is not a wiki event or is well
+/// Null when [event] is not a wiki event or is well
 /// formed; the rejection reason otherwise.
-String? invalidWikiReason(Event evento) {
-  if (evento.kind != kindArticleWiki &&
-      evento.kind != kindMergeWiki &&
-      evento.kind != kindRedirectWiki) {
+String? invalidWikiReason(Event event) {
+  if (event.kind != kindArticleWiki &&
+      event.kind != kindMergeWiki &&
+      event.kind != kindRedirectWiki) {
     return null;
   }
-  List<List<String>> tags(String nombre) => [
-        for (final t in evento.tags)
-          if (t.isNotEmpty && t[0] == nombre) t
+  List<List<String>> tags(String name) => [
+        for (final t in event.tags)
+          if (t.isNotEmpty && t[0] == name) t
       ];
-  String invalido(String detalle) => 'invalid: $detalle (NIP-54)';
+  String invalid(String detail) => 'invalid: $detail (NIP-54)';
 
-  // `d` único y normalizado en artículo y redirect; el merge
-  // 818 es regular y no lleva identidad propia.
-  String? dPropio;
-  if (evento.kind != kindMergeWiki) {
+  // Single normalized `d` on article and redirect; the 818
+  // merge is regular and carries no identity of its own.
+  String? ownD;
+  if (event.kind != kindMergeWiki) {
     final ds = tags('d');
     if (ds.length != 1 || ds.single.length != 2) {
-      return invalido('wiki exige exactamente un tag d');
+      return invalid('wiki exige exactamente un tag d');
     }
-    dPropio = ds.single[1];
-    if (dPropio.isEmpty || dPropio != normalizeDTagWiki(dPropio)) {
-      return invalido('tag d de wiki no está normalizado: '
-          '"$dPropio" debería ser "${normalizeDTagWiki(dPropio)}"');
+    ownD = ds.single[1];
+    if (ownD.isEmpty || ownD != normalizeDTagWiki(ownD)) {
+      return invalid('tag d de wiki no está normalizado: '
+          '"$ownD" debería ser "${normalizeDTagWiki(ownD)}"');
     }
   }
 
-  if (evento.kind == kindArticleWiki) {
-    if (evento.content.trim().isEmpty) {
-      return invalido('artículo wiki sin contenido');
+  if (event.kind == kindArticleWiki) {
+    if (event.content.trim().isEmpty) {
+      return invalid('artículo wiki sin contenido');
     }
-    for (final nombre in ['title', 'summary']) {
-      final encontrados = tags(nombre);
-      if (encontrados.length > 1) {
-        return invalido('tag $nombre duplicado en artículo wiki');
+    for (final name in ['title', 'summary']) {
+      final found = tags(name);
+      if (found.length > 1) {
+        return invalid('tag $name duplicado en artículo wiki');
       }
-      if (encontrados.isNotEmpty &&
-          (encontrados.single.length != 2 ||
-              encontrados.single[1].trim().isEmpty)) {
-        return invalido('tag $nombre vacío o con elementos de más '
+      if (found.isNotEmpty &&
+          (found.single.length != 2 || found.single[1].trim().isEmpty)) {
+        return invalid('tag $name vacío o con elementos de más '
             'en artículo wiki');
       }
     }
-    // Referencia al original: a lo sumo un `a` y un `e`, con
-    // el mismo marcador (fork/defer) en los dos o en ninguno.
-    final as = tags('a');
-    final es = tags('e');
-    if (as.length > 1 || es.length > 1) {
-      return invalido('artículo wiki con más de una referencia '
+    // Reference to the original: at most one `a` and one `e`,
+    // with the same marker (fork/defer) on both or on neither.
+    final aTags = tags('a');
+    final eTags = tags('e');
+    if (aTags.length > 1 || eTags.length > 1) {
+      return invalid('artículo wiki con más de una referencia '
           'a/e al original');
     }
-    String? marcadorA;
-    if (as.isNotEmpty) {
-      final tag = as.single;
-      final coordenada = tag.length >= 2 ? _coordenadaWiki(tag[1]) : null;
+    String? markerA;
+    if (aTags.isNotEmpty) {
+      final tag = aTags.single;
+      final coordinate = tag.length >= 2 ? _wikiCoordinate(tag[1]) : null;
       if (tag.length < 2 ||
           tag.length > 4 ||
-          coordenada == null ||
-          (tag.length >= 3 && !_hintValido(tag[2]))) {
-        return invalido('referencia a de wiki debe ser coordenada '
+          coordinate == null ||
+          (tag.length >= 3 && !_isValidHint(tag[2]))) {
+        return invalid('referencia a de wiki debe ser coordenada '
             '30818:<pubkey>:<d> con relay hint ws(s) opcional');
       }
-      if (coordenada.$1 == evento.pubkey && coordenada.$2 == dPropio) {
-        return invalido('artículo wiki que se referencia a sí mismo');
+      if (coordinate.$1 == event.pubkey && coordinate.$2 == ownD) {
+        return invalid('artículo wiki que se referencia a sí mismo');
       }
-      marcadorA = tag.length == 4 ? tag[3] : null;
+      markerA = tag.length == 4 ? tag[3] : null;
     }
-    String? marcadorE;
-    if (es.isNotEmpty) {
-      final tag = es.single;
+    String? markerE;
+    if (eTags.isNotEmpty) {
+      final tag = eTags.single;
       if (tag.length < 2 ||
           tag.length > 4 ||
           !_hex64.hasMatch(tag[1]) ||
-          (tag.length >= 3 && !_hintValido(tag[2]))) {
-        return invalido('referencia e de wiki debe ser id hex64 '
+          (tag.length >= 3 && !_isValidHint(tag[2]))) {
+        return invalid('referencia e de wiki debe ser id hex64 '
             'con relay hint ws(s) opcional');
       }
-      marcadorE = tag.length == 4 ? tag[3] : null;
+      markerE = tag.length == 4 ? tag[3] : null;
     }
-    for (final marcador in [marcadorA, marcadorE]) {
-      if (marcador != null && marcador != 'fork' && marcador != 'defer') {
-        return invalido('marcador de wiki debe ser fork o defer: '
-            '$marcador');
+    for (final marker in [markerA, markerE]) {
+      if (marker != null && marker != 'fork' && marker != 'defer') {
+        return invalid('marcador de wiki debe ser fork o defer: '
+            '$marker');
       }
     }
-    if (marcadorA != marcadorE) {
-      return invalido('fork/defer de wiki va en el tag a y en el '
+    if (markerA != markerE) {
+      return invalid('fork/defer de wiki va en el tag a y en el '
           'tag e a la vez, con el mismo marcador');
     }
     return null;
   }
 
-  if (evento.kind == kindRedirectWiki) {
-    final as = tags('a');
-    if (as.length != 1) {
-      return invalido('redirect wiki exige exactamente un tag a '
+  if (event.kind == kindRedirectWiki) {
+    final aTags = tags('a');
+    if (aTags.length != 1) {
+      return invalid('redirect wiki exige exactamente un tag a '
           'al artículo destino');
     }
-    final tag = as.single;
-    final coordenada = tag.length >= 2 ? _coordenadaWiki(tag[1]) : null;
+    final tag = aTags.single;
+    final coordinate = tag.length >= 2 ? _wikiCoordinate(tag[1]) : null;
     if (tag.length < 2 ||
         tag.length > 3 ||
-        coordenada == null ||
-        (tag.length == 3 && !_hintValido(tag[2]))) {
-      return invalido('redirect wiki debe apuntar a coordenada '
+        coordinate == null ||
+        (tag.length == 3 && !_isValidHint(tag[2]))) {
+      return invalid('redirect wiki debe apuntar a coordenada '
           '30818:<pubkey>:<d> con relay hint ws(s) opcional');
     }
-    if (coordenada.$2 == dPropio) {
-      return invalido('redirect wiki a su propio tema ($dPropio) '
+    if (coordinate.$2 == ownD) {
+      return invalid('redirect wiki a su propio tema ($ownD) '
           'es un loop');
     }
     return null;
   }
 
-  // Merge 818: destino (a + p coherentes), source obligatorio
-  // y base opcional.
-  final as = tags('a');
-  if (as.length != 1) {
-    return invalido('merge wiki exige exactamente un tag a al '
+  // Merge 818: target (consistent a + p), required source
+  // and optional base.
+  final aTags = tags('a');
+  if (aTags.length != 1) {
+    return invalid('merge wiki exige exactamente un tag a al '
         'artículo que se quiere modificar');
   }
-  final tagA = as.single;
-  final coordenada = tagA.length >= 2 ? _coordenadaWiki(tagA[1]) : null;
+  final tagA = aTags.single;
+  final coordinate = tagA.length >= 2 ? _wikiCoordinate(tagA[1]) : null;
   if (tagA.length < 2 ||
       tagA.length > 3 ||
-      coordenada == null ||
-      (tagA.length == 3 && !_hintValido(tagA[2]))) {
-    return invalido('tag a de merge wiki debe ser coordenada '
+      coordinate == null ||
+      (tagA.length == 3 && !_isValidHint(tagA[2]))) {
+    return invalid('tag a de merge wiki debe ser coordenada '
         '30818:<pubkey>:<d> con relay hint ws(s) opcional');
   }
   final ps = tags('p');
@@ -272,12 +232,12 @@ String? invalidWikiReason(Event evento) {
       ps.single.length < 2 ||
       ps.single.length > 3 ||
       !_hex64.hasMatch(ps.single[1]) ||
-      (ps.single.length == 3 && !_hintValido(ps.single[2]))) {
-    return invalido('merge wiki exige exactamente un tag p al '
+      (ps.single.length == 3 && !_isValidHint(ps.single[2]))) {
+    return invalid('merge wiki exige exactamente un tag p al '
         'autor destino, con relay hint ws(s) opcional');
   }
-  if (ps.single[1] != coordenada.$1) {
-    return invalido('tag p de merge wiki no es el autor de la '
+  if (ps.single[1] != coordinate.$1) {
+    return invalid('tag p de merge wiki no es el autor de la '
         'coordenada destino');
   }
   String? source;
@@ -286,32 +246,32 @@ String? invalidWikiReason(Event evento) {
     if (tag.length < 2 ||
         tag.length > 4 ||
         !_hex64.hasMatch(tag[1]) ||
-        (tag.length >= 3 && !_hintValido(tag[2]))) {
-      return invalido('tag e de merge wiki debe ser id hex64 con '
+        (tag.length >= 3 && !_isValidHint(tag[2]))) {
+      return invalid('tag e de merge wiki debe ser id hex64 con '
           'relay hint ws(s) opcional');
     }
-    final marcador = tag.length == 4 ? tag[3] : null;
-    if (marcador == 'source') {
+    final marker = tag.length == 4 ? tag[3] : null;
+    if (marker == 'source') {
       if (source != null) {
-        return invalido('merge wiki con más de un e source');
+        return invalid('merge wiki con más de un e source');
       }
       source = tag[1];
-    } else if (marcador == null) {
+    } else if (marker == null) {
       if (base != null) {
-        return invalido('merge wiki con más de un e base');
+        return invalid('merge wiki con más de un e base');
       }
       base = tag[1];
     } else {
-      return invalido('marcador e de merge wiki debe ser source: '
-          '$marcador');
+      return invalid('marcador e de merge wiki debe ser source: '
+          '$marker');
     }
   }
   if (source == null) {
-    return invalido('merge wiki sin tag e con marcador source '
+    return invalid('merge wiki sin tag e con marcador source '
         '(la versión a mergear)');
   }
   if (source == base) {
-    return invalido('merge wiki con source igual a la versión base');
+    return invalid('merge wiki con source igual a la versión base');
   }
   return null;
 }
