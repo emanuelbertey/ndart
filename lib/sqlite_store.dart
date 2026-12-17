@@ -22,6 +22,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'borrados_sqlite.dart';
 import 'consultas_sqlite.dart';
 import 'conteos_sqlite.dart';
+import 'database_encryption.dart';
 import 'esquema_sqlite.dart';
 import 'event.dart';
 import 'filter.dart';
@@ -124,13 +125,67 @@ class SqliteStore {
   /// [path], applies the speed pragmas, creates
   /// the event tables and runs the schema migrations in
   /// user_version order before returning the store.
-  factory SqliteStore.open(String path, [RelayConfig? config]) {
+  ///
+  /// The database stays plaintext, exactly as before;
+  /// opening an encrypted file this way fails with
+  /// [DatabaseEncryptionException] instead of a raw SQLite
+  /// error. For an encrypted database use
+  /// [SqliteStore.openEncrypted].
+  factory SqliteStore.open(String path, [RelayConfig? config]) =>
+      SqliteStore._open(path, config, null, false);
+
+  /// Opens the database at [path] encrypted at rest with
+  /// ChaCha20-Poly1305 (see [DatabaseEncryption]): a new
+  /// file is created encrypted, an already encrypted file
+  /// needs the same passphrase, and an existing plaintext
+  /// file is refused unless [migratePlaintextDatabase] is
+  /// true, in which case it is encrypted in place first,
+  /// keeping its events. A wrong passphrase fails with
+  /// [DatabaseEncryptionException]. Nothing is ever deleted
+  /// on failure.
+  factory SqliteStore.openEncrypted(
+    String path,
+    DatabaseEncryption encryption, {
+    RelayConfig? config,
+    bool migratePlaintextDatabase = false,
+  }) =>
+      SqliteStore._open(path, config, encryption, migratePlaintextDatabase);
+
+  factory SqliteStore._open(String path, RelayConfig? config,
+      DatabaseEncryption? encryption, bool migratePlaintextDatabase) {
+    if (encryption != null && isPlaintextDatabaseFile(path)) {
+      if (!migratePlaintextDatabase) {
+        throw DatabaseEncryptionException(
+            '$path is a plaintext database but encryption is '
+            'on; encrypt it in place first '
+            '(migratePlaintextDatabase: true, or the '
+            '--migrate-plaintext-database flag), or start '
+            'with a new file');
+      }
+      migratePlaintextDatabaseFile(path, encryption);
+    }
     final db = sqlite3.open(path);
+    try {
+      if (encryption != null) applyDatabaseEncryption(db, encryption);
+      // Read the schema once before writing anything: an
+      // encrypted file opened without its key (or a corrupt
+      // file) fails here with a clear error, untouched.
+      db.select('SELECT count(*) FROM sqlite_master');
+    } on SqliteException {
+      db.close();
+      throw DatabaseEncryptionException(
+          'cannot open $path: it is encrypted (pass the '
+          'DatabaseEncryption key) or it is not a SQLite '
+          'database');
+    } catch (_) {
+      db.close();
+      rethrow;
+    }
     aplicarPragmasVelocidad(db, config);
     crearTablasEventos(db);
     final almacen = SqliteStore(db, config);
-    final esquema = EsquemaSqlite(
-        db, almacen._preparadas, almacen._borrados.purgeExpired);
+    final esquema =
+        EsquemaSqlite(db, almacen._preparadas, almacen._borrados.purgeExpired);
     // Order by user_version: tags is 1 and expiration is 2;
     // reversed, 2 would cover up the tag backfill of an old
     // database that has not done it yet.

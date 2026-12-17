@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:ndart/database_encryption.dart';
 import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/relay_config.dart';
 import 'package:ndart/identity.dart';
@@ -33,14 +34,15 @@ Future<void> main(List<String> args) async {
       if (!a.startsWith('--')) a,
   ];
   try {
-    await _correr(posicionales);
+    await _correr(posicionales,
+        migratePlaintext: args.contains('--migrate-plaintext-database'));
   } catch (e) {
     stderr.writeln('error: $e');
     exitCode = 1;
   }
 }
 
-Future<void> _correr(List<String> args) async {
+Future<void> _correr(List<String> args, {bool migratePlaintext = false}) async {
   final puerto = args.isNotEmpty ? int.parse(args[0]) : 7777;
   final ruta = args.length > 1 ? args[1] : 'relay.db';
   final rutaIdentidad = args.length > 2 ? args[2] : 'relay_identidad.key';
@@ -63,7 +65,18 @@ Future<void> _correr(List<String> args) async {
   }
   final publicUrl = config.effectivePublicUrl(puerto);
   if (publicUrl != null) config = config.copyWith(publicUrl: publicUrl);
-  final almacen = SqliteStore.open(ruta, config);
+  // [database] encryption = "chacha20": the passphrase comes
+  // from the environment variable named by key_env, never
+  // from relay.toml. Missing or empty fails startup clearly
+  // instead of opening the database in plaintext.
+  final almacen = config.databaseEncrypted
+      ? SqliteStore.openEncrypted(
+          ruta,
+          DatabaseEncryption.fromProvider(
+              () => Platform.environment[config.databaseKeyEnv]),
+          config: config,
+          migratePlaintextDatabase: migratePlaintext)
+      : SqliteStore.open(ruta, config);
   final relay = RelayNostr(almacen,
       identidad: identidad,
       config: config,
@@ -98,7 +111,8 @@ Future<void> _correr(List<String> args) async {
         _ => 15,
       }));
   await relay.escuchar(puerto: puerto, host: '0.0.0.0');
-  stdout.writeln('ndart escuchando ws://0.0.0.0:$puerto  sqlite=$ruta');
+  stdout.writeln('ndart escuchando ws://0.0.0.0:$puerto  sqlite=$ruta'
+      '${config.databaseEncrypted ? ' (cifrada ChaCha20, clave en ${config.databaseKeyEnv})' : ''}');
   if (publicUrl != null) {
     stdout.writeln('dirección pública: $publicUrl');
   }

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- Optional ChaCha20-Poly1305 encryption of the SQLite
+  database at rest, through SQLite3MultipleCiphers (MIT;
+  selected with the `sqlite3` hook `source: sqlite3mc` in
+  pubspec.yaml, so the bundled SQLite build changes for
+  everyone while plaintext databases keep working as
+  before). Off by default: enable it with
+  `[database] encryption = "chacha20"` in relay.toml, the
+  passphrase coming from the environment variable named by
+  `key_env` (default `NDART_DB_KEY`), never from the TOML
+  file. Embedding apps use `SqliteStore.openEncrypted`
+  with a `DatabaseEncryption` key or key provider. An
+  existing plaintext database can be encrypted in place
+  (`--migrate-plaintext-database`); a wrong or missing
+  passphrase fails clearly and touches nothing.
+
 ## 0.0.2
 
 - TOML configuration keys are now in English (`[server]`,

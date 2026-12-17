@@ -79,3 +79,18 @@ reconnect_wait_seconds = 5
 auto_push = false
 relays = ["wss://relay.example.com"]
 interval_seconds = 3600
+
+[database]
+# At-rest encryption of the SQLite file. "none" (the
+# default) keeps it plaintext, as always. "chacha20"
+# encrypts it with ChaCha20-Poly1305
+# (SQLite3MultipleCiphers): a new database is created
+# encrypted, and every start needs the same passphrase.
+# The passphrase is NEVER written here: the executable
+# reads it from the environment variable named by key_env.
+# An existing plaintext database is refused while this is
+# on; run once with --migrate-plaintext-database to encrypt
+# it in place, keeping its events. Losing the passphrase
+# means losing the database: there is no recovery.
+encryption = "none"
+key_env = "NDART_DB_KEY"

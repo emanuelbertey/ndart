@@ -125,6 +125,8 @@ Sections:
 - `[limits]` — message size, subscriptions, filters, values
   per filter, query limit, tags per event, connections per IP
   and in total, rate limit, and reconnect cooldown after abuse.
+- `[database]` — optional at-rest encryption of the SQLite
+  file (see below).
 - `[publication]` — optional NIP-65/66 self-announcement.
   `auto_push = false` (the default) means the relay publishes
   nothing outside. With `true`, it signs its relay list
@@ -162,6 +164,52 @@ interval_seconds = 3600
 The full annotated example is `relay.example.toml`. Spanish
 keys from 0.0.1 are still accepted as aliases; if a key
 appears in both languages, the English one wins.
+
+## Database encryption
+
+By default the SQLite file is plaintext. To encrypt it at
+rest with ChaCha20-Poly1305, add to `relay.toml`:
+
+```toml
+[database]
+encryption = "chacha20"
+key_env = "NDART_DB_KEY"
+```
+
+and start the relay with the passphrase in that environment
+variable (it is never read from the TOML file or logged):
+
+```sh
+NDART_DB_KEY='your passphrase' ndart
+```
+
+A new database is created encrypted and every start needs
+the same passphrase; a wrong or missing one fails startup
+and leaves the file untouched. An existing plaintext
+database is refused while encryption is on: run once with
+`ndart --migrate-plaintext-database` to encrypt it in
+place, keeping its events. Losing the passphrase means
+losing the database; there is no recovery.
+
+Embedding apps pass the key from their own secure storage:
+
+```dart
+final store = SqliteStore.openEncrypted(
+  'relay.db',
+  DatabaseEncryption.fromProvider(() => secureStorage.read('db-key')),
+  config: config,
+);
+```
+
+Encryption comes from
+[SQLite3MultipleCiphers](https://github.com/utelle/SQLite3MultipleCiphers)
+(MIT license; the SQLite core inside it is public domain),
+selected through the `sqlite3` package build hook
+(`source: sqlite3mc` in `pubspec.yaml`). If you embed ndart
+in your own app, add that same hook user define to your
+app's `pubspec.yaml`, or opening an encrypted database
+fails with a clear error instead of falling back to
+plaintext.
 
 ## Supported NIPs
 

@@ -55,6 +55,8 @@ class RelayConfig {
     this.autoPush = false,
     this.publicationRelays = const [],
     this.publicationIntervalSeconds = 3600,
+    this.databaseEncryption = 'none',
+    this.databaseKeyEnv = 'NDART_DB_KEY',
   });
 
   // [server]
@@ -171,6 +173,22 @@ class RelayConfig {
   /// Seconds between self-publication rounds.
   final int publicationIntervalSeconds;
 
+  // [database]
+  /// At-rest encryption of the SQLite file: 'none'
+  /// (default, plaintext as always) or 'chacha20'
+  /// (ChaCha20-Poly1305 through SQLite3MultipleCiphers).
+  /// The passphrase itself is never in relay.toml: the
+  /// executable reads it from the environment variable
+  /// named by [databaseKeyEnv].
+  final String databaseEncryption;
+
+  /// Name of the environment variable holding the database
+  /// passphrase when [databaseEncryption] is 'chacha20'.
+  final String databaseKeyEnv;
+
+  /// True when the database file must be opened encrypted.
+  bool get databaseEncrypted => databaseEncryption == 'chacha20';
+
   /// The effective public URL: the configured server url
   /// as-is. Empty or absent means not configured (null).
   String? effectivePublicUrl(int puerto) {
@@ -251,6 +269,8 @@ class RelayConfig {
     bool? autoPush,
     List<String>? publicationRelays,
     int? publicationIntervalSeconds,
+    String? databaseEncryption,
+    String? databaseKeyEnv,
   }) =>
       RelayConfig(
         name: name ?? this.name,
@@ -281,12 +301,13 @@ class RelayConfig {
         maxConnections: maxConnections ?? this.maxConnections,
         messageBurst: messageBurst ?? this.messageBurst,
         messagesPerSecond: messagesPerSecond ?? this.messagesPerSecond,
-        reconnectWaitSeconds:
-            reconnectWaitSeconds ?? this.reconnectWaitSeconds,
+        reconnectWaitSeconds: reconnectWaitSeconds ?? this.reconnectWaitSeconds,
         autoPush: autoPush ?? this.autoPush,
         publicationRelays: publicationRelays ?? this.publicationRelays,
         publicationIntervalSeconds:
             publicationIntervalSeconds ?? this.publicationIntervalSeconds,
+        databaseEncryption: databaseEncryption ?? this.databaseEncryption,
+        databaseKeyEnv: databaseKeyEnv ?? this.databaseKeyEnv,
       );
 
   /// The process configuration (file plus environment),
@@ -341,6 +362,7 @@ class RelayConfig {
       'servidor': 'server',
       'limites': 'limits',
       'publicacion': 'publication',
+      'base_de_datos': 'database',
     };
     const claves = {
       'server': {
@@ -371,6 +393,10 @@ class RelayConfig {
       },
       'publication': {
         'intervalo_segundos': 'interval_seconds',
+      },
+      'database': {
+        'cifrado': 'encryption',
+        'clave_entorno': 'key_env',
       },
     };
     final salida = <String, Map<String, Object?>>{};
@@ -480,6 +506,15 @@ class RelayConfig {
       return sanos;
     }
 
+    String cifradoBase() {
+      final v = tabla['database']?['encryption'];
+      if (v == null) return c.databaseEncryption;
+      if (v is String && (v == 'none' || v == 'chacha20')) return v;
+      avisos.add('[database] encryption="$v" is invalid '
+          '(none/chacha20); using ${c.databaseEncryption}');
+      return c.databaseEncryption;
+    }
+
     final adminsCrudos = tabla['server']?['admins'];
     c = c.copyWith(
       name: texto('server', 'name', c.name),
@@ -503,7 +538,8 @@ class RelayConfig {
       countsCacheMb: entero('cache', 'counts_mb', c.countsCacheMb, min: 1),
       preparedCacheMb:
           entero('cache', 'prepared_mb', c.preparedCacheMb, min: 1),
-      outputQueueMb: entero('cache', 'output_queue_mb', c.outputQueueMb, min: 1),
+      outputQueueMb:
+          entero('cache', 'output_queue_mb', c.outputQueueMb, min: 1),
       sqliteCacheMb: entero('cache', 'sqlite_mb', c.sqliteCacheMb, min: 1),
       maxMessage: entero('limits', 'max_message', c.maxMessage, min: 1024),
       maxSubscriptions:
@@ -521,17 +557,18 @@ class RelayConfig {
           min: 1),
       maxConnections:
           entero('limits', 'max_connections', c.maxConnections, min: 1),
-      messageBurst:
-          entero('limits', 'message_burst', c.messageBurst, min: 1),
+      messageBurst: entero('limits', 'message_burst', c.messageBurst, min: 1),
       messagesPerSecond:
           entero('limits', 'messages_per_second', c.messagesPerSecond, min: 1),
-      reconnectWaitSeconds: entero(
-          'limits', 'reconnect_wait_seconds', c.reconnectWaitSeconds),
+      reconnectWaitSeconds:
+          entero('limits', 'reconnect_wait_seconds', c.reconnectWaitSeconds),
       autoPush: booleano('publication', 'auto_push', c.autoPush),
       publicationRelays: relaysSemilla(),
       publicationIntervalSeconds: entero(
           'publication', 'interval_seconds', c.publicationIntervalSeconds,
           min: 1),
+      databaseEncryption: cifradoBase(),
+      databaseKeyEnv: texto('database', 'key_env', c.databaseKeyEnv),
     );
     const conocidas = {
       'server': {
@@ -569,6 +606,7 @@ class RelayConfig {
         'reconnect_wait_seconds'
       },
       'publication': {'auto_push', 'relays', 'interval_seconds'},
+      'database': {'encryption', 'key_env'},
     };
     // Sections owned by an embedding layer (xlbit's [cli]
     // and [red]) are not the engine's business: ignore them
