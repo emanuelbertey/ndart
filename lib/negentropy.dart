@@ -106,7 +106,7 @@ Uint8List codificarVarintNegentropy(int n) {
 /// Fingerprint Negentropy de un conjunto de ids (16 bytes).
 ///
 /// La suma mód 2^256 va en 8 limbs de 32 bits con carry, no con
-/// BigInt: armar cada id con 32 shifts/or de BigInt y sumar en
+/// BigInt: armar cada id con 32 shifts/or de BigInt y add en
 /// 256 bits costaba ~208 ms por NEG-MSG sobre el set máximo de
 /// 50.000 registros en el hilo principal (banco/
 /// bench_neg_huella.py), y el rate limit deja pasar 20/s: una

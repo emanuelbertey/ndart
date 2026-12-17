@@ -43,7 +43,7 @@ import 'dart:isolate';
 
 import 'hex.dart';
 import 'limites.dart';
-import 'verificar.dart';
+import 'verify.dart';
 
 /// Outcome of a signature check: [ResultadoFirma.valida] when
 /// the Schnorr signature matches, [ResultadoFirma.invalida]
@@ -147,7 +147,7 @@ class PoolVerificacion {
   }
 
   ResultadoFirma _local(String pubkey, String idEvento, String sig) =>
-      verificarFirma(pubkey, hexABytes(idEvento), sig)
+      verifySignature(pubkey, hexABytes(idEvento), sig)
           ? ResultadoFirma.valida
           : ResultadoFirma.invalida;
 
@@ -313,14 +313,14 @@ void _verificador(SendPort principal) {
       'a5d9290ef9659083c490b303eb7ee41356d8778ff19f2f91776c8dc4443388a64'
       'ffcf336e61af4c25c05ac3ae952d1ced889ed655b67790891222aaa15b99fdd';
   for (var i = 0; i < 30; i++) {
-    verificarFirma(
+    verifySignature(
         pubkeyCalentamiento, hexABytes(idCalentamiento), sigCalentamiento);
   }
   final puerto = ReceivePort();
   principal.send(puerto.sendPort);
   puerto.listen((mensaje) {
     final m = mensaje as List;
-    final ok = verificarFirma(
+    final ok = verifySignature(
         m[1] as String, hexABytes(m[2] as String), m[3] as String);
     principal.send([m[0], ok]);
   });

@@ -64,7 +64,7 @@ import 'event.dart';
 import 'hex.dart';
 import 'cache_lru.dart';
 import 'relay_config.dart';
-import 'verificar.dart';
+import 'verify.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _hex128 = RegExp(r'^[0-9a-f]{128}$');
@@ -197,7 +197,7 @@ String? invalidDelegationReason(Event evento) {
   final clave = delegationTokenKey(delegante, resumen, token);
   var verifica = _tokensVerificados[clave];
   if (verifica == null) {
-    verifica = verificarFirma(delegante, resumen, token);
+    verifica = verifySignature(delegante, resumen, token);
     _tokensVerificados.save(clave, verifica);
   }
   if (!verifica) {

@@ -5,12 +5,12 @@
 library;
 
 import 'keys.dart';
-import 'curva.dart';
+import 'curve.dart';
 import 'hex.dart';
 import 'cache_lru.dart';
 import 'relay_config.dart';
 
-/// Caché pubkey -> punto levantado: levantarX es un modPow caro y
+/// Caché pubkey -> punto levantado: liftX es un modPow caro y
 /// los autores se repiten entre eventos. Presupuesto propio por
 /// isolate: cuarto de [cache] verification_mb en relay.toml,
 /// desalojo LRU por bytes (clave + punto afín estimado), así una
@@ -23,15 +23,15 @@ import 'relay_config.dart';
 /// relay.toml, LRU eviction by bytes (key plus estimated affine
 /// point), so a flood of distinct pubkeys cannot grow it without
 /// bound (only pubkeys actually on the curve are stored).
-final _puntosPub = CacheLruBytes<String, Punto>(
+final _puntosPub = CacheLruBytes<String, Point>(
   presupuestoBytes: RelayConfig.current.pointBytes,
   estimarBytes: (clave, _) => clave.length + 160,
 );
 
-Punto _puntoPub(String pubkeyHex, List<int> pub) {
+Point _puntoPub(String pubkeyHex, List<int> pub) {
   final guardado = _puntosPub[pubkeyHex];
   if (guardado != null) return guardado;
-  final punto = levantarX(aEntero(pub));
+  final punto = liftX(toInt(pub));
   if (punto != null) {
     _puntosPub.save(pubkeyHex, punto);
   }
@@ -49,22 +49,22 @@ Punto _puntoPub(String pubkeyHex, List<int> pub) {
 /// x-only public key [pubkeyHex]. Returns false for any
 /// malformed input (lengths, hex, r/s out of range, pubkey off
 /// the curve) instead of throwing.
-bool verificarFirma(String pubkeyHex, List<int> mensaje32, String sigHex) {
+bool verifySignature(String pubkeyHex, List<int> mensaje32, String sigHex) {
   try {
     if (pubkeyHex.length != 64 || sigHex.length != 128) return false;
     final pub = hexABytes(pubkeyHex);
     final sig = hexABytes(sigHex);
-    final r = aEntero(sig.sublist(0, 32));
-    final s = aEntero(sig.sublist(32));
+    final r = toInt(sig.sublist(0, 32));
+    final s = toInt(sig.sublist(32));
     if (r >= p || s >= n) return false;
     final puntoPub = _puntoPub(pubkeyHex, pub);
     if (puntoPub == null) return false;
-    final e = aEntero(taggedHash(
+    final e = toInt(taggedHash(
             'BIP0340/challenge', [sig.sublist(0, 32), pub, mensaje32])) %
         n;
-    // R = s·G − e·P en una pasada (Shamir), sin sumar en afín.
+    // R = s·G − e·P en una pasada (Shamir), sin add en afín.
     // R = s·G − e·P in a single pass (Shamir), no affine adds.
-    final puntoR = multiplicarYSumar(s, generador, (n - e) % n, puntoPub);
+    final puntoR = multiplyAndAdd(s, generator, (n - e) % n, puntoPub);
     if (puntoR == null) return false;
     return puntoR.$2.isEven && puntoR.$1 == r;
   } catch (_) {

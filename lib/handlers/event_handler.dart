@@ -22,7 +22,7 @@ import '../limites.dart';
 import '../pool_verificacion.dart';
 import '../sesion.dart';
 import '../vanish.dart';
-import '../verificar.dart';
+import '../verify.dart';
 import 'event_broadcast.dart';
 import 'firmas_secundarias.dart';
 import 'event_gates.dart';
@@ -143,7 +143,7 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     // Pool disabled: synchronous verification, as before,
     // unless the cache already holds it.
     if (firmaCache == null) {
-      if (!verificarFirma(evento.pubkey, hexABytes(evento.id), evento.sig)) {
+      if (!verifySignature(evento.pubkey, hexABytes(evento.id), evento.sig)) {
         Event.storeSignatureInCache(evento.id, evento.sig, false);
         sesion.enviar(ws,
             ['OK', evento.id, false, 'invalid: firma Schnorr no verifica']);

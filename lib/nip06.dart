@@ -21,7 +21,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
-import 'curva.dart';
+import 'curve.dart';
 import 'hex.dart';
 import 'bip39_words.dart';
 
@@ -49,7 +49,7 @@ Uint8List mnemonicToEntropy(String mnemonic) {
   }
   final bitsChecksum = palabras.length * 11 ~/ 33;
   final bitsEntropia = palabras.length * 11 - bitsChecksum;
-  final entropy = aBytes(bits >> bitsChecksum, bitsEntropia ~/ 8);
+  final entropy = toBytes(bits >> bitsChecksum, bitsEntropia ~/ 8);
   final esperado = sha256.convert(entropy).bytes[0] >> (8 - bitsChecksum);
   if ((bits & BigInt.from((1 << bitsChecksum) - 1)).toInt() != esperado) {
     throw FormatException('frase mnemónica: checksum BIP39 no coincide');
@@ -64,7 +64,7 @@ String entropyToMnemonic(List<int> entropy) {
   }
   final bitsChecksum = entropy.length * 8 ~/ 32;
   final checksum = sha256.convert(entropy).bytes[0] >> (8 - bitsChecksum);
-  var bits = (aEntero(entropy) << bitsChecksum) | BigInt.from(checksum);
+  var bits = (toInt(entropy) << bitsChecksum) | BigInt.from(checksum);
   final total = (entropy.length * 8 + bitsChecksum) ~/ 11;
   final mascara = BigInt.from(0x7ff);
   final palabras = List<String>.filled(total, '');
@@ -98,14 +98,14 @@ typedef _Nodo = ({Uint8List privateKey, Uint8List cadena});
 
 _Nodo _hijo(_Nodo padre, int indice) {
   final datos = indice >= 0x80000000
-      ? [0, ...padre.privateKey, ...aBytes(BigInt.from(indice), 4)]
+      ? [0, ...padre.privateKey, ...toBytes(BigInt.from(indice), 4)]
       : [
           ..._publicaComprimida(padre.privateKey),
-          ...aBytes(BigInt.from(indice), 4),
+          ...toBytes(BigInt.from(indice), 4),
         ];
   final i = Hmac(sha512, padre.cadena).convert(datos).bytes;
-  final hija = (aEntero(i.sublist(0, 32)) + aEntero(padre.privateKey)) % n;
-  if (hija == BigInt.zero || aEntero(i.sublist(0, 32)) >= n) {
+  final hija = (toInt(i.sublist(0, 32)) + toInt(padre.privateKey)) % n;
+  if (hija == BigInt.zero || toInt(i.sublist(0, 32)) >= n) {
     // BIP32 asks to retry with the next index; with a fixed
     // path that would silently change the key, so it aborts
     // instead: probability ~2^-128, never happens in
@@ -113,15 +113,15 @@ _Nodo _hijo(_Nodo padre, int indice) {
     throw StateError('derivación BIP32 inválida en índice $indice');
   }
   return (
-    privateKey: aBytes(hija),
+    privateKey: toBytes(hija),
     cadena: Uint8List.fromList(i.sublist(32)),
   );
 }
 
 Uint8List _publicaComprimida(Uint8List privateKey) {
-  final punto = multiplicar(aEntero(privateKey), generador)!;
+  final punto = multiply(toInt(privateKey), generator)!;
   return Uint8List.fromList(
-      [punto.$2.isOdd ? 0x03 : 0x02, ...aBytes(punto.$1)]);
+      [punto.$2.isOdd ? 0x03 : 0x02, ...toBytes(punto.$1)]);
 }
 
 /// Nostr key for the phrase along the NIP-06 path
@@ -147,9 +147,9 @@ Uint8List _publicaComprimida(Uint8List privateKey) {
     nodo = _hijo(nodo, indice + 0x80000000);
   }
   nodo = _hijo(_hijo(nodo, 0), 0);
-  final punto = multiplicar(aEntero(nodo.privateKey), generador)!;
+  final punto = multiply(toInt(nodo.privateKey), generator)!;
   return (
     privateKey: bytesAHex(nodo.privateKey),
-    publicKey: bytesAHex(aBytes(punto.$1)),
+    publicKey: bytesAHex(toBytes(punto.$1)),
   );
 }

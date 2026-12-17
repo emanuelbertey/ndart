@@ -21,8 +21,8 @@ final n = BigInt.parse(
     'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141',
     radix: 16);
 /// The generator point G: a public key is the private scalar
-/// times [generador].
-final generador = (
+/// times [generator].
+final generator = (
   BigInt.parse(
       '79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798',
       radix: 16),
@@ -33,7 +33,7 @@ final generador = (
 
 /// An affine curve point (x, y), or null for the point at
 /// infinity (the group identity).
-typedef Punto = (BigInt, BigInt)?;
+typedef Point = (BigInt, BigInt)?;
 
 /// Reducción módulo p por pliegue pseudo-Mersenne: p = 2^256 −
 /// 2^32 − 977, así 2^256 ≡ 2^32 + 977 (mod p) y un producto se
@@ -43,9 +43,9 @@ typedef Punto = (BigInt, BigInt)?;
 /// firma: ~2.300 reducciones por verificación (256 duplicaciones
 /// + sumas wNAF, cada una con 7-10 `% p`). Medido A/B en la misma
 /// corrida: mul+reducción 385-390 → 283-297 ns/op y
-/// verificarFirma 1,81-2,01 → 1,52-1,95 ms/op en 4 rondas
+/// verifySignature 1,81-2,01 → 1,52-1,95 ms/op en 4 rondas
 /// alternadas, mediana 1,87 → 1,72 ms (~8 % menos CPU por
-/// firma, banco/bench_verificar.dart 300).
+/// firma, banco/bench_verify.dart 300).
 ///
 /// Dominio: |x| < 16·p², que cubre todos los usos de acá
 /// (productos de dos valores en [0, p), e² con e < 3p, r² con
@@ -80,7 +80,7 @@ BigInt _reducir(BigInt x) {
 /// plus its opposite is null. This plain affine form (one
 /// modular inverse per addition) is for occasional additions;
 /// scalar multiplication uses Jacobian coordinates instead.
-Punto sumar(Punto a, Punto b) {
+Point add(Point a, Point b) {
   if (a == null) return b;
   if (b == null) return a;
   final (x1, y1) = a;
@@ -98,7 +98,7 @@ Punto sumar(Punto a, Punto b) {
 }
 
 /// Multiplicación escalar en coordenadas jacobianas (X, Y, Z), con
-/// x = X/Z², y = Y/Z³: duplicar y sumar no invierten módulo p, solo
+/// x = X/Z², y = Y/Z³: duplicar y add no invierten módulo p, solo
 /// se invierte una vez al volver a afín. En afín cada suma hacía un
 /// modInverse (~256 por multiplicación) y verificar una firma
 /// costaba ~40 ms; así baja a unos pocos ms. Misma API afín.
@@ -113,15 +113,15 @@ Punto sumar(Punto a, Punto b) {
 /// to affine inverts once. The scalar runs in wNAF with
 /// window 4 (digits plus/minus 1, 3, 5, 7), about one
 /// addition every 5 bits instead of one every 2. When
-/// [punto] is [generador], a precomputed table answers with
+/// [punto] is [generator], a precomputed table answers with
 /// 32 mixed additions and no doublings at all. The scalar is
 /// reduced modulo [n]; a null point or a zero scalar gives
 /// null.
-Punto multiplicar(BigInt k, Punto punto) {
+Point multiply(BigInt k, Point punto) {
   if (punto == null) return null;
   final escalar = k % n;
   if (escalar == BigInt.zero) return null;
-  final (x, y, z) = punto == generador
+  final (x, y, z) = punto == generator
       ? _generadorJacobiano(escalar)
       : _multiplicarJacobiano(escalar, punto);
   return _aAfin(x, y, z);
@@ -143,11 +143,11 @@ Punto multiplicar(BigInt k, Punto punto) {
   return (x, y, z);
 }
 
-/// Tabla precomputada de múltiplos del generador, ventana de 8 bits:
+/// Tabla precomputada de múltiplos del generator, ventana de 8 bits:
 /// `_tablaGenerador[i][j - 1] = j · 256^i · G` en afín, para
 /// i en 0..31 y j en 1..255. Con ella k·G son 32 sumas mixtas y
 /// ninguna duplicación (la cadena de 256 duplicaciones es lo caro
-/// de multiplicar). Se arma una vez por isolate, al primer uso:
+/// de multiply). Se arma una vez por isolate, al primer uso:
 /// cada ventana suma su base 255 veces en jacobiano y pasa a afín
 /// con una sola inversión por lote; el múltiplo 256 de una ventana
 /// es la base de la siguiente.
@@ -161,7 +161,7 @@ final _tablaGenerador = _armarTablaGenerador();
 
 List<List<(BigInt, BigInt)>> _armarTablaGenerador() {
   final tabla = <List<(BigInt, BigInt)>>[];
-  var base = generador;
+  var base = generator;
   for (var ventana = 0; ventana < 32; ventana++) {
     final jacobianos = <(BigInt, BigInt, BigInt)>[];
     var (x, y, z) = (base.$1, base.$2, BigInt.one);
@@ -185,7 +185,7 @@ List<List<(BigInt, BigInt)>> _armarTablaGenerador() {
 /// table: one scalar byte per window, adding the precomputed
 /// multiple. The scalar arrives reduced modulo [n], non-zero.
 (BigInt, BigInt, BigInt) _generadorJacobiano(BigInt escalar) {
-  final bytes = aBytes(escalar);
+  final bytes = toBytes(escalar);
   var (x, y, z) = (BigInt.zero, BigInt.one, BigInt.zero);
   for (var ventana = 0; ventana < 32; ventana++) {
     final byte = bytes[31 - ventana];
@@ -197,7 +197,7 @@ List<List<(BigInt, BigInt)>> _armarTablaGenerador() {
 }
 
 /// k1·p1 + k2·p2, como pide verificar BIP-340 (s·G − e·P). Si un
-/// punto es el generador, su parte sale de la tabla precomputada
+/// punto es el generator, su parte sale de la tabla precomputada
 /// (32 sumas, sin duplicaciones) y la otra va en wNAF-4; si no,
 /// Shamir: una sola cadena de duplicaciones para los dos
 /// escalares, cada uno en wNAF-4.
@@ -207,17 +207,17 @@ List<List<(BigInt, BigInt)>> _armarTablaGenerador() {
 /// generator, its part comes from the precomputed table and
 /// the other runs in wNAF-4; otherwise Shamir's trick shares
 /// one doubling chain between both scalars.
-Punto multiplicarYSumar(BigInt k1, Punto p1, BigInt k2, Punto p2) {
-  if (p1 == null) return multiplicar(k2, p2);
-  if (p2 == null) return multiplicar(k1, p1);
+Point multiplyAndAdd(BigInt k1, Point p1, BigInt k2, Point p2) {
+  if (p1 == null) return multiply(k2, p2);
+  if (p2 == null) return multiply(k1, p1);
   final e1 = k1 % n;
   final e2 = k2 % n;
-  if (e1 == BigInt.zero) return multiplicar(e2, p2);
-  if (e2 == BigInt.zero) return multiplicar(e1, p1);
-  if (p1 == generador || p2 == generador) {
-    final (gx, gy, gz) = _generadorJacobiano(p1 == generador ? e1 : e2);
+  if (e1 == BigInt.zero) return multiply(e2, p2);
+  if (e2 == BigInt.zero) return multiply(e1, p1);
+  if (p1 == generator || p2 == generator) {
+    final (gx, gy, gz) = _generadorJacobiano(p1 == generator ? e1 : e2);
     final (px, py, pz) = _multiplicarJacobiano(
-        p1 == generador ? e2 : e1, p1 == generador ? p2 : p1);
+        p1 == generator ? e2 : e1, p1 == generator ? p2 : p1);
     final (x, y, z) = _sumarJacobianos(gx, gy, gz, px, py, pz);
     return _aAfin(x, y, z);
   }
@@ -246,7 +246,7 @@ Punto multiplicarYSumar(BigInt k1, Punto p1, BigInt k2, Punto p2) {
 /// limbs, because shifting a [BigInt] bit by bit allocated
 /// 256 of them per multiplication.
 List<int> _naf(BigInt k) {
-  final bytes = aBytes(k);
+  final bytes = toBytes(k);
   // 9 limbs: el dígito wNAF puede caer en el bit 256.
   final limbs = List<int>.filled(9, 0);
   for (var i = 0; i < 8; i++) {
@@ -285,7 +285,7 @@ List<int> _naf(BigInt k) {
 /// de cada verificación); la de un pubkey se arma por llamada con
 /// una sola inversión por lote para los tres múltiplos. Cachearla
 /// por punto se probó y NO rindió (A/B intercalado con
-/// banco/bench_verificar.dart, 300 rep.: 2,35-2,51 ms/firma sin
+/// banco/bench_verify.dart, 300 rep.: 2,35-2,51 ms/firma sin
 /// caché vs 2,45-2,61 con caché; el hash del record de BigInt se
 /// come lo que ahorra no rearmar la tabla).
 ///
@@ -294,9 +294,9 @@ List<int> _naf(BigInt k) {
 /// call with one batch inversion, because caching it per
 /// point measured slower than rebuilding it.
 List<(BigInt, BigInt)> _imparesDe((BigInt, BigInt) punto) =>
-    punto == generador ? _imparesGenerador : _impares(punto);
+    punto == generator ? _imparesGenerador : _impares(punto);
 
-final _imparesGenerador = _impares(generador);
+final _imparesGenerador = _impares(generator);
 
 List<(BigInt, BigInt)> _impares((BigInt, BigInt) punto) {
   final dos = _duplicar(punto.$1, punto.$2, BigInt.one);
@@ -353,7 +353,7 @@ List<(BigInt, BigInt)> _aAfines(List<(BigInt, BigInt, BigInt)> puntos) {
 
 /// One Jacobian point back to affine; a zero Z is the point
 /// at infinity, returned as null.
-Punto _aAfin(BigInt x, BigInt y, BigInt z) {
+Point _aAfin(BigInt x, BigInt y, BigInt z) {
   if (z == BigInt.zero) return null;
   final zInv = z.modInverse(p);
   final zInv2 = _reducir(zInv * zInv);
@@ -433,11 +433,11 @@ final _ocho = BigInt.from(8);
 }
 
 /// Suma de dos jacobianos (para juntar la parte de la tabla del
-/// generador con la del otro punto en [multiplicarYSumar]).
+/// generator con la del otro punto en [multiplyAndAdd]).
 ///
 /// Addition of two Jacobian points, to join the generator
 /// table's part with the other point's in
-/// [multiplicarYSumar].
+/// [multiplyAndAdd].
 (BigInt, BigInt, BigInt) _sumarJacobianos(
     BigInt x1, BigInt y1, BigInt z1, BigInt x2, BigInt y2, BigInt z2) {
   if (z1 == BigInt.zero) return (x2, y2, z2);
@@ -473,7 +473,7 @@ final _ocho = BigInt.from(8);
 /// Lifts an x coordinate to the point with even y, as
 /// BIP-340 x-only public keys require; null when x is not
 /// on the curve (or not below [p]).
-Punto levantarX(BigInt x) {
+Point liftX(BigInt x) {
   if (x >= p) return null;
   final y2 = (x.modPow(BigInt.from(3), p) + BigInt.from(7)) % p;
   var y = y2.modPow((p + BigInt.one) ~/ BigInt.from(4), p);
@@ -485,7 +485,7 @@ Punto levantarX(BigInt x) {
 /// [v] as [largo] big-endian bytes (32 by default, the size
 /// of a key or a scalar); high bytes beyond [largo] are
 /// dropped.
-Uint8List aBytes(BigInt v, [int largo = 32]) {
+Uint8List toBytes(BigInt v, [int largo = 32]) {
   final out = Uint8List(largo);
   var x = v;
   for (var i = largo - 1; i >= 0; i--) {
@@ -496,8 +496,8 @@ Uint8List aBytes(BigInt v, [int largo = 32]) {
 }
 
 /// Big-endian [bytes] back to the integer they encode, the
-/// inverse of [aBytes].
-BigInt aEntero(List<int> bytes) {
+/// inverse of [toBytes].
+BigInt toInt(List<int> bytes) {
   var v = BigInt.zero;
   for (final b in bytes) {
     v = (v << 8) | BigInt.from(b);

@@ -4,7 +4,7 @@
 /// key pair, generates fresh ones, rebuilds a pair from a
 /// stored private key, and produces the 64-byte Schnorr
 /// signature every event carries. Signature checking lives
-/// in verificar.dart; event id computation and signing an
+/// in verify.dart; event id computation and signing an
 /// event end to end live in event.dart.
 library;
 
@@ -14,7 +14,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
-import 'curva.dart';
+import 'curve.dart';
 import 'hex.dart';
 
 /// BIP-340 tagged hash: SHA-256 of the tag hash repeated
@@ -65,12 +65,12 @@ class NostrKeys {
     while (true) {
       final bytes =
           Uint8List.fromList(List.generate(32, (_) => rnd.nextInt(256)));
-      final d = aEntero(bytes);
+      final d = toInt(bytes);
       if (d == BigInt.zero || d >= n) continue;
-      final punto = multiplicar(d, generador)!;
+      final punto = multiply(d, generator)!;
       final dEfectiva = punto.$2.isOdd ? n - d : d;
       return NostrKeys(
-          bytesAHex(aBytes(dEfectiva)), bytesAHex(aBytes(punto.$1)));
+          bytesAHex(toBytes(dEfectiva)), bytesAHex(toBytes(punto.$1)));
     }
   }
 
@@ -86,14 +86,14 @@ class NostrKeys {
     if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(privateKeyHex)) {
       throw FormatException('clave privada: se esperan 64 hex en minúscula');
     }
-    final d = aEntero(hexABytes(privateKeyHex));
+    final d = toInt(hexABytes(privateKeyHex));
     if (d == BigInt.zero || d >= n) {
       throw FormatException('clave privada fuera de rango');
     }
-    final punto = multiplicar(d, generador)!;
+    final punto = multiply(d, generator)!;
     final dEfectiva = punto.$2.isOdd ? n - d : d;
     return NostrKeys(
-        bytesAHex(aBytes(dEfectiva)), bytesAHex(aBytes(punto.$1)));
+        bytesAHex(toBytes(dEfectiva)), bytesAHex(toBytes(punto.$1)));
   }
 
   /// BIP-340 Schnorr signature over a 32-byte message (in
@@ -108,19 +108,19 @@ class NostrKeys {
     if (aux != null && aux.length != 32) {
       throw ArgumentError('aux_rand BIP-340 de 32 bytes');
     }
-    final d = aEntero(hexABytes(privateKey));
+    final d = toInt(hexABytes(privateKey));
     final pub = hexABytes(publicKey);
     aux ??= Uint8List.fromList(
         List.generate(32, (_) => Random.secure().nextInt(256)));
-    final t = aBytes(d ^ aEntero(taggedHash('BIP0340/aux', [aux])));
+    final t = toBytes(d ^ toInt(taggedHash('BIP0340/aux', [aux])));
     final k0 =
-        aEntero(taggedHash('BIP0340/nonce', [t, pub, mensaje32])) % n;
+        toInt(taggedHash('BIP0340/nonce', [t, pub, mensaje32])) % n;
     if (k0 == BigInt.zero) throw StateError('nonce cero, reintentar');
-    final r = multiplicar(k0, generador)!;
+    final r = multiply(k0, generator)!;
     final k = r.$2.isOdd ? n - k0 : k0;
-    final e = aEntero(taggedHash(
-            'BIP0340/challenge', [aBytes(r.$1), pub, mensaje32])) %
+    final e = toInt(taggedHash(
+            'BIP0340/challenge', [toBytes(r.$1), pub, mensaje32])) %
         n;
-    return bytesAHex([...aBytes(r.$1), ...aBytes((k + e * d) % n)]);
+    return bytesAHex([...toBytes(r.$1), ...toBytes((k + e * d) % n)]);
   }
 }

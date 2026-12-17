@@ -24,7 +24,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 import 'chacha20.dart';
-import 'curva.dart';
+import 'curve.dart';
 import 'hex.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -45,19 +45,19 @@ Uint8List claveConversacionNip44(String privadaHex, String publicKeyHex) {
   if (!_hex64.hasMatch(privadaHex) || !_hex64.hasMatch(publicKeyHex)) {
     throw FormatException('NIP-44: claves de 64 hex en minúscula');
   }
-  final d = aEntero(hexABytes(privadaHex));
+  final d = toInt(hexABytes(privadaHex));
   if (d == BigInt.zero || d >= n) {
     throw FormatException('NIP-44: clave privada fuera de rango');
   }
-  final punto = levantarX(aEntero(hexABytes(publicKeyHex)));
+  final punto = liftX(toInt(hexABytes(publicKeyHex)));
   if (punto == null) {
     throw FormatException('NIP-44: clave pública fuera de la curva');
   }
-  final compartido = multiplicar(d, punto);
+  final compartido = multiply(d, punto);
   if (compartido == null) {
     throw FormatException('NIP-44: ECDH en el infinito');
   }
-  return _hmac(utf8.encode('nip44-v2'), aBytes(compartido.$1));
+  return _hmac(utf8.encode('nip44-v2'), toBytes(compartido.$1));
 }
 
 /// Largo con relleno (sin contar el prefijo de largo).

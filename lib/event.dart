@@ -11,7 +11,7 @@ import 'keys.dart';
 import 'hex.dart';
 import 'cache_lru.dart';
 import 'relay_config.dart';
-import 'verificar.dart';
+import 'verify.dart';
 
 /// An immutable Nostr event (NIP-01).
 ///
@@ -256,7 +256,7 @@ class Event {
   }
 
   /// Result of verifying the signature by id+sig, bounded
-  /// like the point cache in verificar.dart (when full it
+  /// like the point cache in verify.dart (when full it
   /// is emptied whole). Only consulted after
   /// [validateWithoutSignature]: the id is already the hash
   /// of pubkey/created_at/kind/tags/content, so the same
@@ -313,7 +313,7 @@ class Event {
     final clave = '$id:$sig';
     var verifica = _firmasVerificadas[clave];
     if (verifica == null) {
-      verifica = verificarFirma(pubkey, hexABytes(id), sig);
+      verifica = verifySignature(pubkey, hexABytes(id), sig);
       _firmasVerificadas.save(clave, verifica);
     }
     if (!verifica) {

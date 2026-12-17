@@ -3,7 +3,7 @@
 /// pública, firma exacta con aux_rand fijo y verificación.
 import 'package:ndart/keys.dart';
 import 'package:ndart/hex.dart';
-import 'package:ndart/verificar.dart';
+import 'package:ndart/verify.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -33,13 +33,13 @@ void main() {
       expect(claves.publicKey, publica);
       expect(claves.sign(hexABytes(mensaje), aux: hexABytes(aux)),
           firma);
-      expect(verificarFirma(publica, hexABytes(mensaje), firma), isTrue);
+      expect(verifySignature(publica, hexABytes(mensaje), firma), isTrue);
       // Mensaje o firma tocados no verifican.
       final mensajeTocado = hexABytes(mensaje)..[0] ^= 1;
-      expect(verificarFirma(publica, mensajeTocado, firma), isFalse);
+      expect(verifySignature(publica, mensajeTocado, firma), isFalse);
       final firmaTocada =
           '${firma.substring(0, 127)}${firma[127] == '0' ? '1' : '0'}';
-      expect(verificarFirma(publica, hexABytes(mensaje), firmaTocada),
+      expect(verifySignature(publica, hexABytes(mensaje), firmaTocada),
           isFalse);
     }
   });

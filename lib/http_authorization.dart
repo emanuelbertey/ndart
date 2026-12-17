@@ -36,7 +36,7 @@ import 'package:crypto/crypto.dart';
 import 'event.dart';
 import 'hex.dart';
 import 'limites.dart';
-import 'verificar.dart';
+import 'verify.dart';
 
 /// Ventana de validez del token, en segundos (spec NIP-98).
 ///
@@ -160,7 +160,7 @@ String? pubkeyNip98({
   final e = nip98EventWithoutSignature(
       header: header, method: method, urls: urls, body: body, now: now);
   if (e == null) return null;
-  return verificarFirma(e.pubkey, hexABytes(e.id), e.sig) ? e.pubkey : null;
+  return verifySignature(e.pubkey, hexABytes(e.id), e.sig) ? e.pubkey : null;
 }
 
 /// URLs aceptadas en el tag `u` para un pedido que llegó a
