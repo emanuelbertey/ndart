@@ -12,7 +12,7 @@
 //
 // and the relay answers {"result": ..., "error": ...}.
 // Asking for "supportedmethods" returns the list ndart
-// exposes as metodos86.
+// exposes as methods86.
 //
 // This example builds one such call, signs its token, and
 // checks it with pubkeyNip98, the same validation the relay
@@ -28,7 +28,7 @@ import 'package:crypto/crypto.dart';
 import 'package:ndart/http_authorization.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/gestion_rpc.dart';
+import 'package:ndart/management_rpc.dart';
 
 void main() {
   // In production this is the relay identity or a configured
@@ -36,8 +36,8 @@ void main() {
   final admin = NostrKeys.generate();
   final banned = NostrKeys.generate();
 
-  print('supported methods: ${metodos86.length}');
-  print('banpubkey supported: ${metodos86.contains('banpubkey')}');
+  print('supported methods: ${methods86.length}');
+  print('banpubkey supported: ${methods86.contains('banpubkey')}');
 
   const url = 'https://relay.example.com/';
   final body = utf8.encode(jsonEncode({

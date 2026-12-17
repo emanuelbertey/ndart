@@ -75,7 +75,7 @@ void _difundir(Sesion sesion, Event e) {
 ///
 /// Republicar la lista 13534 vigente (reemplazable).
 void publishMembers(Sesion sesion) => _firmado(sesion, 13534, [
-      for (final (pubkey, rol) in sesion.gestion.miembros())
+      for (final (pubkey, rol) in sesion.gestion.members())
         ['member', pubkey, if (rol != null) rol],
     ]);
 

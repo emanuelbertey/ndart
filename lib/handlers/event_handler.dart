@@ -303,8 +303,7 @@ void _process(Sesion session, ConexionWs ws, Event event,
     if (vanishApplies(event, session.publicUrl)) {
       invalidateGroupCache(session);
       session.almacen.applyVanish(event.pubkey, event.createdAt);
-      g.registrarVanish(
-          event.pubkey, event.createdAt, jsonEncode(event.toJson()));
+      g.recordVanish(event.pubkey, event.createdAt, jsonEncode(event.toJson()));
       session.enviar(ws, ['OK', event.id, true, '']);
       broadcastEvent(session, event);
       return;
@@ -324,13 +323,13 @@ void _process(Sesion session, ConexionWs ws, Event event,
       return;
     }
     if (event.kind == 28936) {
-      final wasMember = g.esMiembro(event.pubkey);
-      g.quitarMiembro(event.pubkey);
+      final wasMember = g.isMember(event.pubkey);
+      g.removeMember(event.pubkey);
       if (wasMember) publishLeave(session, event.pubkey);
       session.enviar(ws, ['OK', event.id, true, 'info: acceso revocado']);
       return;
     }
-    if (g.esMiembro(event.pubkey)) {
+    if (g.isMember(event.pubkey)) {
       session.enviar(ws, ['OK', event.id, true, 'duplicate: ya sos miembro']);
       return;
     }
@@ -338,13 +337,13 @@ void _process(Sesion session, ConexionWs ws, Event event,
         .where((t) => t.length >= 2 && t[0] == 'claim')
         .map((t) => t[1])
         .firstOrNull;
-    if (claim == null || !g.claimValido(claim)) {
+    if (claim == null || !g.isValidClaim(claim)) {
       session.enviar(
           ws, ['OK', event.id, false, 'restricted: invite code inválido']);
       return;
     }
-    g.borrarClaim(claim);
-    g.agregarMiembro(event.pubkey);
+    g.deleteClaim(claim);
+    g.addMember(event.pubkey);
     publishJoin(session, event.pubkey);
     session.enviar(ws, ['OK', event.id, true, 'info: bienvenido']);
     return;

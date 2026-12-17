@@ -50,14 +50,14 @@ bool passesEventGates(Sesion sesion, ConexionWs ws, Event evento) {
     return false;
   }
   // NIP-86: pubkey/event/kind bans and the allowlist if
-  // one exists. hayAlguno is a LIMIT 1 existence check:
-  // claves() loaded the whole allowlist on every EVENT
-  // (see gestion.dart).
+  // one exists. hasAny is served from the in-memory cache:
+  // keys() loaded the whole allowlist on every EVENT
+  // (see management.dart).
   final g = sesion.gestion;
-  if (g.tiene('banpubkey', evento.pubkey) ||
-      g.tiene('banevent', evento.id) ||
-      g.tiene('disallowkind', '${evento.kind}') ||
-      (g.hayAlguno('allowpubkey') && !g.tiene('allowpubkey', evento.pubkey))) {
+  if (g.has('banpubkey', evento.pubkey) ||
+      g.has('banevent', evento.id) ||
+      g.has('disallowkind', '${evento.kind}') ||
+      (g.hasAny('allowpubkey') && !g.has('allowpubkey', evento.pubkey))) {
     // allowkind is not an exclusive list: it only removes
     // from disallowkind, otherwise allowing one kind would
     // close the relay to every other kind.
@@ -67,10 +67,10 @@ bool passesEventGates(Sesion sesion, ConexionWs ws, Event evento) {
   }
   // NIP-62: the vanished does not resurrect up to the
   // vanish created_at.
-  final vanishHasta = g.vanishHasta(evento.pubkey);
+  final vanishUntil = g.vanishUntil(evento.pubkey);
   if (evento.kind != 62 &&
-      vanishHasta != null &&
-      evento.createdAt <= vanishHasta) {
+      vanishUntil != null &&
+      evento.createdAt <= vanishUntil) {
     sesion.enviar(
         ws, ['OK', evento.id, false, 'blocked: pubkey desaparecida (NIP-62)']);
     return false;

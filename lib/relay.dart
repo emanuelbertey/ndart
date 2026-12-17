@@ -16,7 +16,7 @@ import 'supported_nips.dart';
 import 'relay_publication.dart';
 import 'limites.dart';
 import 'relay_config.dart';
-import 'gestion_rpc.dart';
+import 'management_rpc.dart';
 import 'client_ip.dart';
 import 'handlers/auth_handler.dart';
 import 'handlers/close_handler.dart';
@@ -169,7 +169,7 @@ class RelayNostr {
     // X-Forwarded-For solo si quien conecta es loopback.
     final ip = clientIp(solicitud.connectionInfo?.remoteAddress.address,
         solicitud.headers.value('x-forwarded-for'));
-    if (sesion.gestion.tiene('blockip', ip)) {
+    if (sesion.gestion.has('blockip', ip)) {
       solicitud.response.statusCode = 403;
       await solicitud.response.close();
       return;
@@ -200,7 +200,7 @@ class RelayNostr {
     if (solicitud.method == 'POST' &&
         (solicitud.headers.contentType?.mimeType ==
             'application/nostr+json+rpc')) {
-      await alRpc(sesion, solicitud);
+      await handleRpc(sesion, solicitud);
       return;
     }
     if (!WebSocketTransformer.isUpgradeRequest(solicitud)) {

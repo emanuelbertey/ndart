@@ -228,14 +228,14 @@ Future<void> handleReq(
         .firstOrNull;
     if (previous != null &&
         previousClaim != null &&
-        session.gestion.claimValido(previousClaim)) {
+        session.gestion.isValidClaim(previousClaim)) {
       session.enviar(ws, ['EVENT', subId, previous.toJson()]);
     } else if (session.identidad != null &&
         session.gestion.claimCount() < session.topeClaimsPendientes) {
       final rnd = Random.secure();
       final claim = List.generate(
           16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
-      session.gestion.crearClaim(claim);
+      session.gestion.createClaim(claim);
       final inv = invite(session, claim);
       if (inv != null) {
         session.invitaciones[ws] = inv;

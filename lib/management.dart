@@ -1,0 +1,266 @@
+/// Relay management state in SQLite: bans/allows (NIP-86),
+/// members/roles/claims (NIP-43), vanish requests (NIP-62)
+/// and editable NIP-11 info. Its own tables, separate from
+/// `events`.
+///
+/// The table and column names (`gestion`, `miembros`,
+/// `tipo`, `clave`, `razon`, ...) are the stored schema of
+/// existing databases and do not change with the English
+/// code names.
+library;
+
+import 'package:sqlite3/sqlite3.dart';
+
+/// Persistent relay management state stored in SQLite.
+///
+/// Holds the NIP-86 ban/allow lists, the NIP-43 members,
+/// roles and invite claims, the NIP-62 vanish records and
+/// the editable NIP-11 relay info. Hot-path lookups (the
+/// per-event list and vanish checks, the NIP-11 info) are
+/// served from in-memory caches that load lazily from
+/// SQLite on first use and stay in sync with every write
+/// through this class; SQLite remains the persistent
+/// source of truth.
+class Management {
+  /// Creates the management tables if they do not exist
+  /// yet, on the shared relay [Database].
+  Management(this._db) {
+    _db.execute('''
+      CREATE TABLE IF NOT EXISTS gestion (
+        tipo TEXT NOT NULL, clave TEXT NOT NULL, razon TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (tipo, clave));
+      CREATE TABLE IF NOT EXISTS miembros (
+        pubkey TEXT PRIMARY KEY, rol TEXT);
+      CREATE TABLE IF NOT EXISTS roles (
+        id TEXT PRIMARY KEY, label TEXT, descripcion TEXT,
+        color INTEGER, orden INTEGER);
+      CREATE TABLE IF NOT EXISTS claims (claim TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS vanish (
+        pubkey TEXT PRIMARY KEY, hasta INTEGER NOT NULL, evento TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS relay_info (
+        clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+    ''');
+  }
+  final Database _db;
+
+  // In-memory cache of the lists and the vanish records: the
+  // EVENT handler checks banpubkey/banevent/disallowkind/
+  // allowpubkey and vanishUntil on EVERY event, on the main
+  // thread, and each _db.select prepares the statement again
+  // (~8 µs): 5 checks = ~42 µs/EVENT measured with
+  // banco/bench_gestion.dart, ~18 % of the total cost of a
+  // duplicate (234 µs). The lists only change through the
+  // NIP-86 RPC (addToList/removeFromList right here), so the
+  // cache loads lazily per type and updates on every write;
+  // SQLite remains the persistent source and a relay starting
+  // over a seeded database loads it on first use.
+  // listEntries()/keys() stay in SQL: they belong to the RPC,
+  // not the hot path, and they need the reason.
+  final _listCaches = <String, Set<String>>{};
+  Map<String, int>? _vanishCache;
+
+  Set<String> _list(String type) => _listCaches.putIfAbsent(
+      type,
+      () => {
+            for (final row in _db
+                .select('SELECT clave FROM gestion WHERE tipo = ?', [type]))
+              row['clave'] as String,
+          });
+
+  // --- generic NIP-86 lists: type = banpubkey/allowpubkey/... ---
+  /// Adds [key] to the NIP-86 list named [type] (for
+  /// example `banpubkey`, `allowpubkey`, `banevent`,
+  /// `allowkind` or `disallowkind`), with an optional
+  /// human-readable [reason]. Adding an existing entry
+  /// updates its reason.
+  void addToList(String type, String key, [String reason = '']) {
+    _db.execute(
+        'INSERT INTO gestion (tipo, clave, razon) VALUES (?, ?, ?) '
+        'ON CONFLICT(tipo, clave) DO UPDATE SET razon = excluded.razon',
+        [type, key, reason]);
+    _listCaches[type]?.add(key);
+  }
+
+  /// Removes [key] from the list named [type]; removing
+  /// an absent entry is a no-op.
+  void removeFromList(String type, String key) {
+    _db.execute(
+        'DELETE FROM gestion WHERE tipo = ? AND clave = ?', [type, key]);
+    _listCaches[type]?.remove(key);
+  }
+
+  /// Whether [key] is on the list named [type]. Served
+  /// from the in-memory cache: this runs on every event.
+  bool has(String type, String key) => _list(type).contains(key);
+
+  /// Every entry of the list named [type], ordered by
+  /// key, as maps with [field] holding the key and
+  /// `reason` holding its reason — the shape the NIP-86
+  /// RPC returns.
+  List<Map<String, String>> listEntries(String type, String field) => [
+        for (final row in _db.select(
+            'SELECT clave, razon FROM gestion WHERE tipo = ? ORDER BY clave',
+            [type]))
+          {field: row['clave'] as String, 'reason': row['razon'] as String},
+      ];
+
+  /// Just the keys of the list named [type], ordered.
+  List<String> keys(String type) =>
+      [for (final m in listEntries(type, 'clave')) m['clave']!];
+
+  /// Whether the list named [type] has at least one
+  /// entry. Served from the in-memory cache (see above):
+  /// this used to be a `LIMIT 1` existence query per
+  /// event, which had already cut the OK time from
+  /// 164.9 ms to 2.79 ms with the 50,000-entry allowlist
+  /// of banco/bench_allowlist.py, versus loading the
+  /// whole list on every EVENT.
+  bool hasAny(String type) => _list(type).isNotEmpty;
+
+  // --- NIP-43 members / roles / claims ---
+  /// Whether [pubkey] is a NIP-43 relay member.
+  bool isMember(String pubkey) => _db
+      .select('SELECT 1 FROM miembros WHERE pubkey = ?', [pubkey]).isNotEmpty;
+
+  /// Adds [pubkey] as a member; adding an existing
+  /// member is a no-op and keeps its role.
+  void addMember(String pubkey) => _db
+      .execute('INSERT OR IGNORE INTO miembros (pubkey) VALUES (?)', [pubkey]);
+
+  /// Removes [pubkey] from the members.
+  void removeMember(String pubkey) =>
+      _db.execute('DELETE FROM miembros WHERE pubkey = ?', [pubkey]);
+
+  /// All members ordered by pubkey, each as a
+  /// (pubkey, role id) record; the role is null when the
+  /// member has none assigned.
+  List<(String, String?)> members() => [
+        for (final row
+            in _db.select('SELECT pubkey, rol FROM miembros ORDER BY pubkey'))
+          (row['pubkey'] as String, row['rol'] as String?),
+      ];
+
+  /// Creates or updates the NIP-43 role [id] with its
+  /// [label], [description], [color] and [order]
+  /// (display order); any of them may be null.
+  void saveRole(String id, String? label, String? description, int? color,
+          int? order) =>
+      _db.execute(
+          'INSERT INTO roles VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) '
+          'DO UPDATE SET label=excluded.label, descripcion=excluded.descripcion, '
+          'color=excluded.color, orden=excluded.orden',
+          [id, label, description, color, order]);
+
+  /// Deletes the role [id] and clears it from every
+  /// member that had it assigned.
+  void deleteRole(String id) {
+    _db.execute('DELETE FROM roles WHERE id = ?', [id]);
+    _db.execute('UPDATE miembros SET rol = NULL WHERE rol = ?', [id]);
+  }
+
+  /// Whether a role with id [id] exists.
+  bool roleExists(String id) =>
+      _db.select('SELECT 1 FROM roles WHERE id = ?', [id]).isNotEmpty;
+
+  /// Assigns role [role] to [pubkey], adding it as a
+  /// member first if needed; a null [role] clears the
+  /// member's role.
+  void assignRole(String pubkey, String? role) {
+    addMember(pubkey);
+    _db.execute('UPDATE miembros SET rol = ? WHERE pubkey = ?', [role, pubkey]);
+  }
+
+  /// All pending NIP-43 invite claims, ordered.
+  List<String> claims() => [
+        for (final row in _db.select('SELECT claim FROM claims ORDER BY claim'))
+          row['claim'] as String
+      ];
+
+  /// Registers the invite [claim]; registering an
+  /// existing claim is a no-op.
+  void createClaim(String claim) =>
+      _db.execute('INSERT OR IGNORE INTO claims VALUES (?)', [claim]);
+
+  /// Deletes the invite [claim], for example once it
+  /// has been redeemed.
+  void deleteClaim(String claim) =>
+      _db.execute('DELETE FROM claims WHERE claim = ?', [claim]);
+
+  /// Whether [claim] is a pending invite claim.
+  bool isValidClaim(String claim) =>
+      _db.select('SELECT 1 FROM claims WHERE claim = ?', [claim]).isNotEmpty;
+
+  /// Total pending claims, for the cap on automatic
+  /// minting per kind 28935 REQ (see limites.dart).
+  /// `COUNT(*)` over the primary key is cheap and only
+  /// runs when minting, not per event.
+  int claimCount() =>
+      _db.select('SELECT COUNT(*) AS n FROM claims').first['n'] as int;
+
+  // --- NIP-62 vanish ---
+  /// The `until` timestamp of the NIP-62 vanish request
+  /// recorded for [pubkey], or null if there is none.
+  /// Served from the in-memory cache: this runs on every
+  /// event.
+  int? vanishUntil(String pubkey) {
+    final cache = _vanishCache ??= {
+      for (final row in _db.select('SELECT pubkey, hasta FROM vanish'))
+        row['pubkey'] as String: row['hasta'] as int,
+    };
+    return cache[pubkey];
+  }
+
+  /// Records a NIP-62 vanish request for [pubkey] valid
+  /// until [until], keeping the raw event JSON
+  /// [eventJson]. The stored `until` only ever grows:
+  /// an older vanish never lowers it.
+  void recordVanish(String pubkey, int until, String eventJson) {
+    _db.execute(
+        'INSERT INTO vanish VALUES (?, ?, ?) ON CONFLICT(pubkey) '
+        'DO UPDATE SET hasta = MAX(hasta, excluded.hasta), '
+        'evento = excluded.evento',
+        [pubkey, until, eventJson]);
+    // Same MAX as the SQL: an older vanish never lowers it.
+    final cache = _vanishCache;
+    if (cache != null) {
+      final previous = cache[pubkey];
+      cache[pubkey] = previous == null || until > previous ? until : previous;
+    }
+  }
+
+  // --- editable NIP-11 info (NIP-86 changerelay*) ---
+  // In-memory cache like the lists: the info is served over
+  // HTTP with no auth or rate limit on the main thread, and
+  // each GET ran 4 unprepared SELECTs (name, description,
+  // icon x2, ~8 µs of SQL parsing each) competing with the
+  // WS REQs — measured with banco/bench_nip11_http.py:
+  // flooding GETs took an honest REQ's median from ~0.4 to
+  // ~6 ms. The info only changes through setInfo (NIP-86
+  // RPC), which updates the cache; a seeded database loads
+  // on first use.
+  Map<String, String>? _infoCache;
+
+  /// The editable NIP-11 info value stored under [key]
+  /// (for example `name`, `description` or `icon`), or
+  /// null if none was set. Served from the in-memory
+  /// cache: the info document is served over HTTP on the
+  /// main thread.
+  String? info(String key) {
+    final cache = _infoCache ??= {
+      for (final row in _db.select('SELECT clave, valor FROM relay_info'))
+        row['clave'] as String: row['valor'] as String,
+    };
+    return cache[key];
+  }
+
+  /// Sets the editable NIP-11 info [key] to [value]
+  /// (the NIP-86 `changerelay*` methods), updating the
+  /// cache so the next info request sees it at once.
+  void setInfo(String key, String value) {
+    _db.execute(
+        'INSERT INTO relay_info VALUES (?, ?) ON CONFLICT(clave) '
+        'DO UPDATE SET valor = excluded.valor',
+        [key, value]);
+    _infoCache?[key] = value;
+  }
+}

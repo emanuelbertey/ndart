@@ -15,7 +15,7 @@ import 'group_cache.dart';
 import 'output_queue.dart';
 import 'conexion_ws.dart';
 import 'event.dart';
-import 'gestion.dart';
+import 'management.dart';
 import 'hex.dart';
 import 'identity.dart';
 import 'filter.dart';
@@ -76,14 +76,14 @@ class Sesion {
             topeColaSalida ?? (config ?? RelayConfig.current).outputQueueBytes,
         cacheGruposGlobal =
             groupCacheFor(almacen, config ?? RelayConfig.current),
-        gestion = Gestion(almacen.db),
+        gestion = Management(almacen.db),
         poolVerificacion = VerificationPool(
             workers: trabajadoresVerificacion, queueCap: colaVerificacion);
 
   /// The SQLite event store behind this relay.
   /// The NIP-86/43/62 management state kept in SQLite.
   final SqliteStore almacen;
-  final Gestion gestion;
+  final Management gestion;
 
   /// Configuración efectiva (relay.toml + entorno): identidad
   /// NIP-11, MB por cache y límites (relay_config.dart).
