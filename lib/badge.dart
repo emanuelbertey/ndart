@@ -1,18 +1,3 @@
-/// NIP-58 Insignias (badges), parte relay: definición
-/// direccionable kind 30009 del emisor (`d` único, `name`/
-/// `description`/`image`/`thumb` opcionales con URL y
-/// dimensiones `anchoxalto`), premio kind 8 (un solo tag `a` a
-/// la definición 30009 y uno o más `p` premiados) y exhibición
-/// en perfil kind 10008 / set kind 30008 (pares ordenados y
-/// consecutivos `a` definición + `e` premio; en 10008 también
-/// puede ir un `a` suelto a un set 30008). El `d` del set y la
-/// forma de lista NIP-51 los valida lists.dart; acá va lo
-/// propio de insignias. El premio solo lo firma el emisor de
-/// la definición (la pubkey de la coordenada `a` tiene que
-/// ser el autor del kind 8): si no, cualquiera premiaría con
-/// la insignia ajena. No se exige que definición/premio estén
-/// guardados en este relay: pueden vivir en otro.
-///
 /// NIP-58 badges, relay side: the issuer's addressable
 /// definition kind 30009 (unique `d`, optional
 /// `name`/`description`/`image`/`thumb` with a URL and
@@ -33,16 +18,16 @@ library;
 import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
-final _dimensiones = RegExp(r'^[1-9]\d*x[1-9]\d*$');
+final _dimensions = RegExp(r'^[1-9]\d*x[1-9]\d*$');
 
-bool _esUrlHttp(String valor) {
-  final uri = Uri.tryParse(valor);
+bool _isHttpUrl(String value) {
+  final uri = Uri.tryParse(value);
   return uri != null &&
       (uri.scheme == 'http' || uri.scheme == 'https') &&
       uri.host.isNotEmpty;
 }
 
-bool _hintValido(List<String> tag) {
+bool _isValidHint(List<String> tag) {
   if (tag.length < 3 || tag[2].isEmpty) return true;
   final uri = Uri.tryParse(tag[2]);
   return uri != null &&
@@ -50,26 +35,21 @@ bool _hintValido(List<String> tag) {
       uri.host.isNotEmpty;
 }
 
-/// Coordenada `kind:pubkey:d` parseada, o null si no es válida
-/// (el `d` puede contener ':'; acá además tiene que ser no vacío).
-///
 /// Parsed `kind:pubkey:d` coordinate, or null if it is not
 /// valid (the `d` may contain ':'; here it must also be
 /// non-empty).
-({int kind, String pubkey, String d})? _coordenada(String valor) {
-  final i1 = valor.indexOf(':');
+({int kind, String pubkey, String d})? _coordinate(String value) {
+  final i1 = value.indexOf(':');
   if (i1 <= 0) return null;
-  final i2 = valor.indexOf(':', i1 + 1);
+  final i2 = value.indexOf(':', i1 + 1);
   if (i2 < 0) return null;
-  final kind = int.tryParse(valor.substring(0, i1));
-  final pubkey = valor.substring(i1 + 1, i2);
-  final d = valor.substring(i2 + 1);
+  final kind = int.tryParse(value.substring(0, i1));
+  final pubkey = value.substring(i1 + 1, i2);
+  final d = value.substring(i2 + 1);
   if (kind == null || !_hex64.hasMatch(pubkey) || d.isEmpty) return null;
   return (kind: kind, pubkey: pubkey, d: d);
 }
 
-/// null si está bien formado (o no es de insignias); motivo si no.
-///
 /// Null if the event is well formed (or is not a badge event);
 /// otherwise the rejection reason. Covers the definition
 /// (kind 30009: exactly one non-empty `d`, no duplicated
@@ -81,45 +61,44 @@ bool _hintValido(List<String> tag) {
 /// 30008: consecutive `a` definition + `e` award pairs with
 /// no repeats; only 10008 may carry a lone `a` to a 30008
 /// set). Any other kind returns null.
-String? invalidBadgeReason(Event evento) {
-  List<List<String>> tags(String nombre) => [
-        for (final t in evento.tags)
-          if (t.isNotEmpty && t[0] == nombre) t
+String? invalidBadgeReason(Event event) {
+  List<List<String>> tags(String name) => [
+        for (final t in event.tags)
+          if (t.isNotEmpty && t[0] == name) t
       ];
 
-  switch (evento.kind) {
+  switch (event.kind) {
     case 30009:
       final ds = tags('d');
       if (ds.length != 1 || ds.single.length < 2 || ds.single[1].isEmpty) {
         return 'invalid: definición de insignia kind 30009 exige '
             'exactamente un tag d no vacío (NIP-58)';
       }
-      for (final nombre in ['name', 'description']) {
-        final encontrados = tags(nombre);
-        if (encontrados.length > 1) {
-          return 'invalid: tag $nombre duplicado en definición '
+      for (final name in ['name', 'description']) {
+        final found = tags(name);
+        if (found.length > 1) {
+          return 'invalid: tag $name duplicado en definición '
               'de insignia (NIP-58)';
         }
-        if (encontrados.isNotEmpty &&
-            (encontrados.single.length < 2 ||
-                encontrados.single[1].trim().isEmpty)) {
-          return 'invalid: tag $nombre vacío en definición de '
+        if (found.isNotEmpty &&
+            (found.single.length < 2 || found.single[1].trim().isEmpty)) {
+          return 'invalid: tag $name vacío en definición de '
               'insignia (NIP-58)';
         }
       }
-      final imagenes = tags('image');
-      if (imagenes.length > 1) {
+      final images = tags('image');
+      if (images.length > 1) {
         return 'invalid: tag image duplicado en definición de '
             'insignia (NIP-58)';
       }
-      for (final tag in [...imagenes, ...tags('thumb')]) {
-        if (tag.length < 2 || !_esUrlHttp(tag[1])) {
+      for (final tag in [...images, ...tags('thumb')]) {
+        if (tag.length < 2 || !_isHttpUrl(tag[1])) {
           return 'invalid: tag ${tag[0]} de insignia no es URL '
               'http(s) (NIP-58)';
         }
         if (tag.length >= 3 &&
             tag[2].isNotEmpty &&
-            !_dimensiones.hasMatch(tag[2])) {
+            !_dimensions.hasMatch(tag[2])) {
           return 'invalid: dimensiones de ${tag[0]} de insignia '
               'deben ser anchoxalto (NIP-58)';
         }
@@ -132,35 +111,35 @@ String? invalidBadgeReason(Event evento) {
         return 'invalid: premio kind 8 exige exactamente un tag '
             'a a la definición (NIP-58)';
       }
-      final coord = _coordenada(as.single[1]);
-      if (coord == null || coord.kind != 30009) {
+      final coordinate = _coordinate(as.single[1]);
+      if (coordinate == null || coordinate.kind != 30009) {
         return 'invalid: tag a del premio no es coordenada '
             '30009:emisor:d (NIP-58)';
       }
-      if (coord.pubkey != evento.pubkey) {
+      if (coordinate.pubkey != event.pubkey) {
         return 'invalid: el premio kind 8 solo lo firma el '
             'emisor de la definición (NIP-58)';
       }
-      if (!_hintValido(as.single)) {
+      if (!_isValidHint(as.single)) {
         return 'invalid: relay hint del tag a del premio no es '
             'ws(s) (NIP-58)';
       }
-      final premiados = tags('p');
-      if (premiados.isEmpty) {
+      final awarded = tags('p');
+      if (awarded.isEmpty) {
         return 'invalid: premio kind 8 sin tag p de premiado '
             '(NIP-58)';
       }
-      final vistos = <String>{};
-      for (final tag in premiados) {
+      final seen = <String>{};
+      for (final tag in awarded) {
         if (tag.length < 2 || !_hex64.hasMatch(tag[1])) {
           return 'invalid: premiado p del kind 8 no es pubkey '
               'hex64 (NIP-58)';
         }
-        if (!vistos.add(tag[1])) {
+        if (!seen.add(tag[1])) {
           return 'invalid: premiado p repetido en premio kind 8 '
               '(NIP-58)';
         }
-        if (!_hintValido(tag)) {
+        if (!_isValidHint(tag)) {
           return 'invalid: relay hint del tag p del premio no '
               'es ws(s) (NIP-58)';
         }
@@ -169,65 +148,60 @@ String? invalidBadgeReason(Event evento) {
 
     case 10008:
     case 30008:
-      // Pares ordenados a(30009)+e(premio) consecutivos entre
-      // los tags a/e; en el perfil 10008 un a(30008) suelto
-      // referencia un set entero. Un a/e huérfano la spec dice
-      // que el cliente lo ignore: acá se rechaza, como el
-      // resto de formas inválidas que este relay no guarda.
       // Ordered, consecutive a(30009)+e(award) pairs among the
       // a/e tags; in profile 10008 a lone a(30008) references
       // a whole set. The spec says clients should ignore an
       // orphan a/e: here it is rejected, like every other
       // invalid shape this relay does not store.
-      final pares = [
-        for (final t in evento.tags)
+      final pairs = [
+        for (final t in event.tags)
           if (t.isNotEmpty && (t[0] == 'a' || t[0] == 'e')) t
       ];
-      final definiciones = <String>{};
-      final premios = <String>{};
+      final definitions = <String>{};
+      final awards = <String>{};
       var i = 0;
-      while (i < pares.length) {
-        final tag = pares[i];
+      while (i < pairs.length) {
+        final tag = pairs[i];
         if (tag[0] == 'e') {
           return 'invalid: tag e sin su a de definición antes '
-              'en insignias kind ${evento.kind} (NIP-58)';
+              'en insignias kind ${event.kind} (NIP-58)';
         }
-        final coord = tag.length >= 2 ? _coordenada(tag[1]) : null;
-        if (coord == null ||
-            (coord.kind != 30009 &&
-                !(evento.kind == 10008 && coord.kind == 30008))) {
+        final coordinate = tag.length >= 2 ? _coordinate(tag[1]) : null;
+        if (coordinate == null ||
+            (coordinate.kind != 30009 &&
+                !(event.kind == 10008 && coordinate.kind == 30008))) {
           return 'invalid: tag a de insignias kind '
-              '${evento.kind} no es coordenada 30009'
-              '${evento.kind == 10008 ? ' ni 30008' : ''} (NIP-58)';
+              '${event.kind} no es coordenada 30009'
+              '${event.kind == 10008 ? ' ni 30008' : ''} (NIP-58)';
         }
-        if (!_hintValido(tag)) {
+        if (!_isValidHint(tag)) {
           return 'invalid: relay hint del tag a de insignias '
               'no es ws(s) (NIP-58)';
         }
-        if (!definiciones.add(tag[1])) {
+        if (!definitions.add(tag[1])) {
           return 'invalid: insignia repetida en kind '
-              '${evento.kind} (NIP-58)';
+              '${event.kind} (NIP-58)';
         }
-        if (coord.kind == 30008) {
-          i++; // set referenciado entero, sin e que lo siga
+        if (coordinate.kind == 30008) {
+          i++; // whole set referenced, with no e following it
           continue;
         }
-        if (i + 1 >= pares.length || pares[i + 1][0] != 'e') {
+        if (i + 1 >= pairs.length || pairs[i + 1][0] != 'e') {
           return 'invalid: tag a de definición sin su e de '
-              'premio en insignias kind ${evento.kind} (NIP-58)';
+              'premio en insignias kind ${event.kind} (NIP-58)';
         }
-        final premio = pares[i + 1];
-        if (premio.length < 2 || !_hex64.hasMatch(premio[1])) {
+        final award = pairs[i + 1];
+        if (award.length < 2 || !_hex64.hasMatch(award[1])) {
           return 'invalid: tag e de premio no es id hex64 en '
-              'insignias kind ${evento.kind} (NIP-58)';
+              'insignias kind ${event.kind} (NIP-58)';
         }
-        if (!_hintValido(premio)) {
+        if (!_isValidHint(award)) {
           return 'invalid: relay hint del tag e de premio no '
               'es ws(s) (NIP-58)';
         }
-        if (!premios.add(premio[1])) {
+        if (!awards.add(award[1])) {
           return 'invalid: premio e repetido en insignias kind '
-              '${evento.kind} (NIP-58)';
+              '${event.kind} (NIP-58)';
         }
         i += 2;
       }

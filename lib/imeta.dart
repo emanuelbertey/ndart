@@ -1,30 +1,3 @@
-/// NIP-92 Metadata de adjuntos (`imeta`), parte relay: tag
-/// variádico donde cada entrada es un par clave/valor separado
-/// por un espacio (`"url https://…"`, `"m image/jpeg"`,
-/// `"alt texto con espacios"`). Cada `imeta` MUST tener `url`
-/// y al menos otro campo; puede traer cualquier campo de
-/// NIP-94 (`m`/`x`/`ox`/`size`/`dim`/`magnet`/`i`/`blurhash`/
-/// `thumb`/`image`/`summary`/`alt`/`fallback`/`service`), que
-/// se valida con la misma forma que en kind 1063
-/// (lib/file.dart). `fallback`/`image`/`thumb` pueden
-/// repetirse con valores distintos (copias alternativas);
-/// el resto es de a uno por tag. También se validan
-/// `duration`/`bitrate`/`waveform`, campos `imeta` que definen
-/// NIP-71 (validada en lib/video.dart) y NIP-A0 (validada en
-/// lib/voice.dart).
-/// Campos desconocidos pasan: otra NIP puede agregar los
-/// suyos y rechazarlos rompería adjuntos válidos.
-///
-/// Que la `url` aparezca en el content es SHOULD, no MUST
-/// (el cliente MAY ignorar el `imeta` que no matchea ninguna
-/// URL del content; en kind 0 matchea contra `picture`/
-/// `banner` del JSON, y en kinds de media el adjunto es el
-/// contenido), así que el relay no lo exige. Sí se exige el
-/// otro SHOULD de la spec, un solo `imeta` por URL en el
-/// evento: dos tags para la misma URL dejan metadata
-/// contradictoria sin forma de saber cuál manda.
-/// El relay no descarga el archivo ni verifica el hash.
-///
 /// NIP-92 media attachment metadata (`imeta`), relay side:
 /// a variadic tag whose entries are space-separated
 /// key/value pairs (`"url https://…"`, `"m image/jpeg"`,
@@ -61,18 +34,15 @@ final _infohash = RegExp(r'^([0-9a-f]{40}|[0-9a-f]{64})$');
 final _mime = RegExp(r"^[a-z0-9!#$&^_.+\-]+/[a-z0-9!#$&^_.+\-]+"
     r'(\s*;\s*[a-z0-9!#$&^_.+\-]+=[^;\s]+)*$');
 final _dim = RegExp(r'^[1-9][0-9]*x[1-9][0-9]*$');
-final _digitos = RegExp(r'^[0-9]+$');
-final _servicio = RegExp(r'^[A-Za-z0-9._\-]+$');
-final _clave = RegExp(r'^[a-z][a-z0-9_\-]*$');
-final _duracion = RegExp(r'^[0-9]+(\.[0-9]+)?$');
+final _digits = RegExp(r'^[0-9]+$');
+final _service = RegExp(r'^[A-Za-z0-9._\-]+$');
+final _key = RegExp(r'^[a-z][a-z0-9_\-]*$');
+final _duration = RegExp(r'^[0-9]+(\.[0-9]+)?$');
 
-/// Campos de a uno por tag `imeta`; `fallback`/`image`/`thumb`
-/// admiten copias alternativas y los desconocidos pasan.
-///
 /// Fields allowed once per `imeta` tag; `fallback`,
 /// `image` and `thumb` allow alternative copies, and
 /// unknown fields pass through.
-const _singulares = {
+const _singleUse = {
   'url',
   'm',
   'x',
@@ -90,86 +60,81 @@ const _singulares = {
   'waveform',
 };
 
-bool _urlWebValida(String valor) {
-  final uri = Uri.tryParse(valor);
+bool _isValidWebUrl(String value) {
+  final uri = Uri.tryParse(value);
   return uri != null &&
       (uri.scheme == 'http' || uri.scheme == 'https') &&
       uri.host.isNotEmpty;
 }
 
-/// Forma del valor según el campo; null si está bien o si el
-/// campo es desconocido (pasa, ver arriba).
-///
 /// Checks a value's shape for its field; returns `null`
 /// when it is fine, or when the field is unknown (those
 /// pass through, see above).
-String? _motivoValor(String clave, String valor) {
-  String invalido(String forma) =>
-      'invalid: campo $clave de imeta debe ser $forma (NIP-92)';
-  switch (clave) {
+String? _valueReason(String key, String value) {
+  String invalid(String shape) =>
+      'invalid: campo $key de imeta debe ser $shape (NIP-92)';
+  switch (key) {
     case 'url':
     case 'fallback':
-      return _urlWebValida(valor) ? null : invalido('URL http(s)');
+      return _isValidWebUrl(value) ? null : invalid('URL http(s)');
     case 'thumb':
     case 'image':
-      // Como en NIP-94: URL y, opcional, su SHA-256 hex64.
-      final partes = valor.split(' ');
-      if (partes.length > 2 || !_urlWebValida(partes[0])) {
-        return invalido('URL http(s) con SHA-256 hex64 opcional');
+      // As in NIP-94: a URL and, optionally, its SHA-256 hex64.
+      final parts = value.split(' ');
+      if (parts.length > 2 || !_isValidWebUrl(parts[0])) {
+        return invalid('URL http(s) con SHA-256 hex64 opcional');
       }
-      if (partes.length == 2 && !_hex64.hasMatch(partes[1])) {
-        return invalido('URL http(s) con SHA-256 hex64 opcional');
+      if (parts.length == 2 && !_hex64.hasMatch(parts[1])) {
+        return invalid('URL http(s) con SHA-256 hex64 opcional');
       }
       return null;
     case 'm':
-      // Excepción: el ejemplo HLS de NIP-71 escribe
-      // application/x-mpegURL con mayúsculas; el resto del
-      // MIME sigue en minúscula como manda NIP-94.
-      return _mime.hasMatch(valor) || valor == 'application/x-mpegURL'
+      // Exception: the NIP-71 HLS example writes
+      // application/x-mpegURL with capitals; the rest of
+      // the MIME stays lowercase as NIP-94 mandates.
+      return _mime.hasMatch(value) || value == 'application/x-mpegURL'
           ? null
-          : invalido('MIME en minúscula');
+          : invalid('MIME en minúscula');
     case 'x':
     case 'ox':
-      return _hex64.hasMatch(valor) ? null : invalido('SHA-256 hex64');
+      return _hex64.hasMatch(value) ? null : invalid('SHA-256 hex64');
     case 'size':
     case 'bitrate':
-      return _digitos.hasMatch(valor) ? null : invalido('entero sin signo');
+      return _digits.hasMatch(value) ? null : invalid('entero sin signo');
     case 'dim':
-      return _dim.hasMatch(valor)
+      return _dim.hasMatch(value)
           ? null
-          : invalido('dimensiones <ancho>x<alto>');
+          : invalid('dimensiones <ancho>x<alto>');
     case 'magnet':
-      return valor.startsWith('magnet:?') && valor.contains('xt=urn:btih:')
+      return value.startsWith('magnet:?') && value.contains('xt=urn:btih:')
           ? null
-          : invalido('URI magnet con xt=urn:btih:');
+          : invalid('URI magnet con xt=urn:btih:');
     case 'i':
-      return _infohash.hasMatch(valor)
+      return _infohash.hasMatch(value)
           ? null
-          : invalido('infohash hex40 o hex64');
+          : invalid('infohash hex40 o hex64');
     case 'blurhash':
-      return valor.contains(' ') ? invalido('blurhash sin espacios') : null;
+      return value.contains(' ') ? invalid('blurhash sin espacios') : null;
     case 'service':
-      return _servicio.hasMatch(valor) ? null : invalido('tipo de servicio');
+      return _service.hasMatch(value) ? null : invalid('tipo de servicio');
     case 'duration':
-      return _duracion.hasMatch(valor)
+      return _duration.hasMatch(value)
           ? null
-          : invalido('duración en segundos, no negativa');
+          : invalid('duración en segundos, no negativa');
     case 'waveform':
-      final amplitudes = valor.split(' ');
-      return amplitudes.every(_digitos.hasMatch)
+      final amplitudes = value.split(' ');
+      return amplitudes.every(_digits.hasMatch)
           ? null
-          : invalido('amplitudes enteras separadas por espacio');
+          : invalid('amplitudes enteras separadas por espacio');
     case 'summary':
     case 'alt':
-      return null; // texto libre, ya se exigió no vacío
+      return null; // free text, already required non-empty
     default:
       return null;
   }
 }
 
-/// null si el evento no trae `imeta` o si todos están bien.
-///
-/// Validates every `imeta` tag (NIP-92) on [evento].
+/// Validates every `imeta` tag (NIP-92) on [event].
 ///
 /// Returns `null` when the event carries no `imeta` tag
 /// or when all of them are well formed. Otherwise it
@@ -181,51 +146,51 @@ String? _motivoValor(String clave, String valor) {
 /// `imeta` tags for the same URL, or a `fallback` equal
 /// to the `url`. Unknown fields are accepted, and the
 /// relay never downloads the attachment.
-String? invalidImetaReason(Event evento) {
-  if (!evento.hasTag('imeta')) return null;
+String? invalidImetaReason(Event event) {
+  if (!event.hasTag('imeta')) return null;
   final urls = <String>{};
-  for (final tag in evento.tags) {
+  for (final tag in event.tags) {
     if (tag.isEmpty || tag[0] != 'imeta') continue;
-    final entradas = tag.sublist(1);
-    if (entradas.length < 2) {
+    final entries = tag.sublist(1);
+    if (entries.length < 2) {
       return 'invalid: tag imeta exige url y al menos otro '
           'campo (NIP-92)';
     }
-    final vistos = <String>{};
-    final copias = <String>{};
+    final seen = <String>{};
+    final copies = <String>{};
     String? url;
-    for (final entrada in entradas) {
-      final corte = entrada.indexOf(' ');
-      if (corte <= 0) {
+    for (final entry in entries) {
+      final split = entry.indexOf(' ');
+      if (split <= 0) {
         return 'invalid: entrada de imeta debe ser "clave valor" '
             'separado por un espacio (NIP-92)';
       }
-      final clave = entrada.substring(0, corte);
-      final valor = entrada.substring(corte + 1);
-      if (!_clave.hasMatch(clave) || valor.isEmpty || valor.trim() != valor) {
+      final key = entry.substring(0, split);
+      final value = entry.substring(split + 1);
+      if (!_key.hasMatch(key) || value.isEmpty || value.trim() != value) {
         return 'invalid: entrada de imeta debe ser "clave valor" '
             'con clave en minúscula y valor no vacío (NIP-92)';
       }
-      if (_singulares.contains(clave) && !vistos.add(clave)) {
-        return 'invalid: campo $clave repetido en un tag imeta '
+      if (_singleUse.contains(key) && !seen.add(key)) {
+        return 'invalid: campo $key repetido en un tag imeta '
             '(NIP-92)';
       }
-      // Salvo texto libre (alt/summary), waveform y los
-      // parámetros del MIME, el valor es un solo token; en
-      // thumb/image el segundo token es el hash opcional.
+      // Except for free text (alt/summary), waveform and
+      // MIME parameters, the value is a single token; in
+      // thumb/image the second token is the optional hash.
       if (!const {'alt', 'summary', 'waveform', 'm', 'thumb', 'image'}
-              .contains(clave) &&
-          _singulares.contains(clave) &&
-          valor.contains(' ')) {
-        return 'invalid: campo $clave de imeta no admite '
+              .contains(key) &&
+          _singleUse.contains(key) &&
+          value.contains(' ')) {
+        return 'invalid: campo $key de imeta no admite '
             'espacios en el valor (NIP-92)';
       }
-      final motivo = _motivoValor(clave, valor);
-      if (motivo != null) return motivo;
-      if (clave == 'url') url = valor;
-      if (const {'fallback', 'image', 'thumb'}.contains(clave) &&
-          !copias.add('$clave $valor')) {
-        return 'invalid: campo $clave repetido con el mismo '
+      final reason = _valueReason(key, value);
+      if (reason != null) return reason;
+      if (key == 'url') url = value;
+      if (const {'fallback', 'image', 'thumb'}.contains(key) &&
+          !copies.add('$key $value')) {
+        return 'invalid: campo $key repetido con el mismo '
             'valor en un tag imeta (NIP-92)';
       }
     }
@@ -236,8 +201,8 @@ String? invalidImetaReason(Event evento) {
       return 'invalid: más de un tag imeta para la misma url '
           '(NIP-92)';
     }
-    for (final entrada in entradas) {
-      if (entrada == 'fallback $url') {
+    for (final entry in entries) {
+      if (entry == 'fallback $url') {
         return 'invalid: fallback de imeta igual a url (NIP-92)';
       }
     }
