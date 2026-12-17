@@ -150,7 +150,7 @@ void main() {
 
     // Guardado: Beto baja los suyos, Ana los suyos, el espía
     // autenticado no baja ninguno y el curioso amplio solo ve
-    // la nota, con pista auth en el EOSE.
+    // la nota, sin pista auth (REQ amplio, ver nip67).
     var r = await pedir(cBeto, 'b1', {
       'kinds': [4],
       '#p': [beto.publicKey]
@@ -167,8 +167,8 @@ void main() {
     expect(r.eventos, isEmpty, reason: 'tercero auth no baja DM ajenos');
     r = await pedir(cCurioso, 'cur1', <String, dynamic>{});
     expect(r.eventos.map((e) => e['id']), [marcador.id]);
-    expect(r.eose[2], contains('auth'),
-        reason: 'EOSE avisa que autenticarse revela más');
+    expect(r.eose[2], isNot(contains('auth')),
+        reason: 'REQ amplio sin desafio ni pista auth (auditoria)');
     print('REQ guardado: solo autora/destinatario; EOSE auth');
 
     // COUNT autenticado: Beto cuenta el suyo, espía cero.

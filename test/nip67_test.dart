@@ -28,7 +28,7 @@ void main() {
     await t.close();
   });
 
-  test('NIP-67 auth con AUTH antes del EOSE', () async {
+  test('NIP-67 mixto publico+privado: auth con AUTH antes del EOSE', () async {
     final t = await levantar();
     final ana = NostrKeys.generate();
     final envoltorio = NostrKeys.generate();
@@ -42,9 +42,16 @@ void main() {
             tags: [
               ['p', ana.publicKey]
             ]));
-    // Filter amplio anónimo: no ve el 1059, EOSE trae auth y
-    // el AUTH llegó antes (pedir lo salta, acá lo verificamos crudo).
-    cli.enviar(['REQ', 's', <String, dynamic>{}]);
+    // Filtro mixto anónimo: ve lo público, no el 1059, EOSE
+    // trae auth y el AUTH llegó antes (pedir lo salta, acá lo
+    // verificamos crudo).
+    cli.enviar([
+      'REQ',
+      's',
+      {
+        'kinds': [1, 1059]
+      }
+    ]);
     final m1 = await cli.siguiente();
     expect(m1[0], 'AUTH');
     final m2 = await cli.siguiente();
@@ -80,6 +87,39 @@ void main() {
     final m = await cli.siguiente();
     expect(m[0], 'EOSE');
     expect(m[2], ['finish']);
+    await t.close();
+  });
+
+  test('NIP-67 amplio anonimo sin desafio AUTH ni pista auth', () async {
+    // Regresión auditoría nostr.watch: un REQ amplio ({limit:1})
+    // recibía AUTH + EOSE auth por los 1059 guardados y la
+    // herramienta clasificaba el relay como auth-required,
+    // salteando el resto de suites. Lo público se sirve en
+    // silencio; la pista auth es opcional en NIP-67.
+    final t = await levantar();
+    final ana = NostrKeys.generate();
+    final envoltorio = NostrKeys.generate();
+    final cli = await t.conectar();
+    await publicar(
+        cli,
+        Event.create(envoltorio,
+            kind: 1059,
+            content:
+                'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+            tags: [
+              ['p', ana.publicKey]
+            ]));
+    await publicar(cli, Event.create(ana, kind: 1, content: 'publica'));
+    cli.enviar([
+      'REQ',
+      's',
+      {'limit': 1}
+    ]);
+    final m1 = await cli.siguiente();
+    expect(m1[0], 'EVENT', reason: 'sin AUTH previo en REQ amplio');
+    final m2 = await cli.siguiente();
+    expect(m2[0], 'EOSE');
+    expect(m2[2], isNot(contains('auth')));
     await t.close();
   });
 }

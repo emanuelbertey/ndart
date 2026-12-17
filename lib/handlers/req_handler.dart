@@ -13,15 +13,9 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../access.dart';
-import '../wallet.dart';
-import '../draft.dart';
-import '../app_data.dart';
-import '../gift_wrap.dart';
 import '../filter.dart';
-import '../remote_signing.dart';
 import '../hidden_groups.dart';
 import '../limits.dart';
-import '../direct_message.dart';
 import '../session.dart';
 
 /// Handles one REQ message from a client.
@@ -36,7 +30,13 @@ import '../session.dart';
 /// for private kinds (4, 1059/21059, 78/30078, 31234/1234/
 /// 10013, 24133, 23194-23197) without an authenticated identity
 /// are rejected with an `auth-required:` CLOSED after emitting
-/// an AUTH challenge. Stored matches are streamed in batches
+/// an AUTH challenge when nothing public was asked for; a
+/// filter mixing public and private kinds is served its
+/// public part and gets the NIP-67 `auth` hint instead. A
+/// broad filter with no kinds is served its public part
+/// silently: no unsolicited AUTH challenge, which auditors
+/// (nostr.watch) read as an auth-required relay and then
+/// skip every other suite. Stored matches are streamed in batches
 /// with backpressure, abandoning the reply if the client
 /// closes or replaces the subscription midway, and EOSE
 /// carries the NIP-67 hints (`more`, `auth` or `finish`).
@@ -99,13 +99,16 @@ Future<void> handleReq(
   // drafts (31234/1234/10013), remote signing (24133) or wallet
   // events (23194/23195/23196/23197) unauthenticated requires
   // AUTH first (recipient/owner only).
-  if (filters.any((f) =>
-          requestsGiftWrap(f.kinds) ||
-          requestsDataApp(f.kinds) ||
-          requestsDraft(f.kinds) ||
-          requestsRemoteSigning(f.kinds) ||
-          requestsWallet(f.kinds) ||
-          requestsDirectMessage(f.kinds)) &&
+  const privateKinds = {
+    4, 1059, 21059, 78, 30078, 31234, 1234, 10013, 24133,
+    23194, 23195, 23196, 23197,
+  };
+  final asksPrivate =
+      filters.any((f) => f.kinds?.any(privateKinds.contains) ?? false);
+  final asksPublic = filters.any((f) =>
+      f.kinds == null || f.kinds!.any((k) => !privateKinds.contains(k)));
+  if (asksPrivate &&
+      !asksPublic &&
       (session.authenticated[ws]?.isEmpty ?? true)) {
     session.issueChallenge(ws);
     reject(
@@ -147,24 +150,26 @@ Future<void> handleReq(
           ids.length) {
     hints.add('more');
   }
-  // Only if there can be hidden ones: some filter matches 1059
-  // (no kinds, or with 1059) or there are private groups to
-  // hide. A kinds[1] REQ without private groups does not even
-  // pay the existence check, and it is a LIMIT 1 existence
-  // check, not collecting recipients and recounting (see
-  // hasAuthHidden: ~134 ms/REQ with 20,000 wraps).
-  final canMatch1059 = filters.any((f) =>
-      f.kinds == null ||
-      f.kinds!.contains(1059) ||
-      requestsDirectMessage(f.kinds) ||
-      requestsDataApp(f.kinds) ||
-      requestsDraft(f.kinds));
-  final mayHideGroups =
-      hidden.messages.isNotEmpty || hidden.metadata.isNotEmpty;
+  // Only on explicit private interest (below): a broad or
+  // public-only REQ does not even pay the existence check,
+  // and it is a LIMIT 1 existence check, not collecting
+  // recipients and recounting (see hasAuthHidden: ~134
+  // ms/REQ with 20,000 wraps).
+  // The `auth` hint (and its AUTH challenge) only goes to a
+  // client that explicitly asked for private kinds or for a
+  // specific group (#h): a broad anonymous REQ gets its
+  // public part with no unsolicited challenge. NIP-67 makes
+  // the hint optional and its absence non-definitive, while
+  // an AUTH message on a public REQ is read by auditors
+  // (nostr.watch) as an auth-required relay.
+  final explicitAuthInterest =
+      asksPrivate || filters.any((f) => f.tagFilters.containsKey('h'));
   final needsAuth = authenticated.isEmpty &&
-      (canMatch1059 || mayHideGroups) &&
-      session.store.hasAuthHidden(filters,
-          hideGroups: hidden.messages, hideGroupMetadata: hidden.metadata);
+      explicitAuthInterest &&
+      (asksPrivate ||
+          session.store.hasAuthHidden(filters,
+              hideGroups: hidden.messages,
+              hideGroupMetadata: hidden.metadata));
   if (needsAuth) hints.add('auth');
   if (hints.isEmpty) hints.add('finish');
   // Batched sending with backpressure (output_queue.dart): a REQ
