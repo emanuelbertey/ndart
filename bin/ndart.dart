@@ -5,7 +5,7 @@ import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/relay_config.dart';
 import 'package:ndart/identity.dart';
 import 'package:ndart/relay.dart';
-import 'package:ndart/ruta_config.dart';
+import 'package:ndart/config_path.dart';
 
 /// Uso: ndart [puerto] [ruta_sqlite] [ruta_identidad]
 ///
@@ -47,11 +47,11 @@ Future<void> _correr(List<String> args, {bool migratePlaintext = false}) async {
   final ruta = args.length > 1 ? args[1] : 'relay.db';
   final rutaIdentidad = args.length > 2 ? args[2] : 'relay_identidad.key';
   final identidad = RelayIdentity.loadOrCreate(rutaIdentidad);
-  final rutaToml = resolverRutaConfig(
-    entorno: Platform.environment,
-    directorioActual: Directory.current.path,
-    rutaEjecutable: Platform.resolvedExecutable,
-    existe: (r) => File(r).existsSync(),
+  final rutaToml = resolveConfigPath(
+    environment: Platform.environment,
+    currentDirectory: Directory.current.path,
+    executablePath: Platform.resolvedExecutable,
+    exists: (r) => File(r).existsSync(),
   );
   // Sin archivo en ningún lado no es error: defaults sin aviso
   // (salvo RELAY_CONFIG apuntando a un archivo que no está).

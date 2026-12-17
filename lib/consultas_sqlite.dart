@@ -21,7 +21,7 @@ import 'limites.dart' show tandaPurgaExpirados;
 import 'portones_sqlite.dart';
 import 'sqlite_preparadas.dart';
 import 'driver_tag.dart';
-import 'ventana_busqueda.dart';
+import 'search_window.dart';
 
 /// Runs filtered event queries against the SQLite store.
 ///
@@ -50,7 +50,7 @@ class ConsultasSqlite {
 
   final SentenciasPreparadas _preparadas;
   final PortonesSqlite _portones;
-  final VentanaBusqueda _ventana;
+  final SearchWindow _ventana;
   final int Function([int?, int?]) _purgarExpirados;
 
   /// Consulta con filtros, todo en SQL: una SELECT indexada por
@@ -306,10 +306,9 @@ class ConsultasSqlite {
       // authors/portones/otras letras grandes por rama
       // pasarían el límite de variables de SQLite) dejan el
       // `IN` de siempre para filtros desmesurados.
-      final conductora =
-          consulta.terms.isEmpty && consulta.tagLetras.isNotEmpty
-              ? letraConductora(_preparadas, consulta.tagLetras)
-              : null;
+      final conductora = consulta.terms.isEmpty && consulta.tagLetras.isNotEmpty
+          ? letraConductora(_preparadas, consulta.tagLetras)
+          : null;
       final valoresTag = conductora?.$2 ?? const <String>[];
       final otras = conductora == null
           ? null
@@ -424,7 +423,7 @@ class ConsultasSqlite {
           ];
       // Con `search`, primero la ventana reciente acotada; la
       // exacta de abajo queda para término raro/viejo, donde
-      // rankear todo es barato (ver _filasVentanaBusqueda).
+      // rankear todo es barato (ver searchWindowRows).
       // Tag con varios valores: una rama por valor unidas con
       // UNION ALL; un evento con dos de los valores viene en
       // dos ramas y el GROUP BY id de afuera lo deja una vez
@@ -435,14 +434,14 @@ class ConsultasSqlite {
       // `hayMas` de abajo sigue valiendo tal cual.
       final filas = (consulta.terms.isEmpty
               ? null
-              : _ventana.filasVentanaBusqueda(
-                  columnas: columnas,
-                  consulta: consulta,
-                  porton: porton,
-                  paramsPorton: paramsPorton,
-                  portonG: portonG,
-                  paramsG: paramsG,
-                  limite: limite,
+              : _ventana.searchWindowRows(
+                  columns: columnas,
+                  query: consulta,
+                  gate: porton,
+                  gateParams: paramsPorton,
+                  groupGate: portonG,
+                  groupGateParams: paramsG,
+                  limit: limite,
                 )) ??
           (porResto
               ? _preparadas.selectPreparada(

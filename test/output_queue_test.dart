@@ -6,37 +6,37 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:ndart/cola_salida.dart';
+import 'package:ndart/output_queue.dart';
 import 'package:test/test.dart';
 
 void main() {
   test('la cola satura por bytes UTF-8, no por caracteres', () {
     var saturada = false;
-    final cola = ColaSalida(1000, alSaturar: () => saturada = true);
+    final cola = OutputQueue(1000, onSaturate: () => saturada = true);
     // 400 caracteres CJK = 1.200 bytes: contando caracteres
     // (400 < 1.000) no saturaba nunca.
-    cola.encolar('漢' * 400);
+    cola.enqueue('漢' * 400);
     expect(saturada, isTrue);
-    expect(cola.cerrada, isTrue);
-    expect(cola.bytesEncolados, 0); // lo encolado se descarta
+    expect(cola.closed, isTrue);
+    expect(cola.queuedBytes, 0); // lo encolado se descarta
   });
 
   test('bytes compartidos se cuentan por largo y saturan igual', () {
     var saturada = false;
-    final cola = ColaSalida(1000, alSaturar: () => saturada = true);
+    final cola = OutputQueue(1000, onSaturate: () => saturada = true);
     final bytes = utf8.encode('漢' * 200); // 600 bytes
-    cola.encolarBytes(bytes);
+    cola.enqueueBytes(bytes);
     expect(saturada, isFalse);
-    expect(cola.bytesEncolados, 600);
-    cola.encolarBytes(bytes);
+    expect(cola.queuedBytes, 600);
+    cola.enqueueBytes(bytes);
     expect(saturada, isTrue);
   });
 
   test('tras cerrar, encolar texto y bytes es no-op', () {
-    final cola = ColaSalida(1000, alSaturar: () {});
+    final cola = OutputQueue(1000, onSaturate: () {});
     cola.close();
-    cola.encolar('漢' * 400);
-    cola.encolarBytes(Uint8List(2000));
-    expect(cola.bytesEncolados, 0);
+    cola.enqueue('漢' * 400);
+    cola.enqueueBytes(Uint8List(2000));
+    expect(cola.queuedBytes, 0);
   });
 }

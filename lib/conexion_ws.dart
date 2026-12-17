@@ -74,11 +74,11 @@ const _guid = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 /// Bytes escritos sin flush antes de esperar drenaje en
 /// [ConexionWs.agregarFlujo]: acota lo que el buffer del
 /// socket puede acumular por encima de la cola de salida
-/// (cola_salida.dart) sin pagar un flush por mensaje.
+/// (output_queue.dart) sin pagar un flush por mensaje.
 ///
 /// Bytes written without flushing before waiting for drain in
 /// [ConexionWs.agregarFlujo]: bounds what the socket buffer can
-/// pile up above the output queue (cola_salida.dart) without
+/// pile up above the output queue (output_queue.dart) without
 /// paying a flush per message.
 const _topeSinFlush = 256 * 1024;
 
@@ -255,19 +255,19 @@ class ConexionWs {
   }
 
   /// Bomba de la cola de salida: escribe cada payload (ya en
-  /// bytes UTF-8, cola_salida.dart) como un frame y espera
+  /// bytes UTF-8, output_queue.dart) como un frame y espera
   /// drenaje cada [_topeSinFlush] bytes, así el buffer del
   /// socket no acumula por encima de la cola acotada (con
   /// `add` sin flush dart:io acumula sin límite; ver
-  /// cola_salida.dart). Termina cuando el flujo termina o la
+  /// output_queue.dart). Termina cuando el flujo termina o la
   /// conexión se cierra.
   ///
   /// Output-queue pump: writes each payload (already UTF-8
-  /// bytes, cola_salida.dart) as one frame and waits for drain
+  /// bytes, output_queue.dart) as one frame and waits for drain
   /// every [_topeSinFlush] bytes, so the socket buffer does
   /// not pile up above the bounded queue (with `add` and no
   /// flush, dart:io accumulates without limit; see
-  /// cola_salida.dart). Ends when the stream ends or the
+  /// output_queue.dart). Ends when the stream ends or the
   /// connection closes.
   Future<void> agregarFlujo(Stream<Uint8List> flujo) async {
     var sinFlush = 0;

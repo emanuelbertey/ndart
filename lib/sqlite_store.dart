@@ -7,8 +7,8 @@
 /// (esquema_sqlite.dart), [GuardadoSqlite]
 /// (guardado_sqlite.dart), [BorradosSqlite]
 /// (borrados_sqlite.dart), [ConsultasSqlite]
-/// (consultas_sqlite.dart) with [VentanaBusqueda]
-/// (ventana_busqueda.dart), [ConteosSqlite]
+/// (consultas_sqlite.dart) with [SearchWindow]
+/// (search_window.dart), [ConteosSqlite]
 /// (conteos_sqlite.dart) and [PortonesSqlite]
 /// (portones_sqlite.dart) — and this class composes and
 /// delegates to them, keeping the same public API.
@@ -31,7 +31,7 @@ import 'portones_sqlite.dart';
 import 'relay_config.dart';
 import 'sqlite_pragmas.dart';
 import 'sqlite_preparadas.dart';
-import 'ventana_busqueda.dart';
+import 'search_window.dart';
 
 /// SQLite-backed event store. Open it with
 /// [SqliteStore.open] and hand it to `RelayNostr`.
@@ -47,7 +47,7 @@ class SqliteStore {
     _borrados = BorradosSqlite(_db, _preparadas);
     _guardado = GuardadoSqlite(_db, _preparadas, _borrados);
     _consultas = ConsultasSqlite(_preparadas, _portones,
-        VentanaBusqueda(_preparadas), _borrados.purgeExpired, config);
+        SearchWindow(_preparadas), _borrados.purgeExpired, config);
     _conteos = ConteosSqlite(
         _db, _preparadas, _portones, _borrados.purgeExpired, config);
   }

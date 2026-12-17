@@ -12,7 +12,7 @@ import 'dart:typed_data';
 
 import 'sqlite_store.dart';
 import 'cache_grupos.dart';
-import 'cola_salida.dart';
+import 'output_queue.dart';
 import 'conexion_ws.dart';
 import 'event.dart';
 import 'gestion.dart';
@@ -621,7 +621,7 @@ class Sesion {
   ///
   /// Bounded outbound queue of each live connection
   /// (backpressure).
-  final colas = <ConexionWs, ColaSalida>{};
+  final colas = <ConexionWs, OutputQueue>{};
 
   /// Registra una conexión recién upgradeada: suscripciones
   /// vacías, IP para el cupo y bomba de salida acotada. Si la
@@ -640,14 +640,14 @@ class Sesion {
   void registrar(ConexionWs ws, String ip) {
     clientes[ws] = {};
     ips[ws] = ip;
-    late final ColaSalida cola;
-    cola = ColaSalida(topeColaSalida, alSaturar: () {
+    late final OutputQueue cola;
+    cola = OutputQueue(topeColaSalida, onSaturate: () {
       // Consumidor lento = desconexión por abuso: la IP enfría
       // antes de poder reconectar (config reconexion_espera).
       marcarAbusoIp(ip);
       Future.microtask(() async {
         olvidar(ws);
-        await cola.bombaTerminada
+        await cola.pumpDone
             .timeout(const Duration(seconds: 5), onTimeout: () {});
         try {
           await ws.close(1008, 'consumidor lento: cola de salida llena');
@@ -655,7 +655,7 @@ class Sesion {
       });
     });
     colas[ws] = cola;
-    cola.bombear(ws);
+    cola.pump(ws);
   }
 
   /// Cierre ordenado al detener el relay: esperar que la bomba
@@ -669,8 +669,7 @@ class Sesion {
     final cola = colas[ws];
     olvidar(ws);
     if (cola != null) {
-      await cola.bombaTerminada
-          .timeout(const Duration(seconds: 2), onTimeout: () {});
+      await cola.pumpDone.timeout(const Duration(seconds: 2), onTimeout: () {});
     }
     try {
       await ws.close();
@@ -929,7 +928,7 @@ class Sesion {
   /// outbound queue, UTF-8 encoded once; silently dropped
   /// when there is no queue (already forgotten or cut).
   void enviarTexto(ConexionWs ws, String texto) {
-    colas[ws]?.encolar(texto);
+    colas[ws]?.enqueue(texto);
   }
 
   /// Manda un mensaje ya en bytes UTF-8: la difusión codifica
@@ -941,16 +940,16 @@ class Sesion {
   /// once per subId and shares the bytes across subscribers.
   /// Silently dropped when there is no queue.
   void enviarBytes(ConexionWs ws, Uint8List bytes) {
-    colas[ws]?.encolarBytes(bytes);
+    colas[ws]?.enqueueBytes(bytes);
   }
 
   /// Espera a que la cola de salida de [ws] drene (REQ grande
-  /// por tandas, ver cola_salida.dart).
+  /// por tandas, ver output_queue.dart).
   ///
   /// Waits for [ws]'s outbound queue to drain (large REQ
   /// replies go out in batches).
   Future<void> esperarDrenaje(ConexionWs ws) =>
-      colas[ws]?.esperarDrenaje() ?? Future<void>.value();
+      colas[ws]?.waitForDrain() ?? Future<void>.value();
 }
 
 /// Cubeta de tokens por IP con último uso (ms), para podar:

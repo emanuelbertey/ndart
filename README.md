@@ -99,7 +99,7 @@ Future<void> main() async {
 The public entry point `package:ndart/ndart.dart` exports
 `RelayNostr`, `SqliteStore`, `RelayConfig`,
 `RelayIdentity`, and the declared NIP lists
-(`nipsSoportados`, `extensionesNipSoportadas`). A commented,
+(`supportedNips`, `supportedNipExtensions`). A commented,
 runnable version of this example lives in
 [`example/main.dart`](example/main.dart), and there is one
 small example per supported NIP under `example/nipXX/`.

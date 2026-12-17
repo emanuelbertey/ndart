@@ -11,7 +11,7 @@ library;
 
 import 'dart:io';
 
-import 'ruta_config.dart';
+import 'config_path.dart';
 
 /// The effective relay configuration. The cache defaults add
 /// up to about 464 MB (not counting the output queue, which
@@ -320,7 +320,7 @@ class RelayConfig {
   /// Path resolution: explicit, then RELAY_CONFIG, then
   /// ./relay.toml, then next to the executable, then the
   /// executable's parent folder (the bin/ + root layout of
-  /// the Windows zip; see ruta_config.dart). Returns the
+  /// the Windows zip; see config_path.dart). Returns the
   /// config and the
   /// warnings (invalid file, unknown keys, out-of-range
   /// values); it never throws.
@@ -329,12 +329,12 @@ class RelayConfig {
     final env = environment ?? Platform.environment;
     final avisos = <String>[];
     var config = const RelayConfig();
-    final camino = resolverRutaConfig(
-      rutaExplicita: path,
-      entorno: env,
-      directorioActual: Directory.current.path,
-      rutaEjecutable: Platform.resolvedExecutable,
-      existe: (r) => File(r).existsSync(),
+    final camino = resolveConfigPath(
+      explicitPath: path,
+      environment: env,
+      currentDirectory: Directory.current.path,
+      executablePath: Platform.resolvedExecutable,
+      exists: (r) => File(r).existsSync(),
     );
     final archivo = File(camino);
     if (archivo.existsSync()) {

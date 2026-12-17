@@ -139,7 +139,7 @@ class ServidorArchivosHttp {
     required this.apiUrl,
     this.downloadUrl,
     this.delegadoA,
-    this.nipsSoportados = const [],
+    this.supportedNips = const [],
     this.tosUrl,
     this.tiposContenido = const [],
     this.maxBytesPlanGratis,
@@ -166,7 +166,7 @@ class ServidorArchivosHttp {
   final String? delegadoA;
 
   /// English: NIPs the server declares in supported_nips.
-  final List<int> nipsSoportados;
+  final List<int> supportedNips;
 
   /// English: terms-of-service URL, when declared.
   final String? tosUrl;
@@ -290,7 +290,7 @@ ServidorArchivosHttp? servidorArchivosHttpDesdeJson(Object? json) {
   return ServidorArchivosHttp(
     apiUrl: apiUrl,
     downloadUrl: downloadUrl,
-    nipsSoportados: nips,
+    supportedNips: nips,
     tosUrl: tosUrl,
     tiposContenido: tipos,
     maxBytesPlanGratis: maxBytes,

@@ -374,7 +374,7 @@ const intervaloPingWs = Duration(seconds: 30);
 /// escritura por pong en el hilo principal, contra los
 /// 20 mensajes/s que se le permiten a un cliente de texto; y
 /// si el inundador no lee los pongs, estos se acumulan en el
-/// buffer del socket sin el tope de cola_salida.dart. Un
+/// buffer del socket sin el tope de output_queue.dart. Un
 /// cliente honesto manda ping cada varios segundos como
 /// mucho (keepalive) y pong solo en respuesta al ping del
 /// relay (cada [intervaloPingWs]): ráfaga 20 + 10/s sobra, y
@@ -394,7 +394,7 @@ const intervaloPingWs = Duration(seconds: 30);
 /// one write per pong on the main thread, against the
 /// 20 messages/s a text client is allowed; and if the flooder
 /// does not read the pongs, they pile up in the socket buffer
-/// without cola_salida.dart's cap. An honest client sends ping
+/// without output_queue.dart's cap. An honest client sends ping
 /// every few seconds at most (keepalive) and pong only in reply
 /// to the relay's ping (every [intervaloPingWs]): burst 20 +
 /// 10/s is plenty, and going over closes with 1008 instead of
@@ -566,7 +566,7 @@ const maxColaVerificacion = 512;
 const maxCadenaEventos = 1024;
 
 /// Cola de salida máxima por conexión, en bytes encolados sin
-/// entregar al socket (cola_salida.dart). Sin tope, un cliente
+/// entregar al socket (output_queue.dart). Sin tope, un cliente
 /// que se suscribe y deja de leer acumulaba todo lo difundido en
 /// el buffer de dart:io: medido con
 /// banco/bench_consumidor_lento.py, 150 eventos efímeros de
@@ -577,7 +577,7 @@ const maxCadenaEventos = 1024;
 /// corta esa conexión (política de consumidor lento); un REQ
 /// grande de un cliente que sí lee no se corta: el handler
 /// manda por tandas esperando drenaje. Se cuentan bytes UTF-8
-/// reales (la cola encola bytes, cola_salida.dart), no caracteres: con
+/// reales (la cola encola bytes, output_queue.dart), no caracteres: con
 /// String.length el contenido CJK acumulaba ~3x el tope antes
 /// del corte (banco/bench_cola_utf8.py). 16 MiB sobra para una
 /// ráfaga de difusión (un evento máximo x20 subs = 2,5 MiB) y
@@ -587,7 +587,7 @@ const maxCadenaEventos = 1024;
 /// RELAY_COLA_SALIDA_BYTES lo pisa explícito si se configura.
 ///
 /// Maximum output queue per connection, in bytes queued without
-/// delivery to the socket (cola_salida.dart). Without a cap, a
+/// delivery to the socket (output_queue.dart). Without a cap, a
 /// client that subscribes and stops reading piled up everything
 /// broadcast in dart:io's buffer: measured with
 /// banco/bench_consumidor_lento.py, 150 ephemeral 90 KB events
@@ -598,7 +598,7 @@ const maxCadenaEventos = 1024;
 /// that connection (slow-consumer policy); a large REQ from a
 /// client that does read is not cut: the handler sends in
 /// batches waiting for drain. Real UTF-8 bytes are counted (the
-/// queue enqueues bytes, cola_salida.dart), not characters: with
+/// queue enqueues bytes, output_queue.dart), not characters: with
 /// String.length, CJK content piled up about 3x the cap before
 /// the cut (banco/bench_cola_utf8.py). 16 MiB is plenty for a
 /// broadcast burst (a maximum event x20 subs = 2.5 MiB) and

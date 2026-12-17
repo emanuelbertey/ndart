@@ -168,7 +168,7 @@ Future<void> handleReq(
           ocultarMetadatosGrupos: hidden.metadatos);
   if (needsAuth) hints.add('auth');
   if (hints.isEmpty) hints.add('finish');
-  // Batched sending with backpressure (cola_salida.dart): a REQ
+  // Batched sending with backpressure (output_queue.dart): a REQ
   // can return 10 filters x 1,000 events and queueing it all at
   // once would make a client that does read look like a slow
   // consumer. Each batch is fetched from SQLite, sent, and the

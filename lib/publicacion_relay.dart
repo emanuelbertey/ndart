@@ -34,7 +34,7 @@ import 'event.dart';
 import 'identity.dart';
 import 'relay_list.dart';
 import 'limites.dart';
-import 'nips_soportados.dart';
+import 'supported_nips.dart';
 
 /// Publishes the relay's own NIP-65/66 events to seed
 /// relays when `auto_push` is on; fully inert when off.
@@ -127,8 +127,8 @@ class PublicacionRelay {
       'description': config.description,
       'software': config.software,
       'version': config.version,
-      'supported_nips': nipsSoportados,
-      'supported_nip_extensions': extensionesNipSoportadas,
+      'supported_nips': supportedNips,
+      'supported_nip_extensions': supportedNipExtensions,
     });
     return [
       Event.create(id.keys, kind: 10002, content: '', tags: [
@@ -137,7 +137,7 @@ class PublicacionRelay {
       Event.create(id.keys, kind: 30166, content: info11, tags: [
         ['d', url],
         ['n', 'clearnet'],
-        for (final nip in nipsSoportados) ['N', '$nip'],
+        for (final nip in supportedNips) ['N', '$nip'],
         ['R', '!payment'],
         ['R', '!auth'],
         ['R', config.minPow > 0 ? 'pow' : '!pow'],

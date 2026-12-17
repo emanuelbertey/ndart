@@ -12,7 +12,7 @@ import 'dart:io';
 import 'sqlite_store.dart';
 import 'conexion_ws.dart';
 import 'identity.dart';
-import 'nips_soportados.dart';
+import 'supported_nips.dart';
 import 'publicacion_relay.dart';
 import 'limites.dart';
 import 'relay_config.dart';
@@ -214,12 +214,12 @@ class RelayNostr {
           'name': sesion.gestion.info('name') ?? sesion.config.name,
           'description':
               sesion.gestion.info('description') ?? sesion.config.description,
-          // NIP-11: la lista vive en nips_soportados.dart
+          // NIP-11: la lista vive en supported_nips.dart
           // (extensiones con letra aparte; 19/21/27/44 son
           // librerías del proyecto; 65/66 se sirven siempre y
           // la publicación propia solo con auto_push = true).
-          'supported_nips': nipsSoportados,
-          'supported_nip_extensions': extensionesNipSoportadas,
+          'supported_nips': supportedNips,
+          'supported_nip_extensions': supportedNipExtensions,
           'limitation': {
             'max_message_length': sesion.config.maxMessage,
             'max_subscriptions': sesion.config.maxSubscriptions,

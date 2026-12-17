@@ -117,7 +117,7 @@ void main() {
       },
     })!;
     expect(servidor.esDelegacion, isFalse);
-    expect(servidor.nipsSoportados, [96, 98]);
+    expect(servidor.supportedNips, [96, 98]);
     expect(servidor.maxBytesPlanGratis, 10485760);
     expect(servidor.exigeNip98PlanGratis, isTrue);
 
