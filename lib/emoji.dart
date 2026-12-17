@@ -9,7 +9,7 @@
 /// listas 10030/30030 y los clientes lo usan también en otros
 /// kinds (chat, artículos): acá se valida la forma donde
 /// aparezca, sin rechazar un kind por traerlo. La URL tiene
-/// que ser http(s) con host, como ya exigían reaccion.dart
+/// que ser http(s) con host, como ya exigían reaction.dart
 /// (NIP-25) y status.dart (NIP-38), y un shortcode repetido
 /// se rechaza: dos imágenes para el mismo `:shortcode:` es
 /// ambiguo para el cliente que emojifica.
@@ -17,7 +17,7 @@
 /// Un `:shortcode:` en el contenido sin su tag no se rechaza:
 /// es texto común (la spec manda emojificar solo con tag);
 /// la excepción kind 7 con contenido `:shortcode:` ya la
-/// cubre reaccion.dart. El relay guarda/difunde como
+/// cubre reaction.dart. El relay guarda/difunde como
 /// cualquier evento; `emoji` no es tag de una letra, así que
 /// no es filtrable por `#emoji` (NIP-01/12).
 ///
@@ -34,7 +34,7 @@
 /// kinds too (chat, articles): here the shape is validated
 /// wherever it appears, without rejecting a kind for
 /// carrying it. The URL must be http(s) with a host, as
-/// reaccion.dart (NIP-25) and status.dart (NIP-38) already
+/// reaction.dart (NIP-25) and status.dart (NIP-38) already
 /// required, and a repeated shortcode is rejected: two
 /// images for the same `:shortcode:` would be ambiguous for
 /// the client doing the emojifying.
@@ -42,7 +42,7 @@
 /// A `:shortcode:` in the content without its tag is not
 /// rejected: it is plain text (the spec says to emojify
 /// only with the tag); the kind 7 exception, content being
-/// a `:shortcode:`, is already covered by reaccion.dart.
+/// a `:shortcode:`, is already covered by reaction.dart.
 /// The relay stores and broadcasts it like any other event;
 /// `emoji` is not a single-letter tag, so it cannot be
 /// filtered by `#emoji` (NIP-01/12).

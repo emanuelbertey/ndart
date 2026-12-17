@@ -25,7 +25,7 @@ import 'dart:convert';
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/monitoreo_relay.dart';
+import 'package:ndart/relay_monitoring.dart';
 
 void main() {
   final monitor = ClavesNostr.generar();
@@ -56,7 +56,7 @@ void main() {
         ['rtt-read', '120'],
       ]);
   print('discovery valid: '
-      '${motivoMonitoreoRelayInvalido(discovery) == null}');
+      '${invalidRelayMonitoringReason(discovery) == null}');
 
   // Without the single `d` tag there is no relay to
   // attach the report to.
@@ -67,7 +67,7 @@ void main() {
       tags: [
         ['n', 'clearnet'],
       ]);
-  print('missing d rejected: ${motivoMonitoreoRelayInvalido(noRelay)}');
+  print('missing d rejected: ${invalidRelayMonitoringReason(noRelay)}');
 
   // Round-trip times are integer milliseconds.
   final badRtt = Evento.crear(monitor,
@@ -78,5 +78,5 @@ void main() {
         ['d', 'wss://relay.example.com'],
         ['rtt-open', 'fast'],
       ]);
-  print('bad rtt rejected: ${motivoMonitoreoRelayInvalido(badRtt)}');
+  print('bad rtt rejected: ${invalidRelayMonitoringReason(badRtt)}');
 }

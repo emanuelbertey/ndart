@@ -22,7 +22,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/reaccion.dart';
+import 'package:ndart/reaction.dart';
 
 void main() {
   final autora = ClavesNostr.generar();
@@ -41,7 +41,7 @@ void main() {
       ['k', '1'],
     ],
   );
-  print('like: ${motivoReaccionInvalida(like) ?? 'ok'}');
+  print('like: ${invalidReactionReason(like) ?? 'ok'}');
 
   // A custom emoji needs its `emoji` tag: the shortcode
   // in the content and the image URL in the tag.
@@ -55,13 +55,13 @@ void main() {
       ['emoji', 'mate', 'https://example.com/mate.png'],
     ],
   );
-  print('custom emoji: ${motivoReaccionInvalida(mate) ?? 'ok'}');
+  print('custom emoji: ${invalidReactionReason(mate) ?? 'ok'}');
 
   // Broken shapes the relay rejects without storing: a
   // kind 7 with no `e` has no target, and a shortcode
   // without its `emoji` tag cannot be rendered.
   final sinObjetivo = Evento.crear(lector, kind: 7, content: '+');
-  print('no target: ${motivoReaccionInvalida(sinObjetivo)}');
+  print('no target: ${invalidReactionReason(sinObjetivo)}');
 
   final sinEmoji = Evento.crear(
     lector,
@@ -72,7 +72,7 @@ void main() {
     ],
   );
   print('shortcode without emoji tag: '
-      '${motivoReaccionInvalida(sinEmoji)}');
+      '${invalidReactionReason(sinEmoji)}');
 
   // Kind 17 reacts to external content instead: `k` is
   // the type and `i` the external identifier (NIP-73).
@@ -85,5 +85,5 @@ void main() {
       ['i', 'https://example.com/articulo'],
     ],
   );
-  print('external: ${motivoReaccionInvalida(externa) ?? 'ok'}');
+  print('external: ${invalidReactionReason(externa) ?? 'ok'}');
 }

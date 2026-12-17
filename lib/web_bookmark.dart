@@ -159,7 +159,7 @@ String? _motivoD(String d) {
 /// Returns null when the event is not a web bookmark or
 /// when it is well formed; otherwise the rejection
 /// reason. Only kind 39701 is checked.
-String? motivoMarcadorWebInvalido(Evento evento) {
+String? invalidWebBookmarkReason(Evento evento) {
   if (evento.kind != 39701) return null;
 
   final ds = _tags(evento, 'd');

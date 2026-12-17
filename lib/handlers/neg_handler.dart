@@ -19,7 +19,7 @@ import '../remote_signing.dart';
 import '../grupos_ocultos.dart';
 import '../hex.dart';
 import '../limites.dart';
-import '../mensaje_directo.dart';
+import '../direct_message.dart';
 import '../negentropy.dart';
 import '../sesion.dart';
 
@@ -96,7 +96,7 @@ void alNegOpen(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
           requestsDraft(filtro.kinds) ||
           requestsRemoteSigning(filtro.kinds) ||
           requestsWallet(filtro.kinds) ||
-          pideMensajeDirecto(filtro.kinds)) &&
+          requestsDirectMessage(filtro.kinds)) &&
       (s.autenticados[ws]?.isEmpty ?? true)) {
     s.emitirDesafio(ws);
     _err(

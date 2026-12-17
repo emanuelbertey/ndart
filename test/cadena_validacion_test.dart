@@ -12,10 +12,10 @@ import 'package:ndart/label.dart';
 import 'package:ndart/evento.dart';
 import 'package:ndart/expiracion.dart';
 import 'package:ndart/imeta.dart';
-import 'package:ndart/manejador_app.dart';
-import 'package:ndart/objetivo_zap.dart';
+import 'package:ndart/app_handler.dart';
+import 'package:ndart/zap_target.dart';
 import 'package:ndart/perfil.dart';
-import 'package:ndart/protegido.dart';
+import 'package:ndart/protected.dart';
 import 'package:ndart/zap.dart';
 import 'package:test/test.dart';
 
@@ -55,15 +55,15 @@ void main() {
       ['t', 'tema'],
     ]);
     expect(motivoZapInvalido(e), isNull);
-    expect(motivoObjetivoZapInvalido(e), isNull);
-    expect(motivoManejadorAppInvalido(e), isNull);
+    expect(invalidZapTargetReason(e), isNull);
+    expect(invalidAppHandlerReason(e), isNull);
     expect(invalidImetaReason(e), isNull);
     expect(invalidExternalContentReason(e), isNull);
     expect(motivoPerfilInvalido(e), isNull);
     expect(invalidEmojiReason(e), isNull);
     expect(invalidContentWarningReason(e), isNull);
     expect(invalidLabelReason(e), isNull);
-    expect(esProtegido(e), isFalse);
+    expect(isProtected(e), isFalse);
     expect(Expiracion.desdeEvento(e).error, isNull);
   });
 
@@ -74,12 +74,12 @@ void main() {
         ])),
         isNotNull);
     expect(
-        motivoObjetivoZapInvalido(_evento(1, [
+        invalidZapTargetReason(_evento(1, [
           ['goal', 'no-hex'],
         ])),
         isNotNull);
     expect(
-        motivoManejadorAppInvalido(_evento(1, [
+        invalidAppHandlerReason(_evento(1, [
           ['client', ''],
         ])),
         isNotNull);
@@ -121,7 +121,7 @@ void main() {
         ])),
         isNotNull); // l sin marca del namespace L
     expect(
-        esProtegido(_evento(1, [
+        isProtected(_evento(1, [
           ['-'],
         ])),
         isTrue);
@@ -139,12 +139,12 @@ void main() {
         ])),
         isNull);
     expect(
-        motivoObjetivoZapInvalido(_evento(1, [
+        invalidZapTargetReason(_evento(1, [
           ['goal', _hex],
         ])),
         isNull);
     expect(
-        motivoManejadorAppInvalido(_evento(1, [
+        invalidAppHandlerReason(_evento(1, [
           ['client', 'mi-cliente'],
         ])),
         isNull);
@@ -180,13 +180,13 @@ void main() {
   test('el kind propio se valida entero sin el tag especial', () {
     // 9041 sin amount/relays, 1985 sin l, 31989 sin d: la
     // guarda por tag no los deja pasar.
-    expect(motivoObjetivoZapInvalido(_evento(9041, [])), isNotNull);
+    expect(invalidZapTargetReason(_evento(9041, [])), isNotNull);
     expect(
         invalidLabelReason(_evento(1985, [
           ['e', _hex],
         ])),
         isNotNull);
-    expect(motivoManejadorAppInvalido(_evento(31989, [])), isNotNull);
+    expect(invalidAppHandlerReason(_evento(31989, [])), isNotNull);
     expect(motivoZapInvalido(_evento(9735, [], content: '')), isNotNull);
     expect(motivoPerfilInvalido(_evento(0, [], content: 'no json')), isNotNull);
   });

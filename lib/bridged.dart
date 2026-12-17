@@ -125,7 +125,7 @@ bool _atUri(String valor) {
 /// without userinfo; `rss`: same plus a guid fragment;
 /// `atproto`: AT URI; anything else: non-empty and
 /// space-free).
-String? motivoPuenteadoInvalido(Evento evento) {
+String? invalidBridgedReason(Evento evento) {
   if (!evento.tieneTag('proxy')) return null;
   var vistos = 0;
   for (final t in evento.tags) {

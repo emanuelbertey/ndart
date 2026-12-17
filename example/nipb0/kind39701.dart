@@ -20,7 +20,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/marcador_web.dart';
+import 'package:ndart/web_bookmark.dart';
 
 void main() {
   final author = ClavesNostr.generar();
@@ -37,7 +37,7 @@ void main() {
         ['t', 'nostr'],
         ['published_at', '$now'],
       ]);
-  print('bookmark valid: ${motivoMarcadorWebInvalido(bookmark) == null}');
+  print('bookmark valid: ${invalidWebBookmarkReason(bookmark) == null}');
 
   // The https scheme must not appear in `d`, so clients
   // can ask for the bookmark with one canonical `#d`.
@@ -48,7 +48,7 @@ void main() {
       tags: [
         ['d', 'https://example.com/post'],
       ]);
-  print('https scheme rejected: ${motivoMarcadorWebInvalido(withScheme)}');
+  print('https scheme rejected: ${invalidWebBookmarkReason(withScheme)}');
 
   // Topic tags must not repeat.
   final repeatedTopic = Evento.crear(author,
@@ -60,5 +60,5 @@ void main() {
         ['t', 'nostr'],
         ['t', 'nostr'],
       ]);
-  print('repeated t rejected: ${motivoMarcadorWebInvalido(repeatedTopic)}');
+  print('repeated t rejected: ${invalidWebBookmarkReason(repeatedTopic)}');
 }

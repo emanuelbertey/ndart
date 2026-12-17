@@ -25,7 +25,7 @@ import '../filtro.dart';
 import '../remote_signing.dart';
 import '../grupos_ocultos.dart';
 import '../limites.dart';
-import '../mensaje_directo.dart';
+import '../direct_message.dart';
 import '../sesion.dart';
 
 /// Atiende un mensaje COUNT ya decodificado: valida el query id y
@@ -98,7 +98,7 @@ void alCount(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
           requestsDraft(f.kinds) ||
           requestsRemoteSigning(f.kinds) ||
           requestsWallet(f.kinds) ||
-          pideMensajeDirecto(f.kinds)) &&
+          requestsDirectMessage(f.kinds)) &&
       (sesion.autenticados[ws]?.isEmpty ?? true)) {
     sesion.emitirDesafio(ws);
     sesion.enviar(ws, [

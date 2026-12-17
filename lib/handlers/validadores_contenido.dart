@@ -19,11 +19,11 @@ import '../highlight.dart';
 import '../payment_target.dart';
 import '../evento.dart';
 import '../forum.dart';
-import '../manejador_app.dart';
-import '../marcador_web.dart';
-import '../mensaje_publico.dart';
-import '../mercado.dart';
-import '../objetivo_zap.dart';
+import '../app_handler.dart';
+import '../web_bookmark.dart';
+import '../public_message.dart';
+import '../marketplace.dart';
+import '../zap_target.dart';
 import '../sello_ots.dart';
 import '../sitio_nsite.dart';
 import '../wiki.dart';
@@ -64,16 +64,16 @@ String? motivoContenidoInvalido(Evento evento) {
   // NIP-15: mercado bien formado (puesto 30017, producto
   // 30018, vidriera 30019, subasta 30020, oferta 1021,
   // confirmación 1022; d = id del JSON, zonas/precios).
-  final motivoMercado = motivoMercadoInvalido(evento);
+  final motivoMercado = invalidMarketplaceReason(evento);
   if (motivoMercado != null) return motivoMercado;
   // NIP-B0: marcador web 39701 bien formado (d = URI
   // canónica, https sin esquema; title/published_at/t).
-  final motivoMarcador = motivoMarcadorWebInvalido(evento);
+  final motivoMarcador = invalidWebBookmarkReason(evento);
   if (motivoMarcador != null) return motivoMarcador;
   // NIP-A4: mensaje público kind 24 bien formado (texto,
   // destinatarios p sin repetir con hint ws(s), sin tag e:
   // no hay hilos; el ruteo inbox/outbox es del cliente).
-  final motivoMensaje = motivoMensajePublicoInvalido(evento);
+  final motivoMensaje = invalidPublicMessageReason(evento);
   if (motivoMensaje != null) return motivoMensaje;
   // NIP-A3: destino de pago payto bien formado donde
   // aparezca (tipo en minúscula, dirección sin blancos,
@@ -125,14 +125,14 @@ String? motivoContenidoInvalido(Evento evento) {
   // NIP-75: objetivo de zap 9041 bien formado (amount/relays
   // obligatorios, closed_at/image/summary/r/a) y tag goal
   // donde aparezca; los beneficiarios van en tags zap (57).
-  final motivoObjetivo = motivoObjetivoZapInvalido(evento);
+  final motivoObjetivo = invalidZapTargetReason(evento);
   if (motivoObjetivo != null) return motivoObjetivo;
   // NIP-89: recomendación 31989 (d = kind recomendado, tags
   // a a fichas 31990 con hint/plataforma opcionales), ficha
   // 31990 (d, tags k, plantillas web/ios/android con
   // <bech32>, latest/next a manifiestos 35128, content
   // metadata o vacío) y tag client donde aparezca.
-  final motivoManejador = motivoManejadorAppInvalido(evento);
+  final motivoManejador = invalidAppHandlerReason(evento);
   if (motivoManejador != null) return motivoManejador;
   // NIP-23: artículo 30023 / borrador 30024 bien formado.
   final motivoArticulo = invalidArticleReason(evento);

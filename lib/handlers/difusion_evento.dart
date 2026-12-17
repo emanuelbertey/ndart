@@ -21,7 +21,7 @@ import '../evento.dart';
 import '../remote_signing.dart';
 import '../gift_wrap.dart';
 import '../porton_grupo.dart';
-import '../mensaje_directo.dart';
+import '../direct_message.dart';
 import '../sesion.dart';
 
 /// Difunde [evento], ya aceptado, a las suscripciones candidatas
@@ -66,7 +66,7 @@ void difundirEvento(Sesion sesion, Evento evento) {
   // NIP-04: destinatario del kind 4, una sola vez por evento.
   // NIP-04: recipient of the kind 4, once per event.
   final destinatario04 =
-      esMensajeDirecto(evento.kind) ? destinatarioMensajeDirecto(evento) : null;
+      isDirectMessage(evento.kind) ? directMessageRecipient(evento) : null;
   // El evento se codifica una vez y por subId distinto solo se
   // concatena el prefijo (difusion.dart): antes cada subId
   // distinto pagaba el jsonEncode entero, y con 1.000 conexiones

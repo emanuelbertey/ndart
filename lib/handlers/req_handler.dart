@@ -23,7 +23,7 @@ import '../filtro.dart';
 import '../remote_signing.dart';
 import '../grupos_ocultos.dart';
 import '../limites.dart';
-import '../mensaje_directo.dart';
+import '../direct_message.dart';
 import '../sesion.dart';
 
 /// Atiende un mensaje REQ de un cliente.
@@ -107,7 +107,7 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
           requestsDraft(f.kinds) ||
           requestsRemoteSigning(f.kinds) ||
           requestsWallet(f.kinds) ||
-          pideMensajeDirecto(f.kinds)) &&
+          requestsDirectMessage(f.kinds)) &&
       (sesion.autenticados[ws]?.isEmpty ?? true)) {
     sesion.emitirDesafio(ws);
     rechazar(
@@ -157,7 +157,7 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
   final puede1059 = filtros.any((f) =>
       f.kinds == null ||
       f.kinds!.contains(1059) ||
-      pideMensajeDirecto(f.kinds) ||
+      requestsDirectMessage(f.kinds) ||
       requestsDataApp(f.kinds) ||
       requestsDraft(f.kinds));
   final puedeGrupo =

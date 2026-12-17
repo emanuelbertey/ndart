@@ -64,10 +64,10 @@ import 'hex.dart';
 /// Kind de mensaje directo cifrado NIP-04.
 ///
 /// Kind of a NIP-04 encrypted direct message.
-const kindMensajeDirecto = 4;
+const kindDirectMessage = 4;
 
 /// Whether [kind] is a NIP-04 encrypted direct message.
-bool esMensajeDirecto(int kind) => kind == kindMensajeDirecto;
+bool isDirectMessage(int kind) => kind == kindDirectMessage;
 
 /// ¿El filtro pide explícitamente kind 4? (sin kinds no cuenta:
 /// un REQ amplio no se rechaza, el portón SQL lo oculta).
@@ -75,14 +75,14 @@ bool esMensajeDirecto(int kind) => kind == kindMensajeDirecto;
 /// Whether the filter explicitly asks for kind 4 (no kinds
 /// does not count: a broad REQ is not rejected, the SQL gate
 /// hides it).
-bool pideMensajeDirecto(Iterable<int>? kinds) =>
-    kinds != null && kinds.any(esMensajeDirecto);
+bool requestsDirectMessage(Iterable<int>? kinds) =>
+    kinds != null && kinds.any(isDirectMessage);
 
 /// Destinatario `p` de un kind 4 (ya validado al entrar).
 ///
 /// The `p` recipient of a kind 4 event (already validated on
 /// entry), or null if it has no `p` tag.
-String? destinatarioMensajeDirecto(Evento evento) {
+String? directMessageRecipient(Evento evento) {
   for (final t in evento.tags) {
     if (t.length >= 2 && t[0] == 'p') return t[1];
   }
@@ -123,8 +123,8 @@ const _tagsRuteo = {'expiration', 'nonce', '-'};
 /// Null if [evento] is not kind 4 or is well formed;
 /// otherwise the reason it is invalid, as an `invalid: ...`
 /// message naming NIP-04.
-String? motivoMensajeDirectoInvalido(Evento evento) {
-  if (!esMensajeDirecto(evento.kind)) return null;
+String? invalidDirectMessageReason(Evento evento) {
+  if (!isDirectMessage(evento.kind)) return null;
   String invalido(String detalle) => 'invalid: $detalle (NIP-04)';
   if (!_esPayloadNip04Valido(evento.content)) {
     return invalido('kind 4 sin payload NIP-04 válido en content '

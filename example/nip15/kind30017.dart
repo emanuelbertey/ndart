@@ -21,7 +21,7 @@ import 'dart:convert';
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/mercado.dart';
+import 'package:ndart/marketplace.dart';
 
 void main() {
   final comerciante = ClavesNostr.generar();
@@ -53,7 +53,7 @@ void main() {
     ],
   );
   print('kind: ${puesto.kind}');
-  print('valid: ${motivoMercadoInvalido(puesto) == null}');
+  print('valid: ${invalidMarketplaceReason(puesto) == null}');
 
   // A `d` that is not the content `id`: rejected, because
   // an edit would then create a second stall.
@@ -65,7 +65,7 @@ void main() {
       ['d', 'otro-puesto'],
     ],
   );
-  print('d != id: ${motivoMercadoInvalido(otroD)}');
+  print('d != id: ${invalidMarketplaceReason(otroD)}');
 
   // No shipping zones: the buyer could not pick one.
   final sinEnvio = Evento.crear(
@@ -81,5 +81,5 @@ void main() {
       ['d', 'puesto-mate'],
     ],
   );
-  print('no shipping: ${motivoMercadoInvalido(sinEnvio)}');
+  print('no shipping: ${invalidMarketplaceReason(sinEnvio)}');
 }

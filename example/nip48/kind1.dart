@@ -25,7 +25,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/puenteado.dart';
+import 'package:ndart/bridged.dart';
 
 void main() {
   final claves = ClavesNostr.generar();
@@ -43,7 +43,7 @@ void main() {
       ],
     ],
   );
-  print('activitypub: ${motivoPuenteadoInvalido(puenteada) ?? 'ok'}');
+  print('activitypub: ${invalidBridgedReason(puenteada) ?? 'ok'}');
   print('tags: ${puenteada.tags}');
 
   // The other known protocols, plus an unknown one: the
@@ -60,7 +60,7 @@ void main() {
     ['proxy', '!evento123:example.org', 'matrix'],
   ]) {
     final evento = Evento.crear(claves, kind: 1, content: 'x', tags: [tag]);
-    print('${tag[2]}: ${motivoPuenteadoInvalido(evento) ?? 'ok'}');
+    print('${tag[2]}: ${invalidBridgedReason(evento) ?? 'ok'}');
   }
 
   // Broken shapes the relay rejects without storing: an
@@ -75,7 +75,7 @@ void main() {
       ['proxy', 'https://example.com/feed.xml', 'rss'],
     ],
   );
-  print('rss without guid: ${motivoPuenteadoInvalido(sinGuid)}');
+  print('rss without guid: ${invalidBridgedReason(sinGuid)}');
 
   final duplicada = Evento.crear(
     claves,
@@ -86,9 +86,9 @@ void main() {
       ['proxy', 'https://example.com/2', 'web'],
     ],
   );
-  print('duplicated: ${motivoPuenteadoInvalido(duplicada)}');
+  print('duplicated: ${invalidBridgedReason(duplicada)}');
 
   // No `proxy` tag: an ordinary note, always accepted.
   final comun = Evento.crear(claves, kind: 1, content: 'plain note');
-  print('no proxy: ${motivoPuenteadoInvalido(comun) ?? 'ok'}');
+  print('no proxy: ${invalidBridgedReason(comun) ?? 'ok'}');
 }

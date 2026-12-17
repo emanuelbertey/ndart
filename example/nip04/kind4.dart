@@ -18,7 +18,7 @@ import 'dart:convert';
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/mensaje_directo.dart';
+import 'package:ndart/direct_message.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
@@ -30,24 +30,24 @@ void main() {
       '?iv=${base64.encode(List.filled(16, 8))}';
   final dm = Evento.crear(
     ana,
-    kind: kindMensajeDirecto,
+    kind: kindDirectMessage,
     content: payload,
     tags: [
       ['p', beto.publica, 'wss://relay.example.com'],
     ],
   );
   print('kind: ${dm.kind}, recipient: '
-      '${destinatarioMensajeDirecto(dm) == beto.publica}');
-  print('valid: ${motivoMensajeDirectoInvalido(dm) == null}');
+      '${directMessageRecipient(dm) == beto.publica}');
+  print('valid: ${invalidDirectMessageReason(dm) == null}');
 
   // Clear-text content is not a NIP-04 payload: rejected.
   final claro = Evento.crear(
     ana,
-    kind: kindMensajeDirecto,
+    kind: kindDirectMessage,
     content: 'hola beto',
     tags: [
       ['p', beto.publica],
     ],
   );
-  print('clear text: ${motivoMensajeDirectoInvalido(claro)}');
+  print('clear text: ${invalidDirectMessageReason(claro)}');
 }

@@ -17,7 +17,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/mensaje_publico.dart';
+import 'package:ndart/public_message.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
@@ -32,7 +32,7 @@ void main() {
     ],
   );
   print('kind: ${aviso.kind}');
-  print('valid: ${motivoMensajePublicoInvalido(aviso) == null}');
+  print('valid: ${invalidPublicMessageReason(aviso) == null}');
 
   // An `e` tag would make it a reply: rejected.
   final respuesta = Evento.crear(
@@ -44,9 +44,9 @@ void main() {
       ['e', aviso.id],
     ],
   );
-  print('with e tag: ${motivoMensajePublicoInvalido(respuesta)}');
+  print('with e tag: ${invalidPublicMessageReason(respuesta)}');
 
   // No recipient at all: also rejected.
   final sinDestino = Evento.crear(ana, kind: 24, content: 'hola?');
-  print('no recipient: ${motivoMensajePublicoInvalido(sinDestino)}');
+  print('no recipient: ${invalidPublicMessageReason(sinDestino)}');
 }

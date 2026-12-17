@@ -23,7 +23,7 @@ import 'limites.dart';
 /// Returns true when the event carries the protection tag. The
 /// NIP defines it as a bare `["-"]`; any tag starting with `-`
 /// counts, so `["-", "x"]` cannot be used as a bypass.
-bool esProtegido(Evento evento) => evento.tieneTag('-');
+bool isProtected(Evento evento) => evento.tieneTag('-');
 
 /// true si es un repost (kind 6 de notas, kind 16 genérico) cuyo
 /// contenido es el JSON de un evento protegido embebido.
@@ -32,7 +32,7 @@ bool esProtegido(Evento evento) => evento.tieneTag('-');
 /// kind 16 generic) whose content is the JSON of an embedded
 /// protected event. Content that is not JSON, or that holds no
 /// embedded event with the protection tag, returns false.
-bool repostEmbebeProtegido(Evento evento) {
+bool repostEmbedsProtected(Evento evento) {
   if (evento.kind != 6 && evento.kind != 16) return false;
   final contenido = evento.content.trim();
   if (!contenido.startsWith('{')) return false;

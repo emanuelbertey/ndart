@@ -22,14 +22,14 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/objetivo_zap.dart';
+import 'package:ndart/zap_target.dart';
 
 void main() {
   final author = ClavesNostr.generar();
 
   final valid = Evento.crear(
     author,
-    kind: kindObjetivoZap,
+    kind: kindZapTarget,
     content: 'Help us print the community zine.',
     tags: [
       // The target: 500000 millisats = 500 sats.
@@ -42,11 +42,11 @@ void main() {
   // Null means well formed (or not a NIP-75 kind).
   print('zap goal event id: ${valid.id}');
   print('valid event rejected for: '
-      '${motivoObjetivoZapInvalido(valid)}');
+      '${invalidZapTargetReason(valid)}');
 
   final invalid = Evento.crear(
     author,
-    kind: kindObjetivoZap,
+    kind: kindZapTarget,
     content: 'Help us print the community zine.',
     tags: [
       ['amount', '500000'],
@@ -54,5 +54,5 @@ void main() {
     ],
   );
   print('invalid event rejected for: '
-      '${motivoObjetivoZapInvalido(invalid)}');
+      '${invalidZapTargetReason(invalid)}');
 }

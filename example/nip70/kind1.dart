@@ -15,7 +15,7 @@ import 'dart:convert';
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/protegido.dart';
+import 'package:ndart/protected.dart';
 
 void main() {
   final claves = ClavesNostr.generar();
@@ -29,12 +29,12 @@ void main() {
       ['-'],
     ],
   );
-  print('protected: ${esProtegido(protegido)}, '
+  print('protected: ${isProtected(protegido)}, '
       'valid: ${protegido.validar() == null}');
 
   // An ordinary note is not protected.
   final comun = Evento.crear(claves, kind: 1, content: 'plain note');
-  print('plain note protected: ${esProtegido(comun)}');
+  print('plain note protected: ${isProtected(comun)}');
 
   // A repost embedding the protected event is caught as well.
   final repost = Evento.crear(
@@ -45,5 +45,5 @@ void main() {
       ['e', protegido.id],
     ],
   );
-  print('repost embeds protected: ${repostEmbebeProtegido(repost)}');
+  print('repost embeds protected: ${repostEmbedsProtected(repost)}');
 }

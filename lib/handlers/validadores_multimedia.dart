@@ -23,7 +23,7 @@ import '../remote_signing.dart';
 import '../picture.dart';
 import '../gift_wrap.dart';
 import '../imeta.dart';
-import '../mensaje_directo.dart';
+import '../direct_message.dart';
 import '../podcast.dart';
 import '../video.dart';
 
@@ -83,7 +83,7 @@ String? motivoMultimediaInvalido(Evento evento) {
   // type opcional) y listas 10064 authored / 10054 favoritos
   // sin ítems repetidos. Cruzar autor 10154 contra su 10064
   // es del cliente, como pide la spec.
-  final motivoPodcast = motivoPodcastInvalido(evento);
+  final motivoPodcast = invalidPodcastReason(evento);
   if (motivoPodcast != null) return motivoPodcast;
   // NIP-59: sello 13 (tags vacíos) y gift wrap 1059/21059
   // (payload NIP-44 con forma válida + p destinatario) bien
@@ -106,7 +106,7 @@ String? motivoMultimediaInvalido(Evento evento) {
   // <base64>?iv=<base64> sin descifrar). Se guarda, pero solo
   // se sirve a autor/destinatario autenticados (ver _difundir
   // y el portón SQL), como pide el aviso de la spec.
-  final motivoDm = motivoMensajeDirectoInvalido(evento);
+  final motivoDm = invalidDirectMessageReason(evento);
   if (motivoDm != null) return motivoDm;
   // NIP-47: billetera (Wallet Connect) bien formada: info
   // 13194 público reemplazable; pedido 23194/respuesta

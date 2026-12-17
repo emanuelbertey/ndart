@@ -53,7 +53,7 @@ import 'evento.dart';
 
 /// Kind del objetivo de zap NIP-75.
 /// The NIP-75 zap goal kind.
-const kindObjetivoZap = 9041;
+const kindZapTarget = 9041;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _entero = RegExp(r'^\d+$');
@@ -96,13 +96,13 @@ String? _motivoGoal(Evento evento) {
 /// Null when the event is neither a zap goal nor carries a
 /// `goal` tag, or when it is well formed; otherwise the
 /// rejection reason.
-String? motivoObjetivoZapInvalido(Evento evento) {
-  if (evento.kind != kindObjetivoZap && !evento.tieneTag('goal')) {
+String? invalidZapTargetReason(Evento evento) {
+  if (evento.kind != kindZapTarget && !evento.tieneTag('goal')) {
     return null;
   }
   final motivoGoal = _motivoGoal(evento);
   if (motivoGoal != null) return motivoGoal;
-  if (evento.kind != kindObjetivoZap) return null;
+  if (evento.kind != kindZapTarget) return null;
 
   if (evento.content.trim().isEmpty) {
     return _invalido('objetivo de zap sin descripción en content');

@@ -41,7 +41,7 @@ void main() {
   // Null means well formed (or not an F4 kind).
   print('episode event id: ${valid.id}');
   print('valid event rejected for: '
-      '${motivoPodcastInvalido(valid)}');
+      '${invalidPodcastReason(valid)}');
 
   final invalid = Evento.crear(
     podcast,
@@ -53,5 +53,5 @@ void main() {
     ],
   );
   print('invalid event rejected for: '
-      '${motivoPodcastInvalido(invalid)}');
+      '${invalidPodcastReason(invalid)}');
 }

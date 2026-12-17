@@ -48,7 +48,7 @@ import 'limites.dart';
 
 /// Kind de la orden P2P NIP-69.
 /// The NIP-69 peer-to-peer order kind.
-const kindOrdenP2p = 38383;
+const kindP2pOrder = 38383;
 
 final _moneda = RegExp(r'^[A-Z]{3}$');
 final _entero = RegExp(r'^(0|[1-9]\d*)$');
@@ -64,8 +64,8 @@ const _estados = {'pending', 'canceled', 'in-progress', 'success', 'expired'};
 ///
 /// Returns null when [evento] is not a peer-to-peer order or
 /// is well formed; otherwise the rejection reason.
-String? motivoOrdenP2pInvalida(Evento evento) {
-  if (evento.kind != kindOrdenP2p) return null;
+String? invalidP2pOrderReason(Evento evento) {
+  if (evento.kind != kindP2pOrder) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)
           if (t.isNotEmpty && t[0] == nombre) t

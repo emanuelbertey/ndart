@@ -17,7 +17,7 @@ import '../draft.dart';
 import '../app_data.dart';
 import '../evento.dart';
 import '../pow.dart';
-import '../protegido.dart';
+import '../protected.dart';
 import '../sesion.dart';
 
 /// Runs every entry gate for [evento] on connection [ws] of
@@ -77,7 +77,7 @@ bool pasaPortonesEvento(Sesion sesion, ConexionWs ws, Evento evento) {
     return false;
   }
   // NIP-70: un repost no puede embeber un evento protegido.
-  if (repostEmbebeProtegido(evento)) {
+  if (repostEmbedsProtected(evento)) {
     sesion.enviar(ws, [
       'OK',
       evento.id,
@@ -89,7 +89,7 @@ bool pasaPortonesEvento(Sesion sesion, ConexionWs ws, Evento evento) {
   // NIP-70: protegido (tag "-") solo entra si esta conexión está
   // autenticada (NIP-42) como el autor. Si no, desafío AUTH y
   // OK auth-required, como el flujo de ejemplo de la NIP.
-  if (esProtegido(evento) &&
+  if (isProtected(evento) &&
       !(sesion.autenticados[ws]?.contains(evento.pubkey) ?? false)) {
     sesion.emitirDesafio(ws);
     sesion.enviar(ws, [

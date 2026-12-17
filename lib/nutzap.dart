@@ -247,7 +247,7 @@ String? _claveP2pk(String valor) {
 /// and the P2PK-locked `proof` tags, `u`, `p`, `unit`, `e`,
 /// `a` and `k` on the nutzap (9321), as described in the
 /// library documentation.
-String? motivoNutzapInvalido(Evento evento) {
+String? invalidNutzapReason(Evento evento) {
   if (evento.kind != kindInfoNutzap && evento.kind != kindNutzap) {
     return null;
   }

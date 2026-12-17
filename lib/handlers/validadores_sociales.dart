@@ -23,7 +23,7 @@ import '../label.dart';
 import '../evento.dart';
 import '../git.dart';
 import '../badge.dart';
-import '../reaccion.dart';
+import '../reaction.dart';
 import '../reporte.dart';
 import '../repost.dart';
 
@@ -67,7 +67,7 @@ String? motivoSocialInvalido(Evento evento) {
   final motivoContactos = invalidContactsReason(evento);
   if (motivoContactos != null) return motivoContactos;
   // NIP-25: reacción kind 7/17 bien formada (e/k+i, emoji).
-  final motivoReaccion = motivoReaccionInvalida(evento);
+  final motivoReaccion = invalidReactionReason(evento);
   if (motivoReaccion != null) return motivoReaccion;
   // NIP-18: repost kind 6/16 bien formado y quote q válido; el
   // JSON embebido tiene que ser el evento del tag e, firmado.

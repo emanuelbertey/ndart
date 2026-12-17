@@ -38,7 +38,7 @@ void main() {
     ],
   );
   print('kind: ${anuncio.kind}');
-  print('valid: ${motivoMintEcashInvalido(anuncio) == null}');
+  print('valid: ${invalidMintEcashReason(anuncio) == null}');
 
   // No `u` tag: clients would not know how to connect.
   final sinConexion = Evento.crear(
@@ -49,7 +49,7 @@ void main() {
       ['d', 'mint-ejemplo'],
     ],
   );
-  print('no u: ${motivoMintEcashInvalido(sinConexion)}');
+  print('no u: ${invalidMintEcashReason(sinConexion)}');
 
   // `modules` belongs to Fedimint announcements (38173),
   // not to a Cashu one.
@@ -63,5 +63,5 @@ void main() {
       ['modules', 'mint,ln'],
     ],
   );
-  print('modules: ${motivoMintEcashInvalido(otroTipo)}');
+  print('modules: ${invalidMintEcashReason(otroTipo)}');
 }

@@ -57,7 +57,7 @@ bool _enteroEn(String valor, int min, int max) {
 /// the empty content, the single `frequency` tag, the
 /// timeout tags and the lowercase `c` checks and `g`
 /// geohashes, with no repeats.
-String? motivoMonitoreoRelayInvalido(Evento evento) {
+String? invalidRelayMonitoringReason(Evento evento) {
   if (evento.kind == 30166) return _motivo30166(evento);
   if (evento.kind == 10166) return _motivo10166(evento);
   return null;

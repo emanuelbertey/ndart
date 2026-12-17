@@ -51,7 +51,7 @@ import 'limites.dart';
 /// Kinds of NIP-15 handled here: stall 30017, product
 /// 30018, marketplace UI 30019, auction product 30020,
 /// bid 1021 and bid confirmation 1022.
-const kindsMercado = {30017, 30018, 30019, 30020, 1021, 1022};
+const kindsMarketplace = {30017, 30018, 30019, 30020, 1021, 1022};
 
 String _invalido(String detalle) => 'invalid: $detalle (NIP-15)';
 
@@ -368,7 +368,7 @@ String? _confirmacion(Evento evento) {
 /// null si no es de mercado o si está bien formado.
 ///
 /// Returns null when [evento] is not a marketplace kind
-/// (see [kindsMercado]) or is well formed; otherwise a
+/// (see [kindsMarketplace]) or is well formed; otherwise a
 /// human-readable `invalid: ...` reason (NIP-15). In
 /// short: a stall 30017 needs `name`, `currency` and at
 /// least one complete shipping zone; a product 30018
@@ -383,7 +383,7 @@ String? _confirmacion(Evento evento) {
 /// a `status` of accepted/rejected/pending/winner. For
 /// 30017/30018/30020 the single `d` tag must equal the
 /// `id` inside the JSON `content`.
-String? motivoMercadoInvalido(Evento evento) {
+String? invalidMarketplaceReason(Evento evento) {
   return switch (evento.kind) {
     30017 => _puesto(evento),
     30018 => _producto(evento),

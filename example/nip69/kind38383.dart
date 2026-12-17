@@ -23,14 +23,14 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/orden_p2p.dart';
+import 'package:ndart/p2p_order.dart';
 
 void main() {
   final author = ClavesNostr.generar();
 
   final valid = Evento.crear(
     author,
-    kind: kindOrdenP2p,
+    kind: kindP2pOrder,
     // The order lives in the tags; content stays empty.
     content: '',
     tags: [
@@ -54,11 +54,11 @@ void main() {
   // Null means well formed (or not a NIP-69 kind).
   print('P2P order event id: ${valid.id}');
   print('valid event rejected for: '
-      '${motivoOrdenP2pInvalida(valid)}');
+      '${invalidP2pOrderReason(valid)}');
 
   final invalid = Evento.crear(
     author,
-    kind: kindOrdenP2p,
+    kind: kindP2pOrder,
     content: '',
     tags: [
       ['d', 'order-2'],
@@ -78,5 +78,5 @@ void main() {
     ],
   );
   print('invalid event rejected for: '
-      '${motivoOrdenP2pInvalida(invalid)}');
+      '${invalidP2pOrderReason(invalid)}');
 }

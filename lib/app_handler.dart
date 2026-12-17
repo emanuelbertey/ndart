@@ -75,15 +75,15 @@ import 'limites.dart';
 
 /// Kind 31989: a user's recommendation of apps for the
 /// kind named in the `d` tag.
-const kindRecomendacionApp = 31989;
+const kindAppRecommendation = 31989;
 
 /// Kind 31990: an app's handler card, declaring the kinds
 /// it handles with `k` tags.
-const kindFichaApp = 31990;
+const kindAppCard = 31990;
 
 /// Kind 35128: site manifest a 31990 card may point to
 /// with its `latest`/`next` tags.
-const kindManifiestoSitio = 35128;
+const kindSiteManifest = 35128;
 
 final _kindCanonico = RegExp(r'^(0|[1-9]\d*)$');
 final _coordenada = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
@@ -139,7 +139,7 @@ String? _motivoClient(Evento evento) {
   }
   if (tag.length >= 3) {
     final coord = _parsearCoordenada(tag[2]);
-    if (coord == null || coord.kind != kindFichaApp || coord.d.isEmpty) {
+    if (coord == null || coord.kind != kindAppCard || coord.d.isEmpty) {
       return _invalido('tag client con dirección que no es '
           'coordenada de ficha 31990:pubkey:d');
     }
@@ -179,7 +179,7 @@ String? _motivoRecomendacion(Evento evento) {
           '<plataforma opcional>]');
     }
     final coord = _parsearCoordenada(tag[1]);
-    if (coord == null || coord.kind != kindFichaApp || coord.d.isEmpty) {
+    if (coord == null || coord.kind != kindAppCard || coord.d.isEmpty) {
       return _invalido('tag a de 31989 debe apuntar a una '
           'ficha 31990:pubkey:d');
     }
@@ -319,7 +319,7 @@ String? _motivoFicha(Evento evento) {
     if (tag.length < 2 ||
         tag.length > 3 ||
         coord == null ||
-        coord.kind != kindManifiestoSitio ||
+        coord.kind != kindSiteManifest ||
         coord.d.isEmpty ||
         (tag.length == 3 && !_esHint(tag[2]))) {
       return _invalido('tag $nombre de 31990 debe ser '
@@ -358,17 +358,17 @@ String? _motivoFicha(Evento evento) {
 /// Returns null when [evento] is neither 31989/31990 nor
 /// carries a `client` tag, or when it is well formed;
 /// otherwise the rejection reason.
-String? motivoManejadorAppInvalido(Evento evento) {
-  if (evento.kind != kindRecomendacionApp &&
-      evento.kind != kindFichaApp &&
+String? invalidAppHandlerReason(Evento evento) {
+  if (evento.kind != kindAppRecommendation &&
+      evento.kind != kindAppCard &&
       !evento.tieneTag('client')) {
     return null;
   }
   final motivoClient = _motivoClient(evento);
   if (motivoClient != null) return motivoClient;
-  if (evento.kind == kindRecomendacionApp) {
+  if (evento.kind == kindAppRecommendation) {
     return _motivoRecomendacion(evento);
   }
-  if (evento.kind == kindFichaApp) return _motivoFicha(evento);
+  if (evento.kind == kindAppCard) return _motivoFicha(evento);
   return null;
 }

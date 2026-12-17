@@ -58,7 +58,7 @@ bool _esRelayHint(String valor) {
 /// plain text in `content`, at least one `p` tag naming
 /// a distinct recipient by lowercase hex64 pubkey (with
 /// an optional ws/wss relay hint), and no `e` tag.
-String? motivoMensajePublicoInvalido(Evento evento) {
+String? invalidPublicMessageReason(Evento evento) {
   if (evento.kind != 24) return null;
 
   if (evento.content.trim().isEmpty) {

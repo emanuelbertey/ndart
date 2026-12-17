@@ -58,7 +58,7 @@ void main() {
   // Null means well formed (or not a NIP-61 kind).
   print('nutzap event id: ${valid.id}');
   print('valid event rejected for: '
-      '${motivoNutzapInvalido(valid)}');
+      '${invalidNutzapReason(valid)}');
 
   final invalid = Evento.crear(
     sender,
@@ -73,5 +73,5 @@ void main() {
     ],
   );
   print('invalid event rejected for: '
-      '${motivoNutzapInvalido(invalid)}');
+      '${invalidNutzapReason(invalid)}');
 }

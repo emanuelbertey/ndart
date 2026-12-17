@@ -90,7 +90,7 @@ import 'evento.dart';
 import 'limites.dart';
 
 /// Kind 38000: a user's recommendation of an ecash mint.
-const kindRecomendacionMint = 38000;
+const kindMintRecommendation = 38000;
 
 /// Kind 38172: a Cashu mint announcement.
 const kindMintCashu = 38172;
@@ -180,8 +180,8 @@ String? _motivoListaCsv(String nombre, String valor, RegExp forma) {
 /// their markers, `nuts`/`modules` and `n` on announcements
 /// (38172/38173), and `k`, `u` and `a` on recommendations
 /// (38000), as described in the library documentation.
-String? motivoMintEcashInvalido(Evento evento) {
-  if (evento.kind != kindRecomendacionMint &&
+String? invalidMintEcashReason(Evento evento) {
+  if (evento.kind != kindMintRecommendation &&
       evento.kind != kindMintCashu &&
       evento.kind != kindMintFedimint) {
     return null;
@@ -202,7 +202,7 @@ String? motivoMintEcashInvalido(Evento evento) {
   }
   final d = ds.single[1];
 
-  if (evento.kind == kindRecomendacionMint) {
+  if (evento.kind == kindMintRecommendation) {
     final kas = tags('k');
     if (kas.length != 1 ||
         kas.single.length != 2 ||

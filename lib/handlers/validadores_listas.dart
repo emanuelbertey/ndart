@@ -31,12 +31,12 @@ import '../external_identities.dart';
 import '../dns_identifier.dart';
 import '../relay_list.dart';
 import '../lists.dart';
-import '../monitoreo_relay.dart';
+import '../relay_monitoring.dart';
 import '../mint_ecash.dart';
 import '../nutzap.dart';
-import '../orden_p2p.dart';
+import '../p2p_order.dart';
 import '../perfil.dart';
-import '../puenteado.dart';
+import '../bridged.dart';
 import '../resumen_alternativo.dart';
 import '../software.dart';
 import '../torrent.dart';
@@ -91,7 +91,7 @@ String? motivoListasInvalido(Evento evento) {
   if (motivoRelays != null) return motivoRelays;
   // NIP-66: descubrimiento 30166 (d URL/pubkey, rtt/n/T/N/R/
   // t/k/g) y anuncio de monitor 10166 (frequency/timeout/c/g).
-  final motivoMonitoreo = motivoMonitoreoRelayInvalido(evento);
+  final motivoMonitoreo = invalidRelayMonitoringReason(evento);
   if (motivoMonitoreo != null) return motivoMonitoreo;
   // NIP-51: lista/set bien formado (ítems por kind, d en sets,
   // privados cifrados; kind 10002 es NIP-65, validado arriba).
@@ -119,7 +119,7 @@ String? motivoListasInvalido(Evento evento) {
   // Fedimint y recomendación 38000 bien formados (d único,
   // u de conexión según tipo, nuts/modules, red n; en la
   // recomendación k 38172/38173 y a a esa coordenada).
-  final motivoMint = motivoMintEcashInvalido(evento);
+  final motivoMint = invalidMintEcashReason(evento);
   if (motivoMint != null) return motivoMint;
   // NIP-60: billetera Cashu bien formada (17375/7375/7376/7374
   // con content NIP-44 a uno mismo; sin tags públicos que
@@ -130,13 +130,13 @@ String? motivoListasInvalido(Evento evento) {
   // NIP-61: nutzaps (info 10019 con relay/mint/pubkey P2PK
   // distinta de la identidad; nutzap 9321 con proofs P2PK
   // lockeados todos a la misma clave, u del mint, p único).
-  final motivoNutzap = motivoNutzapInvalido(evento);
+  final motivoNutzap = invalidNutzapReason(evento);
   if (motivoNutzap != null) return motivoNutzap;
   // NIP-69: orden P2P 38383 bien formada (obligatorios de la
   // spec, k sell/buy, f ISO 4217, s estado, amt/fa/pm/
   // premium, expires_at <= expiration, z order). Va antes de
   // NIP-73: el k de la orden es sell/buy, no un kind.
-  final motivoOrden = motivoOrdenP2pInvalida(evento);
+  final motivoOrden = invalidP2pOrderReason(evento);
   if (motivoOrden != null) return motivoOrden;
   // NIP-37: borrador 31234 (d único, k requerido, content
   // NIP-44 o vacío=borrado), checkpoint 1234 (a al 31234
@@ -216,7 +216,7 @@ String? motivoListasInvalido(Evento evento) {
   if (motivoDelegacion != null) return motivoDelegacion;
   // NIP-48: tag proxy de evento puenteado bien formado
   // donde aparezca (un solo origen, id según protocolo).
-  final motivoPuenteado = motivoPuenteadoInvalido(evento);
+  final motivoPuenteado = invalidBridgedReason(evento);
   if (motivoPuenteado != null) return motivoPuenteado;
   // NIP-A0: mensaje de voz 1222 / respuesta 1244 bien formado
   // (content URL directa al audio, imeta de ese audio y, en
