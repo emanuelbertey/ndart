@@ -7,7 +7,7 @@
 /// normaliza esquema/host a minúsculas y la barra final).
 /// A qué relays publicar o leer es ruteo del cliente; la
 /// publicación propia del relay se gobierna con
-/// [publication] auto_push en relay.toml (publicacion_relay.dart).
+/// [publication] auto_push en relay.toml (relay_publication.dart).
 ///
 /// NIP-65 relay list, relay side: replaceable kind 10002
 /// with `r` tags holding a ws(s) URL and an optional
@@ -20,7 +20,7 @@
 /// slash). Which relays to publish to or read from is
 /// client routing; the relay's own publication is
 /// governed by [publication] auto_push in relay.toml
-/// (publicacion_relay.dart).
+/// (relay_publication.dart).
 library;
 
 import 'event.dart';

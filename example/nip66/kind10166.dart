@@ -23,32 +23,32 @@ import 'dart:io';
 
 import 'package:ndart/relay_config.dart';
 import 'package:ndart/identity.dart';
-import 'package:ndart/publicacion_relay.dart';
+import 'package:ndart/relay_publication.dart';
 
 Future<void> main() async {
   final dir = await Directory.systemTemp.createTemp('ndart_ejemplo_');
   try {
-    final identidad = RelayIdentity.loadOrCreate('${dir.path}/identidad.key');
+    final identity = RelayIdentity.loadOrCreate('${dir.path}/identity.key');
 
     // Default: auto_push off, so no self-events and
     // publishing is a no-op that opens no connection.
-    final apagada = PublicacionRelay(const RelayConfig(), identidad);
-    print('off, self-events: ${apagada.eventosPropios().length}');
-    print('off, accepted OKs: ${await apagada.publicarAhora()}');
+    final off = RelayPublication(const RelayConfig(), identity);
+    print('off, self-events: ${off.selfEvents().length}');
+    print('off, accepted OKs: ${await off.publishNow()}');
 
     // On, with an own URL: the three self-events are
     // built and signed. Publishing them to the seed
-    // relays is iniciar()/publicarAhora()'s job.
-    final encendida = PublicacionRelay(
+    // relays is start()/publishNow()'s job.
+    final on = RelayPublication(
       const RelayConfig(
         publicUrl: 'wss://relay.example.com',
         autoPush: true,
         publicationRelays: ['wss://seed.example.com'],
       ),
-      identidad,
+      identity,
     );
-    for (final evento in encendida.eventosPropios()) {
-      print('kind ${evento.kind}: ${evento.tags}');
+    for (final event in on.selfEvents()) {
+      print('kind ${event.kind}: ${event.tags}');
     }
   } finally {
     await dir.delete(recursive: true);

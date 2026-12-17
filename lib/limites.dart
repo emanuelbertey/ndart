@@ -505,7 +505,7 @@ const maxLimit = 1000;
 const maxTags = 2000;
 
 /// Cola máxima de verificaciones Schnorr esperando un isolate
-/// libre (pool_verificacion.dart). La firma se verifica en
+/// libre (verification_pool.dart). La firma se verifica en
 /// paralelo fuera del hilo principal; sin tope, una inundación
 /// que pasa el rate limit por conexión (muchas conexiones)
 /// acumularía trabajo y memoria sin límite y la latencia de
@@ -516,7 +516,7 @@ const maxTags = 2000;
 /// Configurable por RELAY_COLA_VERIFICACION.
 ///
 /// Maximum queue of Schnorr verifications waiting for a free
-/// isolate (pool_verificacion.dart). Signatures are verified in
+/// isolate (verification_pool.dart). Signatures are verified in
 /// parallel off the main thread; without a cap, a flood that
 /// passes the per-connection rate limit (many connections)
 /// would pile up work and memory without limit and everyone's

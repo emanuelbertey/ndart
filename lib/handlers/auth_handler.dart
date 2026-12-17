@@ -12,7 +12,7 @@ import '../conexion_ws.dart';
 
 import '../authentication.dart';
 import '../event.dart';
-import '../pool_verificacion.dart';
+import '../verification_pool.dart';
 import '../sesion.dart';
 
 /// Has this connection already reached the cap of authenticated
@@ -76,15 +76,15 @@ void handleAuth(Sesion session, ConexionWs ws, List<dynamic> message) {
         ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
     return;
   }
-  final Future<ResultadoFirma>? signature;
+  final Future<SignatureResult>? signature;
   if (signatureCache == true) {
-    signature = Future.value(ResultadoFirma.valida);
+    signature = Future.value(SignatureResult.valid);
   } else {
     signature = session.poolVerificacion
-        .verificar(event.pubkey, event.id, event.sig)
+        .verify(event.pubkey, event.id, event.sig)
         ?.then((result) {
       Event.storeSignatureInCache(
-          event.id, event.sig, result == ResultadoFirma.valida);
+          event.id, event.sig, result == SignatureResult.valid);
       return result;
     });
   }
@@ -99,7 +99,7 @@ void handleAuth(Sesion session, ConexionWs ws, List<dynamic> message) {
     return;
   }
   signature.then((result) {
-    if (result == ResultadoFirma.invalida) {
+    if (result == SignatureResult.invalid) {
       session.enviar(
           ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
       return;

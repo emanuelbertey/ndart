@@ -17,7 +17,7 @@ import 'access.dart';
 import 'http_authorization.dart';
 import 'group_cache.dart';
 import 'limites.dart';
-import 'pool_verificacion.dart';
+import 'verification_pool.dart';
 import 'sesion.dart';
 
 /// The NIP-86 method names this relay supports, returned as-is
@@ -91,8 +91,8 @@ Future<({String? pubkey, bool saturado})> _autorizado(
   final evento = nip98EventWithoutSignature(
     header: req.headers.value('authorization'),
     method: req.method,
-    urls: urlsNip98(
-        req.headers.value('host') ?? '', pathQuery, sesion.publicUrl),
+    urls:
+        urlsNip98(req.headers.value('host') ?? '', pathQuery, sesion.publicUrl),
     body: body,
     now: DateTime.now().millisecondsSinceEpoch ~/ 1000,
   );
@@ -100,11 +100,11 @@ Future<({String? pubkey, bool saturado})> _autorizado(
     return (pubkey: null, saturado: false);
   }
   final firma =
-      sesion.poolVerificacion.verificar(evento.pubkey, evento.id, evento.sig);
+      sesion.poolVerificacion.verify(evento.pubkey, evento.id, evento.sig);
   if (firma == null) return (pubkey: null, saturado: true);
   final resultado = await firma;
   return (
-    pubkey: resultado == ResultadoFirma.valida ? evento.pubkey : null,
+    pubkey: resultado == SignatureResult.valid ? evento.pubkey : null,
     saturado: false
   );
 }
@@ -151,8 +151,8 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
     } catch (_) {
       // Timeout o cliente que corto: se responde igual.
     }
-    responder(413, null,
-        'error: body RPC supera ${sesion.config.maxMessage} bytes');
+    responder(
+        413, null, 'error: body RPC supera ${sesion.config.maxMessage} bytes');
   }
 
   if (req.contentLength > sesion.config.maxMessage) {
@@ -181,8 +181,8 @@ Future<void> alRpc(Sesion sesion, HttpRequest req) async {
     if (!excedido) rethrow;
   }
   if (excedido) {
-    responder(413, null,
-        'error: body RPC supera ${sesion.config.maxMessage} bytes');
+    responder(
+        413, null, 'error: body RPC supera ${sesion.config.maxMessage} bytes');
     return;
   }
 

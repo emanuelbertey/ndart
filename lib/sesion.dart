@@ -20,7 +20,7 @@ import 'hex.dart';
 import 'identity.dart';
 import 'filter.dart';
 import 'limites.dart';
-import 'pool_verificacion.dart';
+import 'verification_pool.dart';
 import 'cache_lru.dart';
 import 'relay_config.dart';
 
@@ -77,8 +77,8 @@ class Sesion {
         cacheGruposGlobal =
             groupCacheFor(almacen, config ?? RelayConfig.current),
         gestion = Gestion(almacen.db),
-        poolVerificacion = PoolVerificacion(
-            trabajadores: trabajadoresVerificacion, colaMax: colaVerificacion);
+        poolVerificacion = VerificationPool(
+            workers: trabajadoresVerificacion, queueCap: colaVerificacion);
 
   /// The SQLite event store behind this relay.
   /// The NIP-86/43/62 management state kept in SQLite.
@@ -98,7 +98,7 @@ class Sesion {
   ///
   /// Isolate pool verifying Schnorr signatures in parallel;
   /// the main thread serves WebSocket, SQLite and broadcast.
-  final PoolVerificacion poolVerificacion;
+  final VerificationPool poolVerificacion;
 
   /// Cadena de procesamiento de EVENT ya verificados, en orden
   /// de llegada: las firmas se verifican en paralelo, pero

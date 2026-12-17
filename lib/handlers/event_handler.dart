@@ -19,7 +19,7 @@ import '../group_moderation.dart';
 import '../group_validation.dart';
 import '../hex.dart';
 import '../limites.dart';
-import '../pool_verificacion.dart';
+import '../verification_pool.dart';
 import '../sesion.dart';
 import '../vanish.dart';
 import '../verify.dart';
@@ -94,7 +94,7 @@ void handleEvent(Sesion session, ConexionWs ws, List<dynamic> message) {
   // with any differing field does not take the shortcut: it
   // goes on below, where the hash does not match.
   if (session.almacen.isExactDuplicate(event)) {
-    if (session.poolVerificacion.trabajadores == 0) {
+    if (session.poolVerificacion.workers == 0) {
       _process(session, ws, event, exactDuplicate: true);
     } else if (!session.encadenarEvento(
         () async => _process(session, ws, event, exactDuplicate: true),
@@ -139,7 +139,7 @@ void handleEvent(Sesion session, ConexionWs ws, List<dynamic> message) {
         ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
     return;
   }
-  if (session.poolVerificacion.trabajadores == 0) {
+  if (session.poolVerificacion.workers == 0) {
     // Pool disabled: synchronous verification, as before,
     // unless the cache already holds it.
     if (signatureCache == null) {
@@ -154,15 +154,15 @@ void handleEvent(Sesion session, ConexionWs ws, List<dynamic> message) {
     _process(session, ws, event);
     return;
   }
-  final Future<ResultadoFirma>? signature;
+  final Future<SignatureResult>? signature;
   if (signatureCache == true) {
-    signature = Future.value(ResultadoFirma.valida);
+    signature = Future.value(SignatureResult.valid);
   } else {
     signature = session.poolVerificacion
-        .verificar(event.pubkey, event.id, event.sig)
+        .verify(event.pubkey, event.id, event.sig)
         ?.then((result) {
       Event.storeSignatureInCache(
-          event.id, event.sig, result == ResultadoFirma.valida);
+          event.id, event.sig, result == SignatureResult.valid);
       return result;
     });
   }
@@ -199,7 +199,7 @@ void handleEvent(Sesion session, ConexionWs ws, List<dynamic> message) {
   // session chain, so duplicate, replaceable and deletion
   // semantics do not change.
   final queued = session.encadenarEvento(() async {
-    if (await signature == ResultadoFirma.invalida) {
+    if (await signature == SignatureResult.invalid) {
       session.enviar(
           ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
       return;

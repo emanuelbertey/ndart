@@ -234,7 +234,7 @@ class Event {
   /// human-readable reason starting with `invalid:`. The
   /// signature is NOT checked here; see [validate]. That is
   /// the expensive part (Schnorr), and the EVENT handler
-  /// sends it to the isolate pool (pool_verificacion.dart).
+  /// sends it to the isolate pool (verification_pool.dart).
   String? validateWithoutSignature() {
     // No RegExp: one would be created per call and this
     // runs for every EVENT on the main thread (see hex.dart).

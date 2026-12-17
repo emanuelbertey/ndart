@@ -13,7 +13,7 @@ import 'sqlite_store.dart';
 import 'conexion_ws.dart';
 import 'identity.dart';
 import 'supported_nips.dart';
-import 'publicacion_relay.dart';
+import 'relay_publication.dart';
 import 'limites.dart';
 import 'relay_config.dart';
 import 'gestion_rpc.dart';
@@ -86,7 +86,7 @@ class RelayNostr {
             topeClaimsPendientes: topeClaimsPendientes,
             topeRegistrosNeg: topeRegistrosNeg,
             topeCadenaEventos: topeCadenaEventos),
-        publicacion = PublicacionRelay(
+        publicacion = RelayPublication(
             (config ?? RelayConfig.current).copyWith(publicUrl: publicUrl),
             identidad);
 
@@ -99,7 +99,7 @@ class RelayNostr {
   ///
   /// The relay's own NIP-65/66 announcements: off unless
   /// [publication] auto_push = true in relay.toml.
-  final PublicacionRelay publicacion;
+  final RelayPublication publicacion;
 
   /// Ping WS para cortar conexiones muertas (ver limites.dart).
   ///
@@ -137,21 +137,21 @@ class RelayNostr {
     // Pool de verificación listo (isolates levantados y
     // calentados) antes de aceptar clientes; si no puede, el
     // pool cae a verificación local y se escucha igual.
-    await sesion.poolVerificacion.arrancar();
+    await sesion.poolVerificacion.start();
     _servidor = await HttpServer.bind(host, puerto);
     // Slowloris: sin esto dart:io deja la conexión a medio abrir
     // hasta 2 x 120 s (ver limites.dart).
     _servidor!.idleTimeout = idleHttp;
     _servidor!.listen(_alPedido);
     // NIP-65/66 propios: solo si auto_push = true en el TOML.
-    publicacion.iniciar();
+    publicacion.start();
   }
 
   /// Stops the relay: halts the self-announcement, closes
   /// every client connection, closes the HTTP server and
   /// shuts the verification pool down cleanly.
   Future<void> detener() async {
-    publicacion.detener();
+    publicacion.stop();
     await Future.wait([
       for (final ws in sesion.clientes.keys.toList()) sesion.cerrarConexion(ws),
     ]);

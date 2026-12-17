@@ -22,7 +22,7 @@ import '../delegation.dart';
 import '../event.dart';
 import '../hex.dart';
 import '../limites.dart';
-import '../pool_verificacion.dart';
+import '../verification_pool.dart';
 
 /// Sends the secondary signatures of [event] missing from
 /// cache to [pool] and returns the futures that seed each
@@ -31,8 +31,8 @@ import '../pool_verificacion.dart';
 /// to send; null when the pool queue is full and the EVENT
 /// must be rejected `rate-limited` without storing.
 List<Future<void>>? sendSecondarySignatures(
-    PoolVerificacion pool, Event event) {
-  if (!pool.activo) return const [];
+    VerificationPool pool, Event event) {
+  if (!pool.active) return const [];
   final futures = <Future<void>>[];
 
   // Delegation token (any kind): cheap shape check in
@@ -41,10 +41,10 @@ List<Future<void>>? sendSecondarySignatures(
   final token = tokenDelegacion(event);
   if (token != null && cachedDelegationToken(token.clave) == null) {
     final signature =
-        pool.verificar(token.delegante, bytesToHex(token.resumen), token.token);
+        pool.verify(token.delegante, bytesToHex(token.resumen), token.token);
     if (signature == null) return null;
     futures.add(signature.then((result) =>
-        cacheDelegationToken(token.clave, result == ResultadoFirma.valida)));
+        cacheDelegationToken(token.clave, result == SignatureResult.valid)));
   }
 
   // Embedded event: a single place depending on the kind, the
@@ -59,11 +59,10 @@ List<Future<void>>? sendSecondarySignatures(
     final embedded = _embeddedFrom(text);
     if (embedded != null &&
         Event.signatureInCache(embedded.id, embedded.sig) == null) {
-      final signature =
-          pool.verificar(embedded.pubkey, embedded.id, embedded.sig);
+      final signature = pool.verify(embedded.pubkey, embedded.id, embedded.sig);
       if (signature == null) return null;
       futures.add(signature.then((result) => Event.storeSignatureInCache(
-          embedded.id, embedded.sig, result == ResultadoFirma.valida)));
+          embedded.id, embedded.sig, result == SignatureResult.valid)));
     }
   }
   return futures;

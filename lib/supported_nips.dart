@@ -1,7 +1,7 @@
 /// The NIPs declared in NIP-11, in one place. The relay
 /// information document (relay.dart) uses them, and so does
 /// the relay's own NIP-66 publication
-/// (publicacion_relay.dart, one `N` tag per NIP). The letter
+/// (relay_publication.dart, one `N` tag per NIP). The letter
 /// extensions do not go into `supported_nips` (a list of
 /// numbers): they are declared separately, without faking a
 /// number. 7/8/19/21/27/44/49/55 are project libraries: the

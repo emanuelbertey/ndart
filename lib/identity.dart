@@ -7,7 +7,7 @@
 /// Only the public key is exposed. Creating an identity is not
 /// publishing: the relay's own NIP-65/66 publication only goes
 /// out with [publication] auto_push = true in relay.toml
-/// (default false = off; see publicacion_relay.dart).
+/// (default false = off; see relay_publication.dart).
 library;
 
 import 'dart:io';
