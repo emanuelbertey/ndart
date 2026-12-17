@@ -65,7 +65,7 @@ bool _urlWebValida(String valor) {
 /// (its kind is not 1063) or when the kind 1063 event is well
 /// formed per NIP-94; otherwise returns a human-readable
 /// `invalid: ...` reason the relay can send back to the client.
-String? motivoArchivoInvalido(Evento evento) {
+String? invalidFileReason(Evento evento) {
   if (evento.kind != 1063) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)

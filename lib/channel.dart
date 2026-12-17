@@ -199,7 +199,7 @@ String? _motivoMensaje(Evento evento) {
 /// event, as an `invalid: ...` reason ready to send back to
 /// the client, or null when the event is well formed or is
 /// not a channel kind (40-44) at all.
-String? motivoCanalInvalido(Evento evento) {
+String? invalidChannelReason(Evento evento) {
   switch (evento.kind) {
     case 40:
       return _motivoMetadata(evento);

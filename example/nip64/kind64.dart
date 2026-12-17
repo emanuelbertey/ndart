@@ -3,7 +3,7 @@
 library;
 
 import 'package:ndart/evento.dart';
-import 'package:ndart/ajedrez.dart';
+import 'package:ndart/chess.dart';
 
 void main() {
   // Minimal valid Evento construction
@@ -16,7 +16,7 @@ void main() {
     content: '1.e4 e5 1-0',
     sig: '0' * 128,
   );
-  final err = motivoAjedrezInvalido(e);
+  final err = invalidChessReason(e);
   // err is null if PGN syntax is valid per NIP-64.
   print(err == null ? 'ok' : err);
 }

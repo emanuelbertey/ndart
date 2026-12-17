@@ -6,7 +6,7 @@
 /// NIP-94 (`m`/`x`/`ox`/`size`/`dim`/`magnet`/`i`/`blurhash`/
 /// `thumb`/`image`/`summary`/`alt`/`fallback`/`service`), que
 /// se valida con la misma forma que en kind 1063
-/// (lib/archivo.dart). `fallback`/`image`/`thumb` pueden
+/// (lib/file.dart). `fallback`/`image`/`thumb` pueden
 /// repetirse con valores distintos (copias alternativas);
 /// el resto es de a uno por tag. También se validan
 /// `duration`/`bitrate`/`waveform`, campos `imeta` que definen
@@ -33,7 +33,7 @@
 /// NIP-94 field (`m`/`x`/`ox`/`size`/`dim`/`magnet`/`i`/
 /// `blurhash`/`thumb`/`image`/`summary`/`alt`/`fallback`/
 /// `service`), validated with the same shapes as kind
-/// 1063 (lib/archivo.dart). `fallback`/`image`/`thumb`
+/// 1063 (lib/file.dart). `fallback`/`image`/`thumb`
 /// may repeat with different values (alternative copies);
 /// every other field appears at most once per tag. The
 /// `duration`/`bitrate`/`waveform` fields defined by

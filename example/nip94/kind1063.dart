@@ -9,7 +9,7 @@
 // the file; clients check the hash after downloading.
 //
 // This example signs a kind 1063 event and checks it with
-// motivoArchivoInvalido, the same validation ndart runs.
+// invalidFileReason, the same validation ndart runs.
 //
 // Run it from the package root:
 //
@@ -17,7 +17,7 @@
 
 import 'dart:convert';
 
-import 'package:ndart/archivo.dart';
+import 'package:ndart/file.dart';
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
 
@@ -44,6 +44,6 @@ void main() {
   );
 
   print('event valid: ${archivo.validar() == null}');
-  print('metadata valid: ${motivoArchivoInvalido(archivo) == null}');
+  print('metadata valid: ${invalidFileReason(archivo) == null}');
   print(const JsonEncoder.withIndent('  ').convert(archivo.aJson()));
 }

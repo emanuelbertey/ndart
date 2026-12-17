@@ -77,7 +77,7 @@ const _itemsPorKind = <int, Set<String>>{
   30029: {'p', 't', 'word', 'e'}, // mute sets
   30030: {'emoji'}, // emoji sets (NIP-30)
   30267: {'a'}, // app curation sets
-  // 31924 no va acá: es el calendario NIP-52 (lib/calendario.dart),
+  // 31924 no va acá: es el calendario NIP-52 (lib/calendar.dart),
   // con title requerido y a solo a 31922/31923.
   39089: {'p'}, // starter packs
   39092: {'p'}, // media starter packs

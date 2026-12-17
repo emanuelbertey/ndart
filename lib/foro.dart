@@ -7,7 +7,7 @@
 /// NIP-22 kind 1111 con raíz `E`/`K=11`/`P` y padre
 /// `e`/`k`/`p`, siempre contra la raíz para no anidar
 /// jerarquías arbitrarias; eso ya lo valida
-/// comentario.dart y el hilo se pide por `#E`.
+/// comment.dart y el hilo se pide por `#E`.
 ///
 /// Acá se valida la forma del hilo: content no vacío y,
 /// si viene `title`, uno solo, exactamente
@@ -29,7 +29,7 @@
 /// are neither kind 11 nor kind 1 notes with `e`: they are
 /// NIP-22 comments, kind 1111, with root `E`/`K=11`/`P` and
 /// parent `e`/`k`/`p`, always against the root so arbitrary
-/// hierarchies do not nest; comentario.dart already
+/// hierarchies do not nest; comment.dart already
 /// validates that, and the thread is requested by `#E`.
 ///
 /// What is validated here is the thread's shape: non-empty

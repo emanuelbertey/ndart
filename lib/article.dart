@@ -20,11 +20,11 @@ library;
 import 'evento.dart';
 
 /// NIP-23 long-form article kind (addressable, Markdown).
-const kindArticulo = 30023;
+const kindArticle = 30023;
 
-/// NIP-23 deprecated draft kind (same shape as [kindArticulo],
+/// NIP-23 deprecated draft kind (same shape as [kindArticle],
 /// content encrypted by the client).
-const kindBorradorArticulo = 30024;
+const kindDraftArticle = 30024;
 
 /// null si no es artículo/borrador o si está bien formado;
 /// motivo de rechazo si no.
@@ -35,8 +35,8 @@ const kindBorradorArticulo = 30024;
 /// tag, at most one non-empty `title`, `summary`, `image`
 /// (an http(s) URL) and `published_at` (unix seconds) tag,
 /// and no empty `t` topic tags.
-String? motivoArticuloInvalido(Evento evento) {
-  if (evento.kind != kindArticulo && evento.kind != kindBorradorArticulo) {
+String? invalidArticleReason(Evento evento) {
+  if (evento.kind != kindArticle && evento.kind != kindDraftArticle) {
     return null;
   }
   List<List<String>> tags(String nombre) => [

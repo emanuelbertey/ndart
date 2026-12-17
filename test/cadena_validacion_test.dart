@@ -5,7 +5,7 @@
 /// la guarda no cambia ningún rechazo: tag especial mal
 /// formado sigue rechazado, bien formado pasa, y el kind
 /// propio se valida entero aunque no traiga el tag especial.
-import 'package:ndart/aviso_contenido.dart';
+import 'package:ndart/content_warning.dart';
 import 'package:ndart/contenido_externo.dart';
 import 'package:ndart/emoji.dart';
 import 'package:ndart/etiqueta.dart';
@@ -61,7 +61,7 @@ void main() {
     expect(motivoContenidoExternoInvalido(e), isNull);
     expect(motivoPerfilInvalido(e), isNull);
     expect(motivoEmojiInvalido(e), isNull);
-    expect(motivoAvisoContenidoInvalido(e), isNull);
+    expect(invalidContentWarningReason(e), isNull);
     expect(motivoEtiquetaInvalida(e), isNull);
     expect(esProtegido(e), isFalse);
     expect(Expiracion.desdeEvento(e).error, isNull);
@@ -109,7 +109,7 @@ void main() {
         ])),
         isNotNull);
     expect(
-        motivoAvisoContenidoInvalido(_evento(1, [
+        invalidContentWarningReason(_evento(1, [
           ['content-warning'],
           ['content-warning', 'otro'],
         ])),
@@ -160,7 +160,7 @@ void main() {
         ])),
         isNull);
     expect(
-        motivoAvisoContenidoInvalido(_evento(1, [
+        invalidContentWarningReason(_evento(1, [
           ['content-warning', 'spoiler'],
         ])),
         isNull);

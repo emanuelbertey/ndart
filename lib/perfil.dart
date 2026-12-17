@@ -33,7 +33,7 @@
 /// (geocaching.dart).
 /// `i` (NIP-73) y `title` (51/52/53/99) no se tocan acá:
 /// son de esas NIP. El kind 3 deprecado de NIP-24 ya lo
-/// valida contactos.dart (NIP-02).
+/// valida contacts.dart (NIP-02).
 ///
 /// NIP-24, relay side: extra kind 0 metadata fields and the
 /// generic `t`/`r` tags.
@@ -74,7 +74,7 @@
 /// preferred ws(s) relay (geocaching.dart).
 /// `i` (NIP-73) and `title` (51/52/53/99) are not handled
 /// here: they belong to those NIPs. The deprecated NIP-24
-/// kind 3 is already validated by contactos.dart (NIP-02).
+/// kind 3 is already validated by contacts.dart (NIP-02).
 library;
 
 
@@ -132,10 +132,10 @@ String? motivoPerfilInvalido(Evento evento) {
   for (final t in evento.tags) {
     if (t.isEmpty) continue;
     // 30382: t es tema común de la aserción NIP-85 (string
-    // libre), ya validado en aserciones.dart.
+    // libre), ya validado en assertions.dart.
     // 30382: t is the common topic of the NIP-85 assertion
     // (free-form string), already validated in
-    // aserciones.dart.
+    // assertions.dart.
     if (t[0] == 't' &&
         evento.kind != 2003 &&
         evento.kind != 30382 &&

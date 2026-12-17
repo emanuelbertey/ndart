@@ -323,7 +323,7 @@ String? _motivoProveedores(Evento evento) {
 /// otherwise returns the rejection reason, starting with
 /// `invalid:` and ending with `(NIP-85)`, ready to send back
 /// to the publishing client.
-String? motivoAsercionInvalida(Evento evento) {
+String? invalidAssertionReason(Evento evento) {
   if (_resultados.containsKey(evento.kind)) {
     return _motivoAsercion(evento);
   }

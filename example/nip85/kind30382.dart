@@ -9,7 +9,7 @@
 // replaces the old one.
 //
 // This example signs a kind 30382 assertion, checks it with
-// motivoAsercionInvalida (the same validation ndart runs),
+// invalidAssertionReason (the same validation ndart runs),
 // and shows an out-of-range rank being rejected.
 //
 // Run it from the package root:
@@ -18,7 +18,7 @@
 
 import 'dart:convert';
 
-import 'package:ndart/aserciones.dart';
+import 'package:ndart/assertions.dart';
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
 
@@ -43,7 +43,7 @@ void main() {
   );
 
   print('event valid: ${asercion.validar() == null}');
-  print('assertion valid: ${motivoAsercionInvalida(asercion) == null}');
+  print('assertion valid: ${invalidAssertionReason(asercion) == null}');
 
   final fueraDeRango = Evento.crear(
     proveedor,
@@ -54,7 +54,7 @@ void main() {
       ['rank', '101'],
     ],
   );
-  print('rank over 100 rejected: ${motivoAsercionInvalida(fueraDeRango)}');
+  print('rank over 100 rejected: ${invalidAssertionReason(fueraDeRango)}');
 
   print(const JsonEncoder.withIndent('  ').convert(asercion.aJson()));
 }

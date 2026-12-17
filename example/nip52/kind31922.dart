@@ -18,7 +18,7 @@
 //
 //   dart run example/nip52/kind31922.dart
 
-import 'package:ndart/calendario.dart';
+import 'package:ndart/calendar.dart';
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
 
@@ -41,7 +41,7 @@ void main() {
   );
   // Null means well formed (or not a calendar kind).
   print('valid event rejected for: '
-      '${motivoCalendarioInvalido(valid)}');
+      '${invalidCalendarReason(valid)}');
 
   final invalid = Evento.crear(
     claves,
@@ -55,5 +55,5 @@ void main() {
     ],
   );
   print('invalid event rejected for: '
-      '${motivoCalendarioInvalido(invalid)}');
+      '${invalidCalendarReason(invalid)}');
 }

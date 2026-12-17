@@ -6,7 +6,7 @@
 /// `author`/`requests`/`approvals`) y la aprobación de un
 /// post es el kind 4550. El post en sí hoy es un comentario
 /// NIP-22 kind 1111 con raíz `A`/`K=34550` (ya lo valida
-/// `comentario.dart`); el kind 1 con tag `a` a la comunidad
+/// `comment.dart`); el kind 1 con tag `a` a la comunidad
 /// es compatibilidad vieja y entra como nota común.
 ///
 /// La aprobación MUST traer uno o más `a` de comunidad
@@ -42,7 +42,7 @@
 /// `author`/`requests`/`approvals` mark) and a post
 /// approval is kind 4550. The post itself today is a
 /// NIP-22 comment kind 1111 with root `A`/`K=34550`
-/// (already validated by `comentario.dart`); a kind 1
+/// (already validated by `comment.dart`); a kind 1
 /// with an `a` tag to the community is old compatibility
 /// and comes in as a plain note.
 ///
@@ -344,7 +344,7 @@ String? _aprobacionInvalida(Evento evento) {
 /// definition (kind 34550) or approval (kind 4550), or
 /// when it is well formed under NIP-72; otherwise a
 /// rejection reason starting with `invalid:`.
-String? motivoComunidadInvalida(Evento evento) {
+String? invalidCommunityReason(Evento evento) {
   if (evento.kind == 34550) return _definicionInvalida(evento);
   if (evento.kind == 4550) return _aprobacionInvalida(evento);
   return null;

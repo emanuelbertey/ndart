@@ -22,7 +22,7 @@
 //   dart run example/nip22/kind1111.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/comentario.dart';
+import 'package:ndart/comment.dart';
 import 'package:ndart/evento.dart';
 
 void main() {
@@ -48,7 +48,7 @@ void main() {
         ['k', '30023'],
         ['p', author.publica],
       ]);
-  print('top level valid: ${motivoComentarioInvalido(first) == null}');
+  print('top level valid: ${invalidCommentReason(first) == null}');
 
   // Reply: the root stays the article, the parent is
   // the first comment (`k` = 1111).
@@ -64,7 +64,7 @@ void main() {
         ['k', '1111'],
         ['p', reader.publica],
       ]);
-  print('reply valid: ${motivoComentarioInvalido(reply) == null}');
+  print('reply valid: ${invalidCommentReason(reply) == null}');
 
   // External root: a web page (`I`/`K` = web), with no
   // Nostr author to point at.
@@ -78,7 +78,7 @@ void main() {
         ['i', 'https://example.com/mate'],
         ['k', 'web'],
       ]);
-  print('external valid: ${motivoComentarioInvalido(external) == null}');
+  print('external valid: ${invalidCommentReason(external) == null}');
 
   // A kind 1 note cannot be a root: that is NIP-10.
   final note =
@@ -95,5 +95,5 @@ void main() {
         ['k', '1'],
         ['p', author.publica],
       ]);
-  print('kind 1 root rejected: ${motivoComentarioInvalido(onNote)}');
+  print('kind 1 root rejected: ${invalidCommentReason(onNote)}');
 }

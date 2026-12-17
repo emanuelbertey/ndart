@@ -39,7 +39,7 @@ final _coord = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
 /// `invalid:`, ready to send back to the client.
 String? motivoEtiquetaInvalida(Evento evento) {
   // El l del fragmento de código 1337 es el lenguaje
-  // (NIP-C0, codigo.dart), no una etiqueta NIP-32.
+  // (NIP-C0, code.dart), no una etiqueta NIP-32.
   if (evento.kind == 1337) return null;
   // Fuera del 1985 solo importan L/l (ver Evento.nombresTags).
   if (evento.kind != 1985 && !evento.tieneTag('L') && !evento.tieneTag('l')) {

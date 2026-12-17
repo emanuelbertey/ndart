@@ -11,11 +11,11 @@
 /// event passes every check in this part.
 library;
 
-import '../ajedrez.dart';
-import '../asunto.dart';
-import '../codigo.dart';
-import '../comentario.dart';
-import '../contactos.dart';
+import '../chess.dart';
+import '../subject.dart';
+import '../code.dart';
+import '../comment.dart';
+import '../contacts.dart';
 import '../dvm.dart';
 import '../encuesta.dart';
 import '../estado.dart';
@@ -64,7 +64,7 @@ String? motivoSocialInvalido(Evento evento) {
   if (motivoGit != null) return motivoGit;
   // NIP-02: lista de seguidos kind 3 bien formada (p hex64 sin
   // repetir, relay hint ws/wss, content vacío o JSON de relays).
-  final motivoContactos = motivoContactosInvalido(evento);
+  final motivoContactos = invalidContactsReason(evento);
   if (motivoContactos != null) return motivoContactos;
   // NIP-25: reacción kind 7/17 bien formada (e/k+i, emoji).
   final motivoReaccion = motivoReaccionInvalida(evento);
@@ -75,7 +75,7 @@ String? motivoSocialInvalido(Evento evento) {
   if (motivoRepost != null) return motivoRepost;
   // NIP-22: comentario kind 1111 bien formado (raíz mayúsculas,
   // padre minúsculas, K/k coherentes, nunca sobre kind 1).
-  final motivoComentario = motivoComentarioInvalido(evento);
+  final motivoComentario = invalidCommentReason(evento);
   if (motivoComentario != null) return motivoComentario;
   // NIP-56: reporte kind 1984 bien formado (p + tipo en e/p/x).
   final motivoReporte = motivoReporteInvalido(evento);
@@ -86,11 +86,11 @@ String? motivoSocialInvalido(Evento evento) {
   // repetibles sin repetir, repo URL o coordenada 30617).
   // Va antes de NIP-32: el l del fragmento es el lenguaje,
   // no una etiqueta.
-  final motivoCodigo = motivoCodigoInvalido(evento);
+  final motivoCodigo = invalidCodeReason(evento);
   if (motivoCodigo != null) return motivoCodigo;
   // NIP-14: asunto de nota kind 1 bien formado (un solo
   // tag subject, con valor, de una sola línea).
-  final motivoAsunto = motivoAsuntoInvalido(evento);
+  final motivoAsunto = invalidSubjectReason(evento);
   if (motivoAsunto != null) return motivoAsunto;
   // NIP-32: etiqueta kind 1985 (l + objetivo e/p/a/r/t, marca
   // de namespace L) y auto-reporte L/l en otros kinds.
@@ -111,7 +111,7 @@ String? motivoSocialInvalido(Evento evento) {
   // NIP-64: ajedrez kind 64 con PGN sintácticamente válido
   // en content (el relay MAY rechazar PGN inválido; la
   // legalidad de las jugadas es del cliente).
-  final motivoAjedrez = motivoAjedrezInvalido(evento);
+  final motivoAjedrez = invalidChessReason(evento);
   if (motivoAjedrez != null) return motivoAjedrez;
   // NIP-90: trabajo DVM bien formado (pedido 5000-5999 con
   // i/output/param/bid/relays/p, resultado 6000-6999 =

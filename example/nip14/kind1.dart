@@ -7,7 +7,7 @@
 // characters is recommended, not required.
 //
 // This example signs a kind 1 note with a subject, checks it
-// with motivoAsuntoInvalido (the same validation ndart runs),
+// with invalidSubjectReason (the same validation ndart runs),
 // and shows a duplicated subject tag being rejected.
 //
 // Run it from the package root:
@@ -16,7 +16,7 @@
 
 import 'dart:convert';
 
-import 'package:ndart/asunto.dart';
+import 'package:ndart/subject.dart';
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
 
@@ -33,7 +33,7 @@ void main() {
   );
 
   print('event valid: ${nota.validar() == null}');
-  print('subject valid: ${motivoAsuntoInvalido(nota) == null}');
+  print('subject valid: ${invalidSubjectReason(nota) == null}');
 
   final duplicado = Evento.crear(
     autora,
@@ -44,7 +44,7 @@ void main() {
       ['subject', 'Two'],
     ],
   );
-  print('duplicate subject rejected: ${motivoAsuntoInvalido(duplicado)}');
+  print('duplicate subject rejected: ${invalidSubjectReason(duplicado)}');
 
   print(const JsonEncoder.withIndent('  ').convert(nota.aJson()));
 }

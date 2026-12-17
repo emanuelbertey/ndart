@@ -9,14 +9,14 @@
 //
 // This example builds a flagged note (the shape from the
 // spec) and a bare-tag note, checks both with
-// motivoAvisoContenidoInvalido (the validation ndart runs),
+// invalidContentWarningReason (the validation ndart runs),
 // then shows a duplicated tag and an empty reason rejected.
 //
 // Run it from the package root:
 //
 //   dart run example/nip36/kind1.dart
 
-import 'package:ndart/aviso_contenido.dart';
+import 'package:ndart/content_warning.dart';
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
 
@@ -36,7 +36,7 @@ void main() {
   );
   print('flagged note id: ${flagged.id}');
   print('flagged note valid: '
-      '${motivoAvisoContenidoInvalido(flagged) == null}');
+      '${invalidContentWarningReason(flagged) == null}');
 
   // The bare tag is enough: the reason is optional.
   final bare = Evento.crear(
@@ -48,7 +48,7 @@ void main() {
     ],
   );
   print('bare tag valid: '
-      '${motivoAvisoContenidoInvalido(bare) == null}');
+      '${invalidContentWarningReason(bare) == null}');
 
   // Two warnings would leave the client guessing which
   // reason to show, so the relay rejects the event.
@@ -62,7 +62,7 @@ void main() {
     ],
   );
   print('duplicated rejected: '
-      '${motivoAvisoContenidoInvalido(duplicated)}');
+      '${invalidContentWarningReason(duplicated)}');
 
   // An empty reason says nothing; omit it instead.
   final empty = Evento.crear(
@@ -74,5 +74,5 @@ void main() {
     ],
   );
   print('empty reason rejected: '
-      '${motivoAvisoContenidoInvalido(empty)}');
+      '${invalidContentWarningReason(empty)}');
 }

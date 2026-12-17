@@ -46,7 +46,7 @@ bool _esUrlRelay(String texto) {
 /// `content` is neither empty nor a JSON object mapping
 /// ws/wss relay URLs to objects whose only fields are the
 /// booleans `read` and `write`.
-String? motivoContactosInvalido(Evento evento) {
+String? invalidContactsReason(Evento evento) {
   if (evento.kind != 3) return null;
   final vistos = <String>{};
   for (final t in evento.tags) {

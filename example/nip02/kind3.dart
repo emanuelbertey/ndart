@@ -22,7 +22,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/contactos.dart';
+import 'package:ndart/contacts.dart';
 import 'package:ndart/evento.dart';
 
 void main() {
@@ -44,7 +44,7 @@ void main() {
         ['p', alice.publica, 'wss://relay.example.com', 'alice'],
         ['p', bob.publica],
       ]);
-  print('follow list valid: ${motivoContactosInvalido(list) == null}');
+  print('follow list valid: ${invalidContactsReason(list) == null}');
 
   // The same pubkey twice is not a valid list.
   final repeated =
@@ -52,12 +52,12 @@ void main() {
     ['p', alice.publica],
     ['p', alice.publica],
   ]);
-  print('repeated pubkey rejected: ${motivoContactosInvalido(repeated)}');
+  print('repeated pubkey rejected: ${invalidContactsReason(repeated)}');
 
   // A relay hint must be a ws/wss URL.
   final badHint =
       Evento.crear(me, kind: 3, content: '', createdAt: now + 2, tags: [
     ['p', bob.publica, 'https://relay.example.com'],
   ]);
-  print('https relay hint rejected: ${motivoContactosInvalido(badHint)}');
+  print('https relay hint rejected: ${invalidContactsReason(badHint)}');
 }

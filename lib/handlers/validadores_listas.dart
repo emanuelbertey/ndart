@@ -15,12 +15,12 @@
 library;
 
 import '../archivos_http.dart';
-import '../aviso_contenido.dart';
+import '../content_warning.dart';
 import '../blossom.dart';
 import '../borrador.dart';
 import '../cashu.dart';
 import '../comando_slash.dart';
-import '../comunidad.dart';
+import '../community.dart';
 import '../contenido_externo.dart';
 import '../datos_app.dart';
 import '../delegacion.dart';
@@ -159,7 +159,7 @@ String? motivoListasInvalido(Evento evento) {
   // moderadores p, relays) y aprobación 4550 (a de comunidad,
   // e/a del post, p autor, k, embebido que verifica y
   // coincide; cualquiera aprueba, el cliente decide).
-  final motivoComunidad = motivoComunidadInvalida(evento);
+  final motivoComunidad = invalidCommunityReason(evento);
   if (motivoComunidad != null) return motivoComunidad;
   // NIP-82: software bien formado (ficha 32267, release
   // 30063 con d=i@version, asset 3063 con MIME del Apéndice
@@ -198,7 +198,7 @@ String? motivoListasInvalido(Evento evento) {
   // NIP-36: tag content-warning bien formado donde aparezca
   // (a lo sumo uno, motivo opcional no vacío). Va después de
   // foto/video para que 68/71 sigan rechazando con su mensaje.
-  final motivoAviso = motivoAvisoContenidoInvalido(evento);
+  final motivoAviso = invalidContentWarningReason(evento);
   if (motivoAviso != null) return motivoAviso;
   // NIP-31: tag alt bien formado donde aparezca (a lo sumo
   // uno, resumen no vacío; sin alt entra igual, es SHOULD del

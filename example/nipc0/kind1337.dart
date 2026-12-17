@@ -19,7 +19,7 @@
 //   dart run example/nipc0/kind1337.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/codigo.dart';
+import 'package:ndart/code.dart';
 import 'package:ndart/evento.dart';
 
 void main() {
@@ -43,12 +43,12 @@ void main() {
         ['repo', 'https://example.com/hello'],
       ]);
   print('snippet kind ${snippet.kind}: ${snippet.content}');
-  print('valid: ${motivoCodigoInvalido(snippet) == null}');
+  print('valid: ${invalidCodeReason(snippet) == null}');
 
   // The minimum: just code, no optional tags.
   final minimal =
       Evento.crear(dev, kind: 1337, content: 'print("hi")', createdAt: now);
-  print('minimal valid: ${motivoCodigoInvalido(minimal) == null}');
+  print('minimal valid: ${invalidCodeReason(minimal) == null}');
 
   // The language must be lowercase, without spaces.
   final badLanguage = Evento.crear(dev,
@@ -59,5 +59,5 @@ void main() {
         ['l', 'Dart'],
       ]);
   print('uppercase language rejected: '
-      '${motivoCodigoInvalido(badLanguage)}');
+      '${invalidCodeReason(badLanguage)}');
 }

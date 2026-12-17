@@ -12,11 +12,11 @@
 /// check in this part.
 library;
 
-import '../archivo.dart';
-import '../aserciones.dart';
+import '../file.dart';
+import '../assertions.dart';
 import '../billetera.dart';
-import '../calendario.dart';
-import '../canal.dart';
+import '../calendar.dart';
+import '../channel.dart';
 import '../en_vivo.dart';
 import '../evento.dart';
 import '../firma_remota.dart';
@@ -60,7 +60,7 @@ import '../video.dart';
 String? motivoMultimediaInvalido(Evento evento) {
   // NIP-94: metadata de archivo kind 1063 bien formada
   // (url/m/x/ox obligatorios; size/dim/magnet/i/thumb/fallback).
-  final motivoArchivo = motivoArchivoInvalido(evento);
+  final motivoArchivo = invalidFileReason(evento);
   if (motivoArchivo != null) return motivoArchivo;
   // NIP-92: tag imeta bien formado donde aparezca (url + otro
   // campo, campos NIP-94 con su forma, un imeta por URL).
@@ -118,11 +118,11 @@ String? motivoMultimediaInvalido(Evento evento) {
   if (motivoBilletera != null) return motivoBilletera;
   // NIP-28: canal público 40/41/42/43/44 bien formado (JSON
   // name/about/picture, e root/reply, ocultar e, silenciar p).
-  final motivoCanal = motivoCanalInvalido(evento);
+  final motivoCanal = invalidChannelReason(evento);
   if (motivoCanal != null) return motivoCanal;
   // NIP-52: calendario 31922/31923/31924/31925 bien formado
   // (d+title, start/end, D en 31923, a al kind que va, status).
-  final motivoCalendario = motivoCalendarioInvalido(evento);
+  final motivoCalendario = invalidCalendarReason(evento);
   if (motivoCalendario != null) return motivoCalendario;
   // NIP-53: actividad en vivo 30311/30312/30313 (d, status,
   // starts/ends, conteos, relays, pinned, participantes p
@@ -136,7 +136,7 @@ String? motivoMultimediaInvalido(Evento evento) {
   // cifrado NIP-44). Va antes de NIP-73/24: el k de 30385 no
   // tiene tag i compañero y el t de 30382 es tema común, no
   // hashtag.
-  final motivoAsercion = motivoAsercionInvalida(evento);
+  final motivoAsercion = invalidAssertionReason(evento);
   if (motivoAsercion != null) return motivoAsercion;
   return null;
 }

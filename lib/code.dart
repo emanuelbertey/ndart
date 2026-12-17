@@ -100,7 +100,7 @@ bool _urlConHost(String valor, Set<String> esquemas) {
 /// and `dep` may repeat once per dependency. `repo` is a
 /// single standard URL, or a NIP-34 coordinate
 /// `30617:<pubkey>:<d>` with an optional ws(s) relay hint.
-String? motivoCodigoInvalido(Evento evento) {
+String? invalidCodeReason(Evento evento) {
   if (evento.kind != 1337) return null;
   if (evento.content.trim().isEmpty) {
     return 'invalid: kind 1337 sin código en content (NIP-C0)';

@@ -36,7 +36,7 @@ final _glifo = RegExp(r'^[!?]{1,2}$');
 final _nombreTag = RegExp(r'^[A-Za-z0-9_]+$');
 
 /// null si el evento está bien formado según NIP-64.
-String? motivoAjedrezInvalido(Evento evento) {
+String? invalidChessReason(Evento evento) {
   if (evento.kind != 64) return null;
   final s = evento.content;
   if (s.trim().isEmpty) {

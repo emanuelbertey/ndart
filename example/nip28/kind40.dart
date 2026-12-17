@@ -18,7 +18,7 @@
 
 import 'dart:convert';
 
-import 'package:ndart/canal.dart';
+import 'package:ndart/channel.dart';
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
 
@@ -38,7 +38,7 @@ void main() {
   // event id is the channel id other kinds reference.
   print('channel id: ${valid.id}');
   print('valid event rejected for: '
-      '${motivoCanalInvalido(valid)}');
+      '${invalidChannelReason(valid)}');
 
   final invalid = Evento.crear(
     claves,
@@ -47,5 +47,5 @@ void main() {
     content: jsonEncode({'name': ''}),
   );
   print('invalid event rejected for: '
-      '${motivoCanalInvalido(invalid)}');
+      '${invalidChannelReason(invalid)}');
 }

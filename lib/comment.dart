@@ -224,7 +224,7 @@ class _Ambito {
 /// parent scope (`e`/`a`/`i` with `k`, plus `p`); the parent is
 /// either the root itself (top level) or another comment
 /// (`k` = 1111), and the root is never a kind 1 note.
-String? motivoComentarioInvalido(Evento evento) {
+String? invalidCommentReason(Evento evento) {
   if (evento.kind != 1111) return null;
   if (evento.content.trim().isEmpty) {
     return 'invalid: comentario kind 1111 sin contenido (NIP-22)';

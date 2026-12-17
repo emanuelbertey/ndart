@@ -12,7 +12,7 @@
 /// used to run inside the EVENT handler.
 library;
 
-import '../articulo.dart';
+import '../article.dart';
 import '../chat_c7.dart';
 import '../clasificado.dart';
 import '../destacado.dart';
@@ -135,7 +135,7 @@ String? motivoContenidoInvalido(Evento evento) {
   final motivoManejador = motivoManejadorAppInvalido(evento);
   if (motivoManejador != null) return motivoManejador;
   // NIP-23: artículo 30023 / borrador 30024 bien formado.
-  final motivoArticulo = motivoArticuloInvalido(evento);
+  final motivoArticulo = invalidArticleReason(evento);
   if (motivoArticulo != null) return motivoArticulo;
   return null;
 }

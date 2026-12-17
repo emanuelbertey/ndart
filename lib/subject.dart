@@ -47,7 +47,7 @@ import 'evento.dart';
 /// or a human-readable rejection reason otherwise. Events
 /// other than kind 1, and kind 1 events without a `subject`
 /// tag, always pass.
-String? motivoAsuntoInvalido(Evento evento) {
+String? invalidSubjectReason(Evento evento) {
   if (evento.kind != 1 || !evento.tieneTag('subject')) return null;
   var vistos = 0;
   for (final t in evento.tags) {

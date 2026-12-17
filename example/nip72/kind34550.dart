@@ -27,7 +27,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/comunidad.dart';
+import 'package:ndart/community.dart';
 import 'package:ndart/evento.dart';
 
 void main() {
@@ -49,7 +49,7 @@ void main() {
     ['relay', 'wss://relay.example.com', 'author'],
     ['relay', 'wss://relay.example.com', 'approvals'],
   ]);
-  print('definition valid: ${motivoComunidadInvalida(community) == null}');
+  print('definition valid: ${invalidCommunityReason(community) == null}');
   final coordinate = '34550:${owner.publica}:dart';
 
   // A top-level post: a NIP-22 comment rooted at the
@@ -78,7 +78,7 @@ void main() {
         ['p', author.publica],
         ['k', '1111'],
       ]);
-  print('approval valid: ${motivoComunidadInvalida(approval) == null}');
+  print('approval valid: ${invalidCommunityReason(approval) == null}');
 
   // With an `e` tag the embedded post is required, so
   // the same approval with empty content is rejected.
@@ -93,5 +93,5 @@ void main() {
         ['k', '1111'],
       ]);
   print('approval without embedded post rejected: '
-      '${motivoComunidadInvalida(bare)}');
+      '${invalidCommunityReason(bare)}');
 }

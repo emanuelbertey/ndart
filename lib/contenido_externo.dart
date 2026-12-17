@@ -206,7 +206,7 @@ String? motivoContenidoExternoInvalido(Evento evento) {
   // NIP-94 / catálogo NIP-35 / entrada DVM NIP-90 / id de
   // app en release y asset NIP-82.
   // 30385: el sujeto va en el d y el k es su tipo NIP-73,
-  // sin tag i compañero; lo valida aserciones.dart (NIP-85).
+  // sin tag i compañero; lo valida assertions.dart (NIP-85).
   if (evento.kind == 10011 ||
       evento.kind == 1063 ||
       evento.kind == 2003 ||

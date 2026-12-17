@@ -21,7 +21,7 @@
 /// del repo/PR/issue (no hashtag minúscula); perfil.dart los
 /// exceptúa y acá se valida su forma git. Las respuestas a
 /// issue/patch/PR van como comentario NIP-22 kind 1111, que
-/// ya valida comentario.dart.
+/// ya valida comment.dart.
 ///
 /// NIP-34, relay side: git collaboration over Nostr.
 ///
@@ -48,7 +48,7 @@
 /// repository/PR/issue (not a lowercase hashtag); perfil.dart
 /// exempts them and their git shape is validated here.
 /// Replies to an issue/patch/PR go as NIP-22 comments kind
-/// 1111, already validated by comentario.dart.
+/// 1111, already validated by comment.dart.
 library;
 
 import 'evento.dart';

@@ -87,7 +87,7 @@ String? _pubkeyCoordenada(String valor, Set<int> kinds) {
 /// (31922/31923/31924/31925) or when it is well formed.
 /// The returned text is the rejection reason sent back
 /// to the client; it names the broken tag and rule.
-String? motivoCalendarioInvalido(Evento evento) {
+String? invalidCalendarReason(Evento evento) {
   switch (evento.kind) {
     case 31922:
       return _motivoEvento(evento, porFecha: true);
