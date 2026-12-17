@@ -1,32 +1,3 @@
-/// NIP-46, parte relay: firma remota (bunker).
-///
-/// Cliente y firmante remoto se hablan con eventos efímeros
-/// kind 24133: el cliente firma con su clave descartable,
-/// cifra el pedido JSON-RPC (`connect`, `sign_event`, `ping`,
-/// `get_public_key`, `nip44_encrypt`...) con NIP-44 a la
-/// pubkey del firmante y lo p-taguea; el firmante responde
-/// igual, p-tagueando al cliente. El relay es solo el caño:
-/// no es firmante, no tiene claves de nadie y no descifra.
-///
-/// Lo que hace el relay acá:
-/// - valida la forma: un solo tag `p` destinatario hex64
-///   (distinto del autor, relay hint ws/wss opcional) y
-///   `content` con forma de payload NIP-44 v2 (sin descifrar).
-///   Otros tags que filtren metadatos (`e`, `t`...) no van:
-///   solo pasan los de ruteo genéricos (`expiration` NIP-40,
-///   `nonce` NIP-13, `-` NIP-70).
-/// - no lo guarda: 24133 es efímero (20000-29999, NIP-01),
-///   así que un REQ posterior no lo resucita ni COUNT lo ve.
-/// - lo difunde en vivo solo a su destinatario autenticado
-///   (NIP-42), igual que el gift wrap efímero 21059: pedir
-///   24133 sin auth es auth-required y un suscripto amplio
-///   sin autenticar no lo recibe. El contenido ya va cifrado,
-///   pero quién le pide firmar a quién y cuándo es metadato
-///   sensible que no se regala a cualquier suscripto.
-///   Publicar no exige auth: el pedido va cifrado al
-///   destinatario y exigirla no frena el spam (claves
-///   descartables), solo rompe clientes.
-///
 /// NIP-46, relay side: remote signing (bunker).
 ///
 /// Client and remote signer talk through ephemeral kind 24133
@@ -64,86 +35,77 @@ import 'event.dart';
 import 'hex.dart';
 import 'nip44.dart';
 
-/// Kind de pedido/respuesta de firma remota NIP-46.
 /// NIP-46 remote-signing request/response kind.
 const kindRemoteSigning = 24133;
 
 /// Whether [kind] is the NIP-46 remote-signing kind (24133).
 bool isRemoteSigning(int kind) => kind == kindRemoteSigning;
 
-/// ¿El filtro pide explícitamente firma remota? (sin kinds no
-/// cuenta: un REQ amplio no se rechaza, la difusión oculta).
-///
 /// Whether a filter explicitly asks for remote signing. With
 /// no kinds it does not count: a broad REQ is not rejected,
 /// broadcast simply hides these events from it.
 bool requestsRemoteSigning(Iterable<int>? kinds) =>
     kinds != null && kinds.any(isRemoteSigning);
 
-/// Destinatario `p` de un 24133 (ya validado al entrar).
-///
 /// The `p` recipient of a kind 24133 event (already validated
 /// on the way in), or null when it has no `p` tag.
-String? remoteSigningRecipient(Event evento) {
-  for (final t in evento.tags) {
+String? remoteSigningRecipient(Event event) {
+  for (final t in event.tags) {
     if (t.length >= 2 && t[0] == 'p') return t[1];
   }
   return null;
 }
 
-bool _urlRelayValida(String valor) {
-  final uri = Uri.tryParse(valor);
+bool _isValidRelayUrl(String value) {
+  final uri = Uri.tryParse(value);
   return uri != null &&
       (uri.scheme == 'ws' || uri.scheme == 'wss') &&
       uri.host.isNotEmpty &&
-      !valor.contains(RegExp(r'\s'));
+      !value.contains(RegExp(r'\s'));
 }
 
-/// Tags de ruteo genéricos que pueden acompañar al `p`.
 /// Generic routing tags that may accompany the `p` tag.
-const _tagsRuteo = {'expiration', 'nonce', '-'};
+const _routingTags = {'expiration', 'nonce', '-'};
 
-/// null si no es 24133 o si está bien formado; motivo si no.
-///
-/// Why [evento] is not a well-formed kind 24133, or null when
+/// Why [event] is not a well-formed kind 24133, or null when
 /// it is not kind 24133 at all or when it is well formed: a
 /// valid NIP-44 v2 payload in `content`, exactly one `p` tag
 /// with a hex64 recipient other than the author (optional
 /// ws/wss relay hint), and no tags beyond generic routing
 /// ones. The returned reason is ready to send back in an
 /// `OK`/`CLOSED` message.
-String? invalidRemoteSigningReason(Event evento) {
-  if (!isRemoteSigning(evento.kind)) return null;
-  String invalido(String detalle) => 'invalid: $detalle (NIP-46)';
-  if (!isValidNip44Payload(evento.content)) {
-    return invalido('kind 24133 sin payload NIP-44 v2 válido en content');
+String? invalidRemoteSigningReason(Event event) {
+  if (!isRemoteSigning(event.kind)) return null;
+  String invalid(String detail) => 'invalid: $detail (NIP-46)';
+  if (!isValidNip44Payload(event.content)) {
+    return invalid('kind 24133 sin payload NIP-44 v2 válido en content');
   }
-  String? destinatario;
-  for (final tag in evento.tags) {
-    if (tag.isEmpty) return invalido('tag vacío en kind 24133');
+  String? recipient;
+  for (final tag in event.tags) {
+    if (tag.isEmpty) return invalid('tag vacío en kind 24133');
     if (tag[0] == 'p') {
-      if (destinatario != null) {
-        return invalido('kind 24133 con más de un tag p: '
+      if (recipient != null) {
+        return invalid('kind 24133 con más de un tag p: '
             'un solo destinatario');
       }
       if (tag.length < 2 || tag.length > 3 || !isLowercaseHex(tag[1], 64)) {
-        return invalido('tag p de kind 24133 debe ser pubkey '
+        return invalid('tag p de kind 24133 debe ser pubkey '
             'hex64 con relay hint opcional');
       }
-      if (tag.length == 3 && !_urlRelayValida(tag[2])) {
-        return invalido('relay hint de p en kind 24133 no es ws(s)');
+      if (tag.length == 3 && !_isValidRelayUrl(tag[2])) {
+        return invalid('relay hint de p en kind 24133 no es ws(s)');
       }
-      destinatario = tag[1];
-    } else if (!_tagsRuteo.contains(tag[0])) {
-      return invalido('tag ${tag[0]} en kind 24133: solo va el '
+      recipient = tag[1];
+    } else if (!_routingTags.contains(tag[0])) {
+      return invalid('tag ${tag[0]} en kind 24133: solo va el '
           'p al destinatario y tags de ruteo');
     }
   }
-  if (destinatario == null) {
-    return invalido('kind 24133 sin tag p al destinatario');
+  if (recipient == null) {
+    return invalid('kind 24133 sin tag p al destinatario');
   }
-  if (destinatario == evento.pubkey) {
-    return invalido('kind 24133 p-tagueado a su propio autor');
+  if (recipient == event.pubkey) {
+    return invalid('kind 24133 p-tagueado a su propio autor');
   }
   return null;
 }
