@@ -1,6 +1,6 @@
 /// Handler for the EVENT message: validates, stores and
 /// broadcasts. The shape-validator chain lives in
-/// validadores_contenido/sociales/multimedia/lists.dart (in
+/// content/social/media/list_validators.dart (in
 /// that order, with the NIP-29 group module in the middle, as
 /// always), the entry gates in event_gates.dart and the
 /// live broadcast in event_broadcast.dart. What stays here is
@@ -26,10 +26,10 @@ import '../verify.dart';
 import 'event_broadcast.dart';
 import 'secondary_signatures.dart';
 import 'event_gates.dart';
-import 'validadores_contenido.dart';
-import 'validadores_listas.dart';
-import 'validadores_multimedia.dart';
-import 'validadores_sociales.dart';
+import 'content_validators.dart';
+import 'list_validators.dart';
+import 'media_validators.dart';
+import 'social_validators.dart';
 
 /// Handles an incoming EVENT message on [ws]: parses the event,
 /// applies the cheap caps (tags, future created_at), the
@@ -234,7 +234,7 @@ void _process(Sesion session, ConexionWs ws, Event event,
   if (!passesEventGates(session, ws, event)) return;
   final g = session.gestion;
   if (!exactDuplicate) {
-    final chainReason = motivoContenidoInvalido(event);
+    final chainReason = invalidContentReason(event);
     if (chainReason != null) {
       session.enviar(ws, ['OK', event.id, false, chainReason]);
       return;
@@ -251,9 +251,9 @@ void _process(Sesion session, ConexionWs ws, Event event,
     return;
   }
   if (!exactDuplicate) {
-    final restReason = motivoSocialInvalido(event) ??
-        motivoMultimediaInvalido(event) ??
-        motivoListasInvalido(event);
+    final restReason = invalidSocialReason(event) ??
+        invalidMediaReason(event) ??
+        invalidListsReason(event);
     if (restReason != null) {
       session.enviar(ws, ['OK', event.id, false, restReason]);
       return;
