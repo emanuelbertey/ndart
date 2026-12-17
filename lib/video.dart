@@ -101,7 +101,7 @@ int? _milisSegmento(String valor) {
 /// formed; otherwise the rejection reason. Runs after
 /// NIP-92: each `imeta` is already "key value" entries with
 /// a `url` and known fields in their proper shape.
-String? motivoVideoInvalido(Evento evento) {
+String? invalidVideoReason(Evento evento) {
   if (!kindsVideo.contains(evento.kind)) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)

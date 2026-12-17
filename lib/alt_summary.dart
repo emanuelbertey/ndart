@@ -70,7 +70,7 @@ import 'evento.dart';
 /// element, and that summary must be non-empty plain text
 /// with no control characters other than newlines. Its
 /// length is not capped: "short" has no number in the spec.
-String? motivoResumenAlternativoInvalido(Evento evento) {
+String? invalidAltSummaryReason(Evento evento) {
   if (!evento.tieneTag('alt')) return null;
   var vistos = 0;
   for (final t in evento.tags) {

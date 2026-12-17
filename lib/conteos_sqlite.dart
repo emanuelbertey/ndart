@@ -18,7 +18,7 @@ import 'limites.dart' show tandaPurgaExpirados;
 import 'portones_sqlite.dart';
 import 'config_relay.dart';
 import 'sqlite_preparadas.dart';
-import 'tag_conductor.dart';
+import 'driver_tag.dart';
 
 /// Exact counts and existence checks over the stored events:
 /// NIP-45 COUNT, the NIP-67 `auth` hint and the
@@ -231,7 +231,7 @@ class ConteosSqlite {
   /// índice del resto y cada letra se prueba por PK con
   /// EXISTS, en vez del `id IN (SELECT ...)` del where, que
   /// materializa todos los ids del tag aunque el resultado sea
-  /// vacío. El REQ ya elegía lado así (tag_conductor.dart,
+  /// vacío. El REQ ya elegía lado así (driver_tag.dart,
   /// banco/bench_tag_resto.py), pero COUNT y registros
   /// (NEG-OPEN) no: con 60.000 kind 1 y #t tema en 30.000,
   /// COUNT kinds[7] + #t tardaba 70,4 ms por WebSocket
@@ -252,7 +252,7 @@ class ConteosSqlite {
     }
     final conductora = letraConductora(_preparadas, consulta.tagLetras);
     if (conductora == null ||
-        !restoMasRaroQueTag(
+        !restRarerThanTag(
             _preparadas, filtro, conductora, porton, paramsPorton)) {
       return null;
     }
@@ -316,7 +316,7 @@ class ConteosSqlite {
     // (banco/bench_tag_comun.py), con dos valores comunes
     // otros tanto (banco/bench_tag_valores.py) y con dos
     // letras (`#t + #p`) lo suyo (banco/bench_tag_letras.py).
-    // Maneja la letra más rara (tag_conductor.dart) y las
+    // Maneja la letra más rara (driver_tag.dart) y las
     // demás se prueban por PK. Con el JOIN el
     // planificador maneja desde el kind privado probando el
     // tag por PK (value IN con los valores, una sonda por

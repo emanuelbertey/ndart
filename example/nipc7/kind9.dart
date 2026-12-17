@@ -29,7 +29,7 @@ void main() {
     ['h', 'general'],
   ]);
   print('message kind ${hello.kind}: ${hello.content}');
-  print('valid: ${motivoChatC7Invalido(hello) == null}');
+  print('valid: ${invalidChatC7Reason(hello) == null}');
 
   // A reply quoting the parent message with a `q` tag.
   final reply = Evento.crear(beto, kind: kindChatC7, content: 'hi ana', tags: [
@@ -37,16 +37,16 @@ void main() {
     ['q', hello.id, 'wss://relay.example.com', ana.publica],
   ]);
   print('reply quotes: ${hello.id.substring(0, 8)}...');
-  print('valid: ${motivoChatC7Invalido(reply) == null}');
+  print('valid: ${invalidChatC7Reason(reply) == null}');
 
   // Malformed chats are rejected with a reason: blank content
   // and a `q` tag whose event id is not hex64.
   final blank = Evento.crear(ana, kind: kindChatC7, content: '   ');
-  print('blank rejected: ${motivoChatC7Invalido(blank)}');
+  print('blank rejected: ${invalidChatC7Reason(blank)}');
 
   final badQuote =
       Evento.crear(ana, kind: kindChatC7, content: 'broken', tags: [
     ['q', 'not-hex'],
   ]);
-  print('bad q rejected: ${motivoChatC7Invalido(badQuote)}');
+  print('bad q rejected: ${invalidChatC7Reason(badQuote)}');
 }

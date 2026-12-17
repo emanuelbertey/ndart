@@ -70,7 +70,7 @@ String? motivoMultimediaInvalido(Evento evento) {
   // direccionables, variante imeta de video o HLS, pista de
   // audio, text-track/segment/p/origin). Va después de NIP-92,
   // que ya validó la forma de cada imeta.
-  final motivoVideo = motivoVideoInvalido(evento);
+  final motivoVideo = invalidVideoReason(evento);
   if (motivoVideo != null) return motivoVideo;
   // NIP-68: foto kind 20 bien formada (title, imeta con m de
   // imagen aceptado, annotate-user, m/x sueltos espejo de los

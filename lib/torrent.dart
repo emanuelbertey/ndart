@@ -135,7 +135,7 @@ bool _referenciaCatalogoValida(String valor) {
 /// is well formed; otherwise returns the rejection reason,
 /// an `invalid: ... (NIP-35)` message the relay can send
 /// back to the publishing client.
-String? motivoTorrentInvalido(Evento evento) {
+String? invalidTorrentReason(Evento evento) {
   if (evento.kind == 2003) return _motivoTorrent(evento);
   if (evento.kind == 2004) return _motivoComentario(evento);
   return null;

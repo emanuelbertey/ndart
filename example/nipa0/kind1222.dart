@@ -16,7 +16,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/voz.dart';
+import 'package:ndart/voice.dart';
 
 void main() {
   final autor = ClavesNostr.generar();
@@ -42,7 +42,7 @@ void main() {
   print('content: ${voz.content}');
   // Null means well formed: direct audio URL plus a matching
   // imeta preview.
-  print('rejection reason: ${motivoVozInvalida(voz)}');
+  print('rejection reason: ${invalidVoiceReason(voz)}');
 
   // Text around the URL is not allowed: content must be the
   // direct link and nothing else.
@@ -51,5 +51,5 @@ void main() {
     kind: 1222,
     content: 'listen: $url',
   );
-  print('text around url: ${motivoVozInvalida(conTexto)}');
+  print('text around url: ${invalidVoiceReason(conTexto)}');
 }

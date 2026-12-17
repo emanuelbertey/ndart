@@ -24,8 +24,8 @@ import '../web_bookmark.dart';
 import '../public_message.dart';
 import '../marketplace.dart';
 import '../zap_target.dart';
-import '../sello_ots.dart';
-import '../sitio_nsite.dart';
+import '../ots_stamp.dart';
+import '../nsite_site.dart';
 import '../wiki.dart';
 import '../zap.dart';
 
@@ -55,7 +55,7 @@ import '../zap.dart';
 /// only chains them.
 String? motivoContenidoInvalido(Evento evento) {
   // NIP-C7: kind 9 con contenido y tag q bien formado si responde.
-  final motivoC7 = motivoChatC7Invalido(evento);
+  final motivoC7 = invalidChatC7Reason(evento);
   if (motivoC7 != null) return motivoC7;
   // NIP-99: clasificado 30402 / borrador 30403 bien formado
   // (d+title+descripción, price/status/published_at/image/g).
@@ -91,7 +91,7 @@ String? motivoContenidoInvalido(Evento evento) {
   // entero, con digest = id sellado y al menos una
   // atestación de Bitcoin; verificarla contra la cadena
   // es del cliente).
-  final motivoSello = motivoSelloOtsInvalido(evento);
+  final motivoSello = invalidOtsStampReason(evento);
   if (motivoSello != null) return motivoSello;
   // NIP-5A: manifiesto nsite raíz 15128 (sin d), nombrado
   // 35128 (d 1-13 [a-z0-9-]) y snapshot 5128 (a + x MUST)
@@ -99,12 +99,12 @@ String? motivoContenidoInvalido(Evento evento) {
   // x aggregate recomputado, copia con a+A o ninguno,
   // server/title/description/source/app. El relay no hostea
   // el sitio ni descarga blobs: guarda y sirve manifiestos.
-  final motivoNsite = motivoSitioNsiteInvalido(evento);
+  final motivoNsite = invalidNsiteReason(evento);
   if (motivoNsite != null) return motivoNsite;
   // NIP-54: wiki 30818 (d normalizado, title/summary, fork/
   // defer en a+e), merge 818 (a+p destino, e source) y
   // redirect 30819 (a a otro tema) bien formados.
-  final motivoWiki = motivoWikiInvalido(evento);
+  final motivoWiki = invalidWikiReason(evento);
   if (motivoWiki != null) return motivoWiki;
   // NIP-84: destacado 9802 bien formado (fuente e/a/i/r,
   // p author/editor/mention, context/comment; en quote
@@ -120,7 +120,7 @@ String? motivoContenidoInvalido(Evento evento) {
     return 'invalid: zap request kind 9734 va al callback LNURL, '
         'no se publica en relays (NIP-57)';
   }
-  final motivoZap = motivoZapInvalido(evento);
+  final motivoZap = invalidZapReason(evento);
   if (motivoZap != null) return motivoZap;
   // NIP-75: objetivo de zap 9041 bien formado (amount/relays
   // obligatorios, closed_at/image/summary/r/a) y tag goal

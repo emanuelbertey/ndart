@@ -37,10 +37,10 @@ import '../nutzap.dart';
 import '../p2p_order.dart';
 import '../perfil.dart';
 import '../bridged.dart';
-import '../resumen_alternativo.dart';
+import '../alt_summary.dart';
 import '../software.dart';
 import '../torrent.dart';
-import '../voz.dart';
+import '../voice.dart';
 
 /// Primer motivo de rechazo de esta parte de la cadena, o
 /// null si el evento pasa todos estos validadores.
@@ -125,7 +125,7 @@ String? motivoListasInvalido(Evento evento) {
   // con content NIP-44 a uno mismo; sin tags públicos que
   // filtren privkey/mint/proofs/historial, salvo e redeemed en
   // 7376 y mint+expiration en el quote 7374).
-  final motivoCashu = motivoCashuInvalido(evento);
+  final motivoCashu = invalidCashuReason(evento);
   if (motivoCashu != null) return motivoCashu;
   // NIP-61: nutzaps (info 10019 con relay/mint/pubkey P2PK
   // distinta de la identidad; nutzap 9321 con proofs P2PK
@@ -153,7 +153,7 @@ String? motivoListasInvalido(Evento evento) {
   // comentario 2004 (e root/reply NIP-10) bien formados. Va
   // antes de NIP-73/24: el i de catálogo y la categoría t en
   // mayúscula (HD) de un torrent no son los de esas NIP.
-  final motivoTorrent = motivoTorrentInvalido(evento);
+  final motivoTorrent = invalidTorrentReason(evento);
   if (motivoTorrent != null) return motivoTorrent;
   // NIP-72: comunidad 34550 (d/name/description/image/rules,
   // moderadores p, relays) y aprobación 4550 (a de comunidad,
@@ -168,7 +168,7 @@ String? motivoListasInvalido(Evento evento) {
   // relays 10067). Va antes de NIP-73/24: el i de
   // release/asset es el id de la app y el r del catálogo
   // es ws(s), no los de esas NIP.
-  final motivoSoftware = motivoSoftwareInvalido(evento);
+  final motivoSoftware = invalidSoftwareReason(evento);
   if (motivoSoftware != null) return motivoSoftware;
   // NIP-73: identificador externo i/I bien formado y con su
   // k/K de tipo (salvo fuente i de destacado 9802, NIP-84;
@@ -205,7 +205,7 @@ String? motivoListasInvalido(Evento evento) {
   // cliente y la spec está unrecommended). Va después de
   // archivo/video/billetera para que 94/71/47 sigan
   // rechazando su alt con su propio mensaje.
-  final motivoAlt = motivoResumenAlternativoInvalido(evento);
+  final motivoAlt = invalidAltSummaryReason(evento);
   if (motivoAlt != null) return motivoAlt;
   // NIP-26: tag delegation donde aparezca (token del
   // delegante sobre delegado+condiciones, kind/created_at
@@ -222,7 +222,7 @@ String? motivoListasInvalido(Evento evento) {
   // (content URL directa al audio, imeta de ese audio y, en
   // 1244, estructura NIP-22 raíz/padre). Va después de NIP-92,
   // que ya validó la forma de cada imeta.
-  final motivoVoz = motivoVozInvalida(evento);
+  final motivoVoz = invalidVoiceReason(evento);
   if (motivoVoz != null) return motivoVoz;
   return null;
 }

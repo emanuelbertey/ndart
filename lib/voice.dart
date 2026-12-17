@@ -222,7 +222,7 @@ class _Ambito {
 /// Returns null when [evento] is not a voice message or is
 /// well formed; otherwise the rejection reason for the
 /// kind 1222/1244 event.
-String? motivoVozInvalida(Evento evento) {
+String? invalidVoiceReason(Evento evento) {
   if (evento.kind != 1222 && evento.kind != 1244) return null;
   if (!_urlAudio(evento.content)) {
     return 'invalid: mensaje de voz kind ${evento.kind} debe '

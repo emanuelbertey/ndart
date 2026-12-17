@@ -21,7 +21,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/sitio_nsite.dart';
+import 'package:ndart/nsite_site.dart';
 
 void main() {
   final autora = ClavesNostr.generar();
@@ -29,13 +29,13 @@ void main() {
     ['path', '/index.html', 'a' * 64],
     ['path', '/about.html', 'b' * 64],
   ];
-  final agregado = hashAgregadoNsite(paths);
+  final agregado = nsiteAggregateHash(paths);
 
   // Root site: paths, matching aggregate, Blossom server and
   // the optional description tags.
   final raiz = Evento.crear(
     autora,
-    kind: kindRaizNsite,
+    kind: kindRootNsite,
     content: '',
     tags: [
       ...paths,
@@ -46,12 +46,12 @@ void main() {
       ['source', 'https://github.com/example/my-nostr-site'],
     ],
   );
-  print('root site: ${motivoSitioNsiteInvalido(raiz) ?? 'ok'}');
+  print('root site: ${invalidNsiteReason(raiz) ?? 'ok'}');
 
   // Named site: kind 35128 with a 1-13 character `d`.
   final nombrado = Evento.crear(
     autora,
-    kind: kindNombradoNsite,
+    kind: kindNamedNsite,
     content: '',
     tags: [
       ['d', 'blog'],
@@ -59,7 +59,7 @@ void main() {
       ['x', agregado, 'aggregate'],
     ],
   );
-  print('named site: ${motivoSitioNsiteInvalido(nombrado) ?? 'ok'}');
+  print('named site: ${invalidNsiteReason(nombrado) ?? 'ok'}');
 
   // Snapshot: kind 5128 copies the paths, must carry the
   // aggregate and one `a` back to its manifest.
@@ -70,44 +70,44 @@ void main() {
     tags: [
       ...paths,
       ['x', agregado, 'aggregate'],
-      ['a', '$kindRaizNsite:${autora.publica}:'],
+      ['a', '$kindRootNsite:${autora.publica}:'],
     ],
   );
-  print('snapshot: ${motivoSitioNsiteInvalido(snapshot) ?? 'ok'}');
+  print('snapshot: ${invalidNsiteReason(snapshot) ?? 'ok'}');
 
   // Broken shapes the relay rejects without storing: a `d`
   // on the root, a repeated path, and an aggregate that does
   // not match the signed paths.
   final conD = Evento.crear(
     autora,
-    kind: kindRaizNsite,
+    kind: kindRootNsite,
     content: '',
     tags: [
       ['d', 'blog'],
       ...paths,
     ],
   );
-  print('root with d: ${motivoSitioNsiteInvalido(conD)}');
+  print('root with d: ${invalidNsiteReason(conD)}');
 
   final repetido = Evento.crear(
     autora,
-    kind: kindRaizNsite,
+    kind: kindRootNsite,
     content: '',
     tags: [
       ['path', '/index.html', 'a' * 64],
       ['path', '/index.html', 'b' * 64],
     ],
   );
-  print('repeated path: ${motivoSitioNsiteInvalido(repetido)}');
+  print('repeated path: ${invalidNsiteReason(repetido)}');
 
   final agregadoMalo = Evento.crear(
     autora,
-    kind: kindRaizNsite,
+    kind: kindRootNsite,
     content: '',
     tags: [
       ...paths,
       ['x', 'c' * 64, 'aggregate'],
     ],
   );
-  print('wrong aggregate: ${motivoSitioNsiteInvalido(agregadoMalo)}');
+  print('wrong aggregate: ${invalidNsiteReason(agregadoMalo)}');
 }

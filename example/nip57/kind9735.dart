@@ -107,7 +107,7 @@ void main() {
     ],
   );
   print('note with zap splits rejected for: '
-      '${motivoZapInvalido(note)}');
+      '${invalidZapReason(note)}');
 
   // The 9734 request: 1000 millisats to the recipient for
   // the note, receipt to be published on the named relay.
@@ -145,11 +145,11 @@ void main() {
   final valid = receipt(description);
   // Null means well formed (or not a NIP-57 event).
   print('zap receipt event id: ${valid.id}');
-  print('valid receipt rejected for: ${motivoZapInvalido(valid)}');
+  print('valid receipt rejected for: ${invalidZapReason(valid)}');
 
   // Tampering with the description breaks its hash in the
   // invoice, so the relay rejects the receipt.
   final tampered = receipt(description.replaceAll('Nice', 'NICE'));
   print('tampered receipt rejected for: '
-      '${motivoZapInvalido(tampered)}');
+      '${invalidZapReason(tampered)}');
 }

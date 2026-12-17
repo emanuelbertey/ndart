@@ -9,7 +9,7 @@
 // tombstone so older events cannot come back.
 //
 // This example signs a vanish request for one relay, checks
-// with vanishAplica where it applies, and prints the event.
+// with vanishApplies where it applies, and prints the event.
 //
 // Run it from the package root:
 //
@@ -38,8 +38,8 @@ void main() {
   print('vanish valid: ${vanish.validar() == null}');
   print('relays named: ${relaysVanish(vanish)}');
   print('applies to relay.example.com: '
-      '${vanishAplica(vanish, 'wss://relay.example.com')}');
+      '${vanishApplies(vanish, 'wss://relay.example.com')}');
   print('applies to other.example.com: '
-      '${vanishAplica(vanish, 'wss://other.example.com')}');
+      '${vanishApplies(vanish, 'wss://other.example.com')}');
   print(const JsonEncoder.withIndent('  ').convert(vanish.aJson()));
 }

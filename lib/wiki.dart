@@ -68,7 +68,7 @@ library;
 import 'evento.dart';
 
 /// Kind of the addressable NIP-54 wiki article.
-const kindArticuloWiki = 30818;
+const kindArticleWiki = 30818;
 
 /// Kind of the NIP-54 wiki merge request.
 const kindMergeWiki = 818;
@@ -88,7 +88,7 @@ final _espacio = RegExp(r'^\s$');
 /// to `-`, punctuation/symbols dropped, `-` collapsed and
 /// trimmed from the edges. "What's Up?" becomes "whats-up",
 /// "Ñoño" becomes "ñoño".
-String normalizarDTagWiki(String valor) {
+String normalizeDTagWiki(String valor) {
   final salida = StringBuffer();
   var ultimoFueGuion = true; // también recorta el borde inicial
   for (final runa in valor.toLowerCase().runes) {
@@ -123,10 +123,10 @@ bool _hintValido(String valor) {
 /// (pubkey, d) o null si no tiene esa forma.
 (String, String)? _coordenadaWiki(String valor) {
   final partes = valor.split(':');
-  if (partes.length < 3 || partes[0] != '$kindArticuloWiki') return null;
+  if (partes.length < 3 || partes[0] != '$kindArticleWiki') return null;
   final pubkey = partes[1];
   final d = partes.sublist(2).join(':');
-  if (!_hex64.hasMatch(pubkey) || d.isEmpty || d != normalizarDTagWiki(d)) {
+  if (!_hex64.hasMatch(pubkey) || d.isEmpty || d != normalizeDTagWiki(d)) {
     return null;
   }
   return (pubkey, d);
@@ -137,8 +137,8 @@ bool _hintValido(String valor) {
 ///
 /// Null when [evento] is not a wiki event or is well
 /// formed; the rejection reason otherwise.
-String? motivoWikiInvalido(Evento evento) {
-  if (evento.kind != kindArticuloWiki &&
+String? invalidWikiReason(Evento evento) {
+  if (evento.kind != kindArticleWiki &&
       evento.kind != kindMergeWiki &&
       evento.kind != kindRedirectWiki) {
     return null;
@@ -158,13 +158,13 @@ String? motivoWikiInvalido(Evento evento) {
       return invalido('wiki exige exactamente un tag d');
     }
     dPropio = ds.single[1];
-    if (dPropio.isEmpty || dPropio != normalizarDTagWiki(dPropio)) {
+    if (dPropio.isEmpty || dPropio != normalizeDTagWiki(dPropio)) {
       return invalido('tag d de wiki no está normalizado: '
-          '"$dPropio" debería ser "${normalizarDTagWiki(dPropio)}"');
+          '"$dPropio" debería ser "${normalizeDTagWiki(dPropio)}"');
     }
   }
 
-  if (evento.kind == kindArticuloWiki) {
+  if (evento.kind == kindArticleWiki) {
     if (evento.content.trim().isEmpty) {
       return invalido('artículo wiki sin contenido');
     }

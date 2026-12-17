@@ -49,7 +49,7 @@ void main() {
       ['license', 'MIT'],
     ],
   );
-  print('listing: ${motivoSoftwareInvalido(listing) ?? 'ok'}');
+  print('listing: ${invalidSoftwareReason(listing) ?? 'ok'}');
 
   // Broken shapes the relay rejects without storing: no
   // `name`, an unknown platform, and a repeated platform.
@@ -62,7 +62,7 @@ void main() {
       ['f', 'linux-x86_64'],
     ],
   );
-  print('no name: ${motivoSoftwareInvalido(noName)}');
+  print('no name: ${invalidSoftwareReason(noName)}');
 
   final badPlatform = Evento.crear(
     dev,
@@ -74,7 +74,7 @@ void main() {
       ['f', 'plan9-mips'],
     ],
   );
-  print('bad platform: ${motivoSoftwareInvalido(badPlatform)}');
+  print('bad platform: ${invalidSoftwareReason(badPlatform)}');
 
   final repeated = Evento.crear(
     dev,
@@ -87,5 +87,5 @@ void main() {
       ['f', 'linux-x86_64'],
     ],
   );
-  print('repeated platform: ${motivoSoftwareInvalido(repeated)}');
+  print('repeated platform: ${invalidSoftwareReason(repeated)}');
 }

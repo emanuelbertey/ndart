@@ -380,7 +380,7 @@ Object _validarRequest(String descripcion) {
 /// rejection reason. Kind 9734 is not validated here: the
 /// handler rejects it for not being published on relays,
 /// whatever its shape.
-String? motivoZapInvalido(Evento evento) {
+String? invalidZapReason(Evento evento) {
   // Sin tag zap ni receipt no hay nada que validar: no
   // escanear los tags de cada EVENT (ver Evento.nombresTags).
   if (evento.kind != kindZapReceipt && !evento.tieneTag('zap')) {

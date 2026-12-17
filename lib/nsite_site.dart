@@ -107,11 +107,11 @@ const kindSnapshotNsite = 5128;
 
 /// Kind 15128: root manifest, one site per author, no `d` tag.
 /// Kind 15128: manifiesto raíz, un sitio por autor, sin `d`.
-const kindRaizNsite = 15128;
+const kindRootNsite = 15128;
 
 /// Kind 35128: named manifest, addressable by its `d` tag.
 /// Kind 35128: manifiesto nombrado, direccionable por su `d`.
-const kindNombradoNsite = 35128;
+const kindNamedNsite = 35128;
 
 String _invalido(String detalle) => 'invalid: $detalle (NIP-5A)';
 
@@ -162,7 +162,7 @@ bool _ruta(String ruta) {
 /// English: aggregate hash of the already validated `path`
 /// tags, as the spec requires: sorted `hash space path`
 /// lines each ending in a newline, SHA-256 over the UTF-8.
-String hashAgregadoNsite(List<List<String>> paths) {
+String nsiteAggregateHash(List<List<String>> paths) {
   final lineas = [for (final t in paths) '${t[2]} ${t[1]}\n']..sort();
   return sha256.convert(utf8.encode(lineas.join())).toString();
 }
@@ -187,9 +187,9 @@ String? _coordenadaManifiesto(List<String> tag, String nombre) {
   final pubkey = valor.substring(i1 + 1, i2);
   final d = valor.substring(i2 + 1);
   if (!esHexMinuscula(pubkey, 64) ||
-      (kind == '$kindRaizNsite' && d.isNotEmpty) ||
-      (kind == '$kindNombradoNsite' && !_dNombrado(d)) ||
-      (kind != '$kindRaizNsite' && kind != '$kindNombradoNsite')) {
+      (kind == '$kindRootNsite' && d.isNotEmpty) ||
+      (kind == '$kindNamedNsite' && !_dNombrado(d)) ||
+      (kind != '$kindRootNsite' && kind != '$kindNamedNsite')) {
     return 'tag $nombre no es coordenada 15128/35128 de nsite';
   }
   return null;
@@ -201,11 +201,11 @@ String? _coordenadaManifiesto(List<String> tag, String nombre) {
 /// English: null when the event is not a NIP-5A
 /// manifest/snapshot or when it is well formed; otherwise
 /// the rejection reason.
-String? motivoSitioNsiteInvalido(Evento evento) {
+String? invalidNsiteReason(Evento evento) {
   final kind = evento.kind;
   if (kind != kindSnapshotNsite &&
-      kind != kindRaizNsite &&
-      kind != kindNombradoNsite) {
+      kind != kindRootNsite &&
+      kind != kindNamedNsite) {
     return null;
   }
   final esSnapshot = kind == kindSnapshotNsite;
@@ -213,13 +213,13 @@ String? motivoSitioNsiteInvalido(Evento evento) {
   // Identidad: raíz sin d, nombrado con d canónico único,
   // snapshot regular sin d (su identidad es el id).
   final ds = _tags(evento, 'd');
-  if (kind == kindNombradoNsite) {
+  if (kind == kindNamedNsite) {
     if (ds.length != 1 || ds.single.length != 2 || !_dNombrado(ds.single[1])) {
       return _invalido('sitio nombrado 35128 exige un solo tag d '
           'de 1-13 [a-z0-9-] sin terminar en -');
     }
   } else if (ds.isNotEmpty) {
-    return _invalido(kind == kindRaizNsite
+    return _invalido(kind == kindRootNsite
         ? 'sitio raíz 15128 no lleva tag d'
         : 'snapshot 5128 no lleva tag d');
   }
@@ -265,7 +265,7 @@ String? motivoSitioNsiteInvalido(Evento evento) {
       return _invalido('tag x debe ser '
           '["x", "<sha256 hex64>", "aggregate"]');
     }
-    if (x[1] != hashAgregadoNsite(paths)) {
+    if (x[1] != nsiteAggregateHash(paths)) {
       return _invalido('x aggregate no coincide con el hash '
           'de los tags path');
     }
@@ -294,9 +294,9 @@ String? motivoSitioNsiteInvalido(Evento evento) {
     }
   }
   if (!esSnapshot && as.isNotEmpty) {
-    final propia = kind == kindRaizNsite
-        ? '$kindRaizNsite:${evento.pubkey}:'
-        : '$kindNombradoNsite:${evento.pubkey}:${ds.single[1]}';
+    final propia = kind == kindRootNsite
+        ? '$kindRootNsite:${evento.pubkey}:'
+        : '$kindNamedNsite:${evento.pubkey}:${ds.single[1]}';
     if (as.single[1] == propia || origenes.single[1] == propia) {
       return _invalido('un sitio copiado no puede ser su propio '
           'padre ni su propio origen');

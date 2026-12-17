@@ -32,7 +32,7 @@ String _normalizar(String url) =>
 /// ignores letter case, surrounding spaces and trailing
 /// slashes. With no public URL known, only `ALL_RELAYS`
 /// applies.
-bool vanishAplica(Evento e, String? urlPublica) {
+bool vanishApplies(Evento e, String? urlPublica) {
   final relays = relaysVanish(e);
   if (relays.contains('ALL_RELAYS')) return true;
   if (urlPublica == null) return false;

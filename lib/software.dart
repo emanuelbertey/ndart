@@ -545,7 +545,7 @@ String? _catalogoInvalido(Evento evento) {
 /// (kinds 32267, 30063, 3063, 30267, 30509 and 10067) or
 /// when it is well formed under NIP-82; otherwise the
 /// rejection reason.
-String? motivoSoftwareInvalido(Evento evento) {
+String? invalidSoftwareReason(Evento evento) {
   switch (evento.kind) {
     case 32267:
       return _fichaInvalida(evento);

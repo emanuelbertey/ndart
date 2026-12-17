@@ -20,7 +20,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/reporte.dart';
+import 'package:ndart/report.dart';
 
 void main() {
   final autora = ClavesNostr.generar();
@@ -38,7 +38,7 @@ void main() {
       ['p', nota.pubkey],
     ],
   );
-  print('note report: ${motivoReporteInvalido(deNota) ?? 'ok'}');
+  print('note report: ${invalidReportReason(deNota) ?? 'ok'}');
 
   // Reporting a profile: the type goes in the `p` tag, with
   // optional NIP-32 `L`/`l` labels.
@@ -52,7 +52,7 @@ void main() {
       ['l', 'NS-imp', 'social.nos.ontology'],
     ],
   );
-  print('profile report: ${motivoReporteInvalido(dePerfil) ?? 'ok'}');
+  print('profile report: ${invalidReportReason(dePerfil) ?? 'ok'}');
 
   // Reporting a blob: `x` is its hash and needs the `e` of
   // the event that contains it; `server` names the host.
@@ -67,7 +67,7 @@ void main() {
       ['server', 'https://media.example.com/blob.bin'],
     ],
   );
-  print('blob report: ${motivoReporteInvalido(deBlob) ?? 'ok'}');
+  print('blob report: ${invalidReportReason(deBlob) ?? 'ok'}');
 
   // Broken shapes the relay rejects without storing: no `p`
   // tag, no report type, an invented type, and an `x` blob
@@ -80,7 +80,7 @@ void main() {
       ['e', nota.id, 'spam'],
     ],
   );
-  print('no p tag: ${motivoReporteInvalido(sinP)}');
+  print('no p tag: ${invalidReportReason(sinP)}');
 
   final sinTipo = Evento.crear(
     lector,
@@ -91,7 +91,7 @@ void main() {
       ['p', nota.pubkey],
     ],
   );
-  print('no type: ${motivoReporteInvalido(sinTipo)}');
+  print('no type: ${invalidReportReason(sinTipo)}');
 
   final tipoInventado = Evento.crear(
     lector,
@@ -101,7 +101,7 @@ void main() {
       ['p', autora.publica, 'feo'],
     ],
   );
-  print('invented type: ${motivoReporteInvalido(tipoInventado)}');
+  print('invented type: ${invalidReportReason(tipoInventado)}');
 
   final blobSinE = Evento.crear(
     lector,
@@ -112,8 +112,8 @@ void main() {
       ['p', nota.pubkey],
     ],
   );
-  print('blob without e: ${motivoReporteInvalido(blobSinE)}');
+  print('blob without e: ${invalidReportReason(blobSinE)}');
 
   // The valid types, for a client building a report picker.
-  print('report types: ${tiposReporte.join(', ')}');
+  print('report types: ${reportTypes.join(', ')}');
 }

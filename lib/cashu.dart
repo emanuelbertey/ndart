@@ -112,19 +112,19 @@ const kindTokenCashu = 7375;
 
 /// Kind 7376: historial de gasto Cashu opcional.
 /// Kind 7376: optional Cashu spending history.
-const kindHistorialCashu = 7376;
+const kindCashuHistory = 7376;
 
 /// Kind 17375: la billetera Cashu (reemplazable).
 /// Kind 17375: the Cashu wallet (replaceable).
-const kindBilleteraCashu = 17375;
+const kindCashuWallet = 17375;
 
 /// Todos los kinds NIP-60 que valida este archivo.
 /// All the NIP-60 kinds this file validates.
 const kindsCashu = {
   kindQuoteCashu,
   kindTokenCashu,
-  kindHistorialCashu,
-  kindBilleteraCashu,
+  kindCashuHistory,
+  kindCashuWallet,
 };
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -148,7 +148,7 @@ bool _url(String valor, Set<String> esquemas) {
 /// de rechazo si no.
 /// Null when it is not a NIP-60 kind or it is well formed;
 /// the rejection reason otherwise.
-String? motivoCashuInvalido(Evento evento) {
+String? invalidCashuReason(Evento evento) {
   if (!kindsCashu.contains(evento.kind)) return null;
 
   // El contenido es plata o la clave que la desbloquea: solo
@@ -162,7 +162,7 @@ String? motivoCashuInvalido(Evento evento) {
   }
 
   switch (evento.kind) {
-    case kindBilleteraCashu:
+    case kindCashuWallet:
     case kindTokenCashu:
       for (final t in evento.tags) {
         if (t.isEmpty || _ruteo.contains(t[0])) continue;
@@ -171,7 +171,7 @@ String? motivoCashuInvalido(Evento evento) {
             '"${t[0]}" los filtraría');
       }
       return null;
-    case kindHistorialCashu:
+    case kindCashuHistory:
       final vistos = <String>{};
       final emisores = <String>{};
       var redeemed = 0;

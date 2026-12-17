@@ -156,7 +156,7 @@ class ConsultaSql {
   /// fecha (consultas_sqlite.dart) maneja desde el índice
   /// (name, value, created_at DESC, event_id) de event_tags:
   /// una letra conductora (la única, o la más rara según
-  /// tag_conductor.dart), un JOIN por valor, cada rama
+  /// driver_tag.dart), un JOIN por valor, cada rama
   /// caminando su rango ya ordenado y cortando en el LIMIT, y
   /// con varios valores las ramas se unen con UNION ALL y se
   /// deduplican por id afuera; las demás letras se prueban
@@ -180,7 +180,7 @@ class ConsultaSql {
   /// them. The date-ordered query (consultas_sqlite.dart)
   /// drives from the (name, value, created_at DESC, event_id)
   /// index of event_tags: one driving letter (the only one,
-  /// or the rarest per tag_conductor.dart), one JOIN per
+  /// or the rarest per driver_tag.dart), one JOIN per
   /// value, each branch walking its already sorted range and
   /// stopping at the LIMIT, several values joined with UNION
   /// ALL and deduplicated by id outside; the other letters

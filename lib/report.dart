@@ -34,7 +34,7 @@ final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 ///
 /// The valid NIP-56 report types, as they appear in the third
 /// element of the reported `e`/`p`/`x` tag.
-const tiposReporte = {
+const reportTypes = {
   'nudity',
   'malware',
   'profanity',
@@ -51,11 +51,11 @@ const tiposReporte = {
 /// has a `p` tag with the reported pubkey (hex64), hex64 `e`/`x`
 /// tags when present (an `x` blob hash also needs the `e` of
 /// the event containing it), at least one valid report type
-/// from [tiposReporte] as the third element of an `e`/`p`/`x`
+/// from [reportTypes] as the third element of an `e`/`p`/`x`
 /// tag, an http(s) URL in any `server` tag, and NIP-32 `l`
 /// labels whose namespace, when given, is declared by an `L`
 /// tag.
-String? motivoReporteInvalido(Evento evento) {
+String? invalidReportReason(Evento evento) {
   if (evento.kind != 1984) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)
@@ -95,9 +95,9 @@ String? motivoReporteInvalido(Evento evento) {
   for (final nombre in ['e', 'p', 'x']) {
     for (final t in tags(nombre)) {
       if (t.length >= 3 && t[2].isNotEmpty) {
-        if (!tiposReporte.contains(t[2])) {
+        if (!reportTypes.contains(t[2])) {
           return 'invalid: tipo de reporte "${t[2]}" no es '
-              '${tiposReporte.join('/')} (NIP-56)';
+              '${reportTypes.join('/')} (NIP-56)';
         }
         conTipo = true;
       }

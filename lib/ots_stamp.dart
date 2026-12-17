@@ -272,7 +272,7 @@ String? _motivoPruebaInvalida(String content, String idSellado) {
 /// sealed id and whose tree carries at least one
 /// Bitcoin attestation. The reason is a ready-to-send
 /// `invalid: ... (NIP-03)` string.
-String? motivoSelloOtsInvalido(Evento evento) {
+String? invalidOtsStampReason(Evento evento) {
   if (evento.kind != 1040) return null;
 
   String? idSellado;

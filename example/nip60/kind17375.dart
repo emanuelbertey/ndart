@@ -36,17 +36,17 @@ void main() {
   ]);
   final valid = Evento.crear(
     claves,
-    kind: kindBilleteraCashu,
+    kind: kindCashuWallet,
     content: cifrarParaNip44(walletTags, claves.privada, claves.publica),
   );
   // Null means well formed (or not a NIP-60 kind).
   print('wallet event id: ${valid.id}');
   print('valid event rejected for: '
-      '${motivoCashuInvalido(valid)}');
+      '${invalidCashuReason(valid)}');
 
   final invalid = Evento.crear(
     claves,
-    kind: kindBilleteraCashu,
+    kind: kindCashuWallet,
     content: cifrarParaNip44(walletTags, claves.privada, claves.publica),
     // A public mint tag leaks what the encryption protects.
     tags: [
@@ -54,5 +54,5 @@ void main() {
     ],
   );
   print('invalid event rejected for: '
-      '${motivoCashuInvalido(invalid)}');
+      '${invalidCashuReason(invalid)}');
 }

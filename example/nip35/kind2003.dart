@@ -36,6 +36,6 @@ void main() {
       'valid: ${torrent.validar() == null}');
 
   // The relay-side shape check: null means well formed.
-  print('rejection reason: ${motivoTorrentInvalido(torrent)}');
+  print('rejection reason: ${invalidTorrentReason(torrent)}');
   print('magnet: magnet:?xt=urn:btih:$infoHash');
 }

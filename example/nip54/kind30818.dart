@@ -23,11 +23,11 @@ void main() {
   final autor = ClavesNostr.generar();
 
   // The topic name must be normalized before it goes in `d`.
-  print('normalized d: ${normalizarDTagWiki("What's Up?")}');
+  print('normalized d: ${normalizeDTagWiki("What's Up?")}');
 
   final articulo = Evento.crear(
     autor,
-    kind: kindArticuloWiki,
+    kind: kindArticleWiki,
     content: 'A wiki is a hypertext publication collaboratively '
         'edited by its audience. See also [[Bitcoin]].',
     tags: [
@@ -40,16 +40,16 @@ void main() {
   print('kind: ${articulo.kind}');
   // Null means well formed: normalized `d`, non-empty Djot
   // content, unique title/summary.
-  print('rejection reason: ${motivoWikiInvalido(articulo)}');
+  print('rejection reason: ${invalidWikiReason(articulo)}');
 
   // An unnormalized `d` would split the topic in two.
   final sinNormalizar = Evento.crear(
     autor,
-    kind: kindArticuloWiki,
+    kind: kindArticleWiki,
     content: 'About the wiki.',
     tags: [
       ['d', 'Wiki Article'],
     ],
   );
-  print('unnormalized d: ${motivoWikiInvalido(sinNormalizar)}');
+  print('unnormalized d: ${invalidWikiReason(sinNormalizar)}');
 }

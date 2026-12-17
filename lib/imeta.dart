@@ -11,7 +11,7 @@
 /// el resto es de a uno por tag. También se validan
 /// `duration`/`bitrate`/`waveform`, campos `imeta` que definen
 /// NIP-71 (validada en lib/video.dart) y NIP-A0 (validada en
-/// lib/voz.dart).
+/// lib/voice.dart).
 /// Campos desconocidos pasan: otra NIP puede agregar los
 /// suyos y rechazarlos rompería adjuntos válidos.
 ///
@@ -37,7 +37,7 @@
 /// may repeat with different values (alternative copies);
 /// every other field appears at most once per tag. The
 /// `duration`/`bitrate`/`waveform` fields defined by
-/// NIP-71 (lib/video.dart) and NIP-A0 (lib/voz.dart) are
+/// NIP-71 (lib/video.dart) and NIP-A0 (lib/voice.dart) are
 /// validated too. Unknown fields pass through: another
 /// NIP may add its own, and rejecting them would break
 /// valid attachments.

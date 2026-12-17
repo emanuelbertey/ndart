@@ -54,7 +54,7 @@ void main() {
       ['p', _hex],
       ['t', 'tema'],
     ]);
-    expect(motivoZapInvalido(e), isNull);
+    expect(invalidZapReason(e), isNull);
     expect(invalidZapTargetReason(e), isNull);
     expect(invalidAppHandlerReason(e), isNull);
     expect(invalidImetaReason(e), isNull);
@@ -69,7 +69,7 @@ void main() {
 
   test('tag especial mal formado sigue rechazado en cualquier kind', () {
     expect(
-        motivoZapInvalido(_evento(1, [
+        invalidZapReason(_evento(1, [
           ['zap', 'no-hex', 'wss://relay.example'],
         ])),
         isNotNull);
@@ -134,7 +134,7 @@ void main() {
 
   test('tag especial bien formado pasa', () {
     expect(
-        motivoZapInvalido(_evento(1, [
+        invalidZapReason(_evento(1, [
           ['zap', _hex, 'wss://relay.example', '1'],
         ])),
         isNull);
@@ -187,7 +187,7 @@ void main() {
         ])),
         isNotNull);
     expect(invalidAppHandlerReason(_evento(31989, [])), isNotNull);
-    expect(motivoZapInvalido(_evento(9735, [], content: '')), isNotNull);
+    expect(invalidZapReason(_evento(9735, [], content: '')), isNotNull);
     expect(motivoPerfilInvalido(_evento(0, [], content: 'no json')), isNotNull);
   });
 }

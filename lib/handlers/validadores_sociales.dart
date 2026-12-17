@@ -24,7 +24,7 @@ import '../evento.dart';
 import '../git.dart';
 import '../badge.dart';
 import '../reaction.dart';
-import '../reporte.dart';
+import '../report.dart';
 import '../repost.dart';
 
 /// Primer motivo de rechazo de esta parte de la cadena, o
@@ -78,7 +78,7 @@ String? motivoSocialInvalido(Evento evento) {
   final motivoComentario = invalidCommentReason(evento);
   if (motivoComentario != null) return motivoComentario;
   // NIP-56: reporte kind 1984 bien formado (p + tipo en e/p/x).
-  final motivoReporte = motivoReporteInvalido(evento);
+  final motivoReporte = invalidReportReason(evento);
   if (motivoReporte != null) return motivoReporte;
   // NIP-C0: fragmento de código 1337 bien formado (content
   // con código, l lenguaje en minúscula, name/extension/

@@ -18,7 +18,7 @@ import 'dart:convert';
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
 import 'package:ndart/hex.dart';
-import 'package:ndart/sello_ots.dart';
+import 'package:ndart/ots_stamp.dart';
 
 List<int> _varuint(int valor) {
   final bytes = <int>[];
@@ -76,7 +76,7 @@ void main() {
     ],
   );
   print('sealed kind: ${nota.kind}, '
-      'valid: ${motivoSelloOtsInvalido(sello) == null}');
+      'valid: ${invalidOtsStampReason(sello) == null}');
 
   // Arbitrary base64 is not an attestation.
   final falso = Evento.crear(
@@ -88,5 +88,5 @@ void main() {
       ['k', '1'],
     ],
   );
-  print('fake proof: ${motivoSelloOtsInvalido(falso)}');
+  print('fake proof: ${invalidOtsStampReason(falso)}');
 }

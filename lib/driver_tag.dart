@@ -11,7 +11,7 @@
 /// probando la rara sería peor que materializar si la
 /// intersección es rala (caminar 30.000 filas probando PK),
 /// así que la rareza se mide, no se adivina por la letra:
-/// conteo por el índice acotado a [topeConteoTag] filas
+/// conteo por el índice acotado a [tagCountCap] filas
 /// (~0,6 ms una letra común; una rara cuenta exacto en
 /// menos, y el tope distingue una letra de 3.000
 /// coincidencias —`#p` x100 autores— de una de 30.000). Con
@@ -26,7 +26,7 @@
 /// and probe the others by primary key, instead of
 /// materializing each letter's ids and sorting before the
 /// LIMIT. Rarity is measured, not guessed from the letter:
-/// a count over the index bounded by [topeConteoTag] rows.
+/// a count over the index bounded by [tagCountCap] rows.
 /// If every letter is common the counts tie at the cap and
 /// the first one drives: a dense intersection is cut short
 /// by the LIMIT, a disjoint one walks a whole letter while
@@ -48,7 +48,7 @@ import 'sqlite_preparadas.dart';
 /// each next letter is also bounded by what is already
 /// known of the best one.
 
-const topeConteoTag = 8193;
+const tagCountCap = 8193;
 
 /// La letra conductora entre [letras] (todas con valores):
 /// la de menor conteo acotado, entre las que pueden manejar
@@ -75,7 +75,7 @@ const topeConteoTag = 8193;
   if (candidatas.isEmpty) return null;
   if (letras.length == 1) return candidatas.single;
   (String, List<String>)? mejor;
-  var mejorConteo = topeConteoTag;
+  var mejorConteo = tagCountCap;
   for (final letra in candidatas) {
     // Contar hasta mejorConteo: si llega al tope no es más
     // rara que la mejor conocida y no hace falta el total.
@@ -168,7 +168,7 @@ const topeConteoTag = 8193;
 }
 
 /// Tope del conteo de rareza del resto del filtro (ver
-/// [restoMasRaroQueTag]): si una dimensión del resto matchea
+/// [restRarerThanTag]): si una dimensión del resto matchea
 /// más que esto, manejar desde events juntaría y ordenaría
 /// demasiadas filas y conviene caminar el tag cortando en el
 /// LIMIT. Contar hasta el tope cuesta ~0,07 ms por kinds y
@@ -176,12 +176,12 @@ const topeConteoTag = 8193;
 /// en el caso denso, contra los ~3 ms del REQ denso entero.
 ///
 /// Cap for the rarity count of the rest of the filter (see
-/// [restoMasRaroQueTag]): if a dimension of the rest
+/// [restRarerThanTag]): if a dimension of the rest
 /// matches more than this, driving from events would join
 /// and sort too many rows and walking the tag, cut by the
 /// LIMIT, is better.
 
-const topeConteoResto = 1024;
+const restCountCap = 1024;
 
 /// ¿Conviene manejar la consulta desde `events` en vez de
 /// desde la letra conductora? Caminar el tag prueba el resto
@@ -236,7 +236,7 @@ const topeConteoResto = 1024;
 /// estimate + 1), events drives; if the tag is the rare
 /// side, it keeps driving.
 
-bool restoMasRaroQueTag(
+bool restRarerThanTag(
     SentenciasPreparadas preparadas,
     Filtro filtro,
     (String, List<String>) conductora,
@@ -250,7 +250,7 @@ bool restoMasRaroQueTag(
   int conteoAcotado(String condicion, List<Object?> params) =>
       preparadas.selectPreparada(
           'SELECT count(*) AS c FROM (SELECT 1 FROM events '
-          'WHERE $condicion AND $porton LIMIT ${topeConteoResto + 1})',
+          'WHERE $condicion AND $porton LIMIT ${restCountCap + 1})',
           [...params, ...paramsPorton]).first['c'] as int;
   if (filtro.ids != null) considerar(filtro.ids!.length);
   if (filtro.kinds != null && filtro.kinds!.isNotEmpty) {
@@ -265,7 +265,7 @@ bool restoMasRaroQueTag(
     considerar(conteoAcotado(
         'pubkey IN (${List.filled(authors.length, '?').join(', ')})', authors));
   }
-  if (estimado == null || estimado! > topeConteoResto) return false;
+  if (estimado == null || estimado! > restCountCap) return false;
   final delTag = preparadas.selectPreparada(
       'SELECT count(*) AS c FROM (SELECT 1 FROM event_tags '
       'WHERE name = ? AND value IN '

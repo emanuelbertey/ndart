@@ -51,7 +51,7 @@ void main() {
   print('kind: ${video.kind}');
   print('title: ${video.tags.first[1]}');
   // Null means well formed: title plus a video variant.
-  print('rejection reason: ${motivoVideoInvalido(video)}');
+  print('rejection reason: ${invalidVideoReason(video)}');
 
   // Audio alone is not a video: at least one imeta variant
   // must be video or HLS.
@@ -64,5 +64,5 @@ void main() {
       ['imeta', 'url https://example.com/harbor.mp3', 'm audio/mp3'],
     ],
   );
-  print('audio only: ${motivoVideoInvalido(soloAudio)}');
+  print('audio only: ${invalidVideoReason(soloAudio)}');
 }

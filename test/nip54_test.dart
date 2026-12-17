@@ -8,7 +8,7 @@
 /// de Beto hacia el artículo de Ana con e base + e source;
 /// se consulta por `#d`/`#a`/`#p`. Normalización de la spec
 /// (What's Up?, Hello World, Ñoño, japonés, cirílico) contra
-/// `normalizarDTagWiki`. Rechazos sin guardar: artículo sin
+/// `normalizeDTagWiki`. Rechazos sin guardar: artículo sin
 /// contenido/d, d duplicado/vacío/sin normalizar (mayúsculas,
 /// espacios, puntuación, guiones repetidos o en bordes),
 /// title/summary duplicados o vacíos, a/e rotos o repetidos,
@@ -26,14 +26,14 @@ import 'ayuda_relay.dart';
 
 void main() {
   test('NIP-54: normalización del d según la spec', () {
-    expect(normalizarDTagWiki('Wiki Article'), 'wiki-article');
-    expect(normalizarDTagWiki("What's Up?"), 'whats-up');
-    expect(normalizarDTagWiki('  Hello  World  '), 'hello-world');
-    expect(normalizarDTagWiki('Article 1'), 'article-1');
-    expect(normalizarDTagWiki('ウィキペディア'), 'ウィキペディア');
-    expect(normalizarDTagWiki('Ñoño'), 'ñoño');
-    expect(normalizarDTagWiki('Москва'), 'москва');
-    expect(normalizarDTagWiki('日本語 Article'), '日本語-article');
+    expect(normalizeDTagWiki('Wiki Article'), 'wiki-article');
+    expect(normalizeDTagWiki("What's Up?"), 'whats-up');
+    expect(normalizeDTagWiki('  Hello  World  '), 'hello-world');
+    expect(normalizeDTagWiki('Article 1'), 'article-1');
+    expect(normalizeDTagWiki('ウィキペディア'), 'ウィキペディア');
+    expect(normalizeDTagWiki('Ñoño'), 'ñoño');
+    expect(normalizeDTagWiki('Москва'), 'москва');
+    expect(normalizeDTagWiki('日本語 Article'), '日本語-article');
     print('normalización d NIP-54: OK');
   });
 

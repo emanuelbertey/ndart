@@ -32,7 +32,7 @@ final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 /// `["q", <event-id hex64>, <relay-url>, <pubkey>]` (the relay
 /// URL and pubkey parts optional, the pubkey hex64 when given),
 /// and every `h` channel/group tag carries a non-empty value.
-String? motivoChatC7Invalido(Evento evento) {
+String? invalidChatC7Reason(Evento evento) {
   if (evento.kind != kindChatC7) return null;
   if (evento.content.trim().isEmpty) {
     return 'invalid: chat C7 sin contenido';

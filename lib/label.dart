@@ -65,7 +65,7 @@ String? invalidLabelReason(Evento evento) {
     // Con L declarado, la marca del l es MUST y tiene que
     // coincidir con un L; sin L se acepta con o sin marca
     // (ugc implícito). El kind 1984 es más estricto en
-    // reporte.dart y sigue rechazando marca sin L.
+    // report.dart y sigue rechazando marca sin L.
     if (namespaces.isNotEmpty && (t.length < 3 || !namespaces.contains(t[2]))) {
       return 'invalid: etiqueta l sin marca de un namespace L '
           'declarado (NIP-32)';

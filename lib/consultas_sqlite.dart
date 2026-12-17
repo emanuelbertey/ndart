@@ -20,7 +20,7 @@ import 'filtro.dart';
 import 'limites.dart' show tandaPurgaExpirados;
 import 'portones_sqlite.dart';
 import 'sqlite_preparadas.dart';
-import 'tag_conductor.dart';
+import 'driver_tag.dart';
 import 'ventana_busqueda.dart';
 
 /// Runs filtered event queries against the SQLite store.
@@ -297,8 +297,8 @@ class ConsultasSqlite {
       // coincidencias cada uno y limit=50 tardaba 735 ms por
       // WebSocket, x10 valores 825 ms
       // (banco/bench_tag_valores.py). Con varias letras
-      // maneja la más rara (tag_conductor.dart) y las demás
-      // se prueban por PK (tag_conductor.dart): `#t + #p` materializaba
+      // maneja la más rara (driver_tag.dart) y las demás
+      // se prueban por PK (driver_tag.dart): `#t + #p` materializaba
       // los ids de ambas letras (98-333 ms por WebSocket con
       // 60.000 eventos, banco/bench_tag_letras.py). El tope
       // de valores de la conductora y el de parámetros
@@ -329,9 +329,9 @@ class ConsultasSqlite {
       // bench_tag_resto.py). Si el resto estimado por conteo
       // acotado es más raro que la conductora, maneja events
       // por su índice y el tag se prueba por PK, ordenando
-      // solo los candidatos (topeConteoResto como mucho).
+      // solo los candidatos (restCountCap como mucho).
       final porResto = porRamas &&
-          restoMasRaroQueTag(
+          restRarerThanTag(
               _preparadas, filtro, conductora, porton, paramsPorton);
       // Sin tags ni search, varios kinds van por ramas igual
       // que los valores de tag (consulta_sql.dart, kindsRamas):
@@ -379,7 +379,7 @@ class ConsultasSqlite {
               30000;
       // Con otra letra de un valor, el JOIN contra su PK va
       // entre la conductora y events con el orden fijado por
-      // CROSS JOIN (tag_conductor.dart): caminar la
+      // CROSS JOIN (driver_tag.dart): caminar la
       // conductora, probar la otra letra y buscar el evento
       // solo si cumple. Sin ese JOIN queda el JOIN común y
       // el planificador elige desde dónde manejar.

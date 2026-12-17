@@ -21,7 +21,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/evento.dart';
-import 'package:ndart/resumen_alternativo.dart';
+import 'package:ndart/alt_summary.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
@@ -37,13 +37,13 @@ void main() {
     ],
   );
   print('with alt: '
-      '${motivoResumenAlternativoInvalido(conAlt) ?? 'ok'}');
+      '${invalidAltSummaryReason(conAlt) ?? 'ok'}');
 
   // Without `alt` it is accepted all the same: the relay
   // does not demand the summary.
   final sinAlt = Evento.crear(ana, kind: 7777, content: '{"move":"e5"}');
   print('without alt: '
-      '${motivoResumenAlternativoInvalido(sinAlt) ?? 'ok'}');
+      '${invalidAltSummaryReason(sinAlt) ?? 'ok'}');
 
   // Broken shapes the relay rejects without storing: two
   // summaries would be ambiguous, and an empty one says
@@ -57,7 +57,7 @@ void main() {
       ['alt', 'another summary'],
     ],
   );
-  print('duplicate alt: ${motivoResumenAlternativoInvalido(duplicado)}');
+  print('duplicate alt: ${invalidAltSummaryReason(duplicado)}');
 
   final vacio = Evento.crear(
     ana,
@@ -67,5 +67,5 @@ void main() {
       ['alt', '   '],
     ],
   );
-  print('blank alt: ${motivoResumenAlternativoInvalido(vacio)}');
+  print('blank alt: ${invalidAltSummaryReason(vacio)}');
 }
