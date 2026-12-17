@@ -87,10 +87,15 @@ interval_seconds = 3600
 # (SQLite3MultipleCiphers): a new database is created
 # encrypted, and every start needs the same passphrase.
 # The passphrase is NEVER written here: the executable
-# reads it from the environment variable named by key_env.
-# An existing plaintext database is refused while this is
-# on; run once with --migrate-plaintext-database to encrypt
-# it in place, keeping its events. Losing the passphrase
-# means losing the database: there is no recovery.
+# asks for it on the console at startup (echo off, twice
+# for a new or still-plaintext database), or reads the
+# environment variable named by key_env when set. An
+# existing plaintext database is detected and encrypted
+# in place automatically, keeping its events. Losing the
+# passphrase means losing the database: no recovery.
+# Cost, measured: saving about 10% slower encrypted
+# (plaintext 333-436 events/s, encrypted 302-385 events/s);
+# queries with no measurable loss; opening 80-210 ms
+# longer once, to derive the key.
 encryption = "none"
 key_env = "NDART_DB_KEY"

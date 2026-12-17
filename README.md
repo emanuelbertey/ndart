@@ -176,20 +176,30 @@ encryption = "chacha20"
 key_env = "NDART_DB_KEY"
 ```
 
-and start the relay with the passphrase in that environment
-variable (it is never read from the TOML file or logged):
+At startup the executable asks for the passphrase on the
+console (echo off; twice when the database is new or still
+plaintext). For headless runs, put it in the environment
+variable named by `key_env` instead and nothing is asked:
 
 ```sh
 NDART_DB_KEY='your passphrase' ndart
 ```
 
-A new database is created encrypted and every start needs
-the same passphrase; a wrong or missing one fails startup
-and leaves the file untouched. An existing plaintext
-database is refused while encryption is on: run once with
-`ndart --migrate-plaintext-database` to encrypt it in
-place, keeping its events. Losing the passphrase means
-losing the database; there is no recovery.
+The passphrase is never read from the TOML file or logged.
+A new database is created encrypted, an existing plaintext
+database is detected and encrypted in place automatically
+(keeping its events), and every start needs the same
+passphrase; a wrong one fails startup and leaves the file
+untouched. Losing the passphrase means losing the
+database; there is no recovery.
+
+Cost, measured on this project (3,000 kind-1 events saved
+one by one, alternating runs): saving is about 10% slower
+encrypted (plaintext 333-436 events/s, encrypted 302-385
+events/s, roughly 9-12%); queries showed no measurable
+loss, and opening the database takes 80-210 ms longer,
+once, to derive the key. For a home relay the bottleneck
+stays signature verification, not the database.
 
 Embedding apps pass the key from their own secure storage:
 

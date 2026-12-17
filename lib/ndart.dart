@@ -17,7 +17,13 @@ library;
 
 export 'sqlite_store.dart' show SqliteStore;
 export 'database_encryption.dart'
-    show DatabaseEncryption, DatabaseEncryptionException, DatabaseKeyProvider;
+    show
+        DatabaseEncryption,
+        DatabaseEncryptionException,
+        DatabaseKeyProvider,
+        isPlaintextDatabaseFile;
+export 'passphrase_prompt.dart'
+    show databasePassphrase, databaseFileExists;
 export 'relay_config.dart' show RelayConfig;
 export 'identity.dart' show RelayIdentity;
 export 'supported_nips.dart' show supportedNips, supportedNipExtensions;

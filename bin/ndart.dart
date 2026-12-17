@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:ndart/database_encryption.dart';
+import 'package:ndart/passphrase_prompt.dart';
 import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/relay_config.dart';
 import 'package:ndart/identity.dart';
@@ -52,17 +53,26 @@ Future<void> _run(List<String> args, {bool migratePlaintext = false}) async {
   }
   final publicUrl = config.effectivePublicUrl(port);
   if (publicUrl != null) config = config.copyWith(publicUrl: publicUrl);
-  // [database] encryption = "chacha20": the passphrase comes
-  // from the environment variable named by key_env, never
-  // from relay.toml. Missing or empty fails startup clearly
-  // instead of opening the database in plaintext.
-  final store = config.databaseEncrypted
+  // [database] encryption = "chacha20": the passphrase
+  // comes from the environment variable named by key_env
+  // when set, otherwise it is asked on the console (echo
+  // off, twice for a new database or a plaintext one being
+  // migrated); never from relay.toml. An existing
+  // plaintext database is migrated in place automatically,
+  // keeping its events. No passphrase fails startup
+  // clearly instead of opening the database in plaintext.
+  final migrate = migratePlaintext || isPlaintextDatabaseFile(path);
+  final passphrase = databasePassphrase(
+    config: config,
+    databaseExists: databaseFileExists(path),
+    migratePlaintext: migrate,
+    promptLabel: 'Contraseña de la base de datos: ',
+    confirmLabel: 'Repetí la contraseña de la base de datos: ',
+  );
+  final store = passphrase != null
       ? SqliteStore.openEncrypted(
-          path,
-          DatabaseEncryption.fromProvider(
-              () => Platform.environment[config.databaseKeyEnv]),
-          config: config,
-          migratePlaintextDatabase: migratePlaintext)
+          path, DatabaseEncryption(passphrase),
+          config: config, migratePlaintextDatabase: migrate)
       : SqliteStore.open(path, config);
   final relay = RelayNostr(store,
       identity: identity,
