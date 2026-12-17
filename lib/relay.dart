@@ -17,6 +17,7 @@ import 'publicacion_relay.dart';
 import 'limites.dart';
 import 'config_relay.dart';
 import 'gestion_rpc.dart';
+import 'ip_cliente.dart';
 import 'handlers/auth_handler.dart';
 import 'handlers/close_handler.dart';
 import 'handlers/count_handler.dart';
@@ -162,8 +163,13 @@ class RelayNostr {
 
   Future<void> _alPedido(HttpRequest solicitud) async {
     // NIP-86: IP bloqueada no entra ni por HTTP ni por WS.
-    final ip = solicitud.connectionInfo?.remoteAddress.address;
-    if (ip != null && sesion.gestion.tiene('blockip', ip)) {
+    // Detrás de Caddy local la IP TCP es siempre 127.0.0.1 y
+    // los límites por IP se compartirían entre todos los
+    // visitantes: ipCliente toma la IP real de
+    // X-Forwarded-For solo si quien conecta es loopback.
+    final ip = ipCliente(solicitud.connectionInfo?.remoteAddress.address,
+        solicitud.headers.value('x-forwarded-for'));
+    if (sesion.gestion.tiene('blockip', ip)) {
       solicitud.response.statusCode = 403;
       await solicitud.response.close();
       return;
@@ -176,7 +182,7 @@ class RelayNostr {
     // ráfaga siga siendo legítimo. Se rechaza antes de leer
     // cuerpo o codificar.
     if (!WebSocketTransformer.isUpgradeRequest(solicitud) &&
-        !sesion.permitirHttp(ip ?? '')) {
+        !sesion.permitirHttp(ip)) {
       solicitud.response.statusCode = 429;
       solicitud.response.headers.set('Retry-After', '1');
       // Sin keep-alive: si la conexión quedara viva, inundar
@@ -245,7 +251,7 @@ class RelayNostr {
     // tope de concurrentes no acota el churn conectar/cerrar.
     // Antes de reservar cupo: un rechazo por ritmo no ocupa
     // lugar ni paga el handshake.
-    final ipConexion = ip ?? '';
+    final ipConexion = ip;
     // Enfriamiento tras abuso (config reconnect_wait_seconds):
     // la IP desconectada por cola llena/exceso/rate sostenido
     // espera; la que cerró normal nunca entra acá.
