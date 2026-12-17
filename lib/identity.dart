@@ -1,13 +1,3 @@
-/// Identidad del relay: su propio par de claves Nostr.
-///
-/// Al arrancar, si no existe el archivo de identidad se genera con
-/// Random.secure (vía NostrKeys.generate) y la privada se guarda ahí
-/// con permisos 600. Nunca va a SQLite, nunca a logs, nunca se imprime.
-/// Solo se expone la pública. Generar identidad no es publicar:
-/// la publicación propia NIP-65/66 solo sale con
-/// [publication] auto_push = true en relay.toml (default
-/// false = apagada; ver publicacion_relay.dart).
-///
 /// The relay identity: its own Nostr key pair.
 ///
 /// On startup, if the identity file does not exist it is
@@ -45,8 +35,6 @@ class RelayIdentity {
   /// The relay public key, bech32 encoded as an `npub`.
   String get npub => bech32Encode('npub', hexABytes(keys.publicKey));
 
-  /// Carga la identidad de [path]; si no existe, la genera y la guarda.
-  ///
   /// Loads the identity from [path]; if the file does not
   /// exist, generates a new key pair and stores the private
   /// key there with restricted permissions (600 on POSIX,
@@ -59,7 +47,6 @@ class RelayIdentity {
     }
     final claves = NostrKeys.generate();
     archivo.parent.createSync(recursive: true);
-    // Crear vacío y bajar permisos antes de escribir la privada.
     // Create it empty and restrict permissions before writing
     // the private key.
     archivo.createSync();
@@ -71,8 +58,6 @@ class RelayIdentity {
 
   static void _permisos600(String ruta) {
     if (Platform.isWindows) {
-      // Windows no tiene chmod POSIX: equivalente con icacls,
-      // sin herencia y con acceso solo para el usuario actual.
       // Windows has no POSIX chmod: the icacls equivalent,
       // with no inheritance and access for the current user
       // only.

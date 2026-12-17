@@ -1,5 +1,3 @@
-/// Claves Nostr y firma BIP-340 (Schnorr secp256k1).
-///
 /// Nostr keys and BIP-340 signing (Schnorr over secp256k1).
 ///
 /// This is the signing side of NIP-01: [NostrKeys] holds a
@@ -76,12 +74,10 @@ class NostrKeys {
     }
   }
 
-  /// Reconstruye el par desde la privada hex; deriva la pública x-only
-  /// y ajusta la privada a y par (BIP-340), igual que [generar].
-  ///
   /// Rebuilds the pair from a stored private key in hex:
   /// derives the x-only public key and adjusts the private
-  /// key to even y (BIP-340), exactly like [generar]. The
+  /// key to even y (BIP-340), exactly like
+  /// [NostrKeys.generate]. The
   /// stored [privateKey] may therefore differ from the input
   /// (its negation) while naming the same identity.
   /// Throws a [FormatException] unless the input is 64
@@ -100,9 +96,6 @@ class NostrKeys {
         bytesAHex(aBytes(dEfectiva)), bytesAHex(aBytes(punto.$1)));
   }
 
-  /// Firma BIP-340 de un mensaje de 32 bytes (el id del evento).
-  /// [aux] solo para vectores oficiales; en uso real es aleatorio.
-  ///
   /// BIP-340 Schnorr signature over a 32-byte message (in
   /// Nostr, the event id), returned as 128 lowercase hex
   /// characters. [aux] is the 32-byte auxiliary randomness

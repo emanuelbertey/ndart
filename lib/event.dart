@@ -1,6 +1,4 @@
-/// Event Nostr NIP-01: serialización, id y validación.
-///
-/// A Nostr event as defined by NIP-01: serialization, id
+/// /// A Nostr event as defined by NIP-01: serialization, id
 /// computation, signing and validation. This is the core
 /// data type of the relay; every other module builds on it.
 library;
@@ -23,7 +21,7 @@ import 'verificar.dart';
 /// is a non-empty list of strings whose first element is
 /// the tag name. Use [Event.create] to build and sign a
 /// new event, [Event.fromJson] to parse one received
-/// from a client, and [validar] to check it end to end.
+/// from a client, and [validate] to check it end to end.
 class Event {
   Event({
     required this.id,
@@ -62,22 +60,22 @@ class Event {
   /// cached, so validators can bail out without scanning
   /// the whole tag list.
   ///
-  /// Nombres de tag presentes, armados una vez por evento.
-  /// Los validadores "donde aparezca" (zap, goal, client,
-  /// imeta, i/k, t/r, emoji, content-warning, L/l, `-`,
-  /// expiration) corrían por cada EVENT escaneando la lista
-  /// entera aunque su tag no estuviera: ~12 pasadas completas
-  /// por evento en el hilo principal, 185 µs con el tope de
-  /// 2.000 tags (banco/bench_cadena_validacion.dart). Con el
-  /// conjunto armado una vez, cada validador sale enseguida
-  /// si su tag no está; el evento es inmutable en la práctica
-  /// (nadie muta `tags` tras crearlo).
+  /// The "wherever it appears" validators (zap, goal,
+  /// client, imeta, i/k, t/r, emoji, content-warning, L/l,
+  /// `-`, expiration) used to run on every EVENT scanning
+  /// the whole list even when their tag was absent: ~12
+  /// full passes per event on the main thread, 185 µs at
+  /// the 2,000-tag cap (banco/bench_cadena_validacion.dart).
+  /// With the set built once, each validator bails out
+  /// immediately if its tag is absent; the event is
+  /// immutable in practice (nobody mutates `tags` after
+  /// creating it).
   Set<String> get tagNames {
     var nombres = _nombresTags;
     if (nombres != null) return nombres;
     nombres = <String>{};
-    // Saltar repetidos consecutivos: un evento con 2.000 tags
-    // `e` no paga 2.000 inserciones en el conjunto.
+    // Skip consecutive repeats: an event with 2,000 `e`
+    // tags does not pay 2,000 set insertions.
     String? anterior;
     for (final t in tags) {
       if (t.isEmpty || t[0] == anterior) continue;
@@ -104,7 +102,7 @@ class Event {
 
   /// Parses an event from decoded JSON. Returns `null`
   /// instead of throwing when the shape is wrong; call
-  /// [validar] afterwards to check id and signature.
+  /// [validate] afterwards to check id and signature.
   static Event? fromJson(dynamic j) {
     if (j is! Map) return null;
     try {
@@ -125,20 +123,23 @@ class Event {
     }
   }
 
-  /// Escape exacto NIP-01: solo \n \" \\ \r \t \b \f; todo otro
-  /// carácter va verbatim (jsonEncode escaparía controles como
-  /// \u0001 y daría otro id que el resto de implementaciones).
+  /// Exact NIP-01 escaping: only \n \" \\ \r \t \b \f; every
+  /// other character goes verbatim (jsonEncode would escape
+  /// controls as \u0001 and yield a different id than other
+  /// implementations).
   ///
-  /// Camino rápido: si no hay ningún especial, solo se agregan
-  /// las comillas; si los hay, escapa `replaceAll` nativo (la
-  /// barra primero, para no re-escapar las que introducen los
-  /// demás reemplazos; los controles sin escape NIP-01, como
-  /// \u0001, quedan verbatim igual que antes). Recorrer runa por
-  /// runa con StringBuffer en el hilo principal costaba, medido
-  /// con banco/bench_serializar.dart (rondas alternadas,
-  /// mediana): nota corta 3,6 µs, artículo de 10 KB 155 µs y
-  /// contenido de 100 KB 1,46 ms por evento en validateWithoutSignature;
-  /// con esto 1,6 µs / 16 µs / 136 µs.
+  /// Fast path: with no special characters, only the quotes
+  /// are added; with some, native `replaceAll` escapes (the
+  /// backslash first, so it does not re-escape the ones the
+  /// other replacements introduce; controls without a
+  /// NIP-01 escape, such as \u0001, stay verbatim as
+  /// before). Walking rune by rune with StringBuffer on the
+  /// main thread cost, measured with
+  /// banco/bench_serializar.dart (alternating rounds,
+  /// median): short note 3.6 µs, 10 KB article 155 µs and
+  /// 100 KB content 1.46 ms per event in
+  /// validateWithoutSignature; with this, 1.6 µs / 16 µs /
+  /// 136 µs.
   static String _escapar(String s) {
     var especial = false;
     for (var i = 0; i < s.length; i++) {
@@ -160,12 +161,9 @@ class Event {
     return '"$escapado"';
   }
 
-  /// Serialización NIP-01 para calcular el id.
-  ///
   /// The exact NIP-01 serialization that gets hashed into
   /// the event id: a JSON array starting with `0`, using
   /// the minimal escaping NIP-01 mandates.
-  ///
   static String serialize(String pubkey, int createdAt, int kind,
       List<List<String>> tags, String content) {
     final tagsJson =
@@ -183,13 +181,10 @@ class Event {
               utf8.encode(serialize(pubkey, createdAt, kind, tags, content)))
           .toString();
 
-  /// Crea y firma un evento nuevo.
-  ///
   /// Builds a new event signed with [keys]: fills in the
   /// current time unless [createdAt] is given, computes
   /// the id, and Schnorr-signs it. See
   /// `example/nip01/kind1.dart` for a runnable kind 1 note.
-  ///
   factory Event.create(
     NostrKeys keys, {
     required int kind,
@@ -237,14 +232,12 @@ class Event {
   /// shape and that [id] matches the hash of the other
   /// fields. Returns `null` when valid, otherwise a
   /// human-readable reason starting with `invalid:`. The
-  /// signature is NOT checked here; see [validar].
-  ///
-  /// null si el formato y el id son válidos; motivo si no. No
-  /// verifica la firma: eso es lo caro (Schnorr) y el handler
-  /// EVENT lo manda al pool de isolates (pool_verificacion.dart).
+  /// signature is NOT checked here; see [validate]. That is
+  /// the expensive part (Schnorr), and the EVENT handler
+  /// sends it to the isolate pool (pool_verificacion.dart).
   String? validateWithoutSignature() {
-    // Sin RegExp: se crea uno por llamada y esto corre por
-    // cada EVENT en el hilo principal (ver hex.dart).
+    // No RegExp: one would be created per call and this
+    // runs for every EVENT on the main thread (see hex.dart).
     if (!esHexMinuscula(id, 64) ||
         !esHexMinuscula(pubkey, 64) ||
         !esHexMinuscula(sig, 128)) {
@@ -253,7 +246,7 @@ class Event {
     if (kind < 0 || kind > 65535 || createdAt < 0) {
       return 'invalid: kind o created_at fuera de rango';
     }
-    // NIP-01: cada tag es un array de uno o más strings.
+    // NIP-01: each tag is an array of one or more strings.
     if (tags.any((t) => t.isEmpty)) {
       return 'invalid: tag vacío, debe tener al menos el nombre';
     }
@@ -262,62 +255,58 @@ class Event {
     return null;
   }
 
-  /// Resultado de verificar la firma por id+sig, acotado como
-  /// el cache de puntos de verificar.dart (al llenarse se vacía
-  /// entero). Solo se consulta tras [validateWithoutSignature]: el id ya
-  /// es el hash de pubkey/created_at/kind/tags/content, así que
-  /// mismo id+sig es exactamente la misma verificación — un
-  /// contenido tocado con el mismo id cae en el hash antes de
-  /// llegar acá, y otra sig es otra clave. Hace falta porque
-  /// los eventos embebidos (repost NIP-18, zap request NIP-57,
-  /// pedido DVM NIP-90, aprobación NIP-72) se validan en el
-  /// hilo principal en cada publicación que los trae: el
-  /// duplicado exacto de un repost salteaba la firma de afuera
-  /// pero re-verificaba la embebida (~1,7 ms sincrónicos), y
-  /// re-publicarlo rendía 692 duplicados/s contra ~4.340/s del
-  /// duplicado kind 1 (banco/bench_embebido.py). Con el cache,
-  /// repetir el mismo embebido paga solo el hash del id.
-  // Presupuesto propio: mitad de [cache] verification_mb en
-  // relay.toml, desalojo LRU por bytes (clave id:sig + overhead).
+  /// Result of verifying the signature by id+sig, bounded
+  /// like the point cache in verificar.dart (when full it
+  /// is emptied whole). Only consulted after
+  /// [validateWithoutSignature]: the id is already the hash
+  /// of pubkey/created_at/kind/tags/content, so the same
+  /// id+sig is exactly the same verification — tampered
+  /// content with the same id fails the hash before getting
+  /// here, and a different sig is a different key. Needed
+  /// because embedded events (NIP-18 repost, NIP-57 zap
+  /// request, NIP-90 DVM job request, NIP-72 approval) are
+  /// validated on the main thread on every publication
+  /// carrying them: the exact duplicate of a repost skipped
+  /// the outer signature but re-verified the embedded one
+  /// (~1.7 ms synchronous), and re-publishing it yielded
+  /// 692 duplicates/s against ~4,340/s for the kind 1
+  /// duplicate (banco/bench_embebido.py). With the cache,
+  /// repeating the same embedded event pays only the id
+  /// hash.
+  // Own budget: half of [cache] verification_mb in
+  // relay.toml, LRU eviction by bytes (id:sig key +
+  // overhead).
   static final _firmasVerificadas = CacheLruBytes<String, bool>(
     presupuestoBytes: ConfigRelay.actual.bytesFirmas,
     estimarBytes: (clave, _) => clave.length + 64,
   );
 
-  /// Resultado ya cacheado de verificar [sig] sobre [id], o
-  /// null si nunca se verificó ese par. Lo usa el handler
-  /// EVENT para mandar la firma de un evento embebido al pool
-  /// de isolates solo si falta (handlers/firmas_secundarias.dart):
-  /// sin eso, variar la firma embebida en cada EVENT forzaba
-  /// la Schnorr sincrónica de [validar] en el hilo principal.
-  ///
   /// The cached result of verifying [sig] over [id], or null
   /// if that pair was never verified. The EVENT handler uses
   /// it to send an embedded event's signature to the isolate
-  /// pool only when it is missing.
+  /// pool only when it is missing
+  /// (handlers/firmas_secundarias.dart): without it, varying
+  /// the embedded signature in every EVENT forced the
+  /// synchronous Schnorr check of [validate] on the main
+  /// thread.
   static bool? signatureInCache(String id, String sig) =>
       _firmasVerificadas['$id:$sig'];
 
-  /// Guarda en el cache el resultado de verificar [sig]
-  /// sobre [id] hecho en otro isolate (el pool), para que
-  /// [validar] lo encuentre y no re-verifique sincrónico.
-  /// Solo vale tras [validateWithoutSignature] del evento dueño: el
-  /// id tiene que ser el hash de sus campos, como en
-  /// [validar].
-  ///
   /// Stores in the cache the result of verifying [sig] over
   /// [id] computed on another isolate (the pool), so
-  /// [validar] finds it instead of re-verifying synchronously.
+  /// [validate] finds it instead of re-verifying
+  /// synchronously. Only valid after
+  /// [validateWithoutSignature] on the owning event: the id
+  /// must be the hash of its fields, as in [validate].
   static void storeSignatureInCache(String id, String sig, bool verifica) =>
       _firmasVerificadas.guardar('$id:$sig', verifica);
 
   /// Full validation: [validateWithoutSignature] plus BIP-340
   /// Schnorr signature verification (with an LRU cache,
   /// so re-validating the same event is cheap). Returns
-  /// `null` when valid, otherwise the rejection reason.
-  ///
-  /// null si es válido; motivo si no. Firma verificada acá, en
-  /// el isolate que llama (AUTH, RPC, repost embebido, tests).
+  /// `null` when valid, otherwise the rejection reason. The
+  /// signature is verified here, in the calling isolate
+  /// (AUTH, RPC, embedded repost, tests).
   String? validate() {
     final motivo = validateWithoutSignature();
     if (motivo != null) return motivo;

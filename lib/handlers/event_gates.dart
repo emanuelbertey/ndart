@@ -1,9 +1,3 @@
-/// Portones de entrada de un EVENT ya verificado: NIP-98,
-/// PoW NIP-13, bans/allowlist NIP-86, vanish NIP-62,
-/// protegido NIP-70 y dueño autenticado NIP-78/37. Si un
-/// portón rechaza, manda el OK (y el desafío AUTH cuando
-/// aplica) y devuelve false.
-///
 /// Entry gates for an already verified EVENT: NIP-98, PoW
 /// NIP-13, bans/allowlist NIP-86, vanish NIP-62, protected
 /// events NIP-70 and authenticated-owner checks NIP-78/37.
@@ -33,9 +27,10 @@ import '../sesion.dart';
 /// reply (plus an AUTH challenge for the auth-required
 /// gates) and returns false, storing nothing.
 bool passesEventGates(Sesion sesion, ConexionWs ws, Event evento) {
-  // NIP-98: el token HTTP kind 27235 va en el header Authorization,
-  // no se publica por WebSocket: difundirlo regalaría un token
-  // válido (60 s) a cualquier suscripto para replay contra el RPC.
+  // NIP-98: the HTTP token kind 27235 goes in the
+  // Authorization header; it is not published over
+  // WebSocket: broadcasting it would hand a valid token
+  // (60 s) to any subscriber for replay against the RPC.
   if (evento.kind == 27235) {
     sesion.enviar(ws, [
       'OK',
@@ -46,28 +41,32 @@ bool passesEventGates(Sesion sesion, ConexionWs ws, Event evento) {
     ]);
     return false;
   }
-  // NIP-13: si el relay exige PoW, sin dificultad (real y
-  // comprometida en el tag nonce) no entra ni se difunde.
+  // NIP-13: if the relay requires PoW, without difficulty
+  // (real and committed in the nonce tag) it neither enters
+  // nor is broadcast.
   final motivoPowEvento = powReason(evento, sesion.dificultadMinimaPow);
   if (motivoPowEvento != null) {
     sesion.enviar(ws, ['OK', evento.id, false, motivoPowEvento]);
     return false;
   }
-  // NIP-86: bans de pubkey/evento/kind y allowlist si existe.
-  // hayAlguno es existencia LIMIT 1: claves() cargaba la
-  // allowlist entera en cada EVENT (ver gestion.dart).
+  // NIP-86: pubkey/event/kind bans and the allowlist if
+  // one exists. hayAlguno is a LIMIT 1 existence check:
+  // claves() loaded the whole allowlist on every EVENT
+  // (see gestion.dart).
   final g = sesion.gestion;
   if (g.tiene('banpubkey', evento.pubkey) ||
       g.tiene('banevent', evento.id) ||
       g.tiene('disallowkind', '${evento.kind}') ||
       (g.hayAlguno('allowpubkey') && !g.tiene('allowpubkey', evento.pubkey))) {
-    // allowkind no es lista exclusiva: solo quita de disallowkind,
-    // si no permitir un kind cerraría el relay a todos los demás.
+    // allowkind is not an exclusive list: it only removes
+    // from disallowkind, otherwise allowing one kind would
+    // close the relay to every other kind.
     sesion.enviar(
         ws, ['OK', evento.id, false, 'blocked: gestión del relay (NIP-86)']);
     return false;
   }
-  // NIP-62: lo desaparecido no resucita hasta el created_at del vanish.
+  // NIP-62: the vanished does not resurrect up to the
+  // vanish created_at.
   final vanishHasta = g.vanishHasta(evento.pubkey);
   if (evento.kind != 62 &&
       vanishHasta != null &&
@@ -76,7 +75,7 @@ bool passesEventGates(Sesion sesion, ConexionWs ws, Event evento) {
         ws, ['OK', evento.id, false, 'blocked: pubkey desaparecida (NIP-62)']);
     return false;
   }
-  // NIP-70: un repost no puede embeber un evento protegido.
+  // NIP-70: a repost cannot embed a protected event.
   if (repostEmbedsProtected(evento)) {
     sesion.enviar(ws, [
       'OK',
@@ -86,9 +85,10 @@ bool passesEventGates(Sesion sesion, ConexionWs ws, Event evento) {
     ]);
     return false;
   }
-  // NIP-70: protegido (tag "-") solo entra si esta conexión está
-  // autenticada (NIP-42) como el autor. Si no, desafío AUTH y
-  // OK auth-required, como el flujo de ejemplo de la NIP.
+  // NIP-70: a protected event ("-" tag) only enters if
+  // this connection is authenticated (NIP-42) as the
+  // author. Otherwise, AUTH challenge and auth-required
+  // OK, as in the NIP's example flow.
   if (isProtected(evento) &&
       !(sesion.autenticados[ws]?.contains(evento.pubkey) ?? false)) {
     sesion.emitirDesafio(ws);
@@ -101,9 +101,9 @@ bool passesEventGates(Sesion sesion, ConexionWs ws, Event evento) {
     ]);
     return false;
   }
-  // NIP-78: datos de app 78/30078 solo los publica su dueño
-  // autenticado (NIP-42); sin eso, desafío AUTH y OK
-  // auth-required, y no se guarda nada.
+  // NIP-78: app data 78/30078 is only published by its
+  // authenticated owner (NIP-42); without that, AUTH
+  // challenge and auth-required OK, and nothing is stored.
   if (isDataApp(evento.kind) &&
       !(sesion.autenticados[ws]?.contains(evento.pubkey) ?? false)) {
     sesion.emitirDesafio(ws);
@@ -116,9 +116,10 @@ bool passesEventGates(Sesion sesion, ConexionWs ws, Event evento) {
     ]);
     return false;
   }
-  // NIP-37: borrador 31234 / checkpoint 1234 / relays privados
-  // 10013 solo los publica su autor autenticado (NIP-42), como
-  // los datos de app; sin eso, desafío AUTH y no se guarda nada.
+  // NIP-37: draft 31234 / checkpoint 1234 / private relays
+  // 10013 are only published by their authenticated author
+  // (NIP-42), like app data; without that, AUTH challenge
+  // and nothing is stored.
   if (isDraft(evento.kind) &&
       !(sesion.autenticados[ws]?.contains(evento.pubkey) ?? false)) {
     sesion.emitirDesafio(ws);

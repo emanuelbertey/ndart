@@ -1,5 +1,3 @@
-/// Conversión de una fila de `events` a [Event].
-///
 /// Converts one row of the `events` table into an [Event].
 library;
 
