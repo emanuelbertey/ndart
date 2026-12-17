@@ -13,8 +13,8 @@ import 'package:test/test.dart';
 import 'ayuda_relay.dart';
 
 /// Mina hasta [real] con el tag nonce que se le pase armar.
-Event minarCon(NostrKeys claves, int real,
-    List<String> Function(int nonce) tagNonce) {
+Event minarCon(
+    NostrKeys claves, int real, List<String> Function(int nonce) tagNonce) {
   final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   for (var nonce = 0;; nonce++) {
     final tags = [tagNonce(nonce)];
@@ -27,7 +27,7 @@ Event minarCon(NostrKeys claves, int real,
           kind: 1,
           tags: tags,
           content: 'pow',
-          sig: claves.sign(hexABytes(id)));
+          sig: claves.sign(hexToBytes(id)));
     }
   }
 }
@@ -79,7 +79,8 @@ void main() {
 
     // Sin minar: dificultad casi seguro < 12; si por azar diera
     // >= 12 igual cae por falta de compromiso. Ambos son pow:.
-    await rechazado(Event.create(ana, kind: 1, content: 'sin minar'), 'sin minar');
+    await rechazado(
+        Event.create(ana, kind: 1, content: 'sin minar'), 'sin minar');
     // Minado de verdad a 12 con compromiso 4: tuvo suerte, no pasa.
     await rechazado(minarCon(ana, 12, (n) => ['nonce', '$n', '4']),
         'real >=12, compromiso 4');
@@ -89,8 +90,8 @@ void main() {
     // Sin compromiso y con compromiso inválido.
     await rechazado(
         minarCon(ana, 12, (n) => ['nonce', '$n']), 'sin compromiso');
-    await rechazado(minarCon(ana, 12, (n) => ['nonce', '$n', 'x']),
-        'compromiso inválido');
+    await rechazado(
+        minarCon(ana, 12, (n) => ['nonce', '$n', 'x']), 'compromiso inválido');
     expect(r.almacen.totalCount, 0);
 
     // Minado honesto a 12 con compromiso 12: entra y se guarda.

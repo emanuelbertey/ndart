@@ -56,9 +56,11 @@ class SentenciasPreparadas {
   /// the SQL on every stored event.
   PreparedStatement get begin =>
       _stmtBegin ??= _db.prepare('BEGIN IMMEDIATE', persistent: true);
+
   /// Prepared COMMIT, reused on the hot path.
   PreparedStatement get commit =>
       _stmtCommit ??= _db.prepare('COMMIT', persistent: true);
+
   /// Prepared ROLLBACK, reused on the hot path.
   PreparedStatement get rollback =>
       _stmtRollback ??= _db.prepare('ROLLBACK', persistent: true);
@@ -123,8 +125,8 @@ class SentenciasPreparadas {
   // with LRU eviction; all access is synchronous in one
   // isolate, so reuse never interleaves with a running query.
   late final _selectsPreparadas = CacheLruBytes<String, PreparedStatement>(
-    presupuestoBytes: config.preparedBytes ~/ 2,
-    estimarBytes: (sql, _) => sql.length + 1024,
+    byteBudget: config.preparedBytes ~/ 2,
+    estimateBytes: (sql, _) => sql.length + 1024,
   );
 
   /// Runs [sql] with [params] through the prepared-SELECT
@@ -147,8 +149,8 @@ class SentenciasPreparadas {
   // ~257 µs de guardar uno nuevo. Cache acotada como la de
   // SELECTs: variar la cantidad no la hace crecer sin límite.
   late final _insertTagsPorCantidad = CacheLruBytes<int, PreparedStatement>(
-    presupuestoBytes: config.preparedBytes ~/ 2,
-    estimarBytes: (cantidad, _) => 512 + cantidad * 16,
+    byteBudget: config.preparedBytes ~/ 2,
+    estimateBytes: (cantidad, _) => 512 + cantidad * 16,
   );
 
   /// Indexes the single-letter tags of an event into

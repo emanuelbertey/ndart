@@ -45,14 +45,14 @@ void _err(Sesion s, ConexionWs ws, String subId, String motivo, [int? maximo]) {
 // (banco/bench_neg_hex.dart, rondas alternadas). Misma
 // semántica: largo par, solo 0-9a-f, vacío válido. Se valida
 // antes de cargar registros/reconciliar, como antes.
-bool _hexValido(String h) => h.length.isEven && esHexMinuscula(h, h.length);
+bool _hexValido(String h) => h.length.isEven && isLowercaseHex(h, h.length);
 
 void _responder(
     Sesion s, ConexionWs ws, String subId, Negentropy neg, String mensajeHex) {
   try {
-    final r = neg.reconcile(hexABytes(mensajeHex));
+    final r = neg.reconcile(hexToBytes(mensajeHex));
     if (r.respuesta != null) {
-      s.enviar(ws, ['NEG-MSG', subId, bytesAHex(r.respuesta!)]);
+      s.enviar(ws, ['NEG-MSG', subId, bytesToHex(r.respuesta!)]);
     }
   } on FormatException catch (e) {
     _err(s, ws, subId, 'error: mensaje negentropy inválido (${e.message})');

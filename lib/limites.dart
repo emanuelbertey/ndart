@@ -922,7 +922,7 @@ String? motivoFiltroInvalido(Map<dynamic, dynamic> raw,
     [int maxValores = maxFilterValues]) {
   // Sin RegExp por filtro: corre por cada REQ/COUNT en el hilo
   // principal y un filtro puede traer 1.000 valores hex64
-  // (ver hex.dart, esHexMinuscula).
+  // (ver hex.dart, isLowercaseHex).
   var valores = 0;
   for (final entrada in raw.entries) {
     final clave = entrada.key;
@@ -944,7 +944,7 @@ String? motivoFiltroInvalido(Map<dynamic, dynamic> raw,
               clave == 'authors' ||
               clave == '#e' ||
               clave == '#p') &&
-          valor.any((v) => !esHexMinuscula(v as String, 64))) {
+          valor.any((v) => !isLowercaseHex(v as String, 64))) {
         return 'error: filtro $clave debe contener hex de 64 exacto';
       }
       valores += valor.length;

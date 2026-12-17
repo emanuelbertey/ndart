@@ -37,8 +37,8 @@ void main() {
 
   // The payload is the raw 32 bytes; hex is only the
   // in-memory form ndart keeps ids and keys in.
-  final noteRef = bech32Encode('note', hexABytes(note.id));
-  final npub = bech32Encode('npub', hexABytes(ana.publicKey));
+  final noteRef = bech32Encode('note', hexToBytes(note.id));
+  final npub = bech32Encode('npub', hexToBytes(ana.publicKey));
   print('note: $noteRef');
   print('npub: $npub');
 
@@ -46,10 +46,10 @@ void main() {
   // caller checks the prefix is the entity it expected.
   final (noteHrp, noteBytes) = bech32Decode(noteRef);
   print('decoded note prefix: $noteHrp');
-  print('decoded note id matches: ${bytesAHex(noteBytes) == note.id}');
+  print('decoded note id matches: ${bytesToHex(noteBytes) == note.id}');
   final (npubHrp, npubBytes) = bech32Decode(npub);
   print('decoded npub prefix: $npubHrp');
-  print('decoded npub key matches: ${bytesAHex(npubBytes) == ana.publicKey}');
+  print('decoded npub key matches: ${bytesToHex(npubBytes) == ana.publicKey}');
 
   // One changed character breaks the checksum, so the
   // string is rejected instead of resolving to a wrong id.

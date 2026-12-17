@@ -33,7 +33,7 @@ class RelayIdentity {
   String get publicKey => keys.publicKey;
 
   /// The relay public key, bech32 encoded as an `npub`.
-  String get npub => bech32Encode('npub', hexABytes(keys.publicKey));
+  String get npub => bech32Encode('npub', hexToBytes(keys.publicKey));
 
   /// Loads the identity from [path]; if the file does not
   /// exist, generates a new key pair and stores the private

@@ -76,11 +76,11 @@ class Deletion {
   /// duplicates removed.
   final List<Coordinate> coordinates;
 
-  // Sin RegExp por tag (hex.dart, esHexMinuscula): el hasMatch
+  // Sin RegExp por tag (hex.dart, isLowercaseHex): el hasMatch
   // hex64 costaba ~5 µs por tag y un kind 5 puede traer 1.200
   // tags `a`/`e` en un mensaje — ~6 ms de hilo principal solo
   // en validar hex, en cada re-publicación duplicada.
-  // No RegExp per tag (hex.dart, esHexMinuscula): the hex64
+  // No RegExp per tag (hex.dart, isLowercaseHex): the hex64
   // hasMatch cost about 5 µs per tag, and a kind 5 can carry
   // 1,200 `a`/`e` tags in one message -- about 6 ms of main
   // thread just validating hex, on every duplicate
@@ -117,7 +117,7 @@ class Deletion {
     final vistas = <(int, String, String)>{};
     for (final t in e.tags) {
       if (t.length < 2) continue;
-      if (t[0] == 'e' && esHexMinuscula(t[1], 64) && t[1] != e.id) {
+      if (t[0] == 'e' && isLowercaseHex(t[1], 64) && t[1] != e.id) {
         ids.add(t[1]);
       } else if (t[0] == 'a') {
         final c = _coordenada(t[1]);
@@ -137,7 +137,7 @@ class Deletion {
     final kind = int.tryParse(valor.substring(0, i1));
     final pubkey = valor.substring(i1 + 1, i2);
     if (kind == null || kind < 0 || kind > 65535) return null;
-    if (!esHexMinuscula(pubkey, 64)) return null;
+    if (!isLowercaseHex(pubkey, 64)) return null;
     // El d puede contener ':'; todo lo que sigue es suyo.
     // The d may contain ':'; everything after it is its.
     return Coordinate(kind, pubkey, valor.substring(i2 + 1));

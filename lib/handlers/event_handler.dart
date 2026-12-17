@@ -143,10 +143,10 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     // Pool disabled: synchronous verification, as before,
     // unless the cache already holds it.
     if (firmaCache == null) {
-      if (!verifySignature(evento.pubkey, hexABytes(evento.id), evento.sig)) {
+      if (!verifySignature(evento.pubkey, hexToBytes(evento.id), evento.sig)) {
         Event.storeSignatureInCache(evento.id, evento.sig, false);
-        sesion.enviar(ws,
-            ['OK', evento.id, false, 'invalid: firma Schnorr no verifica']);
+        sesion.enviar(
+            ws, ['OK', evento.id, false, 'invalid: firma Schnorr no verifica']);
         return;
       }
       Event.storeSignatureInCache(evento.id, evento.sig, true);

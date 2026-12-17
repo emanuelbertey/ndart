@@ -31,16 +31,15 @@ void main() {
     for (final (secreta, publica, aux, mensaje, firma) in vectores) {
       final claves = NostrKeys.fromPrivateKey(secreta);
       expect(claves.publicKey, publica);
-      expect(claves.sign(hexABytes(mensaje), aux: hexABytes(aux)),
-          firma);
-      expect(verifySignature(publica, hexABytes(mensaje), firma), isTrue);
+      expect(claves.sign(hexToBytes(mensaje), aux: hexToBytes(aux)), firma);
+      expect(verifySignature(publica, hexToBytes(mensaje), firma), isTrue);
       // Mensaje o firma tocados no verifican.
-      final mensajeTocado = hexABytes(mensaje)..[0] ^= 1;
+      final mensajeTocado = hexToBytes(mensaje)..[0] ^= 1;
       expect(verifySignature(publica, mensajeTocado, firma), isFalse);
       final firmaTocada =
           '${firma.substring(0, 127)}${firma[127] == '0' ? '1' : '0'}';
-      expect(verifySignature(publica, hexABytes(mensaje), firmaTocada),
-          isFalse);
+      expect(
+          verifySignature(publica, hexToBytes(mensaje), firmaTocada), isFalse);
     }
   });
 }

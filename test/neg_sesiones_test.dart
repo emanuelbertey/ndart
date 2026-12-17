@@ -40,7 +40,7 @@ void main() {
     await relay.escuchar(puerto: 0);
     final cli =
         ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
-    final inicio = bytesAHex(Negentropy([]).initiate());
+    final inicio = bytesToHex(Negentropy([]).initiate());
 
     Future<List<dynamic>> abrir(String sub, Map<String, dynamic> filtro) {
       cli.enviar(['NEG-OPEN', sub, filtro, inicio]);

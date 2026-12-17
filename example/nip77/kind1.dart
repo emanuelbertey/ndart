@@ -38,10 +38,10 @@ void main() {
     final lado = turnoDeB ? b : a;
     final r = lado.reconcile(mensaje);
     for (final id in r.have) {
-      print('${turnoDeB ? 'B' : 'A'} has, peer lacks: ${bytesAHex(id)}');
+      print('${turnoDeB ? 'B' : 'A'} has, peer lacks: ${bytesToHex(id)}');
     }
     for (final id in r.need) {
-      print('${turnoDeB ? 'B' : 'A'} needs: ${bytesAHex(id)}');
+      print('${turnoDeB ? 'B' : 'A'} needs: ${bytesToHex(id)}');
     }
     mensaje = r.respuesta;
     turnoDeB = !turnoDeB;

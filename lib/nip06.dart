@@ -149,7 +149,7 @@ Uint8List _publicaComprimida(Uint8List privateKey) {
   nodo = _hijo(_hijo(nodo, 0), 0);
   final punto = multiply(toInt(nodo.privateKey), generator)!;
   return (
-    privateKey: bytesAHex(nodo.privateKey),
-    publicKey: bytesAHex(toBytes(punto.$1)),
+    privateKey: bytesToHex(nodo.privateKey),
+    publicKey: bytesToHex(toBytes(punto.$1)),
   );
 }

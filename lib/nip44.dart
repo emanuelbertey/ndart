@@ -45,11 +45,11 @@ Uint8List claveConversacionNip44(String privadaHex, String publicKeyHex) {
   if (!_hex64.hasMatch(privadaHex) || !_hex64.hasMatch(publicKeyHex)) {
     throw FormatException('NIP-44: claves de 64 hex en minúscula');
   }
-  final d = toInt(hexABytes(privadaHex));
+  final d = toInt(hexToBytes(privadaHex));
   if (d == BigInt.zero || d >= n) {
     throw FormatException('NIP-44: clave privada fuera de rango');
   }
-  final punto = liftX(toInt(hexABytes(publicKeyHex)));
+  final punto = liftX(toInt(hexToBytes(publicKeyHex)));
   if (punto == null) {
     throw FormatException('NIP-44: clave pública fuera de la curva');
   }
@@ -244,5 +244,6 @@ String cifrarParaNip44(String texto, String privadaHex, String publicKeyHex) =>
 ///
 /// Client shortcut: decrypts a [payload] sent by
 /// [publicKeyHex] to the owner of [privadaHex].
-String descifrarDeNip44(String payload, String privadaHex, String publicKeyHex) =>
+String descifrarDeNip44(
+        String payload, String privadaHex, String publicKeyHex) =>
     descifrarNip44(payload, claveConversacionNip44(privadaHex, publicKeyHex));

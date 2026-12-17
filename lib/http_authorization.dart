@@ -160,7 +160,7 @@ String? pubkeyNip98({
   final e = nip98EventWithoutSignature(
       header: header, method: method, urls: urls, body: body, now: now);
   if (e == null) return null;
-  return verifySignature(e.pubkey, hexABytes(e.id), e.sig) ? e.pubkey : null;
+  return verifySignature(e.pubkey, hexToBytes(e.id), e.sig) ? e.pubkey : null;
 }
 
 /// URLs aceptadas en el tag `u` para un pedido que llegó a

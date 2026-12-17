@@ -194,7 +194,7 @@ class Event {
   }) {
     final ts = createdAt ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final id = computeId(keys.publicKey, ts, kind, tags, content);
-    final sig = keys.sign(hexABytes(id));
+    final sig = keys.sign(hexToBytes(id));
     return Event(
       id: id,
       pubkey: keys.publicKey,
@@ -238,9 +238,9 @@ class Event {
   String? validateWithoutSignature() {
     // No RegExp: one would be created per call and this
     // runs for every EVENT on the main thread (see hex.dart).
-    if (!esHexMinuscula(id, 64) ||
-        !esHexMinuscula(pubkey, 64) ||
-        !esHexMinuscula(sig, 128)) {
+    if (!isLowercaseHex(id, 64) ||
+        !isLowercaseHex(pubkey, 64) ||
+        !isLowercaseHex(sig, 128)) {
       return 'invalid: id/pubkey/sig no son hex minúscula';
     }
     if (kind < 0 || kind > 65535 || createdAt < 0) {
@@ -277,8 +277,8 @@ class Event {
   // relay.toml, LRU eviction by bytes (id:sig key +
   // overhead).
   static final _firmasVerificadas = CacheLruBytes<String, bool>(
-    presupuestoBytes: RelayConfig.current.signatureBytes,
-    estimarBytes: (clave, _) => clave.length + 64,
+    byteBudget: RelayConfig.current.signatureBytes,
+    estimateBytes: (clave, _) => clave.length + 64,
   );
 
   /// The cached result of verifying [sig] over [id], or null
@@ -313,7 +313,7 @@ class Event {
     final clave = '$id:$sig';
     var verifica = _firmasVerificadas[clave];
     if (verifica == null) {
-      verifica = verifySignature(pubkey, hexABytes(id), sig);
+      verifica = verifySignature(pubkey, hexToBytes(id), sig);
       _firmasVerificadas.save(clave, verifica);
     }
     if (!verifica) {

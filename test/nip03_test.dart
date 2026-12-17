@@ -78,7 +78,7 @@ String ots(String id, {List<int>? arbol, int version = 1, List<int>? digest}) {
     ..._magia,
     ..._varuint(version),
     0x08,
-    ...(digest ?? hexABytes(id)),
+    ...(digest ?? hexToBytes(id)),
     ...(arbol ??
         [
           0xf0, ..._varbytes(List.filled(32, 0xab)), // append
@@ -275,7 +275,7 @@ void main() {
       ),
       (
         'digest de otro evento',
-        ots(nota.id, digest: hexABytes(sello.id)),
+        ots(nota.id, digest: hexToBytes(sello.id)),
         [
           ['e', nota.id],
           ['k', '1']

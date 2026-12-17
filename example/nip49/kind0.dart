@@ -33,7 +33,7 @@ void main() {
   // default (64 MiB of scrypt work); the security byte 2
   // means no record is kept of how the key was handled.
   final backup = cifrarClavePrivadaNip49(
-    hexABytes(keys.privateKey),
+    hexToBytes(keys.privateKey),
     password,
   );
   print('ncryptsec prefix: ${backup.substring(0, 9)}');
@@ -44,7 +44,7 @@ void main() {
   final recovered = descifrarClavePrivadaNip49(backup, password);
   print('security byte: ${recovered.seguridad}');
   print('logN: ${recovered.logN}');
-  final restored = NostrKeys.fromPrivateKey(bytesAHex(recovered.privateKey));
+  final restored = NostrKeys.fromPrivateKey(bytesToHex(recovered.privateKey));
   print('same identity: ${restored.publicKey == keys.publicKey}');
 
   // The recovered key signs like any other key; a kind 0

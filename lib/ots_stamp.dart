@@ -242,7 +242,7 @@ String? _motivoPruebaInvalida(String content, String idSellado) {
         'prueba el id del tag e');
   }
   final digest = lector.tomar(32);
-  if (digest == null || bytesAHex(digest) != idSellado) {
+  if (digest == null || bytesToHex(digest) != idSellado) {
     return _invalido('el digest del .ots no es el id del '
         'tag e');
   }
@@ -288,7 +288,7 @@ String? invalidOtsStampReason(Event evento) {
         return _invalido('tag e debe ser ["e", <id>, '
             '<relay hint?>]');
       }
-      if (!esHexMinuscula(tag[1], 64)) {
+      if (!isLowercaseHex(tag[1], 64)) {
         return _invalido('id sellado en tag e debe ser '
             'hex64 en minúscula');
       }

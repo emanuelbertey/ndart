@@ -86,10 +86,10 @@ List<Future<void>>? enviarFirmasSecundarias(
   final token = tokenDelegacion(evento);
   if (token != null && cachedDelegationToken(token.clave) == null) {
     final firma =
-        pool.verificar(token.delegante, bytesAHex(token.resumen), token.token);
+        pool.verificar(token.delegante, bytesToHex(token.resumen), token.token);
     if (firma == null) return null;
-    futuros.add(firma.then((resultado) => cacheDelegationToken(
-        token.clave, resultado == ResultadoFirma.valida)));
+    futuros.add(firma.then((resultado) =>
+        cacheDelegationToken(token.clave, resultado == ResultadoFirma.valida)));
   }
 
   // Event embebido: un solo lugar según el kind, el mismo
@@ -170,6 +170,8 @@ Event? _embebidoDe(String texto) {
   } catch (_) {
     return null;
   }
-  if (embebido == null || embebido.validateWithoutSignature() != null) return null;
+  if (embebido == null || embebido.validateWithoutSignature() != null) {
+    return null;
+  }
   return embebido;
 }

@@ -221,9 +221,8 @@ List<int> delegationDigest(String pubkeyDelegado, String condiciones) => sha256
 ///
 /// The token-cache key for (delegator, digest, token):
 /// fixed size, without retaining the raw conditions.
-String delegationTokenKey(
-        String delegante, List<int> resumen, String token) =>
-    '$delegante:${bytesAHex(resumen)}:$token';
+String delegationTokenKey(String delegante, List<int> resumen, String token) =>
+    '$delegante:${bytesToHex(resumen)}:$token';
 
 /// El token de delegación de [evento] listo para verificar
 /// en otro isolate, o null si no trae tag `delegation`
@@ -294,6 +293,6 @@ void cacheDelegationToken(String clave, bool verifica) =>
 /// budget: a quarter of the [cache] verification_mb in
 /// relay.toml, LRU eviction by bytes (fixed key + overhead).
 final _tokensVerificados = CacheLruBytes<String, bool>(
-  presupuestoBytes: RelayConfig.current.bytesTokens,
-  estimarBytes: (clave, _) => clave.length + 64,
+  byteBudget: RelayConfig.current.bytesTokens,
+  estimateBytes: (clave, _) => clave.length + 64,
 );

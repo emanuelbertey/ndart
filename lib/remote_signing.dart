@@ -126,7 +126,7 @@ String? invalidRemoteSigningReason(Event evento) {
         return invalido('kind 24133 con más de un tag p: '
             'un solo destinatario');
       }
-      if (tag.length < 2 || tag.length > 3 || !esHexMinuscula(tag[1], 64)) {
+      if (tag.length < 2 || tag.length > 3 || !isLowercaseHex(tag[1], 64)) {
         return invalido('tag p de kind 24133 debe ser pubkey '
             'hex64 con relay hint opcional');
       }

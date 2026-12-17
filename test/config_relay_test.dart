@@ -35,8 +35,7 @@ reconnect_wait_seconds = 5
     });
 
     test('inválido tira FormatException con línea', () {
-      expect(() => parseToml('[cache]\ngroups_mb =\n'),
-          throwsFormatException);
+      expect(() => parseToml('[cache]\ngroups_mb =\n'), throwsFormatException);
       expect(() => parseToml('esto no es toml'), throwsFormatException);
     });
   });
@@ -78,9 +77,9 @@ max_message = 65536
       expect(c.maxMessage, 65536);
     });
 
-    test('claves en español de 0.0.1 siguen como alias; inglés gana',
-        () async {
-      final f = await _toml(dir, '[servidor]\nnombre = "viejo"\ndescripcion = "relay viejo"\nicono_url = "https://example.com/icon.png"\npow_minimo = 3\n[cache]\ngrupos_mb = 8\ncola_salida_mb = 4\n[limites]\nmax_mensaje = 65536\nmax_conexiones_por_ip = 10\nreconexion_espera_segundos = 5\n[publicacion]\nauto_push = true\nrelays = ["wss://relay.example.com"]\nintervalo_segundos = 60\n[server]\nname = "nuevo"\n');
+    test('claves en español de 0.0.1 siguen como alias; inglés gana', () async {
+      final f = await _toml(dir,
+          '[servidor]\nnombre = "viejo"\ndescripcion = "relay viejo"\nicono_url = "https://example.com/icon.png"\npow_minimo = 3\n[cache]\ngrupos_mb = 8\ncola_salida_mb = 4\n[limites]\nmax_mensaje = 65536\nmax_conexiones_por_ip = 10\nreconexion_espera_segundos = 5\n[publicacion]\nauto_push = true\nrelays = ["wss://relay.example.com"]\nintervalo_segundos = 60\n[server]\nname = "nuevo"\n');
       final (c, avisos) = RelayConfig.load(path: f.path, environment: {});
       expect(avisos, isEmpty);
       expect(c.name, 'nuevo'); // English wins over the alias
@@ -111,10 +110,9 @@ max_message = 65536
       expect(avisos.join(), contains('icon_url'));
     });
 
-    test('icono/banner/url vacíos: no configurados, sin aviso',
-        () async {
-      final f = await _toml(dir,
-          '[server]\nicon_url = ""\nbanner_url = ""\nurl = ""\n');
+    test('icono/banner/url vacíos: no configurados, sin aviso', () async {
+      final f = await _toml(
+          dir, '[server]\nicon_url = ""\nbanner_url = ""\nurl = ""\n');
       final (c, avisos) = RelayConfig.load(path: f.path, environment: {});
       expect(c.iconUrl, isNull);
       expect(c.bannerUrl, isNull);
@@ -124,11 +122,11 @@ max_message = 65536
 
     test('entorno pisa al TOML; RELAY_RAM_MB reparte', () async {
       final f = await _toml(dir, '[server]\nmin_pow = 8\n');
-      final (c, _) = RelayConfig.load(
-          path: f.path, environment: {'RELAY_MIN_POW': '12'});
+      final (c, _) =
+          RelayConfig.load(path: f.path, environment: {'RELAY_MIN_POW': '12'});
       expect(c.minPow, 12);
-      final (chico, _) = RelayConfig.load(
-          path: f.path, environment: {'RELAY_RAM_MB': '128'});
+      final (chico, _) =
+          RelayConfig.load(path: f.path, environment: {'RELAY_RAM_MB': '128'});
       expect(chico.totalCacheMb, lessThan(160));
       expect(chico.groupsCacheMb, lessThan(c.groupsCacheMb));
     });
@@ -137,8 +135,8 @@ max_message = 65536
   group('cache LRU por bytes', () {
     test('desaloja el más viejo hasta entrar en su MB', () {
       final cache = CacheLruBytes<String, String>(
-        presupuestoBytes: 100,
-        estimarBytes: (k, v) => k.length + v.length,
+        byteBudget: 100,
+        estimateBytes: (k, v) => k.length + v.length,
       );
       cache.save('a', 'x' * 40);
       cache.save('b', 'x' * 40);
@@ -151,8 +149,8 @@ max_message = 65536
 
     test('entrada más grande que el presupuesto no se guarda', () {
       final cache = CacheLruBytes<String, String>(
-        presupuestoBytes: 10,
-        estimarBytes: (k, v) => k.length + v.length,
+        byteBudget: 10,
+        estimateBytes: (k, v) => k.length + v.length,
       );
       cache.save('a', 'x' * 50);
       expect(cache.length, 0);
@@ -160,8 +158,8 @@ max_message = 65536
 
     test('presupuestos independientes: llenar uno no desaloja otro', () {
       CacheLruBytes<String, String> nuevo() => CacheLruBytes(
-            presupuestoBytes: 100,
-            estimarBytes: (k, v) => k.length + v.length,
+            byteBudget: 100,
+            estimateBytes: (k, v) => k.length + v.length,
           );
       final grupos = nuevo();
       final verificacion = nuevo();
@@ -175,8 +173,8 @@ max_message = 65536
   });
 
   group('enfriamiento de reconexión por IP', () {
-    Future<({RelayNostr relay, SqliteStore almacen, Directory dir})>
-        levantar(RelayConfig config) async {
+    Future<({RelayNostr relay, SqliteStore almacen, Directory dir})> levantar(
+        RelayConfig config) async {
       final dir = await Directory.systemTemp.createTemp('config_ws');
       final almacen = SqliteStore.open('${dir.path}/relay.db', config);
       final relay = RelayNostr(almacen, config: config);
@@ -187,8 +185,8 @@ max_message = 65536
     test('abuso enfría, cierre normal no, espera=0 desactiva', () async {
       // Abuso: tope 1 por IP, la segunda conexión se rechaza y
       // marca la IP; al cerrar la primera, reconectar espera.
-      final config = RelayConfig(
-          maxConnectionsPerIp: 1, reconnectWaitSeconds: 5);
+      final config =
+          RelayConfig(maxConnectionsPerIp: 1, reconnectWaitSeconds: 5);
       final r = await levantar(config);
       addTearDown(() async {
         await r.relay.detener();
@@ -251,8 +249,8 @@ max_message = 65536
         await r.dir.delete(recursive: true);
       });
       final cliente = HttpClient();
-      final req =
-          await cliente.getUrl(Uri.parse('http://127.0.0.1:${r.relay.puerto}/'));
+      final req = await cliente
+          .getUrl(Uri.parse('http://127.0.0.1:${r.relay.puerto}/'));
       final resp = await req.close();
       final info = jsonDecode(await resp.transform(utf8.decoder).join())
           as Map<String, dynamic>;

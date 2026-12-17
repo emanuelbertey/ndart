@@ -167,7 +167,7 @@ void main() {
                 ['p', beto.publicKey],
                 ['P', ana.publicKey],
                 ['e', nota.id],
-                ['preimage', bytesAHex(preimage)],
+                ['preimage', bytesToHex(preimage)],
               ]),
         ];
     var reloj = 20;

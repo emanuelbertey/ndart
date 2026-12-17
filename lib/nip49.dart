@@ -84,7 +84,7 @@ String cifrarClavePrivadaNip49(List<int> privada, String password,
   final clave = _claveSimetrica(password, salReal, logN);
   try {
     final cifrado =
-        cifrarXChaCha20Poly1305(clave, nonceReal, privada, [seguridad]);
+        encryptXChaCha20Poly1305(clave, nonceReal, privada, [seguridad]);
     return bech32Encode('ncryptsec', [
       2, // versión
       logN,
@@ -132,8 +132,8 @@ String cifrarClavePrivadaNip49(List<int> privada, String password,
   }
   final clave = _claveSimetrica(password, sal, logN);
   try {
-    final privada = descifrarXChaCha20Poly1305(
-        clave, nonce, carga.sublist(43), [seguridad]);
+    final privada =
+        decryptXChaCha20Poly1305(clave, nonce, carga.sublist(43), [seguridad]);
     return (privateKey: privada, seguridad: seguridad, logN: logN);
   } finally {
     clave.fillRange(0, clave.length, 0);

@@ -39,13 +39,13 @@ class CacheGrupos {
   /// sets.
   CacheGrupos(this.config)
       : estados = CacheLruBytes<String, Object?>(
-          presupuestoBytes: config.groupBytes * 3 ~/ 4,
-          estimarBytes: _estimarEstado,
+          byteBudget: config.groupBytes * 3 ~/ 4,
+          estimateBytes: _estimarEstado,
         ),
         ocultos = CacheLruBytes<String,
             ({Set<String> mensajes, Set<String> metadatos})>(
-          presupuestoBytes: config.groupBytes ~/ 4,
-          estimarBytes: (clave, v) =>
+          byteBudget: config.groupBytes ~/ 4,
+          estimateBytes: (clave, v) =>
               clave.length +
               64 +
               v.mensajes.fold<int>(0, (s, id) => s + id.length + 48) +

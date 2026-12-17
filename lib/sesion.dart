@@ -871,7 +871,7 @@ class Sesion {
     var desafio = desafios[ws];
     if (desafio == null) {
       final rnd = Random.secure();
-      desafio = bytesAHex(List.generate(32, (_) => rnd.nextInt(256)));
+      desafio = bytesToHex(List.generate(32, (_) => rnd.nextInt(256)));
       desafios[ws] = desafio;
     }
     enviar(ws, ['AUTH', desafio]);

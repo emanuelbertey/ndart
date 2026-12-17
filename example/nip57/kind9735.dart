@@ -138,7 +138,7 @@ void main() {
           ['p', recipient.publicKey],
           ['P', sender.publicKey],
           ['e', note.id],
-          ['preimage', bytesAHex(preimage)],
+          ['preimage', bytesToHex(preimage)],
         ],
       );
 

@@ -31,8 +31,8 @@ RegistroNegentropy reg(int ts, Uint8List id) => RegistroNegentropy(ts, id);
   var msg = a.initiate();
   for (var ronda = 1; ronda <= 100; ronda++) {
     final rb = b.reconcile(msg);
-    haveB.addAll(rb.have.map(bytesAHex));
-    needB.addAll(rb.need.map(bytesAHex));
+    haveB.addAll(rb.have.map(bytesToHex));
+    needB.addAll(rb.need.map(bytesToHex));
     if (rb.respuesta == null) {
       return (
         haveA: haveA,
@@ -43,8 +43,8 @@ RegistroNegentropy reg(int ts, Uint8List id) => RegistroNegentropy(ts, id);
       );
     }
     final ra = a.reconcile(rb.respuesta!);
-    haveA.addAll(ra.have.map(bytesAHex));
-    needA.addAll(ra.need.map(bytesAHex));
+    haveA.addAll(ra.have.map(bytesToHex));
+    needA.addAll(ra.need.map(bytesToHex));
     if (ra.respuesta == null) {
       return (
         haveA: haveA,
@@ -62,36 +62,36 @@ RegistroNegentropy reg(int ts, Uint8List id) => RegistroNegentropy(ts, id);
 void main() {
   group('vectores (mismos que banco/negentropy_proto.py)', () {
     test('varint base128 MSB primero', () {
-      expect(bytesAHex(codificarVarintNegentropy(0)), '00');
-      expect(bytesAHex(codificarVarintNegentropy(127)), '7f');
-      expect(bytesAHex(codificarVarintNegentropy(128)), '8100');
-      expect(bytesAHex(codificarVarintNegentropy(300)), '822c');
-      expect(bytesAHex(codificarVarintNegentropy(16384)), '818000');
+      expect(bytesToHex(codificarVarintNegentropy(0)), '00');
+      expect(bytesToHex(codificarVarintNegentropy(127)), '7f');
+      expect(bytesToHex(codificarVarintNegentropy(128)), '8100');
+      expect(bytesToHex(codificarVarintNegentropy(300)), '822c');
+      expect(bytesToHex(codificarVarintNegentropy(16384)), '818000');
     });
 
     test('fingerprint', () {
       expect(
-          bytesAHex(huellaNegentropy([])), '7f9c9e31ac8256ca2f258583df262dbc');
-      expect(bytesAHex(huellaNegentropy([idByte(0)])),
+          bytesToHex(huellaNegentropy([])), '7f9c9e31ac8256ca2f258583df262dbc');
+      expect(bytesToHex(huellaNegentropy([idByte(0)])),
           '1fd4247443c9440cb3c48c2885193719');
       expect(
-          bytesAHex(huellaNegentropy([
+          bytesToHex(huellaNegentropy([
             Uint8List.fromList([1, ...List.filled(31, 0)])
           ])),
           '2e255099d6d6bee307c8e7075acc78f9');
       // Carry entre limbs y desborde mód 2^256 (suma en limbs de
       // 32 bits, no BigInt): 0xff..ff + 0xff..ff y 0xff..ff + 1.
-      expect(bytesAHex(huellaNegentropy([idByte(0xff), idByte(0xff)])),
+      expect(bytesToHex(huellaNegentropy([idByte(0xff), idByte(0xff)])),
           'c66ec0b91041dd7d6987a5478d39fdb0');
       expect(
-          bytesAHex(huellaNegentropy([
+          bytesToHex(huellaNegentropy([
             idByte(0xff),
             Uint8List.fromList([1, ...List.filled(31, 0)])
           ])),
           '58cc2f44d3a27866874701fbad573da9');
       // Carry del primer limb al segundo.
       expect(
-          bytesAHex(huellaNegentropy([
+          bytesToHex(huellaNegentropy([
             Uint8List.fromList([0xff, 0xff, 0xff, 0xff, ...List.filled(28, 0)]),
             Uint8List.fromList([1, ...List.filled(31, 0)])
           ])),
@@ -99,17 +99,17 @@ void main() {
     });
 
     test('mensaje inicial idéntico al espejo Python', () {
-      expect(bytesAHex(Negentropy([]).initiate()),
+      expect(bytesToHex(Negentropy([]).initiate()),
           '610000017f9c9e31ac8256ca2f258583df262dbc');
       final fijo = [
         reg(1000, idByte(0x11)),
         reg(1000, idByte(0x22)),
         reg(2000, idByte(0x33)),
       ];
-      expect(bytesAHex(Negentropy(fijo).initiate()),
+      expect(bytesToHex(Negentropy(fijo).initiate()),
           '61000001269c730e8b5034c65f0d6f4ce45e4287');
       // El orden de entrada no importa: se ordena adentro.
-      expect(bytesAHex(Negentropy(fijo.reversed).initiate()),
+      expect(bytesToHex(Negentropy(fijo.reversed).initiate()),
           '61000001269c730e8b5034c65f0d6f4ce45e4287');
     });
 
@@ -135,7 +135,7 @@ void main() {
         0x00, 0x00, 0x00, // bound infinito, modo Skip
       ];
       final r = neg.reconcile(mensaje);
-      expect(bytesAHex(r.respuesta!), '61030000030000000000');
+      expect(bytesToHex(r.respuesta!), '61030000030000000000');
       expect(r.have, isEmpty);
       expect(r.need, isEmpty);
     });
@@ -188,7 +188,7 @@ void main() {
       ];
       for (final malo in casos) {
         expect(() => Negentropy([]).reconcile(malo), throwsFormatException,
-            reason: bytesAHex(malo));
+            reason: bytesToHex(malo));
       }
     });
 
@@ -198,7 +198,7 @@ void main() {
       expect(() => RegistroNegentropy.hex(0, 'abcd'), throwsArgumentError);
       final r = RegistroNegentropy.hex(5, 'ab' * 32);
       expect(r.timestamp, 5);
-      expect(bytesAHex(r.id), 'ab' * 32);
+      expect(bytesToHex(r.id), 'ab' * 32);
       // Duplicados exactos se descartan, vengan ordenados o no;
       // mismo id con otro timestamp es otro registro.
       expect(Negentropy([reg(1, idByte(1)), reg(1, idByte(1))]).recordCount, 1);
@@ -222,7 +222,7 @@ void main() {
       ];
       final a = Negentropy(fijo), b = Negentropy(fijo);
       final rb = b.reconcile(a.initiate());
-      expect(bytesAHex(rb.respuesta!), '61000000'); // rango inf, Skip
+      expect(bytesToHex(rb.respuesta!), '61000000'); // rango inf, Skip
       final ra = a.reconcile(rb.respuesta!);
       expect(ra.respuesta, isNull);
       expect(ra.have, isEmpty);
@@ -235,8 +235,8 @@ void main() {
       final b = Negentropy(
           [reg(100, idByte(1)), reg(200, idByte(9)), reg(400, idByte(4))]);
       final r = conversar(a, b);
-      expect(r.haveA.toSet(), {bytesAHex(idByte(2)), bytesAHex(idByte(3))});
-      expect(r.needA.toSet(), {bytesAHex(idByte(4)), bytesAHex(idByte(9))});
+      expect(r.haveA.toSet(), {bytesToHex(idByte(2)), bytesToHex(idByte(3))});
+      expect(r.needA.toSet(), {bytesToHex(idByte(4)), bytesToHex(idByte(9))});
       expect(r.haveB.toSet(), r.needA.toSet());
       expect(r.needB.toSet(), r.haveA.toSet());
     });
@@ -255,8 +255,8 @@ void main() {
         for (final r in universo)
           if (rng.nextDouble() < 0.7) r
       ];
-      final idsA = setA.map((r) => bytesAHex(r.id)).toSet();
-      final idsB = setB.map((r) => bytesAHex(r.id)).toSet();
+      final idsA = setA.map((r) => bytesToHex(r.id)).toSet();
+      final idsB = setB.map((r) => bytesToHex(r.id)).toSet();
       final r = conversar(Negentropy(setA), Negentropy(setB));
       expect(r.haveA.toSet(), idsA.difference(idsB));
       expect(r.needA.toSet(), idsB.difference(idsA));
@@ -272,8 +272,8 @@ void main() {
       final universo = [for (var i = 0; i < 500; i++) reg(777, idSemilla(i))];
       final setA = universo.where((r) => r.id[0] % 3 != 0).toList();
       final setB = universo.where((r) => r.id[0] % 4 != 0).toList();
-      final idsA = setA.map((r) => bytesAHex(r.id)).toSet();
-      final idsB = setB.map((r) => bytesAHex(r.id)).toSet();
+      final idsA = setA.map((r) => bytesToHex(r.id)).toSet();
+      final idsB = setB.map((r) => bytesToHex(r.id)).toSet();
       final r = conversar(Negentropy(setA), Negentropy(setB));
       expect(r.haveA.toSet(), idsA.difference(idsB));
       expect(r.needA.toSet(), idsB.difference(idsA));
@@ -285,7 +285,7 @@ void main() {
       final muchos = [
         for (var i = 0; i < 300; i++) reg(1000 + i, idSemilla(i))
       ];
-      final ids = muchos.map((r) => bytesAHex(r.id)).toSet();
+      final ids = muchos.map((r) => bytesToHex(r.id)).toSet();
 
       var r = conversar(Negentropy([]), Negentropy(muchos));
       expect(r.needA.toSet(), ids);
@@ -315,7 +315,7 @@ void main() {
       final neg = Negentropy([reg(100, a), reg(101, a), reg(102, b)]);
       final r = neg.reconcile(idList([b, b, c, a]));
       expect(r.have, isEmpty);
-      expect(r.need.map(bytesAHex), [bytesAHex(c)]);
+      expect(r.need.map(bytesToHex), [bytesToHex(c)]);
 
       final iguales = Negentropy([reg(100, a), reg(101, a), reg(102, b)])
           .reconcile(idList([b, a]));
@@ -330,8 +330,8 @@ void main() {
         for (var i = 400; i < 800; i++) reg(1000 + i, idSemilla(i))
       ];
       final r = conversar(Negentropy(setA), Negentropy(setB));
-      expect(r.haveA.toSet(), setA.map((e) => bytesAHex(e.id)).toSet());
-      expect(r.needA.toSet(), setB.map((e) => bytesAHex(e.id)).toSet());
+      expect(r.haveA.toSet(), setA.map((e) => bytesToHex(e.id)).toSet());
+      expect(r.needA.toSet(), setB.map((e) => bytesToHex(e.id)).toSet());
       expect(r.rondas, lessThan(20));
     });
   });

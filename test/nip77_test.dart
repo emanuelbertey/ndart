@@ -33,8 +33,10 @@ void main() {
     cli.enviar([
       'NEG-OPEN',
       'sync1',
-      {'kinds': [1]},
-      bytesAHex(neg.initiate())
+      {
+        'kinds': [1]
+      },
+      bytesToHex(neg.initiate())
     ]);
     final have = <String>{};
     final need = <String>{};
@@ -42,11 +44,11 @@ void main() {
     while (rondas++ < 20) {
       final m = await cli.siguiente();
       expect(m[0], 'NEG-MSG', reason: '$m');
-      final r = neg.reconcile(hexABytes(m[2] as String));
-      have.addAll(r.have.map(bytesAHex));
-      need.addAll(r.need.map(bytesAHex));
+      final r = neg.reconcile(hexToBytes(m[2] as String));
+      have.addAll(r.have.map(bytesToHex));
+      need.addAll(r.need.map(bytesToHex));
       if (r.respuesta == null) break;
-      cli.enviar(['NEG-MSG', 'sync1', bytesAHex(r.respuesta!)]);
+      cli.enviar(['NEG-MSG', 'sync1', bytesToHex(r.respuesta!)]);
       // Respuesta todo-Skip = rangos resueltos: el relay no
       // contesta nada más, no hay que esperarlo.
       if (Negentropy([]).reconcile(r.respuesta!).respuesta == null) break;
@@ -64,7 +66,9 @@ void main() {
     cli.enviar([
       'NEG-OPEN',
       'malo',
-      {'kinds': ['x']},
+      {
+        'kinds': ['x']
+      },
       '61'
     ]);
     m = await cli.siguiente();
@@ -72,7 +76,9 @@ void main() {
     cli.enviar([
       'NEG-OPEN',
       'dm',
-      {'kinds': [1059]},
+      {
+        'kinds': [1059]
+      },
       '61'
     ]);
     m = await cli.siguiente();

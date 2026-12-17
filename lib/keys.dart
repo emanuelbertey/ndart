@@ -70,7 +70,7 @@ class NostrKeys {
       final punto = multiply(d, generator)!;
       final dEfectiva = punto.$2.isOdd ? n - d : d;
       return NostrKeys(
-          bytesAHex(toBytes(dEfectiva)), bytesAHex(toBytes(punto.$1)));
+          bytesToHex(toBytes(dEfectiva)), bytesToHex(toBytes(punto.$1)));
     }
   }
 
@@ -86,14 +86,14 @@ class NostrKeys {
     if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(privateKeyHex)) {
       throw FormatException('clave privada: se esperan 64 hex en minúscula');
     }
-    final d = toInt(hexABytes(privateKeyHex));
+    final d = toInt(hexToBytes(privateKeyHex));
     if (d == BigInt.zero || d >= n) {
       throw FormatException('clave privada fuera de rango');
     }
     final punto = multiply(d, generator)!;
     final dEfectiva = punto.$2.isOdd ? n - d : d;
     return NostrKeys(
-        bytesAHex(toBytes(dEfectiva)), bytesAHex(toBytes(punto.$1)));
+        bytesToHex(toBytes(dEfectiva)), bytesToHex(toBytes(punto.$1)));
   }
 
   /// BIP-340 Schnorr signature over a 32-byte message (in
@@ -104,23 +104,22 @@ class NostrKeys {
   /// only to reproduce the official test vectors. Signing
   /// the same message twice therefore yields different,
   /// equally valid signatures.
-  String sign(List<int> mensaje32, {List<int>? aux}) {
+  String sign(List<int> message32, {List<int>? aux}) {
     if (aux != null && aux.length != 32) {
       throw ArgumentError('aux_rand BIP-340 de 32 bytes');
     }
-    final d = toInt(hexABytes(privateKey));
-    final pub = hexABytes(publicKey);
+    final d = toInt(hexToBytes(privateKey));
+    final pub = hexToBytes(publicKey);
     aux ??= Uint8List.fromList(
         List.generate(32, (_) => Random.secure().nextInt(256)));
     final t = toBytes(d ^ toInt(taggedHash('BIP0340/aux', [aux])));
-    final k0 =
-        toInt(taggedHash('BIP0340/nonce', [t, pub, mensaje32])) % n;
+    final k0 = toInt(taggedHash('BIP0340/nonce', [t, pub, message32])) % n;
     if (k0 == BigInt.zero) throw StateError('nonce cero, reintentar');
     final r = multiply(k0, generator)!;
     final k = r.$2.isOdd ? n - k0 : k0;
-    final e = toInt(taggedHash(
-            'BIP0340/challenge', [toBytes(r.$1), pub, mensaje32])) %
+    final e = toInt(
+            taggedHash('BIP0340/challenge', [toBytes(r.$1), pub, message32])) %
         n;
-    return bytesAHex([...toBytes(r.$1), ...toBytes((k + e * d) % n)]);
+    return bytesToHex([...toBytes(r.$1), ...toBytes((k + e * d) % n)]);
   }
 }

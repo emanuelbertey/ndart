@@ -44,9 +44,9 @@ class ConteosSqlite {
   final RelayConfig config;
 
   late final _conteosCache = CacheLruBytes<String, (int, int, int)>(
-    presupuestoBytes: config.countBytes,
+    byteBudget: config.countBytes,
     // Clave (consulta traducida) + 3 enteros + overhead.
-    estimarBytes: (clave, _) => clave.length + 64,
+    estimateBytes: (clave, _) => clave.length + 64,
   );
 
   final Database _db;

@@ -186,7 +186,7 @@ String? _coordenadaManifiesto(List<String> tag, String nombre) {
   final kind = valor.substring(0, i1);
   final pubkey = valor.substring(i1 + 1, i2);
   final d = valor.substring(i2 + 1);
-  if (!esHexMinuscula(pubkey, 64) ||
+  if (!isLowercaseHex(pubkey, 64) ||
       (kind == '$kindRootNsite' && d.isNotEmpty) ||
       (kind == '$kindNamedNsite' && !_dNombrado(d)) ||
       (kind != '$kindRootNsite' && kind != '$kindNamedNsite')) {
@@ -240,7 +240,7 @@ String? invalidNsiteReason(Event evento) {
       return _invalido('path "${tag[1]}" no es ruta absoluta '
           'terminada en archivo con extensión');
     }
-    if (!esHexMinuscula(tag[2], 64)) {
+    if (!isLowercaseHex(tag[2], 64)) {
       return _invalido('hash del path "${tag[1]}" no es '
           'sha256 hex64 en minúscula');
     }
@@ -261,7 +261,7 @@ String? invalidNsiteReason(Event evento) {
   }
   if (xs.isNotEmpty) {
     final x = xs.single;
-    if (x.length != 3 || x[2] != 'aggregate' || !esHexMinuscula(x[1], 64)) {
+    if (x.length != 3 || x[2] != 'aggregate' || !isLowercaseHex(x[1], 64)) {
       return _invalido('tag x debe ser '
           '["x", "<sha256 hex64>", "aggregate"]');
     }
@@ -355,7 +355,7 @@ String? invalidNsiteReason(Event evento) {
         kindApp == null ||
         kindApp < 30000 ||
         kindApp > 39999 ||
-        !esHexMinuscula(valor.substring(i1 + 1, i2), 64) ||
+        !isLowercaseHex(valor.substring(i1 + 1, i2), 64) ||
         valor.substring(i2 + 1).isEmpty) {
       return _invalido('tag app no es coordenada direccionable '
           'kind:pubkey:d');

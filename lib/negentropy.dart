@@ -78,7 +78,7 @@ class RegistroNegentropy {
     if (idHex.length != 64) {
       throw ArgumentError.value(idHex, 'idHex', 'debe tener 64 caracteres');
     }
-    return RegistroNegentropy(timestamp, hexABytes(idHex));
+    return RegistroNegentropy(timestamp, hexToBytes(idHex));
   }
 }
 
@@ -165,7 +165,7 @@ class _Bound {
   _Bound(this.timestamp, [Uint8List? prefijo])
       : prefijo = prefijo ?? Uint8List(0);
 
-  String get clave => '${timestamp ?? -1}:${bytesAHex(prefijo)}';
+  String get clave => '${timestamp ?? -1}:${bytesToHex(prefijo)}';
 
   /// Orden entre bounds: infinito al final; ante igual timestamp,
   /// prefijo lexicográfico (el más corto primero si es prefijo).
@@ -337,7 +337,7 @@ class Negentropy {
       // registros y el set de claves hex para deduplicar que
       // había antes (NEG-OPEN máximo 601,1 -> 174,2 ms de
       // mediana con banco/bench_neg_huella.py, junto con la
-      // huella en limbs y hexABytes por nibbles). Si la entrada no
+      // huella en limbs y hexToBytes por nibbles). Si la entrada no
       // viene ordenada se ordena igual que siempre.
       if (ordenado &&
           items.isNotEmpty &&

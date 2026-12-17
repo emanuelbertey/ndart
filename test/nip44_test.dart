@@ -23,14 +23,12 @@ void main() {
       'c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5';
   const conversacionHex =
       'c41c775356fd92eadc63ff5a0dc1da211b268cbea22316767095b2871ea1412d';
-  final conversacion = hexABytes(conversacionHex);
+  final conversacion = hexToBytes(conversacionHex);
   final nonceUno = [...List.filled(31, 0), 1];
 
   test('clave de conversación oficial y simétrica', () {
-    expect(bytesAHex(claveConversacionNip44(sec1, pub2)),
-        conversacionHex);
-    expect(bytesAHex(claveConversacionNip44(sec2, pub1)),
-        conversacionHex);
+    expect(bytesToHex(claveConversacionNip44(sec1, pub2)), conversacionHex);
+    expect(bytesToHex(claveConversacionNip44(sec2, pub1)), conversacionHex);
   });
 
   test('payload oficial exacto y vuelta', () {
@@ -43,8 +41,7 @@ void main() {
     expect(descifrarNip44(payload, conversacion), 'a');
   });
 
-  test('ida y vuelta entre dos claves, unicode y bordes de relleno',
-      () {
+  test('ida y vuelta entre dos claves, unicode y bordes de relleno', () {
     for (final texto in [
       'hola, ¿tomamos mate? 🧉',
       'x' * 32,
@@ -76,12 +73,9 @@ void main() {
   test('prefijo extendido: sha256 del payload oficial', () {
     // Tabla de la spec: 'a' repetida, misma conversación y nonce.
     final casos = {
-      65535:
-          '6d8c2810d1e870fbaa1f0a0937126cca837a15f9260e27060c331d70a3c0bc84',
-      65536:
-          'b7b4edb36ba92e267d322d56d9aebc22e7fa96ff52e3c12adc07f07a43cbc616',
-      65537:
-          'eeb7c7c5373894ea2c1547cfd3ccb15d5a0b2d619da852e5c79df792dcc9e435',
+      65535: '6d8c2810d1e870fbaa1f0a0937126cca837a15f9260e27060c331d70a3c0bc84',
+      65536: 'b7b4edb36ba92e267d322d56d9aebc22e7fa96ff52e3c12adc07f07a43cbc616',
+      65537: 'eeb7c7c5373894ea2c1547cfd3ccb15d5a0b2d619da852e5c79df792dcc9e435',
     };
     for (final caso in casos.entries) {
       final texto = 'a' * caso.key;
@@ -94,10 +88,9 @@ void main() {
 
   test('rechazos: vacío, versión, MAC, clave y pubkey inválida', () {
     expect(() => cifrarNip44('', conversacion), throwsArgumentError);
-    expect(() => descifrarNip44('#loquesea', conversacion),
-        throwsFormatException);
-    expect(() => descifrarNip44('Ag==', conversacion),
-        throwsFormatException);
+    expect(
+        () => descifrarNip44('#loquesea', conversacion), throwsFormatException);
+    expect(() => descifrarNip44('Ag==', conversacion), throwsFormatException);
     final payload = cifrarNip44('secreto', conversacion);
     final crudo = base64.decode(payload);
     crudo[40] ^= 1; // tocar el cifrado rompe el MAC
@@ -106,8 +99,7 @@ void main() {
     final otra = claveConversacionNip44(sec1, pub1);
     expect(() => descifrarNip44(payload, otra), throwsFormatException);
     final versionMala = base64.decode(payload)..[0] = 3;
-    expect(
-        () => descifrarNip44(base64.encode(versionMala), conversacion),
+    expect(() => descifrarNip44(base64.encode(versionMala), conversacion),
         throwsFormatException);
     expect(
         () => claveConversacionNip44(

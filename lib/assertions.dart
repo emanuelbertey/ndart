@@ -154,12 +154,12 @@ String? _motivoAsercion(Event evento) {
   String? tipoExterno;
   switch (kind) {
     case 30382:
-      if (!esHexMinuscula(sujeto, 64)) {
+      if (!isLowercaseHex(sujeto, 64)) {
         return _invalido('d de 30382 debe ser la pubkey del '
             'usuario, hex de 64');
       }
     case 30383:
-      if (!esHexMinuscula(sujeto, 64)) {
+      if (!isLowercaseHex(sujeto, 64)) {
         return _invalido('d de 30383 debe ser el id del '
             'evento, hex de 64');
       }
@@ -172,7 +172,7 @@ String? _motivoAsercion(Event evento) {
           sujeto.substring(0, i1) != '$kindSujeto' ||
           kindSujeto < 30000 ||
           kindSujeto >= 40000 ||
-          !esHexMinuscula(sujeto.substring(i1 + 1, i2), 64)) {
+          !isLowercaseHex(sujeto.substring(i1 + 1, i2), 64)) {
         return _invalido('d de 30384 debe ser coordenada '
             'direccionable kind:pubkey:d (kind 30000-39999)');
       }
@@ -304,7 +304,7 @@ String? _motivoProveedores(Event evento) {
       return _invalido('declaración "${t[0]}" debe ser '
           '"<kind 30382-30385>:<tag de resultado de ese kind>"');
     }
-    if (t.length != 3 || !esHexMinuscula(t[1], 64) || !_esRelayWs(t[2])) {
+    if (t.length != 3 || !isLowercaseHex(t[1], 64) || !_esRelayWs(t[2])) {
       return _invalido('declaración "${t[0]}" debe ser '
           '["${t[0]}", <pubkey del servicio>, <relay ws(s)>]');
     }

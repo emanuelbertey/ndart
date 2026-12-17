@@ -139,7 +139,7 @@ String? invalidDirectMessageReason(Event evento) {
         return invalido('kind 4 con más de un tag p: '
             'un solo destinatario');
       }
-      if (tag.length < 2 || tag.length > 3 || !esHexMinuscula(tag[1], 64)) {
+      if (tag.length < 2 || tag.length > 3 || !isLowercaseHex(tag[1], 64)) {
         return invalido('tag p de kind 4 debe ser pubkey '
             'hex64 con relay hint opcional');
       }
@@ -153,7 +153,7 @@ String? invalidDirectMessageReason(Event evento) {
         return invalido('kind 4 con más de un tag e: '
             'un solo mensaje anterior');
       }
-      if (tag.length < 2 || tag.length > 3 || !esHexMinuscula(tag[1], 64)) {
+      if (tag.length < 2 || tag.length > 3 || !isLowercaseHex(tag[1], 64)) {
         return invalido('tag e de kind 4 debe ser id '
             'hex64 con relay hint opcional');
       }

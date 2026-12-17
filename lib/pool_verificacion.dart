@@ -147,7 +147,7 @@ class PoolVerificacion {
   }
 
   ResultadoFirma _local(String pubkey, String idEvento, String sig) =>
-      verifySignature(pubkey, hexABytes(idEvento), sig)
+      verifySignature(pubkey, hexToBytes(idEvento), sig)
           ? ResultadoFirma.valida
           : ResultadoFirma.invalida;
 
@@ -314,14 +314,14 @@ void _verificador(SendPort principal) {
       'ffcf336e61af4c25c05ac3ae952d1ced889ed655b67790891222aaa15b99fdd';
   for (var i = 0; i < 30; i++) {
     verifySignature(
-        pubkeyCalentamiento, hexABytes(idCalentamiento), sigCalentamiento);
+        pubkeyCalentamiento, hexToBytes(idCalentamiento), sigCalentamiento);
   }
   final puerto = ReceivePort();
   principal.send(puerto.sendPort);
   puerto.listen((mensaje) {
     final m = mensaje as List;
     final ok = verifySignature(
-        m[1] as String, hexABytes(m[2] as String), m[3] as String);
+        m[1] as String, hexToBytes(m[2] as String), m[3] as String);
     principal.send([m[0], ok]);
   });
 }

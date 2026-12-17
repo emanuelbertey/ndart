@@ -133,7 +133,7 @@ Event minePow(NostrKeys claves,
         kind: kind,
         tags: conNonce,
         content: content,
-        sig: claves.sign(hexABytes(id)),
+        sig: claves.sign(hexToBytes(id)),
       );
     }
   }

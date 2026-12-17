@@ -43,7 +43,6 @@
 /// use it.
 library;
 
-
 import 'event.dart';
 import 'hex.dart';
 import 'limites.dart';
@@ -304,7 +303,7 @@ String? _vidriera(Event evento) {
     }
     final vistos = <String>{};
     for (final pk in comerciantes) {
-      if (pk is! String || !esHexMinuscula(pk, 64) || !vistos.add(pk)) {
+      if (pk is! String || !isLowercaseHex(pk, 64) || !vistos.add(pk)) {
         return _invalido('merchants de vidriera debe ser lista '
             'de pubkeys hex64 sin repetir');
       }
@@ -317,7 +316,7 @@ String? _oferta(Event evento) {
   final es = _tags(evento, 'e');
   if (es.length != 1 ||
       es.single.length < 2 ||
-      !esHexMinuscula(es.single[1], 64)) {
+      !isLowercaseHex(es.single[1], 64)) {
     return _invalido('oferta 1021 exige un solo tag e con el '
         'id hex64 de la subasta');
   }
@@ -333,7 +332,7 @@ String? _oferta(Event evento) {
 String? _confirmacion(Event evento) {
   final es = _tags(evento, 'e');
   if (es.length != 2 ||
-      es.any((t) => t.length < 2 || !esHexMinuscula(t[1], 64)) ||
+      es.any((t) => t.length < 2 || !isLowercaseHex(t[1], 64)) ||
       es[0][1] == es[1][1]) {
     return _invalido('confirmación 1022 exige dos tags e '
         'hex64 distintos: oferta y subasta');

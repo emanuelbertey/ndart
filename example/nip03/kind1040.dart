@@ -51,7 +51,7 @@ String _ots(String id) {
     ...magia,
     ..._varuint(1), // version
     0x08, // sha256 digest follows
-    ...hexABytes(id),
+    ...hexToBytes(id),
     0xf0, ..._varbytes(List.filled(32, 0xab)), // append
     0x08, // sha256
     0x00, ...tagBitcoin, ..._varbytes(_varuint(810391)),

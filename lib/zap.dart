@@ -476,7 +476,7 @@ String? invalidZapReason(Event evento) {
         'SHA-256 del tag description');
   }
   if (preimage.isNotEmpty &&
-      sha256.convert(hexABytes(preimage[1])).toString() != factura.pago) {
+      sha256.convert(hexToBytes(preimage[1])).toString() != factura.pago) {
     return _invalido('el SHA-256 del preimage no es el '
         'payment_hash de la factura');
   }

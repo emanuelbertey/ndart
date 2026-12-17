@@ -225,8 +225,7 @@ String? _motivoInfoInvalido(Event evento, String Function(String) invalido) {
   return null;
 }
 
-String? _motivoPrivadoInvalido(
-    Event evento, String Function(String) invalido) {
+String? _motivoPrivadoInvalido(Event evento, String Function(String) invalido) {
   final kind = evento.kind;
   String? destinatario;
   String? esquema;
@@ -240,7 +239,7 @@ String? _motivoPrivadoInvalido(
           return invalido('kind $kind con más de un tag p: '
               'un solo destinatario');
         }
-        if (tag.length < 2 || tag.length > 3 || !esHexMinuscula(tag[1], 64)) {
+        if (tag.length < 2 || tag.length > 3 || !isLowercaseHex(tag[1], 64)) {
           return invalido('tag p de kind $kind debe ser pubkey '
               'hex64 con relay hint opcional');
         }
@@ -267,14 +266,14 @@ String? _motivoPrivadoInvalido(
           return invalido('kind 23195 con más de un tag e: '
               'responde a un solo pedido');
         }
-        if (tag.length < 2 || tag.length > 4 || !esHexMinuscula(tag[1], 64)) {
+        if (tag.length < 2 || tag.length > 4 || !isLowercaseHex(tag[1], 64)) {
           return invalido('tag e de kind 23195 debe ser id hex64 '
               'del pedido, relay hint y pubkey opcionales');
         }
         if (tag.length >= 3 && tag[2].isNotEmpty && !_urlRelayValida(tag[2])) {
           return invalido('relay hint de e en kind 23195 no es ws(s)');
         }
-        if (tag.length == 4 && !esHexMinuscula(tag[3], 64)) {
+        if (tag.length == 4 && !isLowercaseHex(tag[3], 64)) {
           return invalido('pubkey del tag e en kind 23195 no es hex64');
         }
       case 'd':

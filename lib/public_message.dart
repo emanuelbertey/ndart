@@ -81,7 +81,7 @@ String? invalidPublicMessageReason(Event evento) {
       return _invalido('tag p debe ser ["p", <pubkey>, '
           '<relay hint?>]');
     }
-    if (!esHexMinuscula(tag[1], 64)) {
+    if (!isLowercaseHex(tag[1], 64)) {
       return _invalido('destinatario p debe ser pubkey '
           'hex64 en minúscula');
     }

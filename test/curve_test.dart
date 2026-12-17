@@ -9,10 +9,10 @@ void main() {
   test('1G, 2G conocido, nG infinito, (n-1)G = -G', () {
     expect(multiply(BigInt.one, generator), generator);
     final dosG = multiply(BigInt.two, generator)!;
-    expect(bytesAHex(toBytes(dosG.$1)),
+    expect(bytesToHex(toBytes(dosG.$1)),
         'c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5');
     expect(
-        bytesAHex(toBytes(dosG.$2)),
+        bytesToHex(toBytes(dosG.$2)),
         '1ae168fea63dc339a3c58419466ceaee f7f632653266d0e1236431a950cfe52a'
             .replaceAll(' ', ''));
     expect(multiply(n, generator), isNull);
@@ -51,8 +51,7 @@ void main() {
     final dosG = multiply(BigInt.two, generator)!;
     expect(multiply(n - BigInt.two, generator), (dosG.$1, p - dosG.$2));
     final sieteG = multiply(BigInt.from(7), generator)!;
-    expect(
-        multiply(n - BigInt.from(7), generator), (sieteG.$1, p - sieteG.$2));
+    expect(multiply(n - BigInt.from(7), generator), (sieteG.$1, p - sieteG.$2));
     // k·G = k1·G + k2·G con k = k1 + k2, escalares grandes fijos.
     final k1 = BigInt.parse('0123456789abcdef' * 4, radix: 16);
     final k2 = BigInt.parse('fedcba9876543210' * 4, radix: 16);
@@ -61,13 +60,12 @@ void main() {
     // Shamir con un escalar cero y con los dos cero.
     expect(multiplyAndAdd(BigInt.zero, generator, k2, sieteG),
         multiply(k2, sieteG));
-    expect(
-        multiplyAndAdd(BigInt.zero, generator, BigInt.zero, sieteG), isNull);
+    expect(multiplyAndAdd(BigInt.zero, generator, BigInt.zero, sieteG), isNull);
   });
 
   test('firmar y verificar sigue andando; firma tocada no', () {
     final claves = NostrKeys.fromPrivateKey('0' * 63 + '1');
-    final mensaje = hexABytes('ab' * 32);
+    final mensaje = hexToBytes('ab' * 32);
     final firma = claves.sign(mensaje);
     expect(verifySignature(claves.publicKey, mensaje, firma), isTrue);
     final tocada = '${firma.substring(0, 127)}'

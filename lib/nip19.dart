@@ -57,11 +57,10 @@ List<int> _hex64(String hex, String que) {
   if (!_esHex64(hex)) {
     throw FormatException('NIP-19: $que debe ser hex de 64');
   }
-  return hexABytes(hex.toLowerCase());
+  return hexToBytes(hex.toLowerCase());
 }
 
-String _bare(String tipo, String hex) =>
-    bech32Encode(tipo, _hex64(hex, tipo));
+String _bare(String tipo, String hex) => bech32Encode(tipo, _hex64(hex, tipo));
 
 /// Encodes a public key (64 hex characters) as an `npub`.
 /// Throws [FormatException] if the hex is not 64 characters.
@@ -152,7 +151,7 @@ Nip19 decodeNip19(String texto) {
     if (datos.length != 32) {
       throw FormatException('NIP-19: $tipo debe llevar 32 bytes');
     }
-    return Nip19(tipo, bytesAHex(datos));
+    return Nip19(tipo, bytesToHex(datos));
   }
   if (!{'nprofile', 'nevent', 'naddr', 'nrelay'}.contains(tipo)) {
     throw FormatException('NIP-19: prefijo desconocido $tipo');
@@ -198,21 +197,21 @@ Nip19 decodeNip19(String texto) {
       if (especial.length != 32) {
         throw const FormatException('NIP-19: nprofile sin pubkey de 32');
       }
-      return Nip19(tipo, bytesAHex(especial), relays: relays);
+      return Nip19(tipo, bytesToHex(especial), relays: relays);
     case 'nevent':
       if (especial.length != 32) {
         throw const FormatException('NIP-19: nevent sin id de 32');
       }
-      return Nip19(tipo, bytesAHex(especial),
+      return Nip19(tipo, bytesToHex(especial),
           relays: relays,
-          autor: autor == null ? null : bytesAHex(autor),
+          autor: autor == null ? null : bytesToHex(autor),
           kind: kind);
     case 'naddr':
       if (autor == null || kind == null) {
         throw const FormatException('NIP-19: naddr exige author y kind');
       }
       return Nip19(tipo, utf8.decode(especial),
-          relays: relays, autor: bytesAHex(autor), kind: kind);
+          relays: relays, autor: bytesToHex(autor), kind: kind);
     default: // nrelay
       return Nip19(tipo, ascii.decode(especial), relays: relays);
   }
