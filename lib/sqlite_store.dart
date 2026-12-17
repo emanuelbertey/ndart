@@ -3,10 +3,10 @@
 ///
 /// This class is a facade: the implementation lives in one
 /// class per responsibility — [PreparedStatements]
-/// (sqlite_prepared.dart), [EsquemaSqlite]
-/// (esquema_sqlite.dart), [SqliteStorage]
-/// (sqlite_storage.dart), [BorradosSqlite]
-/// (borrados_sqlite.dart), [ConsultasSqlite]
+/// (sqlite_prepared.dart), [SqliteSchema]
+/// (sqlite_schema.dart), [SqliteStorage]
+/// (sqlite_storage.dart), [SqliteDeletions]
+/// (sqlite_deletions.dart), [ConsultasSqlite]
 /// (consultas_sqlite.dart) with [SearchWindow]
 /// (search_window.dart), [ConteosSqlite]
 /// (conteos_sqlite.dart) and [SqliteGates]
@@ -19,11 +19,11 @@ import 'dart:typed_data';
 
 import 'package:sqlite3/sqlite3.dart';
 
-import 'borrados_sqlite.dart';
+import 'sqlite_deletions.dart';
 import 'consultas_sqlite.dart';
 import 'conteos_sqlite.dart';
 import 'database_encryption.dart';
-import 'esquema_sqlite.dart';
+import 'sqlite_schema.dart';
 import 'event.dart';
 import 'filter.dart';
 import 'sqlite_storage.dart';
@@ -44,12 +44,12 @@ class SqliteStore {
       : config = config ?? RelayConfig.current,
         _prepared = PreparedStatements(_db, config ?? RelayConfig.current),
         _gates = SqliteGates(_db) {
-    _borrados = BorradosSqlite(_db, _prepared);
-    _storage = SqliteStorage(_db, _prepared, _borrados);
+    _deletions = SqliteDeletions(_db, _prepared);
+    _storage = SqliteStorage(_db, _prepared, _deletions);
     _consultas = ConsultasSqlite(_prepared, _gates, SearchWindow(_prepared),
-        _borrados.purgeExpired, config);
+        _deletions.purgeExpired, config);
     _conteos =
-        ConteosSqlite(_db, _prepared, _gates, _borrados.purgeExpired, config);
+        ConteosSqlite(_db, _prepared, _gates, _deletions.purgeExpired, config);
   }
 
   final Database _db;
@@ -59,7 +59,7 @@ class SqliteStore {
   final RelayConfig config;
   final PreparedStatements _prepared;
   final SqliteGates _gates;
-  late final BorradosSqlite _borrados;
+  late final SqliteDeletions _deletions;
   late final SqliteStorage _storage;
   late final ConsultasSqlite _consultas;
   late final ConteosSqlite _conteos;
@@ -182,28 +182,28 @@ class SqliteStore {
       rethrow;
     }
     applySpeedPragmas(db, config);
-    crearTablasEventos(db);
-    final almacen = SqliteStore(db, config);
-    final esquema =
-        EsquemaSqlite(db, almacen._prepared, almacen._borrados.purgeExpired);
+    createEventTables(db);
+    final store = SqliteStore(db, config);
+    final schema =
+        SqliteSchema(db, store._prepared, store._deletions.purgeExpired);
     // Order by user_version: tags is 1 and expiration is 2;
     // reversed, 2 would cover up the tag backfill of an old
     // database that has not done it yet.
-    esquema.migrarTags();
-    esquema.migrarExpiracion();
-    esquema.migrarTagsFecha();
-    esquema.migrarIndicesExpiracion();
-    esquema.migrarBusqueda();
-    return almacen;
+    schema.migrateTags();
+    schema.migrateExpiration();
+    schema.migrateTagDates();
+    schema.migrateExpirationIndexes();
+    schema.migrateSearch();
+    return store;
   }
 
   /// NIP-40: deletes already-expired events from SQLite
-  /// and returns how many were removed. With [limite], at
+  /// and returns how many were removed. With [limit], at
   /// most that batch (queries purge this way, in
   /// tandaPurgaExpirados batches, filtering expiration in
-  /// SQL meanwhile); without [limite], all of them.
-  int purgeExpired([int? nowSeconds, int? limite]) =>
-      _borrados.purgeExpired(nowSeconds, limite);
+  /// SQL meanwhile); without [limit], all of them.
+  int purgeExpired([int? nowSeconds, int? limit]) =>
+      _deletions.purgeExpired(nowSeconds, limit);
 
   /// True when the event was stored, false when it
   /// already existed or a newer replaceable/addressable
@@ -212,17 +212,17 @@ class SqliteStore {
 
   /// NIP-09: true when the author already asked
   /// for this event to be deleted.
-  bool isDeleted(Event e) => _borrados.isDeleted(e);
+  bool isDeleted(Event e) => _deletions.isDeleted(e);
 
   /// Applies a kind 5 deletion request (NIP-09).
   /// Returns null when applied, or the reason when not.
-  String? applyDeletion(Event e) => _borrados.applyDeletion(e);
+  String? applyDeletion(Event e) => _deletions.applyDeletion(e);
 
   /// NIP-62: deletes everything by [pubkey] up to
-  /// [hasta], plus kind 1059 gift wraps p-tagging it.
+  /// [until], plus kind 1059 gift wraps p-tagging it.
   /// Returns how many events were removed.
-  int applyVanish(String pubkey, int hasta) =>
-      _borrados.applyVanish(pubkey, hasta);
+  int applyVanish(String pubkey, int until) =>
+      _deletions.applyVanish(pubkey, until);
 
   /// Queries events by [filtros], entirely in SQL (see
   /// consultas_sqlite.dart).

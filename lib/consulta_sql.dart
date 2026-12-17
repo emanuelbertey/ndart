@@ -314,7 +314,7 @@ String _marcas(int n) => List.filled(n, '?').join(', ');
 /// snapshots below (without kinds, without tags, without
 /// search) all inherit it with its parameter in place. The
 /// composite indexes carry `expiration` as last column
-/// (esquema_sqlite.dart) so id/count walks stay covering:
+/// (sqlite_schema.dart) so id/count walks stay covering:
 /// without it a kind count over 60,000 events went from
 /// 4.4 ms to 34.6 ms of row lookups
 /// (banco/sonda_expiracion_where.dart).

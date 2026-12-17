@@ -7,7 +7,7 @@ import 'dart:convert';
 
 import 'package:sqlite3/sqlite3.dart';
 
-import 'borrados_sqlite.dart';
+import 'sqlite_deletions.dart';
 import 'event.dart';
 import 'expiration.dart';
 import 'sqlite_prepared.dart';
@@ -25,7 +25,7 @@ class SqliteStorage {
   // ignore: unused_field
   final Database _db;
   final PreparedStatements _prepared;
-  final BorradosSqlite _deletions;
+  final SqliteDeletions _deletions;
 
   /// Stores [e] and returns true when it was stored. Returns
   /// false when it already existed, was deleted (tombstone),
@@ -55,11 +55,11 @@ class SqliteStorage {
         return false;
       }
       if (e.isReplaceable || e.isAddressable) {
-        final rows = _deletions.candidatosCoordenada(e.pubkey, e.kind,
+        final rows = _deletions.coordinateCandidates(e.pubkey, e.kind,
             d: e.isAddressable ? e.dIdentifier : null);
         for (final f in rows) {
           if (e.isAddressable &&
-              dDesdeTags(f['tags'] as String) != e.dIdentifier) {
+              dFromTags(f['tags'] as String) != e.dIdentifier) {
             continue;
           }
           final otherId = f['id'] as String;

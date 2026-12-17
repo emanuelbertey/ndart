@@ -1,5 +1,5 @@
 /// Índice FTS5 de trigramas para `search` NIP-50
-/// (sqlite_store.dart, _migrarBusqueda): una base vieja sin
+/// (sqlite_store.dart, migrateSearch): una base vieja sin
 /// índice se indexa al abrir, lo borrado sale de la búsqueda
 /// (trigger de DELETE), y la semántica sigue siendo subcadena
 /// literal: término corto sin trigramas, puntuación y acentos.

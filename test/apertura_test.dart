@@ -1,4 +1,4 @@
-/// Reapertura de una base ya migrada (esquema_sqlite.dart): el
+/// Reapertura de una base ya migrada (sqlite_schema.dart): el
 /// backfill de `expiration` NIP-40 es migración única
 /// (`user_version` 2) y no un escaneo de `events` en cada
 /// arranque (banco/bench_apertura.dart). Una base vieja sin la
