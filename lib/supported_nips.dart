@@ -111,11 +111,6 @@ const supportedNips = [
   99,
 ];
 
-/// Extensiones con letra declaradas aparte: no entran en
-/// `supported_nips`, que solo admite números.
-/// The letter extensions declared separately: they do not
-/// go into `supported_nips`, which only takes numbers.
-
 /// The letter extensions declared separately: they do not go
 /// into `supported_nips`, which only takes numbers.
 const supportedNipExtensions = [

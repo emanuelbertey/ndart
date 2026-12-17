@@ -1,7 +1,3 @@
-/// NIP-43 Relay Access: el relay firma con su identidad la lista
-/// de miembros (13534), alta (8000), baja (8001), roles (33534) e
-/// invitaciones efímeras (28935), todos con tag `-` (NIP-70).
-///
 /// NIP-43 relay access metadata, signed by the relay itself.
 ///
 /// When access control is enabled, the relay publishes its
@@ -28,19 +24,19 @@ import 'session.dart';
 // is forced past the previous event of the same kind, so a
 // replaceable or addressable update issued in the same
 // second always wins over the version it replaces.
-Event? _firmado(Session session, int kind, List<List<String>> tags) {
-  final identidad = session.identity;
-  if (identidad == null) return null;
-  // Reemplazable/direccionable en el mismo segundo: sin created_at
-  // creciente el desempate por id puede dejar la lista vieja.
-  final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-  final filas = session.store.db.select(
+Event? _signed(Session session, int kind, List<List<String>> tags) {
+  final identity = session.identity;
+  if (identity == null) return null;
+  // Replaceable/addressable in the same second: without a
+  // growing created_at the id tiebreak could keep the old list.
+  final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  final rows = session.store.db.select(
       'SELECT MAX(created_at) AS m FROM events '
       'WHERE pubkey = ? AND kind = ?',
-      [identidad.publicKey, kind]);
-  final previo = filas.first['m'] as int?;
-  final ts = previo != null && previo >= ahora ? previo + 1 : ahora;
-  final e = Event.create(identidad.keys,
+      [identity.publicKey, kind]);
+  final previous = rows.first['m'] as int?;
+  final ts = previous != null && previous >= now ? previous + 1 : now;
+  final e = Event.create(identity.keys,
       kind: kind,
       content: '',
       createdAt: ts,
@@ -49,22 +45,22 @@ Event? _firmado(Session session, int kind, List<List<String>> tags) {
         ...tags
       ]);
   session.store.save(e);
-  _difundir(session, e);
+  _broadcast(session, e);
   return e;
 }
 
 // Broadcasts a freshly signed access event to the live
 // subscriptions whose filters match it.
-void _difundir(Session session, Event e) {
-  // Event codificado una vez y prefijo por subId (broadcast.dart):
-  // la lista 13534 crece con los miembros y re-codificarla por
-  // subId distinto cobraba O(miembros × subIds) por alta/baja.
-  final textos = EventTexts(e);
-  // Solo las candidatas por kind/autor (índices en session.dart): no se
-  // prueba cada suscripción viva contra cada evento firmado.
+void _broadcast(Session session, Event e) {
+  // Event encoded once, prefix per subId (broadcast.dart): the
+  // 13534 list grows with the members and re-encoding it per
+  // distinct subId cost O(members x subIds) per join/leave.
+  final texts = EventTexts(e);
+  // Only the candidates by kind/author (indexes in session.dart):
+  // not every live subscription is tested against each signed event.
   for (final sub in session.candidates(e)) {
     if (sub.filters.any((f) => f.matches(e))) {
-      session.sendBytes(sub.ws, textos.bytesFor(sub.subId));
+      session.sendBytes(sub.ws, texts.bytesFor(sub.subId));
     }
   }
 }
@@ -72,18 +68,16 @@ void _difundir(Session session, Event e) {
 /// Republishes the current member list as a replaceable
 /// kind 13534 event, one `member` tag per member, with the
 /// member's role id as the third tag element when it has one.
-///
-/// Republicar la lista 13534 vigente (reemplazable).
-void publishMembers(Session session) => _firmado(session, 13534, [
-      for (final (pubkey, rol) in session.management.members())
-        ['member', pubkey, if (rol != null) rol],
+void publishMembers(Session session) => _signed(session, 13534, [
+      for (final (pubkey, role) in session.management.members())
+        ['member', pubkey, if (role != null) role],
     ]);
 
 /// Announces that [pubkey] was added as a member: publishes
 /// a kind 8000 event tagging the new member, then refreshes
 /// the kind 13534 member list.
 void publishJoin(Session session, String pubkey) {
-  _firmado(session, 8000, [
+  _signed(session, 8000, [
     ['p', pubkey]
   ]);
   publishMembers(session);
@@ -93,7 +87,7 @@ void publishJoin(Session session, String pubkey) {
 /// publishes a kind 8001 event tagging the former member,
 /// then refreshes the kind 13534 member list.
 void publishLeave(Session session, String pubkey) {
-  _firmado(session, 8001, [
+  _signed(session, 8001, [
     ['p', pubkey]
   ]);
   publishMembers(session);
@@ -102,17 +96,17 @@ void publishLeave(Session session, String pubkey) {
 /// Publishes (or updates) the addressable kind 33534
 /// definition of the role identified by [id]. Optional
 /// fields are only emitted as tags when non-null: [label]
-/// and [descripcion] as `label` and `description`, [color]
-/// as a decimal `color` tag, and [orden] as an `order` tag
+/// and [description] as `label` and `description`, [color]
+/// as a decimal `color` tag, and [order] as an `order` tag
 /// that sorts roles for display.
-void publishRole(Session session, String id, String? label, String? descripcion,
-        int? color, int? orden) =>
-    _firmado(session, 33534, [
+void publishRole(Session session, String id, String? label, String? description,
+        int? color, int? order) =>
+    _signed(session, 33534, [
       ['d', id],
       if (label != null) ['label', label],
-      if (descripcion != null) ['description', descripcion],
+      if (description != null) ['description', description],
       if (color != null) ['color', '$color'],
-      if (orden != null) ['order', '$orden'],
+      if (order != null) ['order', '$order'],
     ]);
 
 /// Builds an ephemeral kind 28935 invite event signed by
@@ -120,12 +114,10 @@ void publishRole(Session session, String id, String? label, String? descripcion,
 /// event is returned to the caller for delivery to the
 /// requesting connection only; it is not stored. Returns
 /// `null` when there is no relay identity.
-///
-/// Invitación efímera 28935 firmada por el relay (no se guarda).
 Event? invite(Session session, String claim) {
-  final identidad = session.identity;
-  if (identidad == null) return null;
-  return Event.create(identidad.keys, kind: 28935, content: '', tags: [
+  final identity = session.identity;
+  if (identity == null) return null;
+  return Event.create(identity.keys, kind: 28935, content: '', tags: [
     ['-'],
     ['claim', claim],
   ]);

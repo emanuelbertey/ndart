@@ -1,5 +1,3 @@
-/// Bech32 (BIP-173) codificar y decodificar, base de NIP-19.
-///
 /// Bech32 (BIP-173) encoding and decoding, the foundation of
 /// NIP-19.
 ///
@@ -18,10 +16,10 @@ library;
 
 const _charset = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
 
-int _polymod(List<int> valores) {
+int _polymod(List<int> values) {
   const gen = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
   var chk = 1;
-  for (final v in valores) {
+  for (final v in values) {
     final top = chk >> 25;
     chk = ((chk & 0x1ffffff) << 5) ^ v;
     for (var i = 0; i < 5; i++) {
@@ -31,31 +29,29 @@ int _polymod(List<int> valores) {
   return chk;
 }
 
-List<int> _expandir(String hrp) => [
+List<int> _expand(String hrp) => [
       ...hrp.codeUnits.map((c) => c >> 5),
       0,
       ...hrp.codeUnits.map((c) => c & 31)
     ];
 
-List<int> _convertir(List<int> datos, int de, int a) {
+List<int> _convert(List<int> data, int from, int to) {
   var acc = 0, bits = 0;
   final out = <int>[];
-  final maxv = (1 << a) - 1;
-  for (final valor in datos) {
-    acc = (acc << de) | valor;
-    bits += de;
-    while (bits >= a) {
-      bits -= a;
+  final maxv = (1 << to) - 1;
+  for (final value in data) {
+    acc = (acc << from) | value;
+    bits += from;
+    while (bits >= to) {
+      bits -= to;
       out.add((acc >> bits) & maxv);
     }
   }
-  if (bits > 0) out.add((acc << (a - bits)) & maxv);
+  if (bits > 0) out.add((acc << (to - bits)) & maxv);
   return out;
 }
 
-/// Codifica [datos] con prefijo [hrp], p. ej. npub de 32 bytes.
-///
-/// Encodes [datos] with the human-readable prefix [hrp], for
+/// Encodes [data] with the human-readable prefix [hrp], for
 /// example a 32-byte `npub`.
 ///
 /// The payload bytes are regrouped from 8-bit to 5-bit
@@ -63,24 +59,20 @@ List<int> _convertir(List<int> datos, int de, int a) {
 /// result is `hrp`, the separator `1`, then the payload and
 /// checksum in the bech32 charset, all lowercase. [hrp] is
 /// taken as given, so callers pass the lowercase entity name
-/// (`npub`, `note`, ...); [datos] is the raw payload, for
+/// (`npub`, `note`, ...); [data] is the raw payload, for
 /// the simple entities the 32 bytes of a key or an event id,
 /// for the TLV ones the already assembled TLV bytes.
-String bech32Encode(String hrp, List<int> datos) {
-  final convertidos = _convertir(datos, 8, 5);
+String bech32Encode(String hrp, List<int> data) {
+  final converted = _convert(data, 8, 5);
   final polymod =
-      _polymod([..._expandir(hrp), ...convertidos, 0, 0, 0, 0, 0, 0]) ^ 1;
+      _polymod([..._expand(hrp), ...converted, 0, 0, 0, 0, 0, 0]) ^ 1;
   final checksum = List.generate(6, (i) => (polymod >> (5 * (5 - i))) & 31);
   return '$hrp'
-      '1${[...convertidos, ...checksum].map((v) => _charset[v]).join()}';
+      '1${[...converted, ...checksum].map((v) => _charset[v]).join()}';
 }
 
-/// Decodifica bech32 (no bech32m): devuelve (hrp, datos) o lanza
-/// FormatException. Estricto: sin mezcla de mayúsculas, checksum
-/// válido, relleno de bits en cero (BIP-173).
-///
 /// Decodes bech32 (not bech32m): returns the pair (hrp,
-/// datos), or throws a [FormatException].
+/// data), or throws a [FormatException].
 ///
 /// Strict, per BIP-173: at most 5000 characters, no mixing
 /// of upper and lower case (an all-uppercase string is
@@ -94,41 +86,40 @@ String bech32Encode(String hrp, List<int> datos) {
 /// is lowercase; deciding whether it is an entity the caller
 /// accepts (`npub`, `nevent`, ...) is the caller's job, as
 /// nip19.dart does.
-(String, List<int>) bech32Decode(String texto) {
-  if (texto.length > 5000) {
+(String, List<int>) bech32Decode(String text) {
+  if (text.length > 5000) {
     throw const FormatException('bech32: más de 5000 caracteres');
   }
-  if (texto != texto.toLowerCase() && texto != texto.toUpperCase()) {
+  if (text != text.toLowerCase() && text != text.toUpperCase()) {
     throw const FormatException('bech32: mezcla mayúsculas y minúsculas');
   }
-  final bajo = texto.toLowerCase();
-  final sep = bajo.lastIndexOf('1');
-  if (sep < 1 || sep + 7 > bajo.length) {
+  final lower = text.toLowerCase();
+  final sep = lower.lastIndexOf('1');
+  if (sep < 1 || sep + 7 > lower.length) {
     throw const FormatException('bech32: separador o largo inválido');
   }
-  final hrp = bajo.substring(0, sep);
+  final hrp = lower.substring(0, sep);
   for (final c in hrp.codeUnits) {
     if (c < 33 || c > 126) {
       throw const FormatException('bech32: hrp fuera de rango');
     }
   }
-  final datos = <int>[];
-  for (final c in bajo.substring(sep + 1).split('')) {
+  final data = <int>[];
+  for (final c in lower.substring(sep + 1).split('')) {
     final v = _charset.indexOf(c);
     if (v < 0) throw FormatException('bech32: carácter inválido $c');
-    datos.add(v);
+    data.add(v);
   }
-  if (_polymod([..._expandir(hrp), ...datos]) != 1) {
+  if (_polymod([..._expand(hrp), ...data]) != 1) {
     throw const FormatException('bech32: checksum inválido');
   }
-  final utiles = datos.sublist(0, datos.length - 6);
-  // 5 -> 8 bits estricto: sobran menos de 5 bits y en cero.
+  final payload = data.sublist(0, data.length - 6);
   // Strict 5-to-8-bit regrouping: fewer than 5 leftover
   // bits, and they must be zero (checked below).
   var acc = 0, bits = 0;
   final out = <int>[];
-  for (final valor in utiles) {
-    acc = (acc << 5) | valor;
+  for (final value in payload) {
+    acc = (acc << 5) | value;
     bits += 5;
     while (bits >= 8) {
       bits -= 8;

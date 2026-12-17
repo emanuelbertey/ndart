@@ -1,9 +1,3 @@
-/// NIP-50: término `search` del filtro. Texto libre: todos los
-/// términos deben aparecer en el contenido, sin importar
-/// mayúsculas. Las extensiones `clave:valor` (p. ej.
-/// `include:spam`) no se soportan y se ignoran, como manda la NIP
-/// para extensiones desconocidas; el resto son términos.
-///
 /// NIP-50: the filter's `search` term. Free text: every term
 /// must appear in the content, case-insensitively. The
 /// `key:value` extensions (e.g. `include:spam`) are not
@@ -11,12 +5,6 @@
 /// extensions; everything else is a search term.
 library;
 
-/// Los términos útiles de un `search` crudo: en minúsculas,
-/// separados por espacios, sin duplicados (orden de primera
-/// aparición) y sin extensiones `clave:valor`. `null` o un
-/// `search` sin términos útiles da la lista vacía, que coincide
-/// con cualquier contenido.
-///
 /// The useful terms of a raw `search` string: lowercased,
 /// split on whitespace, deduplicated (first-appearance order)
 /// and with `key:value` extensions dropped. A `null` search,
@@ -24,12 +12,6 @@ library;
 /// matches any content.
 List<String> searchTerms(String? search) {
   if (search == null) return const [];
-  // Sin duplicados (orden de primera aparición): cada término se
-  // traduce a un LIKE + un término FTS en sql_query.dart, y un
-  // search de 256 caracteres puede repetir el mismo ~50 veces sin
-  // cambiar qué matchea. El conjunto de resultados es el mismo;
-  // solo deja de pesar doble en la relevancia de términos cortos.
-  //
   // Deduplicated (first-appearance order): each term becomes a
   // LIKE plus an FTS term in sql_query.dart, and a
   // 256-character search can repeat the same one ~50 times
@@ -41,23 +23,15 @@ List<String> searchTerms(String? search) {
   }.toList();
 }
 
-/// Si `contenido` cumple el `search`: todos los términos de
-/// [searchTerms] aparecen en el contenido, sin importar
-/// mayúsculas. Sin términos útiles, siempre coincide.
-///
-/// Whether `contenido` satisfies `search`: every term from
+/// Whether `content` satisfies `search`: every term from
 /// [searchTerms] appears in the content,
 /// case-insensitively. With no useful terms, it always
 /// matches.
-bool contentMatchesSearch(String contenido, String? search) {
-  final bajo = contenido.toLowerCase();
-  return searchTerms(search).every(bajo.contains);
+bool contentMatchesSearch(String content, String? search) {
+  final lower = content.toLowerCase();
+  return searchTerms(search).every(lower.contains);
 }
 
-/// Patrón LIKE con comodines escapados, para buscar el término
-/// literal dentro de `content` (LIKE insensible a mayúsculas
-/// ASCII; ver sql_query.dart).
-///
 /// A LIKE pattern with its wildcards escaped, to look for the
 /// literal term inside `content` (LIKE is ASCII
 /// case-insensitive; see sql_query.dart). The `%`, `_` and
@@ -65,5 +39,5 @@ bool contentMatchesSearch(String contenido, String? search) {
 /// they match themselves instead of acting as wildcards, and
 /// the term is wrapped in `%` on both sides for a substring
 /// match.
-String likePattern(String termino) =>
-    '%${termino.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
+String likePattern(String term) =>
+    '%${term.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_')}%';
