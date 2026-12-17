@@ -1,7 +1,7 @@
 /// Per-connection output queue with real backpressure:
 /// messages are queued here already as UTF-8 bytes and an
 /// `async*` pump hands them to the connection
-/// (conexion_ws.dart), which waits for the socket to drain
+/// (ws_connection.dart), which waits for the socket to drain
 /// every 256 KiB without flushing, so it stops pulling from
 /// the generator when the client is not reading. That way
 /// what is queued but undelivered can be counted and bounded;
@@ -21,7 +21,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
-import 'conexion_ws.dart';
+import 'ws_connection.dart';
 
 /// Bounded per-connection output queue: see the library doc
 /// above for why the pump and the byte cap exist.
@@ -53,8 +53,8 @@ class OutputQueue {
 
   /// Starts the pump toward [ws]. The future is kept so callers
   /// can wait for what is queued to go out before closing.
-  void pump(ConexionWs ws) {
-    _pump = ws.agregarFlujo(_stream());
+  void pump(WsConnection ws) {
+    _pump = ws.addStream(_stream());
   }
 
   /// Completes when the pump started by [pump] finishes

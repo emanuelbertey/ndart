@@ -8,7 +8,7 @@
 /// just like EVENT: a forged AUTH never blocks the main thread.
 library;
 
-import '../conexion_ws.dart';
+import '../ws_connection.dart';
 
 import '../authentication.dart';
 import '../event.dart';
@@ -18,7 +18,7 @@ import '../sesion.dart';
 /// Has this connection already reached the cap of authenticated
 /// pubkeys, and would this one be a new entry? (See limits.dart,
 /// maxAuthenticatedPerConnection.)
-bool _atCap(Sesion session, ConexionWs ws, String pubkey) {
+bool _atCap(Sesion session, WsConnection ws, String pubkey) {
   final authenticated = session.autenticados[ws];
   return authenticated != null &&
       authenticated.length >= session.config.maxAuthenticatedPerConnection &&
@@ -47,7 +47,7 @@ String _capReason(Sesion session) =>
 /// challenge in the meantime is never authenticated against the
 /// old one, and the pubkey cap is re-checked so a parallel burst
 /// of AUTH messages cannot exceed it.
-void handleAuth(Sesion session, ConexionWs ws, List<dynamic> message) {
+void handleAuth(Sesion session, WsConnection ws, List<dynamic> message) {
   final event = message.length >= 2 ? Event.fromJson(message[1]) : null;
   if (event == null) {
     session.enviar(ws, ['NOTICE', 'error: AUTH mal formado']);

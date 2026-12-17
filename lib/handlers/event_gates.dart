@@ -5,7 +5,7 @@
 /// the AUTH challenge when it applies) and returns false.
 library;
 
-import '../conexion_ws.dart';
+import '../ws_connection.dart';
 
 import '../draft.dart';
 import '../app_data.dart';
@@ -26,7 +26,7 @@ import '../sesion.dart';
 /// the event may proceed; on rejection it sends the OK
 /// reply (plus an AUTH challenge for the auth-required
 /// gates) and returns false, storing nothing.
-bool passesEventGates(Sesion sesion, ConexionWs ws, Event evento) {
+bool passesEventGates(Sesion sesion, WsConnection ws, Event evento) {
   // NIP-98: the HTTP token kind 27235 goes in the
   // Authorization header; it is not published over
   // WebSocket: broadcasting it would hand a valid token

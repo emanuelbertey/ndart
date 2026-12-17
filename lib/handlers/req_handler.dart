@@ -8,7 +8,7 @@
 library;
 
 import 'dart:convert';
-import '../conexion_ws.dart';
+import '../ws_connection.dart';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -44,7 +44,7 @@ import '../sesion.dart';
 /// invite signed by the relay, bounded per connection and
 /// globally.
 Future<void> handleReq(
-    Sesion session, ConexionWs ws, List<dynamic> message) async {
+    Sesion session, WsConnection ws, List<dynamic> message) async {
   // NIP-01: CLOSED is a MUST when rejecting a REQ (with the
   // subId when given); and a new REQ with the same id replaces
   // the old one, so on rejection the previous subscription is

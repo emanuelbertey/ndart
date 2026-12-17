@@ -4,7 +4,7 @@
 /// gate (NIP-17), plus the other private-kind gates below.
 library;
 
-import '../conexion_ws.dart';
+import '../ws_connection.dart';
 
 import '../wallet.dart';
 import '../draft.dart';
@@ -23,7 +23,7 @@ import '../sesion.dart';
 /// NEG-ERR carries this maximum as its 4th element (NIP-77).
 const maxNegRecords = 50000;
 
-void _err(Sesion session, ConexionWs ws, String subId, String reason,
+void _err(Sesion session, WsConnection ws, String subId, String reason,
     [int? maximum]) {
   session.negentropias[ws]?.remove(subId);
   session.enviar(
@@ -41,7 +41,7 @@ void _err(Sesion session, ConexionWs ws, String subId, String reason,
 // reconciling, as before.
 bool _isValidHex(String h) => h.length.isEven && isLowercaseHex(h, h.length);
 
-void _respond(Sesion session, ConexionWs ws, String subId, Negentropy neg,
+void _respond(Sesion session, WsConnection ws, String subId, Negentropy neg,
     String hexMessage) {
   try {
     final result = neg.reconcile(hexToBytes(hexMessage));
@@ -58,7 +58,7 @@ void _respond(Sesion session, ConexionWs ws, String subId, Negentropy neg,
 /// filter and hex payload, applies the private-kind auth gate,
 /// loads the matching records within the per-connection budget
 /// and answers with the first NEG-MSG (or NEG-ERR).
-void handleNegOpen(Sesion session, ConexionWs ws, List<dynamic> message) {
+void handleNegOpen(Sesion session, WsConnection ws, List<dynamic> message) {
   if (message.length < 2 || message[1] is! String) {
     session.enviar(ws, ['NOTICE', 'error: NEG-OPEN sin subscription id']);
     return;
@@ -165,7 +165,7 @@ void handleNegOpen(Sesion session, ConexionWs ws, List<dynamic> message) {
 /// Handles a NEG-MSG message on an open reconciliation: feeds
 /// the hex payload to the session and replies with the next
 /// NEG-MSG, or NEG-ERR if there is no such session.
-void handleNegMsg(Sesion session, ConexionWs ws, List<dynamic> message) {
+void handleNegMsg(Sesion session, WsConnection ws, List<dynamic> message) {
   if (message.length < 2 || message[1] is! String) {
     session.enviar(ws, ['NOTICE', 'error: NEG-MSG sin subscription id']);
     return;
@@ -188,7 +188,7 @@ void handleNegMsg(Sesion session, ConexionWs ws, List<dynamic> message) {
 
 /// Handles a NEG-CLOSE message: drops the reconciliation with
 /// that subscription id, if any. No reply is sent.
-void handleNegClose(Sesion session, ConexionWs ws, List<dynamic> message) {
+void handleNegClose(Sesion session, WsConnection ws, List<dynamic> message) {
   if (message.length >= 2 && message[1] is String) {
     session.negentropias[ws]?.remove(message[1]);
   }

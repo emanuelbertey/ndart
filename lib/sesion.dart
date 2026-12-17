@@ -13,7 +13,7 @@ import 'dart:typed_data';
 import 'sqlite_store.dart';
 import 'group_cache.dart';
 import 'output_queue.dart';
-import 'conexion_ws.dart';
+import 'ws_connection.dart';
 import 'event.dart';
 import 'management.dart';
 import 'hex.dart';
@@ -30,7 +30,7 @@ import 'relay_config.dart';
 /// A live subscription: connection, subId and its filters.
 /// This is the reference kept by the id/kind/author/tag
 /// indexes of [Sesion].
-typedef Suscripcion = ({ConexionWs ws, String subId, List<Filter> filtros});
+typedef Suscripcion = ({WsConnection ws, String subId, List<Filter> filtros});
 
 /// The shared state of one relay instance.
 ///
@@ -174,7 +174,7 @@ class Sesion {
   ///
   /// Live NIP-77 negentropy sessions per connection:
   /// subId to state.
-  final negentropias = <ConexionWs, Map<String, Object>>{};
+  final negentropias = <WsConnection, Map<String, Object>>{};
 
   /// Invitación NIP-43 (28935) viva por conexión: repetir el REQ
   /// reusa este evento en vez de acuñar otro claim y firmar de
@@ -183,7 +183,7 @@ class Sesion {
   ///
   /// Live NIP-43 invite (kind 28935) per connection: a
   /// repeated REQ reuses it instead of minting a new claim.
-  final invitaciones = <ConexionWs, Event>{};
+  final invitaciones = <WsConnection, Event>{};
 
   /// Techo de claims pendientes para la acuñación automática;
   /// configurable para testearlo sin acuñar 1.000.
@@ -216,7 +216,7 @@ class Sesion {
   CacheLruBytes<String, Object?> get cacheGrupos => cacheGruposGlobal.states;
 
   /// Live subscriptions per connection: subId to filters.
-  final clientes = <ConexionWs, Map<String, List<Filter>>>{};
+  final clientes = <WsConnection, Map<String, List<Filter>>>{};
 
   /// Índice de suscripciones por kind para la difusión en vivo:
   /// probar cada evento contra todas las suscripciones vivas
@@ -433,7 +433,7 @@ class Sesion {
   /// Registers or replaces subscription [subId] of [ws] in
   /// the client map and the id/kind/author/tag indexes, in
   /// the same step.
-  void ponerSuscripcion(ConexionWs ws, String subId, List<Filter> filtros) {
+  void ponerSuscripcion(WsConnection ws, String subId, List<Filter> filtros) {
     final subs = clientes[ws];
     if (subs == null) return;
     quitarSuscripcion(ws, subId);
@@ -477,7 +477,7 @@ class Sesion {
   /// Drops subscription [subId] of [ws] (CLOSE, rejected or
   /// replaced REQ, disconnect) from the map and the indexes
   /// at once, so no reference outlives the close.
-  void quitarSuscripcion(ConexionWs ws, String subId) {
+  void quitarSuscripcion(WsConnection ws, String subId) {
     final filtros = clientes[ws]?.remove(subId);
     if (filtros == null) return;
     final ref = (ws: ws, subId: subId, filtros: filtros);
@@ -621,7 +621,7 @@ class Sesion {
   ///
   /// Bounded outbound queue of each live connection
   /// (backpressure).
-  final colas = <ConexionWs, OutputQueue>{};
+  final colas = <WsConnection, OutputQueue>{};
 
   /// Registra una conexión recién upgradeada: suscripciones
   /// vacías, IP para el cupo y bomba de salida acotada. Si la
@@ -637,7 +637,7 @@ class Sesion {
   /// subscriptions, its IP for the quota and a bounded
   /// outbound pump. A saturated queue (a client that does
   /// not read) drops that connection and cools its IP down.
-  void registrar(ConexionWs ws, String ip) {
+  void registrar(WsConnection ws, String ip) {
     clientes[ws] = {};
     ips[ws] = ip;
     late final OutputQueue cola;
@@ -665,7 +665,7 @@ class Sesion {
   /// Orderly close when stopping the relay: waits for the
   /// pump to deliver what is queued before the close frame;
   /// if it does not drain in 2 seconds it closes anyway.
-  Future<void> cerrarConexion(ConexionWs ws) async {
+  Future<void> cerrarConexion(WsConnection ws) async {
     final cola = colas[ws];
     olvidar(ws);
     if (cola != null) {
@@ -684,7 +684,7 @@ class Sesion {
   /// IP of each live connection; the quota reservation is
   /// made before the upgrade and released on close or on a
   /// failed upgrade.
-  final ips = <ConexionWs, String>{};
+  final ips = <WsConnection, String>{};
   final _conexionesPorIp = <String, int>{};
   var _conexiones = 0;
 
@@ -719,17 +719,17 @@ class Sesion {
   /// NIP-42: AUTH challenge issued per connection and the
   /// pubkeys already authenticated on it. The challenge is
   /// issued on demand, not on connect.
-  final desafios = <ConexionWs, String>{};
-  final autenticados = <ConexionWs, Set<String>>{};
+  final desafios = <WsConnection, String>{};
+  final autenticados = <WsConnection, Set<String>>{};
 
   /// Rate limit por conexión (ver limits.dart).
   ///
   /// Per-connection rate limit buckets (see limits.dart).
-  final cubetas = <ConexionWs, TokenBucket>{};
+  final cubetas = <WsConnection, TokenBucket>{};
 
   /// True if [ws] may send another message within its
   /// per-connection rate limit.
-  bool permitirMensaje(ConexionWs ws) => cubetas
+  bool permitirMensaje(WsConnection ws) => cubetas
       .putIfAbsent(
           ws,
           () => TokenBucket(
@@ -744,7 +744,7 @@ class Sesion {
   /// conexiones, rate-limit sostenido), nunca por una
   /// desconexión normal: el honesto reconecta al instante.
   final _enfriamientoIp = <String, DateTime>{};
-  final _rechazosRate = <ConexionWs, int>{};
+  final _rechazosRate = <WsConnection, int>{};
 
   /// Marks [ip] as abusive: it must wait out the configured
   /// reconnect cooldown before upgrading again. Never called
@@ -780,7 +780,7 @@ class Sesion {
   ///
   /// Counts a rate-limit rejection; true once it is sustained
   /// (200 on the connection) and it must be cut and cooled.
-  bool registrarRechazoRate(ConexionWs ws) {
+  bool registrarRechazoRate(WsConnection ws) {
     final n = (_rechazosRate[ws] ?? 0) + 1;
     _rechazosRate[ws] = n;
     if (n < 200) return false;
@@ -794,10 +794,10 @@ class Sesion {
   ///
   /// Cap on rate-limited notices per connection: reject
   /// silently, warn at most once per second.
-  final avisosRate = <ConexionWs, LimitedNotice>{};
+  final avisosRate = <WsConnection, LimitedNotice>{};
 
   /// True if a rate-limited notice may be sent to [ws] now.
-  bool debeAvisarRateLimit(ConexionWs ws) =>
+  bool debeAvisarRateLimit(WsConnection ws) =>
       avisosRate.putIfAbsent(ws, LimitedNotice.new).shouldWarn();
 
   /// Rate limit HTTP por IP (ver limits.dart); configurable
@@ -866,7 +866,7 @@ class Sesion {
   /// Sends the connection's AUTH challenge, generating it
   /// only the first time: it is per connection and reused,
   /// so an AUTH already being signed stays valid.
-  String emitirDesafio(ConexionWs ws) {
+  String emitirDesafio(WsConnection ws) {
     var desafio = desafios[ws];
     if (desafio == null) {
       final rnd = Random.secure();
@@ -881,7 +881,7 @@ class Sesion {
   /// subscriptions from every index and clears its AUTH,
   /// negentropy, invite, rate-limit and queue state.
   /// Idempotent; safe to call twice.
-  void olvidar(ConexionWs ws) {
+  void olvidar(WsConnection ws) {
     // Idempotente: onDone y detener() pueden llamarla dos veces.
     final ip = ips.remove(ws);
     if (ip != null) liberarReserva(ip);
@@ -904,7 +904,7 @@ class Sesion {
 
   /// Sends a wire message (a JSON array) to [ws], bounding
   /// echoed control text (OK/CLOSED/NOTICE/NEG-ERR) first.
-  void enviar(ConexionWs ws, List<dynamic> mensaje) {
+  void enviar(WsConnection ws, List<dynamic> mensaje) {
     // Red de seguridad del eco (ver limits.dart, boundedEcho):
     // las respuestas de control nunca necesitan más de
     // maxEchoControl caracteres por elemento; un motivo que cita
@@ -927,7 +927,7 @@ class Sesion {
   /// Sends a text message through the connection's bounded
   /// outbound queue, UTF-8 encoded once; silently dropped
   /// when there is no queue (already forgotten or cut).
-  void enviarTexto(ConexionWs ws, String texto) {
+  void enviarTexto(WsConnection ws, String texto) {
     colas[ws]?.enqueue(texto);
   }
 
@@ -939,7 +939,7 @@ class Sesion {
   /// Sends already UTF-8-encoded bytes: broadcast encodes
   /// once per subId and shares the bytes across subscribers.
   /// Silently dropped when there is no queue.
-  void enviarBytes(ConexionWs ws, Uint8List bytes) {
+  void enviarBytes(WsConnection ws, Uint8List bytes) {
     colas[ws]?.enqueueBytes(bytes);
   }
 
@@ -948,7 +948,7 @@ class Sesion {
   ///
   /// Waits for [ws]'s outbound queue to drain (large REQ
   /// replies go out in batches).
-  Future<void> esperarDrenaje(ConexionWs ws) =>
+  Future<void> esperarDrenaje(WsConnection ws) =>
       colas[ws]?.waitForDrain() ?? Future<void>.value();
 }
 

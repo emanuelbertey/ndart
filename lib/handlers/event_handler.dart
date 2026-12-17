@@ -9,7 +9,7 @@
 library;
 
 import 'dart:convert';
-import '../conexion_ws.dart';
+import '../ws_connection.dart';
 
 import '../access.dart';
 import '../event.dart';
@@ -39,7 +39,7 @@ import 'social_validators.dart';
 /// store and broadcast. Replies OK true/false per NIP-01 (or
 /// NOTICE when there is not even an id), and rate-limited when
 /// the verification queue or the event chain is full.
-void handleEvent(Sesion session, ConexionWs ws, List<dynamic> message) {
+void handleEvent(Sesion session, WsConnection ws, List<dynamic> message) {
   final event = message.length >= 2 ? Event.fromJson(message[1]) : null;
   if (event == null) {
     // NIP-01: OK is a MUST in reply to EVENT; with an id the
@@ -229,7 +229,7 @@ void handleEvent(Sesion session, ConexionWs ws, List<dynamic> message) {
 /// [exactDuplicate] the shape validators are skipped (pure
 /// functions of the event, already passed when it was stored);
 /// the state/time gates and the group module still run.
-void _process(Sesion session, ConexionWs ws, Event event,
+void _process(Sesion session, WsConnection ws, Event event,
     {bool exactDuplicate = false}) {
   if (!passesEventGates(session, ws, event)) return;
   final g = session.gestion;

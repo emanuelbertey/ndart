@@ -4,7 +4,7 @@
 /// event the relay itself issues.
 library;
 
-import 'conexion_ws.dart';
+import 'ws_connection.dart';
 
 import 'group_cache.dart';
 import 'group_state.dart';
@@ -28,7 +28,7 @@ class GroupMembershipHandler {
   final Sesion session;
 
   /// The WebSocket connection the event arrived on.
-  final ConexionWs ws;
+  final WsConnection ws;
 
   /// The membership event being handled (9009, 9021 or 9022).
   final Event e;

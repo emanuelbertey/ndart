@@ -1,7 +1,7 @@
 /// Read gate and live broadcast for NIP-29 groups.
 library;
 
-import 'conexion_ws.dart';
+import 'ws_connection.dart';
 
 import 'broadcast.dart';
 import 'event.dart';
@@ -66,7 +66,7 @@ void broadcastGroup(Sesion sesion, Event e) {
   final textos = EventTexts(e);
   // Only the kind/author candidates (indexes in sesion.dart);
   // the gate is tested once per candidate connection.
-  final pasaPorton = <ConexionWs, bool>{};
+  final pasaPorton = <WsConnection, bool>{};
   for (final sub in sesion.candidatas(e)) {
     final pasa = pasaPorton.putIfAbsent(
         sub.ws, () => porton(sesion.autenticados[sub.ws] ?? const <String>{}));

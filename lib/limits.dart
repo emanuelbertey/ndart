@@ -16,7 +16,7 @@ import 'hex.dart';
 /// Note: this cap looks at the already assembled message, so
 /// the transport bounds the assembled bytes first at 3x this
 /// value and does not negotiate permessage-deflate (see
-/// conexion_ws.dart): with compression, 65 KB on the wire
+/// ws_connection.dart): with compression, 65 KB on the wire
 /// inflated to 64 MB before the cap, and fragmenting without
 /// FIN accumulated without limit.
 const maxMessage = 131072; // 128 KiB
@@ -217,7 +217,7 @@ const wsPingInterval = Duration(seconds: 30);
 /// Rate limit of incoming WS control frames (ping/pong) per
 /// connection. The message rate limit belongs to Sesion and only
 /// looks at complete text messages: control frames are handled
-/// in conexion_ws.dart without going through it, and each ping
+/// in ws_connection.dart without going through it, and each ping
 /// is answered with a pong written straight to the socket,
 /// outside the bounded output queue. Measured with
 /// banco/bench_ping_ws.py: a single connection sent 200,000

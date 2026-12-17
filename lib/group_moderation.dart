@@ -6,7 +6,7 @@
 /// nor broadcast in the clear.
 library;
 
-import 'conexion_ws.dart';
+import 'ws_connection.dart';
 
 import 'group_cache.dart';
 import 'group_state.dart';
@@ -40,7 +40,7 @@ class GroupModerationHandler {
   final Sesion session;
 
   /// The WebSocket connection the event arrived on.
-  final ConexionWs ws;
+  final WsConnection ws;
 
   /// The special group event being handled (9000-9022).
   final Event e;
@@ -338,5 +338,5 @@ class GroupModerationHandler {
 /// Returns true when it consumed the event (always
 /// answering OK); false when it is not a special group
 /// event and the regular path should keep processing it.
-bool handleGroupEvent(Sesion session, ConexionWs ws, Event e) =>
+bool handleGroupEvent(Sesion session, WsConnection ws, Event e) =>
     GroupModerationHandler(session, ws, e).handle();

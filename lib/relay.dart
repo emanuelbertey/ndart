@@ -10,7 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'sqlite_store.dart';
-import 'conexion_ws.dart';
+import 'ws_connection.dart';
 import 'identity.dart';
 import 'supported_nips.dart';
 import 'relay_publication.dart';
@@ -279,20 +279,20 @@ class RelayNostr {
       await solicitud.response.close();
       return;
     }
-    // Framing propio con tope de ensamblado (conexion_ws.dart):
+    // Framing propio con tope de ensamblado (ws_connection.dart):
     // dart:io entregaba el mensaje ya ensamblado sin límite, así
     // que frames de continuación sin FIN acumulaban en memoria
     // antes de que maxMessage pudiera rechazar nada (30 MiB sin
     // FIN, RSS +40 MiB, banco/bench_fragmentos_ws.py), y con
     // permessage-deflate un frame de 65 KB inflaba 64 MB
     // (banco/deflate.py). Acá no se negocia extensión alguna y
-    // el tope en bytes (3x maxMessage, ver conexion_ws.dart) se
+    // el tope en bytes (3x maxMessage, ver ws_connection.dart) se
     // decide en la cabecera del frame: 1009 sin leer el payload.
-    ConexionWs? ws;
+    WsConnection? ws;
     try {
-      ws = await ConexionWs.aceptar(solicitud,
-          maxBytesMensaje: sesion.config.maxMessage * 3,
-          intervaloPing: intervaloPing);
+      ws = await WsConnection.accept(solicitud,
+          maxMessageBytes: sesion.config.maxMessage * 3,
+          pingInterval: intervaloPing);
     } catch (_) {
       sesion.liberarReserva(connectionIp);
       rethrow;
@@ -306,14 +306,14 @@ class RelayNostr {
     // Ping periódico dentro de la conexión: sin pong en el
     // intervalo destruye el socket y onDone libera cupo y
     // suscripciones (ver limits.dart).
-    conexion.mensajes.listen(
+    conexion.messages.listen(
       (datos) => _alMensaje(conexion, datos),
       onDone: () => sesion.olvidar(conexion),
       onError: (_) => sesion.olvidar(conexion),
     );
   }
 
-  void _alMensaje(ConexionWs ws, dynamic datos) {
+  void _alMensaje(WsConnection ws, dynamic datos) {
     // Conexión cortada por cola de salida saturada (o ya
     // olvidada) cuyo socket todavía no murió: no se atiende.
     if (!sesion.clientes.containsKey(ws)) return;
@@ -348,8 +348,8 @@ class RelayNostr {
     // costaban ~30 ms de jsonDecode en el hilo principal por
     // mensaje (ver limits.dart, maxJsonDepth).
     if (jsonTooDeep(datos)) {
-      sesion.enviar(ws,
-          ['NOTICE', 'error: JSON anidado más de $maxJsonDepth niveles']);
+      sesion.enviar(
+          ws, ['NOTICE', 'error: JSON anidado más de $maxJsonDepth niveles']);
       return;
     }
     dynamic mensaje;

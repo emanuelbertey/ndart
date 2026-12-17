@@ -1,4 +1,4 @@
-/// Transporte WS propio (lib/conexion_ws.dart): el tope de
+/// Transporte WS propio (lib/ws_connection.dart): el tope de
 /// mensaje se decide en la cabecera del frame, no tras
 /// ensamblar sin límite como hacía dart:io (medido con
 /// banco/bench_fragmentos_ws.py: 30 MiB fragmentados sin FIN
@@ -281,7 +281,7 @@ void main() {
 
   test('desenmascarado exacto en largos borde de palabra', () async {
     // El desenmascarado va por palabras de 64 bits con cola byte
-    // a byte (conexion_ws.dart): un patrón no repetitivo en el
+    // a byte (ws_connection.dart): un patrón no repetitivo en el
     // tipo desconocido vuelve en el NOTICE y tiene que llegar
     // idéntico en cada largo, sobre todo cruzando múltiplos de
     // 4 y de 8.

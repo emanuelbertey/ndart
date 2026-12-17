@@ -5,7 +5,7 @@
 /// group).
 library;
 
-import '../conexion_ws.dart';
+import '../ws_connection.dart';
 
 import '../wallet.dart';
 import '../draft.dart';
@@ -59,8 +59,8 @@ void broadcastEvent(Sesion sesion, Event evento) {
   // against every event, even when it asked for unrelated kinds or
   // authors. The per-connection gates are resolved once per
   // candidate connection and cached for its other subscriptions.
-  final pasaPortones = <ConexionWs, bool>{};
-  bool pasa(ConexionWs ws) => pasaPortones.putIfAbsent(ws, () {
+  final pasaPortones = <WsConnection, bool>{};
+  bool pasa(WsConnection ws) => pasaPortones.putIfAbsent(ws, () {
         final aut = sesion.autenticados[ws] ?? const <String>{};
         // NIP-17/59: live gift wrap (1059 and the ephemeral 21059)
         // only goes to its recipient authenticated on that

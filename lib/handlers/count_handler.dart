@@ -7,7 +7,7 @@
 /// rejected, the reply is `CLOSED`, as NIP-45 requires.
 library;
 
-import '../conexion_ws.dart';
+import '../ws_connection.dart';
 
 import '../wallet.dart';
 import '../draft.dart';
@@ -27,7 +27,7 @@ import '../sesion.dart';
 /// exact count and `approximate: false`. Rejections go out as
 /// `NOTICE` (when there is no usable query id) or as `CLOSED`
 /// with the bounded query id.
-void handleCount(Sesion session, ConexionWs ws, List<dynamic> message) {
+void handleCount(Sesion session, WsConnection ws, List<dynamic> message) {
   if (message.length < 3 || message[1] is! String) {
     session.enviar(ws, ['NOTICE', 'error: COUNT sin query id o filtros']);
     return;

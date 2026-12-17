@@ -1,0 +1,516 @@
+/// Own WebSocket transport (RFC 6455, server only): the relay
+/// does the framing itself instead of dart:io, because dart:io
+/// assembles the whole message with no cap and only delivers it
+/// complete — the maxMessage cap in limits.dart was checked on
+/// the already inflated string, so a raw client sending
+/// continuation frames without FIN (or a frame with a huge
+/// declared length) piled up without limit in memory before any
+/// rejection, and the rate limit never applies because no
+/// complete message ever arrives. Here the declared length is
+/// read in the frame header: if the assembled message would
+/// pass [WsConnection.maxMessageBytes] the connection closes with
+/// 1009 without reading the payload. The cap is in bytes and is
+/// 3x maxMessage: a message passing the character cap in
+/// relay.dart takes at most 3 UTF-8 bytes per UTF-16 code unit,
+/// so no honest message is cut earlier than before and memory
+/// per connection stays bounded by that cap plus one socket
+/// chunk. No extensions are negotiated (no
+/// permessage-deflate): a frame with RSV set is protocol error
+/// 1002, as are an unmasked frame, a fragmented control frame,
+/// a continuation with no open message, or text that is not
+/// valid UTF-8 (1007).
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+
+import 'limits.dart'
+    show TokenBucket, wsControlPerSecond, maxMessageFragments, wsControlBurst;
+
+/// Fixed RFC 6455 handshake GUID for the accept value.
+const _guid = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+
+/// Bytes written without flushing before waiting for drain in
+/// [WsConnection.addStream]: bounds what the socket buffer can
+/// pile up above the output queue (output_queue.dart) without
+/// paying a flush per message.
+const _flushThreshold = 256 * 1024;
+
+/// Live input chunks before merging them into one (see the
+/// `_chunks` comment in [WsConnection]).
+const _chunkCap = 8192;
+
+/// One accepted WebSocket connection, with a cap on the
+/// assembled message and a periodic ping. Text messages arrive
+/// as [String] on [messages]; binary ones as [Uint8List]
+/// (relay.dart rejects those: Nostr is text).
+class WsConnection {
+  WsConnection._(this._socket,
+      {required this.maxMessageBytes, required Duration pingInterval}) {
+    _socket.setOption(SocketOption.tcpNoDelay, true);
+    _subscription = _socket.listen(_onData,
+        onDone: _onEnd, onError: (Object _) => _onEnd());
+    // Periodic ping: with no pong within the interval the
+    // socket is destroyed and the slot freed (see limits.dart,
+    // wsPingInterval). A live client answers pong at protocol
+    // level even when the app is idle.
+    _ping = Timer.periodic(pingInterval, (_) {
+      if (_closed) return;
+      if (_pongPending) {
+        destroy();
+        return;
+      }
+      _pongPending = true;
+      _writeFrame(0x9, const []);
+    });
+  }
+
+  /// Byte cap on the assembled message (see above).
+  final int maxMessageBytes;
+
+  final Socket _socket;
+  final _messages = StreamController<dynamic>();
+  late final StreamSubscription<Uint8List> _subscription;
+  late final Timer _ping;
+  var _pongPending = false;
+
+  /// Token bucket for incoming control frames (ping/pong):
+  /// without it a pipelined ping forced one pong per frame with
+  /// no ceiling and no bounded queue (see limits.dart).
+  final _controlBucket =
+      TokenBucket(burst: wsControlBurst, perSecond: wsControlPerSecond);
+
+  /// True once closing starts (ours, the client's, or a
+  /// protocol error): no messages are delivered and nothing is
+  /// written beyond the close frame already sent.
+  var _closed = false;
+  var _endNotified = false;
+  Timer? _destruction;
+
+  // Input: unconsumed socket chunks, with the index of the
+  // first live one and an offset inside it. The buffer is not
+  // copied per chunk: a 1-byte drip against a 384 KiB message
+  // would copy the accumulated bytes on every byte (quadratic
+  // on the main thread). Nor is it consumed with removeAt(0):
+  // that shifts the whole list per chunk and the same drip
+  // made consumption quadratic when the frame completed
+  // (measured with banco/bench_goteo_ws.py: a 96 KiB frame
+  // 1 byte at a time, 34.6 s stall after the last byte and an
+  // honest parallel GET dead by timeout). The index advances
+  // and the list is compacted now and then; if live chunks
+  // pass [_chunkCap] they merge into one, also bounding chunk
+  // object memory (one per dripped byte).
+  final _chunks = <Uint8List>[];
+  var _firstChunk = 0;
+  var _offset = 0;
+  var _bufferedBytes = 0;
+
+  // Fragmented message in progress: initial opcode (1 text,
+  // 2 binary), accumulated parts, bytes and fragments. The
+  // fragment count is also capped (maxMessageFragments): the
+  // byte cap does not stop empty continuations, which are
+  // still stored as a chunk in _parts.
+  int? _fragmentedOpcode;
+  final _parts = BytesBuilder(copy: false);
+  var _fragmentedBytes = 0;
+  var _messageFragments = 0;
+
+  /// Complete messages from the client; closes when the
+  /// connection ends by any path.
+  Stream<dynamic> get messages => _messages.stream;
+
+  /// Accepts the upgrade in [request] (already validated as
+  /// an upgrade request by relay.dart) and returns the
+  /// connection, or null if the handshake key is missing
+  /// (answers 400; a wrong version answers 426). No extension
+  /// or subprotocol is negotiated, as before with dart:io.
+  static Future<WsConnection?> accept(HttpRequest request,
+      {required int maxMessageBytes, required Duration pingInterval}) async {
+    final key = request.headers.value('sec-websocket-key');
+    if (key == null || key.isEmpty) {
+      request.response.statusCode = 400;
+      await request.response.close();
+      return null;
+    }
+    if (request.headers.value('sec-websocket-version') != '13') {
+      request.response
+        ..statusCode = 426
+        ..headers.set('sec-websocket-version', '13');
+      await request.response.close();
+      return null;
+    }
+    final acceptValue =
+        base64Encode(sha1.convert(utf8.encode('$key$_guid')).bytes);
+    final socket = await request.response.detachSocket(writeHeaders: false);
+    socket.write('HTTP/1.1 101 Switching Protocols\r\n'
+        'Upgrade: websocket\r\n'
+        'Connection: Upgrade\r\n'
+        'Sec-WebSocket-Accept: $acceptValue\r\n'
+        '\r\n');
+    return WsConnection._(socket,
+        maxMessageBytes: maxMessageBytes, pingInterval: pingInterval);
+  }
+
+  // --- Output -------------------------------------------------
+
+  void _writeFrame(int opcode, List<int> payload) {
+    if (_closed && opcode != 0x8) return;
+    final n = payload.length;
+    final header = BytesBuilder(copy: false)..addByte(0x80 | opcode);
+    if (n < 126) {
+      header.addByte(n);
+    } else if (n <= 0xFFFF) {
+      header.add([126, n >> 8, n & 0xFF]);
+    } else {
+      final length = ByteData(8)..setUint64(0, n);
+      header
+        ..addByte(127)
+        ..add(length.buffer.asUint8List());
+    }
+    // Header and payload in one buffer: two `add` calls would
+    // be two segments per message (tcpNoDelay is set).
+    final frame = BytesBuilder(copy: false)
+      ..add(header.takeBytes())
+      ..add(payload);
+    try {
+      _socket.add(frame.takeBytes());
+    } catch (_) {
+      // Socket already destroyed: the end arrives via onDone/onError.
+    }
+  }
+
+  /// Output-queue pump: writes each payload (already UTF-8
+  /// bytes, output_queue.dart) as one frame and waits for drain
+  /// every [_flushThreshold] bytes, so the socket buffer does
+  /// not pile up above the bounded queue (with `add` and no
+  /// flush, dart:io accumulates without limit; see
+  /// output_queue.dart). Ends when the stream ends or the
+  /// connection closes.
+  Future<void> addStream(Stream<Uint8List> stream) async {
+    var unflushed = 0;
+    try {
+      await for (final bytes in stream) {
+        if (_closed) break;
+        _writeFrame(0x1, bytes);
+        unflushed += bytes.length;
+        if (unflushed >= _flushThreshold) {
+          unflushed = 0;
+          await _socket.flush();
+        }
+      }
+      if (!_closed) await _socket.flush();
+    } catch (_) {
+      // Socket cut mid-pump: the end is signalled on messages
+      // and the queue was already dropped when forgotten.
+    }
+  }
+
+  /// Orderly close: sends the close frame with [code] and
+  /// [reason], waits for it to go out (capped, so a slow
+  /// consumer cannot stall it), and destroys the socket if the
+  /// client does not close its side. Idempotent.
+  Future<void> close([int code = 1000, String reason = '']) async {
+    if (_closed) return;
+    _closed = true;
+    _ping.cancel();
+    // Stop reading: if the client keeps flooding after close,
+    // discarding chunk by chunk churns the heap (RSS +10 MiB
+    // measured on the bench); paused, the TCP window closes
+    // and it throttles itself until destruction.
+    _subscription.pause();
+    final reasonBytes = utf8.encode(reason);
+    final reasonLength = reasonBytes.length > 123 ? 123 : reasonBytes.length;
+    final payload = Uint8List(2 + reasonLength)
+      ..[0] = code >> 8
+      ..[1] = code & 0xFF
+      ..setRange(2, 2 + reasonLength, reasonBytes);
+    _writeFrame(0x8, payload);
+    _notifyEnd();
+    try {
+      await _socket.flush().timeout(const Duration(seconds: 1));
+      // FIN after the close: the client can read the code even
+      // if it keeps sending; whatever arrives is discarded and
+      // at 2 s it is destroyed anyway.
+      await _socket.close().timeout(const Duration(seconds: 1));
+    } catch (_) {}
+    _scheduleDestruction();
+  }
+
+  /// Immediate cut with no closing handshake (ping without
+  /// pong).
+  void destroy() {
+    if (_closed) {
+      _socket.destroy();
+      return;
+    }
+    _closed = true;
+    _ping.cancel();
+    _notifyEnd();
+    _socket.destroy();
+  }
+
+  void _scheduleDestruction() {
+    _destruction ??= Timer(const Duration(seconds: 2), _socket.destroy);
+  }
+
+  void _notifyEnd() {
+    if (_endNotified) return;
+    _endNotified = true;
+    _messages.close();
+  }
+
+  void _onEnd() {
+    _ping.cancel();
+    _destruction?.cancel();
+    _closed = true;
+    _notifyEnd();
+    _socket.destroy();
+  }
+
+  // --- Input --------------------------------------------------
+
+  void _onData(Uint8List data) {
+    if (_closed) return; // drain after close: discarded
+    _chunks.add(data);
+    _bufferedBytes += data.length;
+    if (_chunks.length - _firstChunk > _chunkCap) _mergeChunks();
+    _process();
+  }
+
+  /// Leaves everything unconsumed in a single chunk. It costs
+  /// copying [_bufferedBytes] bytes, but only happens every
+  /// [_chunkCap] new chunks, so a 1-byte drip stays cheap.
+  void _mergeChunks() {
+    final merged = Uint8List(_bufferedBytes);
+    var written = 0;
+    for (var i = _firstChunk; i < _chunks.length; i++) {
+      final chunk = _chunks[i];
+      final from = i == _firstChunk ? _offset : 0;
+      merged.setRange(written, written + chunk.length - from, chunk, from);
+      written += chunk.length - from;
+    }
+    _chunks
+      ..clear()
+      ..add(merged);
+    _firstChunk = 0;
+    _offset = 0;
+  }
+
+  /// The first [n] bytes without consuming them (small n: a
+  /// frame header).
+  Uint8List _peek(int n) {
+    final out = Uint8List(n);
+    var written = 0;
+    var index = _firstChunk;
+    var offset = _offset;
+    while (written < n) {
+      final chunk = _chunks[index];
+      final take = chunk.length - offset < n - written
+          ? chunk.length - offset
+          : n - written;
+      out.setRange(written, written + take, chunk, offset);
+      written += take;
+      index++;
+      offset = 0;
+    }
+    return out;
+  }
+
+  /// Consumes and returns the first [n] bytes.
+  Uint8List _consume(int n) {
+    final out = _peek(n);
+    var remaining = n;
+    while (remaining > 0) {
+      final chunk = _chunks[_firstChunk];
+      final available = chunk.length - _offset;
+      if (available <= remaining) {
+        remaining -= available;
+        _firstChunk++;
+        _offset = 0;
+      } else {
+        _offset += remaining;
+        remaining = 0;
+      }
+    }
+    _bufferedBytes -= n;
+    if (_firstChunk == _chunks.length) {
+      _chunks.clear();
+      _firstChunk = 0;
+    } else if (_firstChunk > 1024 && _firstChunk * 2 > _chunks.length) {
+      _chunks.removeRange(0, _firstChunk);
+      _firstChunk = 0;
+    }
+    return out;
+  }
+
+  void _process() {
+    while (!_closed) {
+      if (_bufferedBytes < 2) return;
+      final start = _peek(2);
+      final fin = start[0] & 0x80 != 0;
+      final rsv = start[0] & 0x70;
+      final opcode = start[0] & 0x0F;
+      final masked = start[1] & 0x80 != 0;
+      final length7 = start[1] & 0x7F;
+      // Unmasked, RSV set, or a reserved opcode cuts right
+      // away at 2 bytes: waiting for the full header of an
+      // unmasked frame would wait for 4 mask bytes that never
+      // come.
+      if (!masked ||
+          rsv != 0 ||
+          (opcode >= 0x3 && opcode <= 0x7) ||
+          opcode >= 0xB) {
+        close(1002);
+        return;
+      }
+      final headerLength = 2 +
+          (length7 == 126
+              ? 2
+              : length7 == 127
+                  ? 8
+                  : 0) +
+          4;
+      if (_bufferedBytes < headerLength) return;
+      final header = _peek(headerLength);
+      var length = length7;
+      var maskPos = 2;
+      if (length7 == 126) {
+        length = (header[2] << 8) | header[3];
+        maskPos = 4;
+      } else if (length7 == 127) {
+        // The high bit of the 64-bit length must be 0
+        // (RFC 6455); a length that does not fit the cap is
+        // rejected here, without reading the payload.
+        if (header[2] & 0x80 != 0) {
+          close(1002);
+          return;
+        }
+        length = ByteData.sublistView(header, 2, 10).getUint64(0);
+        maskPos = 10;
+      }
+      final isControl = opcode >= 0x8;
+      if (isControl && (!fin || length > 125)) {
+        close(1002);
+        return;
+      }
+      if (!isControl) {
+        if (opcode == 0x0 && _fragmentedOpcode == null) {
+          close(1002);
+          return;
+        }
+        if (opcode != 0x0 && _fragmentedOpcode != null) {
+          close(1002);
+          return;
+        }
+        // The cap is decided from the declared length: a
+        // payload that already overflows is neither awaited
+        // nor buffered.
+        if (_fragmentedBytes + length > maxMessageBytes) {
+          close(1009);
+          return;
+        }
+      }
+      if (_bufferedBytes < headerLength + length) return; // payload missing
+      _consume(headerLength);
+      final payload = _consume(length);
+      _unmask(payload, header, maskPos);
+      _onFrame(fin, opcode, payload);
+    }
+  }
+
+  /// Unmasks [payload] with the 4-byte mask in [header] at
+  /// [maskPos], 64 bits at a time: byte-by-byte XOR cost
+  /// about 0.21 ms per 100 KB frame on the main thread (UTF-8
+  /// decoding that frame costs about 0.01 ms), and the rate
+  /// limit is only charged after decoding, so flooding with
+  /// large frames paid it in full even though every message was
+  /// rejected. The mask repeats every 4 bytes, so the 64-bit
+  /// word is the same pattern twice; the word's byte order
+  /// follows the host and the tail (under 8 bytes) goes byte by
+  /// byte. [payload] comes from [_consume], a fresh list at
+  /// offset 0; if it were unaligned, this falls back to bytes.
+  void _unmask(Uint8List payload, Uint8List header, int maskPos) {
+    final m0 = header[maskPos];
+    final m1 = header[maskPos + 1];
+    final m2 = header[maskPos + 2];
+    final m3 = header[maskPos + 3];
+    var i = 0;
+    if (payload.offsetInBytes % 8 == 0 && payload.length >= 8) {
+      final m32 = Endian.host == Endian.little
+          ? m0 | (m1 << 8) | (m2 << 16) | (m3 << 24)
+          : (m0 << 24) | (m1 << 16) | (m2 << 8) | m3;
+      final word = m32 | (m32 << 32);
+      final words = Uint64List.view(
+          payload.buffer, payload.offsetInBytes, payload.length ~/ 8);
+      for (var j = 0; j < words.length; j++) {
+        words[j] ^= word;
+      }
+      i = words.length * 8;
+    }
+    final mask = [m0, m1, m2, m3];
+    for (; i < payload.length; i++) {
+      payload[i] ^= mask[i & 3];
+    }
+  }
+
+  void _onFrame(bool fin, int opcode, Uint8List payload) {
+    switch (opcode) {
+      case 0x8: // close
+        if (payload.length == 1) {
+          close(1002);
+          return;
+        }
+        var code = 1000;
+        if (payload.length >= 2) {
+          code = (payload[0] << 8) | payload[1];
+          // Codes that cannot be sent in a close.
+          if (code < 1000 || code == 1005 || code == 1006) {
+            code = 1000;
+          }
+        }
+        close(code);
+      case 0x9: // ping: pong with the same payload
+        if (!_controlBucket.allow()) {
+          close(1008, 'control rate-limit');
+          return;
+        }
+        _writeFrame(0xA, payload);
+      case 0xA: // pong
+        if (!_controlBucket.allow()) {
+          close(1008, 'control rate-limit');
+          return;
+        }
+        _pongPending = false;
+      default: // text, binary or continuation
+        if (++_messageFragments > maxMessageFragments) {
+          close(1008, 'demasiados fragmentos');
+          return;
+        }
+        if (opcode != 0x0) _fragmentedOpcode = opcode;
+        _parts.add(payload);
+        _fragmentedBytes += payload.length;
+        if (!fin) return;
+        final messageOpcode = _fragmentedOpcode!;
+        final bytes = _parts.takeBytes();
+        _fragmentedOpcode = null;
+        _fragmentedBytes = 0;
+        _messageFragments = 0;
+        if (messageOpcode == 0x1) {
+          final String text;
+          try {
+            text = utf8.decode(bytes);
+          } on FormatException {
+            close(1007);
+            return;
+          }
+          _messages.add(text);
+        } else {
+          _messages.add(bytes);
+        }
+    }
+  }
+}
