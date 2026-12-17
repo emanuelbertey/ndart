@@ -15,9 +15,9 @@ import 'cache_lru.dart';
 import 'consulta_sql.dart';
 import 'filter.dart';
 import 'limites.dart' show tandaPurgaExpirados;
-import 'portones_sqlite.dart';
+import 'sqlite_gates.dart';
 import 'relay_config.dart';
-import 'sqlite_preparadas.dart';
+import 'sqlite_prepared.dart';
 import 'driver_tag.dart';
 
 /// Exact counts and existence checks over the stored events:
@@ -30,8 +30,7 @@ class ConteosSqlite {
   /// Creates the counter over the shared database, prepared
   /// statements and privacy gates; [config] defaults to the
   /// relay-wide configuration.
-  ConteosSqlite(
-      this._db, this._preparadas, this._portones, this._purgarExpirados,
+  ConteosSqlite(this._db, this._prepared, this._gates, this._purgarExpirados,
       [RelayConfig? config])
       : config = config ?? RelayConfig.current;
 
@@ -50,8 +49,8 @@ class ConteosSqlite {
   );
 
   final Database _db;
-  final SentenciasPreparadas _preparadas;
-  final PortonesSqlite _portones;
+  final PreparedStatements _prepared;
+  final SqliteGates _gates;
   final int Function([int?, int?]) _purgarExpirados;
 
   // Cache de conteos exactos por (consulta, portones, grupos
@@ -105,10 +104,10 @@ class ConteosSqlite {
     _purgarExpirados(null, tandaPurgaExpirados);
     if (filtros.isEmpty) return 0;
     final consultas = [for (final f in filtros) filtroASql(f)];
-    final (where, params) = dondeOConsultas(consultas);
-    final (porton, paramsPorton) = _portones.portonPrivados(autenticados);
+    final (where, params) = orWhereOfQueries(consultas);
+    final (porton, paramsPorton) = _gates.privateGate(autenticados);
     final (portonG, paramsG) =
-        _portones.portonGrupos(ocultarGrupos, ocultarMetadatosGrupos);
+        _gates.groupsGate(ocultarGrupos, ocultarMetadatosGrupos);
     // La clave es la consulta ya traducida (where + params +
     // portones): dos filtros que traducen igual cuentan igual,
     // y los grupos ocultos van explícitos porque viajan por la
@@ -122,10 +121,10 @@ class ConteosSqlite {
       ocultarGrupos.toList()..sort(),
       ocultarMetadatosGrupos.toList()..sort(),
     ]);
-    final cambios = _preparadas.selectPreparada(
+    final cambios = _prepared.selectPrepared(
         'SELECT total_changes() AS t', const []).first['t'] as int;
-    final version = _preparadas
-        .selectPreparada('PRAGMA data_version', const [])
+    final version = _prepared
+        .selectPrepared('PRAGMA data_version', const [])
         .first
         .values
         .first as int;
@@ -143,7 +142,7 @@ class ConteosSqlite {
     // los ids entre filtros. Con algún filtro denso queda el
     // OR de siempre: UNION materializaría sus ids.
     final conteo = ramas == null
-        ? _preparadas.selectPreparada(
+        ? _prepared.selectPrepared(
             'SELECT COUNT(*) AS c FROM events '
             'WHERE ($donde) AND $porton AND $portonG',
             [
@@ -151,7 +150,7 @@ class ConteosSqlite {
                 ...paramsPorton,
                 ...paramsG,
               ]).first['c'] as int
-        : _preparadas.selectPreparada(
+        : _prepared.selectPrepared(
             'SELECT COUNT(*) AS c FROM (${[
               for (final rama in ramas)
                 'SELECT id FROM events WHERE (${rama.$1}) '
@@ -171,7 +170,7 @@ class ConteosSqlite {
   /// Donde OR de varios filtros para [contar] y la pista
   /// `auth` multifiltro: cada filtro usa su [_dondePorResto]
   /// si le conviene y si no su where de siempre con el
-  /// prefiltro FTS (como dondeOConsultas, portones_sqlite.dart).
+  /// prefiltro FTS (como orWhereOfQueries, sqlite_gates.dart).
   /// Antes [_dondePorResto] solo aplicaba con un solo filtro y
   /// con 2..10 cada rama materializaba los ids de su tag:
   /// COUNT de 10 filtros kinds[7] + #t v0..v9 (cada valor en
@@ -250,10 +249,10 @@ class ConteosSqlite {
     if (consulta.terms.isNotEmpty || consulta.tagLetras.isEmpty) {
       return null;
     }
-    final conductora = letraConductora(_preparadas, consulta.tagLetras);
+    final conductora = letraConductora(_prepared, consulta.tagLetras);
     if (conductora == null ||
         !restRarerThanTag(
-            _preparadas, filtro, conductora, porton, paramsPorton)) {
+            _prepared, filtro, conductora, porton, paramsPorton)) {
       return null;
     }
     final cond = [consulta.whereSinTags];
@@ -291,9 +290,9 @@ class ConteosSqlite {
       Set<String> ocultarMetadatosGrupos = const {}}) {
     if (filtros.isEmpty) return false;
     final consultas = [for (final f in filtros) filtroASql(f)];
-    final (where, params) = dondeOConsultas(consultas);
+    final (where, params) = orWhereOfQueries(consultas);
     final (portonG, paramsG) =
-        _portones.portonGrupos(ocultarGrupos, ocultarMetadatosGrupos);
+        _gates.groupsGate(ocultarGrupos, ocultarMetadatosGrupos);
     // Oculto = matchea pero no se sirve anónimo: DM legacy
     // kind 4 (NIP-04), gift wrap 1059,
     // datos de app 78/30078 (NIP-78), borradores 31234/1234/
@@ -328,7 +327,7 @@ class ConteosSqlite {
     final unica = consultas.length == 1 ? consultas.single : null;
     final conductora = unica == null || unica.tagLetras.isEmpty
         ? null
-        : letraConductora(_preparadas, unica.tagLetras);
+        : letraConductora(_prepared, unica.tagLetras);
     final porTag = conductora != null;
     final otras = conductora == null
         ? null
@@ -391,15 +390,15 @@ class ConteosSqlite {
           ? 'events$indiceKind'
           : 'events$indiceKind CROSS JOIN event_tags '
               'ON event_tags.event_id = events.id${otras!.joins}';
-      return _preparadas
-          .selectPreparada(
+      return _prepared
+          .selectPrepared(
               'SELECT 1 FROM $desdeKind WHERE kind IN '
               '(4, 1059, 78, 30078, 31234, 1234, 10013) '
               'AND $donde LIMIT 1',
               paramsDonde)
           .isNotEmpty;
     }
-    return _preparadas.selectPreparada(
+    return _prepared.selectPrepared(
         'SELECT 1 FROM $desde WHERE $donde '
         'AND (kind IN (4, 1059, 78, 30078, 31234, 1234, 10013) '
         'OR NOT ($portonG)) LIMIT 1',
@@ -439,13 +438,13 @@ class ConteosSqlite {
       Set<String> ocultarMetadatosGrupos = const {}}) {
     _purgarExpirados(null, tandaPurgaExpirados);
     final consulta = filtroASql(filtro);
-    final (donde, paramsDonde) = dondeOConsultas([consulta]);
-    final (porton, params) = _portones.portonPrivados(autenticados);
+    final (donde, paramsDonde) = orWhereOfQueries([consulta]);
+    final (porton, params) = _gates.privateGate(autenticados);
     final (portonG, paramsG) =
-        _portones.portonGrupos(ocultarGrupos, ocultarMetadatosGrupos);
+        _gates.groupsGate(ocultarGrupos, ocultarMetadatosGrupos);
     final porResto = _dondePorResto(filtro, consulta, porton, params);
     return [
-      for (final f in _preparadas.selectPreparada(
+      for (final f in _prepared.selectPrepared(
           'SELECT created_at, id FROM events '
           'WHERE (${porResto?.$1 ?? donde}) '
           'AND $porton AND $portonG ORDER BY created_at ASC, id ASC '

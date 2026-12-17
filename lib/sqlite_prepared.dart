@@ -1,0 +1,206 @@
+/// Prepared SQLite statements and bounded caches for the store:
+/// the hot path prepares once and reuses (persistent).
+library;
+
+import 'package:sqlite3/sqlite3.dart';
+
+import 'cache_lru.dart';
+import 'relay_config.dart';
+
+/// Prepared statements and bounded caches owned by the store.
+///
+/// Each statement is prepared lazily on first use and then
+/// reused; the two caches (SELECT shapes and tag INSERTs by
+/// tag count) are byte-budgeted with LRU eviction so varied
+/// client input cannot grow them without limit.
+class PreparedStatements {
+  /// Creates the holder over an open database; [config]
+  /// defaults to the relay's current configuration.
+  PreparedStatements(this._db, [RelayConfig? config])
+      : config = config ?? RelayConfig.current;
+
+  final Database _db;
+
+  /// Configuration: the preparadas_mb cache setting is these
+  /// caches' own budget (half for SELECTs, half for tag
+  /// INSERTs), with LRU eviction by estimated bytes.
+  final RelayConfig config;
+
+  // Prepared statements for the hot path (sqlite3 package:
+  // prepare once, execute with parameters; persistent = reuse).
+  PreparedStatement? _stmtInsert;
+  PreparedStatement? _stmtExists;
+  PreparedStatement? _stmtExistsWithSignature;
+  PreparedStatement? _stmtRowById;
+  PreparedStatement? _stmtDeletionById;
+  PreparedStatement? _stmtDeletionByCoordinate;
+  PreparedStatement? _stmtBegin;
+  PreparedStatement? _stmtCommit;
+  PreparedStatement? _stmtRollback;
+  PreparedStatement? _stmtDeleteTags;
+  PreparedStatement? _stmtDeleteEvent;
+
+  // Prepared BEGIN/COMMIT/ROLLBACK: `save` ran them with
+  // `_db.execute`, which re-parses the SQL on every new
+  // event (~1.4 µs the empty pair). With the tag INSERT
+  // cached by count (below), transaction+2 tags drops
+  // from ~44 to ~38 µs (banco/bench_transaccion.dart,
+  // alternating rounds).
+  /// Prepared BEGIN IMMEDIATE, reused instead of re-parsing
+  /// the SQL on every stored event.
+  PreparedStatement get begin =>
+      _stmtBegin ??= _db.prepare('BEGIN IMMEDIATE', persistent: true);
+
+  /// Prepared COMMIT, reused on the hot path.
+  PreparedStatement get commit =>
+      _stmtCommit ??= _db.prepare('COMMIT', persistent: true);
+
+  /// Prepared ROLLBACK, reused on the hot path.
+  PreparedStatement get rollback =>
+      _stmtRollback ??= _db.prepare('ROLLBACK', persistent: true);
+
+  /// Prepared INSERT of one row into the events table, with
+  /// eight bound parameters.
+  PreparedStatement get insert => _stmtInsert ??= _db.prepare(
+      'INSERT INTO events '
+      '(id, pubkey, created_at, kind, tags, content, sig, expiration) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      persistent: true);
+
+  /// Prepared existence check of an event id.
+  PreparedStatement get exists => _stmtExists ??=
+      _db.prepare('SELECT 1 FROM events WHERE id = ?', persistent: true);
+
+  /// Prepared existence check of an event id together with
+  /// its signature.
+  PreparedStatement get existsWithSignature => _stmtExistsWithSignature ??=
+      _db.prepare('SELECT 1 FROM events WHERE id = ? AND sig = ?',
+          persistent: true);
+
+  /// Full row by id, to compare an exact duplicate field by
+  /// field.
+  PreparedStatement get rowById => _stmtRowById ??= _db.prepare(
+      'SELECT pubkey, created_at, kind, tags, content, sig '
+      'FROM events WHERE id = ?',
+      persistent: true);
+
+  /// Prepared check for a deletion tombstone by event id and
+  /// author.
+  PreparedStatement get deletionById => _stmtDeletionById ??= _db.prepare(
+      'SELECT 1 FROM borrados_id WHERE id = ? AND pubkey = ?',
+      persistent: true);
+
+  /// Prepared lookup of a coordinate deletion tombstone's
+  /// cutoff time by kind, author and d value.
+  PreparedStatement get deletionByCoordinate =>
+      _stmtDeletionByCoordinate ??= _db.prepare(
+          'SELECT hasta FROM borrados_coord '
+          'WHERE kind = ? AND pubkey = ? AND d = ?',
+          persistent: true);
+
+  // Cache of prepared SELECTs keyed by SQL text: the query
+  // shape repeats across REQs, and re-parsing cost about
+  // 9 microseconds each. Bounded by its half of the budget
+  // with LRU eviction; all access is synchronous in one
+  // isolate, so reuse never interleaves with a running query.
+  late final _preparedSelects = CacheLruBytes<String, PreparedStatement>(
+    byteBudget: config.preparedBytes ~/ 2,
+    estimateBytes: (sql, _) => sql.length + 1024,
+  );
+
+  /// Runs [sql] with [params] through the prepared-SELECT
+  /// cache, preparing and caching it on first sight and
+  /// closing any statement the cache evicts.
+  ResultSet selectPrepared(String sql, List<Object?> params) {
+    var stmt = _preparedSelects[sql];
+    if (stmt == null) {
+      stmt = _db.prepare(sql, persistent: true);
+      for (final (_, evicted) in _preparedSelects.save(sql, stmt)) {
+        evicted.close();
+      }
+    }
+    return stmt.select(params);
+  }
+
+  // Tag INSERT prepared per useful-tag count: the shape
+  // repeats across events (2-5 typical tags) and building
+  // + parsing the multi-row per event cost ~4-5 µs of the
+  // ~257 µs of storing a new one. Cache bounded like the
+  // SELECT one: varying the count cannot grow it unbounded.
+  late final _tagInsertsByCount = CacheLruBytes<int, PreparedStatement>(
+    byteBudget: config.preparedBytes ~/ 2,
+    estimateBytes: (count, _) => 512 + count * 16,
+  );
+
+  /// Indexes the single-letter tags of an event into
+  /// event_tags, deduplicated by name and value, through a
+  /// multi-row INSERT prepared per useful-tag count.
+  void indexTags(String eventId, int createdAt, List<List<String>> tags) {
+    // Deduplicated by (name, value): the event_tags primary
+    // key already dropped repeats via INSERT OR IGNORE, but
+    // the whole multi-row statement was still built and run
+    // row by row — a note with 2,000 identical ['e','x'] tags
+    // (it fits the message cap) cost 6.6-11.5 ms to store
+    // on the main thread against about 2.3 ms for an honest
+    // 2-tag note, almost all of it inserting 1,999 rows the
+    // key then threw away; deduplicated it drops to about
+    // 3.8 ms (what remains is serializing and storing the
+    // event's 2,000 tags). The stored set is the same; only
+    // paying for the discard stops.
+    final seen = <(String, String)>{};
+    final useful = [
+      for (final t in tags)
+        if (t.length >= 2 && t[0].length == 1 && seen.add((t[0], t[1]))) t,
+    ];
+    if (useful.isEmpty) return;
+    var stmt = _tagInsertsByCount[useful.length];
+    if (stmt == null) {
+      stmt = _db.prepare(
+          'INSERT OR IGNORE INTO event_tags '
+          '(event_id, name, value, created_at) VALUES '
+          '${List.filled(useful.length, '(?, ?, ?, ?)').join(', ')}',
+          persistent: true);
+      for (final (_, evicted) in _tagInsertsByCount.save(useful.length, stmt)) {
+        evicted.close();
+      }
+    }
+    stmt.execute([
+      for (final t in useful) ...[eventId, t[0], t[1], createdAt]
+    ]);
+  }
+
+  /// Deletes an event and its indexed tags by [id], through
+  /// prepared statements.
+  void deleteEvent(String id) {
+    (_stmtDeleteTags ??= _db.prepare(
+            'DELETE FROM event_tags WHERE event_id = ?',
+            persistent: true))
+        .execute([id]);
+    (_stmtDeleteEvent ??=
+            _db.prepare('DELETE FROM events WHERE id = ?', persistent: true))
+        .execute([id]);
+  }
+
+  /// Closes every prepared statement and both caches.
+  void close() {
+    _stmtInsert?.close();
+    _stmtExists?.close();
+    _stmtExistsWithSignature?.close();
+    _stmtRowById?.close();
+    _stmtDeletionById?.close();
+    _stmtDeletionByCoordinate?.close();
+    _stmtBegin?.close();
+    _stmtCommit?.close();
+    _stmtRollback?.close();
+    _stmtDeleteTags?.close();
+    _stmtDeleteEvent?.close();
+    for (final stmt in _tagInsertsByCount.values) {
+      stmt.close();
+    }
+    _tagInsertsByCount.clear();
+    for (final stmt in _preparedSelects.values) {
+      stmt.close();
+    }
+    _preparedSelects.clear();
+  }
+}

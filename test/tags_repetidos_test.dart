@@ -1,4 +1,4 @@
-/// Tags de una letra repetidos al guardar (sqlite_preparadas.dart):
+/// Tags de una letra repetidos al guardar (sqlite_prepared.dart):
 /// se indexa una sola fila por (nombre, valor) — la PK de
 /// event_tags ya descartaba el resto — pero el evento guardado
 /// conserva todos sus tags tal cual vinieron.

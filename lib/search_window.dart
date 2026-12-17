@@ -9,7 +9,7 @@ library;
 import 'package:sqlite3/sqlite3.dart';
 
 import 'consulta_sql.dart';
-import 'sqlite_preparadas.dart';
+import 'sqlite_prepared.dart';
 
 /// The recent search window, built on the store's prepared
 /// statements. It serves the NIP-50 `search` field for common
@@ -21,7 +21,7 @@ class SearchWindow {
   /// which it reuses for every window and result query.
   SearchWindow(this._prepared);
 
-  final SentenciasPreparadas _prepared;
+  final PreparedStatements _prepared;
 
   /// Recent-window rows for a NIP-50 `search`, or null when the
   /// caller must fall back to the exact query. [columns] is
@@ -76,7 +76,7 @@ class SearchWindow {
     var exhausted = false;
     for (final upTo in [first, window]) {
       if (upTo <= examined) continue;
-      final recent = _prepared.selectPreparada(
+      final recent = _prepared.selectPrepared(
         'SELECT events.id AS id, events.created_at AS created_at, '
         'events.content AS content FROM events '
         'WHERE ${query.whereSinSearch} AND $gate AND $groupGate '
@@ -136,7 +136,7 @@ class SearchWindow {
     // applied while building the window and all of this is
     // synchronous.
     final marks = List.filled(ids.length, '?').join(', ');
-    final rows = _prepared.selectPreparada(
+    final rows = _prepared.selectPrepared(
         'SELECT $columns FROM events WHERE events.id IN ($marks)', ids);
     final byId = {for (final row in rows) row['id'] as String: row};
     return [

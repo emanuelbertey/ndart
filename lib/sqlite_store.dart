@@ -2,15 +2,15 @@
 /// libsqlite3).
 ///
 /// This class is a facade: the implementation lives in one
-/// class per responsibility — [SentenciasPreparadas]
-/// (sqlite_preparadas.dart), [EsquemaSqlite]
-/// (esquema_sqlite.dart), [GuardadoSqlite]
-/// (guardado_sqlite.dart), [BorradosSqlite]
+/// class per responsibility — [PreparedStatements]
+/// (sqlite_prepared.dart), [EsquemaSqlite]
+/// (esquema_sqlite.dart), [SqliteStorage]
+/// (sqlite_storage.dart), [BorradosSqlite]
 /// (borrados_sqlite.dart), [ConsultasSqlite]
 /// (consultas_sqlite.dart) with [SearchWindow]
 /// (search_window.dart), [ConteosSqlite]
-/// (conteos_sqlite.dart) and [PortonesSqlite]
-/// (portones_sqlite.dart) — and this class composes and
+/// (conteos_sqlite.dart) and [SqliteGates]
+/// (sqlite_gates.dart) — and this class composes and
 /// delegates to them, keeping the same public API.
 library;
 
@@ -26,11 +26,11 @@ import 'database_encryption.dart';
 import 'esquema_sqlite.dart';
 import 'event.dart';
 import 'filter.dart';
-import 'guardado_sqlite.dart';
-import 'portones_sqlite.dart';
+import 'sqlite_storage.dart';
+import 'sqlite_gates.dart';
 import 'relay_config.dart';
 import 'sqlite_pragmas.dart';
-import 'sqlite_preparadas.dart';
+import 'sqlite_prepared.dart';
 import 'search_window.dart';
 
 /// SQLite-backed event store. Open it with
@@ -42,14 +42,14 @@ import 'search_window.dart';
 class SqliteStore {
   SqliteStore(this._db, [RelayConfig? config])
       : config = config ?? RelayConfig.current,
-        _preparadas = SentenciasPreparadas(_db, config ?? RelayConfig.current),
-        _portones = PortonesSqlite(_db) {
-    _borrados = BorradosSqlite(_db, _preparadas);
-    _guardado = GuardadoSqlite(_db, _preparadas, _borrados);
-    _consultas = ConsultasSqlite(_preparadas, _portones,
-        SearchWindow(_preparadas), _borrados.purgeExpired, config);
-    _conteos = ConteosSqlite(
-        _db, _preparadas, _portones, _borrados.purgeExpired, config);
+        _prepared = PreparedStatements(_db, config ?? RelayConfig.current),
+        _gates = SqliteGates(_db) {
+    _borrados = BorradosSqlite(_db, _prepared);
+    _storage = SqliteStorage(_db, _prepared, _borrados);
+    _consultas = ConsultasSqlite(_prepared, _gates, SearchWindow(_prepared),
+        _borrados.purgeExpired, config);
+    _conteos =
+        ConteosSqlite(_db, _prepared, _gates, _borrados.purgeExpired, config);
   }
 
   final Database _db;
@@ -57,10 +57,10 @@ class SqliteStore {
   /// RAM budget (RELAY_RAM_MB) of this store: it
   /// scales the statement/count caches and SQLite cache_size.
   final RelayConfig config;
-  final SentenciasPreparadas _preparadas;
-  final PortonesSqlite _portones;
+  final PreparedStatements _prepared;
+  final SqliteGates _gates;
   late final BorradosSqlite _borrados;
-  late final GuardadoSqlite _guardado;
+  late final SqliteStorage _storage;
   late final ConsultasSqlite _consultas;
   late final ConteosSqlite _conteos;
 
@@ -76,7 +76,7 @@ class SqliteStore {
   /// duplicates): 699 duplicates/s re-verifying, 4,340/s
   /// with the shortcut.
   bool alreadyStoredWithSignature(String id, String sig) =>
-      _preparadas.existeConFirma.select([id, sig]).isNotEmpty;
+      _prepared.existsWithSignature.select([id, sig]).isNotEmpty;
 
   /// True when [e] is exactly the event already stored
   /// under that id: same pubkey, created_at, kind, tags,
@@ -94,7 +94,7 @@ class SqliteStore {
   /// takes this shortcut: it goes through full validation,
   /// where the hash does not match and it is rejected.
   bool isExactDuplicate(Event e) {
-    final filas = _preparadas.filaPorId.select([e.id]);
+    final filas = _prepared.rowById.select([e.id]);
     if (filas.isEmpty) return false;
     final f = filas.first;
     if (f['pubkey'] != e.pubkey ||
@@ -181,11 +181,11 @@ class SqliteStore {
       db.close();
       rethrow;
     }
-    aplicarPragmasVelocidad(db, config);
+    applySpeedPragmas(db, config);
     crearTablasEventos(db);
     final almacen = SqliteStore(db, config);
     final esquema =
-        EsquemaSqlite(db, almacen._preparadas, almacen._borrados.purgeExpired);
+        EsquemaSqlite(db, almacen._prepared, almacen._borrados.purgeExpired);
     // Order by user_version: tags is 1 and expiration is 2;
     // reversed, 2 would cover up the tag backfill of an old
     // database that has not done it yet.
@@ -208,7 +208,7 @@ class SqliteStore {
   /// True when the event was stored, false when it
   /// already existed or a newer replaceable/addressable
   /// event superseded it (NIP-01).
-  bool save(Event e) => _guardado.save(e);
+  bool save(Event e) => _storage.save(e);
 
   /// NIP-09: true when the author already asked
   /// for this event to be deleted.
@@ -323,7 +323,7 @@ class SqliteStore {
     // PRAGMA optimize: a bounded ANALYZE if worthwhile, so
     // the planner has statistics (sqlite.org/pragma.html).
     _db.execute('PRAGMA optimize');
-    _preparadas.close();
+    _prepared.close();
     _db.close();
   }
 }

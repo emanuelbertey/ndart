@@ -13,7 +13,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'expiration.dart';
 import 'event_row.dart';
-import 'sqlite_preparadas.dart';
+import 'sqlite_prepared.dart';
 
 /// Tablas e índices base, si la base es nueva.
 ///
@@ -96,10 +96,10 @@ class EsquemaSqlite {
   /// Wraps the open database, its prepared statements and the
   /// expired-event purge callback (called by [migrarExpiracion]
   /// on every open, entering through the expiration index).
-  EsquemaSqlite(this._db, this._preparadas, this._purgarExpirados);
+  EsquemaSqlite(this._db, this._prepared, this._purgarExpirados);
 
   final Database _db;
-  final SentenciasPreparadas _preparadas;
+  final PreparedStatements _prepared;
   final int Function([int?]) _purgarExpirados;
 
   /// Índice de texto FTS5 con trigramas para `search` NIP-50
@@ -222,18 +222,18 @@ class EsquemaSqlite {
     _db.execute('DROP INDEX IF EXISTS idx_events_pubkey');
     _db.execute('DROP INDEX IF EXISTS idx_events_kind');
     final filas = _db.select('SELECT id, created_at, tags FROM events');
-    _preparadas.begin.execute();
+    _prepared.begin.execute();
     try {
       for (final f in filas) {
-        _preparadas.indexarTags(f['id'] as String, f['created_at'] as int, [
+        _prepared.indexTags(f['id'] as String, f['created_at'] as int, [
           for (final t in jsonDecode(f['tags'] as String) as List)
             [for (final v in t as List) v.toString()],
         ]);
       }
       _db.execute('PRAGMA user_version = 1');
-      _preparadas.commit.execute();
+      _prepared.commit.execute();
     } catch (_) {
-      _preparadas.rollback.execute();
+      _prepared.rollback.execute();
       rethrow;
     }
   }

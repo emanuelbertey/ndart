@@ -13,7 +13,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'deletion.dart';
 import 'event.dart';
-import 'sqlite_preparadas.dart';
+import 'sqlite_prepared.dart';
 
 /// Marcas `?, ?, ...` para un `IN` de [n] valores.
 ///
@@ -57,10 +57,10 @@ String dDesdeTags(String tagsJson) {
 class BorradosSqlite {
   /// Creates the helper over an open database and the shared
   /// prepared statements.
-  BorradosSqlite(this._db, this._preparadas);
+  BorradosSqlite(this._db, this._prepared);
 
   final Database _db;
-  final SentenciasPreparadas _preparadas;
+  final PreparedStatements _prepared;
 
   /// Borra muchos eventos con dos DELETE por lote en vez de dos
   /// sentencias sin preparar por evento: un kind 5 con 1.000 ids
@@ -158,33 +158,32 @@ class BorradosSqlite {
   /// purged (database open). When nothing has expired this is
   /// a single cheap probe with no write.
   int purgeExpired([int? nowSeconds, int? limite]) {
-    final ahora =
-        nowSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final ahora = nowSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
     if (limite != null) {
       // La tanda sale por el índice de expiración y se borra
       // en una transacción, como el vanish: dos DELETE por
       // lote de ids (borrarEventos) y un solo commit.
       final ids = [
-        for (final f in _preparadas.selectPreparada(
+        for (final f in _prepared.selectPrepared(
             'SELECT id FROM events WHERE expiration IS NOT NULL '
             'AND expiration < ? LIMIT ?',
             [ahora, limite]))
           f['id'] as String,
       ];
       if (ids.isEmpty) return 0;
-      _preparadas.begin.execute();
+      _prepared.begin.execute();
       try {
         borrarEventos(ids);
-        _preparadas.commit.execute();
+        _prepared.commit.execute();
       } catch (_) {
-        _preparadas.rollback.execute();
+        _prepared.rollback.execute();
         rethrow;
       }
       return ids.length;
     }
     // Camino rápido: sin expirados no hay DELETE ni commit de
     // escritura en cada REQ (esto se llama en cada consultar).
-    final hay = _preparadas.selectPreparada(
+    final hay = _prepared.selectPrepared(
         'SELECT 1 FROM events WHERE expiration IS NOT NULL '
         'AND expiration < ? LIMIT 1',
         [ahora]);
@@ -214,7 +213,7 @@ class BorradosSqlite {
     // Prepared: lo paga cada EVENT en el handler (y guardar);
     // sin preparar eran ~9 µs de parseo SQL por evento
     // (banco/bench_guardar.dart).
-    if (_preparadas.borradoId.select([e.id, e.pubkey]).isNotEmpty) return true;
+    if (_prepared.deletionById.select([e.id, e.pubkey]).isNotEmpty) return true;
     // NIP-59: el destinatario que borró el wrap 1059 que le
     // p-taguea deja tumba a su nombre; si el wrap vuelve a
     // entrar (lo firma la clave descartable, no él), no resucita.
@@ -228,7 +227,7 @@ class BorradosSqlite {
     // sembró más de 64 tumbas para el mismo id se prueba por
     // lotes IN de 500, acotado igual.
     if (e.kind == 1059) {
-      final tumbas = _preparadas.selectPreparada(
+      final tumbas = _prepared.selectPrepared(
           'SELECT pubkey FROM borrados_id WHERE id = ? LIMIT 65', [e.id]);
       if (tumbas.length <= 64) {
         if (tumbas.isNotEmpty) {
@@ -245,7 +244,7 @@ class BorradosSqlite {
             if (t.length >= 2 && t[0] == 'p') t[1],
         }.toList();
         for (final lote in lotesSql(destinatarios)) {
-          final hay = _preparadas.selectPreparada(
+          final hay = _prepared.selectPrepared(
               'SELECT 1 FROM borrados_id WHERE id = ? '
               'AND pubkey IN (${marcasSql(lote.length)}) LIMIT 1',
               [e.id, ...lote]);
@@ -255,7 +254,8 @@ class BorradosSqlite {
     }
     if (e.isReplaceable || e.isAddressable) {
       final d = e.isAddressable ? e.dIdentifier : '';
-      final porCoord = _preparadas.borradoCoord.select([e.kind, e.pubkey, d]);
+      final porCoord =
+          _prepared.deletionByCoordinate.select([e.kind, e.pubkey, d]);
       if (porCoord.isNotEmpty &&
           e.createdAt <= (porCoord.first['hasta'] as int)) {
         return true;
@@ -330,7 +330,7 @@ class BorradosSqlite {
         return 'invalid: no podés borrar eventos de otro autor (NIP-09)';
       }
     }
-    _preparadas.begin.execute();
+    _prepared.begin.execute();
     try {
       for (final lote in lotesSql(ids)) {
         _db.execute(
@@ -368,9 +368,9 @@ class BorradosSqlite {
       }
       aBorrar.addAll(_idsPorCoordenadas(borrado.coordinates, e.createdAt));
       borrarEventos(aBorrar.toList());
-      _preparadas.commit.execute();
+      _prepared.commit.execute();
     } catch (_) {
-      _preparadas.rollback.execute();
+      _prepared.rollback.execute();
       rethrow;
     }
     return null;
@@ -455,12 +455,12 @@ class BorradosSqlite {
     // Por lotes y en una transacción: dos DELETE sin preparar
     // con autocommit por evento hacían el vanish de un autor
     // con historia larga un bloqueo largo del hilo principal.
-    _preparadas.begin.execute();
+    _prepared.begin.execute();
     try {
       borrarEventos([for (final f in ids) f['id'] as String]);
-      _preparadas.commit.execute();
+      _prepared.commit.execute();
     } catch (_) {
-      _preparadas.rollback.execute();
+      _prepared.rollback.execute();
       rethrow;
     }
     return ids.length;

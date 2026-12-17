@@ -7,7 +7,7 @@
 // 9000/9001 with roles) and republishes it whenever the admin
 // set changes. For a hidden group this metadata (kinds
 // 39000-39005) is not served to non-members: the SQL gate in
-// `portones_sqlite.dart` filters it out of query results.
+// `sqlite_gates.dart` filters it out of query results.
 //
 // Run it from the package root:
 //

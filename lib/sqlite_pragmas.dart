@@ -1,5 +1,3 @@
-/// PRAGMAs de velocidad al abrir SQLite (docu oficial sqlite.org).
-///
 /// Speed PRAGMAs applied when opening SQLite (official docs at
 /// sqlite.org).
 library;
@@ -8,23 +6,6 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'relay_config.dart';
 
-/// WAL + synchronous=NORMAL: en WAL, NORMAL sincroniza en
-/// checkpoint y no en cada commit; un corte de luz puede perder
-/// las últimas transacciones pero no corrompe la base
-/// (sqlite.org/pragma.html#pragma_synchronous, wal.html).
-/// busy_timeout: esperar el lock en vez de SQLITE_BUSY inmediato.
-///
-/// cache_size sale de [cache] sqlite_mb en relay.toml
-/// (relay_config.dart), en KiB negativos: su propio
-/// presupuesto MB, como cada cache. A 50k filas no se midió
-/// mejora (banco/bench_cache.dart, la base entra en cache del
-/// SO); el punto no es velocidad a base chica sino que el
-/// cache de páginas tenga el techo que el operador le dio en
-/// vez del defecto de SQLite (~2 MiB).
-///
-/// Probados y NO aplicados: mmap_size=256MiB,
-/// temp_store=MEMORY (sin mejora medible a 50k filas).
-///
 /// Applies the relay's speed PRAGMAs to the open database [db]:
 /// WAL journaling with `synchronous=NORMAL` (in WAL mode NORMAL
 /// syncs at checkpoint instead of on every commit; a power cut
@@ -44,7 +25,7 @@ import 'relay_config.dart';
 ///
 /// Tried and NOT applied: mmap_size=256MiB and
 /// temp_store=MEMORY (no measurable improvement at 50k rows).
-void aplicarPragmasVelocidad(Database db, [RelayConfig? config]) {
+void applySpeedPragmas(Database db, [RelayConfig? config]) {
   final cacheKiB = (config ?? RelayConfig.current).sqliteCacheKiB;
   db.execute('''
     PRAGMA journal_mode = WAL;

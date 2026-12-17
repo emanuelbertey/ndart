@@ -35,7 +35,7 @@ library;
 
 import 'consulta_sql.dart';
 import 'filter.dart';
-import 'sqlite_preparadas.dart';
+import 'sqlite_prepared.dart';
 
 /// Tope del conteo de rareza por letra: alcanza para
 /// distinguir una letra rara de una común sin caminarla
@@ -67,7 +67,7 @@ const tagCountCap = 8193;
 /// counted: it is the driver, as before this file existed.
 
 (String, List<String>)? letraConductora(
-    SentenciasPreparadas preparadas, List<(String, List<String>)> letras) {
+    PreparedStatements prepared, List<(String, List<String>)> letras) {
   final candidatas = [
     for (final letra in letras)
       if (letra.$2.length <= maxValoresTagRamas) letra,
@@ -81,7 +81,7 @@ const tagCountCap = 8193;
     // rara que la mejor conocida y no hace falta el total.
     // Count only up to mejorConteo: reaching the cap means
     // it is no rarer than the best known, total unneeded.
-    final conteo = preparadas.selectPreparada(
+    final conteo = prepared.selectPrepared(
         'SELECT count(*) AS c FROM (SELECT 1 FROM event_tags '
         'WHERE name = ? AND value IN '
         '(${List.filled(letra.$2.length, '?').join(', ')}) '
@@ -237,7 +237,7 @@ const restCountCap = 1024;
 /// side, it keeps driving.
 
 bool restRarerThanTag(
-    SentenciasPreparadas preparadas,
+    PreparedStatements prepared,
     Filter filtro,
     (String, List<String>) conductora,
     String porton,
@@ -248,7 +248,7 @@ bool restRarerThanTag(
   }
 
   int conteoAcotado(String condicion, List<Object?> params) =>
-      preparadas.selectPreparada(
+      prepared.selectPrepared(
           'SELECT count(*) AS c FROM (SELECT 1 FROM events '
           'WHERE $condicion AND $porton LIMIT ${restCountCap + 1})',
           [...params, ...paramsPorton]).first['c'] as int;
@@ -266,7 +266,7 @@ bool restRarerThanTag(
         'pubkey IN (${List.filled(authors.length, '?').join(', ')})', authors));
   }
   if (estimado == null || estimado! > restCountCap) return false;
-  final delTag = preparadas.selectPreparada(
+  final delTag = prepared.selectPrepared(
       'SELECT count(*) AS c FROM (SELECT 1 FROM event_tags '
       'WHERE name = ? AND value IN '
       '(${List.filled(conductora.$2.length, '?').join(', ')}) '

@@ -18,8 +18,8 @@ import 'event.dart';
 import 'event_row.dart';
 import 'filter.dart';
 import 'limites.dart' show tandaPurgaExpirados;
-import 'portones_sqlite.dart';
-import 'sqlite_preparadas.dart';
+import 'sqlite_gates.dart';
+import 'sqlite_prepared.dart';
 import 'driver_tag.dart';
 import 'search_window.dart';
 
@@ -38,7 +38,7 @@ class ConsultasSqlite {
   /// expired-event purge callback. [config] defaults to the
   /// relay configuration currently in effect.
   ConsultasSqlite(
-      this._preparadas, this._portones, this._ventana, this._purgarExpirados,
+      this._prepared, this._gates, this._ventana, this._purgarExpirados,
       [RelayConfig? config])
       : config = config ?? RelayConfig.current;
 
@@ -48,8 +48,8 @@ class ConsultasSqlite {
   /// even when the client asks for no limit.
   final RelayConfig config;
 
-  final SentenciasPreparadas _preparadas;
-  final PortonesSqlite _portones;
+  final PreparedStatements _prepared;
+  final SqliteGates _gates;
   final SearchWindow _ventana;
   final int Function([int?, int?]) _purgarExpirados;
 
@@ -229,7 +229,7 @@ class ConsultasSqlite {
         "'pubkey', events.pubkey, 'created_at', events.created_at, "
         "'kind', events.kind, 'tags', json(events.tags), "
         "'content', events.content, 'sig', events.sig)";
-    final filas = _preparadas.selectPreparada(
+    final filas = _prepared.selectPrepared(
         'SELECT events.id AS id, '
         '${blob ? 'CAST($jsonEvento AS BLOB)' : jsonEvento} AS texto '
         'FROM events WHERE events.id IN ($marcas) '
@@ -267,9 +267,9 @@ class ConsultasSqlite {
       // NIP-04/17: kind 4 solo a autor/destinatario auth y
       // kind 1059 solo a su destinatario autenticado (tag p);
       // a nadie más, ni en filtros amplios.
-      final (porton, paramsPorton) = _portones.portonPrivados(autenticados);
+      final (porton, paramsPorton) = _gates.privateGate(autenticados);
       final (portonG, paramsG) =
-          _portones.portonGrupos(ocultarGrupos, ocultarMetadatosGrupos);
+          _gates.groupsGate(ocultarGrupos, ocultarMetadatosGrupos);
       // NIP-50: con búsqueda manda la relevancia; sin ella, fecha
       // sola, para que el ORDER BY salga del índice y el LIMIT
       // corte sin ordenar todo lo que matchea (consulta_sql.dart).
@@ -307,7 +307,7 @@ class ConsultasSqlite {
       // pasarían el límite de variables de SQLite) dejan el
       // `IN` de siempre para filtros desmesurados.
       final conductora = consulta.terms.isEmpty && consulta.tagLetras.isNotEmpty
-          ? letraConductora(_preparadas, consulta.tagLetras)
+          ? letraConductora(_prepared, consulta.tagLetras)
           : null;
       final valoresTag = conductora?.$2 ?? const <String>[];
       final otras = conductora == null
@@ -330,8 +330,7 @@ class ConsultasSqlite {
       // por su índice y el tag se prueba por PK, ordenando
       // solo los candidatos (restCountCap como mucho).
       final porResto = porRamas &&
-          restRarerThanTag(
-              _preparadas, filtro, conductora, porton, paramsPorton);
+          restRarerThanTag(_prepared, filtro, conductora, porton, paramsPorton);
       // Sin tags ni search, varios kinds van por ramas igual
       // que los valores de tag (consulta_sql.dart, kindsRamas):
       // cada rama camina (kind, created_at DESC, id) y corta en
@@ -444,7 +443,7 @@ class ConsultasSqlite {
                   limit: limite,
                 )) ??
           (porResto
-              ? _preparadas.selectPreparada(
+              ? _prepared.selectPrepared(
                   // CROSS JOIN: events primero, para que entre
                   // por el índice del resto (kind/pubkey/PK) y
                   // pruebe la conductora por su PK; las demás
@@ -473,7 +472,7 @@ class ConsultasSqlite {
                   ],
                 )
               : porRamasKinds
-                  ? _preparadas.selectPreparada(
+                  ? _prepared.selectPrepared(
                       'SELECT * FROM (${[
                         for (final _ in consulta.kindsRamas)
                           'SELECT * FROM (SELECT $columnas FROM events '
@@ -494,7 +493,7 @@ class ConsultasSqlite {
                       ],
                     )
                   : porRamas && valoresTag.length > 1
-                      ? _preparadas.selectPreparada(
+                      ? _prepared.selectPrepared(
                           'SELECT * FROM (${[
                             for (final _ in valoresTag)
                               'SELECT * FROM (SELECT $columnas FROM $desde '
@@ -508,7 +507,7 @@ class ConsultasSqlite {
                             limite + 1,
                           ],
                         )
-                      : _preparadas.selectPreparada(
+                      : _prepared.selectPrepared(
                           'SELECT $columnas FROM $desde WHERE $donde AND $porton '
                           'AND $portonG '
                           '${matchFts == null ? '' : 'AND events_fts MATCH ? '}'

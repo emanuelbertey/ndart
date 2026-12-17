@@ -111,14 +111,14 @@ void main() {
         ],
         createdAt: t0 + 3);
     expect((await publicar(articuloV1))[2], isTrue);
-    final borradoCoord = Event.create(autor,
+    final deletionByCoordinate = Event.create(autor,
         kind: 5,
         content: '',
         tags: [
           ['a', '30023:${autor.publicKey}:articulo'],
         ],
         createdAt: t0 + 4);
-    expect((await publicar(borradoCoord))[2], isTrue);
+    expect((await publicar(deletionByCoordinate))[2], isTrue);
     expect(
         await pedirIds({
           'kinds': [30023]
