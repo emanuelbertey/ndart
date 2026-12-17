@@ -22,13 +22,13 @@ class RelayTest {
   final RelayIdentity identity;
 
   int get port => relay.port;
-  String get url => 'ws://127.0.0.1:$puerto';
+  String get url => 'ws://127.0.0.1:$port';
 
   Future<ClienteWs> conectar() async => ClienteWs(await WebSocket.connect(url));
 
   Future<Map<String, dynamic>> info11() async {
     final cliente = HttpClient();
-    final req = await cliente.getUrl(Uri.parse('http://127.0.0.1:$puerto/'));
+    final req = await cliente.getUrl(Uri.parse('http://127.0.0.1:$port/'));
     final resp = await req.close();
     final texto = await resp.transform(utf8.decoder).join();
     cliente.close();

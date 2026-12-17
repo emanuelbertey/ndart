@@ -1,20 +1,3 @@
-/// IP real del cliente para los límites por IP.
-///
-/// Detrás de un proxy local (Caddy en la misma máquina, el
-/// despliegue casero de xlbit) la conexión TCP llega siempre
-/// desde 127.0.0.1: sin esto, el tope de conexiones por IP y
-/// los ritmos por IP se comparten entre TODOS los visitantes
-/// y el visitante 101 rebota 429 aunque sea su primera
-/// conexión (medido en el relay público de Emanuel,
-/// 2026-12-17: 429 con una sola conexión propia).
-///
-/// La cabecera X-Forwarded-For solo se cree cuando quien
-/// conecta es loopback, o sea un proxy de la misma máquina:
-/// un cliente de internet que conecta directo no puede
-/// falsificar su IP con la cabecera. De la cadena se toma la
-/// ÚLTIMA entrada, la que agregó el proxy local con la IP
-/// que él vio; las anteriores las pudo inventar el cliente.
-///
 /// The client's real IP for the per-IP limits.
 ///
 /// Behind a local proxy (Caddy on the same machine, xlbit's

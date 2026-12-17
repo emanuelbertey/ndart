@@ -19,7 +19,7 @@ void main() {
     var relay = RelayNostr(almacen);
     await relay.listen(port: 0); // efímero
     final port = relay.port;
-    print('relay de test en ws://127.0.0.1:$puerto  sqlite=$rutaDb');
+    print('relay de test en ws://127.0.0.1:$port  sqlite=$rutaDb');
 
     final claves = NostrKeys.generate();
     final evento = Event.create(
@@ -32,7 +32,7 @@ void main() {
     );
     expect(evento.validate(), isNull, reason: 'firma BIP-340 válida');
 
-    final ws = await WebSocket.connect('ws://127.0.0.1:$puerto');
+    final ws = await WebSocket.connect('ws://127.0.0.1:$port');
     final cliente = ClienteWs(ws);
 
     // Publicar.
