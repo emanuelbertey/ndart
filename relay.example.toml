@@ -15,7 +15,7 @@
 name = "ndart"
 software = "spacebit"
 version = "0.0.1"
-description = "Nostr relay in Dart + SQLite"
+description = "Open-source Nostr relay in Dart + SQLite"
 # Relay profile URL (NIP-11 icon). Empty or absent = not
 # declared. Must be http(s); invalid values are ignored with a
 # warning.
