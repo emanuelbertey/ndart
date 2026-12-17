@@ -84,7 +84,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'nip19.dart';
 import 'limites.dart';
 
@@ -104,7 +104,7 @@ bool _urlValida(String valor, Set<String> esquemas) {
       !valor.contains(RegExp(r'\s'));
 }
 
-List<List<String>> _tags(Evento evento, String nombre) => [
+List<List<String>> _tags(Event evento, String nombre) => [
       for (final t in evento.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
@@ -128,7 +128,7 @@ String _invalido(String detalle) => 'invalid: $detalle (NIP-CC)';
 
 /// Tag único obligatorio u opcional de texto no vacío y
 /// sin elementos de más; motivo si no.
-String? _unicoTexto(Evento evento, String nombre, String que,
+String? _unicoTexto(Event evento, String nombre, String que,
     {required bool obligatorio}) {
   final encontrados = _tags(evento, nombre);
   if (encontrados.isEmpty) {
@@ -145,7 +145,7 @@ String? _unicoTexto(Evento evento, String nombre, String que,
 /// Geohashes `g` en cadena de prefijos: cada uno es
 /// prefijo del más largo, sin repetir, largos entre
 /// [minimo] y [maximo]. Sin `g` solo si no es obligatorio.
-String? _geohashes(Evento evento, String que,
+String? _geohashes(Event evento, String que,
     {required bool obligatorio, required int minimo, required int maximo}) {
   final valores = <String>{};
   for (final tag in _tags(evento, 'g')) {
@@ -174,7 +174,7 @@ String? _geohashes(Evento evento, String que,
 }
 
 /// URLs repetibles sin repetir (`image` http(s), `r` ws(s)).
-String? _urls(Evento evento, String nombre, String que, Set<String> esquemas,
+String? _urls(Event evento, String nombre, String que, Set<String> esquemas,
     String descripcion) {
   final vistos = <String>{};
   for (final tag in _tags(evento, nombre)) {
@@ -197,7 +197,7 @@ String? _urls(Evento evento, String nombre, String que, Set<String> esquemas,
 /// treasure) or when it is well formed. The returned
 /// reason is ready to send back in an `OK`/`CLOSED`
 /// message.
-String? invalidGeocachingReason(Evento evento) {
+String? invalidGeocachingReason(Event evento) {
   switch (evento.kind) {
     case 37516:
       return _motivoTesoro(evento);
@@ -214,7 +214,7 @@ String? invalidGeocachingReason(Evento evento) {
   }
 }
 
-String? _motivoTesoro(Evento evento) {
+String? _motivoTesoro(Event evento) {
   const que = 'tesoro 37516';
   var motivo = _unicoTexto(evento, 'd', que, obligatorio: true) ??
       _unicoTexto(evento, 'name', que, obligatorio: true) ??
@@ -291,7 +291,7 @@ String? _motivoTesoro(Evento evento) {
   return null;
 }
 
-String? _motivoLogEncontrado(Evento evento) {
+String? _motivoLogEncontrado(Event evento) {
   const que = 'log encontrado 7516';
   final referencias = _tags(evento, 'a');
   if (referencias.length != 1 ||
@@ -325,11 +325,11 @@ String? _motivoLogEncontrado(Evento evento) {
   } catch (_) {
     return _invalido('verification de $que no es JSON de evento 7517');
   }
-  final embebido = Evento.desdeJson(crudo);
+  final embebido = Event.fromJson(crudo);
   if (embebido == null || embebido.kind != 7517) {
     return _invalido('verification de $que debe embebir un evento 7517');
   }
-  if (embebido.validar() != null) {
+  if (embebido.validate() != null) {
     return _invalido('evento 7517 embebido en $que no verifica id/firma');
   }
   final motivoPrueba = _motivoVerificacion(embebido);
@@ -347,7 +347,7 @@ String? _motivoLogEncontrado(Evento evento) {
 
 /// (finder hex, coordenada del tesoro) de un 7517 ya
 /// validado en forma, o null si el `a` compuesto no parsea.
-(String, (int, String, String))? _partesVerificacion(Evento evento) {
+(String, (int, String, String))? _partesVerificacion(Event evento) {
   final referencias = _tags(evento, 'a');
   if (referencias.length != 1 || referencias.single.length != 2) {
     return null;
@@ -359,7 +359,7 @@ String? _motivoLogEncontrado(Evento evento) {
   if (!_hex64.hasMatch(finder)) return null;
   Nip19 destino;
   try {
-    destino = decodificarNip19(valor.substring(corte + 1));
+    destino = decodeNip19(valor.substring(corte + 1));
   } catch (_) {
     return null;
   }
@@ -372,21 +372,21 @@ String? _motivoLogEncontrado(Evento evento) {
   return (finder, (destino.kind!, destino.autor!, destino.especial));
 }
 
-String? _motivoVerificacion(Evento evento) {
+String? _motivoVerificacion(Event evento) {
   const que = 'verificación 7517';
   final partes = _partesVerificacion(evento);
   if (partes == null) {
     return _invalido(
         '$que exige un tag a <finder hex64>:<naddr de tesoro 37516>');
   }
-  final esperado = 'Geocache verification for ${codificarNpub(partes.$1)}';
+  final esperado = 'Geocache verification for ${encodeNpub(partes.$1)}';
   if (evento.content != esperado) {
     return _invalido('content de $que debe ser "$esperado"');
   }
   return null;
 }
 
-String? _motivoColeccion(Evento evento) {
+String? _motivoColeccion(Event evento) {
   const que = 'colección 37517';
   var motivo = _unicoTexto(evento, 'd', que, obligatorio: true) ??
       _unicoTexto(evento, 'title', que, obligatorio: true) ??
@@ -427,7 +427,7 @@ String? _motivoColeccion(Evento evento) {
 /// raíz/padre ya la valida NIP-22; acá solo el `t` de log
 /// cuando la raíz `K` es el tesoro. Un 1111 sobre otra
 /// cosa no es de NIP-CC y no se toca.
-String? _motivoLogComentario(Evento evento) {
+String? _motivoLogComentario(Event evento) {
   final raices = _tags(evento, 'K');
   if (raices.length != 1 ||
       raices.single.length < 2 ||

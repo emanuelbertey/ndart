@@ -18,7 +18,7 @@
 //   dart run example/nip65/kind10002.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/relay_list.dart';
 
 void main() {
@@ -28,7 +28,7 @@ void main() {
   // One relay for both directions, one write-only and
   // one read-only.
   final list =
-      Evento.crear(me, kind: 10002, content: '', createdAt: now, tags: [
+      Event.create(me, kind: 10002, content: '', createdAt: now, tags: [
     ['r', 'wss://relay.example.com'],
     ['r', 'wss://expensive.example.com', 'write'],
     ['r', 'wss://nostr.example.com', 'read'],
@@ -39,7 +39,7 @@ void main() {
   // The same relay twice, trailing slash included, is
   // not a valid list.
   final repeated =
-      Evento.crear(me, kind: 10002, content: '', createdAt: now + 1, tags: [
+      Event.create(me, kind: 10002, content: '', createdAt: now + 1, tags: [
     ['r', 'wss://relay.example.com'],
     ['r', 'wss://relay.example.com/'],
   ]);
@@ -48,7 +48,7 @@ void main() {
   // Relay URLs must be ws/wss, and the marker must be
   // read or write.
   final bad =
-      Evento.crear(me, kind: 10002, content: '', createdAt: now + 2, tags: [
+      Event.create(me, kind: 10002, content: '', createdAt: now + 2, tags: [
     ['r', 'https://relay.example.com'],
   ]);
   print('https relay rejected: ${invalidRelayListReason(bad)}');

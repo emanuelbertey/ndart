@@ -20,7 +20,7 @@
 //   dart run example/nip5a/kind15128.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nsite_site.dart';
 
 void main() {
@@ -33,7 +33,7 @@ void main() {
 
   // Root site: paths, matching aggregate, Blossom server and
   // the optional description tags.
-  final raiz = Evento.crear(
+  final raiz = Event.create(
     autora,
     kind: kindRootNsite,
     content: '',
@@ -49,7 +49,7 @@ void main() {
   print('root site: ${invalidNsiteReason(raiz) ?? 'ok'}');
 
   // Named site: kind 35128 with a 1-13 character `d`.
-  final nombrado = Evento.crear(
+  final nombrado = Event.create(
     autora,
     kind: kindNamedNsite,
     content: '',
@@ -63,7 +63,7 @@ void main() {
 
   // Snapshot: kind 5128 copies the paths, must carry the
   // aggregate and one `a` back to its manifest.
-  final snapshot = Evento.crear(
+  final snapshot = Event.create(
     autora,
     kind: kindSnapshotNsite,
     content: '',
@@ -78,7 +78,7 @@ void main() {
   // Broken shapes the relay rejects without storing: a `d`
   // on the root, a repeated path, and an aggregate that does
   // not match the signed paths.
-  final conD = Evento.crear(
+  final conD = Event.create(
     autora,
     kind: kindRootNsite,
     content: '',
@@ -89,7 +89,7 @@ void main() {
   );
   print('root with d: ${invalidNsiteReason(conD)}');
 
-  final repetido = Evento.crear(
+  final repetido = Event.create(
     autora,
     kind: kindRootNsite,
     content: '',
@@ -100,7 +100,7 @@ void main() {
   );
   print('repeated path: ${invalidNsiteReason(repetido)}');
 
-  final agregadoMalo = Evento.crear(
+  final agregadoMalo = Event.create(
     autora,
     kind: kindRootNsite,
     content: '',

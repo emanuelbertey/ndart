@@ -8,15 +8,15 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
-import 'package:ndart/filtro.dart';
+import 'package:ndart/event.dart';
+import 'package:ndart/filter.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
 import 'cliente_ws.dart';
 
-Evento auth(ClavesNostr claves, String desafio) =>
-    Evento.crear(claves, kind: 22242, content: '', tags: [
+Event auth(ClavesNostr claves, String desafio) =>
+    Event.create(claves, kind: 22242, content: '', tags: [
       ['relay', 'ws://127.0.0.1'],
       ['challenge', desafio],
     ]);
@@ -24,8 +24,8 @@ Evento auth(ClavesNostr claves, String desafio) =>
 /// Publica esperando rechazo NIP-70: primero AUTH, después OK.
 /// Devuelve el desafío emitido.
 Future<String> publicarProtegidoRechazado(
-    ClienteWs cliente, Evento evento) async {
-  cliente.enviar(['EVENT', evento.aJson()]);
+    ClienteWs cliente, Event evento) async {
+  cliente.enviar(['EVENT', evento.toJson()]);
   final desafioMsg = await cliente.siguiente();
   print('protegido sin autor autenticado -> $desafioMsg');
   expect(desafioMsg[0], 'AUTH');
@@ -40,7 +40,7 @@ Future<String> publicarProtegidoRechazado(
 
 Future<void> autenticar(
     ClienteWs cliente, ClavesNostr claves, String desafio) async {
-  cliente.enviar(['AUTH', auth(claves, desafio).aJson()]);
+  cliente.enviar(['AUTH', auth(claves, desafio).toJson()]);
   final ok = await cliente.siguiente();
   print('AUTH -> $ok');
   expect(ok[0], 'OK');
@@ -57,7 +57,7 @@ void main() {
     final ana = ClavesNostr.generar();
     final beto = ClavesNostr.generar();
     final protegido =
-        Evento.crear(ana, kind: 1, content: 'solo para este relay', tags: [
+        Event.create(ana, kind: 1, content: 'solo para este relay', tags: [
       ['-']
     ]);
 
@@ -68,7 +68,7 @@ void main() {
     expect(almacen.cantidad, 0);
 
     // Bypass con ["-", "x"]: también protegido, también rechazado.
-    final conExtra = Evento.crear(ana, kind: 1, content: 'bypass', tags: [
+    final conExtra = Event.create(ana, kind: 1, content: 'bypass', tags: [
       ['-', 'x']
     ]);
     await publicarProtegidoRechazado(anon, conExtra);
@@ -88,7 +88,7 @@ void main() {
     final clienteAna = ClienteWs(wsAna);
     final desafioAna = await publicarProtegidoRechazado(clienteAna, protegido);
     await autenticar(clienteAna, ana, desafioAna);
-    clienteAna.enviar(['EVENT', protegido.aJson()]);
+    clienteAna.enviar(['EVENT', protegido.toJson()]);
     var ok = await clienteAna.siguiente();
     print('protegido por su autor autenticado -> $ok');
     expect(ok[0], 'OK');
@@ -96,20 +96,20 @@ void main() {
     expect(almacen.cantidad, 1);
     expect(
         almacen.consultar([
-          Filtro({
+          Filter({
             'ids': [protegido.id]
           })
         ]).map((e) => e.id),
         [protegido.id]);
 
     // Repost kind 6 embebiendo el protegido: rechazado, no se guarda.
-    final repost = Evento.crear(beto,
+    final repost = Event.create(beto,
         kind: 6,
-        content: jsonEncode(protegido.aJson()),
+        content: jsonEncode(protegido.toJson()),
         tags: [
           ['e', protegido.id]
         ]);
-    clienteBeto.enviar(['EVENT', repost.aJson()]);
+    clienteBeto.enviar(['EVENT', repost.toJson()]);
     ok = await clienteBeto.siguiente();
     print('repost con protegido embebido -> $ok');
     expect(ok[0], 'OK');
@@ -118,15 +118,15 @@ void main() {
     expect(almacen.cantidad, 1);
 
     // Control: nota común sin auth y su repost embebido sí entran.
-    final comun = Evento.crear(ana, kind: 1, content: 'nota común');
-    anon.enviar(['EVENT', comun.aJson()]);
+    final comun = Event.create(ana, kind: 1, content: 'nota común');
+    anon.enviar(['EVENT', comun.toJson()]);
     ok = await anon.siguiente();
     expect(ok[2], isTrue, reason: '$ok');
     final repostComun =
-        Evento.crear(beto, kind: 6, content: jsonEncode(comun.aJson()), tags: [
+        Event.create(beto, kind: 6, content: jsonEncode(comun.toJson()), tags: [
       ['e', comun.id]
     ]);
-    clienteBeto.enviar(['EVENT', repostComun.aJson()]);
+    clienteBeto.enviar(['EVENT', repostComun.toJson()]);
     ok = await clienteBeto.siguiente();
     print('repost común -> $ok');
     expect(ok[2], isTrue, reason: '$ok');

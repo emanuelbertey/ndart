@@ -7,7 +7,7 @@
 /// en CLOSED) seguido de `: ` y texto humano. REQ rechazado
 /// recibe CLOSED con el mismo formato. NIP-11 declara 20.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -32,7 +32,7 @@ void main() {
     final ana = ClavesNostr.generar();
     final c = await rt.conectar();
 
-    final nota = Evento.crear(ana, kind: 1, content: 'hola nip20');
+    final nota = Event.create(ana, kind: 1, content: 'hola nip20');
     expect(await publicar(c, nota), ['OK', nota.id, true, '']);
     // Duplicado exacto: true igual, con prefijo duplicate:.
     final dup = await publicar(c, nota);
@@ -40,8 +40,8 @@ void main() {
     expect(dup[3], startsWith('duplicate: '), reason: '$dup');
 
     // Firma que no verifica: false invalid:.
-    final otra = Evento.crear(ana, kind: 1, content: 'firma rota');
-    final rota = otra.aJson();
+    final otra = Event.create(ana, kind: 1, content: 'firma rota');
+    final rota = otra.toJson();
     final sig = rota['sig'] as String;
     rota['sig'] = (sig[0] == '0' ? '1' : '0') + sig.substring(1);
     c.enviar(['EVENT', rota]);
@@ -64,16 +64,16 @@ void main() {
     expect(aviso[1], startsWith('error: '), reason: '$aviso');
 
     // Protegido sin auth: desafío AUTH y OK auth-required:.
-    final protegido = Evento.crear(ana, kind: 1, content: 'protegido', tags: [
+    final protegido = Event.create(ana, kind: 1, content: 'protegido', tags: [
       ['-']
     ]);
-    c.enviar(['EVENT', protegido.aJson()]);
+    c.enviar(['EVENT', protegido.toJson()]);
     final desafio = await c.siguiente();
     expect(desafio[0], 'AUTH', reason: '$desafio');
     _okRechazado(await c.siguiente(), protegido.id, 'auth-required');
 
     // Borrado por su autor y republicado: false blocked:.
-    final borrado = Evento.crear(ana, kind: 5, content: '', tags: [
+    final borrado = Event.create(ana, kind: 5, content: '', tags: [
       ['e', nota.id]
     ]);
     expect((await publicar(c, borrado))[2], isTrue);
@@ -113,9 +113,9 @@ void main() {
     final c = await rt.conectar();
     // Primer dígito hex no cero => dificultad < 4 < 8, seguro.
     var i = 0;
-    Evento nota;
+    Event nota;
     do {
-      nota = Evento.crear(ana, kind: 1, content: 'sin pow ${i++}');
+      nota = Event.create(ana, kind: 1, content: 'sin pow ${i++}');
     } while (nota.id.startsWith('0'));
     _okRechazado(await publicar(c, nota), nota.id, 'pow');
   });

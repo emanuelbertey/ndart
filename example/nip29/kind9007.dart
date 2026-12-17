@@ -20,11 +20,11 @@
 import 'package:ndart/cache_grupos.dart';
 import 'package:ndart/claves.dart';
 import 'package:ndart/config_relay.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final claves = ClavesNostr.generar();
-  final crear = Evento.crear(
+  final crear = Event.create(
     claves,
     kind: 9007,
     content: '',

@@ -9,15 +9,15 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/evento.dart';
-import 'package:ndart/filtro.dart';
+import 'package:ndart/event.dart';
+import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
 
 String hexDe(String s) => sha256.convert(utf8.encode(s)).toString();
 
-Evento ev(String nombre, int creado, List<List<String>> tags,
+Event ev(String nombre, int creado, List<List<String>> tags,
         {int kind = 30023}) =>
-    Evento(
+    Event(
       id: hexDe('ev-$nombre'),
       pubkey: hexDe('autor'),
       createdAt: creado,
@@ -36,7 +36,7 @@ void main() {
 
     List<String> ids() => [
           for (final e in almacen.consultar([
-            Filtro({
+            Filter({
               'kinds': [30023]
             })
           ]))

@@ -20,7 +20,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:ndart/bech32.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:test/test.dart';
 
@@ -112,7 +112,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // Nota de Beto con zap splits: Ana 2, Carla 1.
-    final nota = Evento.crear(beto,
+    final nota = Event.create(beto,
         kind: 1,
         content: 'relay en Dart, zaps bienvenidos',
         tags: [
@@ -123,14 +123,14 @@ void main() {
     expect((await publicar(cBeto, nota))[2], isTrue);
 
     // Zap request de Ana: 1000 millisats a Beto por la nota.
-    final lnurl = bech32Codificar(
+    final lnurl = bech32Encode(
         'lnurl', utf8.encode('https://lnurl.example.com/callback'));
-    Evento request({
+    Event request({
       List<List<String>>? tags,
       String content = 'buen relay',
       int creado = 0,
     }) =>
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 9734,
             content: content,
             tags: tags ??
@@ -143,7 +143,7 @@ void main() {
                 ],
             createdAt: ahora + creado);
     final pedido = request(creado: 10);
-    final descripcion = jsonEncode(pedido.aJson());
+    final descripcion = jsonEncode(pedido.toJson());
 
     // El request no se publica en relays: va al callback LNURL.
     final okRequest = await publicar(cAna, pedido);
@@ -171,11 +171,11 @@ void main() {
               ]),
         ];
     var reloj = 20;
-    Evento receipt({
+    Event receipt({
       String content = '',
       List<List<String>>? tags,
     }) =>
-        Evento.crear(servidor,
+        Event.create(servidor,
             kind: 9735,
             content: content,
             tags: tags ?? tagsReceipt(),
@@ -192,7 +192,7 @@ void main() {
 
     // Segundo receipt: zapea el artículo de Beto por tag a,
     // sin P ni preimage, 21000 millisats (lnbc210n).
-    final articulo = Evento.crear(beto,
+    final articulo = Event.create(beto,
         kind: 30023,
         content: '# Zaps',
         tags: [
@@ -208,8 +208,8 @@ void main() {
       ['p', beto.publica],
       ['a', coord],
     ]);
-    final descArticulo = jsonEncode(pedidoArticulo.aJson());
-    final reciboArticulo = Evento.crear(servidor,
+    final descArticulo = jsonEncode(pedidoArticulo.toJson());
+    final reciboArticulo = Event.create(servidor,
         kind: 9735,
         content: '',
         tags: [
@@ -245,7 +245,7 @@ void main() {
     expect(requests.eventos, isEmpty);
 
     // Rechazos: receipt bien firmado pero mal formado.
-    String descDe(Evento e) => jsonEncode(e.aJson());
+    String descDe(Event e) => jsonEncode(e.toJson());
     String facturaDe(String desc, {String hrp = 'lnbc10n'}) =>
         _bolt11(hrp, desc, preimage);
     final sinRelays = descDe(request(creado: 100, tags: [
@@ -284,14 +284,14 @@ void main() {
       ['p', beto.publica],
       ['e', nota.id],
     ]));
-    final noEsRequest = descDe(Evento.crear(ana,
+    final noEsRequest = descDe(Event.create(ana,
         kind: 1, content: 'no soy zap request', createdAt: ahora + 106));
     final firmaRota = () {
-      final j = pedido.aJson();
+      final j = pedido.toJson();
       j['sig'] = 'ab' * 64;
       return jsonEncode(j);
     }();
-    final rechazos = <(String, Evento)>[
+    final rechazos = <(String, Event)>[
       ('content no vacío', receipt(content: 'gracias')),
       (
         'sin bolt11',
@@ -502,7 +502,7 @@ void main() {
       ),
     ];
     for (final (nombre, tags) in splitsRotos) {
-      final evento = Evento.crear(beto,
+      final evento = Event.create(beto,
           kind: 1,
           content: 'split roto: $nombre',
           tags: tags,

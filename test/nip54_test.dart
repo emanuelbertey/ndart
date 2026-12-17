@@ -18,7 +18,7 @@
 /// duplicado o igual a la base, marcador e roto; NIP-11
 /// declara 54 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/wiki.dart';
 import 'package:test/test.dart';
 
@@ -58,7 +58,7 @@ void main() {
     ]);
     expect((await cLector.siguiente())[0], 'EOSE');
 
-    final articulo = Evento.crear(ana,
+    final articulo = Event.create(ana,
         kind: 30818,
         content: 'A wiki is a hypertext publication collaboratively '
             'edited and managed by its own audience.',
@@ -80,21 +80,21 @@ void main() {
           ['title', 'Bitcoin'],
           ['summary', 'Moneda digital descentralizada'],
         ];
-    final bitcoinV1 = Evento.crear(ana,
+    final bitcoinV1 = Event.create(ana,
         kind: 30818,
         content: 'Bitcoin es una [criptomoneda][] inventada por '
             '[Satoshi Nakamoto][].',
         tags: tagsBitcoin(),
         createdAt: ahora + 10);
     expect((await publicar(cAna, bitcoinV1))[2], isTrue);
-    final bitcoinV2 = Evento.crear(ana,
+    final bitcoinV2 = Event.create(ana,
         kind: 30818,
         content: 'Bitcoin es una [criptomoneda][] inventada por '
             '[Satoshi Nakamoto][]. Ver también [proof of work][].',
         tags: tagsBitcoin(),
         createdAt: ahora + 20);
     expect((await publicar(cAna, bitcoinV2))[2], isTrue);
-    final vieja = Evento.crear(ana,
+    final vieja = Event.create(ana,
         kind: 30818,
         content: 'Versión vieja que no debe pisar.',
         tags: tagsBitcoin(),
@@ -103,7 +103,7 @@ void main() {
 
     // Beto escribe su bitcoin forkeando la de Ana: coexisten
     // porque el autor es parte de la coordenada.
-    final bitcoinBeto = Evento.crear(beto,
+    final bitcoinBeto = Event.create(beto,
         kind: 30818,
         content: 'Mi versión de Bitcoin, con el límite de bloque.',
         tags: [
@@ -121,7 +121,7 @@ void main() {
     expect((await publicar(cBeto, bitcoinBeto))[2], isTrue);
 
     // Carla difiere a la versión de Ana y escribe con d no ASCII.
-    final bitcoinCarla = Evento.crear(carla,
+    final bitcoinCarla = Event.create(carla,
         kind: 30818,
         content: 'La versión de Ana es mejor que la mía.',
         tags: [
@@ -131,7 +131,7 @@ void main() {
         ],
         createdAt: ahora + 40);
     expect((await publicar(cCarla, bitcoinCarla))[2], isTrue);
-    final nono = Evento.crear(carla,
+    final nono = Event.create(carla,
         kind: 30818,
         content: 'Un ñoño es un niño en rioplatense.',
         tags: [
@@ -142,7 +142,7 @@ void main() {
     expect((await publicar(cCarla, nono))[2], isTrue);
 
     // Redirect btc -> bitcoin de Ana.
-    final redirect = Evento.crear(beto,
+    final redirect = Event.create(beto,
         kind: 30819,
         content: '',
         tags: [
@@ -153,7 +153,7 @@ void main() {
     expect((await publicar(cBeto, redirect))[2], isTrue);
 
     // Merge: Beto pide mergear su fork en el bitcoin de Ana.
-    final merge = Evento.crear(beto,
+    final merge = Event.create(beto,
         kind: 818,
         content: 'I added information about the block size limit',
         tags: [
@@ -419,7 +419,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, kind, content, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: kind, content: content, tags: tags, createdAt: ahora + 100 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

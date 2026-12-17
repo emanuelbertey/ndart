@@ -23,7 +23,7 @@
 /// (publicacion_relay.dart).
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// URL de relay ws(s) válida y su forma normalizada para
 /// comparar duplicados; null si no es una URL de relay sana.
@@ -52,7 +52,7 @@ String? urlRelayNormalized(String valor) {
 ///
 /// Null if it is not kind 10002 or if it is well formed;
 /// otherwise the rejection reason.
-String? invalidRelayListReason(Evento evento) {
+String? invalidRelayListReason(Event evento) {
   if (evento.kind != 10002) return null;
   if (evento.content.isNotEmpty) {
     return 'invalid: content de lista de relays debe ir vacío (NIP-65)';

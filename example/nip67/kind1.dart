@@ -23,11 +23,11 @@
 
 import 'dart:convert';
 
-import 'package:ndart/filtro.dart';
+import 'package:ndart/filter.dart';
 
 void main() {
   // The filter a client would send inside its REQ.
-  final filtro = Filtro({
+  final filtro = Filter({
     'kinds': [1],
     'limit': 2,
   });

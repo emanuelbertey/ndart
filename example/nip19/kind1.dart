@@ -23,12 +23,12 @@
 
 import 'package:ndart/bech32.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
-  final note = Evento.crear(
+  final note = Event.create(
     ana,
     kind: 1,
     content: 'hello, bech32',
@@ -37,17 +37,17 @@ void main() {
 
   // The payload is the raw 32 bytes; hex is only the
   // in-memory form ndart keeps ids and keys in.
-  final noteRef = bech32Codificar('note', hexABytes(note.id));
-  final npub = bech32Codificar('npub', hexABytes(ana.publica));
+  final noteRef = bech32Encode('note', hexABytes(note.id));
+  final npub = bech32Encode('npub', hexABytes(ana.publica));
   print('note: $noteRef');
   print('npub: $npub');
 
   // Decoding returns the prefix and the payload bytes; the
   // caller checks the prefix is the entity it expected.
-  final (noteHrp, noteBytes) = bech32Decodificar(noteRef);
+  final (noteHrp, noteBytes) = bech32Decode(noteRef);
   print('decoded note prefix: $noteHrp');
   print('decoded note id matches: ${bytesAHex(noteBytes) == note.id}');
-  final (npubHrp, npubBytes) = bech32Decodificar(npub);
+  final (npubHrp, npubBytes) = bech32Decode(npub);
   print('decoded npub prefix: $npubHrp');
   print('decoded npub key matches: ${bytesAHex(npubBytes) == ana.publica}');
 
@@ -56,7 +56,7 @@ void main() {
   final corrupted = '${noteRef.substring(0, noteRef.length - 1)}'
       '${noteRef.endsWith('q') ? 'p' : 'q'}';
   try {
-    bech32Decodificar(corrupted);
+    bech32Decode(corrupted);
     print('corrupted accepted: true');
   } on FormatException catch (e) {
     print('corrupted rejected: ${e.message}');

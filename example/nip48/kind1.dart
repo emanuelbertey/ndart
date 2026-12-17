@@ -24,14 +24,14 @@
 //   dart run example/nip48/kind1.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/bridged.dart';
 
 void main() {
   final claves = ClavesNostr.generar();
 
   // Bridged from ActivityPub: the id is the object's URL.
-  final puenteada = Evento.crear(
+  final puenteada = Event.create(
     claves,
     kind: 1,
     content: 'hello from the fediverse',
@@ -59,7 +59,7 @@ void main() {
     ['proxy', 'https://example.com/status/20', 'web'],
     ['proxy', '!evento123:example.org', 'matrix'],
   ]) {
-    final evento = Evento.crear(claves, kind: 1, content: 'x', tags: [tag]);
+    final evento = Event.create(claves, kind: 1, content: 'x', tags: [tag]);
     print('${tag[2]}: ${invalidBridgedReason(evento) ?? 'ok'}');
   }
 
@@ -67,7 +67,7 @@ void main() {
   // rss id without its guid fragment would point at the
   // whole feed, and two `proxy` tags would leave the
   // source ambiguous.
-  final sinGuid = Evento.crear(
+  final sinGuid = Event.create(
     claves,
     kind: 1,
     content: 'x',
@@ -77,7 +77,7 @@ void main() {
   );
   print('rss without guid: ${invalidBridgedReason(sinGuid)}');
 
-  final duplicada = Evento.crear(
+  final duplicada = Event.create(
     claves,
     kind: 1,
     content: 'x',
@@ -89,6 +89,6 @@ void main() {
   print('duplicated: ${invalidBridgedReason(duplicada)}');
 
   // No `proxy` tag: an ordinary note, always accepted.
-  final comun = Evento.crear(claves, kind: 1, content: 'plain note');
+  final comun = Event.create(claves, kind: 1, content: 'plain note');
   print('no proxy: ${invalidBridgedReason(comun) ?? 'ok'}');
 }

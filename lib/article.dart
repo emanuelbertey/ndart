@@ -17,7 +17,7 @@
 /// NIP-23 shape.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// NIP-23 long-form article kind (addressable, Markdown).
 const kindArticle = 30023;
@@ -35,7 +35,7 @@ const kindDraftArticle = 30024;
 /// tag, at most one non-empty `title`, `summary`, `image`
 /// (an http(s) URL) and `published_at` (unix seconds) tag,
 /// and no empty `t` topic tags.
-String? invalidArticleReason(Evento evento) {
+String? invalidArticleReason(Event evento) {
   if (evento.kind != kindArticle && evento.kind != kindDraftArticle) {
     return null;
   }

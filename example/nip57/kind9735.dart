@@ -29,7 +29,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/zap.dart';
 
@@ -97,7 +97,7 @@ void main() {
   // The note being zapped, with zap splits: the recipient
   // shares with a co-author, weights 2 and 1.
   final coAuthor = ClavesNostr.generar();
-  final note = Evento.crear(
+  final note = Event.create(
     recipient,
     kind: 1,
     content: 'A relay in Dart, zaps welcome.',
@@ -111,7 +111,7 @@ void main() {
 
   // The 9734 request: 1000 millisats to the recipient for
   // the note, receipt to be published on the named relay.
-  final request = Evento.crear(
+  final request = Event.create(
     sender,
     kind: kindZapRequest,
     content: 'Nice relay!',
@@ -122,13 +122,13 @@ void main() {
       ['e', note.id],
     ],
   );
-  final description = jsonEncode(request.aJson());
+  final description = jsonEncode(request.toJson());
 
   // lnbc10n = 1000 millisats, matching the amount tag.
   final preimage = List.generate(32, (i) => i + 1);
   final invoice = _bolt11('lnbc10n', description, preimage);
 
-  Evento receipt(String desc) => Evento.crear(
+  Event receipt(String desc) => Event.create(
         lnurlServer,
         kind: kindZapReceipt,
         content: '',

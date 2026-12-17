@@ -10,7 +10,7 @@
 /// sigue entrando: la prohibición es solo del 24.
 /// NIP-11 declara A4 en extensiones (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -36,7 +36,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Future<Evento> enVivo(Evento ev, dynamic conn) async {
+    Future<Event> enVivo(Event ev, dynamic conn) async {
       expect((await publicar(conn, ev))[2], isTrue);
       final m = await lector.siguiente();
       expect(m[0], 'EVENT');
@@ -46,7 +46,7 @@ void main() {
 
     // Forma de la spec: un destinatario con relay hint.
     final aviso = await enVivo(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 24,
             content: 'Beto, te dejé el libro en la puerta.',
             tags: [
@@ -58,7 +58,7 @@ void main() {
     // Varios destinatarios, sin hint, con expiración
     // recomendada por la spec (NIP-40, futura).
     final grupal = await enVivo(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 24,
             content: 'Mañana a las 10 en la plaza.',
             tags: [
@@ -71,14 +71,14 @@ void main() {
 
     // Cita con q a una nota kind 1 (NIP-18/A4).
     final nota = await enVivo(
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 1,
             content: 'Publiqué el horario nuevo.',
             tags: [],
             createdAt: ahora + 2),
         cBeto);
     final cita = await enVivo(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 24,
             content: 'Carla, mirá esto: nostr:nevent1…',
             tags: [
@@ -90,7 +90,7 @@ void main() {
 
     // Reacción al aviso con k=24, como pide la spec.
     final reaccion = await enVivo(
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 7,
             content: '+',
             tags: [
@@ -114,13 +114,13 @@ void main() {
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {grupal.id, cita.id});
 
-    final invalidos = <(String, Evento)>[];
+    final invalidos = <(String, Event)>[];
     var t = ahora + 10;
     void mal(String nombre, List<List<String>> tags,
         {String content = 'hola'}) {
       invalidos.add((
         nombre,
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 24, content: content, tags: tags, createdAt: t++)
       ));
     }
@@ -172,7 +172,7 @@ void main() {
     }
 
     // La prohibición del e es del 24, no de la nota.
-    final respuesta = Evento.crear(ana,
+    final respuesta = Event.create(ana,
         kind: 1,
         content: 'Respuesta normal con e.',
         tags: [

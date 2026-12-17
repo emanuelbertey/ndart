@@ -7,7 +7,7 @@
 /// pero no se guarda. Otro autor con el mismo kind
 /// reemplazable no se pisa. NIP-11 declara 16.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -31,8 +31,8 @@ void main() {
 
     // Regular (borde 9999 incluido): dos eventos, quedan los dos.
     final reg1 =
-        Evento.crear(ana, kind: 9999, content: 'regular uno', createdAt: ahora);
-    final reg2 = Evento.crear(ana,
+        Event.create(ana, kind: 9999, content: 'regular uno', createdAt: ahora);
+    final reg2 = Event.create(ana,
         kind: 9999, content: 'regular dos', createdAt: ahora + 1);
     expect((await publicar(cAna, reg1))[2], isTrue);
     expect((await publicar(cAna, reg2))[2], isTrue);
@@ -45,13 +45,13 @@ void main() {
 
     // Reemplazable (borde 10000): v2 pisa a v1; un v0 viejo que
     // llega después no resucita; Beto con el mismo kind convive.
-    final v1 = Evento.crear(ana, kind: 10000, content: 'v1', createdAt: ahora);
+    final v1 = Event.create(ana, kind: 10000, content: 'v1', createdAt: ahora);
     final v2 =
-        Evento.crear(ana, kind: 10000, content: 'v2', createdAt: ahora + 10);
-    final v0 = Evento.crear(ana,
+        Event.create(ana, kind: 10000, content: 'v2', createdAt: ahora + 10);
+    final v0 = Event.create(ana,
         kind: 10000, content: 'v0 viejo', createdAt: ahora - 10);
     final deBeto =
-        Evento.crear(beto, kind: 10000, content: 'de beto', createdAt: ahora);
+        Event.create(beto, kind: 10000, content: 'de beto', createdAt: ahora);
     for (final e in [v1, v2, v0]) {
       expect((await publicar(cAna, e))[2], isTrue, reason: e.content);
     }
@@ -64,9 +64,9 @@ void main() {
 
     // Empate de created_at en reemplazable: queda el id menor.
     final empateA =
-        Evento.crear(ana, kind: 19999, content: 'empate a', createdAt: ahora);
+        Event.create(ana, kind: 19999, content: 'empate a', createdAt: ahora);
     final empateB =
-        Evento.crear(ana, kind: 19999, content: 'empate b', createdAt: ahora);
+        Event.create(ana, kind: 19999, content: 'empate b', createdAt: ahora);
     expect((await publicar(cAna, empateA))[2], isTrue);
     expect((await publicar(cAna, empateB))[2], isTrue);
     final menor =
@@ -88,7 +88,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
     for (final kind in [20000, 29999]) {
-      final efimero = Evento.crear(ana,
+      final efimero = Event.create(ana,
           kind: kind, content: 'efímero $kind', createdAt: ahora);
       expect((await publicar(cAna, efimero))[2], isTrue);
       final enVivo = await lector.siguiente();

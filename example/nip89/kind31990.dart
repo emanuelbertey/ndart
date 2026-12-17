@@ -18,7 +18,7 @@
 //   dart run example/nip89/kind31990.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/app_handler.dart';
 
 void main() {
@@ -27,7 +27,7 @@ void main() {
 
   // A card handling kinds 1 and 30023, with a web URL
   // template.
-  final card = Evento.crear(app,
+  final card = Event.create(app,
       kind: kindAppCard,
       content: '{"name":"Example App"}',
       createdAt: now,
@@ -40,7 +40,7 @@ void main() {
   print('handler card valid: ${invalidAppHandlerReason(card) == null}');
 
   // A card must declare at least one handled kind.
-  final noKind = Evento.crear(app,
+  final noKind = Event.create(app,
       kind: kindAppCard,
       content: '',
       createdAt: now + 1,
@@ -51,7 +51,7 @@ void main() {
 
   // Kinds in `k` tags are canonical decimals, so the
   // `#k` filter matches the exact string clients ask for.
-  final padded = Evento.crear(app,
+  final padded = Event.create(app,
       kind: kindAppCard,
       content: '',
       createdAt: now + 2,

@@ -39,7 +39,7 @@
 /// tags, uppercase included (`#A`, `#E`, `#I`, `#K`, `#P`).
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _coordenada = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
@@ -67,7 +67,7 @@ class _Ambito {
 ///
 /// Validates one level (root when [raiz], parent otherwise).
 /// Returns the scope, or the rejection reason in the record.
-({_Ambito? ambito, String? motivo}) _nivel(Evento evento,
+({_Ambito? ambito, String? motivo}) _nivel(Event evento,
     {required bool raiz}) {
   final letras = raiz ? const ['E', 'A', 'I'] : const ['e', 'a', 'i'];
   final letraKind = raiz ? 'K' : 'k';
@@ -224,7 +224,7 @@ class _Ambito {
 /// parent scope (`e`/`a`/`i` with `k`, plus `p`); the parent is
 /// either the root itself (top level) or another comment
 /// (`k` = 1111), and the root is never a kind 1 note.
-String? invalidCommentReason(Evento evento) {
+String? invalidCommentReason(Event evento) {
   if (evento.kind != 1111) return null;
   if (evento.content.trim().isEmpty) {
     return 'invalid: comentario kind 1111 sin contenido (NIP-22)';

@@ -44,7 +44,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'hex.dart';
 import 'limites.dart';
 
@@ -67,7 +67,7 @@ bool _urlWeb(Object? v) {
       uri.host.isNotEmpty;
 }
 
-List<List<String>> _tags(Evento evento, String nombre) => [
+List<List<String>> _tags(Event evento, String nombre) => [
       for (final t in evento.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
@@ -148,7 +148,7 @@ String? _specs(Object? v) {
 /// JSON `id`, for 30017/30018/30020. Returns the object
 /// or the rejection reason.
 ({Map<String, dynamic>? datos, String? motivo}) _conId(
-    Evento evento, String que) {
+    Event evento, String que) {
   final ds = _tags(evento, 'd');
   if (ds.length != 1 || ds.single.length != 2 || !_texto(ds.single[1])) {
     return (
@@ -177,7 +177,7 @@ String? _specs(Object? v) {
   return (datos: datos, motivo: null);
 }
 
-String? _puesto(Evento evento) {
+String? _puesto(Event evento) {
   final (:datos, :motivo) = _conId(evento, 'puesto 30017');
   if (motivo != null) return motivo;
   final d = datos!;
@@ -209,7 +209,7 @@ String? _productoBase(Map<String, dynamic> d, String que) {
       (d['shipping'] == null ? null : _zonas(d['shipping'], completas: false));
 }
 
-String? _producto(Evento evento) {
+String? _producto(Event evento) {
   final (:datos, :motivo) = _conId(evento, 'producto 30018');
   if (motivo != null) return motivo;
   final d = datos!;
@@ -239,7 +239,7 @@ String? _producto(Evento evento) {
   return null;
 }
 
-String? _subasta(Evento evento) {
+String? _subasta(Event evento) {
   final (:datos, :motivo) = _conId(evento, 'subasta 30020');
   if (motivo != null) return motivo;
   final d = datos!;
@@ -260,7 +260,7 @@ String? _subasta(Evento evento) {
   return null;
 }
 
-String? _vidriera(Evento evento) {
+String? _vidriera(Event evento) {
   // La spec no define tags para 30019; si trae d (es
   // direccionable), uno solo y no vacío.
   final ds = _tags(evento, 'd');
@@ -313,7 +313,7 @@ String? _vidriera(Evento evento) {
   return null;
 }
 
-String? _oferta(Evento evento) {
+String? _oferta(Event evento) {
   final es = _tags(evento, 'e');
   if (es.length != 1 ||
       es.single.length < 2 ||
@@ -330,7 +330,7 @@ String? _oferta(Evento evento) {
   return null;
 }
 
-String? _confirmacion(Evento evento) {
+String? _confirmacion(Event evento) {
   final es = _tags(evento, 'e');
   if (es.length != 2 ||
       es.any((t) => t.length < 2 || !esHexMinuscula(t[1], 64)) ||
@@ -383,7 +383,7 @@ String? _confirmacion(Evento evento) {
 /// a `status` of accepted/rejected/pending/winner. For
 /// 30017/30018/30020 the single `d` tag must equal the
 /// `id` inside the JSON `content`.
-String? invalidMarketplaceReason(Evento evento) {
+String? invalidMarketplaceReason(Event evento) {
   return switch (evento.kind) {
     30017 => _puesto(evento),
     30018 => _producto(evento),

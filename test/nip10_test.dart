@@ -5,7 +5,7 @@
 /// REQ authors/kinds y `#q` filtran, y la anidada llega en vivo
 /// por una suscripción `#e` abierta. NIP-11 declara 10.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -24,13 +24,13 @@ void main() {
     final lector = await rt.conectar();
 
     // Raíz: kind 1 sin tags e.
-    final raiz = Evento.crear(ana,
+    final raiz = Event.create(ana,
         kind: 1, content: 'hilo: mate amargo o dulce?', createdAt: ahora);
     expect((await publicar(cAna, raiz))[2], isTrue);
 
     // Respuesta directa a la raíz: un solo e marcado root (spec
     // NIP-10) con pubkey del autor referenciado, p de Ana.
-    final respuesta = Evento.crear(beto,
+    final respuesta = Event.create(beto,
         kind: 1,
         content: 'amargo, obvio',
         tags: [
@@ -63,7 +63,7 @@ void main() {
 
     // Respuesta anidada de Carla a Beto: e root + e reply, p de
     // Ana y Beto (involucrados del hilo).
-    final anidada = Evento.crear(carla,
+    final anidada = Event.create(carla,
         kind: 1,
         content: 'amargo y con yuyos',
         tags: [
@@ -84,7 +84,7 @@ void main() {
     lector.enviar(['CLOSE', 'hilo']);
 
     // Cita q: Ana cita la respuesta de Beto, p de Beto.
-    final cita = Evento.crear(ana,
+    final cita = Event.create(ana,
         kind: 1,
         content: 'esto: nostr:nevent1ejemplo',
         tags: [

@@ -65,7 +65,7 @@
 /// understanding them.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// Kind of the addressable NIP-54 wiki article.
 const kindArticleWiki = 30818;
@@ -137,7 +137,7 @@ bool _hintValido(String valor) {
 ///
 /// Null when [evento] is not a wiki event or is well
 /// formed; the rejection reason otherwise.
-String? invalidWikiReason(Evento evento) {
+String? invalidWikiReason(Event evento) {
   if (evento.kind != kindArticleWiki &&
       evento.kind != kindMergeWiki &&
       evento.kind != kindRedirectWiki) {

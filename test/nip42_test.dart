@@ -7,14 +7,14 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
 import 'cliente_ws.dart';
 
-Evento auth(ClavesNostr claves, String desafio, {int? createdAt}) =>
-    Evento.crear(claves, kind: 22242, content: '', createdAt: createdAt, tags: [
+Event auth(ClavesNostr claves, String desafio, {int? createdAt}) =>
+    Event.create(claves, kind: 22242, content: '', createdAt: createdAt, tags: [
       ['relay', 'ws://127.0.0.1'],
       ['challenge', desafio],
     ]);
@@ -47,7 +47,7 @@ void main() {
     expect(cerrado[2], startsWith('auth-required:'));
 
     // Challenge falso: OK false.
-    cliente.enviar(['AUTH', auth(ana, '00' * 32).aJson()]);
+    cliente.enviar(['AUTH', auth(ana, '00' * 32).toJson()]);
     var ok = await cliente.siguiente();
     print('auth falso -> $ok');
     expect(ok[0], 'OK');
@@ -55,12 +55,12 @@ void main() {
 
     // Vencido: OK false.
     final vencido = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 3600;
-    cliente.enviar(['AUTH', auth(ana, desafio, createdAt: vencido).aJson()]);
+    cliente.enviar(['AUTH', auth(ana, desafio, createdAt: vencido).toJson()]);
     ok = await cliente.siguiente();
     expect(ok[2], isFalse, reason: '$ok');
 
     // Correcto: OK true y ya puede pedir 1059 (vacío, EOSE).
-    cliente.enviar(['AUTH', auth(ana, desafio).aJson()]);
+    cliente.enviar(['AUTH', auth(ana, desafio).toJson()]);
     ok = await cliente.siguiente();
     print('auth bueno -> $ok');
     expect(ok[2], isTrue, reason: '$ok');

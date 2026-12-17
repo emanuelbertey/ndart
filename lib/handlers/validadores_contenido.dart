@@ -17,7 +17,7 @@ import '../chat_c7.dart';
 import '../classified.dart';
 import '../highlight.dart';
 import '../payment_target.dart';
-import '../evento.dart';
+import '../event.dart';
 import '../forum.dart';
 import '../app_handler.dart';
 import '../web_bookmark.dart';
@@ -53,7 +53,7 @@ import '../zap.dart';
 /// and NIP-23 articles (30023/30024). The detailed shape
 /// rules live in each NIP's own validator; this function
 /// only chains them.
-String? motivoContenidoInvalido(Evento evento) {
+String? motivoContenidoInvalido(Event evento) {
   // NIP-C7: kind 9 con contenido y tag q bien formado si responde.
   final motivoC7 = invalidChatC7Reason(evento);
   if (motivoC7 != null) return motivoC7;

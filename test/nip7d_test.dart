@@ -11,7 +11,7 @@
 /// con title multilínea no lo toca este validador.
 /// NIP-11 declara 7D en extensiones (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -38,7 +38,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Future<Evento> enVivo(Evento ev, dynamic conn) async {
+    Future<Event> enVivo(Event ev, dynamic conn) async {
       expect((await publicar(conn, ev))[2], isTrue, reason: ev.content);
       final m = await lector.siguiente();
       expect(m[0], 'EVENT');
@@ -48,7 +48,7 @@ void main() {
 
     // Ejemplo de la spec.
     final hilo = await enVivo(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 11,
             content: 'Good morning',
             tags: [
@@ -59,7 +59,7 @@ void main() {
 
     // Sin title: SHOULD, no MUST, entra igual.
     final sinTitulo = await enVivo(
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 11,
             content: '¿Alguien probó el relay nuevo?',
             tags: [],
@@ -68,7 +68,7 @@ void main() {
 
     // Con hashtag y mención.
     final conTags = await enVivo(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 11,
             content: 'Beto, contá cómo te fue con el foro.',
             tags: [
@@ -80,8 +80,8 @@ void main() {
         cAna);
 
     // Respuesta de primer nivel: raíz = padre = el hilo.
-    List<List<String>> ambito(Evento raiz, ClavesNostr autorRaiz,
-            {Evento? padre, ClavesNostr? autorPadre}) =>
+    List<List<String>> ambito(Event raiz, ClavesNostr autorRaiz,
+            {Event? padre, ClavesNostr? autorPadre}) =>
         [
           ['E', raiz.id, 'wss://relay.example', autorRaiz.publica],
           ['K', '11'],
@@ -97,7 +97,7 @@ void main() {
         ];
 
     final respuesta = await enVivo(
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 1111,
             content: 'Cool beans',
             tags: ambito(hilo, ana),
@@ -106,7 +106,7 @@ void main() {
 
     // Anidada: padre es el comentario anterior, raíz el hilo.
     final anidada = await enVivo(
-        Evento.crear(carla,
+        Event.create(carla,
             kind: 1111,
             content: 'Totalmente de acuerdo.',
             tags: ambito(hilo, ana, padre: respuesta, autorPadre: beto),
@@ -131,13 +131,13 @@ void main() {
     });
     expect(r.eventos.map((e) => e['id']), [conTags.id]);
 
-    final invalidos = <(String, Evento)>[];
+    final invalidos = <(String, Event)>[];
     var t = ahora + 10;
     void mal(String nombre, List<List<String>> tags,
         {String content = 'texto del hilo'}) {
       invalidos.add((
         nombre,
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 11, content: content, tags: tags, createdAt: t++)
       ));
     }
@@ -185,7 +185,7 @@ void main() {
     }
 
     // El title multilínea de otro kind no es asunto de 7D.
-    final nota = Evento.crear(ana,
+    final nota = Event.create(ana,
         kind: 1,
         content: 'Nota común.',
         tags: [

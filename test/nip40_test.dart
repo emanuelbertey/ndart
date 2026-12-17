@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/expiracion.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -25,8 +25,8 @@ void main() {
     int ahora() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
     var sub = 0;
 
-    Future<List<dynamic>> publicar(Evento e) async {
-      cliente.enviar(['EVENT', e.aJson()]);
+    Future<List<dynamic>> publicar(Event e) async {
+      cliente.enviar(['EVENT', e.toJson()]);
       final ok = await cliente.siguiente();
       print('OK kind=${e.kind} tags=${e.tags} -> $ok');
       expect(ok[0], 'OK');
@@ -55,18 +55,18 @@ void main() {
     }
 
     // Parseo: sin tag no expira; en el segundo exacto todavía vive.
-    final sinTag = Evento.crear(autor, kind: 1, content: 'eterna');
+    final sinTag = Event.create(autor, kind: 1, content: 'eterna');
     expect(Expiracion.desdeEvento(sinTag).timestamp, isNull);
     final vence = ahora() + 2;
     final efimera =
-        Evento.crear(autor, kind: 1, content: 'vence pronto', tags: [
+        Event.create(autor, kind: 1, content: 'vence pronto', tags: [
       ['expiration', '$vence']
     ]);
     expect(Expiracion.desdeEvento(efimera).expiradoEn(vence), isFalse);
     expect(Expiracion.desdeEvento(efimera).expiradoEn(vence + 1), isTrue);
 
     // Ya expirado al publicar: rechazado y no se sirve.
-    final muerta = Evento.crear(autor, kind: 1, content: 'ya venció', tags: [
+    final muerta = Event.create(autor, kind: 1, content: 'ya venció', tags: [
       ['expiration', '${ahora() - 10}']
     ]);
     final okMuerta = await publicar(muerta);
@@ -74,7 +74,7 @@ void main() {
     expect(okMuerta[3], contains('expirado'));
 
     // Tag mal formado: rechazado.
-    final rota = Evento.crear(autor, kind: 1, content: 'tag roto', tags: [
+    final rota = Event.create(autor, kind: 1, content: 'tag roto', tags: [
       ['expiration', 'mañana']
     ]);
     final okRota = await publicar(rota);

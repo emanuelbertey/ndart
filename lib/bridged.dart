@@ -49,7 +49,7 @@
 /// (NIP-01/12).
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _protocolo = RegExp(r'^[a-z][a-z0-9_-]*$');
 final _espacioOControl = RegExp(r'[\s\x00-\x1f\x7f]');
@@ -125,8 +125,8 @@ bool _atUri(String valor) {
 /// without userinfo; `rss`: same plus a guid fragment;
 /// `atproto`: AT URI; anything else: non-empty and
 /// space-free).
-String? invalidBridgedReason(Evento evento) {
-  if (!evento.tieneTag('proxy')) return null;
+String? invalidBridgedReason(Event evento) {
+  if (!evento.hasTag('proxy')) return null;
   var vistos = 0;
   for (final t in evento.tags) {
     if (t.isEmpty || t[0] != 'proxy') continue;

@@ -13,7 +13,7 @@
 /// par exacto repetido. NIP-11 declara A3 en extensiones
 /// (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -38,7 +38,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Future<Evento> enVivo(Evento ev, dynamic conn) async {
+    Future<Event> enVivo(Event ev, dynamic conn) async {
       expect((await publicar(conn, ev))[2], isTrue);
       final m = await lector.siguiente();
       expect(m[0], 'EVENT');
@@ -48,7 +48,7 @@ void main() {
 
     // Ejemplo de la spec, tal cual.
     final spec = await enVivo(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 10133,
             content: '',
             tags: [
@@ -70,7 +70,7 @@ void main() {
     // Tipos comunes, mismo tipo dos veces con direcciones
     // distintas y dirección con su esquema (bitcoincash:).
     final v2 = await enVivo(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 10133,
             content: '',
             tags: [
@@ -86,7 +86,7 @@ void main() {
 
     // Otro autor convive: el reemplazo es por autor.
     final deBeto = await enVivo(
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 10133,
             content: '',
             tags: [
@@ -97,7 +97,7 @@ void main() {
 
     // El tag se valida donde aparezca: nota con payto ok.
     final nota = await enVivo(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 1,
             content: 'Si quieren colaborar, acá va mi destino.',
             tags: [
@@ -120,12 +120,12 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {v2.id, deBeto.id});
     expect(spec.id, isNot(v2.id));
 
-    final invalidos = <(String, Evento)>[];
+    final invalidos = <(String, Event)>[];
     var t = ahora + 10;
     void mal(String nombre, List<List<String>> tags, {int kind = 10133}) {
       invalidos.add((
         nombre,
-        Evento.crear(ana, kind: kind, content: '', tags: tags, createdAt: t++)
+        Event.create(ana, kind: kind, content: '', tags: tags, createdAt: t++)
       ));
     }
 
@@ -179,7 +179,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']), [v2.id]);
 
     // Vaciar: 10133 sin payto reemplaza y retira destinos.
-    final vacia = Evento.crear(ana,
+    final vacia = Event.create(ana,
         kind: 10133, content: '', tags: [], createdAt: ahora + 30);
     expect((await publicar(cAna, vacia))[2], isTrue);
     r = await pedir(lector, 'ana-vacia', {

@@ -32,7 +32,7 @@ Future<void> main() async {
   // signEvent takes the four spec fields; the signer adds
   // id, pubkey and sig. Extra fields a page might include
   // are ignored, and wrong types are rejected outright.
-  final note = await signer.signEvent(EventoSinFirmar.desdeJson({
+  final note = await signer.signEvent(EventoSinFirmar.fromJson({
     'created_at': 1700000000,
     'kind': 1,
     'tags': [

@@ -10,7 +10,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -48,9 +48,9 @@ void main() {
           ],
         ...?tagsExtra,
       ];
-      final auth = Evento.crear(quien ?? admin,
+      final auth = Event.create(quien ?? admin,
           kind: 27235, content: content, tags: tags, createdAt: createdAt);
-      final json = auth.aJson();
+      final json = auth.toJson();
       if (romperFirma) json['sig'] = '00' * 64;
       final cliente = HttpClient();
       final req =
@@ -122,7 +122,7 @@ void main() {
       }
     ]);
     expect((await espia.siguiente())[0], 'EOSE');
-    final token = Evento.crear(admin, kind: 27235, content: '', tags: [
+    final token = Event.create(admin, kind: 27235, content: '', tags: [
       ['u', 'ws://127.0.0.1:${t.puerto}'],
       ['method', 'POST'],
       ['payload', sha256.convert(utf8.encode('x')).toString()],

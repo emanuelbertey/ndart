@@ -39,7 +39,7 @@
 /// and parse the upload response with its `nip94_event`.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _extension = RegExp(r'^[A-Za-z0-9]{1,10}$');
@@ -75,7 +75,7 @@ String? _baseNormalizada(String valor) {
 /// English: rejection reason for a malformed kind 10096
 /// file-server list, or null when the event is not kind
 /// 10096 or the list is well formed.
-String? motivoArchivosHttpInvalido(Evento evento) {
+String? motivoArchivosHttpInvalido(Event evento) {
   if (evento.kind != 10096) return null;
   final servidores = [
     for (final t in evento.tags)
@@ -108,7 +108,7 @@ String? motivoArchivosHttpInvalido(Evento evento) {
 ///
 /// English: the servers of a kind 10096 list in order of
 /// preference (empty when the event is not kind 10096).
-List<String> servidoresArchivosHttp(Evento evento) => evento.kind != 10096
+List<String> servidoresArchivosHttp(Event evento) => evento.kind != 10096
     ? const []
     : [
         for (final t in evento.tags)

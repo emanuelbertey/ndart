@@ -13,12 +13,12 @@
 //   dart run example/nip29/kind9.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/validacion_grupo.dart';
 
 void main() {
   final member = ClavesNostr.generar();
-  final message = Evento.crear(
+  final message = Event.create(
     member,
     kind: 9,
     content: 'hello group',
@@ -27,12 +27,12 @@ void main() {
     ],
   );
   print('group-chat-message kind: ${message.kind}, '
-      'valid: ${message.validar() == null}');
+      'valid: ${message.validate() == null}');
 
   // A fresh message passes the timestamp check; one created
   // three hours ago is rejected as a late publication.
   print('fresh: ${motivoTardioGrupo(message)}');
-  final late = Evento.crear(
+  final late = Event.create(
     member,
     kind: 9,
     content: 'old news',
@@ -46,7 +46,7 @@ void main() {
   // The relay-signed metadata is checked too: a `picture`
   // that is not an http(s) URL is rejected.
   final relay = ClavesNostr.generar();
-  final metadata = Evento.crear(
+  final metadata = Event.create(
     relay,
     kind: 39000,
     content: '',

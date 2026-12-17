@@ -25,7 +25,7 @@
 /// an admin decides, e.g. through NIP-86).
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 
@@ -55,7 +55,7 @@ const reportTypes = {
 /// tag, an http(s) URL in any `server` tag, and NIP-32 `l`
 /// labels whose namespace, when given, is declared by an `L`
 /// tag.
-String? invalidReportReason(Evento evento) {
+String? invalidReportReason(Event evento) {
   if (evento.kind != 1984) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)

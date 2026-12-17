@@ -1,7 +1,7 @@
 /// NIP-62 vanish: borra autor + 1059 dirigido, anti-rebroadcast,
 /// vanish ajeno no aplica, URL propia sí, sin tag relay inválido.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -14,11 +14,11 @@ void main() {
     final cli = await t.conectar();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    final nota = Evento.crear(yo, kind: 1, content: 'borrame');
+    final nota = Event.create(yo, kind: 1, content: 'borrame');
     expect((await publicar(cli, nota))[2], isTrue);
-    final notaOtro = Evento.crear(otro, kind: 1, content: 'quedate');
+    final notaOtro = Event.create(otro, kind: 1, content: 'quedate');
     expect((await publicar(cli, notaOtro))[2], isTrue);
-    final wrap = Evento.crear(otro,
+    final wrap = Event.create(otro,
         kind: 1059,
         content:
             'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
@@ -29,7 +29,7 @@ void main() {
 
     // Vanish para otro relay: no borra acá.
     final ajeno =
-        Evento.crear(yo, kind: 62, content: '', createdAt: ahora, tags: [
+        Event.create(yo, kind: 62, content: '', createdAt: ahora, tags: [
       ['relay', 'wss://otro.example']
     ]);
     expect((await publicar(cli, ajeno))[2], isTrue);
@@ -40,7 +40,7 @@ void main() {
     expect(r.eventos, hasLength(1));
 
     final vanish =
-        Evento.crear(yo, kind: 62, content: '', createdAt: ahora + 10, tags: [
+        Event.create(yo, kind: 62, content: '', createdAt: ahora + 10, tags: [
       ['relay', 'ALL_RELAYS']
     ]);
     expect((await publicar(cli, vanish))[2], isTrue);
@@ -58,10 +58,10 @@ void main() {
     expect(re[3] as String, startsWith('blocked:'));
 
     final nuevo =
-        Evento.crear(yo, kind: 1, content: 'volví', createdAt: ahora + 100);
+        Event.create(yo, kind: 1, content: 'volví', createdAt: ahora + 100);
     expect((await publicar(cli, nuevo))[2], isTrue);
 
-    final sinTag = Evento.crear(otro, kind: 62, content: '');
+    final sinTag = Event.create(otro, kind: 62, content: '');
     expect((await publicar(cli, sinTag))[2], isFalse);
     expect((await t.info11())['supported_nips'], contains(62));
     await t.cerrar();
@@ -71,9 +71,9 @@ void main() {
     final t = await levantar(urlPublica: 'ws://127.0.0.1:7777');
     final yo = ClavesNostr.generar();
     final cli = await t.conectar();
-    expect((await publicar(cli, Evento.crear(yo, kind: 1, content: 'x')))[2],
+    expect((await publicar(cli, Event.create(yo, kind: 1, content: 'x')))[2],
         isTrue);
-    final v = Evento.crear(yo, kind: 62, content: '', tags: [
+    final v = Event.create(yo, kind: 62, content: '', tags: [
       ['relay', 'ws://127.0.0.1:7777']
     ]);
     expect((await publicar(cli, v))[2], isTrue);

@@ -19,7 +19,7 @@ import '../wallet.dart';
 import '../draft.dart';
 import '../app_data.dart';
 import '../gift_wrap.dart';
-import '../filtro.dart';
+import '../filter.dart';
 import '../remote_signing.dart';
 import '../grupos_ocultos.dart';
 import '../limites.dart';
@@ -91,10 +91,10 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
     return;
   }
   // Sin copias del mismo filtro: cada una pagaría su SELECT y
-  // quedaría retenida en la suscripción (ver filtro.dart).
-  final filtros = Filtro.sinRepetidos([
+  // quedaría retenida en la suscripción (ver filter.dart).
+  final filtros = Filter.withoutDuplicates([
     for (final f in mensaje.sublist(2))
-      Filtro((f as Map).cast<String, dynamic>()),
+      Filter((f as Map).cast<String, dynamic>()),
   ]);
   // NIP-04/17/59/78/37/46/47 + 42: pedir DM legacy kind 4,
   // gift wrap 1059/21059, datos de
@@ -228,7 +228,7 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
     if (previa != null &&
         claimPrevio != null &&
         sesion.gestion.claimValido(claimPrevio)) {
-      sesion.enviar(ws, ['EVENT', subId, previa.aJson()]);
+      sesion.enviar(ws, ['EVENT', subId, previa.toJson()]);
     } else if (sesion.identidad != null &&
         sesion.gestion.cantidadClaims() < sesion.topeClaimsPendientes) {
       final rnd = Random.secure();
@@ -238,7 +238,7 @@ Future<void> alReq(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) async {
       final inv = invitacion(sesion, claim);
       if (inv != null) {
         sesion.invitaciones[ws] = inv;
-        sesion.enviar(ws, ['EVENT', subId, inv.aJson()]);
+        sesion.enviar(ws, ['EVENT', subId, inv.toJson()]);
       }
     } else if (sesion.identidad != null) {
       sesion.enviar(ws, [

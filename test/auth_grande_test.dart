@@ -1,6 +1,6 @@
 /// AUTH NIP-42 gigante se rechaza antes de hashear: el legítimo
 /// trae content vacío y tags relay/challenge, y uno de 110 KB
-/// cobraba serializar + SHA-256 en el hilo principal por cada
+/// cobraba serialize + SHA-256 en el hilo principal por cada
 /// intento (banco/bench_auth_grande.py). El tope cubre content,
 /// elementos de tag gigantes y cantidad de tags; el AUTH normal
 /// sigue autenticando.
@@ -9,7 +9,7 @@ import 'dart:io';
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/autenticacion.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/limites.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -62,15 +62,15 @@ void main() {
     final desafio = (await cliente.siguiente())[1] as String;
     await cliente.siguiente(); // CLOSED
 
-    Evento auth(String content, List<List<String>> extra) =>
-        Evento.crear(ana, kind: 22242, content: content, tags: [
+    Event auth(String content, List<List<String>> extra) =>
+        Event.create(ana, kind: 22242, content: content, tags: [
           ['relay', 'ws://127.0.0.1'],
           ['challenge', desafio],
           ...extra,
         ]);
 
     // Content de 20 KB con challenge correcto: OK false.
-    cliente.enviar(['AUTH', auth('x' * 20000, const []).aJson()]);
+    cliente.enviar(['AUTH', auth('x' * 20000, const []).toJson()]);
     var ok = await cliente.siguiente();
     expect(ok[0], 'OK', reason: '$ok');
     expect(ok[2], isFalse, reason: '$ok');
@@ -81,14 +81,14 @@ void main() {
       'AUTH',
       auth('', [
         ['x', 'y' * 20000]
-      ]).aJson()
+      ]).toJson()
     ]);
     ok = await cliente.siguiente();
     expect(ok[2], isFalse, reason: '$ok');
     expect(ok[3], contains('demasiado grande'), reason: '$ok');
 
     // El legítimo autentica.
-    cliente.enviar(['AUTH', auth('', const []).aJson()]);
+    cliente.enviar(['AUTH', auth('', const []).toJson()]);
     ok = await cliente.siguiente();
     expect(ok[2], isTrue, reason: '$ok');
 

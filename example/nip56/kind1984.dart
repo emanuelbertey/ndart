@@ -19,17 +19,17 @@
 //   dart run example/nip56/kind1984.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/report.dart';
 
 void main() {
   final autora = ClavesNostr.generar();
   final lector = ClavesNostr.generar();
-  final nota = Evento.crear(autora, kind: 1, content: 'hola');
+  final nota = Event.create(autora, kind: 1, content: 'hola');
 
   // Reporting a note: the type goes in the `e` tag and the
   // reported author in `p`.
-  final deNota = Evento.crear(
+  final deNota = Event.create(
     lector,
     kind: 1984,
     content: 'this note is spam',
@@ -42,7 +42,7 @@ void main() {
 
   // Reporting a profile: the type goes in the `p` tag, with
   // optional NIP-32 `L`/`l` labels.
-  final dePerfil = Evento.crear(
+  final dePerfil = Event.create(
     lector,
     kind: 1984,
     content: '',
@@ -56,7 +56,7 @@ void main() {
 
   // Reporting a blob: `x` is its hash and needs the `e` of
   // the event that contains it; `server` names the host.
-  final deBlob = Evento.crear(
+  final deBlob = Event.create(
     lector,
     kind: 1984,
     content: 'malware in the attachment',
@@ -72,7 +72,7 @@ void main() {
   // Broken shapes the relay rejects without storing: no `p`
   // tag, no report type, an invented type, and an `x` blob
   // hash without the containing event's `e`.
-  final sinP = Evento.crear(
+  final sinP = Event.create(
     lector,
     kind: 1984,
     content: '',
@@ -82,7 +82,7 @@ void main() {
   );
   print('no p tag: ${invalidReportReason(sinP)}');
 
-  final sinTipo = Evento.crear(
+  final sinTipo = Event.create(
     lector,
     kind: 1984,
     content: '',
@@ -93,7 +93,7 @@ void main() {
   );
   print('no type: ${invalidReportReason(sinTipo)}');
 
-  final tipoInventado = Evento.crear(
+  final tipoInventado = Event.create(
     lector,
     kind: 1984,
     content: '',
@@ -103,7 +103,7 @@ void main() {
   );
   print('invented type: ${invalidReportReason(tipoInventado)}');
 
-  final blobSinE = Evento.crear(
+  final blobSinE = Event.create(
     lector,
     kind: 1984,
     content: '',

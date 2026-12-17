@@ -20,7 +20,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -65,7 +65,7 @@ void main() {
       }
     ]);
     expect((await cLector.siguiente())[0], 'EOSE');
-    final ficha1 = Evento.crear(dev,
+    final ficha1 = Event.create(dev,
         kind: 32267,
         content: '# ndart\n\nRelay en Dart + SQLite.',
         tags: ficha(),
@@ -77,7 +77,7 @@ void main() {
     cLector.enviar(['CLOSE', 'vivo']);
 
     // Reemplazo por autor+d: queda solo la versión nueva.
-    final ficha2 = Evento.crear(dev,
+    final ficha2 = Event.create(dev,
         kind: 32267,
         content: '# ndart 2',
         tags: ficha(nombre: 'ndart relay'),
@@ -90,7 +90,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']), [ficha2.id]);
 
     // Assets: APK Android y binario Linux.
-    final assetApk = Evento.crear(dev,
+    final assetApk = Event.create(dev,
         kind: 3063,
         content: '',
         tags: [
@@ -111,7 +111,7 @@ void main() {
         ],
         createdAt: ahora + 20);
     expect((await publicar(cDev, assetApk))[2], isTrue);
-    final assetLinux = Evento.crear(dev,
+    final assetLinux = Event.create(dev,
         kind: 3063,
         content: '',
         tags: [
@@ -127,7 +127,7 @@ void main() {
     expect((await publicar(cDev, assetLinux))[2], isTrue);
 
     // Release que apunta a ambos assets.
-    final release = Evento.crear(dev,
+    final release = Event.create(dev,
         kind: 30063,
         content: 'Notas de la versión 1.2.3',
         tags: [
@@ -144,7 +144,7 @@ void main() {
     expect((await publicar(cDev, release))[2], isTrue);
 
     // Set de curaduría de la usuaria, catálogo y prueba.
-    final set = Evento.crear(usuaria,
+    final set = Event.create(usuaria,
         kind: 30267,
         content: '',
         tags: [
@@ -158,7 +158,7 @@ void main() {
         createdAt: ahora + 23);
     expect((await publicar(cUsuaria, set))[2], isTrue);
 
-    final catalogo1 = Evento.crear(usuaria,
+    final catalogo1 = Event.create(usuaria,
         kind: 10067,
         content: '',
         tags: [
@@ -167,7 +167,7 @@ void main() {
         ],
         createdAt: ahora + 24);
     expect((await publicar(cUsuaria, catalogo1))[2], isTrue);
-    final catalogo2 = Evento.crear(usuaria,
+    final catalogo2 = Event.create(usuaria,
         kind: 10067,
         content: 'cifrado-nip44-simulado',
         tags: [
@@ -181,7 +181,7 @@ void main() {
     });
     expect(r.eventos.map((e) => e['id']), [catalogo2.id]);
 
-    final prueba = Evento.crear(dev,
+    final prueba = Event.create(dev,
         kind: 30509,
         content: '',
         tags: [
@@ -213,8 +213,8 @@ void main() {
 
     // Rechazos: nada de esto se guarda ni pisa lo válido.
     var seq = 40;
-    Evento ev(int kind, List<List<String>> tags, {String content = ''}) =>
-        Evento.crear(dev,
+    Event ev(int kind, List<List<String>> tags, {String content = ''}) =>
+        Event.create(dev,
             kind: kind, content: content, tags: tags, createdAt: ahora + seq++);
     List<List<String>> fichaBase() => [
           ['d', appId],
@@ -236,7 +236,7 @@ void main() {
           ['m', 'application/vnd.appimage'],
           ['f', 'linux-x86_64'],
         ];
-    final invalidos = <(String, Evento)>[
+    final invalidos = <(String, Event)>[
       ('ficha sin name', ev(32267, fichaBase()..removeAt(1))),
       ('ficha sin f', ev(32267, fichaBase()..removeAt(2))),
       (

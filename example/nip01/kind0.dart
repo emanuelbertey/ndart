@@ -17,7 +17,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   // A fresh identity. `publica` is what the world sees;
@@ -31,9 +31,9 @@ void main() {
   print('same identity after restore: '
       '${restored.publica == claves.publica}');
 
-  // Sign the profile. Evento.crear computes the id and
+  // Sign the profile. Event.create computes the id and
   // BIP-340-signs it with the private key.
-  final profile = Evento.crear(
+  final profile = Event.create(
     restored,
     kind: 0,
     content: jsonEncode({
@@ -46,5 +46,5 @@ void main() {
   print('sig: ${profile.sig}');
 
   // Full validation, signature included: null means valid.
-  print('valid: ${profile.validar() == null}');
+  print('valid: ${profile.validate() == null}');
 }

@@ -54,7 +54,7 @@
 /// client's job.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// Kinds de video NIP-71: 21 normal, 22 corto, 34235/34236
 /// direccionables.
@@ -101,7 +101,7 @@ int? _milisSegmento(String valor) {
 /// formed; otherwise the rejection reason. Runs after
 /// NIP-92: each `imeta` is already "key value" entries with
 /// a `url` and known fields in their proper shape.
-String? invalidVideoReason(Evento evento) {
+String? invalidVideoReason(Event evento) {
   if (!kindsVideo.contains(evento.kind)) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)

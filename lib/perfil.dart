@@ -78,7 +78,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'git.dart';
 import 'limites.dart';
 
@@ -122,11 +122,11 @@ bool _urlWebValida(String valor) {
 /// its generic `t` hashtag and `r` web-URL tags checked,
 /// except the kinds where another NIP gives those tags a
 /// different meaning (see the library documentation).
-String? motivoPerfilInvalido(Evento evento) {
+String? motivoPerfilInvalido(Event evento) {
   if (evento.kind == 0) {
     final motivo = _motivoKind0(evento);
     if (motivo != null) return motivo;
-  } else if (!evento.tieneTag('t') && !evento.tieneTag('r')) {
+  } else if (!evento.hasTag('t') && !evento.hasTag('r')) {
     return null;
   }
   for (final t in evento.tags) {
@@ -164,7 +164,7 @@ String? motivoPerfilInvalido(Evento evento) {
   return null;
 }
 
-String? _motivoKind0(Evento evento) {
+String? _motivoKind0(Event evento) {
   Object? datos;
   try {
     datos = jsonDecodeAcotado(evento.content);

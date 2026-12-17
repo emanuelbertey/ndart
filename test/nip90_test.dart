@@ -17,7 +17,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -45,9 +45,9 @@ void main() {
     ]);
     expect((await cLector.siguiente())[0], 'EOSE');
 
-    final validos = <Evento>[];
+    final validos = <Event>[];
     Future<void> publicaValido(
-        dynamic cliente, Evento ev, String nombre) async {
+        dynamic cliente, Event ev, String nombre) async {
       final ok = await publicar(cliente, ev);
       expect(ok[2], isTrue, reason: '$nombre: $ok');
       final m = await cLector.siguiente();
@@ -58,7 +58,7 @@ void main() {
     }
 
     // Pedido de resumen 5001 con todas las formas de tag.
-    final pedido = Evento.crear(ana,
+    final pedido = Event.create(ana,
         kind: 5001,
         content: '',
         tags: [
@@ -77,7 +77,7 @@ void main() {
     // Feedback processing y payment-required con amount.
     await publicaValido(
         cBeto,
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 7000,
             content: '',
             tags: [
@@ -89,7 +89,7 @@ void main() {
         'feedback processing');
     await publicaValido(
         cBeto,
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 7000,
             content: '',
             tags: [
@@ -102,11 +102,11 @@ void main() {
         'feedback payment-required');
 
     // Resultado 6001 = 5001+1000 con request firmado.
-    final resultado = Evento.crear(beto,
+    final resultado = Event.create(beto,
         kind: 6001,
         content: 'Resumen en una línea.',
         tags: [
-          ['request', jsonEncode(pedido.aJson())],
+          ['request', jsonEncode(pedido.toJson())],
           ['e', pedido.id, rt.url],
           ['i', 'https://example.com/articulo', 'url'],
           ['p', ana.publica],
@@ -119,7 +119,7 @@ void main() {
     // entrada event a otro evento.
     await publicaValido(
         cAna,
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 5002,
             content: '',
             tags: [
@@ -132,7 +132,7 @@ void main() {
 
     // Pedido cifrado: payload en content, p al proveedor, sin
     // i/param en claro. Resultado cifrado sin i.
-    final pedidoCifrado = Evento.crear(ana,
+    final pedidoCifrado = Event.create(ana,
         kind: 5003,
         content: _payloadNip04(),
         tags: [
@@ -143,7 +143,7 @@ void main() {
     await publicaValido(cAna, pedidoCifrado, 'pedido 5003 cifrado');
     await publicaValido(
         cBeto,
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 6003,
             content: _payloadNip04(),
             tags: [
@@ -364,7 +364,7 @@ void main() {
         6002,
         'ok',
         [
-          ['request', jsonEncode(pedido.aJson())],
+          ['request', jsonEncode(pedido.toJson())],
           ePedido,
           pAna,
         ]
@@ -374,7 +374,7 @@ void main() {
         6001,
         'ok',
         [
-          ['request', jsonEncode(pedido.aJson())],
+          ['request', jsonEncode(pedido.toJson())],
           ['e', 'a' * 64],
           pAna,
         ]
@@ -444,7 +444,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, kind, content, tags) = invalidos[i];
-      final ev = Evento.crear(beto,
+      final ev = Event.create(beto,
           kind: kind, content: content, tags: tags, createdAt: ahora + 100 + i);
       final ok = await publicar(cBeto, ev);
       expect(ok[2], isFalse, reason: nombre);

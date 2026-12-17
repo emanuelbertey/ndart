@@ -18,12 +18,12 @@ import 'dart:convert';
 
 import 'package:ndart/subject.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final autora = ClavesNostr.generar();
 
-  final nota = Evento.crear(
+  final nota = Event.create(
     autora,
     kind: 1,
     content: 'The relay now keeps subjects on notes.',
@@ -32,10 +32,10 @@ void main() {
     ],
   );
 
-  print('event valid: ${nota.validar() == null}');
+  print('event valid: ${nota.validate() == null}');
   print('subject valid: ${invalidSubjectReason(nota) == null}');
 
-  final duplicado = Evento.crear(
+  final duplicado = Event.create(
     autora,
     kind: 1,
     content: 'Two subjects would confuse the thread list.',
@@ -46,5 +46,5 @@ void main() {
   );
   print('duplicate subject rejected: ${invalidSubjectReason(duplicado)}');
 
-  print(const JsonEncoder.withIndent('  ').convert(nota.aJson()));
+  print(const JsonEncoder.withIndent('  ').convert(nota.toJson()));
 }

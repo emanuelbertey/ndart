@@ -2,12 +2,12 @@
 /// English comments alongside code; compile with: dart run.
 library;
 
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/chess.dart';
 
 void main() {
-  // Minimal valid Evento construction
-  final e = Evento(
+  // Minimal valid Event construction
+  final e = Event(
     id: '0' * 64,
     pubkey: '0' * 64,
     createdAt: 0,

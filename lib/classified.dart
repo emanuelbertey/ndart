@@ -46,7 +46,7 @@
 /// relay needing to understand them.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// Kind of a published NIP-99 classified listing.
 const kindClassified = 30402;
@@ -79,7 +79,7 @@ bool _urlValida(String valor, Set<String> esquemas) {
 /// tag present (`summary`, `location`, `published_at`,
 /// `price`, `status`, `image`, `g`, `e`, `a`) must keep
 /// the shape described in the library documentation.
-String? invalidClassifiedReason(Evento evento) {
+String? invalidClassifiedReason(Event evento) {
   if (evento.kind != kindClassified &&
       evento.kind != kindDraftClassified) {
     return null;

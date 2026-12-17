@@ -13,7 +13,7 @@
 /// [ResultadoAuth.error].
 library;
 
-import 'evento.dart';
+import 'event.dart';
 import 'limites.dart';
 
 /// Outcome of [validarAuth]: exactly one of [pubkey] and
@@ -58,7 +58,7 @@ class ResultadoAuth {
 /// connection (null when none was issued), and
 /// [ahoraSegundos] overrides the current time, in Unix
 /// seconds, mainly for tests.
-String? motivoAuthSinFirma(Evento e, String? desafio, {int? ahoraSegundos}) {
+String? motivoAuthSinFirma(Event e, String? desafio, {int? ahoraSegundos}) {
   if (desafio == null) {
     return 'auth-required: no hay desafío AUTH en esta conexión';
   }
@@ -76,7 +76,7 @@ String? motivoAuthSinFirma(Evento e, String? desafio, {int? ahoraSegundos}) {
     return 'invalid: AUTH demasiado grande '
         '(máximo $maxTamanoAuth caracteres entre content y tags)';
   }
-  final motivo = e.validarSinFirma();
+  final motivo = e.validateWithoutSignature();
   if (motivo != null) return motivo;
   String? tag(String nombre) {
     for (final t in e.tags) {
@@ -109,10 +109,10 @@ String? motivoAuthSinFirma(Evento e, String? desafio, {int? ahoraSegundos}) {
 /// The WebSocket handler instead uses [motivoAuthSinFirma]
 /// plus the pool. [desafio] and [ahoraSegundos] mean the
 /// same as in [motivoAuthSinFirma].
-ResultadoAuth validarAuth(Evento e, String? desafio, {int? ahoraSegundos}) {
+ResultadoAuth validarAuth(Event e, String? desafio, {int? ahoraSegundos}) {
   final motivo = motivoAuthSinFirma(e, desafio, ahoraSegundos: ahoraSegundos);
   if (motivo != null) return ResultadoAuth.fallo(motivo);
-  final motivoFirma = e.validar();
+  final motivoFirma = e.validate();
   if (motivoFirma != null) return ResultadoAuth.fallo(motivoFirma);
   return ResultadoAuth.ok(e.pubkey);
 }

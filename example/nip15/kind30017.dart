@@ -20,13 +20,13 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/marketplace.dart';
 
 void main() {
   final comerciante = ClavesNostr.generar();
 
-  final puesto = Evento.crear(
+  final puesto = Event.create(
     comerciante,
     kind: 30017,
     content: jsonEncode({
@@ -57,7 +57,7 @@ void main() {
 
   // A `d` that is not the content `id`: rejected, because
   // an edit would then create a second stall.
-  final otroD = Evento.crear(
+  final otroD = Event.create(
     comerciante,
     kind: 30017,
     content: puesto.content,
@@ -68,7 +68,7 @@ void main() {
   print('d != id: ${invalidMarketplaceReason(otroD)}');
 
   // No shipping zones: the buyer could not pick one.
-  final sinEnvio = Evento.crear(
+  final sinEnvio = Event.create(
     comerciante,
     kind: 30017,
     content: jsonEncode({

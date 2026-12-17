@@ -14,9 +14,9 @@ import 'package:sqlite3/sqlite3.dart';
 import 'busqueda.dart';
 import 'config_relay.dart';
 import 'consulta_sql.dart';
-import 'evento.dart';
-import 'fila_evento.dart';
-import 'filtro.dart';
+import 'event.dart';
+import 'event_row.dart';
+import 'filter.dart';
 import 'limites.dart' show tandaPurgaExpirados;
 import 'portones_sqlite.dart';
 import 'sqlite_preparadas.dart';
@@ -68,7 +68,7 @@ class ConsultasSqlite {
   /// holds the authenticated pubkeys allowed to see private
   /// events; [ocultarGrupos] and [ocultarMetadatosGrupos]
   /// hide the named groups and their metadata.
-  List<Evento> consultar(List<Filtro> filtros,
+  List<Event> consultar(List<Filter> filtros,
           {Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},
           Set<String> ocultarMetadatosGrupos = const {}}) =>
@@ -98,13 +98,13 @@ class ConsultasSqlite {
   /// some filter carries `limit: 0` (nothing is asked for,
   /// but matches may exist); then the handler falls back to
   /// an exact count.
-  ({List<Evento> eventos, bool? hayMas}) consultarConMas(List<Filtro> filtros,
+  ({List<Event> eventos, bool? hayMas}) consultarConMas(List<Filter> filtros,
           {Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},
           Set<String> ocultarMetadatosGrupos = const {}}) =>
       _consultarConMas(filtros,
           columnas: 'events.*',
-          desdeFila: eventoDesdeFila,
+          desdeFila: eventFromRow,
           idDe: (e) => e.id,
           fechaDe: (e) => e.createdAt,
           autenticados: autenticados,
@@ -115,7 +115,7 @@ class ConsultasSqlite {
   /// ya armado por SQLite (`json_object` + `json(tags)`: los tags
   /// se guardan como texto JSON y se empotran sin parsear). El
   /// handler REQ lo manda tal cual; antes cada fila pagaba
-  /// `jsonDecode(tags)` + `Evento` + `aJson` + `jsonEncode` en el
+  /// `jsonDecode(tags)` + `Event` + `toJson` + `jsonEncode` en el
   /// isolate principal. Medido A/B con banco/bench_req_json.py
   /// (60.000 kind 1 con tags, usuario Python por WS, mediana de
   /// 15): REQ limit=1000 31,2/32,3 ms antes → 23,0/25,3 ms
@@ -127,7 +127,7 @@ class ConsultasSqlite {
   /// without parsing). The REQ handler sends it as is,
   /// skipping the decode/rebuild/encode round trip per row.
   ({List<String> textos, bool? hayMas}) consultarTextosConMas(
-      List<Filtro> filtros,
+      List<Filter> filtros,
       {Set<String> autenticados = const {},
       Set<String> ocultarGrupos = const {},
       Set<String> ocultarMetadatosGrupos = const {}}) {
@@ -167,7 +167,7 @@ class ConsultasSqlite {
   /// materializing the whole result before sending, so a
   /// large result does not sit in memory while the client
   /// is not reading.
-  ({List<String> ids, bool? hayMas}) consultarIdsConMas(List<Filtro> filtros,
+  ({List<String> ids, bool? hayMas}) consultarIdsConMas(List<Filter> filtros,
       {Set<String> autenticados = const {},
       Set<String> ocultarGrupos = const {},
       Set<String> ocultarMetadatosGrupos = const {}}) {
@@ -238,7 +238,7 @@ class ConsultasSqlite {
     return {for (final f in filas) f['id'] as String: f['texto'] as T};
   }
 
-  ({List<T> eventos, bool? hayMas}) _consultarConMas<T>(List<Filtro> filtros,
+  ({List<T> eventos, bool? hayMas}) _consultarConMas<T>(List<Filter> filtros,
       {required String columnas,
       required T Function(Row) desdeFila,
       required String Function(T) idDe,
@@ -307,7 +307,7 @@ class ConsultasSqlite {
       // pasarían el límite de variables de SQLite) dejan el
       // `IN` de siempre para filtros desmesurados.
       final conductora =
-          consulta.terminos.isEmpty && consulta.tagLetras.isNotEmpty
+          consulta.terms.isEmpty && consulta.tagLetras.isNotEmpty
               ? letraConductora(_preparadas, consulta.tagLetras)
               : null;
       final valoresTag = conductora?.$2 ?? const <String>[];
@@ -362,13 +362,13 @@ class ConsultasSqlite {
       // entra por idx_events_created (x500: 0,40 -> 2,45 ms),
       // acotado por la cantidad de authors.
       final authorsPorIndice = !porRamas &&
-          consulta.terminos.isEmpty &&
+          consulta.terms.isEmpty &&
           consulta.tagLetras.isEmpty &&
           consulta.authorsExactos &&
           (filtro.authors?.length ?? 0) >= 2;
       final porRamasKinds = !porRamas &&
           !authorsPorIndice &&
-          consulta.terminos.isEmpty &&
+          consulta.terms.isEmpty &&
           consulta.tagLetras.isEmpty &&
           consulta.kindsRamas.isNotEmpty &&
           consulta.kindsRamas.length *
@@ -433,7 +433,7 @@ class ConsultasSqlite {
       // rama porque los limite+1 primeros del total están entre
       // los limite+1 primeros de su valor. Así la pista
       // `hayMas` de abajo sigue valiendo tal cual.
-      final filas = (consulta.terminos.isEmpty
+      final filas = (consulta.terms.isEmpty
               ? null
               : _ventana.filasVentanaBusqueda(
                   columnas: columnas,

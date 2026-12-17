@@ -23,7 +23,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/comment.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final author = ClavesNostr.generar();
@@ -36,7 +36,7 @@ void main() {
   final coordinate = '30023:${author.publica}:mate';
 
   // Top level: root and parent are both the article.
-  final first = Evento.crear(reader,
+  final first = Event.create(reader,
       kind: 1111,
       content: 'Great article.',
       createdAt: now,
@@ -52,7 +52,7 @@ void main() {
 
   // Reply: the root stays the article, the parent is
   // the first comment (`k` = 1111).
-  final reply = Evento.crear(other,
+  final reply = Event.create(other,
       kind: 1111,
       content: 'Agreed.',
       createdAt: now + 1,
@@ -68,7 +68,7 @@ void main() {
 
   // External root: a web page (`I`/`K` = web), with no
   // Nostr author to point at.
-  final external = Evento.crear(reader,
+  final external = Event.create(reader,
       kind: 1111,
       content: 'Nice page.',
       createdAt: now + 2,
@@ -82,8 +82,8 @@ void main() {
 
   // A kind 1 note cannot be a root: that is NIP-10.
   final note =
-      Evento.crear(author, kind: 1, content: 'A note.', createdAt: now);
-  final onNote = Evento.crear(reader,
+      Event.create(author, kind: 1, content: 'A note.', createdAt: now);
+  final onNote = Event.create(reader,
       kind: 1111,
       content: 'Replying here.',
       createdAt: now + 3,

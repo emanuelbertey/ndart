@@ -15,7 +15,7 @@ import '../conexion_ws.dart';
 
 import '../draft.dart';
 import '../app_data.dart';
-import '../evento.dart';
+import '../event.dart';
 import '../pow.dart';
 import '../protected.dart';
 import '../sesion.dart';
@@ -32,7 +32,7 @@ import '../sesion.dart';
 /// the event may proceed; on rejection it sends the OK
 /// reply (plus an AUTH challenge for the auth-required
 /// gates) and returns false, storing nothing.
-bool pasaPortonesEvento(Sesion sesion, ConexionWs ws, Evento evento) {
+bool passesEventGates(Sesion sesion, ConexionWs ws, Event evento) {
   // NIP-98: el token HTTP kind 27235 va en el header Authorization,
   // no se publica por WebSocket: difundirlo regalaría un token
   // válido (60 s) a cualquier suscripto para replay contra el RPC.
@@ -48,7 +48,7 @@ bool pasaPortonesEvento(Sesion sesion, ConexionWs ws, Evento evento) {
   }
   // NIP-13: si el relay exige PoW, sin dificultad (real y
   // comprometida en el tag nonce) no entra ni se difunde.
-  final motivoPowEvento = motivoPow(evento, sesion.dificultadMinimaPow);
+  final motivoPowEvento = powReason(evento, sesion.dificultadMinimaPow);
   if (motivoPowEvento != null) {
     sesion.enviar(ws, ['OK', evento.id, false, motivoPowEvento]);
     return false;

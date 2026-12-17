@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
@@ -35,15 +35,15 @@ void main() {
     // tags y contenido, dos wraps en el mismo segundo dan el mismo
     // id y el segundo entra como duplicado sin difusión en vivo
     // (flaky que apareció al andar el relay más rápido).
-    Evento wrap(String para,
+    Event wrap(String para,
             [String contenido =
                 'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA']) =>
-        Evento.crear(envoltorio, kind: 1059, content: contenido, tags: [
+        Event.create(envoltorio, kind: 1059, content: contenido, tags: [
           ['p', para]
         ]);
 
-    Future<void> publicar(ClienteWs c, Evento e) async {
-      c.enviar(['EVENT', e.aJson()]);
+    Future<void> publicar(ClienteWs c, Event e) async {
+      c.enviar(['EVENT', e.toJson()]);
       expect((await c.siguiente())[2], isTrue);
     }
 
@@ -72,7 +72,7 @@ void main() {
       ]);
       final desafio = (await c.siguiente())[1] as String;
       await c.siguiente(); // CLOSED auth-required
-      c.enviar(['AUTH', auth(claves, desafio).aJson()]);
+      c.enviar(['AUTH', auth(claves, desafio).toJson()]);
       expect((await c.siguiente())[2], isTrue);
     }
 

@@ -24,7 +24,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/relay_monitoring.dart';
 
 void main() {
@@ -33,7 +33,7 @@ void main() {
 
   // A full report, with the relay's NIP-11 document as
   // content.
-  final discovery = Evento.crear(monitor,
+  final discovery = Event.create(monitor,
       kind: 30166,
       createdAt: now,
       content: jsonEncode({
@@ -60,7 +60,7 @@ void main() {
 
   // Without the single `d` tag there is no relay to
   // attach the report to.
-  final noRelay = Evento.crear(monitor,
+  final noRelay = Event.create(monitor,
       kind: 30166,
       content: '',
       createdAt: now + 1,
@@ -70,7 +70,7 @@ void main() {
   print('missing d rejected: ${invalidRelayMonitoringReason(noRelay)}');
 
   // Round-trip times are integer milliseconds.
-  final badRtt = Evento.crear(monitor,
+  final badRtt = Event.create(monitor,
       kind: 30166,
       content: '',
       createdAt: now + 2,

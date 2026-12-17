@@ -74,7 +74,7 @@ library;
 
 import 'dart:convert';
 
-import 'evento.dart';
+import 'event.dart';
 import 'hex.dart';
 import 'nip44.dart';
 
@@ -128,7 +128,7 @@ bool requestsWallet(Iterable<int>? kinds) =>
 ///
 /// The `p`-tag recipient of a private event (already
 /// validated), or null when it has none.
-String? walletRecipient(Evento evento) {
+String? walletRecipient(Event evento) {
   for (final t in evento.tags) {
     if (t.length >= 2 && t[0] == 'p') return t[1];
   }
@@ -184,7 +184,7 @@ bool _esPayloadNip04Valido(String payload) {
 /// Tags de ruteo genéricos que pueden acompañar.
 const _tagsRuteo = {'expiration', 'nonce', '-'};
 
-String? _motivoInfoInvalido(Evento evento, String Function(String) invalido) {
+String? _motivoInfoInvalido(Event evento, String Function(String) invalido) {
   final motivoContent =
       _motivoTokens(evento.content, _tokenCapacidad, 'content de kind 13194');
   if (motivoContent != null) return invalido(motivoContent);
@@ -226,7 +226,7 @@ String? _motivoInfoInvalido(Evento evento, String Function(String) invalido) {
 }
 
 String? _motivoPrivadoInvalido(
-    Evento evento, String Function(String) invalido) {
+    Event evento, String Function(String) invalido) {
   final kind = evento.kind;
   String? destinatario;
   String? esquema;
@@ -337,7 +337,7 @@ String? _motivoPrivadoInvalido(
 /// when it is not NIP-47 at all or is well formed. Shape
 /// only: encrypted payloads are checked for form, never
 /// decrypted.
-String? invalidWalletReason(Evento evento) {
+String? invalidWalletReason(Event evento) {
   if (!isWallet(evento.kind)) return null;
   String invalido(String detalle) => 'invalid: $detalle (NIP-47)';
   return evento.kind == kindInfoWallet

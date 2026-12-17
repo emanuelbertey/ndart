@@ -21,17 +21,17 @@
 //   dart run example/nip25/kind7.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/reaction.dart';
 
 void main() {
   final autora = ClavesNostr.generar();
   final lector = ClavesNostr.generar();
-  final nota = Evento.crear(autora, kind: 1, content: 'hola');
+  final nota = Event.create(autora, kind: 1, content: 'hola');
 
   // A like: `+` content, the note in `e`, its author in
   // `p`, and the note's kind in `k`.
-  final like = Evento.crear(
+  final like = Event.create(
     lector,
     kind: 7,
     content: '+',
@@ -45,7 +45,7 @@ void main() {
 
   // A custom emoji needs its `emoji` tag: the shortcode
   // in the content and the image URL in the tag.
-  final mate = Evento.crear(
+  final mate = Event.create(
     lector,
     kind: 7,
     content: ':mate:',
@@ -60,10 +60,10 @@ void main() {
   // Broken shapes the relay rejects without storing: a
   // kind 7 with no `e` has no target, and a shortcode
   // without its `emoji` tag cannot be rendered.
-  final sinObjetivo = Evento.crear(lector, kind: 7, content: '+');
+  final sinObjetivo = Event.create(lector, kind: 7, content: '+');
   print('no target: ${invalidReactionReason(sinObjetivo)}');
 
-  final sinEmoji = Evento.crear(
+  final sinEmoji = Event.create(
     lector,
     kind: 7,
     content: ':mate:',
@@ -76,7 +76,7 @@ void main() {
 
   // Kind 17 reacts to external content instead: `k` is
   // the type and `i` the external identifier (NIP-73).
-  final externa = Evento.crear(
+  final externa = Event.create(
     lector,
     kind: 17,
     content: '+',

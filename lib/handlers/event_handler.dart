@@ -4,8 +4,8 @@
 /// validadores_contenido/sociales/multimedia/lists.dart (en
 /// ese orden, con el módulo de grupos NIP-29 en el medio,
 /// como siempre), los portones de entrada en
-/// portones_evento.dart y la difusión en vivo en
-/// difusion_evento.dart. Acá queda el flujo: parseo, firma
+/// event_gates.dart y la difusión en vivo en
+/// event_broadcast.dart. Acá queda el flujo: parseo, firma
 /// (pool de isolates), portones, cadena, kinds especiales
 /// (5/62/43), guardar y difundir.
 ///
@@ -13,8 +13,8 @@
 /// broadcasts. The shape-validator chain lives in
 /// validadores_contenido/sociales/multimedia/lists.dart (in
 /// that order, with the NIP-29 group module in the middle, as
-/// always), the entry gates in portones_evento.dart and the
-/// live broadcast in difusion_evento.dart. What stays here is
+/// always), the entry gates in event_gates.dart and the
+/// live broadcast in event_broadcast.dart. What stays here is
 /// the flow: parsing, signature (isolate pool), gates, chain,
 /// special kinds (5/62/43), storing and broadcasting.
 library;
@@ -23,7 +23,7 @@ import 'dart:convert';
 import '../conexion_ws.dart';
 
 import '../acceso.dart';
-import '../evento.dart';
+import '../event.dart';
 import '../expiracion.dart';
 import '../cache_grupos.dart';
 import '../moderacion_grupo.dart';
@@ -34,9 +34,9 @@ import '../pool_verificacion.dart';
 import '../sesion.dart';
 import '../vanish.dart';
 import '../verificar.dart';
-import 'difusion_evento.dart';
+import 'event_broadcast.dart';
 import 'firmas_secundarias.dart';
-import 'portones_evento.dart';
+import 'event_gates.dart';
 import 'validadores_contenido.dart';
 import 'validadores_listas.dart';
 import 'validadores_multimedia.dart';
@@ -60,7 +60,7 @@ import 'validadores_sociales.dart';
 /// NOTICE when there is not even an id), and rate-limited when
 /// the verification queue or the event chain is full.
 void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
-  final evento = mensaje.length >= 2 ? Evento.desdeJson(mensaje[1]) : null;
+  final evento = mensaje.length >= 2 ? Event.fromJson(mensaje[1]) : null;
   if (evento == null) {
     // NIP-01: OK MUST en respuesta a EVENT; si trae id se
     // responde OK false, si no hay id no queda otra que NOTICE.
@@ -164,13 +164,13 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   // expensive part, goes to the isolate pool. The per-connection
   // rate limit was already applied before parsing (relay.dart),
   // so flooding does not fill the verification queue for free.
-  final motivo = evento.validarSinFirma();
+  final motivo = evento.validateWithoutSignature();
   if (motivo != null) {
     sesion.enviar(ws, ['OK', evento.id, false, motivo]);
     return;
   }
   // La firma de afuera también pasa por el cache id+sig de
-  // evento.dart (el id ya es el hash de los campos, así que
+  // event.dart (el id ya es el hash de los campos, así que
   // mismo id+sig es la misma verificación): antes solo lo
   // sembraban las firmas embebidas y repetir el mismo evento
   // con firma inválida —o el mismo efímero válido, que no se
@@ -181,7 +181,7 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   // inválida contra 919/s variando, y 531 de 800 efímeros
   // repetidos rechazados por cola llena).
   // The outer signature also goes through the id+sig cache in
-  // evento.dart (the id is already the hash of the fields, so
+  // event.dart (the id is already the hash of the fields, so
   // the same id+sig is the same verification): before, only
   // embedded signatures seeded it, and repeating the same
   // event with an invalid signature — or the same valid
@@ -189,7 +189,7 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   // shortcut — paid one Schnorr check in the pool per
   // repetition, just like varying the garbage, filling the
   // queue until honest clients were rate-limited.
-  final firmaCache = Evento.firmaEnCache(evento.id, evento.sig);
+  final firmaCache = Event.signatureInCache(evento.id, evento.sig);
   if (firmaCache == false) {
     sesion.enviar(
         ws, ['OK', evento.id, false, 'invalid: firma Schnorr no verifica']);
@@ -202,12 +202,12 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     // unless the cache already holds it.
     if (firmaCache == null) {
       if (!verificarFirma(evento.pubkey, hexABytes(evento.id), evento.sig)) {
-        Evento.guardarFirmaEnCache(evento.id, evento.sig, false);
+        Event.storeSignatureInCache(evento.id, evento.sig, false);
         sesion.enviar(ws,
             ['OK', evento.id, false, 'invalid: firma Schnorr no verifica']);
         return;
       }
-      Evento.guardarFirmaEnCache(evento.id, evento.sig, true);
+      Event.storeSignatureInCache(evento.id, evento.sig, true);
     }
     _procesar(sesion, ws, evento);
     return;
@@ -219,7 +219,7 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     firma = sesion.poolVerificacion
         .verificar(evento.pubkey, evento.id, evento.sig)
         ?.then((resultado) {
-      Evento.guardarFirmaEnCache(
+      Event.storeSignatureInCache(
           evento.id, evento.sig, resultado == ResultadoFirma.valida);
       return resultado;
     });
@@ -301,9 +301,9 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
   }
 }
 
-/// Evento ya verificado: reglas por NIP, guardar y difundir.
+/// Event ya verificado: reglas por NIP, guardar y difundir.
 
-/// Evento ya verificado: reglas por NIP, guardar y difundir.
+/// Event ya verificado: reglas por NIP, guardar y difundir.
 /// Corre en el hilo principal y en orden de llegada. Con
 /// [duplicadoExacto] se saltean los validadores de forma
 /// (funciones puras del evento, ya pasadas al guardarse); los
@@ -315,9 +315,9 @@ void alEvento(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
 /// [duplicadoExacto] the shape validators are skipped (pure
 /// functions of the event, already passed when it was stored);
 /// the state/time gates and the group module still run.
-void _procesar(Sesion sesion, ConexionWs ws, Evento evento,
+void _procesar(Sesion sesion, ConexionWs ws, Event evento,
     {bool duplicadoExacto = false}) {
-  if (!pasaPortonesEvento(sesion, ws, evento)) return;
+  if (!passesEventGates(sesion, ws, evento)) return;
   final g = sesion.gestion;
   if (!duplicadoExacto) {
     final motivoCadena = motivoContenidoInvalido(evento);
@@ -400,9 +400,9 @@ void _procesar(Sesion sesion, ConexionWs ws, Evento evento,
       invalidarCacheGrupo(sesion);
       sesion.almacen.aplicarVanish(evento.pubkey, evento.createdAt);
       g.registrarVanish(
-          evento.pubkey, evento.createdAt, jsonEncode(evento.aJson()));
+          evento.pubkey, evento.createdAt, jsonEncode(evento.toJson()));
       sesion.enviar(ws, ['OK', evento.id, true, '']);
-      difundirEvento(sesion, evento);
+      broadcastEvent(sesion, evento);
       return;
     }
   }
@@ -448,12 +448,12 @@ void _procesar(Sesion sesion, ConexionWs ws, Evento evento,
   }
   // Efímero (20000-29999): se difunde pero no se guarda.
   // Ephemeral (20000-29999): broadcast but not stored.
-  final nuevo = evento.esEfimero || sesion.almacen.guardar(evento);
+  final nuevo = evento.isEphemeral || sesion.almacen.guardar(evento);
   if (nuevo && evento.kind >= 39000 && evento.kind <= 39005) {
-    invalidarCacheGrupo(sesion, evento.identificadorD);
+    invalidarCacheGrupo(sesion, evento.dIdentifier);
   }
   sesion
       .enviar(ws, ['OK', evento.id, true, nuevo ? '' : 'duplicate: ya estaba']);
   if (!nuevo) return;
-  difundirEvento(sesion, evento);
+  broadcastEvent(sesion, evento);
 }

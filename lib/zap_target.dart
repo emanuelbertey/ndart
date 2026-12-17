@@ -49,7 +49,7 @@
 /// pass through.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// Kind del objetivo de zap NIP-75.
 /// The NIP-75 zap goal kind.
@@ -66,14 +66,14 @@ bool _urlValida(String valor, Set<String> esquemas) {
 
 String _invalido(String detalle) => 'invalid: $detalle (NIP-75)';
 
-List<List<String>> _tags(Evento evento, String nombre) => [
+List<List<String>> _tags(Event evento, String nombre) => [
       for (final t in evento.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
 
 /// Tag `goal` en cualquier kind: null si está bien.
 /// The `goal` tag on any kind: null when it is well formed.
-String? _motivoGoal(Evento evento) {
+String? _motivoGoal(Event evento) {
   final vistos = <String>{};
   for (final tag in _tags(evento, 'goal')) {
     if (tag.length < 2 ||
@@ -96,8 +96,8 @@ String? _motivoGoal(Evento evento) {
 /// Null when the event is neither a zap goal nor carries a
 /// `goal` tag, or when it is well formed; otherwise the
 /// rejection reason.
-String? invalidZapTargetReason(Evento evento) {
-  if (evento.kind != kindZapTarget && !evento.tieneTag('goal')) {
+String? invalidZapTargetReason(Event evento) {
+  if (evento.kind != kindZapTarget && !evento.hasTag('goal')) {
     return null;
   }
   final motivoGoal = _motivoGoal(evento);

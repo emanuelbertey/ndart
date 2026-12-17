@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -26,13 +26,13 @@ void main() {
           await cliente.postUrl(Uri.parse('http://127.0.0.1:${t.puerto}/'));
       req.headers.contentType = ContentType('application', 'nostr+json+rpc');
       if (quien != null) {
-        final auth = Evento.crear(quien, kind: 27235, content: '', tags: [
+        final auth = Event.create(quien, kind: 27235, content: '', tags: [
           ['u', 'ws://127.0.0.1:${t.puerto}'],
           ['method', 'POST'],
           ['payload', sha256.convert(utf8.encode(cuerpo)).toString()],
         ]);
         req.headers.set('authorization',
-            'Nostr ${base64Encode(utf8.encode(jsonEncode(auth.aJson())))}');
+            'Nostr ${base64Encode(utf8.encode(jsonEncode(auth.toJson())))}');
       }
       req.write(cuerpo);
       final resp = await req.close();
@@ -55,10 +55,10 @@ void main() {
     await rpc('banpubkey', [yo.publica, 'spam'], quien: admin);
     r = await rpc('listbannedpubkeys', [], quien: admin);
     expect((r.cuerpo['result'] as List).single['pubkey'], yo.publica);
-    var ok = await publicar(cli, Evento.crear(yo, kind: 1, content: 'x'));
+    var ok = await publicar(cli, Event.create(yo, kind: 1, content: 'x'));
     expect(ok[2], isFalse);
     await rpc('unbanpubkey', [yo.publica], quien: admin);
-    final nota = Evento.crear(yo, kind: 1, content: 'hola');
+    final nota = Event.create(yo, kind: 1, content: 'hola');
     expect((await publicar(cli, nota))[2], isTrue);
 
     // banevent borra el evento.
@@ -72,12 +72,12 @@ void main() {
 
     // disallowkind / allowkind.
     await rpc('disallowkind', [1], quien: admin);
-    ok = await publicar(cli, Evento.crear(yo, kind: 1, content: 'y'));
+    ok = await publicar(cli, Event.create(yo, kind: 1, content: 'y'));
     expect(ok[2], isFalse);
     r = await rpc('listdisallowedkinds', [], quien: admin);
     expect(r.cuerpo['result'], [1]);
     await rpc('allowkind', [1], quien: admin);
-    expect((await publicar(cli, Evento.crear(yo, kind: 1, content: 'z')))[2],
+    expect((await publicar(cli, Event.create(yo, kind: 1, content: 'z')))[2],
         isTrue);
 
     // changerelayname se refleja en NIP-11.
@@ -91,7 +91,7 @@ void main() {
     await autenticar(cli, yo);
     ok = await publicar(
         cli,
-        Evento.crear(yo, kind: 28934, content: '', tags: [
+        Event.create(yo, kind: 28934, content: '', tags: [
           ['-'],
           ['claim', 'codigo-secreto'],
         ]));
@@ -121,16 +121,16 @@ void main() {
     // chequea existencia LIMIT 1, no carga la lista por evento
     // (banco/bench_allowlist.py).
     await rpc('allowpubkey', [admin.publica], quien: admin);
-    ok = await publicar(cli, Evento.crear(yo, kind: 1, content: 'fuera'));
+    ok = await publicar(cli, Event.create(yo, kind: 1, content: 'fuera'));
     expect(ok[2], isFalse);
     await rpc('allowpubkey', [yo.publica], quien: admin);
     expect(
-        (await publicar(cli, Evento.crear(yo, kind: 1, content: 'dentro')))[2],
+        (await publicar(cli, Event.create(yo, kind: 1, content: 'dentro')))[2],
         isTrue);
     await rpc('unallowpubkey', [admin.publica], quien: admin);
     await rpc('unallowpubkey', [yo.publica], quien: admin);
     expect(
-        (await publicar(cli, Evento.crear(yo, kind: 1, content: 'libre')))[2],
+        (await publicar(cli, Event.create(yo, kind: 1, content: 'libre')))[2],
         isTrue);
 
     // blockip: 127.0.0.1 bloqueada -> HTTP 403 (al final, corta todo).

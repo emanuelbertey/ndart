@@ -19,7 +19,7 @@ import 'dart:convert';
 
 import 'package:ndart/file.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final claves = ClavesNostr.generar();
@@ -28,7 +28,7 @@ void main() {
   // SHA-256 of the file (and of the original, if transformed).
   final hash = 'a' * 64;
 
-  final archivo = Evento.crear(
+  final archivo = Event.create(
     claves,
     kind: 1063,
     content: 'A photo of the harbour at dawn.',
@@ -43,7 +43,7 @@ void main() {
     ],
   );
 
-  print('event valid: ${archivo.validar() == null}');
+  print('event valid: ${archivo.validate() == null}');
   print('metadata valid: ${invalidFileReason(archivo) == null}');
-  print(const JsonEncoder.withIndent('  ').convert(archivo.aJson()));
+  print(const JsonEncoder.withIndent('  ').convert(archivo.toJson()));
 }

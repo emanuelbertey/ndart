@@ -3,7 +3,7 @@
 /// exacto solo queda para el solape entre filtros y limit: 0,
 /// donde la fila extra no alcanza para decidir.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -29,10 +29,10 @@ void main() {
     final t = await levantar();
     final yo = ClavesNostr.generar();
     final cli = await t.conectar();
-    final eventos = <Evento>[];
+    final eventos = <Event>[];
     for (var i = 0; i < 3; i++) {
       final e =
-          Evento.crear(yo, kind: 1, content: 'n$i', createdAt: 1700000000 + i);
+          Event.create(yo, kind: 1, content: 'n$i', createdAt: 1700000000 + i);
       eventos.add(e);
       await publicar(cli, e);
     }

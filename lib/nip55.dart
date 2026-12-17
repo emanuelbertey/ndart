@@ -44,7 +44,7 @@ import 'dart:convert';
 import 'dart:io' show gzip;
 
 import 'claves.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'nip07.dart' show EventoSinFirmar;
 import 'nip44.dart';
 
@@ -117,13 +117,13 @@ class PermisoNip55 {
   final int? kind;
 
   /// JSON form sent in the `permissions` extra.
-  Map<String, dynamic> aJson() => {
+  Map<String, dynamic> toJson() => {
         'type': metodo.nombre,
         if (kind != null) 'kind': kind,
       };
 
   /// Parses the `{type, kind?}` JSON form.
-  factory PermisoNip55.desdeJson(dynamic j) {
+  factory PermisoNip55.fromJson(dynamic j) {
     if (j is! Map || j['type'] is! String) {
       throw const FormatException('permiso NIP-55: {type, kind?}');
     }
@@ -196,7 +196,7 @@ class SolicitudNip55 {
       // El payload es el JSON del evento: debe parsear como
       // objeto; sign_event además con los campos firmables.
       final j = _jsonObjeto(payload, metodo.nombre);
-      if (metodo == MetodoNip55.signEvent) EventoSinFirmar.desdeJson(j);
+      if (metodo == MetodoNip55.signEvent) EventoSinFirmar.fromJson(j);
     }
   }
 
@@ -317,14 +317,14 @@ class ResultadoNip55 {
   }
 
   /// JSON form used inside the batched `results` extra.
-  Map<String, dynamic> aJson() => {
+  Map<String, dynamic> toJson() => {
         if (package != null) 'package': package,
         if (result != null) 'result': result,
         if (id != null) 'id': id,
       };
 
   /// Parses one entry of the batched `results` JSON.
-  factory ResultadoNip55.desdeJson(dynamic j) {
+  factory ResultadoNip55.fromJson(dynamic j) {
     if (j is! Map) {
       throw const FormatException('resultado NIP-55: se espera objeto');
     }
@@ -346,7 +346,7 @@ class ResultadoNip55 {
 /// Several sign_event calls without reopening the signer:
 /// the `results` extra is the JSON list of results.
 String codificarResultadosNip55(List<ResultadoNip55> resultados) =>
-    jsonEncode([for (final r in resultados) r.aJson()]);
+    jsonEncode([for (final r in resultados) r.toJson()]);
 
 /// Parses the batched `results` JSON list.
 List<ResultadoNip55> decodificarResultadosNip55(String json) {
@@ -359,7 +359,7 @@ List<ResultadoNip55> decodificarResultadosNip55(String json) {
   if (j is! List) {
     throw const FormatException('NIP-55: results es una lista');
   }
-  return [for (final r in j) ResultadoNip55.desdeJson(r)];
+  return [for (final r in j) ResultadoNip55.fromJson(r)];
 }
 
 /// Intent listo para lanzar: URI `nostrsigner:<payload>`,
@@ -387,7 +387,7 @@ List<ResultadoNip55> decodificarResultadosNip55(String json) {
       if (s.currentUser != null) 'current_user': s.currentUser,
       if (s.pubkey != null) 'pubkey': s.pubkey,
       if (s.permissions.isNotEmpty)
-        'permissions': jsonEncode([for (final p in s.permissions) p.aJson()]),
+        'permissions': jsonEncode([for (final p in s.permissions) p.toJson()]),
     },
   );
 }
@@ -477,7 +477,7 @@ String urlWebNip55(
   );
 }
 
-/// Evento devuelto con compressionType=gzip: `"Signer1"` +
+/// Event devuelto con compressionType=gzip: `"Signer1"` +
 /// Base64(gzip(json del evento)), por los límites de largo de
 /// intents y URLs.
 /// Event returned with compressionType=gzip: `"Signer1"`
@@ -548,8 +548,8 @@ class FirmanteAndroidLocal {
       case MetodoNip55.getPublicKey:
         return ResultadoNip55(result: userPubkey, id: s.id, package: package);
       case MetodoNip55.signEvent:
-        final sinFirmar = EventoSinFirmar.desdeJson(jsonDecode(s.payload));
-        final firmado = Evento.crear(
+        final sinFirmar = EventoSinFirmar.fromJson(jsonDecode(s.payload));
+        final firmado = Event.create(
           _claves,
           kind: sinFirmar.kind,
           content: sinFirmar.content,
@@ -557,7 +557,7 @@ class FirmanteAndroidLocal {
           createdAt: sinFirmar.createdAt,
         );
         return ResultadoNip55(
-            result: firmado.sig, id: s.id, event: jsonEncode(firmado.aJson()));
+            result: firmado.sig, id: s.id, event: jsonEncode(firmado.toJson()));
       case MetodoNip55.nip44Encrypt:
         return ResultadoNip55(
             result: cifrarNip44(

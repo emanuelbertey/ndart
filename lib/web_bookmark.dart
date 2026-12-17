@@ -49,14 +49,14 @@
 /// pass through.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _control = RegExp(r'[\x00-\x1f\x7f]');
 final _esquema = RegExp(r'^[a-z][a-z0-9+.-]*$');
 final _etiquetaHost = RegExp(r'^[a-z0-9]([a-z0-9-]*[a-z0-9])?$');
 final _digitos = RegExp(r'^(0|[1-9]\d*)$');
 
-List<List<String>> _tags(Evento evento, String nombre) => [
+List<List<String>> _tags(Event evento, String nombre) => [
       for (final t in evento.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
@@ -138,7 +138,7 @@ String? _motivoD(String d) {
 
 /// Tag único opcional `["nombre", valor]`; devuelve el
 /// valor o null dejando el motivo en [motivo].
-({String? valor, String? motivo}) _unico(Evento evento, String nombre) {
+({String? valor, String? motivo}) _unico(Event evento, String nombre) {
   final tags = _tags(evento, nombre);
   if (tags.isEmpty) return (valor: null, motivo: null);
   if (tags.length > 1 ||
@@ -159,7 +159,7 @@ String? _motivoD(String d) {
 /// Returns null when the event is not a web bookmark or
 /// when it is well formed; otherwise the rejection
 /// reason. Only kind 39701 is checked.
-String? invalidWebBookmarkReason(Evento evento) {
+String? invalidWebBookmarkReason(Event evento) {
   if (evento.kind != 39701) return null;
 
   final ds = _tags(evento, 'd');

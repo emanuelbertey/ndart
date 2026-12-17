@@ -27,7 +27,7 @@
 /// `general`/`music` coexist.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _shortcode = RegExp(r'^[A-Za-z0-9_-]+$');
@@ -47,7 +47,7 @@ bool _hintValido(List<String> tag) {
 /// Returns null when [evento] is not a status or is well
 /// formed; otherwise returns the rejection reason for the
 /// relay to send back.
-String? invalidStateReason(Evento evento) {
+String? invalidStateReason(Event evento) {
   if (evento.kind != 30315) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)

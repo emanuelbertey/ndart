@@ -14,11 +14,11 @@ import 'almacen_sqlite.dart';
 import 'cache_grupos.dart';
 import 'cola_salida.dart';
 import 'conexion_ws.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'gestion.dart';
 import 'hex.dart';
 import 'identidad.dart';
-import 'filtro.dart';
+import 'filter.dart';
 import 'limites.dart';
 import 'pool_verificacion.dart';
 import 'cache_lru.dart';
@@ -30,7 +30,7 @@ import 'config_relay.dart';
 /// A live subscription: connection, subId and its filters.
 /// This is the reference kept by the id/kind/author/tag
 /// indexes of [Sesion].
-typedef Suscripcion = ({ConexionWs ws, String subId, List<Filtro> filtros});
+typedef Suscripcion = ({ConexionWs ws, String subId, List<Filter> filtros});
 
 /// The shared state of one relay instance.
 ///
@@ -183,7 +183,7 @@ class Sesion {
   ///
   /// Live NIP-43 invite (kind 28935) per connection: a
   /// repeated REQ reuses it instead of minting a new claim.
-  final invitaciones = <ConexionWs, Evento>{};
+  final invitaciones = <ConexionWs, Event>{};
 
   /// Techo de claims pendientes para la acuñación automática;
   /// configurable para testearlo sin acuñar 1.000.
@@ -216,7 +216,7 @@ class Sesion {
   CacheLruBytes<String, Object?> get cacheGrupos => cacheGruposGlobal.estados;
 
   /// Live subscriptions per connection: subId to filters.
-  final clientes = <ConexionWs, Map<String, List<Filtro>>>{};
+  final clientes = <ConexionWs, Map<String, List<Filter>>>{};
 
   /// Índice de suscripciones por kind para la difusión en vivo:
   /// probar cada evento contra todas las suscripciones vivas
@@ -226,7 +226,7 @@ class Sesion {
   /// de un kind 1 de 3,83 a 4,92 ms de mediana, y al tope de
   /// 1.000 conexiones serían 200.000 filtros por evento. Un
   /// filtro con `kinds` solo puede coincidir si el kind del
-  /// evento está en su lista (Filtro.coincide), así que cada
+  /// evento está en su lista (Filter.coincide), así que cada
   /// suscripción se indexa bajo cada kind que pide; las que
   /// tienen algún filtro sin `kinds` van a [_subsSinKinds] y
   /// son candidatas siempre. Un filtro con `kinds: []` nunca
@@ -336,11 +336,11 @@ class Sesion {
   /// kind/sin kinds. La unión vacía (todos los filtros con
   /// esa letra en `[]`) nunca coincide y no se indexa en
   /// ningún lado.
-  (String, Set<String>)? _tagDe(List<Filtro> filtros) {
+  (String, Set<String>)? _tagDe(List<Filter> filtros) {
     if (filtros.isEmpty) return null;
-    var comunes = filtros.first.tagsFiltro.keys.toSet();
+    var comunes = filtros.first.tagFilters.keys.toSet();
     for (final f in filtros.skip(1)) {
-      comunes.retainWhere(f.tagsFiltro.containsKey);
+      comunes.retainWhere(f.tagFilters.containsKey);
       if (comunes.isEmpty) return null;
     }
     (String, Set<String>)? mejor;
@@ -348,7 +348,7 @@ class Sesion {
       final valores = <String>{};
       var pasaTope = false;
       for (final f in filtros) {
-        for (final valor in f.tagsFiltro[letra]!) {
+        for (final valor in f.tagFilters[letra]!) {
           valores.add(valor);
           if (valores.length > _maxValoresTagIndice) {
             pasaTope = true;
@@ -370,7 +370,7 @@ class Sesion {
   /// (ver [_subsPorId]), o null si va por otro índice. La
   /// unión vacía (todos los filtros con `ids: []`) nunca
   /// coincide y no se indexa en ningún lado.
-  Set<String>? _idsDe(List<Filtro> filtros) {
+  Set<String>? _idsDe(List<Filter> filtros) {
     if (filtros.isEmpty) return null;
     final ids = <String>{};
     for (final f in filtros) {
@@ -389,7 +389,7 @@ class Sesion {
   /// (ver [_subsPorAutor]), o null si va por kind/sin kinds.
   /// La unión vacía (todos los filtros con `authors: []`)
   /// nunca coincide y no se indexa en ningún lado.
-  Set<String>? _autoresDe(List<Filtro> filtros) {
+  Set<String>? _autoresDe(List<Filter> filtros) {
     if (filtros.isEmpty) return null;
     final autores = <String>{};
     for (final f in filtros) {
@@ -411,7 +411,7 @@ class Sesion {
   /// bajo ningún kind y no es mixta). El corte es temprano:
   /// poner/quitar una sub de 10.000 kinds no arma la unión
   /// entera para decidir.
-  (Set<int>, bool) _kindsDe(List<Filtro> filtros) {
+  (Set<int>, bool) _kindsDe(List<Filter> filtros) {
     final kinds = <int>{};
     var sinKinds = false;
     for (final f in filtros) {
@@ -433,7 +433,7 @@ class Sesion {
   /// Registers or replaces subscription [subId] of [ws] in
   /// the client map and the id/kind/author/tag indexes, in
   /// the same step.
-  void ponerSuscripcion(ConexionWs ws, String subId, List<Filtro> filtros) {
+  void ponerSuscripcion(ConexionWs ws, String subId, List<Filter> filtros) {
     final subs = clientes[ws];
     if (subs == null) return;
     quitarSuscripcion(ws, subId);
@@ -542,7 +542,7 @@ class Sesion {
   /// ones plus those indexed under its kind, id, author or
   /// a tag (letter, value) pair, without repeats. Callers
   /// still confirm each candidate with the filter itself.
-  Iterable<Suscripcion> candidatas(Evento evento) {
+  Iterable<Suscripcion> candidatas(Event evento) {
     final porKind = _subsPorKind[evento.kind];
     final porId = _subsPorId[evento.id];
     final porAutor = _subsPorAutor[evento.pubkey];

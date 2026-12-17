@@ -47,7 +47,7 @@
 /// after those so their rejection does not change.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// null si el evento está bien formado según NIP-36.
 ///
@@ -58,8 +58,8 @@ import 'evento.dart';
 /// empty or whitespace-only reason. Events without the
 /// tag are always well formed: hiding flagged content is
 /// the client's job, not the relay's.
-String? invalidContentWarningReason(Evento evento) {
-  if (!evento.tieneTag('content-warning')) return null;
+String? invalidContentWarningReason(Event evento) {
+  if (!evento.hasTag('content-warning')) return null;
   var vistos = 0;
   for (final t in evento.tags) {
     if (t.isEmpty || t[0] != 'content-warning') continue;

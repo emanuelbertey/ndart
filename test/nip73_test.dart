@@ -17,7 +17,7 @@
 /// tipo fuera de tabla y raíz `I` sin `K` coincidente;
 /// NIP-11 declara 73 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -84,7 +84,7 @@ void main() {
     final ids = <String, String>{};
     for (var n = 0; n < casos.length; n++) {
       final (idExterno, tipo) = casos[n];
-      final nota = Evento.crear(ana,
+      final nota = Event.create(ana,
           kind: 1,
           content: 'sobre $idExterno',
           tags: [
@@ -103,7 +103,7 @@ void main() {
     print('${casos.length} tipos de la tabla en vivo/OK');
 
     // Dos i del mismo tipo comparten un solo k; hint http ok.
-    final dosLibros = Evento.crear(beto,
+    final dosLibros = Event.create(beto,
         kind: 1,
         content: 'dos libros',
         tags: [
@@ -126,7 +126,7 @@ void main() {
     print('filtros #i exacto y #k de tipo: OK');
 
     // Reacción externa 17 con dos pares podcast (NIP-25).
-    final reaccion = Evento.crear(beto,
+    final reaccion = Event.create(beto,
         kind: 17,
         content: '+',
         tags: [
@@ -148,7 +148,7 @@ void main() {
 
     // Comentario 1111 raíz externa I/K con espejo i/k (NIP-22).
     const episodio = 'podcast:item:guid:d98d189b-dc7b-45b1-8720-d4b98690f31f';
-    final comentario = Evento.crear(ana,
+    final comentario = Event.create(ana,
         kind: 1111,
         content: 'gran episodio',
         tags: [
@@ -166,7 +166,7 @@ void main() {
     print('reacción 17 y comentario I/K: OK');
 
     // Destacado 9802: fuente i sin k sigue entrando (NIP-84).
-    final destacado = Evento.crear(ana,
+    final destacado = Event.create(ana,
         kind: 9802,
         content: 'cita del libro',
         tags: [
@@ -340,7 +340,7 @@ void main() {
     ];
     for (var n = 0; n < invalidos.length; n++) {
       final (nombre, tags) = invalidos[n];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 1,
           content: 'roto $nombre',
           tags: tags,
@@ -351,7 +351,7 @@ void main() {
       print('  rechazo $nombre: ${ok[3]}');
     }
     // Raíz I con K que no coincide (pasa NIP-22, cae en 73).
-    final comentarioRoto = Evento.crear(ana,
+    final comentarioRoto = Event.create(ana,
         kind: 1111,
         content: 'raíz rota',
         tags: [

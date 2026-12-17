@@ -1,5 +1,5 @@
 /// La firma de afuera pasa por el cache id+sig de
-/// evento.dart: repetir el mismo evento con firma inválida
+/// event.dart: repetir el mismo evento con firma inválida
 /// —o el mismo efímero válido, que no se guarda— no vuelve
 /// a pagar Schnorr en el pool (banco/bench_firma_repetida.py).
 /// Antes solo sembraban el cache las firmas embebidas.
@@ -11,7 +11,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
@@ -39,8 +39,8 @@ void main() {
       () async {
     final c = await _levantar();
     final autor = ClavesNostr.generar();
-    final nota = Evento.crear(autor, kind: 1, content: 'firma repetida mala');
-    final malo = Evento(
+    final nota = Event.create(autor, kind: 1, content: 'firma repetida mala');
+    final malo = Event(
         id: nota.id,
         pubkey: nota.pubkey,
         createdAt: nota.createdAt,
@@ -48,9 +48,9 @@ void main() {
         tags: nota.tags,
         content: nota.content,
         sig: _basura('repetida-mala'));
-    expect(Evento.firmaEnCache(malo.id, malo.sig), isNull);
+    expect(Event.signatureInCache(malo.id, malo.sig), isNull);
     for (var i = 0; i < 3; i++) {
-      c.enviar(['EVENT', malo.aJson()]);
+      c.enviar(['EVENT', malo.toJson()]);
       final ok = await c.siguiente();
       expect(ok[0], 'OK');
       expect(ok[1], malo.id);
@@ -59,7 +59,7 @@ void main() {
     }
     // El resultado del pool quedó en el cache: la repetición
     // ya no ocupa un lugar de la cola de verificación.
-    expect(Evento.firmaEnCache(malo.id, malo.sig), isFalse);
+    expect(Event.signatureInCache(malo.id, malo.sig), isFalse);
   });
 
   test('mismo efímero válido repetido: OK siempre y cache sembrado',
@@ -67,14 +67,14 @@ void main() {
     final c = await _levantar();
     final autor = ClavesNostr.generar();
     final efimero =
-        Evento.crear(autor, kind: 20001, content: 'efimero repetido');
-    expect(Evento.firmaEnCache(efimero.id, efimero.sig), isNull);
+        Event.create(autor, kind: 20001, content: 'efimero repetido');
+    expect(Event.signatureInCache(efimero.id, efimero.sig), isNull);
     for (var i = 0; i < 3; i++) {
-      c.enviar(['EVENT', efimero.aJson()]);
+      c.enviar(['EVENT', efimero.toJson()]);
       final ok = await c.siguiente();
       expect(ok[0], 'OK');
       expect(ok[2], isTrue, reason: '$ok');
     }
-    expect(Evento.firmaEnCache(efimero.id, efimero.sig), isTrue);
+    expect(Event.signatureInCache(efimero.id, efimero.sig), isTrue);
   });
 }

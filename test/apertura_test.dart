@@ -11,7 +11,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/filtro.dart';
+import 'package:ndart/filter.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
@@ -49,7 +49,7 @@ void main() {
     expect(almacen.cantidad, 2);
     final contenidos = [
       for (final e in almacen.consultar([
-        Filtro({
+        Filter({
           '#t': ['nostr']
         })
       ]))

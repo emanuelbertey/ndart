@@ -18,7 +18,7 @@
 /// `#e`/`#p`/`#a`/`#k`/`#i`.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _shortcode = RegExp(r'^:([A-Za-z0-9_-]+):$');
@@ -38,7 +38,7 @@ final _coordenada = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
 /// tags. On either kind, a `:shortcode:` content needs
 /// exactly one matching `emoji` tag with an http(s) URL,
 /// and every `emoji` tag must be well formed.
-String? invalidReactionReason(Evento evento) {
+String? invalidReactionReason(Event evento) {
   if (evento.kind != 7 && evento.kind != 17) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)

@@ -10,15 +10,15 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/evento.dart';
-import 'package:ndart/filtro.dart';
+import 'package:ndart/event.dart';
+import 'package:ndart/filter.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 String hexDe(String s) => sha256.convert(utf8.encode(s)).toString();
 
-Evento nota(String id, String contenido, {int createdAt = 1700000000}) =>
-    Evento(
+Event nota(String id, String contenido, {int createdAt = 1700000000}) =>
+    Event(
       id: hexDe(id),
       pubkey: hexDe('autor'),
       createdAt: createdAt,
@@ -30,7 +30,7 @@ Evento nota(String id, String contenido, {int createdAt = 1700000000}) =>
 
 List<String> buscar(AlmacenSqlite almacen, String search) => [
       for (final e in almacen.consultar([
-        Filtro({'search': search})
+        Filter({'search': search})
       ]))
         e.content
     ];
@@ -66,7 +66,7 @@ void main() {
     expect(buscar(almacen, 'fr'), ['tereré frío, 100% real']);
     expect(
         almacen.contar([
-          Filtro({'search': 'mate'})
+          Filter({'search': 'mate'})
         ]),
         1);
 
@@ -74,7 +74,7 @@ void main() {
     final nueva = nota('d', 'mate nuevo', createdAt: 1700000100);
     expect(almacen.guardar(nueva), isTrue);
     expect(buscar(almacen, 'mate'), contains('mate nuevo'));
-    almacen.aplicarBorrado(Evento(
+    almacen.aplicarBorrado(Event(
       id: hexDe('borrado'),
       pubkey: nueva.pubkey,
       createdAt: 1700000200,
@@ -110,7 +110,7 @@ void main() {
       almacen.guardar(nota('n$i', 'nota comun $i', createdAt: 1700000001 + i));
     }
     final r = almacen.consultarConMas([
-      Filtro({'search': 'comun', 'limit': 10})
+      Filter({'search': 'comun', 'limit': 10})
     ]);
     expect(r.eventos.length, 10);
     expect(r.hayMas, isTrue);
@@ -118,7 +118,7 @@ void main() {
         isNot(contains('comun comun comun comun quirquincho')));
     // Término corto común: mismo camino de ventana.
     final corto = almacen.consultarConMas([
-      Filtro({'search': 'co', 'limit': 10})
+      Filter({'search': 'co', 'limit': 10})
     ]);
     expect(corto.eventos.length, 10);
     expect(corto.hayMas, isTrue);

@@ -12,13 +12,13 @@
 //   dart run example/nip29/kind39003.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   // The relay publishes the roles it supports for group
   // "club": admins manage everything, moderators only delete.
   final relay = ClavesNostr.generar();
-  final roles = Evento.crear(
+  final roles = Event.create(
     relay,
     kind: 39003,
     content: 'roles supported by this relay',
@@ -29,7 +29,7 @@ void main() {
     ],
   );
   print('group-roles kind: ${roles.kind}, '
-      'valid: ${roles.validar() == null}');
+      'valid: ${roles.validate() == null}');
 
   // Each role tag carries the role name and its description.
   for (final tag in roles.tags.where((t) => t.first == 'role')) {

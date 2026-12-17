@@ -37,7 +37,7 @@
 /// notifications screen. Unknown tags pass through.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 import 'hex.dart';
 
 String _invalido(String detalle) => 'invalid: $detalle (NIP-A4)';
@@ -58,7 +58,7 @@ bool _esRelayHint(String valor) {
 /// plain text in `content`, at least one `p` tag naming
 /// a distinct recipient by lowercase hex64 pubkey (with
 /// an optional ws/wss relay hint), and no `e` tag.
-String? invalidPublicMessageReason(Evento evento) {
+String? invalidPublicMessageReason(Event evento) {
   if (evento.kind != 24) return null;
 
   if (evento.content.trim().isEmpty) {

@@ -16,7 +16,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 
 void main() {
@@ -25,7 +25,7 @@ void main() {
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // Rumor: the unsigned inner message.
-  final rumor = Evento.crear(
+  final rumor = Event.create(
     beto,
     kind: 14,
     content: 'hello ana',
@@ -33,12 +33,12 @@ void main() {
     tags: [
       ['p', ana.publica],
     ],
-  ).aJson()
+  ).toJson()
     ..remove('sig');
 
   // Seal: kind 13, signed by Beto, no tags, rumor encrypted
   // for Ana with NIP-44.
-  final seal = Evento.crear(
+  final seal = Event.create(
     beto,
     kind: 13,
     content: cifrarParaNip44(jsonEncode(rumor), beto.privada, ana.publica),

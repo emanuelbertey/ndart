@@ -5,7 +5,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/negentropy.dart';
 import 'package:ndart/relay.dart';
@@ -20,7 +20,7 @@ void main() {
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
     void sembrar(int desde, int cantidad, int kind) {
       for (var i = 0; i < cantidad; i++) {
-        almacen.guardar(Evento(
+        almacen.guardar(Event(
           id: (desde + i).toRadixString(16).padLeft(64, '0'),
           pubkey: 'a' * 64,
           createdAt: 1700000000 + desde + i,

@@ -8,7 +8,7 @@ import 'dart:io';
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
 import 'package:ndart/config_relay.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/identidad.dart';
 import 'package:ndart/relay.dart';
 
@@ -63,8 +63,8 @@ Future<RelayTest> levantar(
 }
 
 /// Publica y devuelve el OK (salta un AUTH previo si vino).
-Future<List<dynamic>> publicar(ClienteWs c, Evento e) async {
-  c.enviar(['EVENT', e.aJson()]);
+Future<List<dynamic>> publicar(ClienteWs c, Event e) async {
+  c.enviar(['EVENT', e.toJson()]);
   var m = await c.siguiente();
   if (m[0] == 'AUTH') m = await c.siguiente();
   return m;
@@ -100,11 +100,11 @@ Future<void> autenticar(ClienteWs c, ClavesNostr claves) async {
   ]);
   final desafio = (await c.siguiente())[1] as String;
   await c.siguiente(); // CLOSED auth-required
-  final auth = Evento.crear(claves, kind: 22242, content: '', tags: [
+  final auth = Event.create(claves, kind: 22242, content: '', tags: [
     ['relay', 'ws://127.0.0.1'],
     ['challenge', desafio],
   ]);
-  c.enviar(['AUTH', auth.aJson()]);
+  c.enviar(['AUTH', auth.toJson()]);
   final ok = await c.siguiente();
   if (ok[2] != true) throw StateError('AUTH rechazado: $ok');
 }

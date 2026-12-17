@@ -12,7 +12,7 @@
 /// NIP-11 declara B7 en extensiones (no 65/66).
 import 'package:ndart/blossom.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -38,7 +38,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // Ejemplo de la spec (BUD-03), con claves propias.
-    final lista = Evento.crear(autor,
+    final lista = Event.create(autor,
         kind: 10063,
         content: '',
         tags: [
@@ -50,12 +50,12 @@ void main() {
     var m = await cLector.siguiente();
     expect(m[0], 'EVENT');
     expect(m[2]['id'], lista.id);
-    expect(servidoresBlossom(lista),
+    expect(blossomServers(lista),
         ['https://blossom.ejemplo.com', 'https://cdn.ejemplo.com']);
 
     // Edición: reemplaza (10063 es reemplazable); el orden
     // nuevo es la preferencia nueva y la vieja no pisa.
-    final lista2 = Evento.crear(autor,
+    final lista2 = Event.create(autor,
         kind: 10063,
         content: '',
         tags: [
@@ -66,7 +66,7 @@ void main() {
         createdAt: ahora + 10);
     expect((await publicar(cAutor, lista2))[2], isTrue);
     expect((await cLector.siguiente())[2]['id'], lista2.id);
-    final vieja = Evento.crear(autor,
+    final vieja = Event.create(autor,
         kind: 10063,
         content: '',
         tags: [
@@ -77,7 +77,7 @@ void main() {
     cLector.enviar(['CLOSE', 'vivo']);
 
     // Lista de otro autor convive (una por autor).
-    final listaOtro = Evento.crear(otro,
+    final listaOtro = Event.create(otro,
         kind: 10063,
         content: '',
         tags: [
@@ -105,29 +105,29 @@ void main() {
         'b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553';
     const otroHash =
         'ec4425ff5e9446080d2f70440188e3ca5d6da8713db7bdeef73d0ed54d9093f0';
-    expect(hashBlossomDeUrl('https://cdn.ejemplo.com/$hash.pdf'), hash);
+    expect(blossomHashFromUrl('https://cdn.ejemplo.com/$hash.pdf'), hash);
     expect(
-        hashBlossomDeUrl(
+        blossomHashFromUrl(
             'https://cdn.ejemplo.com/user/$otroHash/media/$hash.pdf'),
         hash);
-    expect(hashBlossomDeUrl('https://cdn.ejemplo.com/sin-hash'), isNull);
+    expect(blossomHashFromUrl('https://cdn.ejemplo.com/sin-hash'), isNull);
     expect(
-        urlsBlossomAlternativas(
-            'https://roto.ejemplo.com/$hash.png', servidoresBlossom(lista2)),
+        blossomAlternativeUrls(
+            'https://roto.ejemplo.com/$hash.png', blossomServers(lista2)),
         [
           'https://cdn.ejemplo.com/$hash.png',
           'https://blossom.ejemplo.com/base/$hash.png',
           'http://local.ejemplo.com:3000/$hash.png',
         ]);
     expect(
-        urlsBlossomAlternativas('https://roto.ejemplo.com/media/$hash', [
+        blossomAlternativeUrls('https://roto.ejemplo.com/media/$hash', [
           'https://a.ejemplo.com/',
           'https://A.ejemplo.com',
           'no-es-url',
         ]),
         ['https://a.ejemplo.com/$hash']);
     expect(
-        urlsBlossomAlternativas('https://roto.ejemplo.com/x', const []), isEmpty);
+        blossomAlternativeUrls('https://roto.ejemplo.com/x', const []), isEmpty);
     print('B7: hash última aparición y URLs alternativas OK');
 
     final invalidos = <(String, List<List<String>>)>[
@@ -198,7 +198,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, tags) = invalidos[i];
-      final ev = Evento.crear(autor,
+      final ev = Event.create(autor,
           kind: 10063, content: '', tags: tags, createdAt: ahora + 100 + i);
       final ok = await publicar(cAutor, ev);
       expect(ok[2], isFalse, reason: nombre);

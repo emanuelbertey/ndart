@@ -9,7 +9,7 @@
 /// comentario. NIP-11 declara A0 en supported_nip_extensions
 /// (no es número; 65/66 no).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -38,7 +38,7 @@ void main() {
     // misma url, waveform y duration.
     const urlRaiz =
         'https://blossom.primal.net/5fe7df0e46ee6b14b5a8b8b92939e84e3ca5e3950eb630299742325d5ed9891b.mp4';
-    final raiz = Evento.crear(ana,
+    final raiz = Event.create(ana,
         kind: 1222,
         content: urlRaiz,
         tags: [
@@ -58,7 +58,7 @@ void main() {
     expect(m[2]['content'], urlRaiz);
 
     // Sin imeta también vale; tags de otros NIP (t/g) pasan.
-    final simple = Evento.crear(beto,
+    final simple = Event.create(beto,
         kind: 1222,
         content: 'https://example.com/voz.ogg',
         tags: [
@@ -72,7 +72,7 @@ void main() {
 
     // Respuesta 1244 de primer nivel: raíz = padre = la voz
     // de Ana, mayúsculas y minúsculas (NIP-22).
-    final respuesta = Evento.crear(beto,
+    final respuesta = Event.create(beto,
         kind: 1244,
         content: 'https://example.com/respuesta.m4a',
         tags: [
@@ -90,7 +90,7 @@ void main() {
 
     // Anidada: raíz sigue siendo la voz de Ana, padre es la
     // respuesta 1244 de Beto.
-    final anidada = Evento.crear(ana,
+    final anidada = Event.create(ana,
         kind: 1244,
         content: 'https://example.com/otra.m4a',
         tags: [
@@ -234,7 +234,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, kind, content, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: kind, content: content, tags: tags, createdAt: ahora + 10 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

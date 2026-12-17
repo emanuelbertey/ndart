@@ -20,13 +20,13 @@ import 'dart:convert';
 
 import 'package:ndart/assertions.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final proveedor = ClavesNostr.generar();
   final usuaria = ClavesNostr.generar();
 
-  final asercion = Evento.crear(
+  final asercion = Event.create(
     proveedor,
     kind: 30382,
     content: '',
@@ -42,10 +42,10 @@ void main() {
     ],
   );
 
-  print('event valid: ${asercion.validar() == null}');
+  print('event valid: ${asercion.validate() == null}');
   print('assertion valid: ${invalidAssertionReason(asercion) == null}');
 
-  final fueraDeRango = Evento.crear(
+  final fueraDeRango = Event.create(
     proveedor,
     kind: 30382,
     content: '',
@@ -56,5 +56,5 @@ void main() {
   );
   print('rank over 100 rejected: ${invalidAssertionReason(fueraDeRango)}');
 
-  print(const JsonEncoder.withIndent('  ').convert(asercion.aJson()));
+  print(const JsonEncoder.withIndent('  ').convert(asercion.toJson()));
 }

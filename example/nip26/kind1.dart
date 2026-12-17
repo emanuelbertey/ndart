@@ -22,7 +22,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/delegacion.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final delegator = ClavesNostr.generar();
@@ -37,7 +37,7 @@ void main() {
 
   // The delegate signs the note; the tag proves the
   // delegator allowed it under those conditions.
-  final note = Evento.crear(delegate,
+  final note = Event.create(delegate,
       kind: 1,
       content: 'hello on behalf of the delegator',
       createdAt: now,
@@ -46,13 +46,13 @@ void main() {
 
   // Same tag on a kind the conditions do not allow: the
   // relay rejects it instead of attributing it falsely.
-  final outside = Evento.crear(delegate,
+  final outside = Event.create(delegate,
       kind: 0, content: '{}', createdAt: now, tags: [tag]);
   print('kind outside conditions: ${motivoDelegacionInvalida(outside)}');
 
   // Without the tag there is nothing to check: the event
   // is just the delegate speaking for itself.
-  final plain = Evento.crear(delegate,
+  final plain = Event.create(delegate,
       kind: 1, content: 'my own note', createdAt: now, tags: []);
   print('no tag valid: ${motivoDelegacionInvalida(plain) == null}');
 }

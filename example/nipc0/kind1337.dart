@@ -20,14 +20,14 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/code.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final dev = ClavesNostr.generar();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A complete snippet, described by its tags.
-  final snippet = Evento.crear(dev,
+  final snippet = Event.create(dev,
       kind: 1337,
       content: "void main() {\n  print('Hello, Nostr!');\n}",
       createdAt: now,
@@ -47,11 +47,11 @@ void main() {
 
   // The minimum: just code, no optional tags.
   final minimal =
-      Evento.crear(dev, kind: 1337, content: 'print("hi")', createdAt: now);
+      Event.create(dev, kind: 1337, content: 'print("hi")', createdAt: now);
   print('minimal valid: ${invalidCodeReason(minimal) == null}');
 
   // The language must be lowercase, without spaces.
-  final badLanguage = Evento.crear(dev,
+  final badLanguage = Event.create(dev,
       kind: 1337,
       content: 'print("hi")',
       createdAt: now,

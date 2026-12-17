@@ -15,7 +15,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/remote_signing.dart';
 import 'package:ndart/nip44.dart';
 
@@ -23,7 +23,7 @@ void main() {
   final cliente = ClavesNostr.generar(); // throwaway client key
   final firmante = ClavesNostr.generar(); // the bunker signer
 
-  final pedido = Evento.crear(
+  final pedido = Event.create(
     cliente,
     kind: kindRemoteSigning,
     content: cifrarParaNip44(

@@ -7,7 +7,7 @@
 /// la suscripción del índice.
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -34,10 +34,10 @@ void main() {
     Future<List<String>> publicarYJuntar(int kind) async {
       // Tag e: el kind 7 (reacción NIP-25) lo exige.
       final ev =
-          Evento.crear(claves, kind: kind, content: 'nota ${n++}', tags: [
+          Event.create(claves, kind: kind, content: 'nota ${n++}', tags: [
         ['e', 'a' * 64]
       ]);
-      pub.enviar(['EVENT', ev.aJson()]);
+      pub.enviar(['EVENT', ev.toJson()]);
       final ok = await pub.siguiente();
       expect(ok[0], 'OK');
       expect(ok[2], isTrue, reason: '$ok');

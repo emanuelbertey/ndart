@@ -12,7 +12,7 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'borrados_sqlite.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'expiracion.dart';
 import 'sqlite_preparadas.dart';
 
@@ -49,7 +49,7 @@ class GuardadoSqlite {
   /// same replaceable/addressable coordinate (NIP-01); when
   /// it wins, the older events at that coordinate are removed
   /// in the same transaction. On ties the smaller id wins.
-  bool guardar(Evento e) {
+  bool guardar(Event e) {
     final expiracion = Expiracion.desdeEvento(e);
     if (expiracion.expirado) return false; // NIP-40
     // Duplicado y borrado se descartan sin abrir transacción de
@@ -80,12 +80,12 @@ class GuardadoSqlite {
         _preparadas.commit.execute();
         return false;
       }
-      if (e.esReemplazable || e.esDireccionable) {
+      if (e.isReplaceable || e.isAddressable) {
         final filas = _borrados.candidatosCoordenada(e.pubkey, e.kind,
-            d: e.esDireccionable ? e.identificadorD : null);
+            d: e.isAddressable ? e.dIdentifier : null);
         for (final f in filas) {
-          if (e.esDireccionable &&
-              dDesdeTags(f['tags'] as String) != e.identificadorD) {
+          if (e.isAddressable &&
+              dDesdeTags(f['tags'] as String) != e.dIdentifier) {
             continue;
           }
           final otroId = f['id'] as String;

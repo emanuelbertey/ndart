@@ -140,7 +140,7 @@ class VentanaBusqueda {
         final bajo = _bajarAscii(f['content'] as String);
         var relevancia = 0;
         var coincide = true;
-        for (final termino in consulta.terminos) {
+        for (final termino in consulta.terms) {
           final apariciones = _apariciones(bajo, termino);
           if (apariciones == 0) {
             coincide = false;

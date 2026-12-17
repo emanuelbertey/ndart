@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
@@ -25,8 +25,8 @@ void main() {
     final t0 = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     var sub = 0;
 
-    Future<List<dynamic>> publicar(Evento e) async {
-      cliente.enviar(['EVENT', e.aJson()]);
+    Future<List<dynamic>> publicar(Event e) async {
+      cliente.enviar(['EVENT', e.toJson()]);
       final ok = await cliente.siguiente();
       print('OK ${e.kind} -> $ok');
       expect(ok[0], 'OK');
@@ -50,7 +50,7 @@ void main() {
 
     // Nota kind 1 del autor.
     final nota =
-        Evento.crear(autor, kind: 1, content: 'borrame', createdAt: t0);
+        Event.create(autor, kind: 1, content: 'borrame', createdAt: t0);
     expect((await publicar(nota))[2], isTrue);
     expect(
         await pedirIds({
@@ -59,7 +59,7 @@ void main() {
         [nota.id]);
 
     // Otro autor no puede borrarla: OK falso y la nota sigue.
-    final borradoAjeno = Evento.crear(otro,
+    final borradoAjeno = Event.create(otro,
         kind: 5,
         content: 'no es mía',
         tags: [
@@ -77,7 +77,7 @@ void main() {
         [nota.id]);
 
     // El autor la borra: desaparece de REQ, el kind 5 queda guardado.
-    final borrado = Evento.crear(autor,
+    final borrado = Event.create(autor,
         kind: 5,
         content: 'me arrepentí',
         tags: [
@@ -103,7 +103,7 @@ void main() {
     expect(okResucitada[3], startsWith('blocked:'));
 
     // Direccionable kind 30023 borrado por coordenada `a`.
-    final articuloV1 = Evento.crear(autor,
+    final articuloV1 = Event.create(autor,
         kind: 30023,
         content: 'versión 1',
         tags: [
@@ -111,7 +111,7 @@ void main() {
         ],
         createdAt: t0 + 3);
     expect((await publicar(articuloV1))[2], isTrue);
-    final borradoCoord = Evento.crear(autor,
+    final borradoCoord = Event.create(autor,
         kind: 5,
         content: '',
         tags: [
@@ -127,7 +127,7 @@ void main() {
     // La v1 (anterior al borrado) no resucita...
     expect((await publicar(articuloV1))[2], isFalse);
     // ...pero una v2 posterior al borrado sí entra.
-    final articuloV2 = Evento.crear(autor,
+    final articuloV2 = Event.create(autor,
         kind: 30023,
         content: 'versión 2',
         tags: [
@@ -143,8 +143,8 @@ void main() {
 
     // Borrado anticipado: el kind 5 llega antes que la nota.
     final notaFutura =
-        Evento.crear(autor, kind: 1, content: 'nunca', createdAt: t0 + 6);
-    final borradoPrevio = Evento.crear(autor,
+        Event.create(autor, kind: 1, content: 'nunca', createdAt: t0 + 6);
+    final borradoPrevio = Event.create(autor,
         kind: 5,
         content: '',
         tags: [

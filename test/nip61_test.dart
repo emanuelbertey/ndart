@@ -18,7 +18,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
 
@@ -68,11 +68,11 @@ void main() {
 
     // Nota de Beto que Ana va a nutzapear.
     final nota =
-        Evento.crear(beto, kind: 1, content: 'gran idea', createdAt: ahora);
+        Event.create(beto, kind: 1, content: 'gran idea', createdAt: ahora);
     expect((await publicar(cBeto, nota))[2], isTrue);
 
     // Info 10019 de la spec: relays, mints con unidades, pubkey.
-    final info = Evento.crear(beto,
+    final info = Event.create(beto,
         kind: 10019,
         content: '',
         tags: [
@@ -90,7 +90,7 @@ void main() {
 
     // Nutzap de Ana: dos proofs (2 + 1 sat) lockeados a la
     // clave de billetera de Beto, uno con dleq.
-    final nutzap = Evento.crear(ana,
+    final nutzap = Event.create(ana,
         kind: 9321,
         content: 'Thanks for this great idea.',
         tags: [
@@ -125,7 +125,7 @@ void main() {
     expect(deOtroMint.eventos, isEmpty);
 
     // Nutzap a un artículo por coordenada a, en usd.
-    final nutzapArticulo = Evento.crear(ana,
+    final nutzapArticulo = Event.create(ana,
         kind: 9321,
         content: '',
         tags: [
@@ -142,7 +142,7 @@ void main() {
     expect((vivo[2] as Map)['id'], nutzapArticulo.id);
 
     // Cobro: historial 7376 cifrado a Beto, e redeemed + p Ana.
-    final cobro = Evento.crear(beto,
+    final cobro = Event.create(beto,
         kind: 7376,
         content: cifrarParaNip44(
             jsonEncode([
@@ -167,7 +167,7 @@ void main() {
     expect(porEmisora.eventos.single['id'], cobro.id);
 
     // Reemplazo de la info (pubkey ya con 02) y vieja tardía.
-    final info2 = Evento.crear(beto,
+    final info2 = Event.create(beto,
         kind: 10019,
         content: '',
         tags: [
@@ -179,7 +179,7 @@ void main() {
     expect((await publicar(cBeto, info2))[2], isTrue);
     vivo = await cLector.siguiente();
     expect((vivo[2] as Map)['id'], info2.id);
-    final vieja = Evento.crear(beto,
+    final vieja = Event.create(beto,
         kind: 10019,
         content: '',
         tags: [
@@ -576,7 +576,7 @@ void main() {
     ];
     for (var i = 0; i < rechazos.length; i++) {
       final (autor, kind, content, tags, nip) = rechazos[i];
-      final e = Evento.crear(autor,
+      final e = Event.create(autor,
           kind: kind, content: content, tags: tags, createdAt: ahora + 30 + i);
       final c = autor == ana ? cAna : cBeto;
       final ok = await publicar(c, e);

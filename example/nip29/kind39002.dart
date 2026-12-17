@@ -11,7 +11,7 @@
 //   dart run example/nip29/kind39002.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final relay = ClavesNostr.generar();
@@ -19,7 +19,7 @@ void main() {
   final beto = ClavesNostr.generar();
 
   // The relay publishes who belongs to group "club".
-  final miembros = Evento.crear(
+  final miembros = Event.create(
     relay,
     kind: 39002,
     content: '',
@@ -30,7 +30,7 @@ void main() {
     ],
   );
   print('group-members kind: ${miembros.kind}, '
-      'valid: ${miembros.validar() == null}');
+      'valid: ${miembros.validate() == null}');
 
   // Reading it back: the members are the `p` tag values.
   final lista = [

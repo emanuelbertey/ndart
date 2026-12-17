@@ -12,7 +12,7 @@
 /// duplicados, text-track/segment/p/origin rotos; NIP-11
 /// declara 71 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -54,7 +54,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // 1) Normal completo, con pista de audio y HLS.
-    final normal = Evento.crear(ana,
+    final normal = Event.create(ana,
         kind: 21,
         content: 'El puerto en video',
         tags: [
@@ -103,7 +103,7 @@ void main() {
     cLector.enviar(['CLOSE', 'videos']);
 
     // 2) Corto mínimo y direccionables; el 34235 se edita.
-    final corto = Evento.crear(beto,
+    final corto = Event.create(beto,
         kind: 22,
         content: '',
         tags: [
@@ -120,13 +120,13 @@ void main() {
           ['p', ana.publica],
           ...imetaVideo(url, '1920x1080'),
         ];
-    final editable = Evento.crear(beto,
+    final editable = Event.create(beto,
         kind: 34235,
         content: 'primera versión',
         tags: tagsDireccionable('Puerto', 'https://example.com/puerto-v1.mp4'),
         createdAt: ahora + 2);
     expect((await publicar(cBeto, editable))[2], isTrue);
-    final editado = Evento.crear(beto,
+    final editado = Event.create(beto,
         kind: 34235,
         content: 'versión corregida',
         tags: tagsDireccionable(
@@ -134,7 +134,7 @@ void main() {
         createdAt: ahora + 3);
     expect((await publicar(cBeto, editado))[2], isTrue);
 
-    final cortoDireccionable = Evento.crear(ana,
+    final cortoDireccionable = Event.create(ana,
         kind: 34236,
         content: 'corto editable',
         tags: [
@@ -326,7 +326,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, kind, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: kind,
           content: 'video roto',
           tags: tags,

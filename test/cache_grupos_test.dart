@@ -7,7 +7,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/grupo_nip29.dart';
 import 'package:ndart/config_relay.dart';
 import 'package:ndart/sesion.dart';
@@ -41,7 +41,7 @@ void main() {
     expect(identical(otra.cacheGruposGlobal, sesion.cacheGruposGlobal),
         isTrue);
     final admin = hexDe('admin');
-    almacen.guardar(Evento(
+    almacen.guardar(Event(
       id: hexDe('crear-grupo'),
       pubkey: admin,
       createdAt: 1700000000,

@@ -16,7 +16,7 @@ import 'conexion_ws.dart';
 
 import 'cache_grupos.dart';
 import 'estado_grupo.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'invitaciones_grupo.dart';
 import 'membresia_grupo.dart';
 import 'porton_grupo.dart';
@@ -30,7 +30,7 @@ import 'validacion_grupo.dart';
 /// its kind is between 9000 and 9022 inclusive. Such events
 /// are handled by [ManejadorModeracionGrupo] instead of the
 /// regular store-and-broadcast path.
-bool esEventoGrupoEspecial(Evento e) => e.kind >= 9000 && e.kind <= 9022;
+bool esEventoGrupoEspecial(Event e) => e.kind >= 9000 && e.kind <= 9022;
 
 /// Maneja un evento especial de grupo (9000-9022) y siempre
 /// responde OK. Una instancia por evento: sesión, conexión y
@@ -53,7 +53,7 @@ class ManejadorModeracionGrupo {
   final ConexionWs ws;
 
   /// The special group event being handled (9000-9022).
-  final Evento e;
+  final Event e;
 
   late final String _id;
   EstadoGrupo? _estado;
@@ -366,5 +366,5 @@ class ManejadorModeracionGrupo {
 /// Returns true when it consumed the event (always
 /// answering OK); false when it is not a special group
 /// event and the regular path should keep processing it.
-bool manejarEventoGrupo(Sesion sesion, ConexionWs ws, Evento e) =>
+bool manejarEventoGrupo(Sesion sesion, ConexionWs ws, Event e) =>
     ManejadorModeracionGrupo(sesion, ws, e).manejar();

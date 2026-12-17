@@ -23,7 +23,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip06.dart';
 import 'package:ndart/nip19.dart';
 
@@ -36,12 +36,12 @@ void main() {
   // optional passphrase each yield a different key.
   final derived = derivarClaveNip06(phrase);
   print('public key: ${derived.publica}');
-  print('npub: ${codificarNpub(derived.publica)}');
+  print('npub: ${encodeNpub(derived.publica)}');
 
   // The derived private key signs like any other key; a
   // kind 0 profile is the usual first event for an identity.
   final keys = ClavesNostr.desdePrivada(derived.privada);
-  final profile = Evento.crear(
+  final profile = Event.create(
     keys,
     kind: 0,
     content: jsonEncode({'name': 'derived-example'}),

@@ -1,6 +1,6 @@
 /// consultarTextosConMas (JSON armado por SQLite para servir REQ)
 /// debe dar exactamente los mismos eventos, en el mismo orden y
-/// con la misma pista hayMas que consultarConMas (Evento en Dart),
+/// con la misma pista hayMas que consultarConMas (Event en Dart),
 /// incluido contenido con comillas, barras, saltos y unicode que
 /// json_object tiene que escapar igual que jsonEncode.
 library;
@@ -10,8 +10,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/evento.dart';
-import 'package:ndart/filtro.dart';
+import 'package:ndart/event.dart';
+import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
 
 String hexDe(String s) => sha256.convert(utf8.encode(s)).toString();
@@ -30,7 +30,7 @@ void main() {
       '{"json": "embebido", "tags": []}',
     ];
     for (var i = 0; i < contenidos.length; i++) {
-      almacen.guardar(Evento(
+      almacen.guardar(Event(
         id: hexDe('texto-$i'),
         pubkey: hexDe('autor-textos'),
         createdAt: 1700000000 + i,
@@ -72,14 +72,14 @@ void main() {
         }
       ],
     ]) {
-      final filtros = [for (final f in caso) Filtro(f)];
+      final filtros = [for (final f in caso) Filter(f)];
       final eventos = almacen.consultarConMas(filtros);
       final textos = almacen.consultarTextosConMas(filtros);
       expect(textos.hayMas, eventos.hayMas, reason: '$caso');
       expect([
         for (final t in textos.textos) jsonDecode(t)
       ], [
-        for (final e in eventos.eventos) e.aJson()
+        for (final e in eventos.eventos) e.toJson()
       ], reason: '$caso');
       // El camino del handler: ids primero, textos por tandas
       // después; mismo orden, misma pista, mismos JSON.
@@ -91,7 +91,7 @@ void main() {
       expect([
         for (final id in porIds.ids) jsonDecode(tanda[id]!)
       ], [
-        for (final e in eventos.eventos) e.aJson()
+        for (final e in eventos.eventos) e.toJson()
       ], reason: '$caso');
       // Y en bytes (el camino del handler REQ): exactamente el
       // UTF-8 del texto, escapes y unicode incluidos.

@@ -17,7 +17,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/direct_message.dart';
 
 void main() {
@@ -28,7 +28,7 @@ void main() {
   // block) and a 16-byte iv, both canonical base64.
   final payload = '${base64.encode(List.filled(32, 7))}'
       '?iv=${base64.encode(List.filled(16, 8))}';
-  final dm = Evento.crear(
+  final dm = Event.create(
     ana,
     kind: kindDirectMessage,
     content: payload,
@@ -41,7 +41,7 @@ void main() {
   print('valid: ${invalidDirectMessageReason(dm) == null}');
 
   // Clear-text content is not a NIP-04 payload: rejected.
-  final claro = Evento.crear(
+  final claro = Event.create(
     ana,
     kind: kindDirectMessage,
     content: 'hola beto',

@@ -17,7 +17,7 @@
 //   dart run example/nip39/kind10011.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/external_identities.dart';
 
 void main() {
@@ -26,7 +26,7 @@ void main() {
 
   // Two claims: a GitHub user proved by a gist id, and a
   // Mastodon account proved by a post id.
-  final claims = Evento.crear(ana,
+  final claims = Event.create(ana,
       kind: kindExternalIdentities,
       content: '',
       createdAt: now,
@@ -37,14 +37,14 @@ void main() {
   print('claims valid: ${invalidExternalIdentitiesReason(claims) == null}');
 
   // Withdrawing every claim is just an empty list.
-  final withdrawn = Evento.crear(ana,
+  final withdrawn = Event.create(ana,
       kind: kindExternalIdentities, content: '', createdAt: now + 10);
   print('withdrawn valid: '
       '${invalidExternalIdentitiesReason(withdrawn) == null}');
 
   // A Twitter proof must be the numeric tweet id, so the relay
   // rejects this list instead of storing it.
-  final broken = Evento.crear(ana,
+  final broken = Event.create(ana,
       kind: kindExternalIdentities,
       content: '',
       createdAt: now + 20,

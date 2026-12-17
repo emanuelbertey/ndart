@@ -99,7 +99,7 @@
 /// in authenticated.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 import 'nip44.dart';
 
 /// Kind 7374: quote de mint pendiente de cobro.
@@ -148,7 +148,7 @@ bool _url(String valor, Set<String> esquemas) {
 /// de rechazo si no.
 /// Null when it is not a NIP-60 kind or it is well formed;
 /// the rejection reason otherwise.
-String? invalidCashuReason(Evento evento) {
+String? invalidCashuReason(Event evento) {
   if (!kindsCashu.contains(evento.kind)) return null;
 
   // El contenido es plata o la clave que la desbloquea: solo

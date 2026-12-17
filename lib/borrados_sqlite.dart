@@ -12,7 +12,7 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'borrado.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'sqlite_preparadas.dart';
 
 /// Marcas `?, ?, ...` para un `IN` de [n] valores.
@@ -36,10 +36,10 @@ Iterable<List<T>> lotesSql<T>(List<T> valores) sync* {
 }
 
 /// Primer tag `d` del JSON de tags guardado ('' si no hay),
-/// igual que `Evento.identificadorD` sin armar el evento.
+/// igual que `Event.dIdentifier` sin armar el evento.
 ///
 /// The first `d` tag in stored tags JSON ('' when there is
-/// none): the same value as `Evento.identificadorD` without
+/// none): the same value as `Event.dIdentifier` without
 /// building the event.
 String dDesdeTags(String tagsJson) {
   for (final t in jsonDecode(tagsJson) as List) {
@@ -210,7 +210,7 @@ class BorradosSqlite {
   /// nobody can pre-delete someone else's events; the one
   /// exception is NIP-59, where the recipient of a gift wrap
   /// (kind 1059) may tombstone the wrap that `p`-tags them.
-  bool estaBorrado(Evento e) {
+  bool estaBorrado(Event e) {
     // Prepared: lo paga cada EVENT en el handler (y guardar);
     // sin preparar eran ~9 µs de parseo SQL por evento
     // (banco/bench_guardar.dart).
@@ -253,8 +253,8 @@ class BorradosSqlite {
         }
       }
     }
-    if (e.esReemplazable || e.esDireccionable) {
-      final d = e.esDireccionable ? e.identificadorD : '';
+    if (e.isReplaceable || e.isAddressable) {
+      final d = e.isAddressable ? e.dIdentifier : '';
       final porCoord = _preparadas.borradoCoord.select([e.kind, e.pubkey, d]);
       if (porCoord.isNotEmpty &&
           e.createdAt <= (porCoord.first['hasta'] as int)) {
@@ -280,7 +280,7 @@ class BorradosSqlite {
   /// may delete the wrap `p`-tagging them. If any target
   /// belongs to someone else nothing is applied and the
   /// rejection reason is returned; null means it applied.
-  String? aplicarBorrado(Evento e) {
+  String? aplicarBorrado(Event e) {
     final borrado = Borrado.desdeEvento(e);
     // Por lotes, no por id: un kind 5 puede traer ~1.000 ids en
     // un mensaje (tope 128 KiB) y el camino viejo corría tres
@@ -397,9 +397,9 @@ class BorradosSqlite {
     final reemplazables = <(int, String)>{};
     final direccionables = <(int, String), Set<String>>{};
     for (final c in coordenadas) {
-      if (c.esReemplazable) {
+      if (c.isReplaceable) {
         reemplazables.add((c.kind, c.pubkey));
-      } else if (c.esDireccionable) {
+      } else if (c.isAddressable) {
         direccionables.putIfAbsent((c.kind, c.pubkey), () => {}).add(c.d);
       }
     }

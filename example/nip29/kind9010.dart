@@ -20,7 +20,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/estado_grupo.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/moderacion_grupo.dart';
 
 void main() {
@@ -28,7 +28,7 @@ void main() {
   final member = ClavesNostr.generar();
 
   // A message worth pinning in the group.
-  final note = Evento.crear(
+  final note = Event.create(
     member,
     kind: 9,
     content: 'hola',
@@ -37,7 +37,7 @@ void main() {
     ],
   );
 
-  final pins = Evento.crear(
+  final pins = Event.create(
     admin,
     kind: 9010,
     content: '',

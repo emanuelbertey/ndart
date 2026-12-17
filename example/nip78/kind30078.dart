@@ -20,7 +20,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/app_data.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final me = ClavesNostr.generar();
@@ -32,7 +32,7 @@ void main() {
   print('broad filter does not: ${requestsDataApp(null)}');
 
   // App settings under the app/context name in the `d` tag.
-  final settings = Evento.crear(me,
+  final settings = Event.create(me,
       kind: 30078,
       content: '{"theme":"dark","lang":"es"}',
       createdAt: now,
@@ -43,7 +43,7 @@ void main() {
 
   // Without a `d` tag the relay cannot tell which app the
   // data belongs to, so it rejects the event.
-  final unnamed = Evento.crear(me,
+  final unnamed = Event.create(me,
       kind: 30078, content: '{"theme":"dark"}', createdAt: now + 1, tags: []);
   print('missing d rejected: ${invalidAppDataReason(unnamed)}');
 }

@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
@@ -25,8 +25,8 @@ void main() {
     final beto = ClavesNostr.generar();
     var q = 0;
 
-    Future<void> publicar(Evento e) async {
-      cliente.enviar(['EVENT', e.aJson()]);
+    Future<void> publicar(Event e) async {
+      cliente.enviar(['EVENT', e.toJson()]);
       final ok = await cliente.siguiente();
       expect(ok[0], 'OK');
       expect(ok[2], isTrue, reason: '$ok');
@@ -52,14 +52,14 @@ void main() {
         ]),
         0);
 
-    final nota1 = Evento.crear(ana, kind: 1, content: 'uno', tags: [
+    final nota1 = Event.create(ana, kind: 1, content: 'uno', tags: [
       ['t', 'mate']
     ]);
-    final nota2 = Evento.crear(ana, kind: 1, content: 'dos');
-    final nota3 = Evento.crear(beto, kind: 1, content: 'tres', tags: [
+    final nota2 = Event.create(ana, kind: 1, content: 'dos');
+    final nota3 = Event.create(beto, kind: 1, content: 'tres', tags: [
       ['t', 'mate']
     ]);
-    final reaccion = Evento.crear(beto, kind: 7, content: '+', tags: [
+    final reaccion = Event.create(beto, kind: 7, content: '+', tags: [
       ['e', nota1.id],
       ['p', ana.publica],
     ]);
@@ -126,10 +126,10 @@ void main() {
         0);
 
     // Lo expirado (NIP-40) no se cuenta: ni entra al publicar.
-    final muerta = Evento.crear(ana, kind: 1, content: 'vencida', tags: [
+    final muerta = Event.create(ana, kind: 1, content: 'vencida', tags: [
       ['expiration', '${DateTime.now().millisecondsSinceEpoch ~/ 1000 - 10}']
     ]);
-    cliente.enviar(['EVENT', muerta.aJson()]);
+    cliente.enviar(['EVENT', muerta.toJson()]);
     expect((await cliente.siguiente())[2], isFalse);
     expect(
         await contar([
@@ -173,7 +173,7 @@ void main() {
           ]),
           3);
     }
-    await publicar(Evento.crear(ana, kind: 1, content: 'cuatro'));
+    await publicar(Event.create(ana, kind: 1, content: 'cuatro'));
     expect(
         await contar([
           {
@@ -186,11 +186,11 @@ void main() {
     // prueba el tag por PK (conteos_sqlite.dart _dondePorResto);
     // el resultado es el mismo que materializando los ids.
     for (var i = 0; i < 8; i++) {
-      await publicar(Evento.crear(beto, kind: 1, content: 'mate $i', tags: [
+      await publicar(Event.create(beto, kind: 1, content: 'mate $i', tags: [
         ['t', 'mate']
       ]));
     }
-    await publicar(Evento.crear(ana, kind: 1, content: 'doble', tags: [
+    await publicar(Event.create(ana, kind: 1, content: 'doble', tags: [
       ['t', 'mate'],
       ['t', 'yerba'],
     ]));

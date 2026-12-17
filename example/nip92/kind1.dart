@@ -21,7 +21,7 @@
 //   dart run example/nip92/kind1.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/imeta.dart';
 
 void main() {
@@ -31,7 +31,7 @@ void main() {
 
   // A complete tag: url plus MIME type, hash, size,
   // dimensions, alt text and a fallback copy.
-  final note = Evento.crear(ana,
+  final note = Event.create(ana,
       kind: 1,
       content: 'el puerto al amanecer $url',
       createdAt: now,
@@ -52,7 +52,7 @@ void main() {
   // `url` alone says nothing a client can use, so the
   // relay rejects it instead of storing it.
   final bare =
-      Evento.crear(ana, kind: 1, content: url, createdAt: now + 10, tags: [
+      Event.create(ana, kind: 1, content: url, createdAt: now + 10, tags: [
     ['imeta', 'url $url'],
   ]);
   print('url only: ${invalidImetaReason(bare)}');
@@ -60,7 +60,7 @@ void main() {
   // One `imeta` per URL: two tags for the same file
   // could disagree, with no way to tell which wins.
   final doubled =
-      Evento.crear(ana, kind: 1, content: url, createdAt: now + 20, tags: [
+      Event.create(ana, kind: 1, content: url, createdAt: now + 20, tags: [
     ['imeta', 'url $url', 'm image/jpeg'],
     ['imeta', 'url $url', 'm image/png'],
   ]);

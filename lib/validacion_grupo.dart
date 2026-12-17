@@ -9,7 +9,7 @@
 library;
 
 import 'estado_grupo.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'reconstruccion_grupo.dart';
 import 'sesion.dart';
 import 'tags_grupo.dart';
@@ -20,7 +20,7 @@ import 'tags_grupo.dart';
 /// `picture` and `banner` must be http(s) URLs, and every
 /// `supported_kinds` value must be a kind number. Returns the
 /// rejection reason, or null when the metadata is valid.
-String? motivoMetadataGrupo(Evento e) {
+String? motivoMetadataGrupo(Event e) {
   for (final t in e.tags) {
     if (t.isEmpty) continue;
     if (t[0] == 'parent' || t[0] == 'child' || t[0] == 'livekit') {
@@ -52,7 +52,7 @@ String? motivoMetadataGrupo(Evento e) {
 /// an event id that already exists in this relay's store.
 /// Returns the rejection reason, or null when every reference
 /// resolves (or there are none).
-String? motivoPreviousGrupo(Sesion sesion, Evento e) {
+String? motivoPreviousGrupo(Sesion sesion, Event e) {
   for (final t in tagsDeGrupo(e, 'previous')) {
     for (final ref in t.sublist(1)) {
       if (!RegExp(r'^[0-9a-f]{8}$').hasMatch(ref)) {
@@ -75,7 +75,7 @@ String? motivoPreviousGrupo(Sesion sesion, Evento e) {
 /// than 2 hours in the past is a late publication, and more
 /// than 15 minutes in the future is rejected too. Returns the
 /// rejection reason, or null when the timestamp is in range.
-String? motivoTardioGrupo(Evento e) {
+String? motivoTardioGrupo(Event e) {
   final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   if (e.createdAt < ahora - 2 * 3600) {
     return 'invalid: publicación tardía en grupo, created_at de '
@@ -100,10 +100,10 @@ String? motivoTardioGrupo(Evento e) {
 /// (open C7 channels) and events with no group tag pass
 /// untouched. Returns null when the event may follow the
 /// normal path, or the rejection reason.
-String? motivoEventoGrupo(Sesion sesion, Evento e) {
+String? motivoEventoGrupo(Sesion sesion, Event e) {
   // Sin tag h ni metadata de grupo no hay grupo que validar:
-  // no escanear los tags de cada EVENT (ver Evento.nombresTags).
-  if ((e.kind < 39000 || e.kind > 39005) && !e.tieneTag('h')) {
+  // no escanear los tags de cada EVENT (ver Event.tagNames).
+  if ((e.kind < 39000 || e.kind > 39005) && !e.hasTag('h')) {
     return null;
   }
   if (e.kind >= 39000 && e.kind <= 39005) {

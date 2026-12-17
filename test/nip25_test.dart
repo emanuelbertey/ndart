@@ -5,7 +5,7 @@
 /// e/p/k/a rotos, shortcode sin tag emoji, kind 17 sin i).
 /// NIP-11 declara 25.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -22,7 +22,7 @@ void main() {
     final cBeto = await rt.conectar();
     final lector = await rt.conectar();
 
-    final nota = Evento.crear(ana,
+    final nota = Event.create(ana,
         kind: 1, content: 'mate amargo para todos', createdAt: ahora);
     expect((await publicar(cAna, nota))[2], isTrue);
 
@@ -37,9 +37,9 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Evento reaccion(ClavesNostr quien, String contenido, int dt,
+    Event reaccion(ClavesNostr quien, String contenido, int dt,
             {List<List<String>> extra = const []}) =>
-        Evento.crear(quien,
+        Event.create(quien,
             kind: 7,
             content: contenido,
             tags: [
@@ -68,7 +68,7 @@ void main() {
     lector.enviar(['CLOSE', 'reacciones']);
 
     // Direccionable kind 30023: reacción con a + e.
-    final articulo = Evento.crear(ana,
+    final articulo = Event.create(ana,
         kind: 30023,
         content: '# Mate',
         tags: [
@@ -77,7 +77,7 @@ void main() {
         createdAt: ahora + 4);
     expect((await publicar(cAna, articulo))[2], isTrue);
     final coord = '30023:${ana.publica}:mate';
-    final aArticulo = Evento.crear(beto,
+    final aArticulo = Event.create(beto,
         kind: 7,
         content: '🧉',
         tags: [
@@ -90,7 +90,7 @@ void main() {
     expect((await publicar(cBeto, aArticulo))[2], isTrue);
 
     // Externa kind 17: k tipo + i identificador (NIP-73).
-    final externa = Evento.crear(carla,
+    final externa = Event.create(carla,
         kind: 17,
         content: '⭐',
         tags: [
@@ -121,16 +121,16 @@ void main() {
     expect(r.eventos.map((e) => e['id']), [externa.id]);
 
     // Rechazos: no se guardan (OK false invalid ... NIP-25).
-    final rotas = <Evento>[
-      Evento.crear(beto, kind: 7, content: '+', createdAt: ahora + 7),
-      Evento.crear(beto,
+    final rotas = <Event>[
+      Event.create(beto, kind: 7, content: '+', createdAt: ahora + 7),
+      Event.create(beto,
           kind: 7,
           content: '+',
           tags: [
             ['e', 'no-hex']
           ],
           createdAt: ahora + 8),
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 7,
           content: '+',
           tags: [
@@ -138,7 +138,7 @@ void main() {
             ['p', 'no-hex']
           ],
           createdAt: ahora + 9),
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 7,
           content: '+',
           tags: [
@@ -146,7 +146,7 @@ void main() {
             ['k', 'uno']
           ],
           createdAt: ahora + 10),
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 7,
           content: '+',
           tags: [
@@ -154,14 +154,14 @@ void main() {
             ['a', 'sin-coordenada']
           ],
           createdAt: ahora + 11),
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 7,
           content: ':mate:',
           tags: [
             ['e', nota.id]
           ],
           createdAt: ahora + 12),
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 17,
           content: '+',
           tags: [

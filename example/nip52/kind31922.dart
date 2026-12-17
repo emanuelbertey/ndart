@@ -20,12 +20,12 @@
 
 import 'package:ndart/calendar.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final claves = ClavesNostr.generar();
 
-  final valid = Evento.crear(
+  final valid = Event.create(
     claves,
     kind: 31922,
     content: 'Bring a chair',
@@ -43,7 +43,7 @@ void main() {
   print('valid event rejected for: '
       '${invalidCalendarReason(valid)}');
 
-  final invalid = Evento.crear(
+  final invalid = Event.create(
     claves,
     kind: 31922,
     content: '',

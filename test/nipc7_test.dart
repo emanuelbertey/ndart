@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
@@ -25,8 +25,8 @@ void main() {
     final clavesAna = ClavesNostr.generar();
     final clavesBeto = ClavesNostr.generar();
 
-    Future<List<dynamic>> publicar(ClienteWs c, Evento e) async {
-      c.enviar(['EVENT', e.aJson()]);
+    Future<List<dynamic>> publicar(ClienteWs c, Event e) async {
+      c.enviar(['EVENT', e.toJson()]);
       return c.siguiente();
     }
 
@@ -54,7 +54,7 @@ void main() {
     ]);
     expect((await beto.siguiente())[0], 'EOSE');
 
-    final hola = Evento.crear(clavesAna,
+    final hola = Event.create(clavesAna,
         kind: 9, content: 'hola chat', tags: [
       ['h', 'general']
     ]);
@@ -65,7 +65,7 @@ void main() {
     print('en vivo kind 9: ${(enVivo[2] as Map)['content']}');
 
     // Respuesta C7: otro kind 9 citando al padre con tag q.
-    final respuesta = Evento.crear(clavesBeto,
+    final respuesta = Event.create(clavesBeto,
         kind: 9,
         content: 'nostr:nevent1ejemplo\nhola ana',
         tags: [
@@ -74,7 +74,7 @@ void main() {
         ]);
     // Beto también recibe su propio mensaje por la suscripción;
     // el OK y el EVENT pueden llegar en cualquier orden.
-    beto.enviar(['EVENT', respuesta.aJson()]);
+    beto.enviar(['EVENT', respuesta.toJson()]);
     final mensajes = [await beto.siguiente(), await beto.siguiente()];
     expect(mensajes.any((m) => m[0] == 'OK' && m[2] == true), isTrue,
         reason: '$mensajes');
@@ -86,7 +86,7 @@ void main() {
     print('respuesta q a ${hola.id.substring(0, 8)} aceptada y difundida');
 
     // Otro canal no se mezcla.
-    final otro = Evento.crear(clavesAna,
+    final otro = Event.create(clavesAna,
         kind: 9, content: 'canal privado', tags: [
       ['h', 'privado']
     ]);
@@ -110,12 +110,12 @@ void main() {
     print('filtro #q -> ${respuestas.length} respuesta');
 
     // Rechazos C7: vacío y q mal formado.
-    final vacio = Evento.crear(clavesAna, kind: 9, content: '   ');
+    final vacio = Event.create(clavesAna, kind: 9, content: '   ');
     final okVacio = await publicar(ana, vacio);
     expect(okVacio[2], isFalse, reason: '$okVacio');
     print('kind 9 vacío -> $okVacio');
 
-    final qMalo = Evento.crear(clavesAna,
+    final qMalo = Event.create(clavesAna,
         kind: 9,
         content: 'respuesta rota',
         tags: [

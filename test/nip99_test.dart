@@ -14,7 +14,7 @@
 /// repetido, e/a rotos o repetidos; NIP-11 declara 99
 /// (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -55,7 +55,7 @@ void main() {
           ['a', '30023:${beto.publica}:guia-bicis', 'wss://relay.example.com'],
         ];
 
-    final completo = Evento.crear(ana,
+    final completo = Event.create(ana,
         kind: 30402,
         content: 'Vendo **bicicleta** rodado 29, poco uso.',
         tags: tagsAna('active'),
@@ -68,7 +68,7 @@ void main() {
     cLector.enviar(['CLOSE', 'avisos']);
 
     // Edición a sold con el mismo d: reemplaza en SQLite.
-    final vendido = Evento.crear(ana,
+    final vendido = Event.create(ana,
         kind: 30402,
         content: 'Vendo **bicicleta** rodado 29. VENDIDA.',
         tags: tagsAna('sold'),
@@ -76,7 +76,7 @@ void main() {
     expect((await publicar(cAna, vendido))[2], isTrue);
 
     // Versión vieja (created_at menor) no pisa la sold.
-    final vieja = Evento.crear(ana,
+    final vieja = Event.create(ana,
         kind: 30402,
         content: 'Versión vieja que no debe pisar.',
         tags: tagsAna('active'),
@@ -85,7 +85,7 @@ void main() {
 
     // Beto: mínimo con precio recurrente en btc (moneda
     // ISO-like minúscula de la spec) y borrador incompleto.
-    final alquiler = Evento.crear(beto,
+    final alquiler = Event.create(beto,
         kind: 30402,
         content: 'Alquilo cuarto cerca de la rambla.',
         tags: [
@@ -96,7 +96,7 @@ void main() {
         ],
         createdAt: ahora + 20);
     expect((await publicar(cBeto, alquiler))[2], isTrue);
-    final borrador = Evento.crear(beto,
+    final borrador = Event.create(beto,
         kind: 30403,
         content: '',
         tags: [
@@ -245,7 +245,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, content, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 30402,
           content: content,
           tags: tags,

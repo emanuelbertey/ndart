@@ -11,7 +11,7 @@
 /// no direccionable/roto/repetido, y tag goal roto/
 /// repetido en un artículo; NIP-11 declara 75 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -36,7 +36,7 @@ void main() {
     ]);
     expect((await cLector.siguiente())[0], 'EOSE');
 
-    final completo = Evento.crear(ana,
+    final completo = Event.create(ana,
         kind: 9041,
         content: 'Gastos de viaje a Nostrasia',
         tags: [
@@ -63,7 +63,7 @@ void main() {
     cLector.enviar(['CLOSE', 'objetivos']);
 
     // Mínimo de la spec: solo amount + relays.
-    final minimo = Evento.crear(beto,
+    final minimo = Event.create(beto,
         kind: 9041,
         content: 'Meta mínima',
         tags: [
@@ -74,7 +74,7 @@ void main() {
     expect((await publicar(cBeto, minimo))[2], isTrue);
 
     // Un direccionable enlaza el objetivo con tag goal.
-    final articulo = Evento.crear(ana,
+    final articulo = Event.create(ana,
         kind: 30023,
         content: '# Viaje\n\nAyudanos a llegar.',
         tags: [
@@ -185,7 +185,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, content, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 9041, content: content, tags: tags, createdAt: ahora + 100 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
@@ -223,7 +223,7 @@ void main() {
     ];
     for (var i = 0; i < goalsRotos.length; i++) {
       final (nombre, tags) = goalsRotos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 30023,
           content: 'texto',
           tags: tags,

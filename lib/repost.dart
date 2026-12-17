@@ -41,7 +41,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'limites.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -51,10 +51,10 @@ bool _esUrlRelay(String s) => s.startsWith('ws://') || s.startsWith('wss://');
 
 /// null si los tags `q` están bien formados; motivo si no. Aplica a
 /// cualquier kind (quote repost), no solo a 6/16.
-String? _motivoQMalo(Evento evento) {
+String? _motivoQMalo(Event evento) {
   // Sin tag q no hay nada que validar: no escanear los tags
-  // de cada EVENT (ver Evento.nombresTags).
-  if (!evento.tieneTag('q')) return null;
+  // de cada EVENT (ver Event.tagNames).
+  if (!evento.hasTag('q')) return null;
   for (final t in evento.tags) {
     if (t.isEmpty || t[0] != 'q') continue;
     if (t.length < 2 ||
@@ -86,7 +86,7 @@ String? _motivoQMalo(Evento evento) {
 /// kind 16 repost of a replaceable event without an `a` tag,
 /// which must embed the full JSON; embedded JSON must be the
 /// declared event itself, with a verifying id and signature.
-String? motivoRepostInvalido(Evento evento) {
+String? invalidRepostReason(Event evento) {
   final motivoQ = _motivoQMalo(evento);
   if (motivoQ != null) return motivoQ;
   if (evento.kind != 6 && evento.kind != 16) return null;
@@ -167,12 +167,12 @@ String? motivoRepostInvalido(Evento evento) {
   // de un reemplazable/direccionable sin a, la spec exige el JSON
   // completo de la versión reposteada.
   final contenido = evento.content.trim();
-  final esReemplazable = kindReposteado != null &&
+  final isReplaceable = kindReposteado != null &&
       (kindReposteado == 0 ||
           kindReposteado == 3 ||
           (kindReposteado >= 10000 && kindReposteado < 40000));
   if (contenido.isEmpty) {
-    if (evento.kind == 16 && esReemplazable && as.isEmpty) {
+    if (evento.kind == 16 && isReplaceable && as.isEmpty) {
       return 'invalid: repost kind 16 de reemplazable sin tag a '
           'debe embeber el JSON completo (NIP-18)';
     }
@@ -188,12 +188,12 @@ String? motivoRepostInvalido(Evento evento) {
     return 'invalid: content de repost no es JSON del evento '
         'reposteado ni vacío (NIP-18)';
   }
-  final embebido = Evento.desdeJson(crudo);
+  final embebido = Event.fromJson(crudo);
   if (embebido == null) {
     return 'invalid: content de repost no es un evento válido '
         '(NIP-18)';
   }
-  final motivoEmbebido = embebido.validar();
+  final motivoEmbebido = embebido.validate();
   if (motivoEmbebido != null) {
     return 'invalid: evento embebido en el repost no verifica: '
         '$motivoEmbebido (NIP-18)';

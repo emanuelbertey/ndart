@@ -51,7 +51,7 @@
 /// 1111, already validated by comment.dart.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// Kinds que define NIP-34.
 ///
@@ -127,7 +127,7 @@ String _invalido(String detalle) => 'invalid: $detalle (NIP-34)';
 /// `g` tags with ws/wss server URLs. Commit ids are hex40
 /// (SHA-1) or hex64 (SHA-256); repeated tags or values are
 /// rejected where the spec allows only one.
-String? invalidGitReason(Evento evento) {
+String? invalidGitReason(Event evento) {
   if (!isKindGit(evento.kind)) return null;
   final v = _Validador(evento);
   return switch (evento.kind) {
@@ -144,7 +144,7 @@ String? invalidGitReason(Evento evento) {
 
 class _Validador {
   _Validador(this.evento);
-  final Evento evento;
+  final Event evento;
 
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)

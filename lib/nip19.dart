@@ -61,20 +61,20 @@ List<int> _hex64(String hex, String que) {
 }
 
 String _bare(String tipo, String hex) =>
-    bech32Codificar(tipo, _hex64(hex, tipo));
+    bech32Encode(tipo, _hex64(hex, tipo));
 
 /// Encodes a public key (64 hex characters) as an `npub`.
 /// Throws [FormatException] if the hex is not 64 characters.
-String codificarNpub(String publicaHex) => _bare('npub', publicaHex);
+String encodeNpub(String publicKeyHex) => _bare('npub', publicKeyHex);
 
 /// Encodes a private key (64 hex characters) as an `nsec`.
 /// Throws [FormatException] if the hex is not 64 characters.
 /// Handle the result as a secret: anyone holding it owns the key.
-String codificarNsec(String privadaHex) => _bare('nsec', privadaHex);
+String encodeNsec(String privadaHex) => _bare('nsec', privadaHex);
 
 /// Encodes an event id (64 hex characters) as a `note`.
 /// Throws [FormatException] if the hex is not 64 characters.
-String codificarNote(String eventoIdHex) => _bare('note', eventoIdHex);
+String encodeNote(String eventIdHex) => _bare('note', eventIdHex);
 
 List<int> _tlv(int tipo, List<int> valor) {
   if (valor.length > 255) {
@@ -102,20 +102,20 @@ List<int> _kindTlv(int kind) {
 /// Encodes a public key as an `nprofile`, optionally with relay
 /// hints where that profile can be found. Throws
 /// [FormatException] on bad hex or an overlong relay URL.
-String codificarNprofile(String publicaHex, {List<String> relays = const []}) =>
-    bech32Codificar('nprofile',
-        [..._tlv(0, _hex64(publicaHex, 'nprofile')), ..._relaysTlv(relays)]);
+String encodeNprofile(String publicKeyHex, {List<String> relays = const []}) =>
+    bech32Encode('nprofile',
+        [..._tlv(0, _hex64(publicKeyHex, 'nprofile')), ..._relaysTlv(relays)]);
 
 /// Encodes an event id as an `nevent`, optionally with relay
 /// hints, the author public key, and the event kind. Throws
 /// [FormatException] on bad hex, an out-of-range kind, or an
 /// overlong relay URL.
-String codificarNevent(String eventoIdHex,
-        {List<String> relays = const [], String? autorHex, int? kind}) =>
-    bech32Codificar('nevent', [
-      ..._tlv(0, _hex64(eventoIdHex, 'nevent')),
+String encodeNevent(String eventIdHex,
+        {List<String> relays = const [], String? authorHex, int? kind}) =>
+    bech32Encode('nevent', [
+      ..._tlv(0, _hex64(eventIdHex, 'nevent')),
       ..._relaysTlv(relays),
-      if (autorHex != null) ..._tlv(2, _hex64(autorHex, 'autor')),
+      if (authorHex != null) ..._tlv(2, _hex64(authorHex, 'autor')),
       if (kind != null) ..._kindTlv(kind),
     ]);
 
@@ -123,12 +123,12 @@ String codificarNevent(String eventoIdHex,
 /// `d` tag value, the author public key, and the kind, plus
 /// optional relay hints. Throws [FormatException] on bad hex,
 /// an out-of-range kind, or an overlong value.
-String codificarNaddr(String d, String autorHex, int kind,
+String encodeNaddr(String d, String authorHex, int kind,
         {List<String> relays = const []}) =>
-    bech32Codificar('naddr', [
+    bech32Encode('naddr', [
       ..._tlv(0, utf8.encode(d)),
       ..._relaysTlv(relays),
-      ..._tlv(2, _hex64(autorHex, 'autor')),
+      ..._tlv(2, _hex64(authorHex, 'autor')),
       ..._kindTlv(kind),
     ]);
 
@@ -136,8 +136,8 @@ String codificarNaddr(String d, String autorHex, int kind,
 ///
 /// Encodes a relay URL as an `nrelay`. The spec deprecates this
 /// entity; it is supported anyway for compatibility.
-String codificarNrelay(String url) =>
-    bech32Codificar('nrelay', _tlv(0, ascii.encode(url)));
+String encodeNrelay(String url) =>
+    bech32Encode('nrelay', _tlv(0, ascii.encode(url)));
 
 /// Decodifica cualquier entidad NIP-19 o lanza FormatException.
 ///
@@ -146,8 +146,8 @@ String codificarNrelay(String url) =>
 /// checksum, unknown prefix, wrong payload length, truncated or
 /// repeated TLV entries, or an `naddr` without author and kind.
 /// Unknown TLV types are ignored, as the spec requires.
-Nip19 decodificarNip19(String texto) {
-  final (tipo, datos) = bech32Decodificar(texto.trim());
+Nip19 decodeNip19(String texto) {
+  final (tipo, datos) = bech32Decode(texto.trim());
   if (tipo == 'npub' || tipo == 'nsec' || tipo == 'note') {
     if (datos.length != 32) {
       throw FormatException('NIP-19: $tipo debe llevar 32 bytes');

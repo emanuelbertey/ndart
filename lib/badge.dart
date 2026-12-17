@@ -30,7 +30,7 @@
 /// on this relay: they may live on another one.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _dimensiones = RegExp(r'^[1-9]\d*x[1-9]\d*$');
@@ -81,7 +81,7 @@ bool _hintValido(List<String> tag) {
 /// 30008: consecutive `a` definition + `e` award pairs with
 /// no repeats; only 10008 may carry a lone `a` to a 30008
 /// set). Any other kind returns null.
-String? invalidBadgeReason(Evento evento) {
+String? invalidBadgeReason(Event evento) {
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)
           if (t.isNotEmpty && t[0] == nombre) t

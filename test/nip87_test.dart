@@ -20,7 +20,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -57,7 +57,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // Anuncio Cashu de la spec, con metadata en content.
-    final anuncioCashu = Evento.crear(mintCashu,
+    final anuncioCashu = Event.create(mintCashu,
         kind: 38172,
         content: jsonEncode({'name': 'Mint de ejemplo'}),
         tags: [
@@ -75,7 +75,7 @@ void main() {
     cLector.enviar(['CLOSE', 'mints']);
 
     // Anuncio Fedimint: dos invitaciones, content vacío.
-    final anuncioFed = Evento.crear(federacion,
+    final anuncioFed = Event.create(federacion,
         kind: 38173,
         content: '',
         tags: [
@@ -90,7 +90,7 @@ void main() {
     expect((await publicar(cFed, anuncioFed))[2], isTrue);
 
     // Recomendaciones con u/a marcados como en la spec.
-    final recAna = Evento.crear(ana,
+    final recAna = Event.create(ana,
         kind: 38000,
         content: 'Confío en este mint',
         tags: [
@@ -106,7 +106,7 @@ void main() {
         ],
         createdAt: ahora + 20);
     expect((await publicar(cAna, recAna))[2], isTrue);
-    final recBeto = Evento.crear(beto,
+    final recBeto = Event.create(beto,
         kind: 38000,
         content: '',
         tags: [
@@ -136,7 +136,7 @@ void main() {
 
     // Reemplazo direccionable: anuncio y recomendación nuevos
     // pisan a los anteriores con el mismo d.
-    final anuncioCashu2 = Evento.crear(mintCashu,
+    final anuncioCashu2 = Event.create(mintCashu,
         kind: 38172,
         content: '',
         tags: [
@@ -147,7 +147,7 @@ void main() {
         ],
         createdAt: ahora + 40);
     expect((await publicar(cMint, anuncioCashu2))[2], isTrue);
-    final recAna2 = Evento.crear(ana,
+    final recAna2 = Event.create(ana,
         kind: 38000,
         content: 'Sigue andando bien',
         tags: [
@@ -475,7 +475,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, claves, kind, content, tags) = invalidos[i];
-      final ev = Evento.crear(claves,
+      final ev = Event.create(claves,
           kind: kind, content: content, tags: tags, createdAt: ahora + 100 + i);
       final cliente = claves == mintCashu
           ? cMint

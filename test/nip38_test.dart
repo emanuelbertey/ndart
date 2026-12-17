@@ -9,7 +9,7 @@
 /// p/e/a rotos, hint no ws, emoji roto/repetido, expirado
 /// NIP-40); NIP-11 declara 38 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -37,7 +37,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // 1) general con enlace r (ejemplo de la spec).
-    final general = Evento.crear(ana,
+    final general = Event.create(ana,
         kind: 30315,
         content: 'Working on a new project',
         tags: [
@@ -53,7 +53,7 @@ void main() {
     cLector.enviar(['CLOSE', 'estados']);
 
     // 2) music con r spotify: y expiration futuro: convive.
-    final music = Evento.crear(ana,
+    final music = Event.create(ana,
         kind: 30315,
         content: 'Intergalactic - Beastie Boys',
         tags: [
@@ -70,7 +70,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {general.id, music.id});
 
     // 3) Actualizar general reemplaza: el viejo no se sirve.
-    final general2 = Evento.crear(ana,
+    final general2 = Event.create(ana,
         kind: 30315,
         content: 'Out of office',
         tags: [
@@ -85,7 +85,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']), [general2.id]);
 
     // 4) Limpiar: content vacío reemplaza al anterior.
-    final limpio = Evento.crear(ana,
+    final limpio = Event.create(ana,
         kind: 30315,
         content: '',
         tags: [
@@ -101,7 +101,7 @@ void main() {
     expect(r.eventos.single['content'], '');
 
     // 5) Beto: enlace p a Ana + emoji custom en el contenido.
-    final deBeto = Evento.crear(beto,
+    final deBeto = Event.create(beto,
         kind: 30315,
         content: 'Con :wave: Ana',
         tags: [
@@ -210,7 +210,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, tags, content) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 30315, content: content, tags: tags, createdAt: ahora + 10 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
@@ -218,7 +218,7 @@ void main() {
       print('rechazo $nombre: ${ok[3]}');
     }
     // Expirado: lo corta NIP-40, no entra.
-    final expirado = Evento.crear(ana,
+    final expirado = Event.create(ana,
         kind: 30315,
         content: 'tarde',
         tags: [

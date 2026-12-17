@@ -39,7 +39,7 @@
 /// `#subject` (NIP-01/12).
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// null si el evento está bien formado según NIP-14.
 ///
@@ -47,8 +47,8 @@ import 'evento.dart';
 /// or a human-readable rejection reason otherwise. Events
 /// other than kind 1, and kind 1 events without a `subject`
 /// tag, always pass.
-String? invalidSubjectReason(Evento evento) {
-  if (evento.kind != 1 || !evento.tieneTag('subject')) return null;
+String? invalidSubjectReason(Event evento) {
+  if (evento.kind != 1 || !evento.hasTag('subject')) return null;
   var vistos = 0;
   for (final t in evento.tags) {
     if (t.isEmpty || t[0] != 'subject') continue;

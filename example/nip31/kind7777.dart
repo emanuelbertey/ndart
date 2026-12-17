@@ -20,7 +20,7 @@
 //   dart run example/nip31/kind7777.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/alt_summary.dart';
 
 void main() {
@@ -28,7 +28,7 @@ void main() {
 
   // A custom kind with unreadable content: the `alt` tag is
   // the fallback a kind-1 client would display.
-  final conAlt = Evento.crear(
+  final conAlt = Event.create(
     ana,
     kind: 7777,
     content: '{"move":"e4","board":"rnbqkbnr"}',
@@ -41,14 +41,14 @@ void main() {
 
   // Without `alt` it is accepted all the same: the relay
   // does not demand the summary.
-  final sinAlt = Evento.crear(ana, kind: 7777, content: '{"move":"e5"}');
+  final sinAlt = Event.create(ana, kind: 7777, content: '{"move":"e5"}');
   print('without alt: '
       '${invalidAltSummaryReason(sinAlt) ?? 'ok'}');
 
   // Broken shapes the relay rejects without storing: two
   // summaries would be ambiguous, and an empty one says
   // nothing, so the tag should just be omitted.
-  final duplicado = Evento.crear(
+  final duplicado = Event.create(
     ana,
     kind: 7777,
     content: '{}',
@@ -59,7 +59,7 @@ void main() {
   );
   print('duplicate alt: ${invalidAltSummaryReason(duplicado)}');
 
-  final vacio = Evento.crear(
+  final vacio = Event.create(
     ana,
     kind: 7777,
     content: '{}',

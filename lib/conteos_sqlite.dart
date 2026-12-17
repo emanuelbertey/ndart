@@ -13,7 +13,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'cache_lru.dart';
 import 'consulta_sql.dart';
-import 'filtro.dart';
+import 'filter.dart';
 import 'limites.dart' show tandaPurgaExpirados;
 import 'portones_sqlite.dart';
 import 'config_relay.dart';
@@ -96,7 +96,7 @@ class ConteosSqlite {
   /// private NIP-29 groups to hide. Repeating the same count
   /// with no writes in between is served from a cache that any
   /// database write invalidates.
-  int contar(List<Filtro> filtros,
+  int contar(List<Filter> filtros,
       {Set<String> autenticados = const {},
       Set<String> ocultarGrupos = const {},
       Set<String> ocultarMetadatosGrupos = const {}}) {
@@ -194,7 +194,7 @@ class ConteosSqlite {
   /// EVERY filter goes by rest (to count by UNION, see
   /// [contar]); null when any filter uses its usual where.
   (String, List<Object?>, List<(String, List<Object?>)>?) _dondeFiltros(
-      List<Filtro> filtros,
+      List<Filter> filtros,
       List<ConsultaSql> consultas,
       String porton,
       List<Object?> paramsPorton) {
@@ -245,9 +245,9 @@ class ConteosSqlite {
   /// `search` no se usa: el prefiltro FTS va en el where de
   /// siempre. El caso denso (resto también común) queda con
   /// el where de siempre, que ya toca solo coincidencias.
-  (String, List<Object?>)? _dondePorResto(Filtro filtro, ConsultaSql consulta,
+  (String, List<Object?>)? _dondePorResto(Filter filtro, ConsultaSql consulta,
       String porton, List<Object?> paramsPorton) {
-    if (consulta.terminos.isNotEmpty || consulta.tagLetras.isEmpty) {
+    if (consulta.terms.isNotEmpty || consulta.tagLetras.isEmpty) {
       return null;
     }
     final conductora = letraConductora(_preparadas, consulta.tagLetras);
@@ -286,7 +286,7 @@ class ConteosSqlite {
   /// existence check with LIMIT 1, not a count, so an
   /// anonymous REQ can be told that authenticating might
   /// reveal more.
-  bool hayOcultosPorAuth(List<Filtro> filtros,
+  bool hayOcultosPorAuth(List<Filter> filtros,
       {Set<String> ocultarGrupos = const {},
       Set<String> ocultarMetadatosGrupos = const {}}) {
     if (filtros.isEmpty) return false;
@@ -432,7 +432,7 @@ class ConteosSqlite {
   /// the handler asks for cap + 1 and rejects when the extra
   /// row arrives, without loading the whole set first. The
   /// same privacy gates as [contar] apply.
-  List<(int, String)> registros(Filtro filtro,
+  List<(int, String)> registros(Filter filtro,
       {required int limite,
       Set<String> autenticados = const {},
       Set<String> ocultarGrupos = const {},

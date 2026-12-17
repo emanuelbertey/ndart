@@ -7,7 +7,7 @@
 /// protocolo no token minúscula, e id que no cumple el
 /// formato de su protocolo. NIP-11 declara 48 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -33,7 +33,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // Ejemplo de la spec: objeto ActivityPub puenteado.
-    final ap = Evento.crear(ana,
+    final ap = Event.create(ana,
         kind: 1,
         content: "I'm vegan btw",
         tags: [
@@ -76,9 +76,9 @@ void main() {
       ('web', ['proxy', 'https://twitter.com/jack/status/20', 'web']),
       ('custom', ['proxy', '!evento123:ejemplo.org', 'matrix']),
     ];
-    final validos = <Evento>[ap];
+    final validos = <Event>[ap];
     for (var i = 0; i < otros.length; i++) {
-      final ev = Evento.crear(beto,
+      final ev = Event.create(beto,
           kind: 1,
           content: 'puenteado ${otros[i].$1}',
           tags: [otros[i].$2],
@@ -90,7 +90,7 @@ void main() {
     }
 
     // En otro kind igual: el proxy no es solo de kind 1.
-    final articulo = Evento.crear(ana,
+    final articulo = Event.create(ana,
         kind: 30023,
         content: 'artículo puenteado',
         tags: [
@@ -108,7 +108,7 @@ void main() {
         'y artículo 30023');
 
     // Sin proxy entra igual: es un evento Nostr común.
-    final comun = Evento.crear(beto,
+    final comun = Event.create(beto,
         kind: 1, content: 'nota común', createdAt: ahora + 11);
     expect((await publicar(cBeto, comun))[2], isTrue);
     validos.add(comun);
@@ -234,7 +234,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 1,
           content: 'puente roto',
           tags: tags,

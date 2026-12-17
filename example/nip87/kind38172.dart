@@ -20,13 +20,13 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/mint_ecash.dart';
 
 void main() {
   final mint = ClavesNostr.generar();
 
-  final anuncio = Evento.crear(
+  final anuncio = Event.create(
     mint,
     kind: kindMintCashu,
     content: jsonEncode({'name': 'Mint de ejemplo'}),
@@ -41,7 +41,7 @@ void main() {
   print('valid: ${invalidMintEcashReason(anuncio) == null}');
 
   // No `u` tag: clients would not know how to connect.
-  final sinConexion = Evento.crear(
+  final sinConexion = Event.create(
     mint,
     kind: kindMintCashu,
     content: '',
@@ -53,7 +53,7 @@ void main() {
 
   // `modules` belongs to Fedimint announcements (38173),
   // not to a Cashu one.
-  final otroTipo = Evento.crear(
+  final otroTipo = Event.create(
     mint,
     kind: kindMintCashu,
     content: '',

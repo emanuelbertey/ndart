@@ -11,7 +11,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/pool_verificacion.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -19,10 +19,10 @@ import 'package:test/test.dart';
 import 'ayuda_relay.dart';
 import 'cliente_ws.dart';
 
-Evento _nota(ClavesNostr claves, String texto, {int? creado}) =>
-    Evento.crear(claves, kind: 1, content: texto, createdAt: creado);
+Event _nota(ClavesNostr claves, String texto, {int? creado}) =>
+    Event.create(claves, kind: 1, content: texto, createdAt: creado);
 
-Evento _firmaMala(Evento e) => Evento(
+Event _firmaMala(Event e) => Event(
     id: e.id,
     pubkey: e.pubkey,
     createdAt: e.createdAt,
@@ -101,11 +101,11 @@ void main() {
     // duplicado podría ganar, v1 pisar a v2 o el borrado llegar
     // antes que la nota y resucitarla.
     final nota = _nota(claves, 'a borrar', creado: ahora);
-    final perfilV1 = Evento.crear(claves,
+    final perfilV1 = Event.create(claves,
         kind: 0, content: '{"name":"v1"}', createdAt: ahora);
-    final perfilV2 = Evento.crear(claves,
+    final perfilV2 = Event.create(claves,
         kind: 0, content: '{"name":"v2"}', createdAt: ahora + 10);
-    final borrado = Evento.crear(claves,
+    final borrado = Event.create(claves,
         kind: 5,
         content: '',
         tags: [
@@ -120,7 +120,7 @@ void main() {
       perfilV2,
       borrado
     ]) {
-      c.enviar(['EVENT', e.aJson()]);
+      c.enviar(['EVENT', e.toJson()]);
     }
     final oks = [for (var i = 0; i < 6; i++) await c.siguiente()];
     // OK en orden de llegada, con el resultado de cada uno.
@@ -184,8 +184,8 @@ void main() {
     // duplicado exacto. El duplicado no necesita firma —ya
     // verificó al guardarse— así que entra a la cadena y da
     // duplicate en orden, sin rate-limited.
-    c.enviar(['EVENT', _nota(claves, 'nueva').aJson()]);
-    c.enviar(['EVENT', nota.aJson()]);
+    c.enviar(['EVENT', _nota(claves, 'nueva').toJson()]);
+    c.enviar(['EVENT', nota.toJson()]);
     final okNueva = await c.siguiente();
     final okDup = await c.siguiente();
     expect(okNueva[2], isTrue);
@@ -220,13 +220,13 @@ void main() {
     // Token y cliente armados una sola vez: firmar y conectar
     // después de llenar la cola tardaba más que el drenaje.
     const cuerpo = '{"method":"supportedmethods","params":[]}';
-    final token = Evento.crear(admin, kind: 27235, content: '', tags: [
+    final token = Event.create(admin, kind: 27235, content: '', tags: [
       ['u', 'ws://127.0.0.1:${relay.puerto}'],
       ['method', 'POST'],
       ['payload', sha256.convert(utf8.encode(cuerpo)).toString()],
     ]);
     final autorizacion =
-        'Nostr ${base64Encode(utf8.encode(jsonEncode(token.aJson())))}';
+        'Nostr ${base64Encode(utf8.encode(jsonEncode(token.toJson())))}';
     final cliente = HttpClient();
     addTearDown(cliente.close);
 

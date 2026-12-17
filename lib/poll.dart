@@ -37,7 +37,7 @@
 /// counting, not to reject them.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _idOpcion = RegExp(r'^[A-Za-z0-9]+$');
@@ -54,13 +54,13 @@ bool _urlRelayValida(String valor) {
 /// Returns null when [evento] is neither a poll nor a poll
 /// response, or when it is well formed; otherwise returns
 /// the rejection reason for the relay to send back.
-String? invalidPollReason(Evento evento) {
+String? invalidPollReason(Event evento) {
   if (evento.kind == 1068) return _motivoEncuesta(evento);
   if (evento.kind == 1018) return _motivoRespuesta(evento);
   return null;
 }
 
-String? _motivoEncuesta(Evento evento) {
+String? _motivoEncuesta(Event evento) {
   if (evento.content.trim().isEmpty) {
     return 'invalid: encuesta kind 1068 sin pregunta en content '
         '(NIP-88)';
@@ -125,7 +125,7 @@ String? _motivoEncuesta(Evento evento) {
   return null;
 }
 
-String? _motivoRespuesta(Evento evento) {
+String? _motivoRespuesta(Event evento) {
   final es = [
     for (final t in evento.tags)
       if (t.isNotEmpty && t[0] == 'e') t

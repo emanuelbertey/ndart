@@ -16,14 +16,14 @@
 //   dart run example/nipa4/kind24.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/public_message.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
   final beto = ClavesNostr.generar();
 
-  final aviso = Evento.crear(
+  final aviso = Event.create(
     ana,
     kind: 24,
     content: 'hola beto, esto lo puede leer cualquiera',
@@ -35,7 +35,7 @@ void main() {
   print('valid: ${invalidPublicMessageReason(aviso) == null}');
 
   // An `e` tag would make it a reply: rejected.
-  final respuesta = Evento.crear(
+  final respuesta = Event.create(
     ana,
     kind: 24,
     content: 'respondiendo',
@@ -47,6 +47,6 @@ void main() {
   print('with e tag: ${invalidPublicMessageReason(respuesta)}');
 
   // No recipient at all: also rejected.
-  final sinDestino = Evento.crear(ana, kind: 24, content: 'hola?');
+  final sinDestino = Event.create(ana, kind: 24, content: 'hola?');
   print('no recipient: ${invalidPublicMessageReason(sinDestino)}');
 }

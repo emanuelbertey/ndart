@@ -18,12 +18,12 @@
 
 import 'package:ndart/content_warning.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
 
-  final flagged = Evento.crear(
+  final flagged = Event.create(
     ana,
     kind: 1,
     content: 'sensitive content #hashtag\n',
@@ -39,7 +39,7 @@ void main() {
       '${invalidContentWarningReason(flagged) == null}');
 
   // The bare tag is enough: the reason is optional.
-  final bare = Evento.crear(
+  final bare = Event.create(
     ana,
     kind: 1,
     content: 'hidden until approved',
@@ -52,7 +52,7 @@ void main() {
 
   // Two warnings would leave the client guessing which
   // reason to show, so the relay rejects the event.
-  final duplicated = Evento.crear(
+  final duplicated = Event.create(
     ana,
     kind: 1,
     content: 'broken warning',
@@ -65,7 +65,7 @@ void main() {
       '${invalidContentWarningReason(duplicated)}');
 
   // An empty reason says nothing; omit it instead.
-  final empty = Evento.crear(
+  final empty = Event.create(
     ana,
     kind: 1,
     content: 'broken warning',

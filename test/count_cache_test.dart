@@ -8,8 +8,8 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
-import 'package:ndart/filtro.dart';
+import 'package:ndart/event.dart';
+import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -21,12 +21,12 @@ void main() {
     final beto = ClavesNostr.generar();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     var ts = ahora - 1000;
-    Evento nota(ClavesNostr c, String texto,
+    Event nota(ClavesNostr c, String texto,
             {int kind = 1, List<List<String>> tags = const []}) =>
-        Evento.crear(c,
+        Event.create(c,
             kind: kind, content: texto, tags: tags, createdAt: ts++);
     int contarKind1() => almacen.contar([
-          Filtro({
+          Filter({
             'kinds': [1]
           })
         ]);
@@ -89,16 +89,16 @@ void main() {
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     // Dato de app kind 78: solo lo cuenta su dueño autenticado.
     almacen.guardar(
-        Evento.crear(ana, kind: 78, content: 'privado', createdAt: ahora - 10));
+        Event.create(ana, kind: 78, content: 'privado', createdAt: ahora - 10));
     // Mensaje de grupo privado: h=grupo1 oculto a anónimos.
-    almacen.guardar(Evento.crear(ana,
+    almacen.guardar(Event.create(ana,
         kind: 9,
         content: 'en grupo',
         tags: [
           ['h', 'grupo1']
         ],
         createdAt: ahora - 9));
-    final todo = [Filtro({})];
+    final todo = [Filter({})];
     expect(almacen.contar(todo), 1); // solo el de grupo, sin ocultar
     expect(almacen.contar(todo, autenticados: {ana.publica}), 2);
     expect(almacen.contar(todo), 1); // el cache no mezcla claves

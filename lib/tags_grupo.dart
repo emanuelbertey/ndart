@@ -5,13 +5,13 @@
 /// Small shared utilities used by the group modules
 /// (validation, moderation, membership, reconstruction and
 /// the read/broadcast gate) to pull values out of an
-/// [Evento]'s tags and to rebuild an [Evento] from a row of
+/// [Event]'s tags and to rebuild an [Event] from a row of
 /// the `events` table.
 library;
 
 import 'dart:convert';
 
-import 'evento.dart';
+import 'event.dart';
 
 /// Todos los tags [nombre] de [e].
 ///
@@ -19,7 +19,7 @@ import 'evento.dart';
 /// in the event. Empty tags are skipped; a matching tag is
 /// returned as stored, even when it carries no value after
 /// its name.
-List<List<String>> tagsDeGrupo(Evento e, String nombre) => [
+List<List<String>> tagsDeGrupo(Event e, String nombre) => [
       for (final t in e.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
@@ -32,7 +32,7 @@ List<List<String>> tagsDeGrupo(Evento e, String nombre) => [
 /// no value. Only the first match is considered: a later tag
 /// of the same name with a value does not rescue an empty
 /// first one.
-String? tag1DeGrupo(Evento e, String nombre) {
+String? tag1DeGrupo(Event e, String nombre) {
   // Primer tag de ese nombre, sin armar la lista de todos: un
   // evento puede traer 2.000 tags y esto corre en difusión.
   // First tag of that name, without building the full list:
@@ -45,16 +45,16 @@ String? tag1DeGrupo(Evento e, String nombre) {
   return null;
 }
 
-/// Evento desde una fila de la tabla `events`.
+/// Event desde una fila de la tabla `events`.
 ///
-/// Rebuilds an [Evento] from one row [f] of the `events`
+/// Rebuilds an [Event] from one row [f] of the `events`
 /// table, reading the `id`, `pubkey`, `created_at`, `kind`,
 /// `tags` (JSON text), `content` and `sig` columns. Tag
 /// values are stringified, so a row stored by another writer
 /// still yields the usual list-of-strings shape. The event
 /// is not re-validated here; callers that need that check
-/// [Evento.validar] themselves.
-Evento eventoGrupoDesdeFila(dynamic f) => Evento(
+/// [Event.validar] themselves.
+Event eventoGrupoDesdeFila(dynamic f) => Event(
       id: f['id'] as String,
       pubkey: f['pubkey'] as String,
       createdAt: f['created_at'] as int,

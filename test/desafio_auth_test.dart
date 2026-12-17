@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
@@ -63,10 +63,10 @@ void main() {
     final ana = ClavesNostr.generar();
     cliente.enviar([
       'AUTH',
-      Evento.crear(ana, kind: 22242, content: '', tags: [
+      Event.create(ana, kind: 22242, content: '', tags: [
         ['relay', 'ws://127.0.0.1'],
         ['challenge', primero],
-      ]).aJson()
+      ]).toJson()
     ]);
     final ok = await cliente.siguiente();
     expect(ok[0], 'OK', reason: '$ok');

@@ -19,7 +19,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
 
@@ -110,7 +110,7 @@ void main() {
 
     // Info 13194 del ejemplo de la spec, público: lo ve hasta
     // el curioso amplio, y la edición reemplaza a la anterior.
-    final info = Evento.crear(servicio,
+    final info = Event.create(servicio,
         kind: 13194,
         content: 'pay_invoice get_balance get_info make_invoice lookup_invoice',
         tags: [
@@ -121,7 +121,7 @@ void main() {
     expect((await publicar(cServicio, info))[2], isTrue);
     m = await cCurioso.siguiente();
     expect(m[2]['id'], info.id, reason: 'info es público');
-    final info2 = Evento.crear(servicio,
+    final info2 = Event.create(servicio,
         kind: 13194,
         content: 'pay_invoice get_balance notifications',
         tags: [
@@ -141,7 +141,7 @@ void main() {
     print('info 13194 público y reemplazado por la edición');
 
     // Pedido pay_invoice cifrado NIP-44 de verdad.
-    final pedidoEv = Evento.crear(cliente,
+    final pedidoEv = Event.create(cliente,
         kind: 23194,
         content: cifrar(cliente, servicio, {
           'method': 'pay_invoice',
@@ -163,7 +163,7 @@ void main() {
     print('pay_invoice descifrado por el servicio: $pedido');
 
     // Marcador: si lo privado se filtró, llegaría antes.
-    final marcador = Evento.crear(cliente,
+    final marcador = Event.create(cliente,
         kind: 1, content: 'marcador', createdAt: ahora + 3);
     expect((await publicar(cCliente, marcador))[2], isTrue);
     m = await cEspia.siguiente();
@@ -172,7 +172,7 @@ void main() {
     expect(m[2]['id'], marcador.id, reason: 'curioso no ve el 23194');
 
     // Respuesta 23195 con e al pedido, cifrada NIP-44.
-    final respuestaEv = Evento.crear(servicio,
+    final respuestaEv = Event.create(servicio,
         kind: 23195,
         content: cifrar(servicio, cliente, {
           'result_type': 'pay_invoice',
@@ -193,7 +193,7 @@ void main() {
     print('respuesta descifrada por el cliente: $respuesta');
 
     // Pedido legacy sin tag encryption = NIP-04 por forma.
-    final legacy = Evento.crear(cliente,
+    final legacy = Event.create(cliente,
         kind: 23194,
         content: payloadNip04,
         tags: [
@@ -205,7 +205,7 @@ void main() {
     expect(m[2]['id'], legacy.id, reason: 'legacy NIP-04 llega');
 
     // Notificación 23197 NIP-44 al cliente.
-    final notif = Evento.crear(servicio,
+    final notif = Event.create(servicio,
         kind: 23197,
         content: cifrar(servicio, cliente, {
           'notification_type': 'payment_received',
@@ -367,7 +367,7 @@ void main() {
       final (nombre, kind, content, tags) = invalidos[i];
       final autor =
           kind == 13194 || kind == 23195 || kind == 23196 ? servicio : cliente;
-      final ev = Evento.crear(autor,
+      final ev = Event.create(autor,
           kind: kind, content: content, tags: tags, createdAt: ahora + 10 + i);
       final ok = await publicar(kind == 23194 ? cCliente : cServicio, ev);
       expect(ok[2], isFalse, reason: nombre);
@@ -382,7 +382,7 @@ void main() {
       'authors': [servicio.publica]
     });
     expect(rInfo2.eventos.map((e) => e['id']), [info2.id]);
-    final valido = Evento.crear(cliente,
+    final valido = Event.create(cliente,
         kind: 23194,
         content: payload44,
         tags: [

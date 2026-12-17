@@ -60,7 +60,7 @@ library;
 
 import 'dart:convert';
 
-import 'evento.dart';
+import 'event.dart';
 import 'limites.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -119,7 +119,7 @@ const _mimes = {
   'application/webbundle',
 };
 
-List<List<String>> _tags(Evento evento, String nombre) => [
+List<List<String>> _tags(Event evento, String nombre) => [
       for (final t in evento.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
@@ -141,7 +141,7 @@ bool _hintValido(List<String> tag) =>
 /// Tag único `["nombre", valor]` no vacío; devuelve el
 /// valor o null dejando el motivo en [motivo].
 ({String? valor, String? motivo}) _unico(
-  Evento evento,
+  Event evento,
   String nombre, {
   required bool requerido,
   required String descripcion,
@@ -181,7 +181,7 @@ bool _idAppValido(String valor) =>
 
 /// Plataformas `f`: al menos una (o exactamente una si
 /// [exactamenteUna]), del Apéndice A y sin repetir.
-String? _plataformasInvalidas(Evento evento, {bool exactamenteUna = false}) {
+String? _plataformasInvalidas(Event evento, {bool exactamenteUna = false}) {
   final fs = _tags(evento, 'f');
   if (fs.isEmpty || (exactamenteUna && fs.length != 1)) {
     return 'invalid: kind ${evento.kind} exige '
@@ -215,7 +215,7 @@ String? _plataformasInvalidas(Evento evento, {bool exactamenteUna = false}) {
   return (kind: kind, pubkey: pubkey, d: valor.substring(i2 + 1));
 }
 
-String? _fichaInvalida(Evento evento) {
+String? _fichaInvalida(Event evento) {
   final d = _unico(evento, 'd', requerido: true, descripcion: 'id de la app');
   if (d.motivo != null) return d.motivo;
   if (!_idAppValido(d.valor!)) {
@@ -284,7 +284,7 @@ String? _fichaInvalida(Evento evento) {
   return null;
 }
 
-String? _releaseInvalido(Evento evento) {
+String? _releaseInvalido(Event evento) {
   final i = _unico(evento, 'i', requerido: true, descripcion: 'id de la app');
   if (i.motivo != null) return i.motivo;
   if (!_idAppValido(i.valor!)) {
@@ -328,7 +328,7 @@ String? _releaseInvalido(Evento evento) {
   return null;
 }
 
-String? _assetInvalido(Evento evento) {
+String? _assetInvalido(Event evento) {
   final i = _unico(evento, 'i', requerido: true, descripcion: 'id de la app');
   if (i.motivo != null) return i.motivo;
   if (!_idAppValido(i.valor!)) {
@@ -438,7 +438,7 @@ String? _assetInvalido(Evento evento) {
   return null;
 }
 
-String? _curaduriaInvalida(Evento evento) {
+String? _curaduriaInvalida(Event evento) {
   final d = _unico(evento, 'd', requerido: true, descripcion: 'id del set');
   if (d.motivo != null) return d.motivo;
   for (final nombre in ['title', 'description']) {
@@ -473,7 +473,7 @@ String? _curaduriaInvalida(Evento evento) {
   return null;
 }
 
-String? _pruebaInvalida(Evento evento) {
+String? _pruebaInvalida(Event evento) {
   final d = _unico(evento, 'd', requerido: true, descripcion: 'certificado');
   if (d.motivo != null) return d.motivo;
   if (!_hex64.hasMatch(d.valor!)) {
@@ -508,7 +508,7 @@ String? _pruebaInvalida(Evento evento) {
   return null;
 }
 
-String? _catalogoInvalido(Evento evento) {
+String? _catalogoInvalido(Event evento) {
   // Privados cifrados en content (NIP-51); en texto plano
   // no entran, igual que en lists.dart.
   final contenido = evento.content.trim();
@@ -545,7 +545,7 @@ String? _catalogoInvalido(Evento evento) {
 /// (kinds 32267, 30063, 3063, 30267, 30509 and 10067) or
 /// when it is well formed under NIP-82; otherwise the
 /// rejection reason.
-String? invalidSoftwareReason(Evento evento) {
+String? invalidSoftwareReason(Event evento) {
   switch (evento.kind) {
     case 32267:
       return _fichaInvalida(evento);

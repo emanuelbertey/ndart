@@ -12,7 +12,7 @@
 /// 30617, coordenada con pubkey corta o hint http y dos
 /// `repo`. NIP-11 declara C0 en extensiones (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -35,7 +35,7 @@ void main() {
       }
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
-    final ejemplo = Evento.crear(dev,
+    final ejemplo = Event.create(dev,
         kind: 1337,
         content: 'function helloWorld() {\n'
             "  console.log('Hello, Nostr!');\n"
@@ -61,14 +61,14 @@ void main() {
     lector.enviar(['CLOSE', 'vivo']);
 
     // Mínimo: solo código, sin tags opcionales.
-    final minimo = Evento.crear(dev,
+    final minimo = Event.create(dev,
         kind: 1337, content: 'print("hola")', createdAt: ahora + 1);
     expect((await publicar(cDev, minimo))[2], isTrue);
 
     // Multi-licencia con referencia, deps y repo como
     // coordenada NIP-34 con hint; L de auto-reporte al
     // lado del l-lenguaje no lo convierte en etiqueta.
-    final completo = Evento.crear(dev,
+    final completo = Event.create(dev,
         kind: 1337,
         content: 'fn main() {}',
         tags: [
@@ -87,7 +87,7 @@ void main() {
     expect((await publicar(cDev, completo))[2], isTrue);
 
     // Lenguaje con símbolos: c++ vale en minúscula.
-    final cpp = Evento.crear(dev,
+    final cpp = Event.create(dev,
         kind: 1337,
         content: 'int main() { return 0; }',
         tags: [
@@ -97,7 +97,7 @@ void main() {
         createdAt: ahora + 3);
     expect((await publicar(cDev, cpp))[2], isTrue);
 
-    // Filtro por lenguaje.
+    // Filter por lenguaje.
     var r = await pedir(lector, 'q-rust', {
       'kinds': [1337],
       '#l': ['rust']
@@ -227,7 +227,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, contenido, tags) = invalidos[i];
-      final ev = Evento.crear(dev,
+      final ev = Event.create(dev,
           kind: 1337,
           content: contenido,
           tags: tags,

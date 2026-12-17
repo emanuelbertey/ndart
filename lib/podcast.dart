@@ -31,7 +31,7 @@
 /// already handled by NIP-01/SQLite.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 // Media type de audio: audio/<subtipo> con parámetros opcionales
@@ -56,7 +56,7 @@ bool _urlWebValida(String valor) {
 /// Returns null when [evento] is not an F4 podcast, episode
 /// or list kind, or when it is well formed; otherwise
 /// returns the rejection reason.
-String? invalidPodcastReason(Evento evento) {
+String? invalidPodcastReason(Event evento) {
   if (!const {54, 10054, 10064, 10154}.contains(evento.kind)) {
     return null;
   }

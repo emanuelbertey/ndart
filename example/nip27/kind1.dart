@@ -19,20 +19,20 @@
 //   dart run example/nip27/kind1.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip21.dart';
 import 'package:ndart/referencias_texto.dart';
 
 void main() {
   final autora = ClavesNostr.generar();
   final mencionado = ClavesNostr.generar();
-  final citada = Evento.crear(mencionado, kind: 1, content: 'hola');
+  final citada = Event.create(mencionado, kind: 1, content: 'hola');
 
   // The note text carries both references; the tags that
   // notify them come from the text itself, deduplicated.
   final texto = 'mirá ${uriNpub(mencionado.publica)}, '
       'citó esto: ${uriNote(citada.id)}';
-  final nota = Evento.crear(
+  final nota = Event.create(
     autora,
     kind: 1,
     content: texto,

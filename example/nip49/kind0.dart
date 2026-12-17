@@ -21,7 +21,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/nip49.dart';
 
@@ -49,7 +49,7 @@ void main() {
 
   // The recovered key signs like any other key; a kind 0
   // profile is the usual first event for an identity.
-  final profile = Evento.crear(
+  final profile = Event.create(
     restored,
     kind: 0,
     content: jsonEncode({'name': 'backup-example'}),

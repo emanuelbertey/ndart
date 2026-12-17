@@ -18,7 +18,7 @@
 /// (no 65/66).
 import 'package:ndart/claves.dart';
 import 'package:ndart/comando_slash.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 import 'package:test/test.dart';
 
@@ -60,7 +60,7 @@ void main() {
           ['s', 'tag:h:62af9b0'],
           ['s', 'relay:wss://relay.example'],
         ];
-    final def = Evento.crear(servicio,
+    final def = Event.create(servicio,
         kind: 31992,
         content: '',
         tags: tagsBan('Ban a user'),
@@ -71,20 +71,20 @@ void main() {
     expect(m[2]['id'], def.id);
 
     // Edición: mismo autor+kind+d reemplaza; la vieja no pisa.
-    final def2 = Evento.crear(servicio,
+    final def2 = Event.create(servicio,
         kind: 31992,
         content: '',
         tags: tagsBan('Ban a user (v2)'),
         createdAt: ahora + 10);
     expect((await publicar(cServicio, def2))[2], isTrue);
     expect((await cLector.siguiente())[2]['id'], def2.id);
-    final defVieja = Evento.crear(servicio,
+    final defVieja = Event.create(servicio,
         kind: 31992, content: '', tags: tagsBan('Viejo'), createdAt: ahora + 5);
     expect((await publicar(cServicio, defVieja))[2], isTrue);
 
     // Otro `d` del mismo servicio convive: /poll con enum,
     // bool y number para ejercitar el parser tipado.
-    final defPoll = Evento.crear(servicio,
+    final defPoll = Event.create(servicio,
         kind: 31992,
         content: '',
         tags: [
@@ -102,7 +102,7 @@ void main() {
 
     // Instalados: lista 10992 con `a` a la definición.
     final coord = '31992:${servicio.publica}:8f2c1a';
-    final instalados = Evento.crear(usuaria,
+    final instalados = Event.create(usuaria,
         kind: 10992,
         content: '',
         tags: [
@@ -114,10 +114,10 @@ void main() {
 
     // Invocación: texto plano en kind 9 del grupo del alcance,
     // con calificador y arg pubkey en forma nostr:npub.
-    final invocacion = Evento.crear(usuaria,
+    final invocacion = Event.create(usuaria,
         kind: 9,
-        content: '/ban@nostr:${codificarNpub(servicio.publica)} '
-            'nostr:${codificarNpub(molesto.publica)} '
+        content: '/ban@nostr:${encodeNpub(servicio.publica)} '
+            'nostr:${encodeNpub(molesto.publica)} '
             'repeatedly spamming links',
         tags: [
           ['h', '62af9b0']
@@ -134,7 +134,7 @@ void main() {
       '/banana no es /ban',
       '/ban sin argumentos',
     ].indexed) {
-      final nota = Evento.crear(usuaria,
+      final nota = Event.create(usuaria,
           kind: 1, content: texto, tags: [], createdAt: ahora + 14 + i);
       expect((await publicar(cUsuaria, nota))[2], isTrue, reason: texto);
     }
@@ -166,7 +166,7 @@ void main() {
     // Sin saber el relay, el alcance relay: no incluye.
     expect(alcanceSlashIncluye(definicion, invocacion), isFalse);
     // Kind fuera de alcance y grupo distinto quedan fuera.
-    final notaKind1 = Evento.crear(usuaria,
+    final notaKind1 = Event.create(usuaria,
         kind: 1,
         content: invocacion.content,
         tags: [
@@ -177,7 +177,7 @@ void main() {
         alcanceSlashIncluye(definicion, notaKind1,
             urlRelay: 'wss://relay.example'),
         isFalse);
-    final otroGrupo = Evento.crear(usuaria,
+    final otroGrupo = Event.create(usuaria,
         kind: 9,
         content: invocacion.content,
         tags: [
@@ -190,13 +190,13 @@ void main() {
         isFalse);
 
     final valores = invocacionSlash(definicion, invocacion);
-    expect(valores?['target'], 'nostr:${codificarNpub(molesto.publica)}');
+    expect(valores?['target'], 'nostr:${encodeNpub(molesto.publica)}');
     expect(valores?['reason'], 'repeatedly spamming links');
     // Calificador pelado y target hex también parsean; sin
     // reason (opcional) también.
-    final pelada = Evento.crear(usuaria,
+    final pelada = Event.create(usuaria,
         kind: 9,
-        content: '/ban@${codificarNpub(servicio.publica)} '
+        content: '/ban@${encodeNpub(servicio.publica)} '
             '${molesto.publica}',
         tags: [
           ['h', '62af9b0']
@@ -205,17 +205,17 @@ void main() {
     expect(invocacionSlash(definicion, pelada), {'target': molesto.publica});
     // Calificador a otro ejecutor, falta el requerido y
     // /banana no son invocación de esta definición.
-    final ajena = Evento.crear(usuaria,
+    final ajena = Event.create(usuaria,
         kind: 9,
-        content: '/ban@nostr:${codificarNpub(molesto.publica)} '
+        content: '/ban@nostr:${encodeNpub(molesto.publica)} '
             '${molesto.publica} x',
         tags: [],
         createdAt: ahora + 23);
     expect(invocacionSlash(definicion, ajena), isNull);
-    final sinTarget = Evento.crear(usuaria,
+    final sinTarget = Event.create(usuaria,
         kind: 9, content: '/ban', tags: [], createdAt: ahora + 24);
     expect(invocacionSlash(definicion, sinTarget), isNull);
-    final banana = Evento.crear(usuaria,
+    final banana = Event.create(usuaria,
         kind: 9,
         content: '/banana ${molesto.publica}',
         tags: [],
@@ -224,7 +224,7 @@ void main() {
 
     // /poll: enum fuera de opciones y token de más no parsean.
     final defPollP = DefinicionSlash.desdeEvento(defPoll);
-    Evento invPoll(String content, int t) => Evento.crear(usuaria,
+    Event invPoll(String content, int t) => Event.create(usuaria,
         kind: 9, content: content, tags: [], createdAt: t);
     expect(
         invocacionSlash(defPollP, invPoll('/poll mate abierta 3', ahora + 26)),
@@ -402,7 +402,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, claves, kind, tags) = invalidos[i];
-      final ev = Evento.crear(claves,
+      final ev = Event.create(claves,
           kind: kind, content: '', tags: tags, createdAt: ahora + 100 + i);
       final ok = await publicar(cServicio, ev);
       expect(ok[2], isFalse, reason: nombre);

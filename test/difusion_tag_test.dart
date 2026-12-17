@@ -10,7 +10,7 @@
 /// no recibe, reemplazar/CLOSE bajan la suscripción del índice.
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -35,14 +35,14 @@ void main() {
 
     Future<List<String>> publicarYJuntar(int kind,
         {List<List<String>>? tags}) async {
-      final ev = Evento.crear(claves,
+      final ev = Event.create(claves,
           kind: kind,
           content: 'nota ${n++}',
           tags: tags ??
               [
                 ['e', 'a' * 64]
               ]);
-      pub.enviar(['EVENT', ev.aJson()]);
+      pub.enviar(['EVENT', ev.toJson()]);
       final ok = await pub.siguiente();
       expect(ok[0], 'OK');
       expect(ok[2], isTrue, reason: '$ok');
@@ -124,7 +124,7 @@ void main() {
           ['t', 'nostr']
         ]),
         unorderedEquals(['muchos', 'sin-kinds-tag', 'tag', 'union']));
-    // Evento con los dos valores de la unión: union una vez.
+    // Event con los dos valores de la unión: union una vez.
     expect(
         await publicarYJuntar(1, tags: [
           ['t', 'nostr'],

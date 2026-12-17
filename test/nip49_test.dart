@@ -88,8 +88,8 @@ void main() {
 
   test('rechazos: formato, versión, logN inflado, AAD tocado', () {
     final nc = cifrarClavePrivadaNip49(sec, 'mate', logN: 10);
-    final (_, carga) = bech32Decodificar(nc);
-    String conCarga(List<int> c) => bech32Codificar('ncryptsec', c);
+    final (_, carga) = bech32Decode(nc);
+    String conCarga(List<int> c) => bech32Encode('ncryptsec', c);
     expect(() => descifrarClavePrivadaNip49('nsec1qqqq', 'mate'),
         throwsFormatException);
     expect(

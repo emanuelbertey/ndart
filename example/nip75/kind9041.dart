@@ -21,13 +21,13 @@
 //   dart run example/nip75/kind9041.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/zap_target.dart';
 
 void main() {
   final author = ClavesNostr.generar();
 
-  final valid = Evento.crear(
+  final valid = Event.create(
     author,
     kind: kindZapTarget,
     content: 'Help us print the community zine.',
@@ -44,7 +44,7 @@ void main() {
   print('valid event rejected for: '
       '${invalidZapTargetReason(valid)}');
 
-  final invalid = Evento.crear(
+  final invalid = Event.create(
     author,
     kind: kindZapTarget,
     content: 'Help us print the community zine.',

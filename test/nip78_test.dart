@@ -9,7 +9,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -34,7 +34,7 @@ void main() {
     final cBeto = await rt.conectar();
     final cAnon = await rt.conectar();
 
-    final ajustes = Evento.crear(ana,
+    final ajustes = Event.create(ana,
         kind: 30078,
         content: jsonEncode({'tema': 'oscuro'}),
         tags: [
@@ -81,7 +81,7 @@ void main() {
     // reemplaza; dos 78 del mismo grupo coexisten.
     await autenticar(cAna, ana);
     expect((await publicar(cAna, ajustes))[2], isTrue);
-    final ajustes2 = Evento.crear(ana,
+    final ajustes2 = Event.create(ana,
         kind: 30078,
         content: jsonEncode({'tema': 'claro'}),
         tags: [
@@ -91,7 +91,7 @@ void main() {
     expect((await publicar(cAna, ajustes2))[2], isTrue);
     final notas = [
       for (var i = 0; i < 2; i++)
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 78,
             content: 'dato $i',
             tags: [
@@ -152,7 +152,7 @@ void main() {
     // EOSE con pista auth posible: lo guardado de Ana es 78/30078
     // y quedó oculto para Beto.
     expect((await cBeto.siguiente())[0], 'EOSE');
-    final nota78 = Evento.crear(ana,
+    final nota78 = Event.create(ana,
         kind: 78,
         content: 'dato vivo',
         tags: [
@@ -160,7 +160,7 @@ void main() {
         ],
         createdAt: ahora + 10);
     expect((await publicar(cAna, nota78))[2], isTrue);
-    final publica = Evento.crear(ana,
+    final publica = Event.create(ana,
         kind: 1, content: 'hola a todos', createdAt: ahora + 11);
     expect((await publicar(cAna, publica))[2], isTrue);
     m = await cBeto.siguiente();
@@ -171,7 +171,7 @@ void main() {
 
     // 5) Autenticado como otro tampoco publica lo ajeno.
     final ajeno =
-        Evento.crear(ana, kind: 78, content: 'robado', createdAt: ahora + 12);
+        Event.create(ana, kind: 78, content: 'robado', createdAt: ahora + 12);
     ok = await publicar(cBeto, ajeno);
     expect(ok[2], isFalse);
     expect(ok[3], contains('auth-required'));
@@ -194,7 +194,7 @@ void main() {
       ),
     ];
     for (var i = 0; i < invalidos.length; i++) {
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 30078,
           content: '{}',
           tags: invalidos[i].$2,

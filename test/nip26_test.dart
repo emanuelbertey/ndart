@@ -11,7 +11,7 @@
 /// NIP-11 declara 26 (no 65/66).
 import 'package:ndart/claves.dart';
 import 'package:ndart/delegacion.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -39,7 +39,7 @@ void main() {
     // Ejemplo de la spec: kind=1 en ventana de 30 días.
     final condiciones =
         'kind=1&created_at>${ahora - 60}&created_at<${ahora + 2592000}';
-    final delegada = Evento.crear(delegado,
+    final delegada = Event.create(delegado,
         kind: 1,
         content: 'hola de parte del delegante',
         tags: [tagDelegacion(delegante, delegado.publica, condiciones)],
@@ -52,7 +52,7 @@ void main() {
     expect(m[2]['tags'], contains(equals(delegada.tags[0])));
 
     // Varios kind= en la misma delegación: cualquiera vale.
-    final multi = Evento.crear(delegado,
+    final multi = Event.create(delegado,
         kind: 1,
         content: 'kind entre varios',
         tags: [
@@ -65,7 +65,7 @@ void main() {
     expect(m[2]['id'], multi.id);
 
     // Sin tag entra como siempre, sin delegación que validar.
-    final propia = Evento.crear(delegado,
+    final propia = Event.create(delegado,
         kind: 1, content: 'nota propia', createdAt: ahora + 2);
     expect((await publicar(cDelegado, propia))[2], isTrue);
     m = await cLector.siguiente();
@@ -160,7 +160,7 @@ void main() {
       ),
     ];
     for (final (nombre, tags, creado) in invalidos) {
-      final ev = Evento.crear(delegado,
+      final ev = Event.create(delegado,
           kind: 1, content: 'no debería entrar', tags: tags, createdAt: creado);
       final ok = await publicar(cDelegado, ev);
       expect(ok[2], isFalse, reason: nombre);
@@ -192,8 +192,8 @@ void main() {
     final otro = ClavesNostr.generar();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final tag = tagDelegacion(delegante, delegado.publica, 'kind=1');
-    Evento nota(ClavesNostr autor, List<List<String>> tags, String texto) =>
-        Evento.crear(autor,
+    Event nota(ClavesNostr autor, List<List<String>> tags, String texto) =>
+        Event.create(autor,
             kind: 1, content: texto, tags: tags, createdAt: ahora);
 
     expect(motivoDelegacionInvalida(nota(delegado, [tag], 'una')), isNull);

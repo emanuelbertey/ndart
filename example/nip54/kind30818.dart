@@ -16,7 +16,7 @@
 //   dart run example/nip54/kind30818.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/wiki.dart';
 
 void main() {
@@ -25,7 +25,7 @@ void main() {
   // The topic name must be normalized before it goes in `d`.
   print('normalized d: ${normalizeDTagWiki("What's Up?")}');
 
-  final articulo = Evento.crear(
+  final articulo = Event.create(
     autor,
     kind: kindArticleWiki,
     content: 'A wiki is a hypertext publication collaboratively '
@@ -43,7 +43,7 @@ void main() {
   print('rejection reason: ${invalidWikiReason(articulo)}');
 
   // An unnormalized `d` would split the topic in two.
-  final sinNormalizar = Evento.crear(
+  final sinNormalizar = Event.create(
     autor,
     kind: kindArticleWiki,
     content: 'About the wiki.',

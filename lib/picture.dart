@@ -46,7 +46,7 @@
 /// verifies its hash: that is the client's job.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 const _mimesFoto = {
   'image/apng',
@@ -83,7 +83,7 @@ bool _urlRelayValida(String valor) {
 /// `key value` pair with a `url` and known fields in shape.
 /// The returned reason is ready to send back in an
 /// `OK`/`CLOSED` message.
-String? invalidPictureReason(Evento evento) {
+String? invalidPictureReason(Event evento) {
   if (evento.kind != 20) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)

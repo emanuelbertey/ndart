@@ -13,7 +13,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
 
@@ -43,7 +43,7 @@ void main() {
     // 30382: ejemplo de la spec (rank 89) + followers, horas
     // activas, temas comunes t como string libre (no hashtag
     // NIP-24) e hint p al relay de la usuaria.
-    final sobreAna = Evento.crear(proveedor,
+    final sobreAna = Event.create(proveedor,
         kind: 30382,
         content: '',
         tags: [
@@ -64,7 +64,7 @@ void main() {
 
     // Reemplazo: mismo proveedor+kind+d, rank nuevo; el
     // viejo deja de servirse.
-    final sobreAnaV2 = Evento.crear(proveedor,
+    final sobreAnaV2 = Event.create(proveedor,
         kind: 30382,
         content: '',
         tags: [
@@ -77,10 +77,10 @@ void main() {
 
     // 30383 sobre una nota, 30384 sobre un artículo
     // direccionable, 30385 sobre un ISBN (NIP-73).
-    final nota = Evento.crear(ana,
+    final nota = Event.create(ana,
         kind: 1, content: 'nota calificada', createdAt: ahora + 2);
     expect((await publicar(cAna, nota))[2], isTrue);
-    final sobreNota = Evento.crear(proveedor,
+    final sobreNota = Event.create(proveedor,
         kind: 30383,
         content: '',
         tags: [
@@ -92,7 +92,7 @@ void main() {
         ],
         createdAt: ahora + 3);
     final coordenada = '30023:${ana.publica}:mi-articulo';
-    final sobreArticulo = Evento.crear(proveedor,
+    final sobreArticulo = Event.create(proveedor,
         kind: 30384,
         content: '',
         tags: [
@@ -102,7 +102,7 @@ void main() {
           ['reaction_cnt', '8'],
         ],
         createdAt: ahora + 4);
-    final sobreLibro = Evento.crear(proveedor,
+    final sobreLibro = Event.create(proveedor,
         kind: 30385,
         content: '',
         tags: [
@@ -121,7 +121,7 @@ void main() {
 
     // 10040 público: dos proveedores para 30382:rank (como
     // el ejemplo de la spec) y uno para zap_amt_sent.
-    final proveedores = Evento.crear(ana,
+    final proveedores = Event.create(ana,
         kind: 10040,
         content: '',
         tags: [
@@ -138,7 +138,7 @@ void main() {
     final listaPrivada = jsonEncode([
       ['30383:rank', proveedor.publica, 'wss://nip85.example.com'],
     ]);
-    final privado = Evento.crear(otroProveedor,
+    final privado = Event.create(otroProveedor,
         kind: 10040,
         content: cifrarParaNip44(
             listaPrivada, otroProveedor.privada, otroProveedor.publica),
@@ -365,7 +365,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, kind, tags, content) = invalidos[i];
-      final ev = Evento.crear(proveedor,
+      final ev = Event.create(proveedor,
           kind: kind, content: content, tags: tags, createdAt: ahora + 20 + i);
       final ok = await publicar(cProv, ev);
       expect(ok[2], isFalse, reason: nombre);

@@ -17,7 +17,7 @@
 
 import 'package:ndart/chat_c7.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
@@ -25,14 +25,14 @@ void main() {
 
   // A chat message in the "general" channel.
   final hello =
-      Evento.crear(ana, kind: kindChatC7, content: 'hello chat', tags: [
+      Event.create(ana, kind: kindChatC7, content: 'hello chat', tags: [
     ['h', 'general'],
   ]);
   print('message kind ${hello.kind}: ${hello.content}');
   print('valid: ${invalidChatC7Reason(hello) == null}');
 
   // A reply quoting the parent message with a `q` tag.
-  final reply = Evento.crear(beto, kind: kindChatC7, content: 'hi ana', tags: [
+  final reply = Event.create(beto, kind: kindChatC7, content: 'hi ana', tags: [
     ['h', 'general'],
     ['q', hello.id, 'wss://relay.example.com', ana.publica],
   ]);
@@ -41,11 +41,11 @@ void main() {
 
   // Malformed chats are rejected with a reason: blank content
   // and a `q` tag whose event id is not hex64.
-  final blank = Evento.crear(ana, kind: kindChatC7, content: '   ');
+  final blank = Event.create(ana, kind: kindChatC7, content: '   ');
   print('blank rejected: ${invalidChatC7Reason(blank)}');
 
   final badQuote =
-      Evento.crear(ana, kind: kindChatC7, content: 'broken', tags: [
+      Event.create(ana, kind: kindChatC7, content: 'broken', tags: [
     ['q', 'not-hex'],
   ]);
   print('bad q rejected: ${invalidChatC7Reason(badQuote)}');

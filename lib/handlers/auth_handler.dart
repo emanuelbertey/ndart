@@ -21,7 +21,7 @@ library;
 import '../conexion_ws.dart';
 
 import '../autenticacion.dart';
-import '../evento.dart';
+import '../event.dart';
 import '../pool_verificacion.dart';
 import '../sesion.dart';
 
@@ -63,7 +63,7 @@ String _motivoSinCupo(Sesion sesion) =>
 /// old one, and the pubkey cap is re-checked so a parallel burst
 /// of AUTH messages cannot exceed it.
 void alAuth(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
-  final evento = mensaje.length >= 2 ? Evento.desdeJson(mensaje[1]) : null;
+  final evento = mensaje.length >= 2 ? Event.fromJson(mensaje[1]) : null;
   if (evento == null) {
     sesion.enviar(ws, ['NOTICE', 'error: AUTH mal formado']);
     return;
@@ -84,15 +84,15 @@ void alAuth(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     sesion.enviar(ws, ['OK', evento.id, false, _motivoSinCupo(sesion)]);
     return;
   }
-  // Mismo cache id+sig que EVENT (ver evento_handler.dart):
+  // Mismo cache id+sig que EVENT (ver event_handler.dart):
   // motivoAuthSinFirma ya probó que el id es el hash de los
   // campos, así que repetir el mismo AUTH —válido o con firma
   // basura— no vuelve a pagar Schnorr en el pool.
-  // Same id+sig cache as EVENT (see evento_handler.dart):
+  // Same id+sig cache as EVENT (see event_handler.dart):
   // motivoAuthSinFirma already proved the id is the hash of
   // the fields, so repeating the same AUTH, valid or with a
   // garbage signature, does not pay Schnorr in the pool again.
-  final firmaCache = Evento.firmaEnCache(evento.id, evento.sig);
+  final firmaCache = Event.signatureInCache(evento.id, evento.sig);
   if (firmaCache == false) {
     sesion.enviar(
         ws, ['OK', evento.id, false, 'invalid: firma Schnorr no verifica']);
@@ -105,7 +105,7 @@ void alAuth(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     firma = sesion.poolVerificacion
         .verificar(evento.pubkey, evento.id, evento.sig)
         ?.then((resultado) {
-      Evento.guardarFirmaEnCache(
+      Event.storeSignatureInCache(
           evento.id, evento.sig, resultado == ResultadoFirma.valida);
       return resultado;
     });

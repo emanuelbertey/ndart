@@ -12,7 +12,7 @@
 /// spec y reclamo repetido (también cambiando el caso); NIP-11
 /// declara 39 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -38,7 +38,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // Ejemplo de la spec + bluesky/discord/desconocida/extra.
-    final completa = Evento.crear(ana,
+    final completa = Event.create(ana,
         kind: 10011,
         content: '',
         tags: [
@@ -63,7 +63,7 @@ void main() {
     cLector.enviar(['CLOSE', 'identidades']);
 
     // Beto: mastodon con puerto en la instancia.
-    final deBeto = Evento.crear(beto,
+    final deBeto = Event.create(beto,
         kind: 10011,
         content: '',
         tags: [
@@ -86,7 +86,7 @@ void main() {
     print('filtros #i y autor: OK');
 
     // Tag i en kind 1 es NIP-73, no se valida como NIP-39.
-    final nota = Evento.crear(ana,
+    final nota = Event.create(ana,
         kind: 1,
         content: 'leyendo este libro',
         tags: [
@@ -97,7 +97,7 @@ void main() {
     expect((await publicar(cAna, nota))[2], isTrue);
 
     // Reemplazo: la lista nueva pisa a la anterior.
-    final actualizada = Evento.crear(ana,
+    final actualizada = Event.create(ana,
         kind: 10011,
         content: '',
         tags: [
@@ -244,7 +244,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, content, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 10011,
           content: content,
           tags: tags,
@@ -261,7 +261,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {actualizada.id});
 
     // Lista vacía: retira los reclamos de Ana, Beto sigue.
-    final retiro = Evento.crear(ana,
+    final retiro = Event.create(ana,
         kind: 10011, content: '', tags: [], createdAt: ahora + 200);
     expect((await publicar(cAna, retiro))[2], isTrue);
     r = await pedir(cLector, 'q5', {

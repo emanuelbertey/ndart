@@ -21,7 +21,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   // In a running relay this is its persistent identity key;
@@ -32,7 +32,7 @@ void main() {
   // The author is the relay, never the member. The role id
   // ("admin") refers to a kind 33534 role definition; omit
   // it for a member with no role.
-  final list = Evento.crear(
+  final list = Event.create(
     relay,
     kind: 13534,
     content: '',
@@ -44,8 +44,8 @@ void main() {
 
   // Full validation: format, id hash and Schnorr signature.
   // It returns null when the event is valid.
-  final motivo = list.validar();
+  final motivo = list.validate();
   print('valid: ${motivo == null}');
   print('relay pubkey: ${list.pubkey}');
-  print(const JsonEncoder.withIndent('  ').convert(list.aJson()));
+  print(const JsonEncoder.withIndent('  ').convert(list.toJson()));
 }

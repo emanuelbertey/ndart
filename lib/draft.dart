@@ -83,7 +83,7 @@
 /// holding any keys.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 import 'nip44.dart';
 
 /// Kinds privados NIP-37.
@@ -116,7 +116,7 @@ final _kindCanonico = RegExp(r'^(0|[1-9]\d*)$');
 /// without repeats and never 31234 (the draft is of
 /// *another* kind). Returns a rejection reason if any is
 /// malformed, or if [requerido] and there is none.
-String? _motivoTagsK(Evento evento, {required bool requerido}) {
+String? _motivoTagsK(Event evento, {required bool requerido}) {
   final ks = [
     for (final t in evento.tags)
       if (t.isNotEmpty && t[0] == 'k') t,
@@ -151,7 +151,7 @@ String? _motivoTagsK(Evento evento, {required bool requerido}) {
 /// NIP-44 payload is never decrypted, and who may publish
 /// or read the event is enforced elsewhere (see the library
 /// documentation above).
-String? invalidDraftReason(Evento evento) {
+String? invalidDraftReason(Event evento) {
   String invalido(String detalle) => 'invalid: $detalle (NIP-37)';
   switch (evento.kind) {
     case 31234:

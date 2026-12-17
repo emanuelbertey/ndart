@@ -18,7 +18,7 @@ import '../wallet.dart';
 import '../calendar.dart';
 import '../channel.dart';
 import '../live.dart';
-import '../evento.dart';
+import '../event.dart';
 import '../remote_signing.dart';
 import '../picture.dart';
 import '../gift_wrap.dart';
@@ -57,7 +57,7 @@ import '../video.dart';
 /// a shared topic, not a hashtag. The detailed shape
 /// rules live in each NIP's own validator; this function
 /// only chains them.
-String? motivoMultimediaInvalido(Evento evento) {
+String? motivoMultimediaInvalido(Event evento) {
   // NIP-94: metadata de archivo kind 1063 bien formada
   // (url/m/x/ox obligatorios; size/dim/magnet/i/thumb/fallback).
   final motivoArchivo = invalidFileReason(evento);

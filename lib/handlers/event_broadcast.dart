@@ -17,7 +17,7 @@ import '../wallet.dart';
 import '../draft.dart';
 import '../app_data.dart';
 import '../difusion.dart';
-import '../evento.dart';
+import '../event.dart';
 import '../remote_signing.dart';
 import '../gift_wrap.dart';
 import '../porton_grupo.dart';
@@ -43,7 +43,7 @@ import '../sesion.dart';
 /// drafts only to their authenticated owner, and private/hidden
 /// NIP-29 groups only to authenticated members. The event is
 /// encoded only once and per subId only the prefix is prepended.
-void difundirEvento(Sesion sesion, Evento evento) {
+void broadcastEvent(Sesion sesion, Event evento) {
   // NIP-17/59: destinatarios del gift wrap (1059 guardado y
   // 21059 efímero), una sola vez por evento (antes se rearmaba
   // la lista por cada cliente conectado).
@@ -147,7 +147,7 @@ void difundirEvento(Sesion sesion, Evento evento) {
       });
   for (final sub in sesion.candidatas(evento)) {
     if (!pasa(sub.ws)) continue;
-    if (sub.filtros.any((f) => f.coincide(evento))) {
+    if (sub.filtros.any((f) => f.matches(evento))) {
       sesion.enviarBytes(sub.ws, textos.para(sub.subId));
     }
   }

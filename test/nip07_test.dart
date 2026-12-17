@@ -36,11 +36,11 @@ void main() {
     ]);
     expect(firmado.id, matches(RegExp(r'^[0-9a-f]{64}$')));
     expect(firmado.sig, matches(RegExp(r'^[0-9a-f]{128}$')));
-    expect(firmado.validar(), isNull);
+    expect(firmado.validate(), isNull);
 
     // Desde el objeto de la página: id/pubkey/sig extra se
     // ignoran, los pone el firmante.
-    final desdePagina = EventoSinFirmar.desdeJson({
+    final desdePagina = EventoSinFirmar.fromJson({
       'created_at': 1700000001,
       'kind': 1,
       'tags': [
@@ -54,8 +54,8 @@ void main() {
     final firmado2 = await ana.signEvent(desdePagina);
     expect(firmado2.pubkey, pubAna);
     expect(firmado2.id, isNot('00' * 32));
-    expect(firmado2.validar(), isNull);
-    expect(desdePagina.aJson().keys, ['created_at', 'kind', 'tags', 'content']);
+    expect(firmado2.validate(), isNull);
+    expect(desdePagina.toJson().keys, ['created_at', 'kind', 'tags', 'content']);
 
     // nip44 opcional presente: ida y vuelta entre ventanas, y
     // un tercero no descifra lo cifrado para Beto.
@@ -91,7 +91,7 @@ void main() {
       {'created_at': 1, 'kind': 1, 'tags': 't', 'content': 'x'},
       {'created_at': 1, 'kind': 1, 'tags': []},
     ]) {
-      expect(() => EventoSinFirmar.desdeJson(malo), throwsFormatException,
+      expect(() => EventoSinFirmar.fromJson(malo), throwsFormatException,
           reason: '$malo');
     }
     await expectLater(ana.nip44!.encrypt('no-es-hex', 'x'), throwsA(anything));

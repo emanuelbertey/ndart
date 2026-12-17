@@ -14,14 +14,14 @@
 //   dart run example/nip29/kind39001.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final relay = ClavesNostr.generar();
   final admin = ClavesNostr.generar();
 
   // The relay publishes the admin list for group "club".
-  final admins = Evento.crear(
+  final admins = Event.create(
     relay,
     kind: 39001,
     content: '',
@@ -31,7 +31,7 @@ void main() {
     ],
   );
   print('group-admins kind: ${admins.kind}, '
-      'valid: ${admins.validar() == null}');
+      'valid: ${admins.validate() == null}');
 
   // Each `p` tag names an admin pubkey and their role.
   for (final tag in admins.tags.where((t) => t.first == 'p')) {

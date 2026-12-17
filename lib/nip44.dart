@@ -41,15 +41,15 @@ Uint8List _hmac(List<int> clave, List<int> datos) =>
 /// conv(a, B) == conv(b, A). Both keys are 64 lowercase hex
 /// characters; throws [FormatException] for malformed keys, a
 /// private key out of range, or a public key off the curve.
-Uint8List claveConversacionNip44(String privadaHex, String publicaHex) {
-  if (!_hex64.hasMatch(privadaHex) || !_hex64.hasMatch(publicaHex)) {
+Uint8List claveConversacionNip44(String privadaHex, String publicKeyHex) {
+  if (!_hex64.hasMatch(privadaHex) || !_hex64.hasMatch(publicKeyHex)) {
     throw FormatException('NIP-44: claves de 64 hex en minúscula');
   }
   final d = aEntero(hexABytes(privadaHex));
   if (d == BigInt.zero || d >= n) {
     throw FormatException('NIP-44: clave privada fuera de rango');
   }
-  final punto = levantarX(aEntero(hexABytes(publicaHex)));
+  final punto = levantarX(aEntero(hexABytes(publicKeyHex)));
   if (punto == null) {
     throw FormatException('NIP-44: clave pública fuera de la curva');
   }
@@ -233,16 +233,16 @@ String descifrarNip44(String payload, List<int> conversacion) {
   return utf8.decode(relleno.sublist(prefijo, prefijo + largo));
 }
 
-/// Atajo de cliente: cifra de [privadaHex] para [publicaHex].
+/// Atajo de cliente: cifra de [privadaHex] para [publicKeyHex].
 ///
 /// Client shortcut: encrypts [texto] from [privadaHex] to
-/// [publicaHex], deriving the conversation key first.
-String cifrarParaNip44(String texto, String privadaHex, String publicaHex) =>
-    cifrarNip44(texto, claveConversacionNip44(privadaHex, publicaHex));
+/// [publicKeyHex], deriving the conversation key first.
+String cifrarParaNip44(String texto, String privadaHex, String publicKeyHex) =>
+    cifrarNip44(texto, claveConversacionNip44(privadaHex, publicKeyHex));
 
-/// Atajo de cliente: descifra lo que mandó [publicaHex].
+/// Atajo de cliente: descifra lo que mandó [publicKeyHex].
 ///
 /// Client shortcut: decrypts a [payload] sent by
-/// [publicaHex] to the owner of [privadaHex].
-String descifrarDeNip44(String payload, String privadaHex, String publicaHex) =>
-    descifrarNip44(payload, claveConversacionNip44(privadaHex, publicaHex));
+/// [publicKeyHex] to the owner of [privadaHex].
+String descifrarDeNip44(String payload, String privadaHex, String publicKeyHex) =>
+    descifrarNip44(payload, claveConversacionNip44(privadaHex, publicKeyHex));

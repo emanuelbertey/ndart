@@ -1,17 +1,17 @@
 /// Difusión: los bytes por subId (prefijo + evento codificado
 /// una vez, lib/difusion.dart) tienen que ser idénticos al
-/// utf8.encode(jsonEncode(['EVENT', subId, evento.aJson()]))
+/// utf8.encode(jsonEncode(['EVENT', subId, evento.toJson()]))
 /// de antes, con escapes y unicode, y el mismo subId reusa
 /// los mismos bytes cacheados (compartidos entre conexiones,
 /// sin re-codificar por suscriptor).
 import 'dart:convert';
 
 import 'package:ndart/difusion.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final evento = Evento(
+  final evento = Event(
     id: 'a' * 64,
     pubkey: 'b' * 64,
     createdAt: 1700000000,
@@ -27,7 +27,7 @@ void main() {
   test('bytes idénticos a utf8.encode(jsonEncode entero), por subId', () {
     final textos = TextosEvento(evento);
     for (final sub in ['sub-1', 'con "comillas"', 'áé-漢', '']) {
-      final esperado = utf8.encode(jsonEncode(['EVENT', sub, evento.aJson()]));
+      final esperado = utf8.encode(jsonEncode(['EVENT', sub, evento.toJson()]));
       expect(textos.para(sub), esperado);
     }
   });

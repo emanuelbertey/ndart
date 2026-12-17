@@ -9,7 +9,7 @@
 /// cerrar, resultado dentro de variante, tag en medio de las
 /// jugadas. NIP-11 declara 64 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -122,7 +122,7 @@ void main() {
     final ids = <String>{};
     for (var i = 0; i < validos.length; i++) {
       final (nombre, pgn, tags) = validos[i];
-      final ev = Evento.crear(i.isEven ? ana : beto,
+      final ev = Event.create(i.isEven ? ana : beto,
           kind: 64, content: pgn, tags: tags, createdAt: ahora + i);
       final ok = await publicar(i.isEven ? cAna : cBeto, ev);
       expect(ok[2], isTrue, reason: '$nombre: $ok');
@@ -169,7 +169,7 @@ void main() {
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, pgn) = invalidos[i];
       final ev =
-          Evento.crear(ana, kind: 64, content: pgn, createdAt: ahora + 100 + i);
+          Event.create(ana, kind: 64, content: pgn, createdAt: ahora + 100 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-64'), reason: nombre);

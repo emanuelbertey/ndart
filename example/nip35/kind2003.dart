@@ -12,13 +12,13 @@
 //   dart run example/nip35/kind2003.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/torrent.dart';
 
 void main() {
   final keys = ClavesNostr.generar();
   const infoHash = '0123456789abcdef0123456789abcdef01234567';
-  final torrent = Evento.crear(
+  final torrent = Event.create(
     keys,
     kind: 2003,
     content: 'A public-domain film, restored edition.',
@@ -33,7 +33,7 @@ void main() {
     ],
   );
   print('torrent kind: ${torrent.kind}, '
-      'valid: ${torrent.validar() == null}');
+      'valid: ${torrent.validate() == null}');
 
   // The relay-side shape check: null means well formed.
   print('rejection reason: ${invalidTorrentReason(torrent)}');

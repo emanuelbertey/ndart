@@ -20,7 +20,7 @@ import '../dvm.dart';
 import '../poll.dart';
 import '../status.dart';
 import '../label.dart';
-import '../evento.dart';
+import '../event.dart';
 import '../git.dart';
 import '../badge.dart';
 import '../reaction.dart';
@@ -56,7 +56,7 @@ import '../repost.dart';
 /// content identifier. The detailed shape rules live in
 /// each NIP's own validator; this function only chains
 /// them.
-String? motivoSocialInvalido(Evento evento) {
+String? motivoSocialInvalido(Event evento) {
   // NIP-34: git bien formado (repo 30617/estado 30618, patch
   // 1617, PR 1618/update 1619, issue 1621, estados 1630-1633,
   // grasp 10317; r es commit y t etiqueta libre, no NIP-24).
@@ -71,7 +71,7 @@ String? motivoSocialInvalido(Evento evento) {
   if (motivoReaccion != null) return motivoReaccion;
   // NIP-18: repost kind 6/16 bien formado y quote q válido; el
   // JSON embebido tiene que ser el evento del tag e, firmado.
-  final motivoRepost = motivoRepostInvalido(evento);
+  final motivoRepost = invalidRepostReason(evento);
   if (motivoRepost != null) return motivoRepost;
   // NIP-22: comentario kind 1111 bien formado (raíz mayúsculas,
   // padre minúsculas, K/k coherentes, nunca sobre kind 1).

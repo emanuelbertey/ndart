@@ -19,13 +19,13 @@ import 'dart:convert';
 
 import 'package:ndart/article.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final claves = ClavesNostr.generar();
   final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-  final articulo = Evento.crear(
+  final articulo = Event.create(
     claves,
     kind: kindArticle,
     content: '# Mate\n\nA short guide to mate.',
@@ -40,10 +40,10 @@ void main() {
     ],
   );
 
-  print('event valid: ${articulo.validar() == null}');
+  print('event valid: ${articulo.validate() == null}');
   print('article valid: ${invalidArticleReason(articulo) == null}');
 
-  final sinD = Evento.crear(
+  final sinD = Event.create(
     claves,
     kind: kindArticle,
     content: '# No identity\n\nThis one cannot be edited.',
@@ -53,5 +53,5 @@ void main() {
   );
   print('without d rejected: ${invalidArticleReason(sinD)}');
 
-  print(const JsonEncoder.withIndent('  ').convert(articulo.aJson()));
+  print(const JsonEncoder.withIndent('  ').convert(articulo.toJson()));
 }

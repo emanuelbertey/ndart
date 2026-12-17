@@ -46,7 +46,7 @@
 /// by `kinds: [11]`.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 String _invalido(String detalle) => 'invalid: $detalle (NIP-7D)';
 
@@ -58,7 +58,7 @@ String _invalido(String detalle) => 'invalid: $detalle (NIP-7D)';
 /// of exactly two elements, non-empty and a single line
 /// with no control characters. The returned reason is ready
 /// to send back in an `OK`/`CLOSED` message.
-String? invalidForumReason(Evento evento) {
+String? invalidForumReason(Event evento) {
   if (evento.kind != 11) return null;
 
   if (evento.content.trim().isEmpty) {

@@ -21,7 +21,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/dvm.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final customer = ClavesNostr.generar();
@@ -31,7 +31,7 @@ void main() {
   // The job request: generate text from this prompt, at
   // most 10000 millisats, answer on this relay.
   final request =
-      Evento.crear(customer, kind: 5050, content: '', createdAt: now, tags: [
+      Event.create(customer, kind: 5050, content: '', createdAt: now, tags: [
     ['i', 'Write a haiku about relays', 'text'],
     ['output', 'text/plain'],
     ['bid', '10000'],
@@ -42,7 +42,7 @@ void main() {
 
   // The provider answers with feedback first: payment is
   // required before it starts, so the amount is mandatory.
-  final feedback = Evento.crear(provider,
+  final feedback = Event.create(provider,
       kind: 7000,
       content: '',
       createdAt: now + 10,
@@ -57,7 +57,7 @@ void main() {
   // The result is kind 5050 + 1000 = 6050, with the payload
   // in content and single `e`/`p` tags back to the request
   // and the customer.
-  final result = Evento.crear(provider,
+  final result = Event.create(provider,
       kind: 6050,
       content: 'Events flow like rain / '
           'a relay keeps what it can / '
@@ -73,7 +73,7 @@ void main() {
 
   // A request with data in content instead of tags is
   // rejected: unencrypted, the data goes in `i`/`param`.
-  final malformed = Evento.crear(customer,
+  final malformed = Event.create(customer,
       kind: 5050,
       content: 'Write a haiku about relays',
       createdAt: now + 30,

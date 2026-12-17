@@ -11,7 +11,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip55.dart';
 import 'package:test/test.dart';
 
@@ -38,12 +38,12 @@ void main() {
       PermisoNip55(MetodoNip55.nip44Decrypt),
     ];
     expect([
-      for (final p in permisos) p.aJson()
+      for (final p in permisos) p.toJson()
     ], [
       {'type': 'sign_event', 'kind': 22242},
       {'type': 'nip44_decrypt'},
     ]);
-    expect(PermisoNip55.desdeJson({'type': 'sign_event', 'kind': 22242}),
+    expect(PermisoNip55.fromJson({'type': 'sign_event', 'kind': 22242}),
         permisos.first);
     expect(() => PermisoNip55(MetodoNip55.nip44Decrypt, kind: 1),
         throwsArgumentError);
@@ -63,10 +63,10 @@ void main() {
     ));
     expect(firma.id, 'pedido-1');
     expect(firma.result, matches(RegExp(r'^[0-9a-f]{128}$')));
-    final firmado = Evento.desdeJson(jsonDecode(firma.event!))!;
+    final firmado = Event.fromJson(jsonDecode(firma.event!))!;
     expect(firmado.pubkey, ana.userPubkey);
     expect(firmado.sig, firma.result);
-    expect(firmado.validar(), isNull);
+    expect(firmado.validate(), isNull);
 
     final cifrado = ana.atender(SolicitudNip55(
         metodo: MetodoNip55.nip44Encrypt,
@@ -268,7 +268,7 @@ void main() {
       }),
       currentUser: ana.userPubkey,
     ));
-    final nota = Evento.desdeJson(jsonDecode(firma.event!))!;
+    final nota = Event.fromJson(jsonDecode(firma.event!))!;
     final ok = await publicar(autor, nota);
     expect(ok[2], isTrue, reason: '$ok');
     final enVivo = await lector.siguiente();

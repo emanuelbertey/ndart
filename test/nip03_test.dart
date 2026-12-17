@@ -16,7 +16,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:test/test.dart';
 
@@ -101,7 +101,7 @@ void main() {
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
     // El evento sellado: una nota común de Ana.
-    final nota = Evento.crear(ana,
+    final nota = Event.create(ana,
         kind: 1,
         content: 'esto existía en el bloque 810391',
         tags: [],
@@ -117,7 +117,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Future<Evento> enVivo(Evento ev, dynamic conn) async {
+    Future<Event> enVivo(Event ev, dynamic conn) async {
       expect((await publicar(conn, ev))[2], isTrue, reason: ev.content);
       final m = await lector.siguiente();
       expect(m[0], 'EVENT');
@@ -127,7 +127,7 @@ void main() {
 
     // Forma de la spec: e con relay hint, k y .ots.
     final sello = await enVivo(
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 1040,
             content: ots(nota.id),
             tags: [
@@ -140,7 +140,7 @@ void main() {
     // Sin relay hint y con pendiente además de Bitcoin:
     // el SHOULD de la spec no bloquea.
     final conPendiente = await enVivo(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 1040,
             content: ots(nota.id, arbol: [
               0xff,
@@ -317,7 +317,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, content, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 1040, content: content, tags: tags, createdAt: ahora + 10 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
@@ -325,7 +325,7 @@ void main() {
     }
 
     // Un kind 1 con content base64 no es asunto de NIP-03.
-    final notaB64 = Evento.crear(ana,
+    final notaB64 = Event.create(ana,
         kind: 1, content: bueno, tags: [], createdAt: ahora + 40);
     expect((await publicar(cAna, notaB64))[2], isTrue);
 

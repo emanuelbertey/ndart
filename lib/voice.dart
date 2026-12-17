@@ -51,7 +51,7 @@
 /// shape is rejected and not stored.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _coordenada = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
@@ -82,7 +82,7 @@ class _Ambito {
 
 /// Valida un nivel NIP-22 de la respuesta 1244.
 /// Validates one NIP-22 level of a 1244 reply.
-({_Ambito? ambito, String? motivo}) _nivel(Evento evento,
+({_Ambito? ambito, String? motivo}) _nivel(Event evento,
     {required bool raiz}) {
   final letras = raiz ? const ['E', 'A', 'I'] : const ['e', 'a', 'i'];
   final letraKind = raiz ? 'K' : 'k';
@@ -222,7 +222,7 @@ class _Ambito {
 /// Returns null when [evento] is not a voice message or is
 /// well formed; otherwise the rejection reason for the
 /// kind 1222/1244 event.
-String? invalidVoiceReason(Evento evento) {
+String? invalidVoiceReason(Event evento) {
   if (evento.kind != 1222 && evento.kind != 1244) return null;
   if (!_urlAudio(evento.content)) {
     return 'invalid: mensaje de voz kind ${evento.kind} debe '

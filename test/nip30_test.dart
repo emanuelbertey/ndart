@@ -10,7 +10,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -36,7 +36,7 @@ void main() {
     expect((await lector.siguiente())[0], 'EOSE');
 
     // Set de emojis de Beto (30030, NIP-51) con dos ítems.
-    final set = Evento.crear(beto,
+    final set = Event.create(beto,
         kind: 30030,
         content: '',
         tags: [
@@ -50,7 +50,7 @@ void main() {
 
     // Nota de Ana: un emoji del set (con su dirección 30030)
     // y otro suelto, como en el ejemplo de la spec.
-    final nota = Evento.crear(ana,
+    final nota = Event.create(ana,
         kind: 1,
         content: 'hola :mate: y :wave_2:',
         tags: [
@@ -67,7 +67,7 @@ void main() {
     expect((await lector.siguiente())[2]['id'], nota.id);
 
     // Perfil kind 0: el name lleva :shortcode: y su tag.
-    final perfil = Evento.crear(beto,
+    final perfil = Event.create(beto,
         kind: 0,
         content: jsonEncode({'name': 'Beto :soapbox:'}),
         tags: [
@@ -78,7 +78,7 @@ void main() {
     expect((await lector.siguiente())[2]['id'], perfil.id);
 
     // Comentario kind 1111 sobre una URL externa, con emoji.
-    final comentario = Evento.crear(ana,
+    final comentario = Event.create(ana,
         kind: 1111,
         content: 'qué lindo :mate:',
         tags: [
@@ -95,7 +95,7 @@ void main() {
     print('en vivo: set 30030, nota, perfil y comentario');
 
     // `:shortcode:` sin tag es texto común: entra igual.
-    final texto = Evento.crear(ana,
+    final texto = Event.create(ana,
         kind: 1,
         content: 'a las 12:30: vemos :inventado:',
         createdAt: ahora + 4);
@@ -198,7 +198,7 @@ void main() {
       ),
     ];
     for (var i = 0; i < invalidos.length; i++) {
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 1,
           content: ':mate:',
           tags: invalidos[i].$2,
@@ -210,7 +210,7 @@ void main() {
     }
 
     // Kind 0 con emoji roto no pisa el perfil válido de Beto.
-    final perfilRoto = Evento.crear(beto,
+    final perfilRoto = Event.create(beto,
         kind: 0,
         content: jsonEncode({'name': 'Beto :soapbox:'}),
         tags: [

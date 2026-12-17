@@ -8,7 +8,7 @@
 /// parses; applying the deletion is the store's job.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 import 'hex.dart';
 
 /// Coordenada `kind:pubkey:d` de un tag `a`.
@@ -39,20 +39,20 @@ class Coordenada {
   ///
   /// Whether the kind is replaceable: 0, 3, or 10000 to
   /// 19999.
-  bool get esReemplazable =>
+  bool get isReplaceable =>
       kind == 0 || kind == 3 || (kind >= 10000 && kind < 20000);
 
   /// Si el kind es direccionable: 30000 a 39999.
   ///
   /// Whether the kind is addressable: 30000 to 39999.
-  bool get esDireccionable => kind >= 30000 && kind < 40000;
+  bool get isAddressable => kind >= 30000 && kind < 40000;
 
   /// En reemplazables el `d` no identifica: se normaliza a vacío.
   ///
   /// For replaceable kinds the `d` does not identify the
   /// event, so it is normalized to empty; only addressable
   /// kinds keep it.
-  String get dNormalizado => esDireccionable ? d : '';
+  String get dNormalizado => isAddressable ? d : '';
 }
 
 /// Pedido de borrado ya parseado: ids y coordenadas a borrar.
@@ -111,7 +111,7 @@ class Borrado {
   /// deduplicated (banco/bench_borrado_coords.py). The
   /// semantics are set-like: one copy's tombstone and
   /// candidates are every copy's.
-  factory Borrado.desdeEvento(Evento e) {
+  factory Borrado.desdeEvento(Event e) {
     final ids = <String>[];
     final coordenadas = <Coordenada>[];
     final vistas = <(int, String, String)>{};

@@ -54,7 +54,7 @@
 /// file or verifies its hash.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _infohash = RegExp(r'^([0-9a-f]{40}|[0-9a-f]{64})$');
@@ -181,8 +181,8 @@ String? _motivoValor(String clave, String valor) {
 /// `imeta` tags for the same URL, or a `fallback` equal
 /// to the `url`. Unknown fields are accepted, and the
 /// relay never downloads the attachment.
-String? invalidImetaReason(Evento evento) {
-  if (!evento.tieneTag('imeta')) return null;
+String? invalidImetaReason(Event evento) {
+  if (!evento.hasTag('imeta')) return null;
   final urls = <String>{};
   for (final tag in evento.tags) {
     if (tag.isEmpty || tag[0] != 'imeta') continue;

@@ -29,7 +29,7 @@
 //   dart run example/nip34/kind30617.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/git.dart';
 
 void main() {
@@ -37,7 +37,7 @@ void main() {
   final beto = ClavesNostr.generar(); // maintainer
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-  final announcement = Evento.crear(
+  final announcement = Event.create(
     ana,
     kind: 30617,
     content: '',
@@ -67,7 +67,7 @@ void main() {
 
   // The same announcement without the `d` tag is rejected:
   // without it the repository has no stable identity.
-  final noId = Evento.crear(
+  final noId = Event.create(
     ana,
     kind: 30617,
     content: '',

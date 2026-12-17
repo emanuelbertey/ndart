@@ -20,14 +20,14 @@ import 'dart:convert';
 
 import 'package:ndart/borrado.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   // A fresh key pair. Only the author of an event can ask
   // for it to be deleted, so both events share this key.
   final claves = ClavesNostr.generar();
 
-  final nota = Evento.crear(
+  final nota = Event.create(
     claves,
     kind: 1,
     content: 'A note I will ask to delete.',
@@ -36,7 +36,7 @@ void main() {
   // The deletion request: "e" points at the note id, "k"
   // says the deleted kind is 1, and "a" points at the
   // author's addressable article by its coordinate.
-  final borrado = Evento.crear(
+  final borrado = Event.create(
     claves,
     kind: 5,
     content: 'Deleting my own note.',
@@ -48,7 +48,7 @@ void main() {
   );
 
   print('note id: ${nota.id}');
-  print('deletion valid: ${borrado.validar() == null}');
+  print('deletion valid: ${borrado.validate() == null}');
 
   // Parsing it back: ids from the "e" tags, coordinates
   // from the "a" tags. Malformed tags would be ignored.
@@ -56,7 +56,7 @@ void main() {
   print('ids to delete: ${pedido.ids}');
   for (final c in pedido.coordenadas) {
     print('coordinate: kind ${c.kind}, d "${c.d}", '
-        'addressable: ${c.esDireccionable}');
+        'addressable: ${c.isAddressable}');
   }
-  print(const JsonEncoder.withIndent('  ').convert(borrado.aJson()));
+  print(const JsonEncoder.withIndent('  ').convert(borrado.toJson()));
 }

@@ -22,7 +22,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 import 'package:test/test.dart';
 
@@ -72,7 +72,7 @@ void main() {
           ['r', 'wss://relay.example'],
           ['verification', claveVerificacion.publica],
         ];
-    final tesoro = Evento.crear(duenio,
+    final tesoro = Event.create(duenio,
         kind: 37516,
         content: 'The first Nostr treasure!',
         tags: tagsTesoro('First Treasure'),
@@ -83,14 +83,14 @@ void main() {
     expect(m[2]['id'], tesoro.id);
 
     // Edición: mismo autor+kind+d reemplaza; la vieja no pisa.
-    final tesoro2 = Evento.crear(duenio,
+    final tesoro2 = Event.create(duenio,
         kind: 37516,
         content: 'The first Nostr treasure!',
         tags: tagsTesoro('First Treasure (v2)'),
         createdAt: ahora + 10);
     expect((await publicar(cDuenio, tesoro2))[2], isTrue);
     expect((await cLector.siguiente())[2]['id'], tesoro2.id);
-    final tesoroViejo = Evento.crear(duenio,
+    final tesoroViejo = Event.create(duenio,
         kind: 37516,
         content: 'viejo',
         tags: tagsTesoro('Viejo'),
@@ -99,7 +99,7 @@ void main() {
 
     // Segundo tesoro first-to-find + art con mission, para
     // la colección y para que F/modificadores válidos entren.
-    final tesoroFtf = Evento.crear(duenio,
+    final tesoroFtf = Event.create(duenio,
         kind: 37516,
         content: 'Linocut, edition of 1.',
         tags: [
@@ -124,11 +124,11 @@ void main() {
     // nombra a la buscadora y apunta al tesoro por naddr.
     final coord = '37516:${duenio.publica}:first-treasure-1748619568668';
     final naddr =
-        codificarNaddr('first-treasure-1748619568668', duenio.publica, 37516);
-    Evento prueba(ClavesNostr finder, String destino, int t) => Evento.crear(
+        encodeNaddr('first-treasure-1748619568668', duenio.publica, 37516);
+    Event prueba(ClavesNostr finder, String destino, int t) => Event.create(
         claveVerificacion,
         kind: 7517,
-        content: 'Geocache verification for ${codificarNpub(finder.publica)}',
+        content: 'Geocache verification for ${encodeNpub(finder.publica)}',
         tags: [
           ['a', '${finder.publica}:$destino']
         ],
@@ -138,13 +138,13 @@ void main() {
     expect((await publicar(cBuscadora, pruebaBuscadora))[2], isTrue);
 
     // Log encontrado verificado: prueba embebida coherente.
-    final log = Evento.crear(buscadora,
+    final log = Event.create(buscadora,
         kind: 7516,
         content: 'Found it! Great hiding spot.',
         tags: [
           ['a', coord],
           ['image', 'https://example.com/foto.jpg'],
-          ['verification', jsonEncode(pruebaBuscadora.aJson())],
+          ['verification', jsonEncode(pruebaBuscadora.toJson())],
         ],
         createdAt: ahora + 13);
     expect((await publicar(cBuscadora, log))[2], isTrue);
@@ -162,13 +162,13 @@ void main() {
           ['p', duenio.publica],
           ['t', tipo],
         ];
-    final dnf = Evento.crear(otro,
+    final dnf = Event.create(otro,
         kind: 1111,
         content: 'Searched for 30 minutes but couldnt find it.',
         tags: tagsLog('dnf'),
         createdAt: ahora + 14);
     expect((await publicar(cOtro, dnf))[2], isTrue);
-    final retiro = Evento.crear(duenio,
+    final retiro = Event.create(duenio,
         kind: 1111,
         content: 'Retirado, gracias por buscar.',
         tags: tagsLog('archived'),
@@ -177,7 +177,7 @@ void main() {
 
     // Colección 37517 con los dos tesoros, orden preservado.
     final coordFtf = '37516:${duenio.publica}:linocut-1';
-    final coleccion = Evento.crear(otro,
+    final coleccion = Event.create(otro,
         kind: 37517,
         content: 'Explore the festival grounds!',
         tags: [
@@ -225,9 +225,9 @@ void main() {
     List<List<String>> con(String nombre, List<String> tag) =>
         [for (final t in tagsTesoro('X')) t[0] == nombre ? tag : t];
     final pruebaOtro = prueba(otro, naddr, ahora + 17);
-    final naddrOtro = codificarNaddr('linocut-1', duenio.publica, 37516);
+    final naddrOtro = encodeNaddr('linocut-1', duenio.publica, 37516);
     final pruebaOtroTesoro = prueba(buscadora, naddrOtro, ahora + 18);
-    final pruebaTocada = pruebaBuscadora.aJson()
+    final pruebaTocada = pruebaBuscadora.toJson()
       ..['content'] = 'Geocache verification for otro';
     final invalidos = <(String, ClavesNostr, int, String, List<List<String>>)>[
       ('37516 sin d', duenio, 37516, '', sin('d')),
@@ -331,7 +331,7 @@ void main() {
         'Found!',
         [
           ['a', coord],
-          ['verification', jsonEncode(pruebaOtro.aJson())],
+          ['verification', jsonEncode(pruebaOtro.toJson())],
         ]
       ),
       (
@@ -341,7 +341,7 @@ void main() {
         'Found!',
         [
           ['a', coord],
-          ['verification', jsonEncode(pruebaOtroTesoro.aJson())],
+          ['verification', jsonEncode(pruebaOtroTesoro.toJson())],
         ]
       ),
       (
@@ -358,7 +358,7 @@ void main() {
         '7517 content no nombra finder',
         claveVerificacion,
         7517,
-        'Geocache verification for ${codificarNpub(otro.publica)}',
+        'Geocache verification for ${encodeNpub(otro.publica)}',
         [
           ['a', '${buscadora.publica}:$naddr']
         ]
@@ -367,7 +367,7 @@ void main() {
         '7517 a sin naddr',
         claveVerificacion,
         7517,
-        'Geocache verification for ${codificarNpub(buscadora.publica)}',
+        'Geocache verification for ${encodeNpub(buscadora.publica)}',
         [
           ['a', '${buscadora.publica}:$coord']
         ]
@@ -411,7 +411,7 @@ void main() {
     ];
     for (final (i, (nombre, claves, kind, content, tags))
         in invalidos.indexed) {
-      final ev = Evento.crear(claves,
+      final ev = Event.create(claves,
           kind: kind, content: content, tags: tags, createdAt: ahora + 100 + i);
       final ok = await publicar(cLector, ev);
       expect(ok[2], isFalse, reason: nombre);

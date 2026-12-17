@@ -8,7 +8,7 @@
 /// expiration anterior a expires_at, source/rating/g mal
 /// formados. NIP-11 declara 69 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -58,7 +58,7 @@ void main() {
 
     // Ejemplo de la spec, en vivo.
     final cAna = await rt.conectar();
-    final ejemplo = Evento.crear(ana,
+    final ejemplo = Event.create(ana,
         kind: 38383, content: '', tags: base(), createdAt: ahora);
     final okEjemplo = await publicar(cAna, ejemplo);
     expect(okEjemplo[2], isTrue, reason: '$okEjemplo');
@@ -69,7 +69,7 @@ void main() {
 
     // Buy con rango fa, pm separado por comas (texto de la
     // spec) y premium negativo, sin opcionales.
-    final compra = Evento.crear(ana,
+    final compra = Event.create(ana,
         kind: 38383,
         content: '',
         tags: [
@@ -99,7 +99,7 @@ void main() {
     // al pending.
     final tagsSuccess = base();
     tagsSuccess[3] = ['s', 'success'];
-    final success = Evento.crear(ana,
+    final success = Event.create(ana,
         kind: 38383, content: '', tags: tagsSuccess, createdAt: ahora + 2);
     expect((await publicar(cAna, success))[2], isTrue);
 
@@ -163,7 +163,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, tags, content) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 38383, content: content, tags: tags, createdAt: ahora + 10 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

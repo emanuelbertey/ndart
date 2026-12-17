@@ -86,7 +86,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'limites.dart';
 
 /// Kind 38000: a user's recommendation of an ecash mint.
@@ -180,7 +180,7 @@ String? _motivoListaCsv(String nombre, String valor, RegExp forma) {
 /// their markers, `nuts`/`modules` and `n` on announcements
 /// (38172/38173), and `k`, `u` and `a` on recommendations
 /// (38000), as described in the library documentation.
-String? invalidMintEcashReason(Evento evento) {
+String? invalidMintEcashReason(Event evento) {
   if (evento.kind != kindMintRecommendation &&
       evento.kind != kindMintCashu &&
       evento.kind != kindMintFedimint) {

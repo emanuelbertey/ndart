@@ -12,7 +12,7 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'expiracion.dart';
-import 'fila_evento.dart';
+import 'event_row.dart';
 import 'sqlite_preparadas.dart';
 
 /// Tablas e índices base, si la base es nueva.
@@ -194,7 +194,7 @@ class EsquemaSqlite {
       final filas = _db.select("SELECT * FROM events WHERE expiration IS NULL "
           "AND tags LIKE '%\"expiration\"%'");
       for (final f in filas) {
-        final ts = Expiracion.desdeEvento(eventoDesdeFila(f)).timestamp;
+        final ts = Expiracion.desdeEvento(eventFromRow(f)).timestamp;
         if (ts != null) {
           _db.execute(
               'UPDATE events SET expiration = ? WHERE id = ?', [ts, f['id']]);

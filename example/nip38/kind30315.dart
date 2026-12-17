@@ -21,14 +21,14 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/status.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A general status that expires in one hour.
-  final general = Evento.crear(ana,
+  final general = Event.create(ana,
       kind: 30315,
       content: 'Working on ndart',
       createdAt: now,
@@ -39,7 +39,7 @@ void main() {
   print('general valid: ${invalidStateReason(general) == null}');
 
   // A music status with its single `r` link.
-  final music = Evento.crear(ana,
+  final music = Event.create(ana,
       kind: 30315,
       content: 'Listening to something',
       createdAt: now + 10,
@@ -51,7 +51,7 @@ void main() {
 
   // Only one link is allowed, so the relay rejects this
   // status instead of storing it.
-  final broken = Evento.crear(ana,
+  final broken = Event.create(ana,
       kind: 30315,
       content: 'Two links',
       createdAt: now + 20,

@@ -5,7 +5,7 @@
 /// (sin d, d duplicado, published_at roto, image no http, t vacío).
 /// NIP-11 declara 23.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -30,9 +30,9 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Evento articulo(ClavesNostr quien, String contenido, int dt,
+    Event articulo(ClavesNostr quien, String contenido, int dt,
             {String d = 'mate-amargo', List<List<String>> extra = const []}) =>
-        Evento.crear(quien,
+        Event.create(quien,
             kind: 30023,
             content: contenido,
             tags: [
@@ -69,7 +69,7 @@ void main() {
     expect((await publicar(await rt.conectar(), deBeto))[2], isTrue);
 
     // Borrador 30024 de Ana con otro d.
-    final borrador = Evento.crear(ana,
+    final borrador = Event.create(ana,
         kind: 30024,
         content: 'contenido-cifrado-por-el-cliente',
         tags: [
@@ -104,9 +104,9 @@ void main() {
     });
     expect(r.eventos.map((e) => e['id']), [borrador.id]);
 
-    final rotos = <Evento>[
-      Evento.crear(ana, kind: 30023, content: '# Sin d', createdAt: ahora + 20),
-      Evento.crear(ana,
+    final rotos = <Event>[
+      Event.create(ana, kind: 30023, content: '# Sin d', createdAt: ahora + 20),
+      Event.create(ana,
           kind: 30023,
           content: '# Dos d',
           tags: [
@@ -120,7 +120,7 @@ void main() {
       articulo(ana, '# Imagen rota', 23, d: 'imagen', extra: [
         ['image', 'ftp://ejemplo.test/x.png']
       ]),
-      Evento.crear(ana,
+      Event.create(ana,
           kind: 30023,
           content: '# Tema vacío',
           tags: [
@@ -128,7 +128,7 @@ void main() {
             ['t', ''],
           ],
           createdAt: ahora + 24),
-      Evento.crear(ana, kind: 30024, content: '   ', tags: [
+      Event.create(ana, kind: 30024, content: '   ', tags: [
         ['d', 'vacio']
       ], createdAt: ahora + 25),
     ];

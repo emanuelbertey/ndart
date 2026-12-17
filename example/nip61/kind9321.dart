@@ -23,7 +23,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nutzap.dart';
 
 void main() {
@@ -44,7 +44,7 @@ void main() {
     {'nonce': '11' * 32, 'data': '02${wallet.publica}'},
   ]);
 
-  final valid = Evento.crear(
+  final valid = Event.create(
     sender,
     kind: kindNutzap,
     content: 'Thanks for this great idea.',
@@ -60,7 +60,7 @@ void main() {
   print('valid event rejected for: '
       '${invalidNutzapReason(valid)}');
 
-  final invalid = Evento.crear(
+  final invalid = Event.create(
     sender,
     kind: kindNutzap,
     content: 'Thanks for this great idea.',

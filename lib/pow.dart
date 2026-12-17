@@ -14,7 +14,7 @@
 library;
 
 import 'claves.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'hex.dart';
 
 /// Bits cero iniciales del id hex. Ejemplos de la spec:
@@ -24,7 +24,7 @@ import 'hex.dart';
 /// `000000000e9d...` is 36, `002f...` is 10. Counting stops
 /// at the first non-hex character, returning what was counted
 /// so far.
-int dificultadId(String id) {
+int idDifficulty(String id) {
   var total = 0;
   for (final c in id.codeUnits) {
     final nibble = int.tryParse(String.fromCharCode(c), radix: 16);
@@ -54,7 +54,7 @@ int dificultadId(String id) {
 /// or null when there is no such tag or it commits to nothing.
 /// Returns -1 when the committed value is not a valid integer
 /// in the range 0 to 256.
-int? dificultadComprometida(Evento evento) {
+int? committedDifficulty(Event evento) {
   for (final t in evento.tags) {
     if (t.isEmpty || t[0] != 'nonce') continue;
     if (t.length < 3) return null;
@@ -76,13 +76,13 @@ int? dificultadComprometida(Evento evento) {
 /// real difficulty at least [minima], a `nonce` tag committing
 /// to at least [minima] (anti-luck), and real difficulty at
 /// least the committed one (it mined what it promised).
-String? motivoPow(Evento evento, int minima) {
+String? powReason(Event evento, int minima) {
   if (minima <= 0) return null;
-  final real = dificultadId(evento.id);
+  final real = idDifficulty(evento.id);
   if (real < minima) {
     return 'pow: difficulty $real is less than $minima';
   }
-  final comprometida = dificultadComprometida(evento);
+  final comprometida = committedDifficulty(evento);
   if (comprometida == null) {
     return 'pow: falta dificultad comprometida en tag nonce '
         '(NIP-13), mínimo $minima';
@@ -112,7 +112,7 @@ String? motivoPow(Evento evento, int minima) {
 /// [tags] are kept before the nonce tag; [createdAt] defaults
 /// to the current time in seconds. Expected work doubles with
 /// each extra bit, so keep [dificultad] modest.
-Evento minarPow(ClavesNostr claves,
+Event minePow(ClavesNostr claves,
     {required int kind,
     required String content,
     required int dificultad,
@@ -124,9 +124,9 @@ Evento minarPow(ClavesNostr claves,
       ...tags,
       ['nonce', '$nonce', '$dificultad'],
     ];
-    final id = Evento.calcularId(claves.publica, ts, kind, conNonce, content);
-    if (dificultadId(id) >= dificultad) {
-      return Evento(
+    final id = Event.computeId(claves.publica, ts, kind, conNonce, content);
+    if (idDifficulty(id) >= dificultad) {
+      return Event(
         id: id,
         pubkey: claves.publica,
         createdAt: ts,

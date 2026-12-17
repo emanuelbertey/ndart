@@ -9,7 +9,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -37,7 +37,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // 1) Creación del canal (ejemplo de la spec), en vivo.
-    final canal = Evento.crear(ana,
+    final canal = Event.create(ana,
         kind: 40,
         content: jsonEncode({
           'name': 'Demo Channel',
@@ -53,7 +53,7 @@ void main() {
     cLector.enviar(['CLOSE', 'canales']);
 
     // 2) Metadata nueva del mismo canal.
-    final metadata = Evento.crear(ana,
+    final metadata = Event.create(ana,
         kind: 41,
         content: jsonEncode({
           'name': 'Demo Channel Renombrado',
@@ -67,7 +67,7 @@ void main() {
     expect((await publicar(cAna, metadata))[2], isTrue);
 
     // 3) Mensajes: raíz de Beto y reply de Caro mencionando a Beto.
-    final mensaje = Evento.crear(beto,
+    final mensaje = Event.create(beto,
         kind: 42,
         content: '¡Hola canal!',
         tags: [
@@ -75,7 +75,7 @@ void main() {
         ],
         createdAt: ahora + 2);
     expect((await publicar(cBeto, mensaje))[2], isTrue);
-    final respuesta = Evento.crear(caro,
+    final respuesta = Event.create(caro,
         kind: 42,
         content: '¡Hola Beto!',
         tags: [
@@ -93,7 +93,7 @@ void main() {
     print('mensajes por #e canal: ${r.eventos.length}');
 
     // 4) Ocultar el mensaje de Caro y silenciarla.
-    final ocultar = Evento.crear(ana,
+    final ocultar = Event.create(ana,
         kind: 43,
         content: jsonEncode({'reason': 'spam'}),
         tags: [
@@ -101,7 +101,7 @@ void main() {
         ],
         createdAt: ahora + 4);
     expect((await publicar(cAna, ocultar))[2], isTrue);
-    final silenciar = Evento.crear(ana,
+    final silenciar = Event.create(ana,
         kind: 44,
         content: jsonEncode({'reason': 'spam'}),
         tags: [
@@ -228,7 +228,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, kind, content, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: kind, content: content, tags: tags, createdAt: ahora + 10 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

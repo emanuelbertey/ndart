@@ -55,7 +55,7 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'evento.dart';
+import 'event.dart';
 import 'hex.dart';
 
 String _invalido(String detalle) => 'invalid: $detalle (NIP-03)';
@@ -272,7 +272,7 @@ String? _motivoPruebaInvalida(String content, String idSellado) {
 /// sealed id and whose tree carries at least one
 /// Bitcoin attestation. The reason is a ready-to-send
 /// `invalid: ... (NIP-03)` string.
-String? invalidOtsStampReason(Evento evento) {
+String? invalidOtsStampReason(Event evento) {
   if (evento.kind != 1040) return null;
 
   String? idSellado;

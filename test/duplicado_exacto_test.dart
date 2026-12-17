@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -17,19 +17,19 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_dup_exacto');
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
     final claves = ClavesNostr.generar();
-    final nota = Evento.crear(claves, kind: 1, content: 'hola', tags: [
+    final nota = Event.create(claves, kind: 1, content: 'hola', tags: [
       ['t', 'tema'],
       ['p', 'ab' * 32]
     ]);
     expect(almacen.esDuplicadoExacto(nota), isFalse);
     almacen.guardar(nota);
     expect(almacen.esDuplicadoExacto(nota), isTrue);
-    Evento variante(
+    Event variante(
             {String? content,
             List<List<String>>? tags,
             String? sig,
             int? kind}) =>
-        Evento(
+        Event(
             id: nota.id,
             pubkey: nota.pubkey,
             createdAt: nota.createdAt,
@@ -54,14 +54,14 @@ void main() {
     addTearDown(r.cerrar);
     final c = await r.conectar();
     final claves = ClavesNostr.generar();
-    final nota = Evento.crear(claves, kind: 1, content: 'hola duplicado');
+    final nota = Event.create(claves, kind: 1, content: 'hola duplicado');
     expect((await publicar(c, nota))[2], isTrue);
     final dup = await publicar(c, nota);
     expect(dup[2], isTrue);
     expect(dup[3], startsWith('duplicate:'));
     // Mismo id y firma, contenido adulterado: no es el evento
     // guardado y el hash no cierra.
-    final adulterado = nota.aJson()..['content'] = 'contenido falso';
+    final adulterado = nota.toJson()..['content'] = 'contenido falso';
     c.enviar(['EVENT', adulterado]);
     var m = await c.siguiente();
     if (m[0] == 'AUTH') m = await c.siguiente();

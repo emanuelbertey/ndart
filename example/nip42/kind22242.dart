@@ -21,10 +21,10 @@ import 'dart:convert';
 
 import 'package:ndart/autenticacion.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
-Evento authEvent(ClavesNostr keys, String challenge, {int? createdAt}) =>
-    Evento.crear(
+Event authEvent(ClavesNostr keys, String challenge, {int? createdAt}) =>
+    Event.create(
       keys,
       kind: 22242,
       content: '',
@@ -56,5 +56,5 @@ void main() {
   );
   print('stale AUTH rejected: ${stale.error}');
 
-  print(const JsonEncoder.withIndent('  ').convert(auth.aJson()));
+  print(const JsonEncoder.withIndent('  ').convert(auth.toJson()));
 }

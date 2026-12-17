@@ -48,7 +48,7 @@
 /// filtered by `#emoji` (NIP-01/12).
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _shortcode = RegExp(r'^[A-Za-z0-9_-]+$');
 final _setEmoji = RegExp(r'^30030:[0-9a-f]{64}:', dotAll: true);
@@ -72,8 +72,8 @@ bool _urlImagenValida(String valor) {
 /// `30030:&lt;pubkey hex64&gt;:&lt;d&gt;`, or a shortcode
 /// repeated within the same event. Events without any
 /// `emoji` tag always pass.
-String? invalidEmojiReason(Evento evento) {
-  if (!evento.tieneTag('emoji')) return null;
+String? invalidEmojiReason(Event evento) {
+  if (!evento.hasTag('emoji')) return null;
   final vistos = <String>{};
   for (final t in evento.tags) {
     if (t.isEmpty || t[0] != 'emoji') continue;

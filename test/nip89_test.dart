@@ -21,7 +21,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -48,7 +48,7 @@ void main() {
     ]);
     expect((await cLector.siguiente())[0], 'EOSE');
 
-    final ficha = Evento.crear(app,
+    final ficha = Event.create(app,
         kind: 31990,
         content: jsonEncode({
           'name': 'Zapstr',
@@ -77,7 +77,7 @@ void main() {
     cLector.enviar(['CLOSE', 'fichas']);
 
     // Ficha mínima: content vacío = usar el kind 0 del autor.
-    final minima = Evento.crear(otra,
+    final minima = Event.create(otra,
         kind: 31990,
         content: '',
         tags: [
@@ -91,7 +91,7 @@ void main() {
     // Ana recomienda ambas para kind 31337.
     final coordApp = '31990:${app.publica}:zapstr';
     final coordOtra = '31990:${otra.publica}:otra-app';
-    final recomendacion = Evento.crear(ana,
+    final recomendacion = Event.create(ana,
         kind: 31989,
         content: '',
         tags: [
@@ -104,7 +104,7 @@ void main() {
     expect((await publicar(cAna, recomendacion))[2], isTrue);
 
     // Notas con tag client: completo y solo nombre.
-    final nota = Evento.crear(ana,
+    final nota = Event.create(ana,
         kind: 1,
         content: 'escuchando un tema',
         tags: [
@@ -112,7 +112,7 @@ void main() {
         ],
         createdAt: ahora + 30);
     expect((await publicar(cAna, nota))[2], isTrue);
-    final notaSimple = Evento.crear(ana,
+    final notaSimple = Event.create(ana,
         kind: 1,
         content: 'desde otra app',
         tags: [
@@ -140,7 +140,7 @@ void main() {
     print('REQ 31989 #d y 31990 #k de la spec: OK');
 
     // Edición de la ficha: mismo autor+d reemplaza.
-    final fichaV2 = Evento.crear(app,
+    final fichaV2 = Event.create(app,
         kind: 31990,
         content: jsonEncode({'name': 'Zapstr 2'}),
         tags: [
@@ -152,7 +152,7 @@ void main() {
     expect((await publicar(cApp, fichaV2))[2], isTrue);
 
     // Versión vieja tardía del mismo d: no pisa a la vigente.
-    final vieja = Evento.crear(app,
+    final vieja = Event.create(app,
         kind: 31990,
         content: jsonEncode({'name': 'Zapstr vieja'}),
         tags: [
@@ -172,7 +172,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {fichaV2.id, minima.id});
 
     // Retirar la recomendación: una más nueva sin tags a.
-    final retirada = Evento.crear(ana,
+    final retirada = Event.create(ana,
         kind: 31989,
         content: '',
         tags: [
@@ -505,7 +505,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, kind, content, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: kind, content: content, tags: tags, createdAt: ahora + 100 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

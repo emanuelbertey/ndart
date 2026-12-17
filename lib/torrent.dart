@@ -61,7 +61,7 @@
 /// malformed shape is rejected and not stored.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex40 = RegExp(r'^[0-9a-f]{40}$');
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -135,13 +135,13 @@ bool _referenciaCatalogoValida(String valor) {
 /// is well formed; otherwise returns the rejection reason,
 /// an `invalid: ... (NIP-35)` message the relay can send
 /// back to the publishing client.
-String? invalidTorrentReason(Evento evento) {
+String? invalidTorrentReason(Event evento) {
   if (evento.kind == 2003) return _motivoTorrent(evento);
   if (evento.kind == 2004) return _motivoComentario(evento);
   return null;
 }
 
-String? _motivoTorrent(Evento evento) {
+String? _motivoTorrent(Event evento) {
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)
           if (t.isNotEmpty && t[0] == nombre) t
@@ -235,7 +235,7 @@ String? _motivoTorrent(Evento evento) {
   return null;
 }
 
-String? _motivoComentario(Evento evento) {
+String? _motivoComentario(Event evento) {
   String invalido(String detalle) => 'invalid: $detalle (NIP-35)';
 
   if (evento.content.trim().isEmpty) {

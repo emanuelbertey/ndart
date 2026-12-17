@@ -9,8 +9,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/evento.dart';
-import 'package:ndart/filtro.dart';
+import 'package:ndart/event.dart';
+import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
 
 String hexDe(String s) => sha256.convert(utf8.encode(s)).toString();
@@ -30,7 +30,7 @@ void main() {
       ['t', 'nostr'],
       ['t', 'nostr'],
     ];
-    final evento = Evento(
+    final evento = Event(
       id: hexDe('repetidos'),
       pubkey: hexDe('autor'),
       createdAt: 1700000000,
@@ -51,7 +51,7 @@ void main() {
 
     // El evento se sirve una sola vez por #e y con sus 2.004 tags.
     final servidos = almacen.consultar([
-      Filtro({
+      Filter({
         '#e': ['x']
       })
     ]);

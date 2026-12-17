@@ -34,7 +34,7 @@
 library;
 
 import 'consulta_sql.dart';
-import 'filtro.dart';
+import 'filter.dart';
 import 'sqlite_preparadas.dart';
 
 /// Tope del conteo de rareza por letra: alcanza para
@@ -238,7 +238,7 @@ const restCountCap = 1024;
 
 bool restRarerThanTag(
     SentenciasPreparadas preparadas,
-    Filtro filtro,
+    Filter filtro,
     (String, List<String>) conductora,
     String porton,
     List<Object?> paramsPorton) {

@@ -10,7 +10,7 @@
 /// suscripción (banco/bench_difusion_kinds_grande.py).
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -33,7 +33,7 @@ void main() {
     }
 
     Future<List<String>> publicarYJuntar(int kind) async {
-      final ev = Evento.crear(claves,
+      final ev = Event.create(claves,
           kind: kind,
           content: 'nota ${n++}',
           tags: kind == 7
@@ -41,7 +41,7 @@ void main() {
                   ['e', 'a' * 64]
                 ]
               : const []);
-      pub.enviar(['EVENT', ev.aJson()]);
+      pub.enviar(['EVENT', ev.toJson()]);
       final ok = await pub.siguiente();
       expect(ok[0], 'OK');
       expect(ok[2], isTrue, reason: '$ok');

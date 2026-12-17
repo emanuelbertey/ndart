@@ -43,7 +43,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'limites.dart';
 
 /// Kind de la orden P2P NIP-69.
@@ -64,7 +64,7 @@ const _estados = {'pending', 'canceled', 'in-progress', 'success', 'expired'};
 ///
 /// Returns null when [evento] is not a peer-to-peer order or
 /// is well formed; otherwise the rejection reason.
-String? invalidP2pOrderReason(Evento evento) {
+String? invalidP2pOrderReason(Event evento) {
   if (evento.kind != kindP2pOrder) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)

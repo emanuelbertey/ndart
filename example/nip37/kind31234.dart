@@ -25,7 +25,7 @@ import 'dart:convert';
 
 import 'package:ndart/draft.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 
 void main() {
@@ -44,7 +44,7 @@ void main() {
     'content': 'Unpublished text.',
   });
 
-  final borrador = Evento.crear(
+  final borrador = Event.create(
     claves,
     kind: 31234,
     content: cifrarParaNip44(borradorJson, claves.privada, claves.publica),
@@ -63,7 +63,7 @@ void main() {
 
   // Deleting the draft: same `d`, empty content. Other
   // devices of the author read this as "draft deleted".
-  final borrado = Evento.crear(
+  final borrado = Event.create(
     claves,
     kind: 31234,
     content: '',
@@ -78,7 +78,7 @@ void main() {
 
   // Plaintext content would leak the draft, so it is
   // rejected with a reason.
-  final enClaro = Evento.crear(
+  final enClaro = Event.create(
     claves,
     kind: 31234,
     content: borradorJson,

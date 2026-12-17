@@ -27,7 +27,7 @@
 /// the reader decides).
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _coord = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
@@ -37,12 +37,12 @@ final _coord = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
 /// Returns null when [evento] is well formed (or does not
 /// use labels); otherwise a rejection reason starting with
 /// `invalid:`, ready to send back to the client.
-String? invalidLabelReason(Evento evento) {
+String? invalidLabelReason(Event evento) {
   // El l del fragmento de código 1337 es el lenguaje
   // (NIP-C0, code.dart), no una etiqueta NIP-32.
   if (evento.kind == 1337) return null;
-  // Fuera del 1985 solo importan L/l (ver Evento.nombresTags).
-  if (evento.kind != 1985 && !evento.tieneTag('L') && !evento.tieneTag('l')) {
+  // Fuera del 1985 solo importan L/l (ver Event.tagNames).
+  if (evento.kind != 1985 && !evento.hasTag('L') && !evento.hasTag('l')) {
     return null;
   }
   List<List<String>> tags(String nombre) => [

@@ -257,8 +257,8 @@ const maxAutenticadosPorConexion = 16;
 /// banco/bench_auth_grande.py, 10 conexiones x 40 AUTH de
 /// 110 KB con challenge correcto autenticaron todos y un REQ
 /// honesto esperó 1.093 ms su EOSE (drenaje 1.907 ms), porque
-/// cada uno pagaba serializar + SHA-256 de 110 KB en el hilo
-/// principal (validarSinFirma) antes de mirar el challenge, y
+/// cada uno pagaba serialize + SHA-256 de 110 KB en el hilo
+/// principal (validateWithoutSignature) antes de mirar el challenge, y
 /// es repetible 20 veces/s por conexión x100 por IP. El tope
 /// se chequea antes de hashear y el escaneo corta apenas se
 /// pasa (un tag con 40.000 elementos vacíos tampoco se recorre
@@ -275,7 +275,7 @@ const maxAutenticadosPorConexion = 16;
 /// 110 KB with the right challenge all authenticated and an
 /// honest REQ waited 1,093 ms for its EOSE (drain 1,907 ms),
 /// because each one paid serializing + SHA-256 of 110 KB on the
-/// main thread (validarSinFirma) before looking at the
+/// main thread (validateWithoutSignature) before looking at the
 /// challenge, repeatable 20 times/s per connection x100 per IP.
 /// The cap is checked before hashing and the scan stops as soon
 /// as it is exceeded (a tag with 40,000 empty elements is not
@@ -913,11 +913,11 @@ bool _esTagLetra(String clave) {
 
 /// null si el filtro crudo es aceptable; motivo si no. También
 /// valida tipos: un filtro mal tipado (`kinds: ["x"]`) reventaba
-/// en los getters de Filtro en vez de dar CLOSED.
+/// en los getters de Filter en vez de dar CLOSED.
 ///
 /// null if the raw filter is acceptable; the reason if not. Also
 /// validates types: a mistyped filter (`kinds: ["x"]`) used to
-/// blow up in Filtro's getters instead of answering CLOSED.
+/// blow up in Filter's getters instead of answering CLOSED.
 String? motivoFiltroInvalido(Map<dynamic, dynamic> raw,
     [int maxValores = maxValoresFiltro]) {
   // Sin RegExp por filtro: corre por cada REQ/COUNT en el hilo

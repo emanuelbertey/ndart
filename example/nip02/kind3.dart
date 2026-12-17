@@ -23,7 +23,7 @@ import 'dart:convert';
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/contacts.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final me = ClavesNostr.generar();
@@ -34,7 +34,7 @@ void main() {
   // A follow list: Alice with a relay hint and a
   // petname, Bob with neither, and the legacy relay
   // map in `content`.
-  final list = Evento.crear(me,
+  final list = Event.create(me,
       kind: 3,
       content: jsonEncode({
         'wss://relay.example.com': {'read': true, 'write': true},
@@ -48,7 +48,7 @@ void main() {
 
   // The same pubkey twice is not a valid list.
   final repeated =
-      Evento.crear(me, kind: 3, content: '', createdAt: now + 1, tags: [
+      Event.create(me, kind: 3, content: '', createdAt: now + 1, tags: [
     ['p', alice.publica],
     ['p', alice.publica],
   ]);
@@ -56,7 +56,7 @@ void main() {
 
   // A relay hint must be a ws/wss URL.
   final badHint =
-      Evento.crear(me, kind: 3, content: '', createdAt: now + 2, tags: [
+      Event.create(me, kind: 3, content: '', createdAt: now + 2, tags: [
     ['p', bob.publica, 'https://relay.example.com'],
   ]);
   print('https relay hint rejected: ${invalidContactsReason(badHint)}');

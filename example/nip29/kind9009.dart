@@ -13,14 +13,14 @@
 //   dart run example/nip29/kind9009.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/invitaciones_grupo.dart';
 
 void main() {
   final admin = ClavesNostr.generar();
 
   // The admin creates an invite for group "club".
-  final invitacion = Evento.crear(
+  final invitacion = Event.create(
     admin,
     kind: 9009,
     content: '',
@@ -30,7 +30,7 @@ void main() {
     ],
   );
   print('create-invite kind: ${invitacion.kind}, '
-      'valid: ${invitacion.validar() == null}');
+      'valid: ${invitacion.validate() == null}');
 
   // What the relay stores is only the hash, never the code,
   // and the hash is bound to the group.

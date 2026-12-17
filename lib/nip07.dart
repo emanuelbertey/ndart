@@ -39,10 +39,10 @@
 library;
 
 import 'claves.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'nip44.dart';
 
-/// Evento sin firmar que una página pasa a `signEvent`: solo
+/// Event sin firmar que una página pasa a `signEvent`: solo
 /// los cuatro campos de la spec. Valida al construirse (kind y
 /// created_at en rango NIP-01, cada tag con al menos el nombre)
 /// y copia los tags en profundidad, para que mutar la lista del
@@ -88,7 +88,7 @@ class EventoSinFirmar {
 
   /// The four spec fields as a JSON-ready map, the shape a
   /// page sends to `signEvent`.
-  Map<String, dynamic> aJson() => {
+  Map<String, dynamic> toJson() => {
         'created_at': createdAt,
         'kind': kind,
         'tags': tags,
@@ -107,7 +107,7 @@ class EventoSinFirmar {
   /// [FormatException], not a half-signed event. Extra
   /// fields (any id/pubkey/sig the object carried) are
   /// ignored: the signer sets those.
-  factory EventoSinFirmar.desdeJson(dynamic j) {
+  factory EventoSinFirmar.fromJson(dynamic j) {
     if (j is! Map) {
       throw const FormatException('signEvent: se espera un objeto');
     }
@@ -164,7 +164,7 @@ abstract class VentanaNostr {
 
   /// Signs [evento] and returns it with id, pubkey and sig
   /// filled in; the private key never leaves the signer.
-  Future<Evento> signEvent(EventoSinFirmar evento);
+  Future<Event> signEvent(EventoSinFirmar evento);
 
   /// Optional NIP-04 cipher; null when not offered.
   CifradoVentanaNostr? get nip04 => null;
@@ -207,7 +207,7 @@ class VentanaNostrLocal extends VentanaNostr {
   Future<String> getPublicKey() async => _claves.publica;
 
   @override
-  Future<Evento> signEvent(EventoSinFirmar evento) async => Evento.crear(
+  Future<Event> signEvent(EventoSinFirmar evento) async => Event.create(
         _claves,
         kind: evento.kind,
         content: evento.content,

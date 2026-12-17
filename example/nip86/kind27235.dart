@@ -27,7 +27,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:ndart/autorizacion_http.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/gestion_rpc.dart';
 
 void main() {
@@ -47,7 +47,7 @@ void main() {
 
   // The kind 27235 token binds this URL, the POST method and
   // the SHA-256 of the exact body bytes.
-  final token = Evento.crear(
+  final token = Event.create(
     admin,
     kind: 27235,
     content: '',
@@ -58,7 +58,7 @@ void main() {
     ],
   );
   final header =
-      'Nostr ${base64Encode(utf8.encode(jsonEncode(token.aJson())))}';
+      'Nostr ${base64Encode(utf8.encode(jsonEncode(token.toJson())))}';
   print('Authorization: ${header.substring(0, 32)}...');
   print('body: ${utf8.decode(body)}');
 

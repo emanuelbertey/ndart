@@ -1,6 +1,6 @@
 /// NIP-67: EOSE con pista finish/more/auth; auth exige AUTH antes.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -11,7 +11,7 @@ void main() {
     final yo = ClavesNostr.generar();
     final cli = await t.conectar();
     for (var i = 0; i < 3; i++) {
-      await publicar(cli, Evento.crear(yo, kind: 1, content: 'n$i'));
+      await publicar(cli, Event.create(yo, kind: 1, content: 'n$i'));
     }
     var r = await pedir(cli, 'a', {
       'kinds': [1]
@@ -35,14 +35,14 @@ void main() {
     final cli = await t.conectar();
     await publicar(
         cli,
-        Evento.crear(envoltorio,
+        Event.create(envoltorio,
             kind: 1059,
             content:
                 'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
             tags: [
               ['p', ana.publica]
             ]));
-    // Filtro amplio anónimo: no ve el 1059, EOSE trae auth y
+    // Filter amplio anónimo: no ve el 1059, EOSE trae auth y
     // el AUTH llegó antes (pedir lo salta, acá lo verificamos crudo).
     cli.enviar(['REQ', 's', <String, dynamic>{}]);
     final m1 = await cli.siguiente();
@@ -63,7 +63,7 @@ void main() {
     final cli = await t.conectar();
     await publicar(
         cli,
-        Evento.crear(envoltorio,
+        Event.create(envoltorio,
             kind: 1059,
             content:
                 'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',

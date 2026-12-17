@@ -10,7 +10,7 @@
 /// suscripción del índice.
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -34,8 +34,8 @@ void main() {
       expect(m[1], subId);
     }
 
-    Future<List<String>> publicarYJuntar(Evento ev) async {
-      pub.enviar(['EVENT', ev.aJson()]);
+    Future<List<String>> publicarYJuntar(Event ev) async {
+      pub.enviar(['EVENT', ev.toJson()]);
       final ok = await pub.siguiente();
       expect(ok[0], 'OK');
       expect(ok[2], isTrue, reason: '$ok');
@@ -50,7 +50,7 @@ void main() {
       }
     }
 
-    Evento nota() => Evento.crear(claves, kind: 1, content: 'nota ${n++}');
+    Event nota() => Event.create(claves, kind: 1, content: 'nota ${n++}');
     // Eventos pre-creados: la sub por id necesita el id
     // antes de que el evento se publique.
     final ev1 = nota();
@@ -132,7 +132,7 @@ void main() {
         unorderedEquals(['id', 'muchos', 'sin-kinds-id', 'union']));
     expect(await publicarYJuntar(ev2), ['union']);
     // Kind 7 sin id pedido: solo mixta, por su filtro amplio.
-    final reaccion = Evento.crear(claves, kind: 7, content: '+', tags: [
+    final reaccion = Event.create(claves, kind: 7, content: '+', tags: [
       ['e', 'a' * 64]
     ]);
     expect(await publicarYJuntar(reaccion), ['mixta']);

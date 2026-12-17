@@ -11,7 +11,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -34,9 +34,9 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Evento descubrimiento(ClavesNostr quien, List<List<String>> tags,
+    Event descubrimiento(ClavesNostr quien, List<List<String>> tags,
             {int ts = 0, String content = ''}) =>
-        Evento.crear(quien,
+        Event.create(quien,
             kind: 30166,
             content: content,
             tags: tags,
@@ -70,8 +70,8 @@ void main() {
     expect((await publicar(c, deOtro))[2], isTrue);
     expect((await lector.siguiente())[2]['id'], deOtro.id);
 
-    Evento anuncio(List<List<String>> tags, {int ts = 0}) =>
-        Evento.crear(monitor,
+    Event anuncio(List<List<String>> tags, {int ts = 0}) =>
+        Event.create(monitor,
             kind: 10166, content: '', tags: tags, createdAt: ahora + ts);
     final anuncioValido = anuncio([
       ['timeout', 'open', '5000'],
@@ -92,7 +92,7 @@ void main() {
     expect(porD.eventos.map((e) => e['id']).toSet(),
         {v2.id, deOtro.id});
 
-    final rechazos = <Evento>[
+    final rechazos = <Event>[
       descubrimiento(monitor, [
         ['n', 'clearnet']
       ], ts: 20),

@@ -20,12 +20,12 @@ import 'dart:convert';
 
 import 'package:ndart/channel.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final claves = ClavesNostr.generar();
 
-  final valid = Evento.crear(
+  final valid = Event.create(
     claves,
     kind: 40,
     content: jsonEncode({
@@ -40,7 +40,7 @@ void main() {
   print('valid event rejected for: '
       '${invalidChannelReason(valid)}');
 
-  final invalid = Evento.crear(
+  final invalid = Event.create(
     claves,
     kind: 40,
     // A channel needs a non-empty name.

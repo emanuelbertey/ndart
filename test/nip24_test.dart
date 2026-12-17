@@ -12,7 +12,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -38,7 +38,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // 1) Perfil completo con los campos extra de NIP-24.
-    final perfil = Evento.crear(ana,
+    final perfil = Event.create(ana,
         kind: 0,
         content: jsonEncode({
           'name': 'ana',
@@ -61,7 +61,7 @@ void main() {
     cLector.enviar(['CLOSE', 'perfiles']);
 
     // 2) Birthday parcial (solo mes/día) y deprecados: entran.
-    final perfilBeto = Evento.crear(beto,
+    final perfilBeto = Event.create(beto,
         kind: 0,
         content: jsonEncode({
           'name': 'beto',
@@ -74,7 +74,7 @@ void main() {
     expect((await publicar(cBeto, perfilBeto))[2], isTrue);
 
     // 3) Tags genéricos: t minúscula + r web en una nota.
-    final nota = Evento.crear(ana,
+    final nota = Event.create(ana,
         kind: 1,
         content: 'miren esto #nostr',
         tags: [
@@ -91,7 +91,7 @@ void main() {
     print('nota por #t: ${r.eventos.length}');
 
     // 4) r con otro sentido (NIP-38): spotify: en 30315 entra.
-    final estado = Evento.crear(ana,
+    final estado = Event.create(ana,
         kind: 30315,
         content: 'Intergalactic - Beastie Boys',
         tags: [
@@ -169,7 +169,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, kind, content, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: kind, content: content, tags: tags, createdAt: ahora + 10 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

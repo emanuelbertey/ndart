@@ -1,4 +1,4 @@
-/// Guardas por nombre de tag (Evento.nombresTags): los
+/// Guardas por nombre de tag (Event.tagNames): los
 /// validadores "donde aparezca" salen enseguida si su tag no
 /// está, sin escanear los tags de cada EVENT
 /// (banco/bench_cadena_validacion.dart). Acá se verifica que
@@ -9,7 +9,7 @@ import 'package:ndart/content_warning.dart';
 import 'package:ndart/external_content.dart';
 import 'package:ndart/emoji.dart';
 import 'package:ndart/label.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/expiracion.dart';
 import 'package:ndart/imeta.dart';
 import 'package:ndart/app_handler.dart';
@@ -21,8 +21,8 @@ import 'package:test/test.dart';
 
 final _hex = 'a' * 64;
 
-Evento _evento(int kind, List<List<String>> tags, {String content = 'hola'}) =>
-    Evento(
+Event _evento(int kind, List<List<String>> tags, {String content = 'hola'}) =>
+    Event(
       id: _hex,
       pubkey: _hex,
       createdAt: 1700000000,
@@ -33,7 +33,7 @@ Evento _evento(int kind, List<List<String>> tags, {String content = 'hola'}) =>
     );
 
 void main() {
-  test('nombresTags junta nombres sin repetir, salta tag vacío', () {
+  test('tagNames junta nombres sin repetir, salta tag vacío', () {
     final e = _evento(1, [
       ['e', _hex],
       ['p', _hex],
@@ -41,11 +41,11 @@ void main() {
       <String>[],
       ['t', 'tema'],
     ]);
-    expect(e.nombresTags, {'e', 'p', 't'});
-    expect(e.tieneTag('p'), isTrue);
-    expect(e.tieneTag('zap'), isFalse);
+    expect(e.tagNames, {'e', 'p', 't'});
+    expect(e.hasTag('p'), isTrue);
+    expect(e.hasTag('zap'), isFalse);
     // Cacheado: la misma instancia en la segunda lectura.
-    expect(identical(e.nombresTags, e.nombresTags), isTrue);
+    expect(identical(e.tagNames, e.tagNames), isTrue);
   });
 
   test('nota común sin tags especiales pasa toda la cadena', () {

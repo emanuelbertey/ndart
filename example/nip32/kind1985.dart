@@ -21,7 +21,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/label.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
@@ -29,11 +29,11 @@ void main() {
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   final note =
-      Evento.crear(ana, kind: 1, content: 'A note to label', createdAt: now);
+      Event.create(ana, kind: 1, content: 'A note to label', createdAt: now);
 
   // A license label on the note, with its author as a
   // second target.
-  final license = Evento.crear(beto,
+  final license = Event.create(beto,
       kind: 1985,
       content: 'MIT license',
       createdAt: now + 1,
@@ -48,7 +48,7 @@ void main() {
   // Without `L`, the mark is optional (`ugc` is implied):
   // here a topic label over two people.
   final topic =
-      Evento.crear(beto, kind: 1985, content: '', createdAt: now + 2, tags: [
+      Event.create(beto, kind: 1985, content: '', createdAt: now + 2, tags: [
     ['l', 'permies'],
     ['p', ana.publica],
     ['p', beto.publica],
@@ -56,7 +56,7 @@ void main() {
   print('topic valid: ${invalidLabelReason(topic) == null}');
 
   // Self-report: `L`/`l` on a kind 1 label the note itself.
-  final selfReport = Evento.crear(ana,
+  final selfReport = Event.create(ana,
       kind: 1,
       content: 'My own post, labeled by me',
       createdAt: now + 3,
@@ -70,7 +70,7 @@ void main() {
   // The mark must match a declared `L`, so the relay
   // rejects this label instead of storing it.
   final broken =
-      Evento.crear(beto, kind: 1985, content: '', createdAt: now + 4, tags: [
+      Event.create(beto, kind: 1985, content: '', createdAt: now + 4, tags: [
     ['L', 'license'],
     ['l', 'MIT', 'other-namespace'],
     ['e', note.id],

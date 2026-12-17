@@ -12,13 +12,13 @@
 //   dart run example/nip29/kind39005.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/tags_grupo.dart';
 
 void main() {
   // A member posts the message that will be pinned.
   final member = ClavesNostr.generar();
-  final message = Evento.crear(
+  final message = Event.create(
     member,
     kind: 9,
     content: 'welcome to the club',
@@ -29,7 +29,7 @@ void main() {
 
   // The relay publishes the pinned list for group "club".
   final relay = ClavesNostr.generar();
-  final pins = Evento.crear(
+  final pins = Event.create(
     relay,
     kind: 39005,
     content: '',
@@ -39,7 +39,7 @@ void main() {
     ],
   );
   print('group-pinned-events kind: ${pins.kind}, '
-      'valid: ${pins.validar() == null}');
+      'valid: ${pins.validate() == null}');
 
   // The group id is the first `d` value, and every pinned
   // event is one `e` tag.

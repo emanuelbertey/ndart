@@ -36,7 +36,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'limites.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -48,7 +48,7 @@ bool _urlRelayValida(String valor) {
       uri.host.isNotEmpty;
 }
 
-List<List<String>> _tags(Evento evento, String nombre) => [
+List<List<String>> _tags(Event evento, String nombre) => [
       for (final t in evento.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
@@ -65,7 +65,7 @@ bool _hintValido(List<String> tag) =>
 /// `about`/`picture` strings when present, picture http(s)
 /// when not empty. Extra keys are tolerated (future
 /// compatibility).
-String? _motivoMetadata(Evento evento) {
+String? _motivoMetadata(Event evento) {
   Object? decodificado;
   try {
     decodificado = jsonDecodeAcotado(evento.content);
@@ -107,7 +107,7 @@ String? _motivoMetadata(Evento evento) {
 /// Content de 43/44: vacío o JSON objeto con `reason` string.
 /// Content of 43/44: empty or a JSON object with a string
 /// `reason`.
-String? _motivoRazon(Evento evento) {
+String? _motivoRazon(Event evento) {
   if (evento.content.trim().isEmpty) return null;
   Object? decodificado;
   try {
@@ -130,7 +130,7 @@ String? _motivoRazon(Evento evento) {
 
 /// Un solo tag e hex64 con hint válido (41 y 43).
 /// Exactly one hex64 `e` tag with a valid hint (41 and 43).
-String? _motivoUnE(Evento evento, String que) {
+String? _motivoUnE(Event evento, String que) {
   final es = _tags(evento, 'e');
   if (es.length != 1 ||
       es.single.length < 2 ||
@@ -150,7 +150,7 @@ String? _motivoUnE(Evento evento, String que) {
 /// Kind 42 message: non-empty content, one `root` `e` to
 /// the channel, at most one `reply` `e` to another message,
 /// hex64 `p` tags.
-String? _motivoMensaje(Evento evento) {
+String? _motivoMensaje(Event evento) {
   if (evento.content.trim().isEmpty) {
     return 'invalid: mensaje de canal kind 42 sin content '
         '(NIP-28)';
@@ -199,7 +199,7 @@ String? _motivoMensaje(Evento evento) {
 /// event, as an `invalid: ...` reason ready to send back to
 /// the client, or null when the event is well formed or is
 /// not a channel kind (40-44) at all.
-String? invalidChannelReason(Evento evento) {
+String? invalidChannelReason(Event evento) {
   switch (evento.kind) {
     case 40:
       return _motivoMetadata(evento);

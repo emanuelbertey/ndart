@@ -9,7 +9,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
 
@@ -28,24 +28,24 @@ void main() {
 
     // Capas reales: rumor kind 14 sin sig, sello 13 firmado por
     // Beto cifrado para Ana, wrap 1059 de clave descartable.
-    final rumor = Evento.crear(beto,
+    final rumor = Event.create(beto,
         kind: 14,
         content: 'hola ana, soy beto',
         createdAt: ahora,
         tags: [
           ['p', ana.publica]
-        ]).aJson()
+        ]).toJson()
       ..remove('sig');
-    final sello = Evento.crear(beto,
+    final sello = Event.create(beto,
         kind: 13,
         content: cifrarParaNip44(jsonEncode(rumor), beto.privada, ana.publica),
         createdAt: ahora - 3600);
-    Evento envolver(int kind, int creado) {
+    Event envolver(int kind, int creado) {
       final efimera = ClavesNostr.generar();
-      return Evento.crear(efimera,
+      return Event.create(efimera,
           kind: kind,
           content: cifrarParaNip44(
-              jsonEncode(sello.aJson()), efimera.privada, ana.publica),
+              jsonEncode(sello.toJson()), efimera.privada, ana.publica),
           createdAt: creado,
           tags: [
             ['p', ana.publica]
@@ -141,7 +141,7 @@ void main() {
     expect((await publicar(pub, wrap2))[2], isTrue);
     var ok = await publicar(
         cliBeto,
-        Evento.crear(beto, kind: 5, content: '', tags: [
+        Event.create(beto, kind: 5, content: '', tags: [
           ['e', wrap2.id],
           ['k', '1059']
         ]));
@@ -153,7 +153,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']), contains(wrap2.id));
     ok = await publicar(
         cliAna,
-        Evento.crear(ana, kind: 5, content: '', tags: [
+        Event.create(ana, kind: 5, content: '', tags: [
           ['e', wrap2.id],
           ['k', '1059']
         ]));
@@ -170,21 +170,21 @@ void main() {
     final payload = wrap.content;
     final version1 = base64.encode([1, ...List.filled(98, 0)]);
     final rellenoRoto = base64.encode([2, ...List.filled(99, 0)]);
-    final invalidos = <(String, Evento)>[
+    final invalidos = <(String, Event)>[
       (
         'sello con tags',
-        Evento.crear(beto, kind: 13, content: payload, tags: [
+        Event.create(beto, kind: 13, content: payload, tags: [
           ['p', ana.publica]
         ])
       ),
       ('sello suelto', sello),
       (
         'wrap sin p',
-        Evento.crear(ClavesNostr.generar(), kind: 1059, content: payload)
+        Event.create(ClavesNostr.generar(), kind: 1059, content: payload)
       ),
       (
         'p roto',
-        Evento.crear(ClavesNostr.generar(),
+        Event.create(ClavesNostr.generar(),
             kind: 1059,
             content: payload,
             tags: [
@@ -193,7 +193,7 @@ void main() {
       ),
       (
         'p repetido',
-        Evento.crear(ClavesNostr.generar(),
+        Event.create(ClavesNostr.generar(),
             kind: 1059,
             content: payload,
             tags: [
@@ -203,7 +203,7 @@ void main() {
       ),
       (
         'hint roto',
-        Evento.crear(ClavesNostr.generar(),
+        Event.create(ClavesNostr.generar(),
             kind: 1059,
             content: payload,
             tags: [
@@ -212,7 +212,7 @@ void main() {
       ),
       (
         'content plano',
-        Evento.crear(ClavesNostr.generar(),
+        Event.create(ClavesNostr.generar(),
             kind: 1059,
             content: 'cifrado',
             tags: [
@@ -221,7 +221,7 @@ void main() {
       ),
       (
         'payload versión 1',
-        Evento.crear(ClavesNostr.generar(),
+        Event.create(ClavesNostr.generar(),
             kind: 1059,
             content: version1,
             tags: [
@@ -230,7 +230,7 @@ void main() {
       ),
       (
         'relleno imposible',
-        Evento.crear(ClavesNostr.generar(),
+        Event.create(ClavesNostr.generar(),
             kind: 1059,
             content: rellenoRoto,
             tags: [
@@ -239,7 +239,7 @@ void main() {
       ),
       (
         '21059 sin p',
-        Evento.crear(ClavesNostr.generar(), kind: 21059, content: payload)
+        Event.create(ClavesNostr.generar(), kind: 21059, content: payload)
       ),
     ];
     for (final (nombre, evento) in invalidos) {

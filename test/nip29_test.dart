@@ -6,7 +6,7 @@
 /// desconocido rechazado, pins 9010→39005, leave 9022, metadata
 /// falsa rechazada y delete-group 9008 que purga. NIP-11 declara 29.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -20,9 +20,9 @@ void main() {
     final carla = ClavesNostr.generar(); // moderator
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     var dt = 0;
-    Evento ev(ClavesNostr quien, int kind, String contenido,
+    Event ev(ClavesNostr quien, int kind, String contenido,
             List<List<String>> tags) =>
-        Evento.crear(quien,
+        Event.create(quien,
             kind: kind, content: contenido, tags: tags,
             createdAt: ahora + (dt++));
     const grupo = 'mate-club';

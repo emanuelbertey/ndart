@@ -18,7 +18,7 @@
 //   dart run example/nip29/kind9000.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/grupo_nip29.dart';
 
 void main() {
@@ -26,7 +26,7 @@ void main() {
   final member = ClavesNostr.generar();
 
   // The admin adds the member to group "club" as moderator.
-  final putUser = Evento.crear(
+  final putUser = Event.create(
     admin,
     kind: 9000,
     content: '',
@@ -36,7 +36,7 @@ void main() {
     ],
   );
   print('put-user kind: ${putUser.kind}, '
-      'valid: ${putUser.validar() == null}');
+      'valid: ${putUser.validate() == null}');
 
   // The tag helpers read the group id and the member entry
   // back out of the event.

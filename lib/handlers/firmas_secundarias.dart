@@ -3,7 +3,7 @@
 /// NIP-18, zap request NIP-57, pedido DVM NIP-90, post
 /// aprobado NIP-72, prueba NIP-CC).
 ///
-/// La firma de afuera ya va al pool (evento_handler.dart),
+/// La firma de afuera ya va al pool (event_handler.dart),
 /// pero las secundarias las verificaban los validadores de
 /// forma sincrónicas en el hilo principal, solo cacheadas
 /// por id+sig/token: repetir la misma firma pegaba en el
@@ -57,7 +57,7 @@
 library;
 
 import '../delegacion.dart';
-import '../evento.dart';
+import '../event.dart';
 import '../hex.dart';
 import '../limites.dart';
 import '../pool_verificacion.dart';
@@ -76,7 +76,7 @@ import '../pool_verificacion.dart';
 /// to send; null when the pool queue is full and the EVENT
 /// must be rejected `rate-limited` without storing.
 List<Future<void>>? enviarFirmasSecundarias(
-    PoolVerificacion pool, Evento evento) {
+    PoolVerificacion pool, Event evento) {
   if (!pool.activo) return const [];
   final futuros = <Future<void>>[];
 
@@ -92,7 +92,7 @@ List<Future<void>>? enviarFirmasSecundarias(
         token.clave, resultado == ResultadoFirma.valida)));
   }
 
-  // Evento embebido: un solo lugar según el kind, el mismo
+  // Event embebido: un solo lugar según el kind, el mismo
   // que mira su validador. Extraerlo cuesta el JSON acotado
   // + hash del id que el validador va a repetir; a cambio
   // la Schnorr sale del hilo principal. Si el embebido no
@@ -102,10 +102,10 @@ List<Future<void>>? enviarFirmasSecundarias(
   if (texto != null) {
     final embebido = _embebidoDe(texto);
     if (embebido != null &&
-        Evento.firmaEnCache(embebido.id, embebido.sig) == null) {
+        Event.signatureInCache(embebido.id, embebido.sig) == null) {
       final firma = pool.verificar(embebido.pubkey, embebido.id, embebido.sig);
       if (firma == null) return null;
-      futuros.add(firma.then((resultado) => Evento.guardarFirmaEnCache(
+      futuros.add(firma.then((resultado) => Event.storeSignatureInCache(
           embebido.id, embebido.sig, resultado == ResultadoFirma.valida)));
     }
   }
@@ -119,7 +119,7 @@ List<Future<void>>? enviarFirmasSecundarias(
 ///
 /// The JSON text of the embedded event the validator of
 /// [evento] will verify, or null when its kind embeds none.
-String? _textoEmbebido(Evento evento) {
+String? _textoEmbebido(Event evento) {
   switch (evento.kind) {
     case 6: // repost NIP-18: content
     case 16: // repost genérico NIP-18: content
@@ -145,8 +145,8 @@ String? _textoEmbebido(Evento evento) {
 ///
 /// The value of the single two-element [nombre] tag, or
 /// null when it is missing, repeated or misshapen.
-String? _tagUnico(Evento evento, String nombre) {
-  if (!evento.tieneTag(nombre)) return null;
+String? _tagUnico(Event evento, String nombre) {
+  if (!evento.hasTag(nombre)) return null;
   List<String>? unico;
   for (final t in evento.tags) {
     if (t.isEmpty || t[0] != nombre) continue;
@@ -157,19 +157,19 @@ String? _tagUnico(Evento evento, String nombre) {
 }
 
 /// El evento embebido en [texto] si parsea y su id cierra
-/// con el hash (validarSinFirma, como exige el cache de
+/// con el hash (validateWithoutSignature, como exige el cache de
 /// firmas); si no, null y el validador rechaza por forma.
 ///
 /// The event embedded in [texto] when it parses and its
 /// id matches its hash; otherwise null and the validator
 /// rejects on shape.
-Evento? _embebidoDe(String texto) {
-  final Evento? embebido;
+Event? _embebidoDe(String texto) {
+  final Event? embebido;
   try {
-    embebido = Evento.desdeJson(jsonDecodeAcotado(texto));
+    embebido = Event.fromJson(jsonDecodeAcotado(texto));
   } catch (_) {
     return null;
   }
-  if (embebido == null || embebido.validarSinFirma() != null) return null;
+  if (embebido == null || embebido.validateWithoutSignature() != null) return null;
   return embebido;
 }

@@ -88,7 +88,7 @@ library;
 
 import 'dart:convert';
 
-import 'evento.dart';
+import 'event.dart';
 import 'nip44.dart';
 import 'limites.dart';
 
@@ -118,7 +118,7 @@ const _estados = {
 
 String _invalido(String detalle) => 'invalid: $detalle (NIP-90)';
 
-List<List<String>> _tags(Evento evento, String nombre) => [
+List<List<String>> _tags(Event evento, String nombre) => [
       for (final t in evento.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
@@ -153,7 +153,7 @@ bool _esPayloadCifrado(String payload) =>
 
 /// Tag `encrypted`: a lo sumo uno y pelado. Devuelve si el
 /// evento declara payload cifrado, o el motivo si está mal.
-(Object?, String?) _cifrado(Evento evento) {
+(Object?, String?) _cifrado(Event evento) {
   final tags = _tags(evento, 'encrypted');
   if (tags.isEmpty) return (false, null);
   if (tags.length > 1 || tags.single.length != 1) {
@@ -169,7 +169,7 @@ bool _esPayloadCifrado(String payload) =>
 /// Entradas `i`. En el pedido el tipo es obligatorio (MUST de
 /// la spec); en el resultado el ejemplo trae solo el dato,
 /// así que el tipo es opcional pero si viene se valida igual.
-String? _motivoEntradas(Evento evento, {required bool exigeTipo}) {
+String? _motivoEntradas(Event evento, {required bool exigeTipo}) {
   final vistos = <String>{};
   for (final tag in _tags(evento, 'i')) {
     if (tag.length < 2 || tag.length > 5 || tag[1].isEmpty) {
@@ -208,7 +208,7 @@ String? _motivoEntradas(Evento evento, {required bool exigeTipo}) {
 }
 
 /// Tags `p` hex64 sin repetir, hint ws(s) opcional.
-String? _motivoProveedores(Evento evento) {
+String? _motivoProveedores(Event evento) {
   final vistos = <String>{};
   for (final tag in _tags(evento, 'p')) {
     if (tag.length < 2 ||
@@ -234,7 +234,7 @@ bool _msat(String valor, {required bool positivo}) =>
     (!positivo || valor != '0');
 
 /// Tag `amount` de resultado/feedback: a lo sumo uno.
-String? _motivoAmount(Evento evento) {
+String? _motivoAmount(Event evento) {
   final amounts = _tags(evento, 'amount');
   if (amounts.length > 1) {
     return _invalido('tag amount duplicado en DVM');
@@ -253,7 +253,7 @@ String? _motivoAmount(Evento evento) {
 
 /// `e`/`p` únicos al pedido/cliente de resultado y feedback.
 /// Devuelve (idPedido, pubkeyCliente) o el motivo.
-((String, String)?, String?) _pedidoYCliente(Evento evento) {
+((String, String)?, String?) _pedidoYCliente(Event evento) {
   final es = _tags(evento, 'e');
   if (es.length != 1 ||
       es.single.length < 2 ||
@@ -288,7 +288,7 @@ String? _motivoAmount(Evento evento) {
 /// Tag `request` con el pedido stringificado: evento firmado
 /// de verdad, coherente con `e`/`p`; en un resultado además
 /// kind resultado = pedido + 1000.
-String? _motivoRequest(Evento evento, String idPedido, String pubkeyCliente) {
+String? _motivoRequest(Event evento, String idPedido, String pubkeyCliente) {
   final requests = _tags(evento, 'request');
   if (requests.isEmpty) return null;
   if (requests.length > 1 || requests.single.length != 2) {
@@ -301,8 +301,8 @@ String? _motivoRequest(Evento evento, String idPedido, String pubkeyCliente) {
   } on FormatException {
     return _invalido('tag request no es JSON del pedido');
   }
-  final pedido = Evento.desdeJson(crudo);
-  if (pedido == null || pedido.validar() != null) {
+  final pedido = Event.fromJson(crudo);
+  if (pedido == null || pedido.validate() != null) {
     return _invalido('tag request no es un evento firmado válido');
   }
   if (pedido.kind < 5000 || pedido.kind > 5999) {
@@ -321,7 +321,7 @@ String? _motivoRequest(Evento evento, String idPedido, String pubkeyCliente) {
   return invalidDvmReason(pedido);
 }
 
-String? _motivoPedido(Evento evento, bool cifrado) {
+String? _motivoPedido(Event evento, bool cifrado) {
   final entradas = _motivoEntradas(evento, exigeTipo: true);
   if (entradas != null) return entradas;
   final proveedores = _motivoProveedores(evento);
@@ -383,7 +383,7 @@ String? _motivoPedido(Evento evento, bool cifrado) {
   return null;
 }
 
-String? _motivoResultado(Evento evento, bool cifrado) {
+String? _motivoResultado(Event evento, bool cifrado) {
   final (pedidoCliente, motivo) = _pedidoYCliente(evento);
   if (motivo != null) return motivo;
   final (idPedido, pubkeyCliente) = pedidoCliente!;
@@ -409,7 +409,7 @@ String? _motivoResultado(Evento evento, bool cifrado) {
   return null;
 }
 
-String? _motivoFeedback(Evento evento, bool cifrado) {
+String? _motivoFeedback(Event evento, bool cifrado) {
   final estados = _tags(evento, 'status');
   if (estados.length != 1 ||
       estados.single.length < 2 ||
@@ -448,7 +448,7 @@ String? _motivoFeedback(Evento evento, bool cifrado) {
 /// their own tag shapes, including the `encrypted` rules;
 /// the returned reason is the `invalid: ... (NIP-90)`
 /// message the relay answers with.
-String? invalidDvmReason(Evento evento) {
+String? invalidDvmReason(Event evento) {
   if (!isDvm(evento.kind)) return null;
   final (cifrado, motivoCifrado) = _cifrado(evento);
   if (motivoCifrado != null) return motivoCifrado;

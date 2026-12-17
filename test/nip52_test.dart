@@ -10,7 +10,7 @@
 /// a kind equivocado/repetido, status/fb rotos, p de RSVP que
 /// no es el autor); NIP-11 declara 52 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -40,7 +40,7 @@ void main() {
     ]);
     expect((await cLector.siguiente())[0], 'EOSE');
 
-    // 1) Evento por hora con participantes, lugar y temas.
+    // 1) Event por hora con participantes, lugar y temas.
     List<List<String>> tagsHora(String titulo) => [
           ['d', 'asado-1'],
           ['title', titulo],
@@ -59,7 +59,7 @@ void main() {
           ['t', 'asado'],
           ['r', 'https://example.com/asado'],
         ];
-    final asado = Evento.crear(ana,
+    final asado = Event.create(ana,
         kind: 31923,
         content: 'Traer ensalada',
         tags: tagsHora('Asado'),
@@ -72,7 +72,7 @@ void main() {
     cLector.enviar(['CLOSE', 'hoy']);
 
     // 2) Edición con mismo d: reemplaza, no duplica.
-    final asadoEditado = Evento.crear(ana,
+    final asadoEditado = Event.create(ana,
         kind: 31923,
         content: 'Traer ensalada y pan',
         tags: tagsHora('Asado (editado)'),
@@ -86,8 +86,8 @@ void main() {
     expect(r.eventos.map((e) => e['id']), [asadoEditado.id]);
     print('reemplazo por d: 1 evento, el editado');
 
-    // 3) Evento por fecha y otro solo con name deprecado.
-    final vacaciones = Evento.crear(ana,
+    // 3) Event por fecha y otro solo con name deprecado.
+    final vacaciones = Event.create(ana,
         kind: 31922,
         content: 'Descanso',
         tags: [
@@ -99,7 +99,7 @@ void main() {
         ],
         createdAt: ahora + 2);
     expect((await publicar(cAna, vacaciones))[2], isTrue);
-    final cumple = Evento.crear(ana,
+    final cumple = Event.create(ana,
         kind: 31922,
         content: '',
         tags: [
@@ -113,7 +113,7 @@ void main() {
     // 4) Calendario 31924 coleccionando ambos por coordenada.
     final coordAsado = '31923:${ana.publica}:asado-1';
     final coordVacaciones = '31922:${ana.publica}:vacaciones';
-    final calendario = Evento.crear(ana,
+    final calendario = Event.create(ana,
         kind: 31924,
         content: 'Mi calendario',
         tags: [
@@ -133,7 +133,7 @@ void main() {
 
     // 5) Beto pide entrar al calendario de Ana con un a a 31924.
     final coordCalendario = '31924:${ana.publica}:personal';
-    final partido = Evento.crear(beto,
+    final partido = Event.create(beto,
         kind: 31922,
         content: 'Fútbol 5',
         tags: [
@@ -152,7 +152,7 @@ void main() {
     print('pedido de inclusión por #a: ${r.eventos.length}');
 
     // 6) RSVP: Beto acepta (con e y p al autor), Caro declina.
-    final rsvpBeto = Evento.crear(beto,
+    final rsvpBeto = Event.create(beto,
         kind: 31925,
         content: 'Llevo postre',
         tags: [
@@ -165,7 +165,7 @@ void main() {
         ],
         createdAt: ahora + 6);
     expect((await publicar(cBeto, rsvpBeto))[2], isTrue);
-    final rsvpCaro = Evento.crear(caro,
+    final rsvpCaro = Event.create(caro,
         kind: 31925,
         content: 'No puedo',
         tags: [
@@ -348,7 +348,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, kind, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: kind, content: 'x', tags: tags, createdAt: ahora + 10 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

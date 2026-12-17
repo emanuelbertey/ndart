@@ -19,7 +19,7 @@
 library;
 
 import 'difusion.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'sesion.dart';
 
 // Signs an access event with the relay identity, stores it,
@@ -28,7 +28,7 @@ import 'sesion.dart';
 // is forced past the previous event of the same kind, so a
 // replaceable or addressable update issued in the same
 // second always wins over the version it replaces.
-Evento? _firmado(Sesion sesion, int kind, List<List<String>> tags) {
+Event? _firmado(Sesion sesion, int kind, List<List<String>> tags) {
   final identidad = sesion.identidad;
   if (identidad == null) return null;
   // Reemplazable/direccionable en el mismo segundo: sin created_at
@@ -40,7 +40,7 @@ Evento? _firmado(Sesion sesion, int kind, List<List<String>> tags) {
       [identidad.publica, kind]);
   final previo = filas.first['m'] as int?;
   final ts = previo != null && previo >= ahora ? previo + 1 : ahora;
-  final e = Evento.crear(identidad.claves,
+  final e = Event.create(identidad.claves,
       kind: kind,
       content: '',
       createdAt: ts,
@@ -55,15 +55,15 @@ Evento? _firmado(Sesion sesion, int kind, List<List<String>> tags) {
 
 // Broadcasts a freshly signed access event to the live
 // subscriptions whose filters match it.
-void _difundir(Sesion sesion, Evento e) {
-  // Evento codificado una vez y prefijo por subId (difusion.dart):
+void _difundir(Sesion sesion, Event e) {
+  // Event codificado una vez y prefijo por subId (difusion.dart):
   // la lista 13534 crece con los miembros y re-codificarla por
   // subId distinto cobraba O(miembros × subIds) por alta/baja.
   final textos = TextosEvento(e);
   // Solo las candidatas por kind/autor (índices en sesion.dart): no se
   // prueba cada suscripción viva contra cada evento firmado.
   for (final sub in sesion.candidatas(e)) {
-    if (sub.filtros.any((f) => f.coincide(e))) {
+    if (sub.filtros.any((f) => f.matches(e))) {
       sesion.enviarBytes(sub.ws, textos.para(sub.subId));
     }
   }
@@ -122,10 +122,10 @@ void publicarRol(Sesion sesion, String id, String? label, String? descripcion,
 /// `null` when there is no relay identity.
 ///
 /// Invitación efímera 28935 firmada por el relay (no se guarda).
-Evento? invitacion(Sesion sesion, String claim) {
+Event? invitacion(Sesion sesion, String claim) {
   final identidad = sesion.identidad;
   if (identidad == null) return null;
-  return Evento.crear(identidad.claves, kind: 28935, content: '', tags: [
+  return Event.create(identidad.claves, kind: 28935, content: '', tags: [
     ['-'],
     ['claim', claim],
   ]);

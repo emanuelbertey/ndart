@@ -15,14 +15,14 @@
 //   dart run example/nip68/kind20.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/picture.dart';
 
 void main() {
   final autor = ClavesNostr.generar();
   final hash = 'a' * 64;
 
-  final foto = Evento.crear(
+  final foto = Event.create(
     autor,
     kind: 20,
     content: 'The coast at dawn',
@@ -50,7 +50,7 @@ void main() {
 
   // A video is not a photo: only apng/avif/gif/jpeg/png/webp
   // are accepted in the imeta `m` field.
-  final video = Evento.crear(
+  final video = Event.create(
     autor,
     kind: 20,
     content: '',

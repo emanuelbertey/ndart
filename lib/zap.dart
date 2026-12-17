@@ -71,7 +71,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import 'bech32.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'hex.dart';
 import 'limites.dart';
 
@@ -111,13 +111,13 @@ bool _urlRelay(String valor) {
 
 String _invalido(String detalle) => 'invalid: $detalle (NIP-57)';
 
-List<List<String>> _tags(Evento evento, String nombre) => [
+List<List<String>> _tags(Event evento, String nombre) => [
       for (final t in evento.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
 
 /// Tag `zap` de splits en cualquier kind: null si está bien.
-String? _motivoZapSplit(Evento evento) {
+String? _motivoZapSplit(Event evento) {
   final vistos = <String>{};
   for (final tag in _tags(evento, 'zap')) {
     final peso = tag.length == 4 ? int.tryParse(tag[3]) : null;
@@ -259,11 +259,11 @@ Object _validarRequest(String descripcion) {
   } catch (_) {
     return _invalido('tag description no es el JSON del zap request');
   }
-  final request = Evento.desdeJson(crudo);
+  final request = Event.fromJson(crudo);
   if (request == null || request.kind != kindZapRequest) {
     return _invalido('tag description no es un zap request kind 9734');
   }
-  final motivoFirma = request.validar();
+  final motivoFirma = request.validate();
   if (motivoFirma != null) {
     return _invalido('zap request del description no verifica: '
         '$motivoFirma');
@@ -327,7 +327,7 @@ Object _validarRequest(String descripcion) {
           '["lnurl", <bech32>]');
     }
     try {
-      final (hrp, bytes) = bech32Decodificar(tag[1]);
+      final (hrp, bytes) = bech32Decode(tag[1]);
       final uri = Uri.tryParse(utf8.decode(bytes));
       if (hrp != 'lnurl' ||
           uri == null ||
@@ -380,10 +380,10 @@ Object _validarRequest(String descripcion) {
 /// rejection reason. Kind 9734 is not validated here: the
 /// handler rejects it for not being published on relays,
 /// whatever its shape.
-String? invalidZapReason(Evento evento) {
+String? invalidZapReason(Event evento) {
   // Sin tag zap ni receipt no hay nada que validar: no
-  // escanear los tags de cada EVENT (ver Evento.nombresTags).
-  if (evento.kind != kindZapReceipt && !evento.tieneTag('zap')) {
+  // escanear los tags de cada EVENT (ver Event.tagNames).
+  if (evento.kind != kindZapReceipt && !evento.hasTag('zap')) {
     return null;
   }
   final motivoSplit = _motivoZapSplit(evento);
@@ -484,7 +484,7 @@ String? invalidZapReason(Evento evento) {
   // El request embebido y su coherencia con el receipt.
   final validado = _validarRequest(description[1]);
   if (validado is String) return validado;
-  final (:request, :amount) = validado as ({Evento request, BigInt? amount});
+  final (:request, :amount) = validado as ({Event request, BigInt? amount});
   if (_tags(request, 'p').single[1] != p[1]) {
     return _invalido('el tag p del receipt no coincide con el '
         'destinatario del zap request');

@@ -15,7 +15,7 @@
 //   dart run example/nip29/kind9001.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/grupo_nip29.dart';
 
 void main() {
@@ -23,7 +23,7 @@ void main() {
   final member = ClavesNostr.generar();
 
   // The admin removes the member from group "club".
-  final removeUser = Evento.crear(
+  final removeUser = Event.create(
     admin,
     kind: 9001,
     content: '',
@@ -33,7 +33,7 @@ void main() {
     ],
   );
   print('remove-user kind: ${removeUser.kind}, '
-      'valid: ${removeUser.validar() == null}');
+      'valid: ${removeUser.validate() == null}');
 
   // The tag helpers read the group id and the removed user
   // back out of the event.

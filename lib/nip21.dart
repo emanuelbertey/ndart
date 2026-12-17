@@ -26,7 +26,7 @@ import 'nip19.dart';
 const _permitidas = {'npub', 'note', 'nprofile', 'nevent', 'naddr', 'nrelay'};
 
 Nip19 _validar(String entidad) {
-  final decodificada = decodificarNip19(entidad);
+  final decodificada = decodeNip19(entidad);
   if (!_permitidas.contains(decodificada.tipo)) {
     throw FormatException(
         'NIP-21: ${decodificada.tipo} no va en una URI nostr: '
@@ -53,34 +53,34 @@ String uriNostr(String entidadNip19) {
 
 /// Builds a `nostr:npub1...` URI from a public key in hex.
 /// Throws [FormatException] on bad hex.
-String uriNpub(String publicaHex) => uriNostr(codificarNpub(publicaHex));
+String uriNpub(String publicKeyHex) => uriNostr(encodeNpub(publicKeyHex));
 
 /// Builds a `nostr:note1...` URI from an event id in hex.
 /// Throws [FormatException] on bad hex.
-String uriNote(String eventoIdHex) => uriNostr(codificarNote(eventoIdHex));
+String uriNote(String eventIdHex) => uriNostr(encodeNote(eventIdHex));
 
 /// Builds a `nostr:nprofile1...` URI from a public key in hex,
 /// optionally with relay hints. Throws [FormatException] on
 /// bad hex or an overlong relay URL.
-String uriNprofile(String publicaHex, {List<String> relays = const []}) =>
-    uriNostr(codificarNprofile(publicaHex, relays: relays));
+String uriNprofile(String publicKeyHex, {List<String> relays = const []}) =>
+    uriNostr(encodeNprofile(publicKeyHex, relays: relays));
 
 /// Builds a `nostr:nevent1...` URI from an event id in hex,
 /// optionally with relay hints, the author public key, and the
 /// event kind. Throws [FormatException] on bad hex, an
 /// out-of-range kind, or an overlong relay URL.
-String uriNevent(String eventoIdHex,
-        {List<String> relays = const [], String? autorHex, int? kind}) =>
-    uriNostr(codificarNevent(eventoIdHex,
-        relays: relays, autorHex: autorHex, kind: kind));
+String uriNevent(String eventIdHex,
+        {List<String> relays = const [], String? authorHex, int? kind}) =>
+    uriNostr(encodeNevent(eventIdHex,
+        relays: relays, authorHex: authorHex, kind: kind));
 
 /// Builds a `nostr:naddr1...` URI for an addressable event:
 /// the `d` tag value, the author public key in hex, and the
 /// kind, plus optional relay hints. Throws [FormatException]
 /// on bad hex, an out-of-range kind, or an overlong value.
-String uriNaddr(String d, String autorHex, int kind,
+String uriNaddr(String d, String authorHex, int kind,
         {List<String> relays = const []}) =>
-    uriNostr(codificarNaddr(d, autorHex, kind, relays: relays));
+    uriNostr(encodeNaddr(d, authorHex, kind, relays: relays));
 
 /// Parsea una URI `nostr:` y devuelve la entidad NIP-19
 /// decodificada, o lanza [FormatException]. Estricto: el esquema
@@ -96,7 +96,7 @@ String uriNaddr(String d, String autorHex, int kind,
 /// rather than the URI itself. The scheme is case-insensitive
 /// (RFC 3986), and the bech32 entity may be all lowercase or
 /// all uppercase. An `nsec` is always rejected.
-Nip19 decodificarUriNostr(String uri) {
+Nip19 decodeNostrUri(String uri) {
   const esquema = 'nostr:';
   if (uri.length <= esquema.length ||
       uri.substring(0, esquema.length).toLowerCase() != esquema) {
@@ -118,10 +118,10 @@ Nip19 decodificarUriNostr(String uri) {
 /// ¿Es [uri] una URI `nostr:` válida (sin `nsec`)?
 ///
 /// Whether [uri] is a valid `nostr:` URI (never an `nsec`).
-/// This is the non-throwing form of [decodificarUriNostr].
-bool esUriNostr(String uri) {
+/// This is the non-throwing form of [decodeNostrUri].
+bool isNostrUri(String uri) {
   try {
-    decodificarUriNostr(uri);
+    decodeNostrUri(uri);
     return true;
   } on FormatException {
     return false;

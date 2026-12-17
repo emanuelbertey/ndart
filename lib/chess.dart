@@ -18,7 +18,7 @@
 /// es opcional y no se exige ni se valida acá.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 const _resultados = {'*', '1-0', '0-1', '1/2-1/2'};
 
@@ -36,7 +36,7 @@ final _glifo = RegExp(r'^[!?]{1,2}$');
 final _nombreTag = RegExp(r'^[A-Za-z0-9_]+$');
 
 /// null si el evento está bien formado según NIP-64.
-String? invalidChessReason(Evento evento) {
+String? invalidChessReason(Event evento) {
   if (evento.kind != 64) return null;
   final s = evento.content;
   if (s.trim().isEmpty) {

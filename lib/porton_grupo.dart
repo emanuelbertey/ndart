@@ -6,7 +6,7 @@ library;
 import 'conexion_ws.dart';
 
 import 'difusion.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'reconstruccion_grupo.dart';
 import 'sesion.dart';
 import 'tags_grupo.dart';
@@ -37,7 +37,7 @@ import 'tags_grupo.dart';
 /// and 100 clients: ~2.9 ms/event in the gate alone,
 /// banco/bench_porton_grupo.dart). Now each client only needs
 /// the membership test.
-bool Function(Set<String> autenticados) portonGrupo(Sesion sesion, Evento e) {
+bool Function(Set<String> autenticados) portonGrupo(Sesion sesion, Event e) {
   if (e.kind >= 39000 && e.kind <= 39005) {
     final d = tag1DeGrupo(e, 'd');
     if (d == null) return (_) => true;
@@ -66,7 +66,7 @@ bool Function(Set<String> autenticados) portonGrupo(Sesion sesion, Evento e) {
 /// [portonGrupo]). Convenience wrapper for a single check;
 /// the broadcast path resolves the gate once per event
 /// instead.
-bool puedeLeerGrupo(Sesion sesion, Evento e, Set<String> autenticados) =>
+bool puedeLeerGrupo(Sesion sesion, Event e, Set<String> autenticados) =>
     portonGrupo(sesion, e)(autenticados);
 
 /// Broadcasts group event [e] live to every subscription that
@@ -75,9 +75,9 @@ bool puedeLeerGrupo(Sesion sesion, Evento e, Set<String> autenticados) =>
 /// The event is encoded once and the gate is tested once per
 /// candidate connection, so a private or hidden group never
 /// leaks to unauthenticated or non-member clients.
-void difundirGrupo(Sesion sesion, Evento e) {
+void difundirGrupo(Sesion sesion, Event e) {
   final porton = portonGrupo(sesion, e);
-  // Evento codificado una vez, prefijo por subId (difusion.dart).
+  // Event codificado una vez, prefijo por subId (difusion.dart).
   // Event encoded once, prefix per subId (difusion.dart).
   final textos = TextosEvento(e);
   // Solo las candidatas por kind/autor (índices en sesion.dart); el
@@ -89,7 +89,7 @@ void difundirGrupo(Sesion sesion, Evento e) {
     final pasa = pasaPorton.putIfAbsent(
         sub.ws, () => porton(sesion.autenticados[sub.ws] ?? const <String>{}));
     if (!pasa) continue;
-    if (sub.filtros.any((f) => f.coincide(e))) {
+    if (sub.filtros.any((f) => f.matches(e))) {
       sesion.enviarBytes(sub.ws, textos.para(sub.subId));
     }
   }

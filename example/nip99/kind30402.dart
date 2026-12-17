@@ -17,14 +17,14 @@
 
 import 'package:ndart/classified.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A complete published listing.
-  final listing = Evento.crear(ana,
+  final listing = Event.create(ana,
       kind: kindClassified,
       content: 'Selling a **bicycle**, barely used.',
       createdAt: now,
@@ -45,13 +45,13 @@ void main() {
 
   // A draft may be incomplete: no title or description yet.
   final draft =
-      Evento.crear(ana, kind: kindDraftClassified, content: '', tags: [
+      Event.create(ana, kind: kindDraftClassified, content: '', tags: [
     ['d', 'next-listing'],
   ]);
   print('draft valid: ${invalidClassifiedReason(draft) == null}');
 
   // A published listing without a title is rejected.
-  final noTitle = Evento.crear(ana,
+  final noTitle = Event.create(ana,
       kind: kindClassified,
       content: 'No title here.',
       tags: [

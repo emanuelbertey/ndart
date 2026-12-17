@@ -37,7 +37,7 @@
 /// in SQLite, so clients can filter by `#x`/`#m`/`#i`.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _infohash = RegExp(r'^([0-9a-f]{40}|[0-9a-f]{64})$');
@@ -65,7 +65,7 @@ bool _urlWebValida(String valor) {
 /// (its kind is not 1063) or when the kind 1063 event is well
 /// formed per NIP-94; otherwise returns a human-readable
 /// `invalid: ...` reason the relay can send back to the client.
-String? invalidFileReason(Evento evento) {
+String? invalidFileReason(Event evento) {
   if (evento.kind != 1063) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)

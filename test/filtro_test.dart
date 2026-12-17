@@ -1,4 +1,4 @@
-/// Filtro.coincide con valores indexados en sets: la semántica
+/// Filter.coincide con valores indexados en sets: la semántica
 /// tiene que ser la misma que escanear las listas (prefijos en
 /// ids/authors, kinds, tags #x, search NIP-50), también en los
 /// bordes: lista vacía no matchea nada, valor de más de 64 nunca
@@ -7,13 +7,13 @@ library;
 
 import 'package:ndart/busqueda.dart';
 import 'package:ndart/consulta_sql.dart';
-import 'package:ndart/evento.dart';
-import 'package:ndart/filtro.dart';
+import 'package:ndart/event.dart';
+import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
 
-Evento evento(
+Event evento(
         {List<List<String>> tags = const [], String content = 'Hola Mundo'}) =>
-    Evento(
+    Event(
       id: 'a' * 64,
       pubkey: 'b' * 64,
       createdAt: 1700000000,
@@ -27,60 +27,60 @@ void main() {
   group('ids/authors: exacto, prefijo y bordes', () {
     test('hex64 exacto matchea, otro hex64 no', () {
       expect(
-          Filtro({
+          Filter({
             'ids': ['a' * 64]
-          }).coincide(evento()),
+          }).matches(evento()),
           isTrue);
       expect(
-          Filtro({
+          Filter({
             'ids': ['c' * 64]
-          }).coincide(evento()),
+          }).matches(evento()),
           isFalse);
       expect(
-          Filtro({
+          Filter({
             'authors': ['b' * 64]
-          }).coincide(evento()),
+          }).matches(evento()),
           isTrue);
       expect(
-          Filtro({
+          Filter({
             'authors': ['a' * 64]
-          }).coincide(evento()),
+          }).matches(evento()),
           isFalse);
     });
 
     test('prefijo corto sigue matcheando como prefijo', () {
       expect(
-          Filtro({
+          Filter({
             'ids': ['aaa']
-          }).coincide(evento()),
+          }).matches(evento()),
           isTrue);
       expect(
-          Filtro({
+          Filter({
             'ids': ['aab']
-          }).coincide(evento()),
+          }).matches(evento()),
           isFalse);
       expect(
-          Filtro({
+          Filter({
             'authors': ['bb', 'cc']
-          }).coincide(evento()),
+          }).matches(evento()),
           isTrue);
     });
 
     test('prefijo vacío matchea todo y lista vacía nada', () {
       expect(
-          Filtro({
+          Filter({
             'ids': ['']
-          }).coincide(evento()),
+          }).matches(evento()),
           isTrue);
-      expect(Filtro({'ids': <String>[]}).coincide(evento()), isFalse);
-      expect(Filtro({'authors': <String>[]}).coincide(evento()), isFalse);
+      expect(Filter({'ids': <String>[]}).matches(evento()), isFalse);
+      expect(Filter({'authors': <String>[]}).matches(evento()), isFalse);
     });
 
     test('valor de más de 64 nunca matchea', () {
       expect(
-          Filtro({
+          Filter({
             'ids': ['a' * 65]
-          }).coincide(evento()),
+          }).matches(evento()),
           isFalse);
     });
 
@@ -89,31 +89,31 @@ void main() {
         for (var i = 0; i < 999; i++) i.toRadixString(16).padLeft(64, '0'),
         'b' * 64,
       ];
-      expect(Filtro({'authors': muchos}).coincide(evento()), isTrue);
-      expect(Filtro({'authors': muchos.sublist(0, 999)}).coincide(evento()),
+      expect(Filter({'authors': muchos}).matches(evento()), isTrue);
+      expect(Filter({'authors': muchos.sublist(0, 999)}).matches(evento()),
           isFalse);
     });
   });
 
   group('kinds, since/until, tags y search', () {
     test('kinds vacío no matchea, presente sí', () {
-      expect(Filtro({'kinds': <int>[]}).coincide(evento()), isFalse);
+      expect(Filter({'kinds': <int>[]}).matches(evento()), isFalse);
       expect(
-          Filtro({
+          Filter({
             'kinds': [7, 1]
-          }).coincide(evento()),
+          }).matches(evento()),
           isTrue);
       expect(
-          Filtro({
+          Filter({
             'kinds': [7]
-          }).coincide(evento()),
+          }).matches(evento()),
           isFalse);
     });
 
     test('since/until inclusivos', () {
-      expect(Filtro({'since': 1700000000}).coincide(evento()), isTrue);
-      expect(Filtro({'until': 1700000000}).coincide(evento()), isTrue);
-      expect(Filtro({'since': 1700000001}).coincide(evento()), isFalse);
+      expect(Filter({'since': 1700000000}).matches(evento()), isTrue);
+      expect(Filter({'until': 1700000000}).matches(evento()), isTrue);
+      expect(Filter({'since': 1700000001}).matches(evento()), isFalse);
     });
 
     test('tag #x contra cualquier valor del evento', () {
@@ -124,31 +124,31 @@ void main() {
         ['solo'],
       ]);
       expect(
-          Filtro({
+          Filter({
             '#p': ['d' * 64]
-          }).coincide(e),
+          }).matches(e),
           isTrue);
       expect(
-          Filtro({
+          Filter({
             '#p': ['e' * 64]
-          }).coincide(e),
+          }).matches(e),
           isFalse);
       expect(
-          Filtro({
+          Filter({
             '#t': ['tema'],
             '#p': ['c' * 64]
-          }).coincide(e),
+          }).matches(e),
           isTrue);
       expect(
-          Filtro({
+          Filter({
             '#t': ['otro']
-          }).coincide(e),
+          }).matches(e),
           isFalse);
-      expect(Filtro({'#p': <String>[]}).coincide(e), isFalse);
+      expect(Filter({'#p': <String>[]}).matches(e), isFalse);
     });
 
     test('valores duplicados se deduplican sin cambiar la semántica', () {
-      final f = Filtro({
+      final f = Filter({
         'ids': ['a' * 64, 'a' * 64, 'c' * 64, 'a' * 64],
         'authors': ['b' * 64, 'b' * 64],
         'kinds': [1, 1, 7, 1],
@@ -158,24 +158,24 @@ void main() {
       expect(f.ids, ['a' * 64, 'c' * 64]);
       expect(f.authors, ['b' * 64]);
       expect(f.kinds, [1, 7]);
-      expect(f.tagsFiltro['t'], ['tema', 'otro']);
-      expect(f.terminos, ['hola', 'mundo']);
+      expect(f.tagFilters['t'], ['tema', 'otro']);
+      expect(f.terms, ['hola', 'mundo']);
       expect(terminosBusqueda('Nota nota NOTA'), ['nota']);
       expect(
-          f.coincide(evento(tags: [
+          f.matches(evento(tags: [
             ['t', 'tema']
           ])),
           isTrue);
       // Lista vacía sigue vacía (no matchea nada), no desaparece.
-      expect(Filtro({'ids': <String>[]}).ids, isEmpty);
-      expect(Filtro({'kinds': <int>[]}).kinds, isEmpty);
+      expect(Filter({'ids': <String>[]}).ids, isEmpty);
+      expect(Filter({'kinds': <int>[]}).kinds, isEmpty);
     });
 
     test('SQL: hex64 exacto va por IN, prefijo por rango, >64 nada', () {
       // La condición NIP-40 de expiración va primera en toda
       // variante, con su parámetro (ahora fijo para el test).
       final exactos = filtroASql(
-          Filtro({
+          Filter({
             'ids': ['a' * 64, 'b' * 64, 'a' * 64]
           }),
           ahoraSegundos: 123);
@@ -184,7 +184,7 @@ void main() {
       expect(exactos.params, [123, 'a' * 64, 'b' * 64]);
 
       final prefijo = filtroASql(
-          Filtro({
+          Filter({
             'authors': ['bb']
           }),
           ahoraSegundos: 123);
@@ -192,7 +192,7 @@ void main() {
       expect(prefijo.params, [123, 'bb', 'bc']);
 
       final mixto = filtroASql(
-          Filtro({
+          Filter({
             'ids': ['a' * 64, 'bb', 'c' * 65]
           }),
           ahoraSegundos: 123);
@@ -201,7 +201,7 @@ void main() {
       expect(mixto.params, [123, 'a' * 64, 'bb', 'bc']);
 
       final imposible = filtroASql(
-          Filtro({
+          Filter({
             'ids': ['c' * 65]
           }),
           ahoraSegundos: 123);
@@ -210,12 +210,12 @@ void main() {
     });
 
     test('search sin importar mayúsculas, todos los términos', () {
-      expect(Filtro({'search': 'hola mundo'}).coincide(evento()), isTrue);
-      expect(Filtro({'search': 'hola chau'}).coincide(evento()), isFalse);
+      expect(Filter({'search': 'hola mundo'}).matches(evento()), isTrue);
+      expect(Filter({'search': 'hola chau'}).matches(evento()), isFalse);
       // Segundo filtro sobre el mismo evento: reusa el cache.
       final e = evento();
-      expect(Filtro({'search': 'HOLA'}).coincide(e), isTrue);
-      expect(Filtro({'search': 'mundo'}).coincide(e), isTrue);
+      expect(Filter({'search': 'HOLA'}).matches(e), isTrue);
+      expect(Filter({'search': 'mundo'}).matches(e), isTrue);
     });
 
     test('search con índice de n-gramas: misma semántica exacta', () {
@@ -225,7 +225,7 @@ void main() {
       // términos de 1 y 2 caracteres y unicode tienen que dar
       // lo mismo que escanear.
       final e = evento(content: 'Hola mundo, hola ñandú 🦩 palabra');
-      bool busca(String s) => Filtro({'search': s}).coincide(e);
+      bool busca(String s) => Filter({'search': s}).matches(e);
       expect(busca('chau'), isFalse); // escaneo 1
       expect(busca('hola'), isTrue); // escaneo 2
       // Desde acá manda el índice.
@@ -259,15 +259,15 @@ void main() {
         'ids': ['a' * 64, 'a' * 64],
         'relleno': 'x' * 12000,
       };
-      final filtro = Filtro(crudo);
+      final filtro = Filter(crudo);
       crudo['kinds'] = [2];
       (crudo['ids'] as List).clear();
       expect(filtro.kinds, [1]);
       expect(filtro.ids, ['a' * 64]);
-      expect(filtro.coincide(evento()), isTrue);
+      expect(filtro.matches(evento()), isTrue);
     });
 
-    test('sinRepetidos: copias del mismo filtro quedan una', () {
+    test('withoutDuplicates: copias del mismo filtro quedan una', () {
       // banco/bench_filtros_repetidos.py: 10 copias pagaban 10
       // SELECT en el REQ y un OR x10 en el COUNT exacto.
       final base = {
@@ -287,13 +287,13 @@ void main() {
       final distintoLimit = {...base, 'limit': 6};
       final sinKinds = {...base}..remove('kinds');
       final kindsVacios = {...base, 'kinds': <int>[]};
-      final unicos = Filtro.sinRepetidos([
-        Filtro(base),
-        Filtro(reordenado),
-        Filtro(distintoLimit),
-        Filtro(sinKinds),
-        Filtro(kindsVacios),
-        Filtro(base),
+      final unicos = Filter.withoutDuplicates([
+        Filter(base),
+        Filter(reordenado),
+        Filter(distintoLimit),
+        Filter(sinKinds),
+        Filter(kindsVacios),
+        Filter(base),
       ]);
       // Copia y reordenado salen; limit distinto, sin kinds y
       // kinds vacío son filtros distintos (matchean distinto).
@@ -301,25 +301,25 @@ void main() {
       expect(unicos.first.limit, 5);
       // search: mayúsculas/espacios no cambian la semántica.
       expect(
-          Filtro.sinRepetidos([
-            Filtro({'search': 'Hola  Mundo'}),
-            Filtro({'search': 'mundo hola'}),
-            Filtro({'search': 'hola'}),
+          Filter.withoutDuplicates([
+            Filter({'search': 'Hola  Mundo'}),
+            Filter({'search': 'mundo hola'}),
+            Filter({'search': 'hola'}),
           ]).length,
           2);
       // 0/1 filtros: la lista pasa tal cual.
       final uno = [
-        Filtro({
+        Filter({
           'kinds': [1]
         })
       ];
-      expect(identical(Filtro.sinRepetidos(uno), uno), isTrue);
-      expect(Filtro.sinRepetidos(const []), isEmpty);
+      expect(identical(Filter.withoutDuplicates(uno), uno), isTrue);
+      expect(Filter.withoutDuplicates(const []), isEmpty);
     });
 
     test('search con índice: contenido más corto que el término', () {
       final e = evento(content: 'ab');
-      bool busca(String s) => Filtro({'search': s}).coincide(e);
+      bool busca(String s) => Filter({'search': s}).matches(e);
       expect(busca('a'), isTrue);
       expect(busca('b'), isTrue);
       expect(busca('abc'), isFalse);

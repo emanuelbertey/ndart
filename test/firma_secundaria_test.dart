@@ -16,7 +16,7 @@ import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
 import 'package:ndart/delegacion.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
@@ -40,19 +40,19 @@ Future<ClienteWs> _levantar(
   return ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
 }
 
-Evento _delegadaBasura(String semilla) {
+Event _delegadaBasura(String semilla) {
   final delegado = ClavesNostr.generar();
   final delegante = ClavesNostr.generar();
-  return Evento.crear(delegado, kind: 1, content: 'delegada $semilla', tags: [
+  return Event.create(delegado, kind: 1, content: 'delegada $semilla', tags: [
     ['delegation', delegante.publica, 'kind=1', _basura(semilla)]
   ]);
 }
 
-Evento _repostBasura(String semilla) {
+Event _repostBasura(String semilla) {
   final autor = ClavesNostr.generar();
   final interno = ClavesNostr.generar();
-  final nota = Evento.crear(interno, kind: 1, content: 'interna $semilla');
-  final embebido = Evento(
+  final nota = Event.create(interno, kind: 1, content: 'interna $semilla');
+  final embebido = Event(
       id: nota.id,
       pubkey: nota.pubkey,
       createdAt: nota.createdAt,
@@ -60,9 +60,9 @@ Evento _repostBasura(String semilla) {
       tags: nota.tags,
       content: nota.content,
       sig: _basura('embebido-$semilla'));
-  return Evento.crear(autor,
+  return Event.create(autor,
       kind: 6,
-      content: jsonEncode(embebido.aJson()),
+      content: jsonEncode(embebido.toJson()),
       tags: [
         ['e', nota.id],
         ['p', interno.publica],
@@ -77,7 +77,7 @@ void main() {
       _delegadaBasura('cola-token'),
       _repostBasura('cola-repost'),
     ]) {
-      c.enviar(['EVENT', evento.aJson()]);
+      c.enviar(['EVENT', evento.toJson()]);
       final ok = await c.siguiente();
       expect(ok[0], 'OK');
       expect(ok[2], isFalse);
@@ -89,34 +89,34 @@ void main() {
     final c = await _levantar(trabajadores: 2, cola: 64);
     final delegado = ClavesNostr.generar();
     final delegante = ClavesNostr.generar();
-    final buena = Evento.crear(delegado,
+    final buena = Event.create(delegado,
         kind: 1,
         content: 'delegada buena',
         tags: [tagDelegacion(delegante, delegado.publica, 'kind=1')]);
-    c.enviar(['EVENT', buena.aJson()]);
+    c.enviar(['EVENT', buena.toJson()]);
     var ok = await c.siguiente();
     expect(ok[2], isTrue, reason: '$ok');
 
     final mala = _delegadaBasura('token-malo');
-    c.enviar(['EVENT', mala.aJson()]);
+    c.enviar(['EVENT', mala.toJson()]);
     ok = await c.siguiente();
     expect(ok[2], isFalse);
     expect(ok[3], contains('token de delegación no verifica'));
 
     final autor = ClavesNostr.generar();
     final interno = ClavesNostr.generar();
-    final nota = Evento.crear(interno, kind: 1, content: 'para repostear');
+    final nota = Event.create(interno, kind: 1, content: 'para repostear');
     final repost =
-        Evento.crear(autor, kind: 6, content: jsonEncode(nota.aJson()), tags: [
+        Event.create(autor, kind: 6, content: jsonEncode(nota.toJson()), tags: [
       ['e', nota.id],
       ['p', interno.publica],
     ]);
-    c.enviar(['EVENT', repost.aJson()]);
+    c.enviar(['EVENT', repost.toJson()]);
     ok = await c.siguiente();
     expect(ok[2], isTrue, reason: '$ok');
 
     final repostMalo = _repostBasura('repost-malo');
-    c.enviar(['EVENT', repostMalo.aJson()]);
+    c.enviar(['EVENT', repostMalo.toJson()]);
     ok = await c.siguiente();
     expect(ok[2], isFalse);
     expect(ok[3], contains('embebido en el repost no verifica'));

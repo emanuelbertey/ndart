@@ -13,7 +13,7 @@ import 'dart:typed_data';
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/config_relay.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -307,9 +307,9 @@ void main() {
       final contenido =
           List.generate(5001, (i) => String.fromCharCode(97 + i % 26)).join();
       final evento =
-          Evento.crear(ClavesNostr.generar(), kind: 1, content: contenido);
+          Event.create(ClavesNostr.generar(), kind: 1, content: contenido);
       crudoGrande.socket.add(
-          frame(true, 1, utf8.encode(jsonEncode(['EVENT', evento.aJson()]))));
+          frame(true, 1, utf8.encode(jsonEncode(['EVENT', evento.toJson()]))));
       final (opcode, payload) = await crudoGrande.siguienteFrame();
       expect(opcode, 1);
       final ok = jsonDecode(utf8.decode(payload)) as List;

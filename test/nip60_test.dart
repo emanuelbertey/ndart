@@ -16,7 +16,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
 
@@ -50,7 +50,7 @@ void main() {
       ['mint', 'https://mint1.example.com'],
       ['mint', 'https://mint2.example.com'],
     ]);
-    final billetera = Evento.crear(ana,
+    final billetera = Event.create(ana,
         kind: 17375, content: cifrar(billeteraJson), createdAt: ahora);
     expect((await publicar(cAna, billetera))[2], isTrue);
     final vivo = await cLector.siguiente();
@@ -74,7 +74,7 @@ void main() {
       ],
       'del': ['cd' * 32],
     });
-    final token = Evento.crear(ana,
+    final token = Event.create(ana,
         kind: 7375, content: cifrar(tokenJson), createdAt: ahora + 1);
     expect((await publicar(cAna, token))[2], isTrue);
     expect(((await cLector.siguiente())[2] as Map)['id'], token.id);
@@ -82,7 +82,7 @@ void main() {
     // Historial: direction/amount/e created adentro, e redeemed
     // público (el nutzap cobrado, id inventado pero hex64).
     final nutzapId = 'ef' * 32;
-    final historial = Evento.crear(ana,
+    final historial = Event.create(ana,
         kind: 7376,
         content: cifrar(jsonEncode([
           ['direction', 'in'],
@@ -98,7 +98,7 @@ void main() {
     expect(((await cLector.siguiente())[2] as Map)['id'], historial.id);
 
     // Quote pendiente con mint + expiration a 2 semanas.
-    final quote = Evento.crear(ana,
+    final quote = Event.create(ana,
         kind: 7374,
         content: cifrar('quote-id-de-ejemplo'),
         tags: [
@@ -132,7 +132,7 @@ void main() {
     expect(porRedeemed.eventos.single['id'], historial.id);
 
     // Reemplazo de billetera: la nueva pisa, la vieja tardía no.
-    final billetera2 = Evento.crear(ana,
+    final billetera2 = Event.create(ana,
         kind: 17375,
         content: cifrar(jsonEncode([
           ['privkey', 'ab' * 32],
@@ -140,7 +140,7 @@ void main() {
         ])),
         createdAt: ahora + 10);
     expect((await publicar(cAna, billetera2))[2], isTrue);
-    final vieja = Evento.crear(ana,
+    final vieja = Event.create(ana,
         kind: 17375, content: cifrar(billeteraJson), createdAt: ahora + 5);
     final okVieja = await publicar(cAna, vieja);
     expect(okVieja[2], isTrue);
@@ -152,7 +152,7 @@ void main() {
     expect(trasReemplazo.eventos.single['id'], billetera2.id);
 
     // Gastar: kind 5 con k 7375 borra el token y no resucita.
-    final borrado = Evento.crear(ana,
+    final borrado = Event.create(ana,
         kind: 5,
         content: '',
         tags: [
@@ -295,7 +295,7 @@ void main() {
     ];
     for (var i = 0; i < rechazos.length; i++) {
       final (kind, content, tags) = rechazos[i];
-      final e = Evento.crear(ana,
+      final e = Event.create(ana,
           kind: kind, content: content, tags: tags, createdAt: ahora + 30 + i);
       final ok = await publicar(cAna, e);
       expect(ok[2], isFalse, reason: 'rechazo $i kind $kind: $ok');

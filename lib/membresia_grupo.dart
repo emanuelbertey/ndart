@@ -12,7 +12,7 @@ import 'conexion_ws.dart';
 
 import 'cache_grupos.dart';
 import 'estado_grupo.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'invitaciones_grupo.dart';
 import 'porton_grupo.dart';
 import 'publicacion_grupo.dart';
@@ -38,7 +38,7 @@ class ManejadorMembresiaGrupo {
   final ConexionWs ws;
 
   /// The membership event being handled (9009, 9021 or 9022).
-  final Evento e;
+  final Event e;
   final String _id;
   final EstadoGrupo _estado;
   final void Function(bool aceptado, String motivo) _ok;
@@ -120,7 +120,7 @@ class ManejadorMembresiaGrupo {
           'WHERE grupo = ? AND hash = ?',
           [_id, hashInviteGrupo(_id, code!)]);
     }
-    final alta = Evento.crear(sesion.identidad!.claves,
+    final alta = Event.create(sesion.identidad!.claves,
         kind: 9000,
         content: 'join aceptado por el relay',
         tags: [
@@ -151,7 +151,7 @@ class ManejadorMembresiaGrupo {
           'procesar leaves (NIP-29)');
       return;
     }
-    final baja = Evento.crear(sesion.identidad!.claves,
+    final baja = Event.create(sesion.identidad!.claves,
         kind: 9001,
         content: 'leave procesado por el relay',
         tags: [

@@ -7,7 +7,7 @@
 /// coordenada, r no URL, t vacío, L/l vacíos, auto-reporte con
 /// marca ajena); NIP-11 declara 32 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -23,7 +23,7 @@ void main() {
     final cBeto = await rt.conectar();
     final cLector = await rt.conectar();
 
-    final nota = Evento.crear(ana,
+    final nota = Event.create(ana,
         kind: 1, content: 'nota a etiquetar', createdAt: ahora);
     expect((await publicar(cAna, nota))[2], isTrue);
 
@@ -39,7 +39,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // 1) Licencia sobre la nota (ejemplo de la spec) + p de Ana.
-    final licencia = Evento.crear(beto,
+    final licencia = Event.create(beto,
         kind: 1985,
         content: 'licencia MIT',
         tags: [
@@ -58,7 +58,7 @@ void main() {
     cLector.enviar(['CLOSE', 'etiquetas']);
 
     // 2) Tema #t sobre pubkeys (ejemplo permies de la spec).
-    final tema = Evento.crear(beto,
+    final tema = Event.create(beto,
         kind: 1985,
         content: '',
         tags: [
@@ -72,7 +72,7 @@ void main() {
 
     // 3) Objetivos r (URL), a (coordenada) y t (tema) en un 1985.
     final coord = '30023:${ana.publica}:mi-articulo';
-    final varios = Evento.crear(beto,
+    final varios = Event.create(beto,
         kind: 1985,
         content: '',
         tags: [
@@ -86,7 +86,7 @@ void main() {
     expect((await publicar(cBeto, varios))[2], isTrue);
 
     // 4) Sin L: ugc implícito, l sin marca se acepta.
-    final ugc = Evento.crear(beto,
+    final ugc = Event.create(beto,
         kind: 1985,
         content: '',
         tags: [
@@ -97,7 +97,7 @@ void main() {
     expect((await publicar(cBeto, ugc))[2], isTrue);
 
     // 5) Auto-reporte: kind 1 con L/l (ejemplo ISO-639-1).
-    final auto = Evento.crear(ana,
+    final auto = Event.create(ana,
         kind: 1,
         content: 'Beautiful day in Milan!',
         tags: [
@@ -261,7 +261,7 @@ void main() {
     ];
     var t = ahora + 10;
     for (final (nombre, kind, tags) in invalidos) {
-      final ev = Evento.crear(beto,
+      final ev = Event.create(beto,
           kind: kind, content: nombre, tags: tags, createdAt: t++);
       final ok = await publicar(cBeto, ev);
       print('rechazo $nombre: $ok');

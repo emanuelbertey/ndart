@@ -109,7 +109,7 @@ List<ReferenciaTexto> extraerReferencias(String texto) {
     final uri = texto.substring(inicio, fin);
     try {
       referencias
-          .add(ReferenciaTexto(uri, inicio, fin, decodificarUriNostr(uri)));
+          .add(ReferenciaTexto(uri, inicio, fin, decodeNostrUri(uri)));
       desde = fin;
     } on FormatException {
       // Texto libre: seguir buscando después del prefijo, por si

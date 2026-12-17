@@ -98,7 +98,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-import 'evento.dart';
+import 'event.dart';
 import 'hex.dart';
 
 /// Kind 5128: snapshot freezing one manifest version.
@@ -115,7 +115,7 @@ const kindNamedNsite = 35128;
 
 String _invalido(String detalle) => 'invalid: $detalle (NIP-5A)';
 
-List<List<String>> _tags(Evento evento, String nombre) => [
+List<List<String>> _tags(Event evento, String nombre) => [
       for (final t in evento.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
@@ -201,7 +201,7 @@ String? _coordenadaManifiesto(List<String> tag, String nombre) {
 /// English: null when the event is not a NIP-5A
 /// manifest/snapshot or when it is well formed; otherwise
 /// the rejection reason.
-String? invalidNsiteReason(Evento evento) {
+String? invalidNsiteReason(Event evento) {
   final kind = evento.kind;
   if (kind != kindSnapshotNsite &&
       kind != kindRootNsite &&

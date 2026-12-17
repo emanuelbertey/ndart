@@ -12,12 +12,12 @@
 //   dart run example/nip19/kind0.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
-  final profile = Evento.crear(
+  final profile = Event.create(
     ana,
     kind: 0,
     content: '{"name":"ana"}',
@@ -26,11 +26,11 @@ void main() {
   print('kind 0 author: ${profile.pubkey}');
 
   // Bare form: only the key, no hints.
-  final npub = codificarNpub(ana.publica);
+  final npub = encodeNpub(ana.publica);
   print('npub: $npub');
 
   // Compound form: the key plus where to find the profile.
-  final nprofile = codificarNprofile(
+  final nprofile = encodeNprofile(
     ana.publica,
     relays: ['wss://relay.ejemplo.com'],
   );
@@ -38,10 +38,10 @@ void main() {
 
   // Decoding either form gives the key back; the nprofile
   // also returns the relay hints.
-  final fromNpub = decodificarNip19(npub);
+  final fromNpub = decodeNip19(npub);
   print('npub type: ${fromNpub.tipo}');
   print('npub key matches: ${fromNpub.especial == ana.publica}');
-  final fromNprofile = decodificarNip19(nprofile);
+  final fromNprofile = decodeNip19(nprofile);
   print('nprofile type: ${fromNprofile.tipo}');
   print('nprofile key matches: ${fromNprofile.especial == ana.publica}');
   print('nprofile relays: ${fromNprofile.relays}');

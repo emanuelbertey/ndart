@@ -14,7 +14,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -58,7 +58,7 @@ void main() {
       }
     ]);
     expect((await cLector.siguiente())[0], 'EOSE');
-    final def1 = Evento.crear(duena,
+    final def1 = Event.create(duena,
         kind: 34550, content: '', tags: definicion(), createdAt: ahora);
     expect((await publicar(cDuena, def1))[2], isTrue);
     var m = await cLector.siguiente();
@@ -67,7 +67,7 @@ void main() {
     cLector.enviar(['CLOSE', 'vivo']);
 
     // Reemplazo por autor+d: queda solo la versión nueva.
-    final def2 = Evento.crear(duena,
+    final def2 = Event.create(duena,
         kind: 34550,
         content: '',
         tags: definicion(nombre: 'Dart y Nostr'),
@@ -80,7 +80,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']), [def2.id]);
 
     // Segunda comunidad (para cross-post).
-    final defBeto = Evento.crear(beto,
+    final defBeto = Event.create(beto,
         kind: 34550,
         content: '',
         tags: [
@@ -92,7 +92,7 @@ void main() {
     expect((await publicar(cBeto, defBeto))[2], isTrue);
 
     // Post de primer nivel NIP-22 acotado a la comunidad.
-    final post = Evento.crear(ana,
+    final post = Event.create(ana,
         kind: 1111,
         content: '¡Hola!',
         tags: [
@@ -107,9 +107,9 @@ void main() {
     expect((await publicar(cAna, post))[2], isTrue);
 
     // Aprobación del moderador, con el post embebido.
-    final aprobacion = Evento.crear(mod,
+    final aprobacion = Event.create(mod,
         kind: 4550,
-        content: jsonEncode(post.aJson()),
+        content: jsonEncode(post.toJson()),
         tags: [
           ['a', coord, 'wss://relay.ejemplo.org'],
           ['e', post.id, 'wss://relay.ejemplo.org'],
@@ -120,9 +120,9 @@ void main() {
     expect((await publicar(cMod, aprobacion))[2], isTrue);
 
     // Cualquiera puede aprobar; el cliente decide si honra.
-    final aprobacionBeto = Evento.crear(beto,
+    final aprobacionBeto = Event.create(beto,
         kind: 4550,
-        content: jsonEncode(post.aJson()),
+        content: jsonEncode(post.toJson()),
         tags: [
           ['a', coord],
           ['a', coord2],
@@ -135,7 +135,7 @@ void main() {
 
     // Aprobación solo-a de un direccionable: sin embebido
     // autoriza cambios futuros; e+a embebe la versión.
-    final articulo = Evento.crear(ana,
+    final articulo = Event.create(ana,
         kind: 30023,
         content: 'Texto',
         tags: [
@@ -145,7 +145,7 @@ void main() {
         createdAt: ahora + 23);
     expect((await publicar(cAna, articulo))[2], isTrue);
     final coordArt = '30023:${ana.publica}:guia';
-    final aprobacionA = Evento.crear(mod,
+    final aprobacionA = Event.create(mod,
         kind: 4550,
         content: '',
         tags: [
@@ -156,9 +156,9 @@ void main() {
         ],
         createdAt: ahora + 24);
     expect((await publicar(cMod, aprobacionA))[2], isTrue);
-    final aprobacionEA = Evento.crear(mod,
+    final aprobacionEA = Event.create(mod,
         kind: 4550,
-        content: jsonEncode(articulo.aJson()),
+        content: jsonEncode(articulo.toJson()),
         tags: [
           ['a', coord],
           ['a', coordArt],
@@ -184,14 +184,14 @@ void main() {
         {aprobacion.id, aprobacionBeto.id});
 
     // Rechazos: nada de esto se guarda.
-    final protegido = Evento.crear(ana,
+    final protegido = Event.create(ana,
         kind: 1,
         content: 'secreto',
         tags: [
           ['-']
         ],
         createdAt: ahora + 30);
-    final firmaMala = {...post.aJson(), 'sig': '0' * 128};
+    final firmaMala = {...post.toJson(), 'sig': '0' * 128};
     List<List<String>> aprTags(
             {List<List<String>>? extra, bool sinComunidad = false}) =>
         [
@@ -201,10 +201,10 @@ void main() {
           ['k', '1111'],
           ...?extra,
         ];
-    final invalidos = <(String, Evento)>[
+    final invalidos = <(String, Event)>[
       (
         'definición sin d',
-        Evento.crear(duena,
+        Event.create(duena,
             kind: 34550,
             content: '',
             tags: [
@@ -214,7 +214,7 @@ void main() {
       ),
       (
         'definición d duplicado',
-        Evento.crear(duena,
+        Event.create(duena,
             kind: 34550,
             content: '',
             tags: [
@@ -225,7 +225,7 @@ void main() {
       ),
       (
         'name duplicado',
-        Evento.crear(duena,
+        Event.create(duena,
             kind: 34550,
             content: '',
             tags: [
@@ -237,7 +237,7 @@ void main() {
       ),
       (
         'image no URL',
-        Evento.crear(duena,
+        Event.create(duena,
             kind: 34550,
             content: '',
             tags: [
@@ -248,7 +248,7 @@ void main() {
       ),
       (
         'image dimensiones malas',
-        Evento.crear(duena,
+        Event.create(duena,
             kind: 34550,
             content: '',
             tags: [
@@ -259,7 +259,7 @@ void main() {
       ),
       (
         'moderador no hex',
-        Evento.crear(duena,
+        Event.create(duena,
             kind: 34550,
             content: '',
             tags: [
@@ -270,7 +270,7 @@ void main() {
       ),
       (
         'moderador marca admin',
-        Evento.crear(duena,
+        Event.create(duena,
             kind: 34550,
             content: '',
             tags: [
@@ -281,7 +281,7 @@ void main() {
       ),
       (
         'moderador repetido',
-        Evento.crear(duena,
+        Event.create(duena,
             kind: 34550,
             content: '',
             tags: [
@@ -293,7 +293,7 @@ void main() {
       ),
       (
         'relay http',
-        Evento.crear(duena,
+        Event.create(duena,
             kind: 34550,
             content: '',
             tags: [
@@ -304,7 +304,7 @@ void main() {
       ),
       (
         'relay marca mala',
-        Evento.crear(duena,
+        Event.create(duena,
             kind: 34550,
             content: '',
             tags: [
@@ -315,7 +315,7 @@ void main() {
       ),
       (
         'relay repetido',
-        Evento.crear(duena,
+        Event.create(duena,
             kind: 34550,
             content: '',
             tags: [
@@ -327,17 +327,17 @@ void main() {
       ),
       (
         'aprobación sin comunidad',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
-            content: jsonEncode(post.aJson()),
+            content: jsonEncode(post.toJson()),
             tags: aprTags(sinComunidad: true),
             createdAt: ahora + 51)
       ),
       (
         'comunidad sin d en coordenada',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
-            content: jsonEncode(post.aJson()),
+            content: jsonEncode(post.toJson()),
             tags: [
               ['a', '34550:${duena.publica}:'],
               ['e', post.id],
@@ -347,9 +347,9 @@ void main() {
       ),
       (
         'comunidad repetida',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
-            content: jsonEncode(post.aJson()),
+            content: jsonEncode(post.toJson()),
             tags: aprTags(extra: [
               ['a', coord]
             ]),
@@ -357,7 +357,7 @@ void main() {
       ),
       (
         'sin e ni a de post',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
             content: '',
             tags: [
@@ -368,9 +368,9 @@ void main() {
       ),
       (
         'e no hex',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
-            content: jsonEncode(post.aJson()),
+            content: jsonEncode(post.toJson()),
             tags: [
               ['a', coord],
               ['e', 'xyz'],
@@ -380,9 +380,9 @@ void main() {
       ),
       (
         'dos e',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
-            content: jsonEncode(post.aJson()),
+            content: jsonEncode(post.toJson()),
             tags: aprTags(extra: [
               ['e', articulo.id]
             ]),
@@ -390,9 +390,9 @@ void main() {
       ),
       (
         'sin p autor',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
-            content: jsonEncode(post.aJson()),
+            content: jsonEncode(post.toJson()),
             tags: [
               ['a', coord],
               ['e', post.id],
@@ -401,9 +401,9 @@ void main() {
       ),
       (
         'p no hex',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
-            content: jsonEncode(post.aJson()),
+            content: jsonEncode(post.toJson()),
             tags: [
               ['a', coord],
               ['e', post.id],
@@ -413,9 +413,9 @@ void main() {
       ),
       (
         'k no numérico',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
-            content: jsonEncode(post.aJson()),
+            content: jsonEncode(post.toJson()),
             tags: [
               ['a', coord],
               ['e', post.id],
@@ -426,7 +426,7 @@ void main() {
       ),
       (
         'k no coincide con a de post',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
             content: '',
             tags: [
@@ -439,12 +439,12 @@ void main() {
       ),
       (
         'content vacío con e',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550, content: '', tags: aprTags(), createdAt: ahora + 61)
       ),
       (
         'content no JSON',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
             content: 'aprobado!',
             tags: aprTags(),
@@ -452,17 +452,17 @@ void main() {
       ),
       (
         'embebido de otro id',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
-            content: jsonEncode(articulo.aJson()),
+            content: jsonEncode(articulo.toJson()),
             tags: aprTags(),
             createdAt: ahora + 63)
       ),
       (
         'embebido de otro autor que p',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
-            content: jsonEncode(post.aJson()),
+            content: jsonEncode(post.toJson()),
             tags: [
               ['a', coord],
               ['e', post.id],
@@ -473,7 +473,7 @@ void main() {
       ),
       (
         'embebido con firma mala',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
             content: jsonEncode(firmaMala),
             tags: aprTags(),
@@ -481,9 +481,9 @@ void main() {
       ),
       (
         'embebido protegido',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
-            content: jsonEncode(protegido.aJson()),
+            content: jsonEncode(protegido.toJson()),
             tags: [
               ['a', coord],
               ['e', protegido.id],
@@ -494,7 +494,7 @@ void main() {
       ),
       (
         'a de post direccionable sin d',
-        Evento.crear(mod,
+        Event.create(mod,
             kind: 4550,
             content: '',
             tags: [

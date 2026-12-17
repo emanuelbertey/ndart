@@ -55,7 +55,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'limites.dart';
 
 final _localPart = RegExp(r'^[a-z0-9._-]+$');
@@ -101,7 +101,7 @@ bool isValidNip05Identifier(String valor) {
 /// NIP-24 (perfil.dart) rejects it, so the error is not
 /// duplicated here. Otherwise returns the rejection reason
 /// the relay sends back to the publisher.
-String? invalidDnsIdentifierReason(Evento evento) {
+String? invalidDnsIdentifierReason(Event evento) {
   if (evento.kind != 0) return null;
   // Sin la clave en el texto no hay nada que parsear: la
   // mayoría de los kind 0 ni la traen y perfil.dart ya parsea.

@@ -13,7 +13,7 @@
 /// archivos (deprecado a favor de B7): solo la lista.
 import 'package:ndart/archivos_http.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -39,7 +39,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // Ejemplo de la spec ("Selecting a Server").
-    final lista = Evento.crear(autor,
+    final lista = Event.create(autor,
         kind: 10096,
         content: '',
         tags: [
@@ -56,7 +56,7 @@ void main() {
 
     // Edición: reemplaza (10096 es reemplazable); la vieja
     // no pisa y la de otro autor convive.
-    final lista2 = Evento.crear(autor,
+    final lista2 = Event.create(autor,
         kind: 10096,
         content: '',
         tags: [
@@ -66,7 +66,7 @@ void main() {
         createdAt: ahora + 10);
     expect((await publicar(cAutor, lista2))[2], isTrue);
     expect((await cLector.siguiente())[2]['id'], lista2.id);
-    final vieja = Evento.crear(autor,
+    final vieja = Event.create(autor,
         kind: 10096,
         content: '',
         tags: [
@@ -75,7 +75,7 @@ void main() {
         createdAt: ahora + 5);
     expect((await publicar(cAutor, vieja))[2], isTrue);
     cLector.enviar(['CLOSE', 'vivo']);
-    final listaOtro = Evento.crear(otro,
+    final listaOtro = Event.create(otro,
         kind: 10096,
         content: '',
         tags: [
@@ -314,7 +314,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, tags) = invalidos[i];
-      final ev = Evento.crear(autor,
+      final ev = Event.create(autor,
           kind: 10096, content: '', tags: tags, createdAt: ahora + 100 + i);
       final ok = await publicar(cAutor, ev);
       expect(ok[2], isFalse, reason: nombre);

@@ -20,7 +20,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/payment_target.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final author = ClavesNostr.generar();
@@ -29,7 +29,7 @@ void main() {
   // One destination per network; bitcoin appears twice
   // with different addresses, which is allowed.
   final destinations =
-      Evento.crear(author, kind: 10133, content: '', createdAt: now, tags: [
+      Event.create(author, kind: 10133, content: '', createdAt: now, tags: [
     ['payto', 'bitcoin', 'bc1qexamplefirst'],
     ['payto', 'bitcoin', 'bc1qexamplesecond'],
     ['payto', 'lightning', 'ana@example.com'],
@@ -41,14 +41,14 @@ void main() {
 
   // No payto tags: the emptied list, which replaces the
   // previous destinations.
-  final emptied = Evento.crear(author,
+  final emptied = Event.create(author,
       kind: 10133, content: '', createdAt: now + 10, tags: []);
   print('emptied list valid: '
       '${invalidPaymentTargetReason(emptied) == null}');
 
   // The type must be lowercase; an uppercase type is
   // rejected wherever the tag appears.
-  final malformed = Evento.crear(author,
+  final malformed = Event.create(author,
       kind: 10133,
       content: '',
       createdAt: now + 20,

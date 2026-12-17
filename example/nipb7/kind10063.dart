@@ -11,9 +11,9 @@
 // on the servers in this list.
 //
 // This example builds a kind 10063 list, validates it
-// with motivoBlossomInvalido, reads the servers back
-// with servidoresBlossom, and builds alternative URLs
-// for a blob with urlsBlossomAlternativas. It also
+// with invalidBlossomReason, reads the servers back
+// with blossomServers, and builds alternative URLs
+// for a blob with blossomAlternativeUrls. It also
 // shows a malformed list (a repeated server) rejected.
 //
 // Run it from the package root:
@@ -22,11 +22,11 @@
 
 import 'package:ndart/blossom.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final author = ClavesNostr.generar();
-  final list = Evento.crear(
+  final list = Event.create(
     author,
     kind: 10063,
     content: '',
@@ -36,8 +36,8 @@ void main() {
     ],
   );
   print('kind: ${list.kind}');
-  print('rejection reason: ${motivoBlossomInvalido(list)}');
-  print('servers: ${servidoresBlossom(list)}');
+  print('rejection reason: ${invalidBlossomReason(list)}');
+  print('servers: ${blossomServers(list)}');
 
   // The same blob, retried on the author's servers: the
   // hash comes from the original URL and the ".png"
@@ -45,13 +45,13 @@ void main() {
   const hash =
       '5fe7df0e46ee6b14b5a8b8b92939e84e3ca5e3950eb630299742325d5ed9891b';
   final blobUrl = 'https://dead.example.com/$hash.png';
-  print('hash: ${hashBlossomDeUrl(blobUrl)}');
+  print('hash: ${blossomHashFromUrl(blobUrl)}');
   print('alternatives: '
-      '${urlsBlossomAlternativas(blobUrl, servidoresBlossom(list))}');
+      '${blossomAlternativeUrls(blobUrl, blossomServers(list))}');
 
   // A repeated server -- here disguised with a trailing
   // slash -- makes the list malformed.
-  final broken = Evento.crear(
+  final broken = Event.create(
     author,
     kind: 10063,
     content: '',
@@ -60,5 +60,5 @@ void main() {
       ['server', 'https://blossom.example.com/'],
     ],
   );
-  print('broken rejection reason: ${motivoBlossomInvalido(broken)}');
+  print('broken rejection reason: ${invalidBlossomReason(broken)}');
 }

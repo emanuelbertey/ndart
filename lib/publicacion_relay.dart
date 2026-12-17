@@ -30,7 +30,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'config_relay.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'identidad.dart';
 import 'relay_list.dart';
 import 'limites.dart';
@@ -118,7 +118,7 @@ class PublicacionRelay {
   /// with the relay identity. They are only built when
   /// `auto_push` is on and an own URL is configured;
   /// otherwise the list is empty and nothing is signed.
-  List<Evento> eventosPropios() {
+  List<Event> eventosPropios() {
     final id = identidad;
     final url = _urlPropia;
     if (!config.autoPush || id == null || url == null) return const [];
@@ -131,10 +131,10 @@ class PublicacionRelay {
       'supported_nip_extensions': extensionesNipSoportadas,
     });
     return [
-      Evento.crear(id.claves, kind: 10002, content: '', tags: [
+      Event.create(id.claves, kind: 10002, content: '', tags: [
         ['r', url],
       ]),
-      Evento.crear(id.claves, kind: 30166, content: info11, tags: [
+      Event.create(id.claves, kind: 30166, content: info11, tags: [
         ['d', url],
         ['n', 'clearnet'],
         for (final nip in nipsSoportados) ['N', '$nip'],
@@ -142,7 +142,7 @@ class PublicacionRelay {
         ['R', '!auth'],
         ['R', config.powMinimo > 0 ? 'pow' : '!pow'],
       ]),
-      Evento.crear(id.claves, kind: 10166, content: '', tags: [
+      Event.create(id.claves, kind: 10166, content: '', tags: [
         ['frequency', '${config.intervaloPublicacionSegundos}'],
         ['timeout', 'open', '5000'],
         ['c', 'open'],
@@ -189,7 +189,7 @@ class PublicacionRelay {
     }
   }
 
-  Future<int> _publicarEn(String semilla, List<Evento> eventos) async {
+  Future<int> _publicarEn(String semilla, List<Event> eventos) async {
     WebSocket? ws;
     var aceptados = 0;
     try {
@@ -224,7 +224,7 @@ class PublicacionRelay {
         if (!completo.isCompleted) completo.complete();
       });
       for (final e in eventos) {
-        ws.add(jsonEncode(['EVENT', e.aJson()]));
+        ws.add(jsonEncode(['EVENT', e.toJson()]));
       }
       await completo.future
           .timeout(const Duration(seconds: 10), onTimeout: () {});

@@ -21,7 +21,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/emoji.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final author = ClavesNostr.generar();
@@ -31,7 +31,7 @@ void main() {
   // The note: each `:shortcode:` in the content has its
   // `emoji` tag with the image URL, and `:mate:` also
   // names the 30030 set it came from.
-  final note = Evento.crear(author,
+  final note = Event.create(author,
       kind: 1,
       content: 'Morning :mate: time to water the :termo-2:',
       createdAt: now,
@@ -48,14 +48,14 @@ void main() {
 
   // A `:shortcode:` with no tag is not an error: it stays
   // plain text, so this note passes too.
-  final plain = Evento.crear(author,
+  final plain = Event.create(author,
       kind: 1, content: 'just text :mate:', createdAt: now + 10);
   print('untagged shortcode valid: '
       '${invalidEmojiReason(plain) == null}');
 
   // Two images for the same shortcode would be ambiguous
   // for the client, so a repeated shortcode is rejected.
-  final repeated = Evento.crear(author,
+  final repeated = Event.create(author,
       kind: 1,
       content: ':mate:',
       createdAt: now + 20,

@@ -23,7 +23,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/highlight.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final author = ClavesNostr.generar();
@@ -31,7 +31,7 @@ void main() {
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // The article being highlighted (NIP-23, kind 30023).
-  final article = Evento.crear(author,
+  final article = Event.create(author,
       kind: 30023,
       content: '# Relay\n\nA relay stores signed events and '
           'serves them to whoever asks by filter.',
@@ -44,7 +44,7 @@ void main() {
   // The highlighted portion is the content; `a` and `e`
   // point at the source, `p` credits its author and
   // `context` keeps the surrounding sentence.
-  final highlight = Evento.crear(reader,
+  final highlight = Event.create(reader,
       kind: kindHighlight,
       content: 'stores signed events',
       createdAt: now + 10,
@@ -63,7 +63,7 @@ void main() {
   // Quote highlight of a web page: the source `r` is marked
   // `source`, while the URL and the person mentioned in the
   // comment are marked `mention`.
-  final quote = Evento.crear(reader,
+  final quote = Event.create(reader,
       kind: kindHighlight,
       content: 'serves them to whoever asks by filter',
       createdAt: now + 20,
@@ -78,7 +78,7 @@ void main() {
   // A comment with no source cites nothing: the relay
   // rejects it, because nothing identifies what was
   // highlighted.
-  final sourceless = Evento.crear(reader,
+  final sourceless = Event.create(reader,
       kind: kindHighlight,
       content: 'great line',
       createdAt: now + 30,

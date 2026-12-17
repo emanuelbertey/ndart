@@ -60,7 +60,7 @@
 ///   clients.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 import 'hex.dart';
 import 'nip44.dart';
 
@@ -84,7 +84,7 @@ bool requestsRemoteSigning(Iterable<int>? kinds) =>
 ///
 /// The `p` recipient of a kind 24133 event (already validated
 /// on the way in), or null when it has no `p` tag.
-String? remoteSigningRecipient(Evento evento) {
+String? remoteSigningRecipient(Event evento) {
   for (final t in evento.tags) {
     if (t.length >= 2 && t[0] == 'p') return t[1];
   }
@@ -112,7 +112,7 @@ const _tagsRuteo = {'expiration', 'nonce', '-'};
 /// ws/wss relay hint), and no tags beyond generic routing
 /// ones. The returned reason is ready to send back in an
 /// `OK`/`CLOSED` message.
-String? invalidRemoteSigningReason(Evento evento) {
+String? invalidRemoteSigningReason(Event evento) {
   if (!isRemoteSigning(evento.kind)) return null;
   String invalido(String detalle) => 'invalid: $detalle (NIP-46)';
   if (!esPayloadNip44Valido(evento.content)) {

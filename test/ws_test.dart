@@ -4,7 +4,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:ndart/claves.dart';
 import 'package:test/test.dart';
@@ -22,7 +22,7 @@ void main() {
     print('relay de test en ws://127.0.0.1:$puerto  sqlite=$rutaDb');
 
     final claves = ClavesNostr.generar();
-    final evento = Evento.crear(
+    final evento = Event.create(
       claves,
       kind: 1,
       content: 'hola desde el primer test WS',
@@ -30,21 +30,21 @@ void main() {
         ['t', 'test'],
       ],
     );
-    expect(evento.validar(), isNull, reason: 'firma BIP-340 válida');
+    expect(evento.validate(), isNull, reason: 'firma BIP-340 válida');
 
     final ws = await WebSocket.connect('ws://127.0.0.1:$puerto');
     final cliente = ClienteWs(ws);
 
     // Publicar.
-    cliente.enviar(['EVENT', evento.aJson()]);
+    cliente.enviar(['EVENT', evento.toJson()]);
     final ok = await cliente.siguiente();
     print('respuesta a EVENT: $ok');
     expect(ok[0], 'OK');
     expect(ok[1], evento.id);
     expect(ok[2], isTrue);
 
-    // Evento con firma rota: rechazado.
-    final roto = Evento(
+    // Event con firma rota: rechazado.
+    final roto = Event(
       id: evento.id,
       pubkey: evento.pubkey,
       createdAt: evento.createdAt,
@@ -53,7 +53,7 @@ void main() {
       content: 'contenido cambiado sin refirmar',
       sig: evento.sig,
     );
-    cliente.enviar(['EVENT', roto.aJson()]);
+    cliente.enviar(['EVENT', roto.toJson()]);
     final okRoto = await cliente.siguiente();
     print('respuesta a EVENT roto: $okRoto');
     expect(okRoto[0], 'OK');

@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
@@ -14,7 +14,7 @@ import 'cliente_ws.dart';
 
 void main() {
   test('serialización: solo escapes NIP-01, resto verbatim', () {
-    final s = Evento.serializar('ab', 1, 1, const [], 'a\u0001b\n"c\\d');
+    final s = Event.serialize('ab', 1, 1, const [], 'a\u0001b\n"c\\d');
     expect(s, '[0,"ab",1,1,[],"a\u0001b\\n\\"c\\\\d"]');
   });
 
@@ -22,7 +22,7 @@ void main() {
     // \r \t \b \f escapan; \u000b (tab vertical), \u007f y el
     // unicode (incl. pares subrogados) van verbatim. También en
     // los tags, no solo en el contenido.
-    final s = Evento.serializar(
+    final s = Event.serialize(
         'ab',
         1,
         1,
@@ -35,7 +35,7 @@ void main() {
         '[0,"ab",1,1,[["t","x\\ny"]],'
         '"\\r\\t\\b\\f\u000b\u007fá🚀"]');
     // Sin especiales y vacío: solo comillas.
-    expect(Evento.serializar('ab', 1, 1, const [], ''), '[0,"ab",1,1,[],""]');
+    expect(Event.serialize('ab', 1, 1, const [], ''), '[0,"ab",1,1,[],""]');
   });
 
   test('conformidad WS NIP-01', () async {
@@ -46,11 +46,11 @@ void main() {
     final cliente =
         ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
     final claves = ClavesNostr.generar();
-    final nota = Evento.crear(claves, kind: 1, content: 'hola nip01');
-    cliente.enviar(['EVENT', nota.aJson()]);
+    final nota = Event.create(claves, kind: 1, content: 'hola nip01');
+    cliente.enviar(['EVENT', nota.toJson()]);
     expect((await cliente.siguiente())[2], isTrue);
     // Duplicado: OK true con prefijo duplicate.
-    cliente.enviar(['EVENT', nota.aJson()]);
+    cliente.enviar(['EVENT', nota.toJson()]);
     final dup = await cliente.siguiente();
     expect(dup[2], isTrue);
     expect(dup[3], startsWith('duplicate:'));
@@ -65,8 +65,8 @@ void main() {
     expect(mal[3], startsWith('invalid:'));
     // Tag vacío: invalid.
     final tagVacio =
-        Evento.crear(claves, kind: 1, content: 'x', tags: [<String>[]]);
-    cliente.enviar(['EVENT', tagVacio.aJson()]);
+        Event.create(claves, kind: 1, content: 'x', tags: [<String>[]]);
+    cliente.enviar(['EVENT', tagVacio.toJson()]);
     expect((await cliente.siguiente())[3], startsWith('invalid:'));
 
     Future<List<dynamic>> req(String sub, Object filtro) async {
@@ -97,8 +97,8 @@ void main() {
       'limit': 0
     });
     expect(r[0], 'EOSE');
-    final otra = Evento.crear(claves, kind: 1, content: 'en vivo');
-    cliente.enviar(['EVENT', otra.aJson()]);
+    final otra = Event.create(claves, kind: 1, content: 'en vivo');
+    cliente.enviar(['EVENT', otra.toJson()]);
     // Llegan OK y EVENT de s4? no (kinds vacío) ni s1/s2/s3
     // (rechazadas): solo s5 en vivo.
     final msgs = [await cliente.siguiente(), await cliente.siguiente()];
@@ -109,8 +109,8 @@ void main() {
       'authors': ['zz']
     });
     expect(r[0], 'CLOSED');
-    final tercera = Evento.crear(claves, kind: 1, content: 'ya no');
-    cliente.enviar(['EVENT', tercera.aJson()]);
+    final tercera = Event.create(claves, kind: 1, content: 'ya no');
+    cliente.enviar(['EVENT', tercera.toJson()]);
     expect((await cliente.siguiente())[0], 'OK'); // sin EVENT s5
   });
 }

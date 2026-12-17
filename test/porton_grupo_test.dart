@@ -8,7 +8,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/grupo_nip29.dart';
 import 'package:ndart/sesion.dart';
 import 'package:test/test.dart';
@@ -26,7 +26,7 @@ void main() {
     addTearDown(almacen.cerrar);
     final sesion = Sesion(almacen, trabajadoresVerificacion: 0);
 
-    Evento ev(String id, int kind, List<List<String>> tags) => Evento(
+    Event ev(String id, int kind, List<List<String>> tags) => Event(
           id: hex(id),
           pubkey: hex('admin'),
           createdAt: 1700000000,

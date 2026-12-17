@@ -16,7 +16,7 @@
 /// hand roto, 30313 con `a` que no es 30312; NIP-11
 /// declara 53 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -45,7 +45,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // 1) 30311 completo en vivo.
-    final vivo = Evento.crear(ana,
+    final vivo = Event.create(ana,
         kind: 30311,
         content: '',
         tags: [
@@ -74,7 +74,7 @@ void main() {
     cLector.enviar(['CLOSE', 'vivos']);
 
     // 2) Edición con mismo d: reemplaza; cierre ended.
-    final cierre = Evento.crear(ana,
+    final cierre = Event.create(ana,
         kind: 30311,
         content: '',
         tags: [
@@ -97,7 +97,7 @@ void main() {
     print('reemplazo por d: solo queda el cierre');
 
     // 3) Espacio 30312 + sala 30313 colgando por a.
-    final espacio = Evento.crear(beto,
+    final espacio = Event.create(beto,
         kind: 30312,
         content: '',
         tags: [
@@ -113,7 +113,7 @@ void main() {
         ],
         createdAt: ahora + 20);
     expect((await publicar(cBeto, espacio))[2], isTrue);
-    final sala = Evento.crear(beto,
+    final sala = Event.create(beto,
         kind: 30313,
         content: '',
         tags: [
@@ -134,7 +134,7 @@ void main() {
     expect((await publicar(cBeto, sala))[2], isTrue);
 
     // 4) Chat 1311 atado por a + presencia 10312 que reemplaza.
-    final chat = Evento.crear(carla,
+    final chat = Event.create(carla,
         kind: 1311,
         content: '¡Buenas! Llego justo',
         tags: [
@@ -143,7 +143,7 @@ void main() {
         ],
         createdAt: ahora + 30);
     expect((await publicar(cCarla, chat))[2], isTrue);
-    final presencia1 = Evento.crear(carla,
+    final presencia1 = Event.create(carla,
         kind: 10312,
         content: '',
         tags: [
@@ -157,7 +157,7 @@ void main() {
         ],
         createdAt: ahora + 31);
     expect((await publicar(cCarla, presencia1))[2], isTrue);
-    final presencia2 = Evento.crear(carla,
+    final presencia2 = Event.create(carla,
         kind: 10312,
         content: '',
         tags: [
@@ -356,7 +356,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, kind, content, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: kind, content: content, tags: tags, createdAt: ahora + 100 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

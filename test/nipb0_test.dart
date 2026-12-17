@@ -11,7 +11,7 @@
 /// numérico / futuro, t repetido. NIP-11 declara B0 en
 /// extensiones (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -36,7 +36,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Future<Evento> enVivo(Evento ev, dynamic conn) async {
+    Future<Event> enVivo(Event ev, dynamic conn) async {
       expect((await publicar(conn, ev))[2], isTrue);
       final m = await lector.siguiente();
       expect(m[0], 'EVENT');
@@ -46,7 +46,7 @@ void main() {
 
     // Ejemplo de la spec: https implícito en el d.
     final marcador = await enVivo(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 39701,
             content: 'A marvelous insight by Alice about the '
                 'nature of blogs and posts.',
@@ -62,7 +62,7 @@ void main() {
 
     // Otro esquema conserva la URI completa.
     final http = await enVivo(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 39701,
             content: '',
             tags: [
@@ -74,7 +74,7 @@ void main() {
 
     // Mínimo: solo d, content vacío (la spec lo permite).
     final minimo = await enVivo(
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 39701,
             content: '',
             tags: [
@@ -85,7 +85,7 @@ void main() {
 
     // Mismo d, otro autor: direccionable por autor, coexiste.
     final deBeto = await enVivo(
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 39701,
             content: 'También lo guardé',
             tags: [
@@ -98,7 +98,7 @@ void main() {
     // Respuesta: comentario NIP-22 raíz A/K=39701.
     final coordenada = '39701:${ana.publica}:alice.blog/post';
     final comentario = await enVivo(
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 1111,
             content: 'Buenísimo',
             tags: [
@@ -115,7 +115,7 @@ void main() {
 
     // Editar (mismo d, más nuevo) reemplaza; published_at
     // queda el de la primera publicación.
-    final editado = Evento.crear(ana,
+    final editado = Event.create(ana,
         kind: 39701,
         content: 'Descripción corregida',
         tags: [
@@ -143,13 +143,13 @@ void main() {
     });
     expect(r.eventos.map((e) => e['id']), [comentario.id]);
 
-    final invalidos = <(String, Evento)>[];
+    final invalidos = <(String, Event)>[];
     var t = ahora + 10;
     void mal(String nombre, List<List<String>> tags,
         {String content = 'x', int? creado}) {
       invalidos.add((
         nombre,
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 39701, content: content, tags: tags, createdAt: creado ?? t++)
       ));
     }

@@ -23,7 +23,7 @@ import 'dart:convert';
 
 import 'package:ndart/cashu.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 
 void main() {
@@ -34,7 +34,7 @@ void main() {
     ['privkey', 'ab' * 32],
     ['mint', 'https://mint.ejemplo.com'],
   ]);
-  final valid = Evento.crear(
+  final valid = Event.create(
     claves,
     kind: kindCashuWallet,
     content: cifrarParaNip44(walletTags, claves.privada, claves.publica),
@@ -44,7 +44,7 @@ void main() {
   print('valid event rejected for: '
       '${invalidCashuReason(valid)}');
 
-  final invalid = Evento.crear(
+  final invalid = Event.create(
     claves,
     kind: kindCashuWallet,
     content: cifrarParaNip44(walletTags, claves.privada, claves.publica),

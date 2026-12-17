@@ -85,7 +85,7 @@ String cifrarClavePrivadaNip49(List<int> privada, String password,
   try {
     final cifrado =
         cifrarXChaCha20Poly1305(clave, nonceReal, privada, [seguridad]);
-    return bech32Codificar('ncryptsec', [
+    return bech32Encode('ncryptsec', [
       2, // versión
       logN,
       ...salReal,
@@ -111,7 +111,7 @@ String cifrarClavePrivadaNip49(List<int> privada, String password,
 /// Poly1305 tag fails).
 ({Uint8List privada, int seguridad, int logN}) descifrarClavePrivadaNip49(
     String ncryptsec, String password) {
-  final (hrp, carga) = bech32Decodificar(ncryptsec);
+  final (hrp, carga) = bech32Decode(ncryptsec);
   if (hrp != 'ncryptsec' || carga.length != 91) {
     throw const FormatException(
         'NIP-49: no es un ncryptsec de 91 bytes de carga');

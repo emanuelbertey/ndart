@@ -67,7 +67,7 @@
 /// pass through.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 const _direccionables = {30311, 30312, 30313};
 const _actividades = {30311, 30312, 30313};
@@ -105,7 +105,7 @@ bool _coordenadaValida(String valor, Set<int> kinds) {
 /// otherwise a short rejection reason for the relay to
 /// send back. Only shape is checked, never what the
 /// status or the participant agreement proof mean.
-String? invalidLiveReason(Evento evento) {
+String? invalidLiveReason(Event evento) {
   if (!_direccionables.contains(evento.kind) &&
       evento.kind != 10312 &&
       evento.kind != 1311) {

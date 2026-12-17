@@ -22,7 +22,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/live.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final host = ClavesNostr.generar();
@@ -34,7 +34,7 @@ void main() {
   // relays carrying the chat and the participants with
   // their roles.
   final live =
-      Evento.crear(host, kind: 30311, content: '', createdAt: now, tags: [
+      Event.create(host, kind: 30311, content: '', createdAt: now, tags: [
     ['d', 'charla-1'],
     ['title', 'Relay talk'],
     ['summary', 'How ndart is doing'],
@@ -53,7 +53,7 @@ void main() {
 
   // A live chat message points back at the activity with
   // a single `a` tag holding its coordinate.
-  final chat = Evento.crear(speaker,
+  final chat = Event.create(speaker,
       kind: 1311,
       content: 'hello everyone',
       createdAt: now + 10,
@@ -65,7 +65,7 @@ void main() {
   // An end before the start makes no sense, so the relay
   // rejects the announcement instead of storing it.
   final broken =
-      Evento.crear(host, kind: 30311, content: '', createdAt: now + 20, tags: [
+      Event.create(host, kind: 30311, content: '', createdAt: now + 20, tags: [
     ['d', 'charla-1'],
     ['starts', '${now + 100}'],
     ['ends', '$now'],

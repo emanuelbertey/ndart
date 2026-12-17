@@ -14,7 +14,7 @@
 /// p sin rol / r sin marca; mention sin comment tampoco va.
 /// NIP-11 declara 84 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -43,7 +43,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // Artículo de Beto que Ana va a resaltar.
-    final articulo = Evento.crear(beto,
+    final articulo = Event.create(beto,
         kind: 30023,
         content: '# Relay\n\nUn relay guarda eventos firmados y los '
             'sirve a quien los pide por filtro.',
@@ -54,7 +54,7 @@ void main() {
         createdAt: ahora);
     expect((await publicar(cBeto, articulo))[2], isTrue);
 
-    final destacado = Evento.crear(ana,
+    final destacado = Event.create(ana,
         kind: 9802,
         content: 'guarda eventos firmados',
         tags: [
@@ -78,7 +78,7 @@ void main() {
 
     // Quote highlight: Carla cita una URL, comenta y menciona
     // a Ana y otra URL; fuente y menciones van marcadas.
-    final cita = Evento.crear(carla,
+    final cita = Event.create(carla,
         kind: 9802,
         content: 'la firma es la identidad',
         tags: [
@@ -93,7 +93,7 @@ void main() {
 
     // Externo NIP-73: un libro por ISBN, autor sin rol (sin
     // comment no hace falta distinguir) y r en texto libre.
-    final libro = Evento.crear(beto,
+    final libro = Event.create(beto,
         kind: 9802,
         content: 'El Aleph es uno de los puntos del espacio que '
             'contiene todos los puntos.',
@@ -107,7 +107,7 @@ void main() {
 
     // Media sin texto: content vacío, la fuente e identifica
     // el audio NIP-94 resaltado.
-    final audio = Evento.crear(beto,
+    final audio = Event.create(beto,
         kind: 1063,
         content: '',
         tags: [
@@ -118,7 +118,7 @@ void main() {
         ],
         createdAt: ahora + 40);
     expect((await publicar(cBeto, audio))[2], isTrue);
-    final destacadoAudio = Evento.crear(ana,
+    final destacadoAudio = Event.create(ana,
         kind: 9802,
         content: '',
         tags: [
@@ -130,7 +130,7 @@ void main() {
 
     // Texto pelado sin fuente: la spec lo pide con SHOULD,
     // no MUST, así que entra.
-    final pelado = Evento.crear(carla,
+    final pelado = Event.create(carla,
         kind: 9802,
         content: 'frase suelta que me gustó',
         tags: [],
@@ -303,7 +303,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, content, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 9802, content: content, tags: tags, createdAt: ahora + 100 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

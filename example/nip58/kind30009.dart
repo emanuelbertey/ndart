@@ -21,7 +21,7 @@
 //   dart run example/nip58/kind30009.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/badge.dart';
 
 void main() {
@@ -30,7 +30,7 @@ void main() {
 
   // A complete definition, with image and thumbnail.
   final definition =
-      Evento.crear(ana, kind: 30009, content: '', createdAt: now, tags: [
+      Event.create(ana, kind: 30009, content: '', createdAt: now, tags: [
     ['d', 'bravery'],
     ['name', 'Medal of Bravery'],
     ['description', 'Awarded to users demonstrating bravery'],
@@ -43,7 +43,7 @@ void main() {
   // The image must be an http(s) URL clients can load,
   // not a bare file name.
   final bareImage =
-      Evento.crear(ana, kind: 30009, content: '', createdAt: now + 10, tags: [
+      Event.create(ana, kind: 30009, content: '', createdAt: now + 10, tags: [
     ['d', 'bravery'],
     ['image', 'bravery.png'],
   ]);
@@ -52,7 +52,7 @@ void main() {
   // One `name` only: two could disagree, with no way
   // to tell which one a client should show.
   final twoNames =
-      Evento.crear(ana, kind: 30009, content: '', createdAt: now + 20, tags: [
+      Event.create(ana, kind: 30009, content: '', createdAt: now + 20, tags: [
     ['d', 'bravery'],
     ['name', 'Medal of Bravery'],
     ['name', 'Medalla de Valentía'],

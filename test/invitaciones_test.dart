@@ -4,7 +4,7 @@
 /// principal (banco/bench_invitaciones.py: 500 claims distintos
 /// en 0,83 s con 20 conexiones).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -71,7 +71,7 @@ void main() {
     await autenticar(a, yo); // el 28934 lleva tag `-` (NIP-70)
     final ok = await publicar(
         a,
-        Evento.crear(yo, kind: 28934, content: '', tags: [
+        Event.create(yo, kind: 28934, content: '', tags: [
           ['-'],
           ['claim', claimA!],
         ]));

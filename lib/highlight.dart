@@ -48,7 +48,7 @@
 /// rendered is up to the client. Unknown tags pass through.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// Kind del destacado NIP-84.
 /// Kind of the NIP-84 highlight.
@@ -83,7 +83,7 @@ bool _hintWeb(String valor) {
 ///
 /// Null when the event is not a highlight or is well
 /// formed; the rejection reason otherwise.
-String? invalidHighlightReason(Evento evento) {
+String? invalidHighlightReason(Event evento) {
   if (evento.kind != kindHighlight) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)

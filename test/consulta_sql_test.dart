@@ -1,5 +1,5 @@
 /// consultar en SQL debe dar exactamente lo mismo que filtrar en
-/// Dart con Filtro.coincide: orden, limit por filtro y dedupe.
+/// Dart con Filter.coincide: orden, limit por filtro y dedupe.
 library;
 
 import 'dart:convert';
@@ -7,14 +7,14 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/evento.dart';
-import 'package:ndart/filtro.dart';
+import 'package:ndart/event.dart';
+import 'package:ndart/filter.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 String hexDe(String s) => sha256.convert(utf8.encode(s)).toString();
 
-Evento sintetico(int i) => Evento(
+Event sintetico(int i) => Event(
       id: hexDe('ev-$i'),
       pubkey: hexDe('autor-${i % 7}'),
       createdAt: 1700000000 + (i % 50), // empates de created_at
@@ -30,7 +30,7 @@ Evento sintetico(int i) => Evento(
       sig: hexDe('sig-$i') + hexDe('sig2-$i'),
     );
 
-List<String> esperado(List<Evento> todos, List<Filtro> filtros) {
+List<String> esperado(List<Event> todos, List<Filter> filtros) {
   final ordenados = [...todos]..sort((a, b) {
       final c = b.createdAt.compareTo(a.createdAt);
       return c != 0 ? c : a.id.compareTo(b.id);
@@ -41,7 +41,7 @@ List<String> esperado(List<Evento> todos, List<Filtro> filtros) {
     var tomados = 0;
     for (final e in ordenados) {
       if (f.limit != null && tomados >= f.limit!) break;
-      if (!f.coincide(e)) continue;
+      if (!f.matches(e)) continue;
       tomados++;
       if (vistos.add(e.id)) salida.add(e.id);
     }
@@ -59,7 +59,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('consulta_sql');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
-    final guardados = <Evento>[];
+    final guardados = <Event>[];
     for (var i = 0; i < 300; i++) {
       final e = sintetico(i);
       if (almacen.guardar(e)) guardados.add(e);
@@ -149,7 +149,7 @@ void main() {
       ],
     ];
     for (final caso in casos) {
-      final filtros = [for (final f in caso) Filtro(f)];
+      final filtros = [for (final f in caso) Filter(f)];
       final obtenido = [for (final e in almacen.consultar(filtros)) e.id];
       expect(obtenido, esperado(guardados, filtros), reason: '$caso');
     }
@@ -157,7 +157,7 @@ void main() {
 
     // Reapertura: migración de tags no duplica ni pierde.
     final reabierto = AlmacenSqlite.abrir('${dir.path}/relay.db');
-    final filtros = [Filtro({'#t': ['tema2']})];
+    final filtros = [Filter({'#t': ['tema2']})];
     expect([for (final e in reabierto.consultar(filtros)) e.id],
         esperado(guardados, filtros));
     reabierto.cerrar();
@@ -186,11 +186,11 @@ void main() {
     }
     db.close();
     final almacen = AlmacenSqlite.abrir(ruta);
-    expect(almacen.consultar([Filtro({'#t': ['tema1']})]).length, 1);
-    expect(almacen.consultar([Filtro({'kinds': [1]})]).length, 3);
+    expect(almacen.consultar([Filter({'#t': ['tema1']})]).length, 1);
+    expect(almacen.consultar([Filter({'kinds': [1]})]).length, 3);
     almacen.cerrar();
     final reabierto = AlmacenSqlite.abrir(ruta);
-    expect(reabierto.consultar([Filtro({'#t': ['tema1']})]).length, 1);
+    expect(reabierto.consultar([Filter({'#t': ['tema1']})]).length, 1);
     reabierto.cerrar();
   });
 
@@ -232,7 +232,7 @@ void main() {
     // sintetico(i) tiene created_at creciente con i.
     final ids = [
       for (final e in almacen.consultar([
-        Filtro({
+        Filter({
           '#t': ['tema'],
           'limit': 3
         })
@@ -260,7 +260,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('consulta_tag_valores');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
-    Evento conTemas(int i, List<String> temas, {int kind = 1}) => Evento(
+    Event conTemas(int i, List<String> temas, {int kind = 1}) => Event(
           id: hexDe('multi-$i'),
           pubkey: hexDe('autor-multi'),
           createdAt: 1700000000 + i,
@@ -279,7 +279,7 @@ void main() {
     almacen.guardar(conTemas(3, ['otro']));
     almacen.guardar(conTemas(2, ['tema', 'otro']));
     almacen.guardar(conTemas(1, ['ajeno']));
-    final filtro = Filtro({'#t': ['tema', 'otro'], 'limit': 3});
+    final filtro = Filter({'#t': ['tema', 'otro'], 'limit': 3});
     final r = almacen.consultarIdsConMas([filtro]);
     expect(r.ids, [hexDe('multi-5'), hexDe('multi-4'), hexDe('multi-3')]);
     expect(r.hayMas, isTrue);
@@ -288,18 +288,18 @@ void main() {
     expect(textos.hayMas, isTrue);
     // Sin limit que corte: los 4 únicos, hayMas falso.
     final todos = almacen.consultarIdsConMas([
-      Filtro({'#t': ['tema', 'otro'], 'limit': 10})
+      Filter({'#t': ['tema', 'otro'], 'limit': 10})
     ]);
     expect(todos.ids.toSet().length, 4);
     expect(todos.hayMas, isFalse);
     // Pista auth: un 1059 con uno de los valores la enciende;
     // con valores ajenos, no.
-    expect(almacen.hayOcultosPorAuth([Filtro({'#t': ['tema', 'otro']})]),
+    expect(almacen.hayOcultosPorAuth([Filter({'#t': ['tema', 'otro']})]),
         isFalse);
     almacen.guardar(conTemas(6, ['otro'], kind: 1059));
-    expect(almacen.hayOcultosPorAuth([Filtro({'#t': ['tema', 'otro']})]),
+    expect(almacen.hayOcultosPorAuth([Filter({'#t': ['tema', 'otro']})]),
         isTrue);
-    expect(almacen.hayOcultosPorAuth([Filtro({'#t': ['ajeno', 'nada']})]),
+    expect(almacen.hayOcultosPorAuth([Filter({'#t': ['ajeno', 'nada']})]),
         isFalse);
     almacen.cerrar();
   });
@@ -308,7 +308,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('consulta_kinds');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
-    Evento deKind(int i, int kind) => Evento(
+    Event deKind(int i, int kind) => Event(
           id: hexDe('kinds-$i'),
           pubkey: hexDe('autor-kinds'),
           createdAt: 1700000000 + i,
@@ -323,7 +323,7 @@ void main() {
     almacen.guardar(deKind(3, 30023));
     almacen.guardar(deKind(2, 7));
     almacen.guardar(deKind(1, 1));
-    final filtro = Filtro({'kinds': [1, 7], 'limit': 3});
+    final filtro = Filter({'kinds': [1, 7], 'limit': 3});
     final r = almacen.consultarIdsConMas([filtro]);
     expect(r.ids, [hexDe('kinds-5'), hexDe('kinds-4'), hexDe('kinds-2')]);
     expect(r.hayMas, isTrue);
@@ -332,13 +332,13 @@ void main() {
     expect(textos.hayMas, isTrue);
     // since que deja fuera todo lo pedido: cero, sin hayMas.
     final vacio = almacen.consultarIdsConMas([
-      Filtro({'kinds': [1, 7], 'since': 1700000100, 'limit': 3})
+      Filter({'kinds': [1, 7], 'since': 1700000100, 'limit': 3})
     ]);
     expect(vacio.ids, isEmpty);
     expect(vacio.hayMas, isFalse);
     // Sin limit que corte: los 4 de kinds pedidos.
     final todos = almacen.consultarIdsConMas([
-      Filtro({'kinds': [1, 7], 'limit': 10})
+      Filter({'kinds': [1, 7], 'limit': 10})
     ]);
     expect(todos.ids.length, 4);
     expect(todos.hayMas, isFalse);
@@ -349,7 +349,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('consulta_tag_letras');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
-    Evento conTags(int i, List<List<String>> tags, {int kind = 1}) => Evento(
+    Event conTags(int i, List<List<String>> tags, {int kind = 1}) => Event(
           id: hexDe('letras-$i'),
           pubkey: hexDe('autor-letras'),
           createdAt: 1700000000 + i,
@@ -383,7 +383,7 @@ void main() {
       ['t', 'tema'],
       ['p', ana],
     ]));
-    final filtro = Filtro({
+    final filtro = Filter({
       '#t': ['tema', 'otro'],
       '#p': [ana, beto],
       'limit': 3,
@@ -392,7 +392,7 @@ void main() {
     expect(r.ids, [hexDe('letras-5'), hexDe('letras-4'), hexDe('letras-3')]);
     expect(r.hayMas, isTrue);
     final todos = almacen.consultarIdsConMas([
-      Filtro({
+      Filter({
         '#t': ['tema', 'otro'],
         '#p': [ana, beto],
         'limit': 10,
@@ -404,7 +404,7 @@ void main() {
     // enciende; si la segunda letra no cumple, no.
     expect(
         almacen.hayOcultosPorAuth([
-          Filtro({
+          Filter({
             '#t': ['tema'],
             '#p': [ana]
           })
@@ -419,7 +419,7 @@ void main() {
         kind: 1059));
     expect(
         almacen.hayOcultosPorAuth([
-          Filtro({
+          Filter({
             '#t': ['tema'],
             '#p': [ana]
           })
@@ -427,7 +427,7 @@ void main() {
         isTrue);
     expect(
         almacen.hayOcultosPorAuth([
-          Filtro({
+          Filter({
             '#t': ['tema'],
             '#p': [hexDe('nadie')]
           })
@@ -440,9 +440,9 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('consulta_tag_resto');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
-    Evento ev(int i, List<List<String>> tags,
+    Event ev(int i, List<List<String>> tags,
             {int kind = 1, String autor = 'comun'}) =>
-        Evento(
+        Event(
           id: hexDe('resto-$i'),
           pubkey: hexDe(autor),
           createdAt: 1700000000 + i,
@@ -479,7 +479,7 @@ void main() {
         ],
         autor: 'raro'));
     final porKind = almacen.consultarIdsConMas([
-      Filtro({
+      Filter({
         'kinds': [7],
         '#t': ['tema', 'otro'],
         'limit': 1,
@@ -488,7 +488,7 @@ void main() {
     expect(porKind.ids, [hexDe('resto-11')]);
     expect(porKind.hayMas, isTrue);
     final porAutor = almacen.consultarIdsConMas([
-      Filtro({
+      Filter({
         'authors': [hexDe('raro')],
         '#t': ['tema', 'otro'],
         'limit': 10,
@@ -500,7 +500,7 @@ void main() {
     expect(
         almacen
             .consultarIdsConMas([
-              Filtro({
+              Filter({
                 'kinds': [6],
                 '#t': ['tema'],
                 'limit': 10,
@@ -518,7 +518,7 @@ void main() {
     expect(
         almacen
             .consultarIdsConMas([
-              Filtro({
+              Filter({
                 'kinds': [1059],
                 '#t': ['tema'],
                 'limit': 10,
@@ -528,7 +528,7 @@ void main() {
         isEmpty);
     // Denso de control: kinds[1] + #t sigue devolviendo lo mismo.
     final denso = almacen.consultarIdsConMas([
-      Filtro({
+      Filter({
         'kinds': [1],
         '#t': ['tema'],
         'limit': 3,

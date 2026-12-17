@@ -19,7 +19,7 @@
 //   dart run example/nipb0/kind39701.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/web_bookmark.dart';
 
 void main() {
@@ -27,7 +27,7 @@ void main() {
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // An https bookmark: `d` starts at the hostname.
-  final bookmark = Evento.crear(author,
+  final bookmark = Event.create(author,
       kind: 39701,
       content: 'A post worth keeping.',
       createdAt: now,
@@ -41,7 +41,7 @@ void main() {
 
   // The https scheme must not appear in `d`, so clients
   // can ask for the bookmark with one canonical `#d`.
-  final withScheme = Evento.crear(author,
+  final withScheme = Event.create(author,
       kind: 39701,
       content: '',
       createdAt: now + 1,
@@ -51,7 +51,7 @@ void main() {
   print('https scheme rejected: ${invalidWebBookmarkReason(withScheme)}');
 
   // Topic tags must not repeat.
-  final repeatedTopic = Evento.crear(author,
+  final repeatedTopic = Event.create(author,
       kind: 39701,
       content: '',
       createdAt: now + 2,

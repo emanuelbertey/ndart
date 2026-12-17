@@ -45,7 +45,7 @@
 /// blockchain, where the chain name is free.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _numerico = RegExp(r'^(0|[1-9]\d*)$');
 final _isbn = RegExp(r'^isbn:(\d{9}[\dX]|\d{13})$');
@@ -126,7 +126,7 @@ String? externalContentType(String valor) {
 }
 
 /// Valida un par de letras (`i`/`k` o raíz `I`/`K` de NIP-22).
-String? _par(Evento evento, String letraI, String letraK,
+String? _par(Event evento, String letraI, String letraK,
     {required bool exigeK}) {
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)
@@ -201,7 +201,7 @@ String? _par(Evento evento, String letraI, String letraK,
 /// range 5000-7000) are skipped, and in kind 9802
 /// highlights the `k` is optional but must match when
 /// present.
-String? invalidExternalContentReason(Evento evento) {
+String? invalidExternalContentReason(Event evento) {
   // i con otro significado: identidad NIP-39 / infohash
   // NIP-94 / catálogo NIP-35 / entrada DVM NIP-90 / id de
   // app en release y asset NIP-82.
@@ -218,8 +218,8 @@ String? invalidExternalContentReason(Evento evento) {
       (evento.kind >= 5000 && evento.kind <= 7000)) {
     return null;
   }
-  // Sin i/I/k/K no hay par que validar (ver Evento.nombresTags).
-  final nombres = evento.nombresTags;
+  // Sin i/I/k/K no hay par que validar (ver Event.tagNames).
+  final nombres = evento.tagNames;
   if (!nombres.contains('i') &&
       !nombres.contains('I') &&
       !nombres.contains('k') &&

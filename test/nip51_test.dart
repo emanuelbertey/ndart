@@ -7,7 +7,7 @@
 /// relay no ws, word en mayúsculas, privados en texto plano,
 /// emoji sin URL). NIP-11 declara 51.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -23,14 +23,14 @@ void main() {
     final cAna = await rt.conectar();
     final cLector = await rt.conectar();
 
-    final nota = Evento.crear(beto,
+    final nota = Event.create(beto,
         kind: 1, content: 'nota guardable', createdAt: ahora);
     final cBeto = await rt.conectar();
     expect((await publicar(cBeto, nota))[2], isTrue);
 
     // Mute list con ítems públicos y privados cifrados (blob opaco
     // para el relay, como el ciphertext NIP-44 real).
-    final mute1 = Evento.crear(ana,
+    final mute1 = Event.create(ana,
         kind: 10000,
         content: 'QmxvYiBjaWZyYWRvIE5JUC00NA==',
         tags: [
@@ -43,7 +43,7 @@ void main() {
     expect((await publicar(cAna, mute1))[2], isTrue);
 
     // Reemplazable: la nueva pisa a la vieja, queda solo una.
-    final mute2 = Evento.crear(ana,
+    final mute2 = Event.create(ana,
         kind: 10000,
         content: '',
         tags: [
@@ -58,7 +58,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']), [mute2.id]);
 
     // DM relays 10050 con URLs ws(s).
-    final dmRelays = Evento.crear(ana,
+    final dmRelays = Event.create(ana,
         kind: 10050,
         content: '',
         tags: [
@@ -71,7 +71,7 @@ void main() {
     // Sets: dos bookmark sets coexisten por d; actualizar uno no
     // toca al otro.
     final coordArticulo = '30023:${carla.publica}:mate';
-    final lecturas1 = Evento.crear(ana,
+    final lecturas1 = Event.create(ana,
         kind: 30003,
         content: '',
         tags: [
@@ -81,7 +81,7 @@ void main() {
           ['a', coordArticulo],
         ],
         createdAt: ahora + 4);
-    final otros = Evento.crear(ana,
+    final otros = Event.create(ana,
         kind: 30003,
         content: '',
         tags: [
@@ -91,7 +91,7 @@ void main() {
         createdAt: ahora + 5);
     expect((await publicar(cAna, lecturas1))[2], isTrue);
     expect((await publicar(cAna, otros))[2], isTrue);
-    final lecturas2 = Evento.crear(ana,
+    final lecturas2 = Event.create(ana,
         kind: 30003,
         content: '',
         tags: [
@@ -122,7 +122,7 @@ void main() {
       }
     ]);
     expect((await cLector.siguiente())[0], 'EOSE');
-    final amigos = Evento.crear(ana,
+    final amigos = Event.create(ana,
         kind: 30000,
         content: '',
         tags: [
@@ -140,7 +140,7 @@ void main() {
     cLector.enviar(['CLOSE', 'amigos']);
 
     // Kind mute set: d es el kind silenciado.
-    final muteKind = Evento.crear(ana,
+    final muteKind = Event.create(ana,
         kind: 30007,
         content: '',
         tags: [
@@ -151,7 +151,7 @@ void main() {
     expect((await publicar(cAna, muteKind))[2], isTrue);
 
     // Rechazos de forma: OK false y no se guardan.
-    Future<void> rechaza(Evento e, String porque) async {
+    Future<void> rechaza(Event e, String porque) async {
       final ok = await publicar(cAna, e);
       print('rechazado ($porque): ${ok[3]}');
       expect(ok[2], isFalse, reason: porque);
@@ -160,7 +160,7 @@ void main() {
 
     var t = ahora + 10;
     await rechaza(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 30000,
             content: '',
             tags: [
@@ -169,7 +169,7 @@ void main() {
             createdAt: t++),
         'set sin d');
     await rechaza(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 30000,
             content: '',
             tags: [
@@ -180,7 +180,7 @@ void main() {
             createdAt: t++),
         'set con d duplicado');
     await rechaza(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 30007,
             content: '',
             tags: [
@@ -190,7 +190,7 @@ void main() {
             createdAt: t++),
         'kind mute set con d no numérico');
     await rechaza(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 10000,
             content: '',
             tags: [
@@ -199,7 +199,7 @@ void main() {
             createdAt: t++),
         'mute list con ítem relay');
     await rechaza(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 10003,
             content: '',
             tags: [
@@ -208,7 +208,7 @@ void main() {
             createdAt: t++),
         'bookmarks con ítem p');
     await rechaza(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 10000,
             content: '',
             tags: [
@@ -217,7 +217,7 @@ void main() {
             createdAt: t++),
         'p no hex');
     await rechaza(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 30002,
             content: '',
             tags: [
@@ -227,7 +227,7 @@ void main() {
             createdAt: t++),
         'relay set con URL https');
     await rechaza(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 10000,
             content: '',
             tags: [
@@ -236,14 +236,14 @@ void main() {
             createdAt: t++),
         'word en mayúsculas');
     await rechaza(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 10000,
             content: '[["p","${beto.publica}"]]',
             tags: const [],
             createdAt: t++),
         'privados en texto plano');
     await rechaza(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 30030,
             content: '',
             tags: [
@@ -253,7 +253,7 @@ void main() {
             createdAt: t++),
         'emoji sin URL');
     await rechaza(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 30003,
             content: '',
             tags: [

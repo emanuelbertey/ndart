@@ -32,7 +32,7 @@
 /// reconciling only for the owner).
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// Kinds de datos de app NIP-78.
 ///
@@ -59,7 +59,7 @@ bool requestsDataApp(Iterable<int>? kinds) =>
 /// checked here: it must carry exactly one non-empty `d`
 /// tag naming the app/context. Other kinds, including
 /// kind 78, always return null.
-String? invalidAppDataReason(Evento evento) {
+String? invalidAppDataReason(Event evento) {
   if (evento.kind != 30078) return null;
   final ds = [
     for (final t in evento.tags)

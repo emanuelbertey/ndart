@@ -24,7 +24,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'limites.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -46,7 +46,7 @@ bool _esUrlRelay(String texto) {
 /// `content` is neither empty nor a JSON object mapping
 /// ws/wss relay URLs to objects whose only fields are the
 /// booleans `read` and `write`.
-String? invalidContactsReason(Evento evento) {
+String? invalidContactsReason(Event evento) {
   if (evento.kind != 3) return null;
   final vistos = <String>{};
   for (final t in evento.tags) {

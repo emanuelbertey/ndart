@@ -8,7 +8,7 @@
 /// it from storage are the handler's and the store's jobs.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// The parsed NIP-40 expiration of an event: either a
 /// [timestamp], an [error] for a malformed tag, or neither
@@ -36,8 +36,8 @@ class Expiracion {
   /// Parses the `expiration` tags of [e]. With several tags
   /// the earliest one wins, being the most restrictive; a
   /// single malformed tag makes the whole result an [error].
-  factory Expiracion.desdeEvento(Evento e) {
-    if (!e.tieneTag('expiration')) return const Expiracion(null, null);
+  factory Expiracion.desdeEvento(Event e) {
+    if (!e.hasTag('expiration')) return const Expiracion(null, null);
     int? menor;
     for (final t in e.tags) {
       if (t.isEmpty || t[0] != 'expiration') continue;

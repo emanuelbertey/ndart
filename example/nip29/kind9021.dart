@@ -13,13 +13,13 @@
 //   dart run example/nip29/kind9021.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
 
   // Joining the open group "club": just the `h` tag.
-  final joinAbierto = Evento.crear(
+  final joinAbierto = Event.create(
     ana,
     kind: 9021,
     content: '',
@@ -28,11 +28,11 @@ void main() {
     ],
   );
   print('open join kind: ${joinAbierto.kind}, '
-      'valid: ${joinAbierto.validar() == null}');
+      'valid: ${joinAbierto.validate() == null}');
 
   // Joining a closed group needs the invite code in a `code`
   // tag; the relay checks its hash and consumes the invite.
-  final joinCerrado = Evento.crear(
+  final joinCerrado = Event.create(
     ana,
     kind: 9021,
     content: '',

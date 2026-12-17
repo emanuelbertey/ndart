@@ -43,7 +43,7 @@
 /// when the original URL ended in hash-dot-extension.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64EnTexto = RegExp(r'[0-9a-f]{64}');
 final _extension = RegExp(r'^[A-Za-z0-9]{1,10}$');
@@ -77,7 +77,7 @@ String? _baseNormalizada(String valor) {
 ///
 /// Null when [evento] is not kind 10063 or when the list
 /// is well formed; otherwise the rejection reason.
-String? motivoBlossomInvalido(Evento evento) {
+String? invalidBlossomReason(Event evento) {
   if (evento.kind != 10063) return null;
   final servidores = [
     for (final t in evento.tags)
@@ -110,7 +110,7 @@ String? motivoBlossomInvalido(Evento evento) {
 ///
 /// The servers of a kind 10063 list, in preference order
 /// (empty when the event is not kind 10063).
-List<String> servidoresBlossom(Evento evento) => evento.kind != 10063
+List<String> blossomServers(Event evento) => evento.kind != 10063
     ? const []
     : [
         for (final t in evento.tags)
@@ -123,7 +123,7 @@ List<String> servidoresBlossom(Evento evento) => evento.kind != 10063
 /// The sha256 of a blob URL: the last occurrence of 64
 /// lower-case hex chars (BUD-03), or null when there is
 /// none.
-String? hashBlossomDeUrl(String url) {
+String? blossomHashFromUrl(String url) {
   String? ultimo;
   for (final m in _hex64EnTexto.allMatches(url)) {
     ultimo = m.group(0);
@@ -143,8 +143,8 @@ String? hashBlossomDeUrl(String url) {
 /// plus the extension when the original URL ended in
 /// hash-dot-extension. Empty when the URL carries no
 /// hash.
-List<String> urlsBlossomAlternativas(String url, List<String> servidores) {
-  final hash = hashBlossomDeUrl(url);
+List<String> blossomAlternativeUrls(String url, List<String> servidores) {
+  final hash = blossomHashFromUrl(url);
   if (hash == null) return const [];
   var sufijo = '';
   final finHash = url.lastIndexOf(hash) + hash.length;

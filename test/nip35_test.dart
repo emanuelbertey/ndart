@@ -15,7 +15,7 @@
 /// roto/dos root/dos reply/reply sin root/p roto. NIP-11
 /// declara 35 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -60,7 +60,7 @@ void main() {
           ['t', 'HD'],
           ['t', '4k'],
         ];
-    final torrent = Evento.crear(ana,
+    final torrent = Event.create(ana,
         kind: 2003,
         content: 'Descripción larga del torrent.',
         tags: tagsTorrent(),
@@ -73,7 +73,7 @@ void main() {
     print('torrent 2003 completo en vivo por #x: OK');
 
     // Mínimo: sin tracker/categoría/catálogo, content vacío.
-    final minimo = Evento.crear(beto,
+    final minimo = Event.create(beto,
         kind: 2003,
         content: '',
         tags: [
@@ -96,7 +96,7 @@ void main() {
     print('filtros #t categoría y #i catálogo: OK');
 
     // Comentarios 2004: root al torrent, root+reply, posicional.
-    final comentario = Evento.crear(beto,
+    final comentario = Event.create(beto,
         kind: 2004,
         content: 'se baja rápido, gracias',
         tags: [
@@ -105,7 +105,7 @@ void main() {
         ],
         createdAt: ahora + 2);
     expect((await publicar(cBeto, comentario))[2], isTrue);
-    final respuesta = Evento.crear(ana,
+    final respuesta = Event.create(ana,
         kind: 2004,
         content: 'de nada',
         tags: [
@@ -115,7 +115,7 @@ void main() {
         ],
         createdAt: ahora + 3);
     expect((await publicar(cAna, respuesta))[2], isTrue);
-    final posicional = Evento.crear(beto,
+    final posicional = Event.create(beto,
         kind: 2004,
         content: 'otro comentario a la vieja usanza',
         tags: [
@@ -256,7 +256,7 @@ void main() {
     ];
     for (var n = 0; n < invalidos.length; n++) {
       final (nombre, kind, contenido, tags) = invalidos[n];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: kind,
           content: contenido,
           tags: tags,

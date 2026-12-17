@@ -60,7 +60,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import 'claves.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'hex.dart';
 import 'cache_lru.dart';
 import 'config_relay.dart';
@@ -102,8 +102,8 @@ List<String> tagDelegacion(
 /// conditions met by the event kind and `created_at`, and
 /// finally that the token verifies against the delegator
 /// pubkey, the event pubkey and the exact conditions.
-String? motivoDelegacionInvalida(Evento evento) {
-  if (!evento.tieneTag('delegation')) return null;
+String? motivoDelegacionInvalida(Event evento) {
+  if (!evento.hasTag('delegation')) return null;
   List<String>? tag;
   for (final t in evento.tags) {
     if (t.isEmpty || t[0] != 'delegation') continue;
@@ -168,7 +168,7 @@ String? motivoDelegacionInvalida(Evento evento) {
   }
   // Recién acá lo caro: el token ata delegante, delegado y
   // condiciones exactas; cambiar cualquiera lo invalida. El
-  // resultado se cachea acotado como en Evento.validar: el
+  // resultado se cachea acotado como en Event.validar: el
   // mismo tag viaja en cada nota del delegado y en cada
   // re-publicación del duplicado exacto (que saltea la firma
   // de afuera), así que sin cache cada EVENT pagaba la
@@ -182,7 +182,7 @@ String? motivoDelegacionInvalida(Evento evento) {
   // Only now the expensive part: the token binds delegator,
   // delegate and the exact conditions, so changing any of
   // them invalidates it. The result is cached with a bounded
-  // budget, as in Evento.validar: the same tag travels on
+  // budget, as in Event.validar: the same tag travels on
   // every note from the delegate and on every re-publication
   // of the exact duplicate (which skips the outer signature),
   // so without the cache every EVENT paid the synchronous
@@ -243,8 +243,8 @@ String claveTokenDelegacion(
 /// to send the token to the pool only when it is missing
 /// from the cache.
 ({String delegante, List<int> resumen, String token, String clave})?
-    tokenDelegacion(Evento evento) {
-  if (!evento.tieneTag('delegation')) return null;
+    tokenDelegacion(Event evento) {
+  if (!evento.hasTag('delegation')) return null;
   List<String>? tag;
   for (final t in evento.tags) {
     if (t.isEmpty || t[0] != 'delegation') continue;

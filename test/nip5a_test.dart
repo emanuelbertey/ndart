@@ -21,7 +21,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -60,7 +60,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Future<Evento> enVivo(Evento ev, dynamic conn) async {
+    Future<Event> enVivo(Event ev, dynamic conn) async {
       expect((await publicar(conn, ev))[2], isTrue,
           reason: 'kind ${ev.kind} ${ev.tags}');
       final m = await lector.siguiente();
@@ -78,7 +78,7 @@ void main() {
 
     // Ejemplo raíz de la spec, con el agregado real.
     final raiz = await enVivo(
-        Evento.crear(ana, kind: 15128, content: '', createdAt: ahora, tags: [
+        Event.create(ana, kind: 15128, content: '', createdAt: ahora, tags: [
           ...pathsRaiz,
           ['x', agregadoRaiz, 'aggregate'],
           ['app', '31990:${ana.publica}:my-app', 'wss://relay.example.com'],
@@ -100,7 +100,7 @@ void main() {
       ['path', '/post.html', hashAbout],
     ];
     final blog = await enVivo(
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 35128,
             content: '',
             createdAt: ahora + 1,
@@ -117,7 +117,7 @@ void main() {
     // (es SHOULD) y con source git nostr://.
     final coordRaizAna = '15128:${ana.publica}:';
     final copia = await enVivo(
-        Evento.crear(carla,
+        Event.create(carla,
             kind: 35128,
             content: '',
             createdAt: ahora + 2,
@@ -132,7 +132,7 @@ void main() {
 
     // Snapshot de la raíz: mismos path, mismo x, un a.
     final snapshot = await enVivo(
-        Evento.crear(ana, kind: 5128, content: '', createdAt: ahora + 3, tags: [
+        Event.create(ana, kind: 5128, content: '', createdAt: ahora + 3, tags: [
           ...pathsRaiz,
           ['x', agregadoRaiz, 'aggregate'],
           ['a', coordRaizAna],
@@ -145,7 +145,7 @@ void main() {
       ['path', '/index.html', hashIndex],
     ];
     final snapshotCopia = await enVivo(
-        Evento.crear(carla,
+        Event.create(carla,
             kind: 5128,
             content: '',
             createdAt: ahora + 4,
@@ -163,7 +163,7 @@ void main() {
       ['path', '/index.html', hashAbout],
     ];
     final raiz2 = await enVivo(
-        Evento.crear(ana,
+        Event.create(ana,
             kind: 15128,
             content: '',
             createdAt: ahora + 5,
@@ -173,7 +173,7 @@ void main() {
             ]),
         cAna);
     final blog2 = await enVivo(
-        Evento.crear(beto,
+        Event.create(beto,
             kind: 35128,
             content: '',
             createdAt: ahora + 6,
@@ -216,13 +216,13 @@ void main() {
     List<List<String>> base() => [
           ['path', '/index.html', hashIndex],
         ];
-    final invalidos = <(String, Evento)>[];
+    final invalidos = <(String, Event)>[];
     var t = ahora + 10;
     void mal(String nombre, int kind, List<List<String>> tags,
         {ClavesNostr? autor}) {
       invalidos.add((
         nombre,
-        Evento.crear(autor ?? ana,
+        Event.create(autor ?? ana,
             kind: kind, content: '', tags: tags, createdAt: t++)
       ));
     }

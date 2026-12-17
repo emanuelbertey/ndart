@@ -14,7 +14,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -45,7 +45,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // 1) Nota con foto completa y video con campos de NIP-71.
-    final nota = Evento.crear(ana,
+    final nota = Event.create(ana,
         kind: 1,
         content: 'El puerto hoy $foto y en video $video',
         tags: [
@@ -93,7 +93,7 @@ void main() {
     // 2) Perfil kind 0: imeta de picture y de banner.
     final picture = 'https://example.com/avatar.jpg';
     final banner = 'https://example.com/banner.webp';
-    final perfil = Evento.crear(beto,
+    final perfil = Event.create(beto,
         kind: 0,
         content:
             jsonEncode({'name': 'beto', 'picture': picture, 'banner': banner}),
@@ -118,7 +118,7 @@ void main() {
     expect((await publicar(cBeto, perfil))[2], isTrue);
 
     // 3) Mínimo (url + m) y URL fuera del content: entra igual.
-    final minima = Evento.crear(beto,
+    final minima = Event.create(beto,
         kind: 1,
         content: 'sin link en el texto',
         tags: [
@@ -227,7 +227,7 @@ void main() {
     ];
     for (var i = 0; i < invalidas.length; i++) {
       final (nombre, tags) = invalidas[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 1,
           content: 'https://example.com/x.jpg',
           tags: tags,

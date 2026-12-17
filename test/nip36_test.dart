@@ -7,7 +7,7 @@
 /// duplicado, tercer elemento, motivo vacío o solo espacios.
 /// NIP-11 declara 36 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -34,7 +34,7 @@ void main() {
 
     // Ejemplo de la spec: nota con t, calificación L/l
     // (namespace content-warning y otro) y aviso con motivo.
-    final ejemplo = Evento.crear(ana,
+    final ejemplo = Event.create(ana,
         kind: 1,
         content: 'contenido sensible #hastag\n',
         tags: [
@@ -54,7 +54,7 @@ void main() {
         contains(equals(['content-warning', 'motivo de prueba'])));
 
     // Sin motivo también vale: el tag solo ya avisa.
-    final sinMotivo = Evento.crear(beto,
+    final sinMotivo = Event.create(beto,
         kind: 1,
         content: 'esto se esconde hasta aprobar',
         tags: [
@@ -66,7 +66,7 @@ void main() {
     expect(m[2]['id'], sinMotivo.id);
 
     // En otro kind (artículo 30023) igual: no es solo kind 1.
-    final articulo = Evento.crear(ana,
+    final articulo = Event.create(ana,
         kind: 30023,
         content: 'artículo con aviso',
         tags: [
@@ -83,7 +83,7 @@ void main() {
 
     // Sin aviso entra igual y se sirve igual: esconder es del
     // cliente, el relay no filtra por content-warning.
-    final comun = Evento.crear(beto,
+    final comun = Event.create(beto,
         kind: 1, content: 'nota común', createdAt: ahora + 3);
     expect((await publicar(cBeto, comun))[2], isTrue);
 
@@ -144,7 +144,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 1,
           content: 'aviso roto',
           tags: tags,

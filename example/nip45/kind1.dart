@@ -21,11 +21,11 @@
 
 import 'dart:convert';
 
-import 'package:ndart/filtro.dart';
+import 'package:ndart/filter.dart';
 
 void main() {
   // The filter a client would send inside its COUNT.
-  final filtro = Filtro({
+  final filtro = Filter({
     'kinds': [1],
     'authors': [
       '3bf0c63fcb93463407af933c6710a6a9b2a9c3f1c1c1c1c1c1c1c1c1c1c1c1c1c',

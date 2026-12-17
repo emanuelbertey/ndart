@@ -57,7 +57,7 @@
 ///   did the same).
 library;
 
-import 'evento.dart';
+import 'event.dart';
 import 'nip44.dart';
 
 /// Kinds gift wrap que el relay rutea a un destinatario.
@@ -80,7 +80,7 @@ bool requestsGiftWrap(Iterable<int>? kinds) =>
 /// Destinatarios `p` de un wrap (ya validados al entrar).
 ///
 /// `p` recipients of a wrap (already validated on entry).
-List<String> giftWrapRecipients(Evento evento) => [
+List<String> giftWrapRecipients(Event evento) => [
       for (final t in evento.tags)
         if (t.length >= 2 && t[0] == 'p') t[1],
     ];
@@ -104,7 +104,7 @@ bool _urlRelayValida(String valor) {
 /// least one `p` tag holding a hex64 recipient pubkey, with
 /// no repeated recipient and, when present, a ws/wss relay
 /// hint. The relay never decrypts: it has no keys for this.
-String? invalidGiftWrapReason(Evento evento) {
+String? invalidGiftWrapReason(Event evento) {
   String invalido(String detalle) => 'invalid: $detalle (NIP-59)';
   if (evento.kind == 13) {
     if (evento.tags.isNotEmpty) {

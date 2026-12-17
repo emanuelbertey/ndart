@@ -20,11 +20,11 @@
 
 import 'package:ndart/busqueda.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final claves = ClavesNostr.generar();
-  final nota = Evento.crear(
+  final nota = Event.create(
     claves,
     kind: 1,
     content: 'El mate amargo, 100% casero',

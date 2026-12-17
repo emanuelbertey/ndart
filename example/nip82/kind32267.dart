@@ -21,7 +21,7 @@
 //   dart run example/nip82/kind32267.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/software.dart';
 
 void main() {
@@ -30,7 +30,7 @@ void main() {
 
   // Full listing: platforms, summary, icon, repository and
   // license.
-  final listing = Evento.crear(
+  final listing = Event.create(
     dev,
     kind: 32267,
     content: '# ndart\n\nA Nostr relay in Dart + SQLite.',
@@ -53,7 +53,7 @@ void main() {
 
   // Broken shapes the relay rejects without storing: no
   // `name`, an unknown platform, and a repeated platform.
-  final noName = Evento.crear(
+  final noName = Event.create(
     dev,
     kind: 32267,
     content: '',
@@ -64,7 +64,7 @@ void main() {
   );
   print('no name: ${invalidSoftwareReason(noName)}');
 
-  final badPlatform = Evento.crear(
+  final badPlatform = Event.create(
     dev,
     kind: 32267,
     content: '',
@@ -76,7 +76,7 @@ void main() {
   );
   print('bad platform: ${invalidSoftwareReason(badPlatform)}');
 
-  final repeated = Evento.crear(
+  final repeated = Event.create(
     dev,
     kind: 32267,
     content: '',

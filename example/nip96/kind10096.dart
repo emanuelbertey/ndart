@@ -19,12 +19,12 @@ import 'dart:convert';
 
 import 'package:ndart/archivos_http.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final claves = ClavesNostr.generar();
 
-  final lista = Evento.crear(
+  final lista = Event.create(
     claves,
     kind: 10096,
     content: '',
@@ -34,10 +34,10 @@ void main() {
     ],
   );
 
-  print('event valid: ${lista.validar() == null}');
+  print('event valid: ${lista.validate() == null}');
   print('list valid: ${motivoArchivosHttpInvalido(lista) == null}');
   print('servers: ${servidoresArchivosHttp(lista)}');
   print('discovery: '
       '${urlWellKnownNip96(servidoresArchivosHttp(lista).first)}');
-  print(const JsonEncoder.withIndent('  ').convert(lista.aJson()));
+  print(const JsonEncoder.withIndent('  ').convert(lista.toJson()));
 }

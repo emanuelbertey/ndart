@@ -22,13 +22,13 @@
 //   dart run example/nip69/kind38383.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/p2p_order.dart';
 
 void main() {
   final author = ClavesNostr.generar();
 
-  final valid = Evento.crear(
+  final valid = Event.create(
     author,
     kind: kindP2pOrder,
     // The order lives in the tags; content stays empty.
@@ -56,7 +56,7 @@ void main() {
   print('valid event rejected for: '
       '${invalidP2pOrderReason(valid)}');
 
-  final invalid = Evento.crear(
+  final invalid = Event.create(
     author,
     kind: kindP2pOrder,
     content: '',

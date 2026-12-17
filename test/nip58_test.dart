@@ -9,7 +9,7 @@
 /// p repetido, perfil con a sin e / e huérfano / a no 30009 /
 /// par repetido, set con a 30008); NIP-11 declara 58 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -38,7 +38,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // 1) Definición bravery (ejemplo de la spec).
-    final definicion = Evento.crear(ana,
+    final definicion = Event.create(ana,
         kind: 30009,
         content: '',
         tags: [
@@ -53,7 +53,7 @@ void main() {
     final coord = '30009:${ana.publica}:bravery';
 
     // 2) Premio a Beto y Carla: llega en vivo al lector.
-    final premio = Evento.crear(ana,
+    final premio = Event.create(ana,
         kind: 8,
         content: '',
         tags: [
@@ -72,7 +72,7 @@ void main() {
 
     // 3) Set 30008 de Beto con el par a/e, y perfil 10008 que
     // exhibe el par y además referencia el set entero.
-    final set = Evento.crear(beto,
+    final set = Event.create(beto,
         kind: 30008,
         content: '',
         tags: [
@@ -84,7 +84,7 @@ void main() {
         createdAt: ahora + 2);
     expect((await publicar(cBeto, set))[2], isTrue);
     final coordSet = '30008:${beto.publica}:logros';
-    final perfil = Evento.crear(beto,
+    final perfil = Event.create(beto,
         kind: 10008,
         content: '',
         tags: [
@@ -96,7 +96,7 @@ void main() {
     expect((await publicar(cBeto, perfil))[2], isTrue);
 
     // 4) Edición de la definición: reemplaza por autor+d.
-    final edicion = Evento.crear(ana,
+    final edicion = Event.create(ana,
         kind: 30009,
         content: '',
         tags: [
@@ -295,7 +295,7 @@ void main() {
     ];
     var t = ahora + 10;
     for (final (nombre, claves, kind, tags) in invalidos) {
-      final ev = Evento.crear(claves,
+      final ev = Event.create(claves,
           kind: kind, content: '', tags: tags, createdAt: t++);
       final ok = await publicar(claves == ana ? cAna : cBeto, ev);
       print('rechazo $nombre: $ok');

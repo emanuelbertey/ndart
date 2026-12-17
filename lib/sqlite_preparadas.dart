@@ -162,7 +162,7 @@ class SentenciasPreparadas {
     // tope de mensaje) costaba 6,6-11,5 ms de guardar en el
     // hilo principal contra ~2,3 ms de una honesta de 2 tags,
     // casi todo insertar 1.999 filas que la PK tiraba; sin
-    // repetidos baja a ~3,8 ms (lo que queda es serializar y
+    // repetidos baja a ~3,8 ms (lo que queda es serialize y
     // guardar los 2.000 tags del evento). El conjunto
     // de resultados es el mismo; solo deja de pagarse el
     // descarte. Medido con .tmp/bench_tags_repetidos.dart.

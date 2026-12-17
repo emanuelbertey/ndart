@@ -9,7 +9,7 @@
 library;
 
 import 'estado_grupo.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'porton_grupo.dart';
 import 'sesion.dart';
 
@@ -46,7 +46,7 @@ void publicarEstadoGrupo(Sesion sesion, EstadoGrupo estado,
     {bool metadata = true, bool miembros = true, bool pins = false}) {
   final identidad = sesion.identidad;
   if (identidad == null) return;
-  Evento firmado(int kind, String content, List<List<String>> tags) {
+  Event firmado(int kind, String content, List<List<String>> tags) {
     // created_at creciente por kind: en el mismo segundo el
     // desempate direccionable por id podría dejar la lista vieja.
     // created_at grows per kind: within the same second, the
@@ -58,11 +58,11 @@ void publicarEstadoGrupo(Sesion sesion, EstadoGrupo estado,
         [identidad.publica, kind]);
     final previo = filas.first['m'] as int?;
     final ts = previo != null && previo >= ahora ? previo + 1 : ahora;
-    return Evento.crear(identidad.claves,
+    return Event.create(identidad.claves,
         kind: kind, content: content, createdAt: ts, tags: tags);
   }
 
-  void emitir(Evento e) {
+  void emitir(Event e) {
     if (sesion.almacen.guardar(e)) difundirGrupo(sesion, e);
   }
 

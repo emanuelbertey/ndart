@@ -8,7 +8,7 @@
 /// notifica), mención inválida como texto libre y artículo
 /// 30023 con mención. NIP-11 declara 27 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 import 'package:ndart/nip21.dart';
 import 'package:ndart/referencias_texto.dart';
@@ -53,9 +53,9 @@ void main() {
     // Citas: note pelado, nevent con relay+autor, naddr como
     // coordenada q, nrelay sin tag.
     final cita = 'mirá ${uriNote(otra)} y '
-        '${uriNevent(pub, relays: ['wss://r.x.com'], autorHex: otra, kind: 1)} '
+        '${uriNevent(pub, relays: ['wss://r.x.com'], authorHex: otra, kind: 1)} '
         'y ${uriNaddr('mi-articulo', pub, 30023)} y '
-        '${uriNostr(codificarNrelay('wss://r.x.com'))}';
+        '${uriNostr(encodeNrelay('wss://r.x.com'))}';
     expect(extraerReferencias(cita).map((r) => r.entidad.tipo),
         ['note', 'nevent', 'naddr', 'nrelay']);
     expect(tagsParaReferencias(cita), [
@@ -70,7 +70,7 @@ void main() {
         'nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5';
     for (final texto in [
       'sin menciones',
-      'código pelado ${codificarNpub(pub)} sin prefijo',
+      'código pelado ${encodeNpub(pub)} sin prefijo',
       'checksum tocado ${uriNpub(pub)}q',
       'privada nostr:$nsec nunca',
       'pegado x${uriNpub(pub)}',
@@ -103,7 +103,7 @@ void main() {
 
     // Mención con tags sugeridos: en vivo y por #p.
     final textoMencion = 'hola ${uriNprofile(mencionado.publica)} !';
-    final mencion = Evento.crear(autor,
+    final mencion = Event.create(autor,
         kind: 1,
         content: textoMencion,
         tags: tagsParaReferencias(textoMencion),
@@ -121,8 +121,8 @@ void main() {
 
     // Cita a la nota anterior con q: se sirve por #q.
     final textoCita =
-        'esto ${uriNevent(mencion.id, autorHex: autor.publica, kind: 1)}';
-    final cita = Evento.crear(mencionado,
+        'esto ${uriNevent(mencion.id, authorHex: autor.publica, kind: 1)}';
+    final cita = Event.create(mencionado,
         kind: 1,
         content: textoCita,
         tags: tagsParaReferencias(textoCita),
@@ -136,7 +136,7 @@ void main() {
 
     // Mención sin tags: vale igual, pero no notifica (#p no la
     // trae) — la spec lo deja a elección del cliente.
-    final sinTags = Evento.crear(autor,
+    final sinTags = Event.create(autor,
         kind: 1,
         content: 'sin avisar ${uriNpub(mencionado.publica)}',
         createdAt: ahora + 2);
@@ -148,7 +148,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']), [mencion.id]);
 
     // Mención inválida: texto libre, entra y se guarda tal cual.
-    final invalida = Evento.crear(autor,
+    final invalida = Event.create(autor,
         kind: 1,
         content: 'esto nostr:npub1ejemplo no es mención',
         createdAt: ahora + 3);
@@ -159,7 +159,7 @@ void main() {
 
     // También en un artículo 30023 (content legible, spec).
     final textoArticulo = 'gracias ${uriNpub(mencionado.publica)}';
-    final articulo = Evento.crear(autor,
+    final articulo = Event.create(autor,
         kind: 30023,
         content: textoArticulo,
         tags: [

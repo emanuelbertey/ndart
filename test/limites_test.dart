@@ -7,8 +7,8 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
-import 'package:ndart/filtro.dart';
+import 'package:ndart/event.dart';
+import 'package:ndart/filter.dart';
 import 'package:ndart/limites.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -20,7 +20,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_limites');
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
     for (var i = 0; i < maxLimit + 5; i++) {
-      almacen.guardar(Evento(
+      almacen.guardar(Event(
         id: i.toRadixString(16).padLeft(64, '0'),
         pubkey: 'a' * 64,
         createdAt: 1700000000 + i,
@@ -32,14 +32,14 @@ void main() {
     }
     expect(
         almacen.consultar([
-          Filtro({
+          Filter({
             'kinds': [1]
           })
         ]).length,
         maxLimit);
     expect(
         almacen.consultar([
-          Filtro({
+          Filter({
             'kinds': [1],
             'limit': 99999
           })
@@ -59,23 +59,23 @@ void main() {
     final claves = ClavesNostr.generar();
 
     // Mensaje gigante: NOTICE sin parsear ni guardar.
-    final grande = Evento.crear(claves, kind: 1, content: 'x' * 200000);
-    cliente.enviar(['EVENT', grande.aJson()]);
+    final grande = Event.create(claves, kind: 1, content: 'x' * 200000);
+    cliente.enviar(['EVENT', grande.toJson()]);
     final rGrande = await cliente.siguiente();
     expect(rGrande[0], 'NOTICE');
     expect(almacen.cantidad, 0);
 
     // Demasiados tags: OK falso antes de verificar firma.
-    final muchosTags = Evento.crear(claves, kind: 1, content: 'tags', tags: [
+    final muchosTags = Event.create(claves, kind: 1, content: 'tags', tags: [
       for (var i = 0; i <= maxTags; i++) ['t', 'v$i']
     ]);
-    cliente.enviar(['EVENT', muchosTags.aJson()]);
+    cliente.enviar(['EVENT', muchosTags.toJson()]);
     final rTags = await cliente.siguiente();
     expect(rTags[0], 'OK');
     expect(rTags[2], isFalse);
     expect(rTags[3], contains('tags'));
 
-    // Filtro mal tipado y REQ con demasiados filtros: CLOSED.
+    // Filter mal tipado y REQ con demasiados filtros: CLOSED.
     cliente.enviar([
       'REQ',
       'malo',
@@ -142,8 +142,8 @@ void main() {
     ]);
 
     // Usuario normal sigue publicando.
-    final normal = Evento.crear(claves, kind: 1, content: 'hola');
-    cliente.enviar(['EVENT', normal.aJson()]);
+    final normal = Event.create(claves, kind: 1, content: 'hola');
+    cliente.enviar(['EVENT', normal.toJson()]);
     final ok = await cliente.siguiente();
     // Primero llega el EVENT difundido a sub0 o el OK, según orden.
     final mensajes = [ok, await cliente.siguiente()];
@@ -199,13 +199,13 @@ void main() {
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final claves = ClavesNostr.generar();
-    final ev = Evento.crear(claves, kind: 1, content: 'inundación');
+    final ev = Event.create(claves, kind: 1, content: 'inundación');
 
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
     final abusivo = ClienteWs(ws);
     const total = rafagaMensajes + 40;
     for (var i = 0; i < total; i++) {
-      abusivo.enviar(['EVENT', ev.aJson()]);
+      abusivo.enviar(['EVENT', ev.toJson()]);
     }
     var ok = 0, rateLimited = 0;
     // Leer hasta 2 s de silencio: los rechazados ya no reciben
@@ -232,8 +232,8 @@ void main() {
     // Otra conexión no comparte cubeta: publica normal.
     final ws2 = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
     final normal = ClienteWs(ws2);
-    final ev2 = Evento.crear(claves, kind: 1, content: 'normal');
-    normal.enviar(['EVENT', ev2.aJson()]);
+    final ev2 = Event.create(claves, kind: 1, content: 'normal');
+    normal.enviar(['EVENT', ev2.toJson()]);
     final r = await normal.siguiente();
     expect(r[0], 'OK');
     expect(r[2], isTrue);
@@ -413,8 +413,8 @@ void main() {
     final publicador = ClienteWs(await WebSocket.connect(url));
     final claves = ClavesNostr.generar();
     for (var i = 0; i < 5; i++) {
-      final ev = Evento.crear(claves, kind: 20001, content: 'x' * 90000);
-      publicador.enviar(['EVENT', ev.aJson()]);
+      final ev = Event.create(claves, kind: 20001, content: 'x' * 90000);
+      publicador.enviar(['EVENT', ev.toJson()]);
       final ok = await publicador.siguiente();
       expect(ok[0], 'OK');
       expect(ok[2], isTrue);
@@ -457,7 +457,7 @@ void main() {
     // cola: encolarlo todo de una cortaría a un cliente honesto;
     // por tandas con drenaje llega completo con su EOSE.
     for (var i = 0; i < 60; i++) {
-      almacen.guardar(Evento(
+      almacen.guardar(Event(
         id: i.toRadixString(16).padLeft(64, '0'),
         pubkey: 'a' * 64,
         createdAt: 1700000000 + i,
@@ -497,7 +497,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_limites_neg');
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
     for (var i = 0; i < 10; i++) {
-      almacen.guardar(Evento(
+      almacen.guardar(Event(
         id: i.toRadixString(16).padLeft(64, '0'),
         pubkey: 'a' * 64,
         createdAt: 1700000000 + i,
@@ -507,7 +507,7 @@ void main() {
         sig: 'b' * 128,
       ));
     }
-    final filtro = Filtro({
+    final filtro = Filter({
       'kinds': [1]
     });
     // Con limite 4 vienen 4 (el handler pide tope+1 y rechaza si
@@ -710,9 +710,9 @@ void main() {
 
     // Año 9999: OK falso y no se guarda (fijaría el feed y
     // envenenaría el reemplazable del autor).
-    final futuro = Evento.crear(claves,
+    final futuro = Event.create(claves,
         kind: 1, content: 'spam futuro', createdAt: 253402300799);
-    cliente.enviar(['EVENT', futuro.aJson()]);
+    cliente.enviar(['EVENT', futuro.toJson()]);
     final rFuturo = await cliente.siguiente();
     expect(rFuturo[0], 'OK');
     expect(rFuturo[2], isFalse);
@@ -720,15 +720,15 @@ void main() {
     expect(almacen.cantidad, 0);
 
     // Reloj corrido unos minutos: dentro del adelanto, entra.
-    final adelantado = Evento.crear(claves,
+    final adelantado = Event.create(claves,
         kind: 1, content: 'reloj corrido', createdAt: ahora + 300);
-    cliente.enviar(['EVENT', adelantado.aJson()]);
+    cliente.enviar(['EVENT', adelantado.toJson()]);
     expect((await cliente.siguiente())[2], isTrue);
 
     // Pasado sin tope inferior: historia vieja entra.
-    final viejo = Evento.crear(claves,
+    final viejo = Event.create(claves,
         kind: 1, content: 'historia', createdAt: 1700000000);
-    cliente.enviar(['EVENT', viejo.aJson()]);
+    cliente.enviar(['EVENT', viejo.toJson()]);
     expect((await cliente.siguiente())[2], isTrue);
     expect(almacen.cantidad, 2);
 

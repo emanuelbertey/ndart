@@ -9,15 +9,15 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/limites.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
 import 'cliente_ws.dart';
 
-Evento auth(ClavesNostr claves, String desafio) =>
-    Evento.crear(claves, kind: 22242, content: '', tags: [
+Event auth(ClavesNostr claves, String desafio) =>
+    Event.create(claves, kind: 22242, content: '', tags: [
       ['relay', 'ws://127.0.0.1'],
       ['challenge', desafio],
     ]);
@@ -46,19 +46,19 @@ void main() {
         ClavesNostr.generar()
     ];
     for (var i = 0; i < maxAutenticadosPorConexion; i++) {
-      cliente.enviar(['AUTH', auth(claves[i], desafio).aJson()]);
+      cliente.enviar(['AUTH', auth(claves[i], desafio).toJson()]);
       final ok = await cliente.siguiente();
       expect(ok[2], isTrue, reason: 'AUTH $i: $ok');
     }
     // La siguiente clave nueva no entra.
     cliente.enviar(
-        ['AUTH', auth(claves[maxAutenticadosPorConexion], desafio).aJson()]);
+        ['AUTH', auth(claves[maxAutenticadosPorConexion], desafio).toJson()]);
     final ok = await cliente.siguiente();
     print('AUTH de más -> $ok');
     expect(ok[2], isFalse, reason: '$ok');
     expect(ok[3], contains('$maxAutenticadosPorConexion'));
     // Re-autenticar una ya autenticada no consume cupo.
-    cliente.enviar(['AUTH', auth(claves.first, desafio).aJson()]);
+    cliente.enviar(['AUTH', auth(claves.first, desafio).toJson()]);
     expect((await cliente.siguiente())[2], isTrue);
     // Y la conexión sigue sirviendo pedidos autenticados.
     cliente.enviar([

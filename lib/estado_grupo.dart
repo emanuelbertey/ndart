@@ -5,7 +5,7 @@
 /// sequence: members, roles, metadata, flags and pins.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// Patrón de una pubkey o id en hex de 64 caracteres.
 ///
@@ -119,7 +119,7 @@ class EstadoGrupo {
 /// Applies the full metadata of a 9002/39000/9007 event to
 /// [estado]: fields, flags and supported_kinds end up exactly
 /// as the event says (whatever is absent is removed).
-void aplicarMetadataGrupo(EstadoGrupo estado, Evento e) {
+void aplicarMetadataGrupo(EstadoGrupo estado, Event e) {
   estado.campos.clear();
   estado.flags.clear();
   estado.supportedKinds = null;

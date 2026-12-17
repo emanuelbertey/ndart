@@ -6,7 +6,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/filtro.dart';
+import 'package:ndart/filter.dart';
 import 'package:ndart/limites.dart' show tandaPurgaExpirados;
 import 'package:test/test.dart';
 
@@ -58,7 +58,7 @@ void main() {
 
     // La consulta sirve solo el vivo y purga una tanda.
     final ids = almacen.consultarIdsConMas([
-      Filtro({
+      Filter({
         'kinds': [1],
         'limit': 10
       })
@@ -69,7 +69,7 @@ void main() {
     // COUNT y cantidad tampoco cuentan vencidos sin purgar.
     expect(
         almacen.contar([
-          Filtro({
+          Filter({
             'kinds': [1]
           })
         ]),
@@ -78,7 +78,7 @@ void main() {
 
     // Registros de negentropy: solo el vivo.
     final registros = almacen.registros(
-        Filtro({
+        Filter({
           'kinds': [1]
         }),
         limite: 10);

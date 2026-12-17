@@ -77,7 +77,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'limites.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -85,7 +85,7 @@ final _kindNumerico = RegExp(r'^(0|[1-9][0-9]*)$');
 final _dimensiones = RegExp(r'^[1-9][0-9]*x[1-9][0-9]*$');
 final _control = RegExp(r'[\x00-\x1f\x7f]');
 
-List<List<String>> _tags(Evento evento, String nombre) => [
+List<List<String>> _tags(Event evento, String nombre) => [
       for (final t in evento.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
@@ -123,7 +123,7 @@ bool _hintValido(List<String> tag) =>
   return (kind: kind, pubkey: pubkey, d: valor.substring(i2 + 1));
 }
 
-String? _definicionInvalida(Evento evento) {
+String? _definicionInvalida(Event evento) {
   final ds = _tags(evento, 'd');
   if (ds.length != 1 ||
       ds.single.length != 2 ||
@@ -197,7 +197,7 @@ String? _definicionInvalida(Evento evento) {
   return null;
 }
 
-String? _aprobacionInvalida(Evento evento) {
+String? _aprobacionInvalida(Event evento) {
   // Tags a: los de comunidad empiezan con 34550:, el resto
   // apunta al post aprobado (a lo sumo uno).
   // `a` tags: community ones start with 34550:, the rest
@@ -302,16 +302,16 @@ String? _aprobacionInvalida(Evento evento) {
     return 'invalid: content de aprobación no es el JSON del '
         'post aprobado ni vacío (NIP-72)';
   }
-  final embebido = Evento.desdeJson(crudo);
+  final embebido = Event.fromJson(crudo);
   if (embebido == null) {
     return 'invalid: content de aprobación no es un evento '
         'válido (NIP-72)';
   }
-  if (embebido.tieneTag('-')) {
+  if (embebido.hasTag('-')) {
     return 'invalid: aprobación embebe un evento protegido '
         '(NIP-72/NIP-70)';
   }
-  final motivoEmbebido = embebido.validar();
+  final motivoEmbebido = embebido.validate();
   if (motivoEmbebido != null) {
     return 'invalid: post embebido en la aprobación no '
         'verifica: $motivoEmbebido (NIP-72)';
@@ -330,7 +330,7 @@ String? _aprobacionInvalida(Evento evento) {
   if (postA != null &&
       (embebido.kind != postA.kind ||
           embebido.pubkey != postA.pubkey ||
-          embebido.identificadorD != postA.d)) {
+          embebido.dIdentifier != postA.d)) {
     return 'invalid: post embebido no es el de la coordenada '
         'del tag a (NIP-72)';
   }
@@ -344,7 +344,7 @@ String? _aprobacionInvalida(Evento evento) {
 /// definition (kind 34550) or approval (kind 4550), or
 /// when it is well formed under NIP-72; otherwise a
 /// rejection reason starting with `invalid:`.
-String? invalidCommunityReason(Evento evento) {
+String? invalidCommunityReason(Event evento) {
   if (evento.kind == 34550) return _definicionInvalida(evento);
   if (evento.kind == 4550) return _aprobacionInvalida(evento);
   return null;

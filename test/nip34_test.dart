@@ -8,7 +8,7 @@
 /// reemplaza; filtros `#a`/`#d`/`#r`/`#e`. Rechazos sin
 /// guardar por cada kind. NIP-11 declara 34 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -40,7 +40,7 @@ void main() {
     ]);
     expect((await cLector.siguiente())[0], 'EOSE');
 
-    Future<void> enVivo(Evento e, ClienteWs c) async {
+    Future<void> enVivo(Event e, ClienteWs c) async {
       expect((await publicar(c, e))[2], isTrue, reason: 'kind ${e.kind}');
       final m = await cLector.siguiente();
       expect(m[0], 'EVENT');
@@ -48,7 +48,7 @@ void main() {
     }
 
     // Anuncio completo del ejemplo de la spec.
-    final repo = Evento.crear(ana,
+    final repo = Event.create(ana,
         kind: 30617,
         content: '',
         tags: [
@@ -70,7 +70,7 @@ void main() {
     await enVivo(repo, cAna);
 
     // Estado del repo: refs + HEAD.
-    final estadoRepo = Evento.crear(ana,
+    final estadoRepo = Event.create(ana,
         kind: 30618,
         content: '',
         tags: [
@@ -83,7 +83,7 @@ void main() {
     await enVivo(estadoRepo, cAna);
 
     // Patch root con commit/committer/pgp vacío.
-    final patch = Evento.crear(beto,
+    final patch = Event.create(beto,
         kind: 1617,
         content: 'From abc Mon Sep 17 00:00:00 2001\n'
             'Subject: [PATCH] arreglo\n\n---\n',
@@ -102,7 +102,7 @@ void main() {
     await enVivo(patch, cBeto);
 
     // PR + actualización del tip.
-    final pr = Evento.crear(beto,
+    final pr = Event.create(beto,
         kind: 1618,
         content: 'Propongo esto',
         tags: [
@@ -119,7 +119,7 @@ void main() {
         createdAt: ahora + 3);
     await enVivo(pr, cBeto);
 
-    final prUpdate = Evento.crear(beto,
+    final prUpdate = Event.create(beto,
         kind: 1619,
         content: '',
         tags: [
@@ -136,7 +136,7 @@ void main() {
     await enVivo(prUpdate, cBeto);
 
     // Issue con etiqueta libre (mayúscula: no es hashtag NIP-24).
-    final issue = Evento.crear(beto,
+    final issue = Event.create(beto,
         kind: 1621,
         content: 'Falla al conectar',
         tags: [
@@ -149,7 +149,7 @@ void main() {
     await enVivo(issue, cBeto);
 
     // Respuesta al issue: comentario NIP-22 kind 1111.
-    final comentario = Evento.crear(ana,
+    final comentario = Event.create(ana,
         kind: 1111,
         content: 'Lo reviso',
         tags: [
@@ -164,7 +164,7 @@ void main() {
     expect((await publicar(cAna, comentario))[2], isTrue);
 
     // Estado aplicado del patch y cerrado del issue.
-    final aplicado = Evento.crear(ana,
+    final aplicado = Event.create(ana,
         kind: 1631,
         content: 'Aplicado, gracias',
         tags: [
@@ -181,7 +181,7 @@ void main() {
         createdAt: ahora + 7);
     await enVivo(aplicado, cAna);
 
-    final cerrado = Evento.crear(ana,
+    final cerrado = Event.create(ana,
         kind: 1632,
         content: '',
         tags: [
@@ -194,7 +194,7 @@ void main() {
     await enVivo(cerrado, cAna);
 
     // Lista grasp de beto.
-    final grasp = Evento.crear(beto,
+    final grasp = Event.create(beto,
         kind: 10317,
         content: '',
         tags: [
@@ -232,7 +232,7 @@ void main() {
 
     // Edición del anuncio reemplaza por autor+d; estado nuevo
     // reemplaza al anterior; grasp vacío retira la lista.
-    final repo2 = Evento.crear(ana,
+    final repo2 = Event.create(ana,
         kind: 30617,
         content: '',
         tags: [
@@ -243,7 +243,7 @@ void main() {
         ],
         createdAt: ahora + 20);
     expect((await publicar(cAna, repo2))[2], isTrue);
-    final estado2 = Evento.crear(ana,
+    final estado2 = Event.create(ana,
         kind: 30618,
         content: '',
         tags: [
@@ -253,7 +253,7 @@ void main() {
         ],
         createdAt: ahora + 21);
     expect((await publicar(cAna, estado2))[2], isTrue);
-    final grasp2 = Evento.crear(beto,
+    final grasp2 = Event.create(beto,
         kind: 10317, content: '', tags: [], createdAt: ahora + 22);
     expect((await publicar(cBeto, grasp2))[2], isTrue);
 
@@ -517,7 +517,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, kind, content, tags) = invalidos[i];
-      final ev = Evento.crear(beto,
+      final ev = Event.create(beto,
           kind: kind, content: content, tags: tags, createdAt: ahora + 30 + i);
       final ok = await publicar(cBeto, ev);
       expect(ok[2], isFalse, reason: nombre);

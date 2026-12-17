@@ -7,7 +7,7 @@
 /// stored private key, and produces the 64-byte Schnorr
 /// signature every event carries. Signature checking lives
 /// in verificar.dart; event id computation and signing an
-/// event end to end live in evento.dart.
+/// event end to end live in event.dart.
 library;
 
 import 'dart:convert';

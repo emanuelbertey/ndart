@@ -8,7 +8,7 @@
 /// ignorarse (matchearía todo). COUNT usa la misma semántica.
 /// NIP-11 declara 12 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -26,7 +26,7 @@ void main() {
 
     // Ana: varias letras, mayúscula incluida, tag de varias
     // letras y tag sin valor (no debe matchear ningún #x).
-    final deAna = Evento.crear(ana,
+    final deAna = Event.create(ana,
         kind: 1,
         content: 'nota con tags genéricos',
         tags: [
@@ -40,7 +40,7 @@ void main() {
         createdAt: ahora);
     expect((await publicar(cAna, deAna))[2], isTrue);
     // Beto: comparte #x, difiere en #g, sin #Z.
-    final deBeto = Evento.crear(beto,
+    final deBeto = Event.create(beto,
         kind: 1,
         content: 'otra nota',
         tags: [
@@ -131,7 +131,7 @@ void main() {
     expect(conteo[0], 'COUNT');
     expect((conteo[2] as Map)['count'], 2);
 
-    // Filtro que no es #<una letra>: CLOSED unsupported, no se
+    // Filter que no es #<una letra>: CLOSED unsupported, no se
     // ignora en silencio devolviendo todo.
     for (final clave in ['#tema', '#1', '#']) {
       final r = await pedir(cLector, 'malo-$clave', {
@@ -158,7 +158,7 @@ void main() {
     expect((m[2] as Map)['id'], deAna.id);
     expect((await cLector.siguiente())[0], 'EOSE');
 
-    final noCumple = Evento.crear(beto,
+    final noCumple = Event.create(beto,
         kind: 1,
         content: 'x sí, g no',
         tags: [
@@ -167,7 +167,7 @@ void main() {
         ],
         createdAt: ahora + 20);
     expect((await publicar(cBeto, noCumple))[2], isTrue);
-    final cumple = Evento.crear(ana,
+    final cumple = Event.create(ana,
         kind: 1,
         content: 'x y g sí',
         tags: [

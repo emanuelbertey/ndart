@@ -8,7 +8,7 @@
 /// elemento, vacío, solo espacios y con controles.
 /// NIP-11 declara 31 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -35,7 +35,7 @@ void main() {
 
     // Kind custom con content no legible: el alt es el
     // fallback que un cliente kind 1 mostraría.
-    final conAlt = Evento.crear(ana,
+    final conAlt = Event.create(ana,
         kind: 7777,
         content: '{"jugada":"e4","tablero":"rnbqkbnr"}',
         tags: [
@@ -50,14 +50,14 @@ void main() {
         contains(equals(['alt', 'Partida de ajedrez: Ana jugó e4'])));
 
     // Sin alt entra igual: el relay no exige el resumen.
-    final sinAlt = Evento.crear(beto,
+    final sinAlt = Event.create(beto,
         kind: 7777, content: '{"jugada":"e5"}', createdAt: ahora + 1);
     expect((await publicar(cBeto, sinAlt))[2], isTrue);
     m = await cLector.siguiente();
     expect(m[2]['id'], sinAlt.id);
 
     // Resumen largo: "corto" no tiene número en la spec.
-    final largo = Evento.crear(ana,
+    final largo = Event.create(ana,
         kind: 7777,
         content: '{}',
         tags: [
@@ -122,7 +122,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 7777, content: '{}', tags: tags, createdAt: ahora + 10 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

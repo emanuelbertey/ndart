@@ -10,17 +10,17 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 String hexDe(String s) => sha256.convert(utf8.encode(s)).toString();
 
-Evento ev(String nombre,
+Event ev(String nombre,
         {String autor = 'autor',
         int kind = 1,
         int creado = 1700000000,
         List<List<String>> tags = const []}) =>
-    Evento(
+    Event(
       id: hexDe('ev-$nombre'),
       pubkey: hexDe(autor),
       createdAt: creado,
@@ -49,7 +49,7 @@ void main() {
     final ajeno = ev('ajeno', autor: 'otro');
     expect(almacen.guardar(ajeno), isTrue);
 
-    Evento borrado(List<String> ids) =>
+    Event borrado(List<String> ids) =>
         ev('borra-${ids.length}-${ids.first}', kind: 5, tags: [
           for (final id in ids) ['e', id],
         ]);
@@ -90,7 +90,7 @@ void main() {
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
     addTearDown(almacen.cerrar);
 
-    Evento wrap(String nombre, String ultimo) =>
+    Event wrap(String nombre, String ultimo) =>
         ev(nombre, autor: 'descartable', kind: 1059, tags: [
           for (var i = 0; i < 1199; i++) ['p', hexDe('dest-$i')],
           ['p', hexDe(ultimo)],

@@ -23,7 +23,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/comando_slash.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 
 void main() {
@@ -35,7 +35,7 @@ void main() {
   // The definition: /ban takes a required pubkey and an
   // optional free-text reason, only in kind 9 chats.
   final definition =
-      Evento.crear(service, kind: 31992, content: '', createdAt: now, tags: [
+      Event.create(service, kind: 31992, content: '', createdAt: now, tags: [
     ['d', 'ban1'],
     ['command', 'ban'],
     ['title', 'Ban a user'],
@@ -50,7 +50,7 @@ void main() {
   // The user installs it: kind 10992 with an `a` item
   // pointing at the 31992 coordinate.
   final installed =
-      Evento.crear(user, kind: 10992, content: '', createdAt: now, tags: [
+      Event.create(user, kind: 10992, content: '', createdAt: now, tags: [
     ['a', '31992:${service.publica}:ban1'],
   ]);
   print('installed valid: '
@@ -59,9 +59,9 @@ void main() {
   // An invocation is plain text; the executor parses it
   // against the definition and checks the scope.
   final parsed = DefinicionSlash.desdeEvento(definition);
-  final invocation = Evento.crear(user,
+  final invocation = Event.create(user,
       kind: 9,
-      content: '/ban@nostr:${codificarNpub(service.publica)} '
+      content: '/ban@nostr:${encodeNpub(service.publica)} '
           '${target.publica} repeated spam',
       createdAt: now);
   print('in scope: ${alcanceSlashIncluye(parsed, invocation)}');
@@ -69,7 +69,7 @@ void main() {
 
   // The trigger goes without the leading `/`.
   final badTrigger =
-      Evento.crear(service, kind: 31992, content: '', createdAt: now, tags: [
+      Event.create(service, kind: 31992, content: '', createdAt: now, tags: [
     ['d', 'ban2'],
     ['command', '/ban'],
     ['title', 'Ban a user'],

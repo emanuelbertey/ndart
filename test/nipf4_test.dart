@@ -13,7 +13,7 @@
 /// 10054 con url rota o ítem repetido. NIP-11 declara F4
 /// en extensiones (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -50,7 +50,7 @@ void main() {
           ['p', autora.publica, 'host'],
           ['p', editor.publica, 'editor'],
         ];
-    final meta = Evento.crear(podcast,
+    final meta = Event.create(podcast,
         kind: 10154,
         content: '',
         tags: tagsMeta('Relay y Mate'),
@@ -61,14 +61,14 @@ void main() {
     expect(m[2]['id'], meta.id);
 
     // Edición: mismo autor+kind reemplaza; la vieja no pisa.
-    final meta2 = Evento.crear(podcast,
+    final meta2 = Event.create(podcast,
         kind: 10154,
         content: '',
         tags: tagsMeta('Relay y Mate II'),
         createdAt: ahora + 10);
     expect((await publicar(cPodcast, meta2))[2], isTrue);
     expect((await cLector.siguiente())[2]['id'], meta2.id);
-    final metaVieja = Evento.crear(podcast,
+    final metaVieja = Event.create(podcast,
         kind: 10154,
         content: '',
         tags: tagsMeta('Viejo'),
@@ -76,7 +76,7 @@ void main() {
     // La vieja no pisa ni se difunde (reemplazable NIP-01).
     expect((await publicar(cPodcast, metaVieja))[2], isTrue);
 
-    final episodio = Evento.crear(podcast,
+    final episodio = Event.create(podcast,
         kind: 54,
         content: '# Episodio 1\nNotas del episodio.',
         tags: [
@@ -95,7 +95,7 @@ void main() {
 
     // La autora se declara autora (cruce que hace el cliente)
     // y la oyente lo marca favorito con p + url.
-    final authored = Evento.crear(autora,
+    final authored = Event.create(autora,
         kind: 10064,
         content: '',
         tags: [
@@ -103,7 +103,7 @@ void main() {
         ],
         createdAt: ahora + 30);
     expect((await publicar(cAutora, authored))[2], isTrue);
-    final favoritos = Evento.crear(oyente,
+    final favoritos = Event.create(oyente,
         kind: 10054,
         content: '',
         tags: [
@@ -308,7 +308,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, claves, kind, content, tags) = invalidos[i];
-      final ev = Evento.crear(claves,
+      final ev = Event.create(claves,
           kind: kind, content: content, tags: tags, createdAt: ahora + 100 + i);
       final ok = await publicar(cPodcast, ev);
       expect(ok[2], isFalse, reason: nombre);

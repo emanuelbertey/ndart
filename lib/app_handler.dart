@@ -69,7 +69,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'dns_identifier.dart';
 import 'limites.dart';
 
@@ -94,7 +94,7 @@ const _plataformasConocidas = {'web', 'ios', 'android'};
 
 String _invalido(String detalle) => 'invalid: $detalle (NIP-89)';
 
-List<List<String>> _tags(Evento evento, String nombre) => [
+List<List<String>> _tags(Event evento, String nombre) => [
       for (final t in evento.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
@@ -126,7 +126,7 @@ bool _urlValida(String valor, Set<String> esquemas) {
 bool _esHint(String valor) => _urlValida(valor, {'ws', 'wss'});
 
 /// Tag `client` en cualquier kind: null si está bien.
-String? _motivoClient(Evento evento) {
+String? _motivoClient(Event evento) {
   final clientes = _tags(evento, 'client');
   if (clientes.length > 1) {
     return _invalido('tag client duplicado, a lo sumo uno por evento');
@@ -152,7 +152,7 @@ String? _motivoClient(Evento evento) {
 
 /// Un solo tag `d` de 2 elementos; devuelve su valor o el
 /// motivo de rechazo en [error].
-({String? valor, String? error}) _unicoD(Evento evento, String que) {
+({String? valor, String? error}) _unicoD(Event evento, String que) {
   final ds = _tags(evento, 'd');
   if (ds.length != 1 || ds.single.length != 2) {
     return (
@@ -164,7 +164,7 @@ String? _motivoClient(Evento evento) {
 }
 
 /// Kind 31989: recomendación de apps para el kind del `d`.
-String? _motivoRecomendacion(Evento evento) {
+String? _motivoRecomendacion(Event evento) {
   final d = _unicoD(evento, 'recomendación 31989');
   if (d.error != null) return d.error;
   if (!_esKind(d.valor!)) {
@@ -212,7 +212,7 @@ String? _motivoRecomendacion(Evento evento) {
 }
 
 /// `content` de 31990: vacío o metadata tipo kind 0.
-String? _motivoContenidoFicha(Evento evento) {
+String? _motivoContenidoFicha(Event evento) {
   if (evento.content.isEmpty) return null;
   Object? datos;
   try {
@@ -283,7 +283,7 @@ bool _plantillaValida(String plataforma, String valor) {
 }
 
 /// Kind 31990: ficha de la app que maneja kinds.
-String? _motivoFicha(Evento evento) {
+String? _motivoFicha(Event evento) {
   final d = _unicoD(evento, 'ficha 31990');
   if (d.error != null) return d.error;
   if (d.valor!.isEmpty) {
@@ -358,10 +358,10 @@ String? _motivoFicha(Evento evento) {
 /// Returns null when [evento] is neither 31989/31990 nor
 /// carries a `client` tag, or when it is well formed;
 /// otherwise the rejection reason.
-String? invalidAppHandlerReason(Evento evento) {
+String? invalidAppHandlerReason(Event evento) {
   if (evento.kind != kindAppRecommendation &&
       evento.kind != kindAppCard &&
-      !evento.tieneTag('client')) {
+      !evento.hasTag('client')) {
     return null;
   }
   final motivoClient = _motivoClient(evento);

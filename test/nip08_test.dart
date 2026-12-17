@@ -7,7 +7,7 @@
 /// en vivo y por `#p`/`#e`, y menciones inválidas como texto
 /// libre que el relay guarda tal cual. NIP-11 declara 8.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/menciones_legadas.dart';
 import 'package:test/test.dart';
 
@@ -93,7 +93,7 @@ void main() {
     expect((await lector.siguiente())[0], 'EOSE');
 
     // Nota citada primero, para mencionarla con #[1] e.
-    final citada = Evento.crear(mencionado,
+    final citada = Event.create(mencionado,
         kind: 1, content: 'nota citada', createdAt: ahora);
     expect((await publicar(cAutor, citada))[2], isTrue);
     expect((await lector.siguiente())[2]['id'], citada.id);
@@ -103,7 +103,7 @@ void main() {
     tags = mPub.tags;
     final mEv = mencionarLegado(tags, 'e', citada.id);
     tags = mEv.tags;
-    final nota = Evento.crear(autor,
+    final nota = Event.create(autor,
         kind: 1,
         content: 'hola ${mPub.texto}, mirá ${mEv.texto}',
         tags: tags,
@@ -124,7 +124,7 @@ void main() {
 
     // Menciones inválidas: texto libre, entran y se guardan tal
     // cual; el relay no rechaza por NIP-08.
-    final libre = Evento.crear(autor,
+    final libre = Event.create(autor,
         kind: 1,
         content: 'esto #[9] y #[0] no mencionan a nadie',
         tags: [

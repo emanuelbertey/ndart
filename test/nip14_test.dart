@@ -8,7 +8,7 @@
 /// NIP-34) no lo toca este validador. NIP-11 declara 14
 /// (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -33,7 +33,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    final raiz = Evento.crear(autor,
+    final raiz = Event.create(autor,
         kind: 1,
         content: 'Propongo juntarnos el sábado a revisar el relay.',
         tags: [
@@ -49,7 +49,7 @@ void main() {
     ]);
 
     // Respuesta: el cliente replica el asunto adornado.
-    final respuesta = Evento.crear(otro,
+    final respuesta = Event.create(otro,
         kind: 1,
         content: 'Me sumo, llevo mate.',
         tags: [
@@ -63,7 +63,7 @@ void main() {
     expect(m[2]['id'], respuesta.id);
 
     // Más de 80 caracteres: recomendado corto, no exigido.
-    final largo = Evento.crear(autor,
+    final largo = Event.create(autor,
         kind: 1,
         content: 'Asunto largo pero válido.',
         tags: [
@@ -73,7 +73,7 @@ void main() {
     expect((await publicar(cAutor, largo))[2], isTrue);
     expect((await lector.siguiente())[2]['id'], largo.id);
 
-    final sinAsunto = Evento.crear(autor,
+    final sinAsunto = Event.create(autor,
         kind: 1, content: 'Nota común.', createdAt: ahora + 3);
     expect((await publicar(cAutor, sinAsunto))[2], isTrue);
     expect((await lector.siguiente())[2]['id'], sinAsunto.id);
@@ -120,7 +120,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, tags) = invalidos[i];
-      final ev = Evento.crear(autor,
+      final ev = Event.create(autor,
           kind: 1,
           content: 'no entra: $nombre',
           tags: tags,

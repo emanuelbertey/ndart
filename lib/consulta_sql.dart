@@ -1,17 +1,17 @@
-/// Traducción de un [Filtro] NIP-01 a WHERE de SQLite, para que el
+/// Traducción de un [Filter] NIP-01 a WHERE de SQLite, para que el
 /// filtrado lo haga el motor con índices y no Dart escaneando todo.
-/// Semántica idéntica a [Filtro.coincide]: prefijos en ids/authors,
+/// Semántica idéntica a [Filter.coincide]: prefijos en ids/authors,
 /// kinds, since/until inclusivos, tags `#x` por tabla `event_tags`.
 ///
-/// Translation of a NIP-01 [Filtro] into a SQLite WHERE clause, so
+/// Translation of a NIP-01 [Filter] into a SQLite WHERE clause, so
 /// the engine does the filtering with indexes instead of Dart
-/// scanning everything. Semantics identical to [Filtro.coincide]:
+/// scanning everything. Semantics identical to [Filter.coincide]:
 /// prefixes on ids/authors, kinds, inclusive since/until, and
 /// `#x` tags through the `event_tags` table.
 library;
 
 import 'busqueda.dart';
-import 'filtro.dart';
+import 'filter.dart';
 
 /// Tope de valores de una letra de tag para resolverla por
 /// ramas (una por valor, consultas_sqlite.dart) o probándola
@@ -46,7 +46,7 @@ const maxValoresTagRamas = 128;
 /// query and its parameters.
 const maxKindsRamas = 128;
 
-/// A [Filtro] translated to SQL: the main WHERE condition plus
+/// A [Filter] translated to SQL: the main WHERE condition plus
 /// the variants the query paths need (without search, without
 /// tags, without kinds), each with its own parameters.
 class ConsultaSql {
@@ -56,7 +56,7 @@ class ConsultaSql {
       {this.relevancia,
       this.paramsRelevancia = const [],
       this.matchFts,
-      this.terminos = const [],
+      this.terms = const [],
       this.whereSinSearch = '1',
       this.paramsSinSearch = const [],
       this.tagLetras = const [],
@@ -89,7 +89,7 @@ class ConsultaSql {
   /// matching the rest of the filter and test the terms in
   /// Dart over that bounded window, instead of ranking every
   /// match in the database.
-  final List<String> terminos;
+  final List<String> terms;
 
   /// Condition like [where] but without the search LIKEs.
   final String whereSinSearch;
@@ -318,7 +318,7 @@ String _marcas(int n) => List.filled(n, '?').join(', ');
 /// without it a kind count over 60,000 events went from
 /// 4.4 ms to 34.6 ms of row lookups
 /// (banco/sonda_expiracion_where.dart).
-ConsultaSql filtroASql(Filtro f, {int? ahoraSegundos}) {
+ConsultaSql filtroASql(Filter f, {int? ahoraSegundos}) {
   final ahora = ahoraSegundos ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
   // NIP-40: vencido no se sirve, purgado o no (ver arriba).
   // `events.expiration` calificado: la consulta de tags hace
@@ -364,12 +364,12 @@ ConsultaSql filtroASql(Filtro f, {int? ahoraSegundos}) {
   final condSinTags = List<String>.of(cond);
   final paramsSinTags = List<Object?>.of(params);
   final tagLetras =
-      f.tagsFiltro.isNotEmpty && f.tagsFiltro.values.every((v) => v.isNotEmpty)
+      f.tagFilters.isNotEmpty && f.tagFilters.values.every((v) => v.isNotEmpty)
           ? [
-              for (final e in f.tagsFiltro.entries) (e.key, e.value),
+              for (final e in f.tagFilters.entries) (e.key, e.value),
             ]
           : const <(String, List<String>)>[];
-  for (final tag in f.tagsFiltro.entries) {
+  for (final tag in f.tagFilters.entries) {
     if (tag.value.isEmpty) {
       cond.add('0');
       condSinKinds.add('0');
@@ -394,16 +394,16 @@ ConsultaSql filtroASql(Filtro f, {int? ahoraSegundos}) {
   // contenido por fila escaneada. `events.content` calificado:
   // con el JOIN a events_fts (que también tiene content) el
   // nombre pelado sería ambiguo.
-  final terminos = terminosBusqueda(f.search);
+  final terms = terminosBusqueda(f.search);
   // Foto antes de agregar los LIKE: la ventana reciente prueba
   // los términos en Dart sobre esta condición sola.
   final whereSinSearch = cond.isEmpty ? '1' : cond.join(' AND ');
   final paramsSinSearch = List<Object?>.of(params);
   final indexables = [
-    for (final t in terminos)
+    for (final t in terms)
       if (t.runes.length >= 3) t,
   ];
-  for (final t in terminos) {
+  for (final t in terms) {
     cond.add("events.content LIKE ? ESCAPE '\\'");
     params.add(patronLike(t));
     condSinTags.add("events.content LIKE ? ESCAPE '\\'");
@@ -411,16 +411,16 @@ ConsultaSql filtroASql(Filtro f, {int? ahoraSegundos}) {
     condSinKinds.add("events.content LIKE ? ESCAPE '\\'");
     paramsSinKinds.add(patronLike(t));
   }
-  final relevancia = terminos.isEmpty
+  final relevancia = terms.isEmpty
       ? null
-      : terminos
+      : terms
           .map((_) => '(length(events.content) - '
               'length(replace(lower(events.content), ?, \'\')))')
           .join(' + ');
   return ConsultaSql(cond.isEmpty ? '1' : cond.join(' AND '), params,
       relevancia: relevancia,
-      paramsRelevancia: terminos,
-      terminos: terminos,
+      paramsRelevancia: terms,
+      terms: terms,
       whereSinSearch: whereSinSearch,
       paramsSinSearch: paramsSinSearch,
       tagLetras: tagLetras,

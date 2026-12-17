@@ -18,7 +18,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/vanish.dart';
 
 void main() {
@@ -26,7 +26,7 @@ void main() {
 
   // The vanish request: it applies only to the named relay.
   // Use ['relay', 'ALL_RELAYS'] to ask every relay instead.
-  final vanish = Evento.crear(
+  final vanish = Event.create(
     claves,
     kind: 62,
     content: 'Please delete everything I published here.',
@@ -35,11 +35,11 @@ void main() {
     ],
   );
 
-  print('vanish valid: ${vanish.validar() == null}');
+  print('vanish valid: ${vanish.validate() == null}');
   print('relays named: ${relaysVanish(vanish)}');
   print('applies to relay.example.com: '
       '${vanishApplies(vanish, 'wss://relay.example.com')}');
   print('applies to other.example.com: '
       '${vanishApplies(vanish, 'wss://other.example.com')}');
-  print(const JsonEncoder.withIndent('  ').convert(vanish.aJson()));
+  print(const JsonEncoder.withIndent('  ').convert(vanish.toJson()));
 }

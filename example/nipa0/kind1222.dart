@@ -15,14 +15,14 @@
 //   dart run example/nipa0/kind1222.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/voice.dart';
 
 void main() {
   final autor = ClavesNostr.generar();
   const url = 'https://example.com/voice.m4a';
 
-  final voz = Evento.crear(
+  final voz = Event.create(
     autor,
     kind: 1222,
     content: url,
@@ -46,7 +46,7 @@ void main() {
 
   // Text around the URL is not allowed: content must be the
   // direct link and nothing else.
-  final conTexto = Evento.crear(
+  final conTexto = Event.create(
     autor,
     kind: 1222,
     content: 'listen: $url',

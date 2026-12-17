@@ -97,7 +97,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'limites.dart';
 
 /// Kind 10019: how to send ecash to the author (relays,
@@ -247,7 +247,7 @@ String? _claveP2pk(String valor) {
 /// and the P2PK-locked `proof` tags, `u`, `p`, `unit`, `e`,
 /// `a` and `k` on the nutzap (9321), as described in the
 /// library documentation.
-String? invalidNutzapReason(Evento evento) {
+String? invalidNutzapReason(Event evento) {
   if (evento.kind != kindInfoNutzap && evento.kind != kindNutzap) {
     return null;
   }

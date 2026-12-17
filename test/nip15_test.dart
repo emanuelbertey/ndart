@@ -12,7 +12,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -37,7 +37,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Future<Evento> enVivo(Evento ev, dynamic conn) async {
+    Future<Event> enVivo(Event ev, dynamic conn) async {
       expect((await publicar(conn, ev))[2], isTrue);
       final m = await lector.siguiente();
       expect(m[0], 'EVENT');
@@ -46,7 +46,7 @@ void main() {
     }
 
     final puesto = await enVivo(
-        Evento.crear(comerciante,
+        Event.create(comerciante,
             kind: 30017,
             content: jsonEncode({
               'id': 'puesto-mate',
@@ -89,7 +89,7 @@ void main() {
           ]
         };
     final producto = await enVivo(
-        Evento.crear(comerciante,
+        Event.create(comerciante,
             kind: 30018,
             content: jsonEncode(productoJson(900)),
             tags: [
@@ -101,7 +101,7 @@ void main() {
         cComerciante);
 
     final vidriera = await enVivo(
-        Evento.crear(comerciante,
+        Event.create(comerciante,
             kind: 30019,
             content: jsonEncode({
               'name': 'Mercado rioplatense',
@@ -115,7 +115,7 @@ void main() {
         cComerciante);
 
     final subasta = await enVivo(
-        Evento.crear(comerciante,
+        Event.create(comerciante,
             kind: 30020,
             content: jsonEncode({
               'id': 'mate-unico',
@@ -132,7 +132,7 @@ void main() {
         cComerciante);
 
     final oferta = await enVivo(
-        Evento.crear(cliente,
+        Event.create(cliente,
             kind: 1021,
             content: '12000',
             tags: [
@@ -142,7 +142,7 @@ void main() {
         cCliente);
 
     final confirmacion = await enVivo(
-        Evento.crear(comerciante,
+        Event.create(comerciante,
             kind: 1022,
             content: jsonEncode({'status': 'winner'}),
             tags: [
@@ -154,7 +154,7 @@ void main() {
     lector.enviar(['CLOSE', 'vivo']);
 
     // Editar el producto (mismo d, más nuevo) reemplaza.
-    final productoV2 = Evento.crear(comerciante,
+    final productoV2 = Event.create(comerciante,
         kind: 30018,
         content: jsonEncode(productoJson(950)),
         tags: [
@@ -175,12 +175,12 @@ void main() {
     });
     expect(r.eventos.map((e) => e['id']), [puesto.id]);
 
-    final invalidos = <(String, Evento)>[];
+    final invalidos = <(String, Event)>[];
     var t = ahora + 10;
     void mal(String nombre, int kind, Object content, List<List<String>> tags) {
       invalidos.add((
         nombre,
-        Evento.crear(comerciante,
+        Event.create(comerciante,
             kind: kind,
             content: content is String ? content : jsonEncode(content),
             tags: tags,

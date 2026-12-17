@@ -21,28 +21,28 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/repost.dart';
 
 void main() {
   final autora = ClavesNostr.generar();
   final lector = ClavesNostr.generar();
-  final nota = Evento.crear(autora, kind: 1, content: 'hola');
+  final nota = Event.create(autora, kind: 1, content: 'hola');
 
   // Reposting the note, embedding its full JSON in content.
-  final repost = Evento.crear(
+  final repost = Event.create(
     lector,
     kind: 6,
-    content: jsonEncode(nota.aJson()),
+    content: jsonEncode(nota.toJson()),
     tags: [
       ['e', nota.id, 'wss://relay.example.com'],
       ['p', nota.pubkey],
     ],
   );
-  print('repost: ${motivoRepostInvalido(repost) ?? 'ok'}');
+  print('repost: ${invalidRepostReason(repost) ?? 'ok'}');
 
   // Empty content is also fine for kind 6.
-  final sinJson = Evento.crear(
+  final sinJson = Event.create(
     lector,
     kind: 6,
     content: '',
@@ -51,11 +51,11 @@ void main() {
       ['p', nota.pubkey],
     ],
   );
-  print('repost without JSON: ${motivoRepostInvalido(sinJson) ?? 'ok'}');
+  print('repost without JSON: ${invalidRepostReason(sinJson) ?? 'ok'}');
 
   // A quote repost: a normal note with a `q` tag pointing at
   // the quoted event, its relay hint and its author.
-  final cita = Evento.crear(
+  final cita = Event.create(
     lector,
     kind: 1,
     content: 'esto, tal cual',
@@ -63,12 +63,12 @@ void main() {
       ['q', nota.id, 'wss://relay.example.com', nota.pubkey],
     ],
   );
-  print('quote: ${motivoRepostInvalido(cita) ?? 'ok'}');
+  print('quote: ${invalidRepostReason(cita) ?? 'ok'}');
 
   // Broken shapes the relay rejects without storing: no `e`
   // tag, embedded JSON of a different event than declared,
   // and a kind 16 trying to repost a kind 1 note.
-  final sinE = Evento.crear(
+  final sinE = Event.create(
     lector,
     kind: 6,
     content: '',
@@ -76,21 +76,21 @@ void main() {
       ['p', nota.pubkey],
     ],
   );
-  print('no e tag: ${motivoRepostInvalido(sinE)}');
+  print('no e tag: ${invalidRepostReason(sinE)}');
 
-  final otra = Evento.crear(autora, kind: 1, content: 'otra nota');
-  final trucho = Evento.crear(
+  final otra = Event.create(autora, kind: 1, content: 'otra nota');
+  final trucho = Event.create(
     lector,
     kind: 6,
-    content: jsonEncode(otra.aJson()),
+    content: jsonEncode(otra.toJson()),
     tags: [
       ['e', nota.id, 'wss://relay.example.com'],
       ['p', nota.pubkey],
     ],
   );
-  print('embedded mismatch: ${motivoRepostInvalido(trucho)}');
+  print('embedded mismatch: ${invalidRepostReason(trucho)}');
 
-  final generico = Evento.crear(
+  final generico = Event.create(
     lector,
     kind: 16,
     content: '',
@@ -100,5 +100,5 @@ void main() {
       ['k', '1'],
     ],
   );
-  print('kind 16 of kind 1: ${motivoRepostInvalido(generico)}');
+  print('kind 16 of kind 1: ${invalidRepostReason(generico)}');
 }

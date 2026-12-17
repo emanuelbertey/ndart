@@ -20,7 +20,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/external_content.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final me = ClavesNostr.generar();
@@ -32,7 +32,7 @@ void main() {
   print('web type: ${externalContentType('https://example.com/book')}');
 
   // A note about a book and its web page: one `k` per type.
-  final note = Evento.crear(me,
+  final note = Event.create(me,
       kind: 1,
       content: 'Great book, worth reading.',
       createdAt: now,
@@ -46,14 +46,14 @@ void main() {
 
   // An `i` without its `k` is not accepted.
   final missingK =
-      Evento.crear(me, kind: 1, content: 'hi', createdAt: now + 1, tags: [
+      Event.create(me, kind: 1, content: 'hi', createdAt: now + 1, tags: [
     ['i', 'isbn:9780765382030'],
   ]);
   print('missing k rejected: ${invalidExternalContentReason(missingK)}');
 
   // A `k` type with no matching `i` is not accepted either.
   final orphanK =
-      Evento.crear(me, kind: 1, content: 'hi', createdAt: now + 2, tags: [
+      Event.create(me, kind: 1, content: 'hi', createdAt: now + 2, tags: [
     ['i', 'isbn:9780765382030'],
     ['k', 'isbn'],
     ['k', 'web'],

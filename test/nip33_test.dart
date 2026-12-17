@@ -9,7 +9,7 @@
 /// direccionables, 40000 regular) y borrado por coordenada
 /// NIP-09 con tumba. NIP-11 declara 33 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -25,13 +25,13 @@ void main() {
     final cBeto = await rt.conectar();
     final cLector = await rt.conectar();
 
-    Evento direccionable(ClavesNostr quien, String contenido,
+    Event direccionable(ClavesNostr quien, String contenido,
             {int kind = 32123,
             List<List<String>> tags = const [
               ['d', 'cosa']
             ],
             required int creado}) =>
-        Evento.crear(quien,
+        Event.create(quien,
             kind: kind, content: contenido, tags: tags, createdAt: creado);
 
     cLector.enviar([
@@ -172,7 +172,7 @@ void main() {
     // Referencia por coordenada: nota con tag a a 32123:...:cosa,
     // filtrable por #a.
     final coordenada = '32123:${ana.publica}:cosa';
-    final cita = Evento.crear(beto,
+    final cita = Event.create(beto,
         kind: 1,
         content: 'miren esto',
         tags: [
@@ -225,7 +225,7 @@ void main() {
     // Borrado por coordenada (NIP-09): kind 5 con tag a borra
     // la versión vigente y deja tumba; re-publicar algo no más
     // nuevo que el borrado no resucita, uno más nuevo sí entra.
-    final borrado = Evento.crear(ana,
+    final borrado = Event.create(ana,
         kind: 5,
         content: 'fuera',
         tags: [

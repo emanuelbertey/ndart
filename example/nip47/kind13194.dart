@@ -20,11 +20,11 @@
 
 import 'package:ndart/wallet.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final wallet = ClavesNostr.generar();
-  final info = Evento.crear(
+  final info = Event.create(
     wallet,
     kind: kindInfoWallet,
     content: 'pay_invoice get_balance make_invoice',
@@ -40,7 +40,7 @@ void main() {
 
   // An unknown scheme is not a capability the relay can
   // pass on, so the info event is rejected as malformed.
-  final broken = Evento.crear(
+  final broken = Event.create(
     wallet,
     kind: kindInfoWallet,
     content: 'pay_invoice',

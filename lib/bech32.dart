@@ -66,7 +66,7 @@ List<int> _convertir(List<int> datos, int de, int a) {
 /// (`npub`, `note`, ...); [datos] is the raw payload, for
 /// the simple entities the 32 bytes of a key or an event id,
 /// for the TLV ones the already assembled TLV bytes.
-String bech32Codificar(String hrp, List<int> datos) {
+String bech32Encode(String hrp, List<int> datos) {
   final convertidos = _convertir(datos, 8, 5);
   final polymod =
       _polymod([..._expandir(hrp), ...convertidos, 0, 0, 0, 0, 0, 0]) ^ 1;
@@ -94,7 +94,7 @@ String bech32Codificar(String hrp, List<int> datos) {
 /// is lowercase; deciding whether it is an entity the caller
 /// accepts (`npub`, `nevent`, ...) is the caller's job, as
 /// nip19.dart does.
-(String, List<int>) bech32Decodificar(String texto) {
+(String, List<int>) bech32Decode(String texto) {
   if (texto.length > 5000) {
     throw const FormatException('bech32: más de 5000 caracteres');
   }

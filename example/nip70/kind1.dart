@@ -14,14 +14,14 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/protected.dart';
 
 void main() {
   final claves = ClavesNostr.generar();
 
   // A protected note carries the bare `["-"]` tag.
-  final protegido = Evento.crear(
+  final protegido = Event.create(
     claves,
     kind: 1,
     content: 'only I may publish this',
@@ -30,17 +30,17 @@ void main() {
     ],
   );
   print('protected: ${isProtected(protegido)}, '
-      'valid: ${protegido.validar() == null}');
+      'valid: ${protegido.validate() == null}');
 
   // An ordinary note is not protected.
-  final comun = Evento.crear(claves, kind: 1, content: 'plain note');
+  final comun = Event.create(claves, kind: 1, content: 'plain note');
   print('plain note protected: ${isProtected(comun)}');
 
   // A repost embedding the protected event is caught as well.
-  final repost = Evento.crear(
+  final repost = Event.create(
     claves,
     kind: 6,
-    content: jsonEncode(protegido.aJson()),
+    content: jsonEncode(protegido.toJson()),
     tags: [
       ['e', protegido.id],
     ],

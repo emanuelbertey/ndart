@@ -11,7 +11,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
 
@@ -48,7 +48,7 @@ void main() {
       ],
       'content': 'texto sin publicar',
     });
-    final borrador = Evento.crear(ana,
+    final borrador = Event.create(ana,
         kind: 31234,
         content: cifrar(borradorJson),
         tags: [
@@ -97,7 +97,7 @@ void main() {
     // entran; lo servido descifra a lo que se cifró.
     await autenticar(cAna, ana);
     expect((await publicar(cAna, borrador))[2], isTrue);
-    final checkpoint = Evento.crear(ana,
+    final checkpoint = Event.create(ana,
         kind: 1234,
         content: cifrar(borradorJson),
         tags: [
@@ -106,7 +106,7 @@ void main() {
         ],
         createdAt: ahora + 1);
     expect((await publicar(cAna, checkpoint))[2], isTrue);
-    final privados = Evento.crear(ana,
+    final privados = Event.create(ana,
         kind: 10013,
         content: cifrar(jsonEncode([
           ['relay', 'wss://privado.example.com']
@@ -134,7 +134,7 @@ void main() {
 
     // 3) Editar reemplaza por d; content vacío = borrado y
     // también reemplaza (la señal que lee el otro dispositivo).
-    final editado = Evento.crear(ana,
+    final editado = Event.create(ana,
         kind: 31234,
         content: cifrar('{"kind":30023,"content":"v2"}'),
         tags: [
@@ -143,7 +143,7 @@ void main() {
         ],
         createdAt: ahora + 3);
     expect((await publicar(cAna, editado))[2], isTrue);
-    final borrado = Evento.crear(ana,
+    final borrado = Event.create(ana,
         kind: 31234,
         content: '',
         tags: [
@@ -193,7 +193,7 @@ void main() {
       }
     ]);
     expect((await cBeto.siguiente())[0], 'EOSE');
-    final vivo = Evento.crear(ana,
+    final vivo = Event.create(ana,
         kind: 31234,
         content: cifrar('{"kind":1,"content":"secreto"}'),
         tags: [
@@ -202,7 +202,7 @@ void main() {
         ],
         createdAt: ahora + 10);
     expect((await publicar(cAna, vivo))[2], isTrue);
-    final publica = Evento.crear(ana,
+    final publica = Event.create(ana,
         kind: 1, content: 'hola a todos', createdAt: ahora + 11);
     expect((await publicar(cAna, publica))[2], isTrue);
     m = await cBeto.siguiente();
@@ -212,7 +212,7 @@ void main() {
     cBeto.enviar(['CLOSE', 'vivo']);
 
     // 6) Autenticado como otro tampoco publica lo ajeno.
-    final ajeno = Evento.crear(ana,
+    final ajeno = Event.create(ana,
         kind: 31234,
         content: cifrar('{}'),
         tags: [
@@ -312,7 +312,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, kind, content, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: kind, content: content, tags: tags, createdAt: ahora + 20 + i);
       ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

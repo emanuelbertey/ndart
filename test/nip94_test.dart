@@ -8,7 +8,7 @@
 /// thumb/fallback/service rotos, fallback repetido o igual a
 /// url); NIP-11 declara 94 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -38,7 +38,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // 1) Completo, con todos los opcionales de la spec.
-    final completo = Evento.crear(ana,
+    final completo = Event.create(ana,
         kind: 1063,
         content: 'Foto del puerto',
         tags: [
@@ -68,7 +68,7 @@ void main() {
     cLector.enviar(['CLOSE', 'archivos']);
 
     // 2) Mínimo: solo url/m/x/ox; y MIME con parámetros.
-    final minimo = Evento.crear(beto,
+    final minimo = Event.create(beto,
         kind: 1063,
         content: '',
         tags: [
@@ -155,7 +155,7 @@ void main() {
     ];
     for (var i = 0; i < invalidas.length; i++) {
       final (nombre, tags) = invalidas[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 1063, content: 'x', tags: tags, createdAt: ahora + 10 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

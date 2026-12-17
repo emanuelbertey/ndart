@@ -15,7 +15,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
 
@@ -104,7 +104,7 @@ void main() {
     expect((await cCliente.siguiente())[0], 'EOSE');
 
     // connect: cliente -> firmante, cifrado NIP-44 de verdad.
-    final connect = Evento.crear(cliente,
+    final connect = Event.create(cliente,
         kind: 24133,
         content: cifrar(cliente, firmante, {
           'id': 'req-1',
@@ -126,7 +126,7 @@ void main() {
 
     // Nota marcador: si el 24133 se hubiera filtrado al espía o
     // al curioso, llegaría antes que la nota en su cola.
-    final marcador = Evento.crear(cliente,
+    final marcador = Event.create(cliente,
         kind: 1, content: 'marcador', createdAt: ahora + 1);
     expect((await publicar(cCliente, marcador))[2], isTrue);
     m = await cEspia.siguiente();
@@ -136,7 +136,7 @@ void main() {
     print('espía y curioso solo vieron la nota marcador');
 
     // ack: firmante -> cliente.
-    final ack = Evento.crear(firmante,
+    final ack = Event.create(firmante,
         kind: 24133,
         content: cifrar(firmante, cliente, {'id': 'req-1', 'result': 'ack'}),
         tags: [
@@ -157,7 +157,7 @@ void main() {
       'tags': <List<String>>[],
       'created_at': ahora + 3,
     };
-    final signEvent = Evento.crear(cliente,
+    final signEvent = Event.create(cliente,
         kind: 24133,
         content: cifrar(cliente, firmante, {
           'id': 'req-2',
@@ -174,14 +174,14 @@ void main() {
     final pedido2 = descifrar(firmante, cliente, m[2]['content'] as String);
     final aFirmar = jsonDecode((pedido2['params'] as List).single as String)
         as Map<String, dynamic>;
-    final firmada = Evento.crear(firmante,
+    final firmada = Event.create(firmante,
         kind: aFirmar['kind'] as int,
         content: aFirmar['content'] as String,
         createdAt: aFirmar['created_at'] as int);
-    final respuesta = Evento.crear(firmante,
+    final respuesta = Event.create(firmante,
         kind: 24133,
         content: cifrar(firmante, cliente,
-            {'id': 'req-2', 'result': jsonEncode(firmada.aJson())}),
+            {'id': 'req-2', 'result': jsonEncode(firmada.toJson())}),
         tags: [
           ['p', cliente.publica]
         ],
@@ -275,7 +275,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, content, tags) = invalidos[i];
-      final ev = Evento.crear(cliente,
+      final ev = Event.create(cliente,
           kind: 24133, content: content, tags: tags, createdAt: ahora + 10 + i);
       final ok = await publicar(cCliente, ev);
       expect(ok[2], isFalse, reason: nombre);
@@ -284,7 +284,7 @@ void main() {
     }
     // El próximo 24133 que recibe el firmante es este ping
     // válido: ninguno de los rechazados se difundió.
-    final ping = Evento.crear(cliente,
+    final ping = Event.create(cliente,
         kind: 24133,
         content: payload,
         tags: [

@@ -24,13 +24,13 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/perfil.dart';
 
 void main() {
   final author = ClavesNostr.generar();
 
-  final profile = Evento.crear(
+  final profile = Event.create(
     author,
     kind: 0,
     content: jsonEncode({
@@ -49,7 +49,7 @@ void main() {
   print('valid profile rejected for: '
       '${motivoPerfilInvalido(profile)}');
 
-  final note = Evento.crear(
+  final note = Event.create(
     author,
     kind: 1,
     content: 'Reading about #nostr',
@@ -62,7 +62,7 @@ void main() {
   );
   print('valid note rejected for: ${motivoPerfilInvalido(note)}');
 
-  final invalid = Evento.crear(
+  final invalid = Event.create(
     author,
     kind: 0,
     content: jsonEncode({

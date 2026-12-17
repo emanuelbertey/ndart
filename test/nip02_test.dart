@@ -7,7 +7,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -22,13 +22,13 @@ void main() {
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
 
-    final perfil = Evento.crear(ana,
+    final perfil = Event.create(ana,
         kind: 0,
         content: jsonEncode({'name': 'ana', 'about': 'primera usuaria'}),
         createdAt: ahora);
-    final nota1 = Evento.crear(ana,
+    final nota1 = Event.create(ana,
         kind: 1, content: 'hola, soy ana', createdAt: ahora + 1);
-    final nota2 = Evento.crear(ana,
+    final nota2 = Event.create(ana,
         kind: 1, content: 'segunda nota de ana', createdAt: ahora + 2);
     for (final e in [perfil, nota1, nota2]) {
       expect((await publicar(cAna, e))[2], isTrue);
@@ -56,7 +56,7 @@ void main() {
     expect(historial.map((e) => e['id']), [nota2.id, nota1.id, perfil.id]);
 
     // Beto sigue a Ana: kind 3 con tag p.
-    final sigue = Evento.crear(beto,
+    final sigue = Event.create(beto,
         kind: 3,
         content: '',
         tags: [
@@ -72,7 +72,7 @@ void main() {
     expect((r.eventos.single['tags'] as List).first[1], ana.publica);
 
     // En vivo por la suscripción abierta.
-    final nota3 = Evento.crear(ana,
+    final nota3 = Event.create(ana,
         kind: 1, content: 'nota en vivo', createdAt: ahora + 4);
     expect((await publicar(cAna, nota3))[2], isTrue);
     final vivo = await cBeto.siguiente();
@@ -82,11 +82,11 @@ void main() {
     expect(vivo[2]['id'], nota3.id);
 
     // Deja de seguir: kind 3 nuevo sin Ana + CLOSE.
-    final deja = Evento.crear(beto, kind: 3, content: '', createdAt: ahora + 5);
+    final deja = Event.create(beto, kind: 3, content: '', createdAt: ahora + 5);
     expect((await publicar(cBeto, deja))[2], isTrue);
     cBeto.enviar(['CLOSE', 'sigue-a']);
 
-    final nota4 = Evento.crear(ana,
+    final nota4 = Event.create(ana,
         kind: 1, content: 'ya no me seguís', createdAt: ahora + 6);
     expect((await publicar(cAna, nota4))[2], isTrue);
 
@@ -134,7 +134,7 @@ void main() {
 
     // Válida completa: relay hint + petname + content histórico
     // JSON de relays read/write.
-    final valida = Evento.crear(beto,
+    final valida = Event.create(beto,
         kind: 3,
         content: jsonEncode({
           'wss://relay.example.com': {'read': true, 'write': false}
@@ -151,9 +151,9 @@ void main() {
     });
     expect(r.eventos.map((e) => e['id']), [valida.id]);
 
-    final invalidas = <Evento>[
+    final invalidas = <Event>[
       // p que no es pubkey hex64.
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 3,
           content: '',
           tags: [
@@ -161,7 +161,7 @@ void main() {
           ],
           createdAt: ahora + 1),
       // Pubkey repetida.
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 3,
           content: '',
           tags: [
@@ -170,7 +170,7 @@ void main() {
           ],
           createdAt: ahora + 2),
       // Relay hint que no es ws/wss.
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 3,
           content: '',
           tags: [
@@ -178,8 +178,8 @@ void main() {
           ],
           createdAt: ahora + 3),
       // Content que no es vacío ni JSON de relays.
-      Evento.crear(beto, kind: 3, content: 'sigo a ana', createdAt: ahora + 4),
-      Evento.crear(beto,
+      Event.create(beto, kind: 3, content: 'sigo a ana', createdAt: ahora + 4),
+      Event.create(beto,
           kind: 3,
           content: jsonEncode({
             'wss://relay.example.com': {'read': 'sí'}

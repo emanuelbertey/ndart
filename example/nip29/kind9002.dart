@@ -16,14 +16,14 @@
 //   dart run example/nip29/kind9002.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/moderacion_grupo.dart';
 import 'package:ndart/validacion_grupo.dart';
 
 void main() {
   final admin = ClavesNostr.generar();
 
-  final edit = Evento.crear(
+  final edit = Event.create(
     admin,
     kind: 9002,
     content: '',
@@ -40,7 +40,7 @@ void main() {
 
   // A regular chat message is not a special group event:
   // the moderation handler leaves it to the normal path.
-  final chat = Evento.crear(
+  final chat = Event.create(
     admin,
     kind: 9,
     content: 'hola',
@@ -52,7 +52,7 @@ void main() {
       'special group event: ${esEventoGrupoEspecial(chat)}');
 
   // An empty metadata field is rejected.
-  final emptyName = Evento.crear(
+  final emptyName = Event.create(
     admin,
     kind: 9002,
     content: '',

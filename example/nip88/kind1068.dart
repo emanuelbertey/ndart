@@ -20,7 +20,7 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/poll.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final ana = ClavesNostr.generar();
@@ -30,7 +30,7 @@ void main() {
   // The poll: the question in `content`, two options with
   // short ids, the relay expecting responses, an explicit
   // single-choice type and a closing time one day ahead.
-  final poll = Evento.crear(ana,
+  final poll = Event.create(ana,
       kind: 1068,
       content: 'Tabs or spaces?',
       createdAt: now,
@@ -46,7 +46,7 @@ void main() {
   // A response points at the poll with a single `e` tag
   // and names the chosen option ids in `response` tags.
   final response =
-      Evento.crear(beto, kind: 1018, content: '', createdAt: now + 10, tags: [
+      Event.create(beto, kind: 1018, content: '', createdAt: now + 10, tags: [
     ['e', poll.id, 'wss://relay.example.com'],
     ['response', 'spaces'],
   ]);
@@ -54,7 +54,7 @@ void main() {
 
   // A poll needs at least two options, so the relay
   // rejects this one instead of storing it.
-  final broken = Evento.crear(ana,
+  final broken = Event.create(ana,
       kind: 1068,
       content: 'Only one way?',
       createdAt: now + 20,

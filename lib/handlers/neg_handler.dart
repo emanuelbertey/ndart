@@ -14,7 +14,7 @@ import '../wallet.dart';
 import '../draft.dart';
 import '../app_data.dart';
 import '../gift_wrap.dart';
-import '../filtro.dart';
+import '../filter.dart';
 import '../remote_signing.dart';
 import '../grupos_ocultos.dart';
 import '../hex.dart';
@@ -84,7 +84,7 @@ void alNegOpen(Sesion s, ConexionWs ws, List<dynamic> mensaje) {
     _err(s, ws, subId, motivo);
     return;
   }
-  final filtro = Filtro((mensaje[2] as Map).cast<String, dynamic>());
+  final filtro = Filter((mensaje[2] as Map).cast<String, dynamic>());
   // NIP-04/17/59/78/37/46/47: reconciliar DM legacy kind 4,
   // gift wrap 1059/21059,
   // 78/30078, borradores 31234/1234/10013 o firma remota 24133 o billetera

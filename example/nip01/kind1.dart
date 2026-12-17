@@ -12,17 +12,17 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   // A fresh key pair. In a real client the private key is
   // stored by the user and never sent anywhere.
   final claves = ClavesNostr.generar();
 
-  // Evento.crear fills in created_at, computes the id as
+  // Event.create fills in created_at, computes the id as
   // the SHA-256 of the NIP-01 serialization, and signs it.
   // Tags are optional; a "t" tag marks a hashtag topic.
-  final nota = Evento.crear(
+  final nota = Event.create(
     claves,
     kind: 1,
     content: 'Hello from ndart!',
@@ -33,9 +33,9 @@ void main() {
 
   // Full validation: format, id hash and Schnorr signature.
   // It returns null when the event is valid.
-  final motivo = nota.validar();
+  final motivo = nota.validate();
   print('valid: ${motivo == null}');
   print('id: ${nota.id}');
   print('pubkey: ${nota.pubkey}');
-  print(const JsonEncoder.withIndent('  ').convert(nota.aJson()));
+  print(const JsonEncoder.withIndent('  ').convert(nota.toJson()));
 }

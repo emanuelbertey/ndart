@@ -8,7 +8,7 @@ import 'dart:typed_data';
 const _digitos = '0123456789abcdef';
 
 /// ¿[s] son exactamente [largo] caracteres hex en minúscula
-/// (0-9, a-f)? Escaneo manual sin RegExp: validarSinFirma lo
+/// (0-9, a-f)? Escaneo manual sin RegExp: validateWithoutSignature lo
 /// corre sobre id/pubkey/sig de cada EVENT en el hilo
 /// principal y crear el RegExp + 3 hasMatch costaba ~5,7 µs
 /// por evento, la mitad de validar una nota corta (medido con

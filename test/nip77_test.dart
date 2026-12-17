@@ -1,7 +1,7 @@
 /// NIP-77 por WS: NEG-OPEN/NEG-MSG reconcilia have/need reales,
 /// NEG-ERR en filtro inválido y 1059 sin auth, NEG-CLOSE libera.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/negentropy.dart';
 import 'package:test/test.dart';
@@ -14,9 +14,9 @@ void main() {
     final yo = ClavesNostr.generar();
     final cli = await t.conectar();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final enRelay = <Evento>[];
+    final enRelay = <Event>[];
     for (var i = 0; i < 30; i++) {
-      final e = Evento.crear(yo,
+      final e = Event.create(yo,
           kind: 1, content: 'relay $i', createdAt: ahora - 1000 + i * 10);
       enRelay.add(e);
       expect((await publicar(cli, e))[2], isTrue);
@@ -24,7 +24,7 @@ void main() {
     // Cliente: tiene 20 de esos + 5 que el relay no tiene.
     final soloCliente = [
       for (var i = 0; i < 5; i++)
-        Evento.crear(yo,
+        Event.create(yo,
             kind: 1, content: 'cliente $i', createdAt: ahora - 500 + i * 10)
     ];
     final mios = [...enRelay.take(20), ...soloCliente];
@@ -60,7 +60,7 @@ void main() {
     expect(m[0], 'NEG-ERR');
     expect(m[2] as String, startsWith('closed:'));
 
-    // Filtro inválido y 1059 sin auth: NEG-ERR.
+    // Filter inválido y 1059 sin auth: NEG-ERR.
     cli.enviar([
       'NEG-OPEN',
       'malo',

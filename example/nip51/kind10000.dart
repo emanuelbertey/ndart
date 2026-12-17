@@ -18,7 +18,7 @@
 //   dart run example/nip51/kind10000.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/lists.dart';
 
 void main() {
@@ -28,7 +28,7 @@ void main() {
 
   // A muted pubkey, hashtag and word, all public.
   final list =
-      Evento.crear(me, kind: 10000, content: '', createdAt: now, tags: [
+      Event.create(me, kind: 10000, content: '', createdAt: now, tags: [
     ['p', other.publica],
     ['t', 'spam'],
     ['word', 'spoiler'],
@@ -37,14 +37,14 @@ void main() {
 
   // Muted words must be lowercase.
   final upper =
-      Evento.crear(me, kind: 10000, content: '', createdAt: now + 1, tags: [
+      Event.create(me, kind: 10000, content: '', createdAt: now + 1, tags: [
     ['word', 'Spoiler'],
   ]);
   print('uppercase word rejected: ${invalidListReason(upper)}');
 
   // Private items in plain text are never stored; they
   // must be encrypted in `content`.
-  final plain = Evento.crear(me,
+  final plain = Event.create(me,
       kind: 10000, content: '[["p","${other.publica}"]]', createdAt: now + 2);
   print('plain private items rejected: ${invalidListReason(plain)}');
 }

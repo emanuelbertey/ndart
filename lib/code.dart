@@ -35,7 +35,7 @@
 /// as it does for any kind).
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _control = RegExp(r'[\x00-\x1f\x7f]');
 final _lenguaje = RegExp(r'^[a-z0-9][a-z0-9+#._-]*$');
@@ -43,7 +43,7 @@ final _extension = RegExp(r'^[A-Za-z0-9][A-Za-z0-9+_-]*$');
 final _spdx = RegExp(r'^[A-Za-z0-9][A-Za-z0-9.+-]*$');
 final _coordRepo = RegExp(r'^30617:([0-9a-f]{64}):(.+)$', dotAll: true);
 
-List<List<String>> _tags(Evento evento, String nombre) => [
+List<List<String>> _tags(Event evento, String nombre) => [
       for (final t in evento.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
@@ -64,7 +64,7 @@ bool _urlConHost(String valor, Set<String> esquemas) {
 /// non-empty value; returns the value, or null with the
 /// rejection reason in the `motivo` field.
 ({String? valor, String? motivo}) _unico(
-  Evento evento,
+  Event evento,
   String nombre,
   String descripcion,
 ) {
@@ -100,7 +100,7 @@ bool _urlConHost(String valor, Set<String> esquemas) {
 /// and `dep` may repeat once per dependency. `repo` is a
 /// single standard URL, or a NIP-34 coordinate
 /// `30617:<pubkey>:<d>` with an optional ws(s) relay hint.
-String? invalidCodeReason(Evento evento) {
+String? invalidCodeReason(Event evento) {
   if (evento.kind != 1337) return null;
   if (evento.content.trim().isEmpty) {
     return 'invalid: kind 1337 sin código en content (NIP-C0)';

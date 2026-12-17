@@ -17,7 +17,7 @@
 //   dart run example/nip40/kind1.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/expiracion.dart';
 
 void main() {
@@ -26,7 +26,7 @@ void main() {
 
   // A note that lives for one hour.
   final hour = now + 3600;
-  final note = Evento.crear(ana,
+  final note = Event.create(ana,
       kind: 1,
       content: 'See you for an hour',
       createdAt: now,
@@ -41,12 +41,12 @@ void main() {
 
   // No tag: the event never expires.
   final forever =
-      Evento.crear(ana, kind: 1, content: 'Forever', createdAt: now);
+      Event.create(ana, kind: 1, content: 'Forever', createdAt: now);
   print('no expiration: ${Expiracion.desdeEvento(forever).timestamp}');
 
   // Already expired when published: the relay rejects it.
   final dead =
-      Evento.crear(ana, kind: 1, content: 'Too late', createdAt: now, tags: [
+      Event.create(ana, kind: 1, content: 'Too late', createdAt: now, tags: [
     ['expiration', '${now - 10}'],
   ]);
   print('already expired: ${Expiracion.desdeEvento(dead).expirado}');
@@ -54,7 +54,7 @@ void main() {
   // A malformed tag is an error, and the relay rejects it
   // instead of guessing a date.
   final broken =
-      Evento.crear(ana, kind: 1, content: 'Broken tag', createdAt: now, tags: [
+      Event.create(ana, kind: 1, content: 'Broken tag', createdAt: now, tags: [
     ['expiration', 'tomorrow'],
   ]);
   print('malformed: ${Expiracion.desdeEvento(broken).error}');

@@ -17,7 +17,7 @@
 //   dart run example/nipcc/kind37516.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/geocaching.dart';
 
 void main() {
@@ -26,7 +26,7 @@ void main() {
   // published in the listing.
   final hiddenKey = ClavesNostr.generar();
 
-  final treasure = Evento.crear(
+  final treasure = Event.create(
     owner,
     kind: 37516,
     content: 'A small box under the old bridge.',
@@ -55,7 +55,7 @@ void main() {
   // `first-to-find` cache; without that modifier the
   // listing is rejected.
   final winner = ClavesNostr.generar();
-  final premature = Evento.crear(
+  final premature = Event.create(
     owner,
     kind: 37516,
     content: '',

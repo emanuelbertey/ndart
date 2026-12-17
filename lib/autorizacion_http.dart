@@ -33,7 +33,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-import 'evento.dart';
+import 'event.dart';
 import 'hex.dart';
 import 'limites.dart';
 import 'verificar.dart';
@@ -75,7 +75,7 @@ const ventanaNip98Segundos = 60;
 /// to the isolate pool and checks admin first, so a flood of
 /// junk tokens does not cost Schnorr verification on the main
 /// isolate) and also decides who is authorized (admin, etc.).
-Evento? eventoNip98SinFirma({
+Event? eventoNip98SinFirma({
   required String? header,
   required String metodo,
   required Set<String> urls,
@@ -83,14 +83,14 @@ Evento? eventoNip98SinFirma({
   required int ahora,
 }) {
   if (header == null || !header.startsWith('Nostr ')) return null;
-  Evento? e;
+  Event? e;
   try {
     final texto = utf8.decode(base64Decode(header.substring(6)));
     // Mismo tope de profundidad que el mensaje WS antes de
     // decodificar (ver limites.dart, maxProfundidadJson): el
     // header no pasa por el rate limit de mensajes.
     if (jsonDemasiadoProfundo(texto)) return null;
-    e = Evento.desdeJson(jsonDecode(texto));
+    e = Event.fromJson(jsonDecode(texto));
   } catch (_) {
     return null;
   }
@@ -103,7 +103,7 @@ Evento? eventoNip98SinFirma({
   // and a giant one used to charge the SHA-256 to the main
   // isolate.
   if (authDemasiadoGrande(e.content, e.tags)) return null;
-  if (e.validarSinFirma() != null) return null; // formato + id
+  if (e.validateWithoutSignature() != null) return null; // formato + id
   if ((ahora - e.createdAt).abs() > ventanaNip98Segundos) return null;
 
   // Un solo tag de cada uno, con exactamente [nombre, valor]:

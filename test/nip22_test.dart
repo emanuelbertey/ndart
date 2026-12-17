@@ -8,7 +8,7 @@
 /// distinto de la raíz sin ser 1111, externo con K numérico, vacío).
 /// NIP-11 declara 22.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -25,7 +25,7 @@ void main() {
     final cBeto = await rt.conectar();
     final lector = await rt.conectar();
 
-    final articulo = Evento.crear(ana,
+    final articulo = Event.create(ana,
         kind: 30023,
         content: '# Mate',
         tags: [
@@ -47,7 +47,7 @@ void main() {
     expect((await lector.siguiente())[0], 'EOSE');
 
     // Primer nivel: raíz y padre son el artículo.
-    final primero = Evento.crear(beto,
+    final primero = Event.create(beto,
         kind: 1111,
         content: 'buen artículo',
         tags: [
@@ -65,7 +65,7 @@ void main() {
     expect(vivo[2]['id'], primero.id);
 
     // Respuesta: raíz sigue el artículo, padre es el comentario.
-    final respuesta = Evento.crear(carla,
+    final respuesta = Event.create(carla,
         kind: 1111,
         content: 'coincido',
         tags: [
@@ -82,7 +82,7 @@ void main() {
     lector.enviar(['CLOSE', 'hilo']);
 
     // Externo: URL con I/K=web = i/k, sin P/p.
-    final externo = Evento.crear(beto,
+    final externo = Event.create(beto,
         kind: 1111,
         content: 'qué buena página',
         tags: [
@@ -122,9 +122,9 @@ void main() {
           ['k', '30023'],
           ['p', ana.publica],
         ];
-    final rotos = <Evento>[
+    final rotos = <Event>[
       // Sin raíz (solo padre).
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 1111,
           content: 'x',
           tags: [
@@ -134,13 +134,13 @@ void main() {
           ],
           createdAt: ahora + 4),
       // Sin K.
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 1111,
           content: 'x',
           tags: base()..removeWhere((t) => t[0] == 'K'),
           createdAt: ahora + 5),
       // Comentar una nota kind 1: prohibido, va por NIP-10.
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 1111,
           content: 'x',
           tags: [
@@ -153,19 +153,19 @@ void main() {
           ],
           createdAt: ahora + 6),
       // K no coincide con el kind de la coordenada.
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 1111,
           content: 'x',
           tags: base()..[1] = ['K', '30024'],
           createdAt: ahora + 7),
       // P no es el autor de la coordenada.
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 1111,
           content: 'x',
           tags: base()..[2] = ['P', carla.publica],
           createdAt: ahora + 8),
       // Padre distinto de la raíz y no es otro comentario.
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 1111,
           content: 'x',
           tags: [
@@ -178,7 +178,7 @@ void main() {
           ],
           createdAt: ahora + 9),
       // Externo con K numérico en vez del tipo NIP-73.
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 1111,
           content: 'x',
           tags: [
@@ -189,7 +189,7 @@ void main() {
           ],
           createdAt: ahora + 10),
       // Sin contenido.
-      Evento.crear(beto,
+      Event.create(beto,
           kind: 1111, content: '', tags: base(), createdAt: ahora + 11),
     ];
     for (final roto in rotos) {

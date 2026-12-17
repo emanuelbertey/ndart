@@ -28,8 +28,8 @@ import 'borrados_sqlite.dart';
 import 'consultas_sqlite.dart';
 import 'conteos_sqlite.dart';
 import 'esquema_sqlite.dart';
-import 'evento.dart';
-import 'filtro.dart';
+import 'event.dart';
+import 'filter.dart';
 import 'guardado_sqlite.dart';
 import 'portones_sqlite.dart';
 import 'config_relay.dart';
@@ -94,7 +94,7 @@ class AlmacenSqlite {
   /// id: mismos pubkey, created_at, kind, tags, content y sig,
   /// comparados campo a campo contra la fila. Ese evento ya
   /// pasó hash, firma y validadores de forma cuando entró, así
-  /// que el handler puede saltear los tres (validarSinFirma
+  /// que el handler puede saltear los tres (validateWithoutSignature
   /// serializa y hashea el evento entero: 1,9 ms con 1.500
   /// tags y 40 KB de contenido, y la cadena de validadores de
   /// forma otros 1,4 ms escaneando los tags, medidos en el
@@ -110,7 +110,7 @@ class AlmacenSqlite {
   /// hash, signature and shape validators when it entered, so
   /// the handler may skip all three; state- or time-dependent
   /// rules still apply, in order.
-  bool esDuplicadoExacto(Evento e) {
+  bool esDuplicadoExacto(Event e) {
     final filas = _preparadas.filaPorId.select([e.id]);
     if (filas.isEmpty) return false;
     final f = filas.first;
@@ -176,17 +176,17 @@ class AlmacenSqlite {
   /// English: true when the event was stored, false when it
   /// already existed or a newer replaceable/addressable
   /// event superseded it (NIP-01).
-  bool guardar(Evento e) => _guardado.guardar(e);
+  bool guardar(Event e) => _guardado.guardar(e);
 
   /// NIP-09: true si el autor ya pidió borrar este evento.
   /// English: NIP-09: true when the author already asked
   /// for this event to be deleted.
-  bool estaBorrado(Evento e) => _borrados.estaBorrado(e);
+  bool estaBorrado(Event e) => _borrados.estaBorrado(e);
 
   /// Aplica un kind 5 (NIP-09). null si se aplicó, motivo si no.
   /// English: applies a kind 5 deletion request (NIP-09).
   /// Returns null when applied, or the reason when not.
-  String? aplicarBorrado(Evento e) => _borrados.aplicarBorrado(e);
+  String? aplicarBorrado(Event e) => _borrados.aplicarBorrado(e);
 
   /// NIP-62: borra todo lo del autor hasta [hasta] y los gift
   /// wraps 1059 que lo p-taguean. Devuelve cuántos cayeron.
@@ -201,7 +201,7 @@ class AlmacenSqlite {
   /// [autenticados] holds pubkeys authenticated on the
   /// connection; [ocultarGrupos] and [ocultarMetadatosGrupos]
   /// hide group content/metadata the caller may not see.
-  List<Evento> consultar(List<Filtro> filtros,
+  List<Event> consultar(List<Filter> filtros,
           {Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},
           Set<String> ocultarMetadatosGrupos = const {}}) =>
@@ -213,7 +213,7 @@ class AlmacenSqlite {
   /// Como [consultar], con pista `more` de NIP-67.
   /// English: like [consultar], plus the NIP-67 `more` hint
   /// telling whether more matching events exist.
-  ({List<Evento> eventos, bool? hayMas}) consultarConMas(List<Filtro> filtros,
+  ({List<Event> eventos, bool? hayMas}) consultarConMas(List<Filter> filtros,
           {Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},
           Set<String> ocultarMetadatosGrupos = const {}}) =>
@@ -226,7 +226,7 @@ class AlmacenSqlite {
   /// English: like [consultarConMas], but each event comes
   /// back as JSON text assembled by SQLite itself.
   ({List<String> textos, bool? hayMas}) consultarTextosConMas(
-          List<Filtro> filtros,
+          List<Filter> filtros,
           {Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},
           Set<String> ocultarMetadatosGrupos = const {}}) =>
@@ -237,7 +237,7 @@ class AlmacenSqlite {
 
   /// Como [consultarTextosConMas] pero solo los ids.
   /// English: like [consultarTextosConMas], but only ids.
-  ({List<String> ids, bool? hayMas}) consultarIdsConMas(List<Filtro> filtros,
+  ({List<String> ids, bool? hayMas}) consultarIdsConMas(List<Filter> filtros,
           {Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},
           Set<String> ocultarMetadatosGrupos = const {}}) =>
@@ -261,7 +261,7 @@ class AlmacenSqlite {
   /// NIP-45: cuántos eventos matchean los filtros, exacto.
   /// English: NIP-45: exact count of events matching
   /// [filtros], with the same visibility rules as [consultar].
-  int contar(List<Filtro> filtros,
+  int contar(List<Filter> filtros,
           {Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},
           Set<String> ocultarMetadatosGrupos = const {}}) =>
@@ -273,7 +273,7 @@ class AlmacenSqlite {
   /// NIP-67 pista `auth`: ¿hay algo oculto por no autenticar?
   /// English: NIP-67 `auth` hint: is anything matching
   /// [filtros] hidden because the client is not authenticated?
-  bool hayOcultosPorAuth(List<Filtro> filtros,
+  bool hayOcultosPorAuth(List<Filter> filtros,
           {Set<String> ocultarGrupos = const {},
           Set<String> ocultarMetadatosGrupos = const {}}) =>
       _conteos.hayOcultosPorAuth(filtros,
@@ -283,7 +283,7 @@ class AlmacenSqlite {
   /// Registros (created_at, id) para negentropy NIP-77.
   /// English: (created_at, id) records matching [filtro],
   /// capped at [limite], for NIP-77 negentropy sync.
-  List<(int, String)> registros(Filtro filtro,
+  List<(int, String)> registros(Filter filtro,
           {required int limite,
           Set<String> autenticados = const {},
           Set<String> ocultarGrupos = const {},

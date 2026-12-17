@@ -1,4 +1,4 @@
-/// Filtro REQ NIP-01 + NIP-12: cualquier `#<una letra>` (también
+/// Filter REQ NIP-01 + NIP-12: cualquier `#<una letra>` (también
 /// mayúscula) filtra por el segundo elemento del tag de esa
 /// letra, OR entre valores y AND entre letras. [coincide] es
 /// para difusión en vivo de un evento suelto; la consulta
@@ -48,7 +48,7 @@
 /// término ocurre, todos sus n-gramas ocurren).
 ///
 /// Y entre filtros de un mismo REQ/COUNT también se deduplica
-/// ([Filtro.sinRepetidos]): el tope es 10 filtros, pero nada
+/// ([Filter.withoutDuplicates]): el tope es 10 filtros, pero nada
 /// impedía que fueran 10 copias del mismo, y cada copia pagaba
 /// su SELECT con su limit (consultas_sqlite.dart), un OR de 10
 /// condiciones idénticas en el COUNT exacto y una copia retenida
@@ -64,7 +64,7 @@
 /// cambia qué matchea) y de a pares: son como mucho 10 filtros
 /// y los distintos cortan en el primer campo que difiere.
 ///
-/// Y el mapa crudo no se retiene: parseado el filtro, [Filtro]
+/// Y el mapa crudo no se retiene: parseado el filtro, [Filter]
 /// guarda solo los campos que usa. Antes guardaba también el
 /// `raw` entero, así que el relleno de una clave desconocida
 /// (NIP-01 manda ignorarla) y las copias duplicadas ya
@@ -78,32 +78,32 @@
 /// A NIP-01 REQ filter plus NIP-12 generic tag queries: any
 /// `#x` key (one letter, upper case allowed) matches against
 /// the second element of that letter's tags, OR within one
-/// letter and AND across letters. [Filtro.coincide] tests a
+/// letter and AND across letters. [Filter.coincide] tests a
 /// single event for live broadcast; stored queries go to SQL
 /// instead (consulta_sql.dart). The raw map is parsed once at
 /// construction and not retained: values are deduplicated and
 /// indexed in sets, so matching one event costs O(1) in the
 /// number of filter values, and duplicate filters in one
-/// REQ/COUNT are dropped by [Filtro.sinRepetidos].
+/// REQ/COUNT are dropped by [Filter.withoutDuplicates].
 library;
 
 import 'dart:typed_data';
 
 import 'busqueda.dart';
-import 'evento.dart';
+import 'event.dart';
 
 /// A parsed subscription filter: ids, authors, kinds, a time
 /// window, a limit, an optional NIP-50 `search` and NIP-12
 /// `#x` tag values. Every field is optional; an absent field
 /// matches everything, while a present but empty list matches
 /// nothing.
-class Filtro {
+class Filter {
   /// Parsea [raw] una sola vez y no lo retiene (ver arriba).
   ///
   /// Parses [raw] once and does not retain it (see above).
   /// Unknown keys are ignored, as NIP-01 requires, and
   /// duplicate values are dropped keeping first appearance.
-  Filtro(Map<String, dynamic> raw)
+  Filter(Map<String, dynamic> raw)
       : ids = _lista(raw, 'ids'),
         authors = _lista(raw, 'authors'),
         kinds = (raw['kinds'] as List?)
@@ -114,8 +114,8 @@ class Filtro {
         until = (raw['until'] as num?)?.toInt(),
         limit = (raw['limit'] as num?)?.toInt(),
         search = raw['search'] as String?,
-        terminos = terminosBusqueda(raw['search'] as String?),
-        tagsFiltro = {
+        terms = terminosBusqueda(raw['search'] as String?),
+        tagFilters = {
           for (final entrada in raw.entries)
             if (entrada.key.startsWith('#') && entrada.key.length == 2)
               entrada.key[1]: _lista(raw, entrada.key) ?? const [],
@@ -126,7 +126,7 @@ class Filtro {
     _autoresPrefijos = _prefijos(authors);
     _kindsSet = kinds?.toSet();
     _tagsSet = {
-      for (final entrada in tagsFiltro.entries)
+      for (final entrada in tagFilters.entries)
         entrada.key: entrada.value.toSet(),
     };
   }
@@ -156,12 +156,12 @@ class Filtro {
   ///
   /// The parsed NIP-50 search terms (empty when there is no
   /// usable `search`); every term must occur in the content.
-  final List<String> terminos;
+  final List<String> terms;
 
   /// Tags `#e`, `#p`, `#x`...: letra -> valores aceptados.
   ///
   /// NIP-12 tag filters: letter to accepted values.
-  final Map<String, List<String>> tagsFiltro;
+  final Map<String, List<String>> tagFilters;
 
   // Índices para coincide: hex64 exacto va a set O(1); solo los
   // prefijos cortos (< 64) se escanean, y un valor de más de 64
@@ -196,11 +196,11 @@ class Filtro {
   /// above): the first occurrence stays and the order of the
   /// rest is unchanged. With 0 or 1 filters the list is
   /// returned as is.
-  static List<Filtro> sinRepetidos(List<Filtro> filtros) {
+  static List<Filter> withoutDuplicates(List<Filter> filtros) {
     if (filtros.length < 2) return filtros;
-    final unicos = <Filtro>[];
+    final unicos = <Filter>[];
     for (final f in filtros) {
-      if (!unicos.any(f.mismoQue)) unicos.add(f);
+      if (!unicos.any(f.sameAs)) unicos.add(f);
     }
     return unicos;
   }
@@ -216,14 +216,14 @@ class Filtro {
   /// como conjuntos, mismos since/until/limit y mismos términos
   /// de búsqueda (el `search` crudo puede diferir en mayúsculas
   /// o espacios sin cambiar la semántica, ver busqueda.dart).
-  bool mismoQue(Filtro otro) {
+  bool sameAs(Filter otro) {
     if (since != otro.since ||
         until != otro.until ||
         limit != otro.limit ||
         !_mismosValores(ids, otro.ids) ||
         !_mismosValores(authors, otro.authors) ||
         !_mismoConjunto(_kindsSet, otro._kindsSet) ||
-        !_mismosValores(terminos, otro.terminos) ||
+        !_mismosValores(terms, otro.terms) ||
         _tagsSet.length != otro._tagsSet.length) {
       return false;
     }
@@ -265,7 +265,7 @@ class Filtro {
   /// content, and at least one accepted value per `#x` tag
   /// letter). `limit` does not take part; it only caps how
   /// many stored events a query returns.
-  bool coincide(Evento e) {
+  bool matches(Event e) {
     if (ids != null && !_coincideHex(_idsExactos, _idsPrefijos, e.id)) {
       return false;
     }
@@ -276,9 +276,9 @@ class Filtro {
     if (_kindsSet != null && !_kindsSet!.contains(e.kind)) return false;
     if (since != null && e.createdAt < since!) return false;
     if (until != null && e.createdAt > until!) return false;
-    if (terminos.isNotEmpty) {
+    if (terms.isNotEmpty) {
       final indice = _busqueda[e] ??= _IndiceBusqueda(e.content);
-      for (final termino in terminos) {
+      for (final termino in terms) {
         if (!indice.contiene(termino)) return false;
       }
     }

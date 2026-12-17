@@ -8,7 +8,7 @@
 import 'dart:io';
 
 import 'package:ndart/config_relay.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -85,9 +85,9 @@ interval_seconds = 60
     }
     expect(eventos.map((e) => e['kind']).toSet(), {10002, 30166, 10166});
     for (final crudo in eventos) {
-      final e = Evento.desdeJson(crudo)!;
+      final e = Event.fromJson(crudo)!;
       expect(e.pubkey, encendido.identidad.publica);
-      expect(e.validar(), isNull, reason: 'firma kind ${e.kind}');
+      expect(e.validate(), isNull, reason: 'firma kind ${e.kind}');
     }
     final lista = eventos.singleWhere((e) => e['kind'] == 10002);
     expect(lista['tags'], [

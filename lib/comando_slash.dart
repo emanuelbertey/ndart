@@ -37,7 +37,7 @@
 /// match, and an absent type means no restriction).
 library;
 
-import 'evento.dart';
+import 'event.dart';
 import 'nip19.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -107,7 +107,7 @@ bool _alcanceValido(String valor) {
 /// optional non-text argument, a single `text` argument
 /// last, options only for `enum`) and well-formed,
 /// non-repeated `s` scopes.
-String? motivoComandoSlashInvalido(Evento evento) {
+String? motivoComandoSlashInvalido(Event evento) {
   if (evento.kind != 31992 && evento.kind != 10992) return null;
   List<List<String>> tags(String nombre) => [
         for (final t in evento.tags)
@@ -299,7 +299,7 @@ class DefinicionSlash {
   /// definition: author from the event pubkey, trigger
   /// from the `command` tag, arguments from the `arg`
   /// tags in order and scopes from the `s` tags.
-  factory DefinicionSlash.desdeEvento(Evento evento) {
+  factory DefinicionSlash.desdeEvento(Event evento) {
     String unico(String nombre) =>
         evento.tags.firstWhere((t) => t.isNotEmpty && t[0] == nombre)[1];
     return DefinicionSlash(
@@ -332,7 +332,7 @@ class DefinicionSlash {
 /// the definition is scoped by `relay:` and that URL is
 /// unknown, the event is not included, since the
 /// executor only listens at that URL.
-bool alcanceSlashIncluye(DefinicionSlash definicion, Evento evento,
+bool alcanceSlashIncluye(DefinicionSlash definicion, Event evento,
     {String? urlRelay}) {
   final porTipo = <String, List<String>>{};
   for (final alcance in definicion.alcances) {
@@ -368,7 +368,7 @@ bool _valorArgValido(ArgumentoSlash arg, String valor) {
   bool entidad(Set<String> tipos) {
     final pelado = valor.startsWith('nostr:') ? valor.substring(6) : valor;
     try {
-      return tipos.contains(decodificarNip19(pelado).tipo);
+      return tipos.contains(decodeNip19(pelado).tipo);
     } catch (_) {
       return false;
     }
@@ -409,7 +409,7 @@ bool _valorArgValido(ArgumentoSlash arg, String valor) {
 /// for their type (`npub`/`nprofile`, `note`/`nevent`,
 /// `naddr`), with an optional `nostr:` prefix.
 Map<String, String>? invocacionSlash(
-    DefinicionSlash definicion, Evento evento) {
+    DefinicionSlash definicion, Event evento) {
   final content = evento.content;
   final prefijo = '/${definicion.comando}';
   if (!content.startsWith(prefijo)) return null;
@@ -423,7 +423,7 @@ Map<String, String>? invocacionSlash(
     final fin = token.indexOf(RegExp(r'[^a-z0-9]'));
     final npub = fin < 0 ? token : token.substring(0, fin);
     try {
-      final entidad = decodificarNip19(npub);
+      final entidad = decodeNip19(npub);
       if (entidad.tipo != 'npub' || entidad.especial != definicion.autor) {
         return null;
       }

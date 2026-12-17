@@ -28,7 +28,7 @@ import 'dart:convert';
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/community.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   final owner = ClavesNostr.generar();
@@ -39,7 +39,7 @@ void main() {
   // The community definition, addressed by its
   // coordinate `34550:<owner pubkey>:dart`.
   final community =
-      Evento.crear(owner, kind: 34550, content: '', createdAt: now, tags: [
+      Event.create(owner, kind: 34550, content: '', createdAt: now, tags: [
     ['d', 'dart'],
     ['name', 'Dart'],
     ['description', 'Dart talk, moderated.'],
@@ -54,7 +54,7 @@ void main() {
 
   // A top-level post: a NIP-22 comment rooted at the
   // community (uppercase root, lowercase parent).
-  final post = Evento.crear(author,
+  final post = Event.create(author,
       kind: 1111,
       content: 'Hello, community.',
       createdAt: now + 1,
@@ -68,9 +68,9 @@ void main() {
       ]);
 
   // The moderator approves it, embedding the full post.
-  final approval = Evento.crear(moderator,
+  final approval = Event.create(moderator,
       kind: 4550,
-      content: jsonEncode(post.aJson()),
+      content: jsonEncode(post.toJson()),
       createdAt: now + 2,
       tags: [
         ['a', coordinate],
@@ -82,7 +82,7 @@ void main() {
 
   // With an `e` tag the embedded post is required, so
   // the same approval with empty content is rejected.
-  final bare = Evento.crear(moderator,
+  final bare = Event.create(moderator,
       kind: 4550,
       content: '',
       createdAt: now + 3,

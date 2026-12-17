@@ -65,7 +65,7 @@
 library;
 
 import 'external_content.dart';
-import 'evento.dart';
+import 'event.dart';
 import 'hex.dart';
 import 'nip44.dart';
 
@@ -140,7 +140,7 @@ bool _declaradoEnOtro(int kind, String nombre) {
   return nombre == 't' && kind != 30382;
 }
 
-String? _motivoAsercion(Evento evento) {
+String? _motivoAsercion(Event evento) {
   final kind = evento.kind;
   final ds = [
     for (final t in evento.tags)
@@ -281,7 +281,7 @@ String? _motivoAsercion(Evento evento) {
   return null;
 }
 
-String? _motivoProveedores(Evento evento) {
+String? _motivoProveedores(Event evento) {
   if (evento.content.isNotEmpty && !esPayloadNip44Valido(evento.content)) {
     return _invalido('lista privada de proveedores 10040 en '
         'texto plano: va cifrada NIP-44 en content');
@@ -323,7 +323,7 @@ String? _motivoProveedores(Evento evento) {
 /// otherwise returns the rejection reason, starting with
 /// `invalid:` and ending with `(NIP-85)`, ready to send back
 /// to the publishing client.
-String? invalidAssertionReason(Evento evento) {
+String? invalidAssertionReason(Event evento) {
   if (_resultados.containsKey(evento.kind)) {
     return _motivoAsercion(evento);
   }

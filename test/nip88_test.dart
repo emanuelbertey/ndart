@@ -8,7 +8,7 @@
 /// sin e/con dos e/e roto/hint no ws/sin response/response
 /// roto); NIP-11 declara 88 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -36,7 +36,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // 1) Encuesta singlechoice (ejemplo de la spec).
-    final encuesta = Evento.crear(ana,
+    final encuesta = Event.create(ana,
         kind: 1068,
         content: 'Pineapple on pizza',
         tags: [
@@ -55,7 +55,7 @@ void main() {
     cLector.enviar(['CLOSE', 'encuestas']);
 
     // 2) Respuestas de Beto y Caro; consulta por #e.
-    final votoBeto = Evento.crear(beto,
+    final votoBeto = Event.create(beto,
         kind: 1018,
         content: '',
         tags: [
@@ -64,7 +64,7 @@ void main() {
         ],
         createdAt: ahora + 1);
     expect((await publicar(cBeto, votoBeto))[2], isTrue);
-    final votoCaro = Evento.crear(caro,
+    final votoCaro = Event.create(caro,
         kind: 1018,
         content: '',
         tags: [
@@ -81,7 +81,7 @@ void main() {
     print('respuestas por #e: ${r.eventos.length}');
 
     // 3) Multiplechoice: una respuesta con dos opciones.
-    final multi = Evento.crear(ana,
+    final multi = Event.create(ana,
         kind: 1068,
         content: '¿Qué toppings?',
         tags: [
@@ -92,7 +92,7 @@ void main() {
         ],
         createdAt: ahora + 3);
     expect((await publicar(cAna, multi))[2], isTrue);
-    final votoMulti = Evento.crear(beto,
+    final votoMulti = Event.create(beto,
         kind: 1018,
         content: '',
         tags: [
@@ -104,7 +104,7 @@ void main() {
     expect((await publicar(cBeto, votoMulti))[2], isTrue);
 
     // 4) Sin polltype: vale singlechoice, se acepta igual.
-    final sinTipo = Evento.crear(ana,
+    final sinTipo = Event.create(ana,
         kind: 1068,
         content: '¿Mate amargo?',
         tags: [
@@ -274,7 +274,7 @@ void main() {
     ];
     for (var i = 0; i < invalidas.length; i++) {
       final (nombre, kind, content, tags) = invalidas[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: kind, content: content, tags: tags, createdAt: ahora + 10 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

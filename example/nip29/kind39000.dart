@@ -16,12 +16,12 @@
 
 import 'package:ndart/claves.dart';
 import 'package:ndart/estado_grupo.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 void main() {
   // The relay signs the metadata event for group "club".
   final relay = ClavesNostr.generar();
-  final metadata = Evento.crear(
+  final metadata = Event.create(
     relay,
     kind: 39000,
     content: '',
@@ -34,7 +34,7 @@ void main() {
     ],
   );
   print('group-metadata kind: ${metadata.kind}, '
-      'valid: ${metadata.validar() == null}');
+      'valid: ${metadata.validate() == null}');
 
   // Applying it fills the rebuilt group state.
   final estado = EstadoGrupo('club')..existe = true;
@@ -45,7 +45,7 @@ void main() {
 
   // A later metadata event without `private` drops the flag:
   // the state always mirrors the latest metadata exactly.
-  final abierta = Evento.crear(
+  final abierta = Event.create(
     relay,
     kind: 39000,
     content: '',

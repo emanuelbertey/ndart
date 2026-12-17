@@ -13,7 +13,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -40,8 +40,8 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Evento perfil(ClavesNostr quien, Object? nip05, int creado) =>
-        Evento.crear(quien,
+    Event perfil(ClavesNostr quien, Object? nip05, int creado) =>
+        Event.create(quien,
             kind: 0,
             content: jsonEncode({'name': 'Ana', 'nip05': nip05}),
             createdAt: creado);
@@ -67,7 +67,7 @@ void main() {
     lector.enviar(['CLOSE', 'vivo']);
 
     // Ficha 31990: el content tipo metadata exige la misma forma.
-    final fichaOk = Evento.crear(otra,
+    final fichaOk = Event.create(otra,
         kind: 31990,
         content: jsonEncode({'name': 'App', 'nip05': 'app@example.com'}),
         tags: [
@@ -76,7 +76,7 @@ void main() {
         ],
         createdAt: ahora + 1);
     expect((await publicar(cOtra, fichaOk))[2], isTrue);
-    final fichaMala = Evento.crear(otra,
+    final fichaMala = Event.create(otra,
         kind: 31990,
         content: jsonEncode({'name': 'App', 'nip05': 'App@example.com'}),
         tags: [

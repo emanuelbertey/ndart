@@ -15,7 +15,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -111,7 +111,7 @@ void main() {
     expect((await cBeto.siguiente())[0], 'EOSE');
 
     // DM ana -> beto, y respuesta beto -> ana con e anterior.
-    final dm1 = Evento.crear(ana,
+    final dm1 = Event.create(ana,
         kind: 4,
         content: payload(7),
         tags: [
@@ -123,7 +123,7 @@ void main() {
     expect(m[2]['id'], dm1.id, reason: 'destinatario auth lo recibe en vivo');
     m = await cAna.siguiente();
     expect(m[2]['id'], dm1.id, reason: 'autora auth también');
-    final dm2 = Evento.crear(beto,
+    final dm2 = Event.create(beto,
         kind: 4,
         content: payload(9),
         tags: [
@@ -141,7 +141,7 @@ void main() {
     // Nota marcador: si el DM se filtró al espía/curioso,
     // llegaría antes que la nota en su cola.
     final marcador =
-        Evento.crear(ana, kind: 1, content: 'marcador', createdAt: ahora + 2);
+        Event.create(ana, kind: 1, content: 'marcador', createdAt: ahora + 2);
     expect((await publicar(cAna, marcador))[2], isTrue);
     m = await cEspia.siguiente();
     expect(m[2]['id'], marcador.id, reason: 'espía no ve el kind 4');
@@ -188,9 +188,9 @@ void main() {
     expect(await contar(cBeto, 'cb'), 2, reason: 'dm1 recibido + dm2 propio');
     expect(await contar(cEspia, 'ce'), 0);
 
-    // Evento kind 4 real de ejemplo (rust-nostr, interop_test):
+    // Event kind 4 real de ejemplo (rust-nostr, interop_test):
     // entra sin auth al publicar y queda guardado tras el portón.
-    final ejemplo = Evento(
+    final ejemplo = Event(
       id: '2be17aa3031bdcb006f0fce80c146dea9c1c0268b0af2398bb673365c6444d45',
       pubkey:
           'f86c44a2de95d9149b51c6a29afeabba264c18e2fa7c49de93424a0c56947785',
@@ -212,7 +212,7 @@ void main() {
         reason: 'y sigue tras el portón para terceros');
 
     // DM a uno mismo (nota legacy): válido, solo lo ve Ana.
-    final propio = Evento.crear(ana,
+    final propio = Event.create(ana,
         kind: 4,
         content: payload(11),
         tags: [
@@ -322,7 +322,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, content, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 4, content: content, tags: tags, createdAt: ahora + 10 + i);
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);

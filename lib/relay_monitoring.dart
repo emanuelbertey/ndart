@@ -28,7 +28,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'relay_list.dart';
 import 'limites.dart';
 
@@ -57,13 +57,13 @@ bool _enteroEn(String valor, int min, int max) {
 /// the empty content, the single `frequency` tag, the
 /// timeout tags and the lowercase `c` checks and `g`
 /// geohashes, with no repeats.
-String? invalidRelayMonitoringReason(Evento evento) {
+String? invalidRelayMonitoringReason(Event evento) {
   if (evento.kind == 30166) return _motivo30166(evento);
   if (evento.kind == 10166) return _motivo10166(evento);
   return null;
 }
 
-String? _motivo30166(Evento evento) {
+String? _motivo30166(Event evento) {
   final contenido = evento.content.trim();
   if (contenido.isNotEmpty) {
     try {
@@ -130,7 +130,7 @@ String? _motivo30166(Evento evento) {
   return null;
 }
 
-String? _motivo10166(Evento evento) {
+String? _motivo10166(Event evento) {
   if (evento.content.isNotEmpty) {
     return 'invalid: content de anuncio de monitor debe ir vacío (NIP-66)';
   }

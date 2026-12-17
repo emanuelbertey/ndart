@@ -21,7 +21,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/dns_identifier.dart';
 
 void main() {
@@ -29,7 +29,7 @@ void main() {
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A normal identifier: lowercase local-part, real domain.
-  final profile = Evento.crear(ana,
+  final profile = Event.create(ana,
       kind: 0,
       content: jsonEncode({'name': 'ana', 'nip05': 'ana@example.com'}),
       createdAt: now);
@@ -40,7 +40,7 @@ void main() {
   // The root identifier `_@domain` is shown as the bare
   // domain by clients, and an empty `nip05` removes it.
   print('root valid: ${isValidNip05Identifier('_@example.com')}');
-  final removed = Evento.crear(ana,
+  final removed = Event.create(ana,
       kind: 0,
       content: jsonEncode({'name': 'ana', 'nip05': ''}),
       createdAt: now + 10);
@@ -49,7 +49,7 @@ void main() {
 
   // Uppercase in the local-part breaks the spec's charset,
   // so the relay rejects the profile instead of storing it.
-  final broken = Evento.crear(ana,
+  final broken = Event.create(ana,
       kind: 0,
       content: jsonEncode({'name': 'ana', 'nip05': 'Ana@example.com'}),
       createdAt: now + 20);

@@ -58,7 +58,7 @@ library;
 
 import 'dart:convert';
 
-import 'evento.dart';
+import 'event.dart';
 import 'hex.dart';
 
 /// Kind de mensaje directo cifrado NIP-04.
@@ -82,7 +82,7 @@ bool requestsDirectMessage(Iterable<int>? kinds) =>
 ///
 /// The `p` recipient of a kind 4 event (already validated on
 /// entry), or null if it has no `p` tag.
-String? directMessageRecipient(Evento evento) {
+String? directMessageRecipient(Event evento) {
   for (final t in evento.tags) {
     if (t.length >= 2 && t[0] == 'p') return t[1];
   }
@@ -123,7 +123,7 @@ const _tagsRuteo = {'expiration', 'nonce', '-'};
 /// Null if [evento] is not kind 4 or is well formed;
 /// otherwise the reason it is invalid, as an `invalid: ...`
 /// message naming NIP-04.
-String? invalidDirectMessageReason(Evento evento) {
+String? invalidDirectMessageReason(Event evento) {
   if (!isDirectMessage(evento.kind)) return null;
   String invalido(String detalle) => 'invalid: $detalle (NIP-04)';
   if (!_esPayloadNip04Valido(evento.content)) {

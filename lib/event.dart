@@ -1,4 +1,4 @@
-/// Evento Nostr NIP-01: serialización, id y validación.
+/// Event Nostr NIP-01: serialización, id y validación.
 ///
 /// A Nostr event as defined by NIP-01: serialization, id
 /// computation, signing and validation. This is the core
@@ -21,11 +21,11 @@ import 'verificar.dart';
 /// [pubkey] are 64 lowercase hex characters, [sig] is 128,
 /// [createdAt] is Unix seconds, and each entry in [tags]
 /// is a non-empty list of strings whose first element is
-/// the tag name. Use [Evento.crear] to build and sign a
-/// new event, [Evento.desdeJson] to parse one received
+/// the tag name. Use [Event.create] to build and sign a
+/// new event, [Event.fromJson] to parse one received
 /// from a client, and [validar] to check it end to end.
-class Evento {
-  Evento({
+class Event {
+  Event({
     required this.id,
     required this.pubkey,
     required this.createdAt,
@@ -72,7 +72,7 @@ class Evento {
   /// conjunto armado una vez, cada validador sale enseguida
   /// si su tag no está; el evento es inmutable en la práctica
   /// (nadie muta `tags` tras crearlo).
-  Set<String> get nombresTags {
+  Set<String> get tagNames {
     var nombres = _nombresTags;
     if (nombres != null) return nombres;
     nombres = <String>{};
@@ -88,11 +88,11 @@ class Evento {
   }
 
   /// Whether any tag is named [nombre]. Answered from the
-  /// cached [nombresTags] set, without scanning [tags].
-  bool tieneTag(String nombre) => nombresTags.contains(nombre);
+  /// cached [tagNames] set, without scanning [tags].
+  bool hasTag(String nombre) => tagNames.contains(nombre);
 
   /// The event as a JSON-ready map, in NIP-01 wire format.
-  Map<String, dynamic> aJson() => {
+  Map<String, dynamic> toJson() => {
         'id': id,
         'pubkey': pubkey,
         'created_at': createdAt,
@@ -105,10 +105,10 @@ class Evento {
   /// Parses an event from decoded JSON. Returns `null`
   /// instead of throwing when the shape is wrong; call
   /// [validar] afterwards to check id and signature.
-  static Evento? desdeJson(dynamic j) {
+  static Event? fromJson(dynamic j) {
     if (j is! Map) return null;
     try {
-      return Evento(
+      return Event(
         id: j['id'] as String,
         pubkey: j['pubkey'] as String,
         createdAt: j['created_at'] as int,
@@ -137,7 +137,7 @@ class Evento {
   /// runa con StringBuffer en el hilo principal costaba, medido
   /// con banco/bench_serializar.dart (rondas alternadas,
   /// mediana): nota corta 3,6 µs, artículo de 10 KB 155 µs y
-  /// contenido de 100 KB 1,46 ms por evento en validarSinFirma;
+  /// contenido de 100 KB 1,46 ms por evento en validateWithoutSignature;
   /// con esto 1,6 µs / 16 µs / 136 µs.
   static String _escapar(String s) {
     var especial = false;
@@ -166,7 +166,7 @@ class Evento {
   /// the event id: a JSON array starting with `0`, using
   /// the minimal escaping NIP-01 mandates.
   ///
-  static String serializar(String pubkey, int createdAt, int kind,
+  static String serialize(String pubkey, int createdAt, int kind,
       List<List<String>> tags, String content) {
     final tagsJson =
         tags.map((t) => '[${t.map(_escapar).join(',')}]').join(',');
@@ -175,12 +175,12 @@ class Evento {
   }
 
   /// Computes the event id for the given fields: SHA-256
-  /// of [serializar], as lowercase hex.
-  static String calcularId(String pubkey, int createdAt, int kind,
+  /// of [serialize], as lowercase hex.
+  static String computeId(String pubkey, int createdAt, int kind,
           List<List<String>> tags, String content) =>
       sha256
           .convert(
-              utf8.encode(serializar(pubkey, createdAt, kind, tags, content)))
+              utf8.encode(serialize(pubkey, createdAt, kind, tags, content)))
           .toString();
 
   /// Crea y firma un evento nuevo.
@@ -190,7 +190,7 @@ class Evento {
   /// the id, and Schnorr-signs it. See
   /// `example/nip01/kind1.dart` for a runnable kind 1 note.
   ///
-  factory Evento.crear(
+  factory Event.create(
     ClavesNostr claves, {
     required int kind,
     required String content,
@@ -198,9 +198,9 @@ class Evento {
     int? createdAt,
   }) {
     final ts = createdAt ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final id = calcularId(claves.publica, ts, kind, tags, content);
+    final id = computeId(claves.publica, ts, kind, tags, content);
     final sig = claves.firmar(hexABytes(id));
-    return Evento(
+    return Event(
       id: id,
       pubkey: claves.publica,
       createdAt: ts,
@@ -212,21 +212,21 @@ class Evento {
   }
 
   /// Ephemeral kind (20000-29999): relayed, never stored.
-  bool get esEfimero => kind >= 20000 && kind < 30000;
+  bool get isEphemeral => kind >= 20000 && kind < 30000;
 
   /// Replaceable kind (0, 3, 10000-19999): only the newest
   /// event per author and kind is kept.
-  bool get esReemplazable =>
+  bool get isReplaceable =>
       kind == 0 || kind == 3 || (kind >= 10000 && kind < 20000);
 
   /// Addressable kind (30000-39999): only the newest event
-  /// per author, kind and `d` tag ([identificadorD]) is kept.
-  bool get esDireccionable => kind >= 30000 && kind < 40000;
+  /// per author, kind and `d` tag ([dIdentifier]) is kept.
+  bool get isAddressable => kind >= 30000 && kind < 40000;
 
   /// Value of the first `d` tag, or `''` when there is
   /// none. Together with [pubkey] and [kind] it addresses
-  /// an addressable event (see [esDireccionable]).
-  String get identificadorD {
+  /// an addressable event (see [isAddressable]).
+  String get dIdentifier {
     for (final t in tags) {
       if (t.length >= 2 && t[0] == 'd') return t[1];
     }
@@ -242,7 +242,7 @@ class Evento {
   /// null si el formato y el id son válidos; motivo si no. No
   /// verifica la firma: eso es lo caro (Schnorr) y el handler
   /// EVENT lo manda al pool de isolates (pool_verificacion.dart).
-  String? validarSinFirma() {
+  String? validateWithoutSignature() {
     // Sin RegExp: se crea uno por llamada y esto corre por
     // cada EVENT en el hilo principal (ver hex.dart).
     if (!esHexMinuscula(id, 64) ||
@@ -257,14 +257,14 @@ class Evento {
     if (tags.any((t) => t.isEmpty)) {
       return 'invalid: tag vacío, debe tener al menos el nombre';
     }
-    final esperado = calcularId(pubkey, createdAt, kind, tags, content);
+    final esperado = computeId(pubkey, createdAt, kind, tags, content);
     if (esperado != id) return 'invalid: id no coincide con el hash';
     return null;
   }
 
   /// Resultado de verificar la firma por id+sig, acotado como
   /// el cache de puntos de verificar.dart (al llenarse se vacía
-  /// entero). Solo se consulta tras [validarSinFirma]: el id ya
+  /// entero). Solo se consulta tras [validateWithoutSignature]: el id ya
   /// es el hash de pubkey/created_at/kind/tags/content, así que
   /// mismo id+sig es exactamente la misma verificación — un
   /// contenido tocado con el mismo id cae en el hash antes de
@@ -295,31 +295,31 @@ class Evento {
   /// if that pair was never verified. The EVENT handler uses
   /// it to send an embedded event's signature to the isolate
   /// pool only when it is missing.
-  static bool? firmaEnCache(String id, String sig) =>
+  static bool? signatureInCache(String id, String sig) =>
       _firmasVerificadas['$id:$sig'];
 
   /// Guarda en el cache el resultado de verificar [sig]
   /// sobre [id] hecho en otro isolate (el pool), para que
   /// [validar] lo encuentre y no re-verifique sincrónico.
-  /// Solo vale tras [validarSinFirma] del evento dueño: el
+  /// Solo vale tras [validateWithoutSignature] del evento dueño: el
   /// id tiene que ser el hash de sus campos, como en
   /// [validar].
   ///
   /// Stores in the cache the result of verifying [sig] over
   /// [id] computed on another isolate (the pool), so
   /// [validar] finds it instead of re-verifying synchronously.
-  static void guardarFirmaEnCache(String id, String sig, bool verifica) =>
+  static void storeSignatureInCache(String id, String sig, bool verifica) =>
       _firmasVerificadas.guardar('$id:$sig', verifica);
 
-  /// Full validation: [validarSinFirma] plus BIP-340
+  /// Full validation: [validateWithoutSignature] plus BIP-340
   /// Schnorr signature verification (with an LRU cache,
   /// so re-validating the same event is cheap). Returns
   /// `null` when valid, otherwise the rejection reason.
   ///
   /// null si es válido; motivo si no. Firma verificada acá, en
   /// el isolate que llama (AUTH, RPC, repost embebido, tests).
-  String? validar() {
-    final motivo = validarSinFirma();
+  String? validate() {
+    final motivo = validateWithoutSignature();
     if (motivo != null) return motivo;
     final clave = '$id:$sig';
     var verifica = _firmasVerificadas[clave];

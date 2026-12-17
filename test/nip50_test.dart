@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
@@ -24,8 +24,8 @@ void main() {
     final ana = ClavesNostr.generar();
     var q = 0;
 
-    Future<void> publicar(Evento e) async {
-      cliente.enviar(['EVENT', e.aJson()]);
+    Future<void> publicar(Event e) async {
+      cliente.enviar(['EVENT', e.toJson()]);
       final ok = await cliente.siguiente();
       expect(ok[2], isTrue, reason: '$ok');
     }
@@ -48,15 +48,15 @@ void main() {
     // createdAt explícitos: a igual relevancia manda el más nuevo,
     // sin depender del segundo en que corra el test.
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final nota = Evento.crear(ana,
+    final nota = Event.create(ana,
         kind: 1, content: 'el mate amargo', createdAt: ahora - 30);
     await publicar(nota);
-    await publicar(Evento.crear(ana,
+    await publicar(Event.create(ana,
         kind: 1, content: 'mate mate mate', createdAt: ahora - 20));
-    await publicar(Evento.crear(ana,
+    await publicar(Event.create(ana,
         kind: 1, content: 'café con leche', createdAt: ahora - 10));
     // Reacción NIP-25 válida (e/p) cuyo contenido también se busca.
-    await publicar(Evento.crear(ana,
+    await publicar(Event.create(ana,
         kind: 7,
         content: 'mate',
         tags: [
@@ -98,8 +98,8 @@ void main() {
       {'search': 'tereré'}
     ]);
     expect((await cliente.siguiente())[0], 'EOSE');
-    await publicar(Evento.crear(ana, kind: 1, content: 'sin eso'));
-    final conEso = Evento.crear(ana, kind: 1, content: 'tereré frío');
+    await publicar(Event.create(ana, kind: 1, content: 'sin eso'));
+    final conEso = Event.create(ana, kind: 1, content: 'tereré frío');
     await publicar(conEso);
     final difundido = await cliente.siguiente();
     expect(difundido[0], 'EVENT');

@@ -1,7 +1,7 @@
 /// NIP-43: invite 28935, join 28934 con claim, alta 8000 y lista
 /// 13534 firmadas por self con tag -, leave 28936 y baja 8001.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -14,7 +14,7 @@ void main() {
     await autenticar(cli, yo);
 
     // Claim inválido: restricted.
-    var join = Evento.crear(yo, kind: 28934, content: '', tags: [
+    var join = Event.create(yo, kind: 28934, content: '', tags: [
       ['-'],
       ['claim', 'no-existe'],
     ]);
@@ -31,7 +31,7 @@ void main() {
     expect(tags.any((x) => x[0] == '-'), isTrue);
     final claim = tags.firstWhere((x) => x[0] == 'claim')[1] as String;
 
-    join = Evento.crear(yo, kind: 28934, content: '', tags: [
+    join = Event.create(yo, kind: 28934, content: '', tags: [
       ['-'],
       ['claim', claim],
     ]);
@@ -49,7 +49,7 @@ void main() {
     // Join de nuevo: duplicate OK.
     ok = await publicar(
         cli,
-        Evento.crear(yo, kind: 28934, content: '', tags: [
+        Event.create(yo, kind: 28934, content: '', tags: [
           ['-'],
           ['claim', claim],
         ]));
@@ -59,7 +59,7 @@ void main() {
     // Leave: baja 8001 y lista sin yo.
     ok = await publicar(
         cli,
-        Evento.crear(yo, kind: 28936, content: '', tags: [
+        Event.create(yo, kind: 28936, content: '', tags: [
           ['-']
         ]));
     expect(ok[2], isTrue);

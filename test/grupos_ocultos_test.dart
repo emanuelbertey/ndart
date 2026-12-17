@@ -8,8 +8,8 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
-import 'package:ndart/filtro.dart';
+import 'package:ndart/event.dart';
+import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -23,9 +23,9 @@ void main() {
     final beto = ClavesNostr.generar(); // autenticado no-miembro
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     var dt = 0;
-    Evento ev(ClavesNostr quien, int kind, String contenido,
+    Event ev(ClavesNostr quien, int kind, String contenido,
             List<List<String>> tags) =>
-        Evento.crear(quien,
+        Event.create(quien,
             kind: kind,
             content: contenido,
             tags: tags,
@@ -138,7 +138,7 @@ void main() {
     String hex(int n) => n.toRadixString(16).padLeft(64, '0');
     for (var i = 0; i < 6; i++) {
       expect(
-          almacen.guardar(Evento(
+          almacen.guardar(Event(
             id: hex(100 + i),
             pubkey: hex(1),
             createdAt: 1700000000 + i,
@@ -151,7 +151,7 @@ void main() {
           )),
           isTrue);
       expect(
-          almacen.guardar(Evento(
+          almacen.guardar(Event(
             id: hex(200 + i),
             pubkey: hex(1),
             createdAt: 1700000000 + i,
@@ -167,7 +167,7 @@ void main() {
     final todos = {for (var i = 0; i < 6; i++) 'g$i'};
     int visibles(Set<String> mensajes, Set<String> metadatos) =>
         almacen.contar([
-          Filtro({
+          Filter({
             'kinds': [9, 39000]
           })
         ], ocultarGrupos: mensajes, ocultarMetadatosGrupos: metadatos);

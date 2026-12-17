@@ -24,11 +24,11 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:ndart/autorizacion_http.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 
 String headerFor(ClavesNostr keys, String url, List<int> body,
     {int? createdAt}) {
-  final token = Evento.crear(
+  final token = Event.create(
     keys,
     kind: 27235,
     content: '',
@@ -39,7 +39,7 @@ String headerFor(ClavesNostr keys, String url, List<int> body,
       ['payload', sha256.convert(body).toString()],
     ],
   );
-  return 'Nostr ${base64Encode(utf8.encode(jsonEncode(token.aJson())))}';
+  return 'Nostr ${base64Encode(utf8.encode(jsonEncode(token.toJson())))}';
 }
 
 void main() {

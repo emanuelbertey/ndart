@@ -19,14 +19,14 @@
 //   dart run example/nipf4/kind54.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/podcast.dart';
 
 void main() {
   // The podcast itself signs its episodes.
   final podcast = ClavesNostr.generar();
 
-  final valid = Evento.crear(
+  final valid = Event.create(
     podcast,
     kind: 54,
     content: 'Show notes in markdown.',
@@ -43,7 +43,7 @@ void main() {
   print('valid event rejected for: '
       '${invalidPodcastReason(valid)}');
 
-  final invalid = Evento.crear(
+  final invalid = Event.create(
     podcast,
     kind: 54,
     content: 'Show notes in markdown.',

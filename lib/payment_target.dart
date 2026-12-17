@@ -51,7 +51,7 @@
 /// nothing and is rejected. Unknown tags pass through.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 String _invalido(String detalle) => 'invalid: $detalle (NIP-A3)';
 
@@ -69,14 +69,14 @@ final _blancoOControl = RegExp(r'[\s\x00-\x1f\x7f]');
 /// the rejection reason. A kind 10133 without `payto`
 /// tags is valid (the emptied list); the tag shape is
 /// required wherever the tag appears.
-String? invalidPaymentTargetReason(Evento evento) {
+String? invalidPaymentTargetReason(Event evento) {
   // Sin tag payto no hay nada que validar (el 10133 sin
   // payto es la lista vaciada): no escanear los tags de
-  // cada EVENT (ver Evento.nombresTags).
+  // cada EVENT (ver Event.tagNames).
   // With no payto tag there is nothing to validate (a
   // kind 10133 without payto is the emptied list), so the
   // tags of every EVENT are not scanned.
-  if (!evento.tieneTag('payto')) return null;
+  if (!evento.hasTag('payto')) return null;
   final vistos = <String>{};
   for (final tag in evento.tags) {
     if (tag.isEmpty || tag[0] != 'payto') continue;

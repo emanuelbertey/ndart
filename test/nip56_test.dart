@@ -6,7 +6,7 @@
 /// contenido reportado sigue servido (sin moderación automática);
 /// NIP-11 declara 56.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -23,7 +23,7 @@ void main() {
     final cMod = await rt.conectar();
 
     final nota =
-        Evento.crear(ana, kind: 1, content: 'nota objetable', createdAt: ahora);
+        Event.create(ana, kind: 1, content: 'nota objetable', createdAt: ahora);
     expect((await publicar(cAna, nota))[2], isTrue);
 
     // El moderador escucha reportes sobre Ana en vivo.
@@ -38,7 +38,7 @@ void main() {
     expect((await cMod.siguiente())[0], 'EOSE');
 
     // 1) Reporte de nota: tipo en el e, p sin tipo (ejemplo spec).
-    final rNota = Evento.crear(beto,
+    final rNota = Event.create(beto,
         kind: 1984,
         content: 'insulta al rey',
         tags: [
@@ -54,7 +54,7 @@ void main() {
     print('en vivo reporte de nota: ${vivo[2]['tags']}');
 
     // 2) Reporte de perfil con L/l (ejemplo spec).
-    final rPerfil = Evento.crear(beto,
+    final rPerfil = Event.create(beto,
         kind: 1984,
         content: '',
         tags: [
@@ -70,7 +70,7 @@ void main() {
 
     // 3) Reporte de blob: x+e con tipo + server.
     final hash = 'a' * 64;
-    final rBlob = Evento.crear(beto,
+    final rBlob = Event.create(beto,
         kind: 1984,
         content: 'blob con malware',
         tags: [
@@ -178,7 +178,7 @@ void main() {
     ];
     var t = ahora + 10;
     for (final (nombre, tags) in invalidos) {
-      final ev = Evento.crear(beto,
+      final ev = Event.create(beto,
           kind: 1984, content: nombre, tags: tags, createdAt: t++);
       final ok = await publicar(cBeto, ev);
       print('rechazo $nombre: $ok');

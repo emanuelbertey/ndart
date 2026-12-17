@@ -51,7 +51,7 @@
 /// and is not touched here.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// NIP-39 external identity claims list kind (replaceable).
 const kindExternalIdentities = 10011;
@@ -152,7 +152,7 @@ String? _motivoReclamo(String plataforma, String identidad, String prueba) {
 /// shaped for that platform; the same claim twice (even with a
 /// different proof or identity case) is invalid, while two
 /// different identities on the same platform are fine.
-String? invalidExternalIdentitiesReason(Evento evento) {
+String? invalidExternalIdentitiesReason(Event evento) {
   if (evento.kind != kindExternalIdentities) return null;
   if (evento.content.isNotEmpty) {
     return _invalido('content de kind 10011 debe ir vacío, '

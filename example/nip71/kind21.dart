@@ -16,14 +16,14 @@
 //   dart run example/nip71/kind21.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/video.dart';
 
 void main() {
   final autor = ClavesNostr.generar();
   final hash = 'a' * 64;
 
-  final video = Evento.crear(
+  final video = Event.create(
     autor,
     kind: 21,
     content: 'The harbor at sunset',
@@ -55,7 +55,7 @@ void main() {
 
   // Audio alone is not a video: at least one imeta variant
   // must be video or HLS.
-  final soloAudio = Evento.crear(
+  final soloAudio = Event.create(
     autor,
     kind: 21,
     content: '',

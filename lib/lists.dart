@@ -29,7 +29,7 @@
 library;
 
 
-import 'evento.dart';
+import 'event.dart';
 import 'limites.dart';
 
 /// Kinds NIP-51 conocidos -> nombres de tag de ítem esperados.
@@ -179,7 +179,7 @@ String? _motivoItem(List<String> tag) {
 ///
 /// Null if the event is not a NIP-51 list/set or is well
 /// formed; otherwise the rejection reason.
-String? invalidListReason(Evento evento) {
+String? invalidListReason(Event evento) {
   final esperados = _itemsPorKind[evento.kind];
   if (esperados == null) return null;
 
@@ -201,7 +201,7 @@ String? invalidListReason(Evento evento) {
           if (t.isNotEmpty && t[0] == nombre) t
       ];
 
-  if (evento.esDireccionable) {
+  if (evento.isAddressable) {
     // Set: el `d` es su identidad editable, exactamente uno.
     final ds = tags('d');
     if (ds.length != 1 || ds.single.length < 2 || ds.single[1].isEmpty) {

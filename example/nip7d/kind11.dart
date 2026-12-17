@@ -12,13 +12,13 @@
 //   dart run example/nip7d/kind11.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/forum.dart';
 
 void main() {
   final autor = ClavesNostr.generar();
 
-  final hilo = Evento.crear(
+  final hilo = Event.create(
     autor,
     kind: 11,
     content: 'Tell us how the forum worked for you.',
@@ -35,6 +35,6 @@ void main() {
 
   // Without a title it still gets in (SHOULD, not MUST), but
   // an empty thread or two titles are rejected.
-  final sinTexto = Evento.crear(autor, kind: 11, content: '  ');
+  final sinTexto = Event.create(autor, kind: 11, content: '  ');
   print('empty thread: ${invalidForumReason(sinTexto)}');
 }

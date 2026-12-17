@@ -25,7 +25,7 @@ import '../external_content.dart';
 import '../app_data.dart';
 import '../delegacion.dart';
 import '../emoji.dart';
-import '../evento.dart';
+import '../event.dart';
 import '../geocaching.dart';
 import '../external_identities.dart';
 import '../dns_identifier.dart';
@@ -72,11 +72,11 @@ import '../voice.dart';
 /// NIP-A0 voice messages (1222/1244). The detailed shape
 /// rules live in each NIP's own validator; this function
 /// only chains them.
-String? motivoListasInvalido(Evento evento) {
+String? motivoListasInvalido(Event evento) {
   // NIP-B7: lista Blossom 10063 (al menos un server http(s)
   // base, sin repetir ni disfrazado). Va antes de NIP-51,
   // que también conoce el 10063, para rechazar con su NIP.
-  final motivoBlossom = motivoBlossomInvalido(evento);
+  final motivoBlossom = invalidBlossomReason(evento);
   if (motivoBlossom != null) return motivoBlossom;
   // NIP-96: lista de servidores de archivos HTTP 10096
   // (al menos un server http(s) base, sin repetir ni

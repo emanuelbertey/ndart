@@ -13,7 +13,7 @@
 //   dart run example/nip08/kind1.dart
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/menciones_legadas.dart';
 
 void main() {
@@ -23,14 +23,14 @@ void main() {
   // Creator side: mentioning Beto appends his `p` tag and
   // gives back the `#[0]` text to embed in the content.
   final mencion = mencionarLegado([], 'p', beto.publica);
-  final nota = Evento.crear(
+  final nota = Event.create(
     ana,
     kind: 1,
     content: 'hola ${mencion.texto}, y esto #[9] no es mencion',
     tags: mencion.tags,
   );
   print('kind: ${nota.kind}, content: ${nota.content}');
-  print('tags: ${nota.tags}, valid: ${nota.validar() == null}');
+  print('tags: ${nota.tags}, valid: ${nota.validate() == null}');
 
   // Reader side: replace the valid mention with a display
   // name; the out-of-range `#[9]` is left as plain text.

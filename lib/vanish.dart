@@ -9,14 +9,14 @@
 /// coming back happens in the store and management layers.
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 /// Los relays nombrados por los tags `relay` del pedido.
 ///
 /// The relays named by the request's `relay` tags, in tag order.
 /// Each value is either a relay URL or the special `ALL_RELAYS`.
 /// Tags with no value are skipped.
-List<String> relaysVanish(Evento e) => [
+List<String> relaysVanish(Event e) => [
       for (final t in e.tags)
         if (t.length >= 2 && t[0] == 'relay') t[1],
     ];
@@ -32,7 +32,7 @@ String _normalizar(String url) =>
 /// ignores letter case, surrounding spaces and trailing
 /// slashes. With no public URL known, only `ALL_RELAYS`
 /// applies.
-bool vanishApplies(Evento e, String? urlPublica) {
+bool vanishApplies(Event e, String? urlPublica) {
   final relays = relaysVanish(e);
   if (relays.contains('ALL_RELAYS')) return true;
   if (urlPublica == null) return false;

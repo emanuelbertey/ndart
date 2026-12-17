@@ -6,7 +6,7 @@
 /// (también disfrazado con barra final), content no vacío.
 /// NIP-11 declara 65 y 66.
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -29,9 +29,9 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Evento lista(ClavesNostr quien, List<List<String>> tags,
+    Event lista(ClavesNostr quien, List<List<String>> tags,
             {int ts = 0, String content = ''}) =>
-        Evento.crear(quien,
+        Event.create(quien,
             kind: 10002,
             content: content,
             tags: tags,
@@ -78,7 +78,7 @@ void main() {
     expect(porR.eventos.map((e) => e['id']).toSet(),
         {v2.id, deOtro.id});
 
-    final rechazos = <Evento>[
+    final rechazos = <Event>[
       lista(alice, [], ts: 20),
       lista(alice, [
         ['r', 'https://ejemplo.com']

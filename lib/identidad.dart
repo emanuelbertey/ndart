@@ -43,7 +43,7 @@ class IdentidadRelay {
   String get publica => claves.publica;
 
   /// The relay public key, bech32 encoded as an `npub`.
-  String get npub => bech32Codificar('npub', hexABytes(claves.publica));
+  String get npub => bech32Encode('npub', hexABytes(claves.publica));
 
   /// Carga la identidad de [ruta]; si no existe, la genera y la guarda.
   ///

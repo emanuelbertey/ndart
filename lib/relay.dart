@@ -21,7 +21,7 @@ import 'client_ip.dart';
 import 'handlers/auth_handler.dart';
 import 'handlers/close_handler.dart';
 import 'handlers/count_handler.dart';
-import 'handlers/evento_handler.dart';
+import 'handlers/event_handler.dart';
 import 'handlers/neg_handler.dart';
 import 'handlers/req_handler.dart';
 import 'sesion.dart';

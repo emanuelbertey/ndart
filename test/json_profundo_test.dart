@@ -13,7 +13,7 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/limites.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -72,17 +72,17 @@ void main() {
     final claves = ClavesNostr.generar();
 
     final profundo =
-        Evento.crear(claves, kind: 0, content: '[' * 50000 + ']' * 50000);
-    cliente.enviar(['EVENT', profundo.aJson()]);
+        Event.create(claves, kind: 0, content: '[' * 50000 + ']' * 50000);
+    cliente.enviar(['EVENT', profundo.toJson()]);
     final ok = await cliente.siguiente();
     expect(ok[0], 'OK');
     expect(ok[2], isFalse, reason: '$ok');
     expect(ok[3], contains('metadata kind 0'));
 
     // Perfil honesto con anidamiento normal: entra igual.
-    final perfil = Evento.crear(claves,
+    final perfil = Event.create(claves,
         kind: 0, content: '{"name":"x","extra":[[[[1]]]]}');
-    cliente.enviar(['EVENT', perfil.aJson()]);
+    cliente.enviar(['EVENT', perfil.toJson()]);
     final okPerfil = await cliente.siguiente();
     expect(okPerfil[2], isTrue, reason: '$okPerfil');
 
@@ -107,8 +107,8 @@ void main() {
 
     // Nota honesta con corchetes en el content: entra igual.
     final claves = ClavesNostr.generar();
-    final nota = Evento.crear(claves, kind: 1, content: '[' * 5000);
-    cliente.enviar(['EVENT', nota.aJson()]);
+    final nota = Event.create(claves, kind: 1, content: '[' * 5000);
+    cliente.enviar(['EVENT', nota.toJson()]);
     final ok = await cliente.siguiente();
     expect(ok[0], 'OK');
     expect(ok[2], isTrue, reason: '$ok');

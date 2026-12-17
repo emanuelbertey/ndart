@@ -21,7 +21,7 @@ import '../wallet.dart';
 import '../draft.dart';
 import '../app_data.dart';
 import '../gift_wrap.dart';
-import '../filtro.dart';
+import '../filter.dart';
 import '../remote_signing.dart';
 import '../grupos_ocultos.dart';
 import '../limites.dart';
@@ -72,11 +72,11 @@ void alCount(Sesion sesion, ConexionWs ws, List<dynamic> mensaje) {
     }
   }
   // Sin copias del mismo filtro: el COUNT exacto pagaba un OR
-  // por copia (ver filtro.dart).
+  // por copia (ver filter.dart).
   // No copies of the same filter: the exact COUNT paid one OR
-  // per copy (see filtro.dart).
-  final filtros = Filtro.sinRepetidos([
-    for (final f in crudos) Filtro((f as Map).cast<String, dynamic>()),
+  // per copy (see filter.dart).
+  final filtros = Filter.withoutDuplicates([
+    for (final f in crudos) Filter((f as Map).cast<String, dynamic>()),
   ]);
   // NIP-04/17/59/78/37/46/47: contar DM legacy kind 4, gift
   // wrap 1059/21059, 78/30078,

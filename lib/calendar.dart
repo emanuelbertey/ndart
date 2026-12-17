@@ -44,7 +44,7 @@
 /// read it in that case).
 library;
 
-import 'evento.dart';
+import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _fecha = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
@@ -87,7 +87,7 @@ String? _pubkeyCoordenada(String valor, Set<int> kinds) {
 /// (31922/31923/31924/31925) or when it is well formed.
 /// The returned text is the rejection reason sent back
 /// to the client; it names the broken tag and rule.
-String? invalidCalendarReason(Evento evento) {
+String? invalidCalendarReason(Event evento) {
   switch (evento.kind) {
     case 31922:
       return _motivoEvento(evento, porFecha: true);
@@ -102,13 +102,13 @@ String? invalidCalendarReason(Evento evento) {
   }
 }
 
-List<List<String>> _tags(Evento evento, String nombre) => [
+List<List<String>> _tags(Event evento, String nombre) => [
       for (final t in evento.tags)
         if (t.isNotEmpty && t[0] == nombre) t
     ];
 
 /// Exactamente un tag [nombre] con valor no vacío; motivo si no.
-String? _unicoRequerido(Evento evento, String nombre) {
+String? _unicoRequerido(Event evento, String nombre) {
   final encontrados = _tags(evento, nombre);
   if (encontrados.length != 1 ||
       encontrados.single.length < 2 ||
@@ -120,7 +120,7 @@ String? _unicoRequerido(Evento evento, String nombre) {
 }
 
 /// A lo sumo un tag [nombre]; si viene, valor no vacío.
-String? _unicoOpcional(Evento evento, String nombre) {
+String? _unicoOpcional(Event evento, String nombre) {
   final encontrados = _tags(evento, nombre);
   if (encontrados.length > 1 ||
       (encontrados.isNotEmpty &&
@@ -133,7 +133,7 @@ String? _unicoOpcional(Evento evento, String nombre) {
 }
 
 /// `title` requerido, con `name` deprecado como único respaldo.
-String? _motivoTitulo(Evento evento) {
+String? _motivoTitulo(Event evento) {
   final motivoTitle = _unicoOpcional(evento, 'title');
   if (motivoTitle != null) return motivoTitle;
   final motivoName = _unicoOpcional(evento, 'name');
@@ -147,7 +147,7 @@ String? _motivoTitulo(Evento evento) {
 
 /// Tags `a` repetidos a coordenadas de [kinds], sin repetir
 /// coordenada y con hint de relay ws(s) si viene.
-String? _motivoReferenciasA(Evento evento, Set<int> kinds) {
+String? _motivoReferenciasA(Event evento, Set<int> kinds) {
   final vistas = <String>{};
   for (final t in _tags(evento, 'a')) {
     if (t.length < 2 || _pubkeyCoordenada(t[1], kinds) == null) {
@@ -166,7 +166,7 @@ String? _motivoReferenciasA(Evento evento, Set<int> kinds) {
   return null;
 }
 
-String? _motivoEvento(Evento evento, {required bool porFecha}) {
+String? _motivoEvento(Event evento, {required bool porFecha}) {
   var motivo = _unicoRequerido(evento, 'd') ?? _motivoTitulo(evento);
   if (motivo != null) return motivo;
 
@@ -240,7 +240,7 @@ bool _fechaReal(String valor) {
   return dia <= dias[mes - 1] + (mes == 2 && bisiesto ? 1 : 0);
 }
 
-String? _motivoFechas(Evento evento) {
+String? _motivoFechas(Event evento) {
   final motivo =
       _unicoRequerido(evento, 'start') ?? _unicoOpcional(evento, 'end');
   if (motivo != null) return motivo;
@@ -262,7 +262,7 @@ String? _motivoFechas(Evento evento) {
   return null;
 }
 
-String? _motivoHoras(Evento evento) {
+String? _motivoHoras(Event evento) {
   var motivo = _unicoRequerido(evento, 'start') ??
       _unicoOpcional(evento, 'end') ??
       _unicoOpcional(evento, 'start_tzid') ??
@@ -324,7 +324,7 @@ String? _motivoHoras(Evento evento) {
   return null;
 }
 
-String? _motivoCalendario(Evento evento) {
+String? _motivoCalendario(Event evento) {
   final motivo = _unicoRequerido(evento, 'd') ??
       _motivoTitulo(evento) ??
       _unicoOpcional(evento, 'summary') ??
@@ -341,7 +341,7 @@ String? _motivoCalendario(Evento evento) {
   return _motivoReferenciasA(evento, {31922, 31923});
 }
 
-String? _motivoRsvp(Evento evento) {
+String? _motivoRsvp(Event evento) {
   final motivo = _unicoRequerido(evento, 'd') ??
       _unicoRequerido(evento, 'status') ??
       _unicoOpcional(evento, 'fb');

@@ -13,7 +13,7 @@
 /// location duplicada/vacía, g roto/repetido; NIP-11 declara
 /// 68 (no 65/66).
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'ayuda_relay.dart';
@@ -42,7 +42,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     // 1) Completa, forma del ejemplo de la spec.
-    final completa = Evento.crear(ana,
+    final completa = Event.create(ana,
         kind: 20,
         content: 'La costa al amanecer',
         tags: [
@@ -91,7 +91,7 @@ void main() {
     cLector.enviar(['CLOSE', 'fotos']);
 
     // 2) Mínima webp sin tags sueltos y png con aviso sin motivo.
-    final minima = Evento.crear(beto,
+    final minima = Event.create(beto,
         kind: 20,
         content: '',
         tags: [
@@ -104,7 +104,7 @@ void main() {
         ],
         createdAt: ahora + 1);
     expect((await publicar(cBeto, minima))[2], isTrue);
-    final conAviso = Evento.crear(carla,
+    final conAviso = Event.create(carla,
         kind: 20,
         content: 'dibujo',
         tags: [
@@ -283,7 +283,7 @@ void main() {
     ];
     for (var i = 0; i < invalidos.length; i++) {
       final (nombre, tags) = invalidos[i];
-      final ev = Evento.crear(ana,
+      final ev = Event.create(ana,
           kind: 20,
           content: 'foto rota',
           tags: tags,

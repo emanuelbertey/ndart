@@ -16,7 +16,7 @@
 import 'dart:convert';
 
 import 'package:ndart/claves.dart';
-import 'package:ndart/evento.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/ots_stamp.dart';
 
@@ -63,10 +63,10 @@ void main() {
   final claves = ClavesNostr.generar();
 
   // The note being sealed.
-  final nota = Evento.crear(claves, kind: 1, content: 'seal me');
+  final nota = Event.create(claves, kind: 1, content: 'seal me');
 
   // Its kind 1040 attestation.
-  final sello = Evento.crear(
+  final sello = Event.create(
     claves,
     kind: 1040,
     content: _ots(nota.id),
@@ -79,7 +79,7 @@ void main() {
       'valid: ${invalidOtsStampReason(sello) == null}');
 
   // Arbitrary base64 is not an attestation.
-  final falso = Evento.crear(
+  final falso = Event.create(
     claves,
     kind: 1040,
     content: base64Encode(utf8.encode('not a proof')),
