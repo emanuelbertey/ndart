@@ -3,7 +3,7 @@
 /// (see group_cache.dart).
 library;
 
-import 'reconstruccion_grupo.dart';
+import 'group_rebuild.dart';
 import 'sesion.dart';
 
 /// The groups whose content/metadata must not be served to
@@ -36,7 +36,7 @@ import 'sesion.dart';
   final messages = <String>{};
   final metadata = <String>{};
   for (final id in ids) {
-    final state = estadoGrupo(session, id);
+    final state = groupState(session, id);
     if (state == null) continue;
     if (authenticated.any(state.members.contains)) continue;
     if (state.isPrivate) messages.add(id);

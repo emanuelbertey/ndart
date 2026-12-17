@@ -15,7 +15,7 @@ import '../access.dart';
 import '../event.dart';
 import '../expiration.dart';
 import '../group_cache.dart';
-import '../moderacion_grupo.dart';
+import '../group_moderation.dart';
 import '../group_validation.dart';
 import '../hex.dart';
 import '../limites.dart';
@@ -244,7 +244,7 @@ void _process(Sesion session, ConexionWs ws, Event event,
   // module; a normal event with a managed-group h tag is
   // validated (member if restricted, supported_kinds, previous,
   // late) and 39000-39005 metadata is signed only by the relay.
-  if (manejarEventoGrupo(session, ws, event)) return;
+  if (handleGroupEvent(session, ws, event)) return;
   final groupReason = invalidGroupEventReason(session, event);
   if (groupReason != null) {
     session.enviar(ws, ['OK', event.id, false, groupReason]);

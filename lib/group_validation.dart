@@ -6,7 +6,7 @@ library;
 
 import 'group_state.dart';
 import 'event.dart';
-import 'reconstruccion_grupo.dart';
+import 'group_rebuild.dart';
 import 'sesion.dart';
 import 'group_tags.dart';
 
@@ -126,13 +126,13 @@ String? invalidGroupEventReason(Sesion session, Event e) {
   }
   final managed = [
     for (final t in hs)
-      if (estadoGrupo(session, t[1]) != null) t[1],
+      if (groupState(session, t[1]) != null) t[1],
   ];
   if (managed.isEmpty) return null; // open C7 channel
   if (hs.length != 1) {
     return 'invalid: evento de grupo con más de un tag h (NIP-29)';
   }
-  final state = estadoGrupo(session, managed.single)!;
+  final state = groupState(session, managed.single)!;
   final reason =
       invalidGroupPreviousReason(session, e) ?? invalidLateGroupReason(e);
   if (reason != null) return reason;

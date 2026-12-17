@@ -5,7 +5,7 @@ import 'conexion_ws.dart';
 
 import 'broadcast.dart';
 import 'event.dart';
-import 'reconstruccion_grupo.dart';
+import 'group_rebuild.dart';
 import 'sesion.dart';
 import 'group_tags.dart';
 
@@ -26,14 +26,14 @@ bool Function(Set<String> authenticated) groupGate(Sesion sesion, Event e) {
   if (e.kind >= 39000 && e.kind <= 39005) {
     final d = groupTagValue(e, 'd');
     if (d == null) return (_) => true;
-    final estado = estadoGrupo(sesion, d);
+    final estado = groupState(sesion, d);
     if (estado == null || !estado.isHidden) return (_) => true;
     final members = estado.members;
     return (aut) => aut.any(members.contains);
   }
   final h = groupTagValue(e, 'h');
   if (h == null) return (_) => true;
-  final estado = estadoGrupo(sesion, h);
+  final estado = groupState(sesion, h);
   if (estado == null || !estado.isPrivate) return (_) => true;
   final members = estado.members;
   // The target of a 9000/9001 does receive their own

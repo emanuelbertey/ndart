@@ -9,7 +9,7 @@ import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/grupo_nip29.dart';
+import 'package:ndart/nip29_group.dart';
 import 'package:ndart/sesion.dart';
 import 'package:test/test.dart';
 

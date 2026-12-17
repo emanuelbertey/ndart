@@ -1,6 +1,3 @@
-/// Metadata de grupo firmada por el relay: 39000/39001/39002/
-/// 39003 (y 39005 pins) reflejando el estado vigente.
-///
 /// Relay-signed group metadata: kinds 39000/39001/39002/39003
 /// (and 39005 for pins) mirroring the group's current state.
 /// These addressable events are how clients learn a NIP-29
@@ -13,11 +10,8 @@ import 'event.dart';
 import 'group_gate.dart';
 import 'sesion.dart';
 
-/// El relay firma 39000/39001/39002/39003 (y 39005 si hay pins o
-/// se pide) reflejando el estado vigente.
-///
 /// Signs and publishes the relay-owned metadata events that
-/// mirror [estado], the group's current rebuilt state. Does
+/// mirror [state], the group's current rebuilt state. Does
 /// nothing when the session has no relay identity to sign with.
 ///
 /// With [metadata] (the default) it publishes kind 39000 with
@@ -28,7 +22,7 @@ import 'sesion.dart';
 /// them; plus kind 39003 listing the roles this relay supports
 /// (`admin` and `moderator`, each with a short description).
 ///
-/// With [miembros] (the default) it publishes kind 39001 with
+/// With [members] (the default) it publishes kind 39001 with
 /// one `p` tag per admin — members holding a privileged role,
 /// sorted by pubkey, their roles sorted after it — and kind
 /// 39002 with one `p` tag per member, sorted by pubkey.
@@ -42,71 +36,69 @@ import 'sesion.dart';
 /// instead of leaving a stale list in place. An event is
 /// stored first and broadcast to the group only when the store
 /// accepts it.
-void publicarEstadoGrupo(Sesion sesion, GroupState estado,
-    {bool metadata = true, bool miembros = true, bool pins = false}) {
-  final identidad = sesion.identidad;
-  if (identidad == null) return;
-  Event firmado(int kind, String content, List<List<String>> tags) {
-    // created_at creciente por kind: en el mismo segundo el
-    // desempate direccionable por id podría dejar la lista vieja.
+void publishGroupState(Sesion session, GroupState state,
+    {bool metadata = true, bool members = true, bool pins = false}) {
+  final identity = session.identidad;
+  if (identity == null) return;
+  Event signed(int kind, String content, List<List<String>> tags) {
     // created_at grows per kind: within the same second, the
     // addressable tie-break by id could keep the old list.
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final filas = sesion.almacen.db.select(
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final rows = session.almacen.db.select(
         'SELECT MAX(created_at) AS m FROM events '
         'WHERE pubkey = ? AND kind = ?',
-        [identidad.publicKey, kind]);
-    final previo = filas.first['m'] as int?;
-    final ts = previo != null && previo >= ahora ? previo + 1 : ahora;
-    return Event.create(identidad.keys,
+        [identity.publicKey, kind]);
+    final previous = rows.first['m'] as int?;
+    final ts = previous != null && previous >= now ? previous + 1 : now;
+    return Event.create(identity.keys,
         kind: kind, content: content, createdAt: ts, tags: tags);
   }
 
-  void emitir(Event e) {
-    if (sesion.almacen.save(e)) broadcastGroup(sesion, e);
+  void emit(Event e) {
+    if (session.almacen.save(e)) broadcastGroup(session, e);
   }
 
   if (metadata) {
-    emitir(firmado(39000, '', [
-      ['d', estado.id],
-      ['name', estado.fields['name'] ?? estado.id],
-      if (estado.fields['picture'] != null)
-        ['picture', estado.fields['picture']!],
-      if (estado.fields['banner'] != null) ['banner', estado.fields['banner']!],
-      if (estado.fields['about'] != null) ['about', estado.fields['about']!],
+    emit(signed(39000, '', [
+      ['d', state.id],
+      ['name', state.fields['name'] ?? state.id],
+      if (state.fields['picture'] != null)
+        ['picture', state.fields['picture']!],
+      if (state.fields['banner'] != null) ['banner', state.fields['banner']!],
+      if (state.fields['about'] != null) ['about', state.fields['about']!],
       for (final flag in ['private', 'restricted', 'hidden', 'closed'])
-        if (estado.flags.contains(flag)) [flag],
-      if (estado.supportedKinds != null)
+        if (state.flags.contains(flag)) [flag],
+      if (state.supportedKinds != null)
         [
           'supported_kinds',
-          for (final k in estado.supportedKinds!) '$k',
+          for (final k in state.supportedKinds!) '$k',
         ],
     ]));
-    emitir(firmado(39003, 'roles soportados por este relay', [
-      ['d', estado.id],
+    emit(signed(39003, 'roles soportados por este relay', [
+      ['d', state.id],
       ['role', 'admin', 'gestiona grupo, miembros y metadata'],
       ['role', 'moderator', 'solo puede borrar eventos del grupo'],
     ]));
   }
-  if (miembros) {
+  if (members) {
     final admins = [
-      for (final entrada in estado.roles.entries)
-        if (entrada.value.any(groupPrivilegedRoles.contains)) entrada,
+      for (final entry in state.roles.entries)
+        if (entry.value.any(groupPrivilegedRoles.contains)) entry,
     ]..sort((a, b) => a.key.compareTo(b.key));
-    emitir(firmado(39001, 'admins del grupo ${estado.id}', [
-      ['d', estado.id],
+    emit(signed(39001, 'admins del grupo ${state.id}', [
+      ['d', state.id],
       for (final a in admins) ['p', a.key, ...a.value.toList()..sort()],
     ]));
-    final lista = estado.members.toList()..sort();
-    emitir(firmado(39002, 'miembros del grupo ${estado.id}', [
-      ['d', estado.id],
-      for (final m in lista) ['p', m],
+    final list = state.members.toList()..sort();
+    emit(signed(39002, 'miembros del grupo ${state.id}', [
+      ['d', state.id],
+      for (final m in list) ['p', m],
     ]));
   }
   if (pins) {
-    emitir(firmado(39005, '', [
-      ['d', estado.id],
-      ...estado.pins,
+    emit(signed(39005, '', [
+      ['d', state.id],
+      ...state.pins,
     ]));
   }
 }

@@ -1,12 +1,8 @@
-/// Reconstrucción del estado de un grupo NIP-29 desde los
-/// eventos guardados (secuencia de moderación + metadata
-/// firmada por este relay), con cache LRU global del almacén.
-///
 /// Rebuilding a NIP-29 group's state from the stored events
 /// (the moderation sequence plus the metadata this relay
 /// signed), backed by the store-wide LRU cache. There is no
 /// separate group table: the stored events are the source of
-/// truth, and [estadoGrupo] replays them whenever the cache
+/// truth, and [groupState] replays them whenever the cache
 /// misses.
 library;
 
@@ -14,29 +10,23 @@ import 'group_state.dart';
 import 'sesion.dart';
 import 'group_tags.dart';
 
-/// Estado reconstruido del grupo [id], o null si no es un grupo
-/// gestionado en este relay.
-///
 /// The rebuilt state of group [id], or null when it is not a
 /// group managed by this relay. Served from the store-wide
 /// LRU cache when present (a hit also marks the entry as
 /// recently used); on a miss the state is rebuilt with
-/// [reconstruirGrupo] and cached, including the null result
+/// [rebuildGroup] and cached, including the null result
 /// for unknown groups, so repeated lookups stay cheap.
 /// Callers that change a group must invalidate its entry.
-GroupState? estadoGrupo(Sesion sesion, String id) {
-  final estados = sesion.cacheGruposGlobal.states;
-  if (estados.containsKey(id)) {
-    return estados[id] as GroupState?; // tocar = reciente (LRU)
+GroupState? groupState(Sesion session, String id) {
+  final states = session.cacheGruposGlobal.states;
+  if (states.containsKey(id)) {
+    return states[id] as GroupState?; // touch = recent (LRU)
   }
-  final estado = reconstruirGrupo(sesion, id);
-  estados.save(id, estado);
-  return estado;
+  final state = rebuildGroup(session, id);
+  states.save(id, state);
+  return state;
 }
 
-/// Reconstruye el estado del grupo [id] desde cero, sin pasar
-/// por la cache; null si el grupo no existe en este relay.
-///
 /// Rebuilds the state of group [id] from scratch, bypassing
 /// the cache; null when the group does not exist on this
 /// relay. Two sources are merged, in this order:
@@ -56,75 +46,73 @@ GroupState? estadoGrupo(Sesion sesion, String id) {
 ///    9002 replaces the metadata and 9010 replaces the pin
 ///    list with its `e`/`a` tags. Kind 9005 (delete-event)
 ///    is part of the sequence but changes no group state.
-GroupState? reconstruirGrupo(Sesion sesion, String id) {
-  final db = sesion.almacen.db;
-  final estado = GroupState(id);
-  // Migración/fork: metadata 39000 firmada por este relay sin
-  // secuencia de moderación local también define el grupo.
+GroupState? rebuildGroup(Sesion session, String id) {
+  final db = session.almacen.db;
+  final state = GroupState(id);
   // Migration/fork: relay-signed 39000 metadata with no local
   // moderation sequence still defines the group.
-  final identidad = sesion.identidad;
-  if (identidad != null) {
+  final identity = session.identidad;
+  if (identity != null) {
     final metas = db.select(
         'SELECT * FROM events WHERE kind IN (39000, 39001, 39002) '
         'AND pubkey = ? AND id IN (SELECT event_id FROM event_tags '
         "WHERE name = 'd' AND value = ?) ORDER BY kind",
-        [identidad.publicKey, id]);
+        [identity.publicKey, id]);
     for (final f in metas) {
       final e = groupEventFromRow(f);
       if (e.kind == 39000) {
-        estado.exists = true;
-        applyGroupMetadata(estado, e);
+        state.exists = true;
+        applyGroupMetadata(state, e);
       } else if (e.kind == 39001) {
         for (final t in groupTags(e, 'p')) {
           if (t.length >= 2) {
-            estado.members.add(t[1]);
-            estado.roles[t[1]] = t.sublist(2).toSet();
+            state.members.add(t[1]);
+            state.roles[t[1]] = t.sublist(2).toSet();
           }
         }
       } else {
         for (final t in groupTags(e, 'p')) {
-          if (t.length >= 2) estado.members.add(t[1]);
+          if (t.length >= 2) state.members.add(t[1]);
         }
       }
     }
   }
-  final filas = db.select(
+  final rows = db.select(
       'SELECT * FROM events WHERE kind IN '
       '(9000, 9001, 9002, 9005, 9007, 9010) AND id IN '
       '(SELECT event_id FROM event_tags WHERE name = ? AND value = ?) '
       'ORDER BY rowid ASC',
       ['h', id]);
-  for (final f in filas) {
+  for (final f in rows) {
     final e = groupEventFromRow(f);
     switch (e.kind) {
       case 9007:
-        estado.exists = true;
-        estado.members.add(e.pubkey);
-        estado.roles[e.pubkey] = {'admin'};
+        state.exists = true;
+        state.members.add(e.pubkey);
+        state.roles[e.pubkey] = {'admin'};
         if (e.tags.any(
             (t) => groupFields.contains(t[0]) || groupFlags.contains(t[0]))) {
-          applyGroupMetadata(estado, e);
+          applyGroupMetadata(state, e);
         }
       case 9000:
         final p = groupTags(e, 'p');
         if (p.isNotEmpty && p.first.length >= 2) {
-          final quien = p.first[1];
-          estado.members.add(quien);
+          final who = p.first[1];
+          state.members.add(who);
           if (p.first.length > 2) {
-            estado.roles[quien] = p.first.sublist(2).toSet();
+            state.roles[who] = p.first.sublist(2).toSet();
           }
         }
       case 9001:
         final p = groupTags(e, 'p');
         if (p.isNotEmpty && p.first.length >= 2) {
-          estado.members.remove(p.first[1]);
-          estado.roles.remove(p.first[1]);
+          state.members.remove(p.first[1]);
+          state.roles.remove(p.first[1]);
         }
       case 9002:
-        applyGroupMetadata(estado, e);
+        applyGroupMetadata(state, e);
       case 9010:
-        estado.pins
+        state.pins
           ..clear()
           ..addAll([
             for (final t in e.tags)
@@ -132,5 +120,5 @@ GroupState? reconstruirGrupo(Sesion sesion, String id) {
           ]);
     }
   }
-  return estado.exists ? estado : null;
+  return state.exists ? state : null;
 }

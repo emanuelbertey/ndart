@@ -16,7 +16,7 @@
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/grupo_nip29.dart';
+import 'package:ndart/nip29_group.dart';
 
 void main() {
   final admin = NostrKeys.generate();

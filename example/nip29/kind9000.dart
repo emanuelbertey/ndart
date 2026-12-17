@@ -10,7 +10,7 @@
 // accepted, so the sequence stays the single source of
 // truth.
 //
-// Importing `grupo_nip29.dart` brings in the whole group
+// Importing `nip29_group.dart` brings in the whole group
 // feature at once (state, caches, validation, tag helpers).
 //
 // Run it from the package root:
@@ -19,7 +19,7 @@
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/grupo_nip29.dart';
+import 'package:ndart/nip29_group.dart';
 
 void main() {
   final admin = NostrKeys.generate();

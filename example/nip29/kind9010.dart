@@ -8,7 +8,7 @@
 // or an `a` pin that is not a coordinate is rejected. The
 // relay stores it in the group's canonical moderation
 // sequence and republishes the rebuilt pin list as kind
-// 39005. Replaying the sequence (see reconstruccion_grupo)
+// 39005. Replaying the sequence (see group_rebuild)
 // applies the latest 9010 and drops every earlier pin. Like
 // every special group event (kinds 9000-9022) it must carry
 // exactly one `h` tag naming the group, and it always gets
@@ -21,7 +21,7 @@
 import 'package:ndart/keys.dart';
 import 'package:ndart/group_state.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/moderacion_grupo.dart';
+import 'package:ndart/group_moderation.dart';
 
 void main() {
   final admin = NostrKeys.generate();
@@ -48,7 +48,7 @@ void main() {
     ],
   );
   print('update-pin-list kind: ${pins.kind}, '
-      'special group event: ${esEventoGrupoEspecial(pins)}');
+      'special group event: ${isSpecialGroupEvent(pins)}');
 
   // What the rebuilt group state keeps from that event: the
   // `e`/`a` tags, in order, as the current pin list.

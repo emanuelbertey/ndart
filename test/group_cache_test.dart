@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/grupo_nip29.dart';
+import 'package:ndart/nip29_group.dart';
 import 'package:ndart/relay_config.dart';
 import 'package:ndart/sesion.dart';
 import 'package:test/test.dart';
@@ -52,14 +52,14 @@ void main() {
       content: '',
       sig: hexOf('sig') + hexOf('sig2'),
     ));
-    expect(estadoGrupo(session, 'club')?.isPrivate, isTrue);
+    expect(groupState(session, 'club')?.isPrivate, isTrue);
     expect(hiddenGroups(session, const {}).messages, {'club'});
 
     // Flood of fake ids (the h tag of any EVENT) and of
     // authenticated sets (each REQ from a new user).
     for (var i = 0; i < 20000; i++) {
       // Alternating sessions: the global budget caps the same.
-      expect(estadoGrupo(i.isEven ? session : other, 'fake-$i'), isNull);
+      expect(groupState(i.isEven ? session : other, 'fake-$i'), isNull);
     }
     expect(session.cacheGrupos.bytes,
         lessThanOrEqualTo(config.groupBytes * 3 ~/ 4));
@@ -72,7 +72,7 @@ void main() {
 
     // After eviction, the real group rebuilds the same and the
     // member keeps seeing what anonymous does not.
-    final club = estadoGrupo(session, 'club');
+    final club = groupState(session, 'club');
     expect(club?.isPrivate, isTrue);
     expect(club?.members, contains(admin));
     expect(hiddenGroups(session, {admin}).messages, isEmpty);

@@ -17,7 +17,7 @@
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/moderacion_grupo.dart';
+import 'package:ndart/group_moderation.dart';
 import 'package:ndart/group_validation.dart';
 
 void main() {
@@ -35,7 +35,7 @@ void main() {
     ],
   );
   print('edit-metadata kind: ${edit.kind}, '
-      'special group event: ${esEventoGrupoEspecial(edit)}, '
+      'special group event: ${isSpecialGroupEvent(edit)}, '
       'metadata valid: ${invalidGroupMetadataReason(edit) == null}');
 
   // A regular chat message is not a special group event:
@@ -49,7 +49,7 @@ void main() {
     ],
   );
   print('chat kind: ${chat.kind}, '
-      'special group event: ${esEventoGrupoEspecial(chat)}');
+      'special group event: ${isSpecialGroupEvent(chat)}');
 
   // An empty metadata field is rejected.
   final emptyName = Event.create(
