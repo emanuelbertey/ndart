@@ -35,10 +35,10 @@ void main() {
     final cCurioso = await rt.conectar();
 
     String cifrar(NostrKeys de, NostrKeys para, Object pedido) =>
-        cifrarParaNip44(jsonEncode(pedido), de.privateKey, para.publicKey);
+        encryptForNip44(jsonEncode(pedido), de.privateKey, para.publicKey);
     Map<String, dynamic> descifrar(
             NostrKeys yo, NostrKeys otro, String payload) =>
-        jsonDecode(descifrarDeNip44(payload, yo.privateKey, otro.publicKey))
+        jsonDecode(decryptFromNip44(payload, yo.privateKey, otro.publicKey))
             as Map<String, dynamic>;
 
     // Pedir 24133 sin autenticar: AUTH + CLOSED auth-required.

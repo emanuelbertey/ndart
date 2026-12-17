@@ -38,7 +38,7 @@ void main() {
     final cAnon = await rt.conectar();
 
     String cifrar(String texto) =>
-        cifrarParaNip44(texto, ana.privateKey, ana.publicKey);
+        encryptForNip44(texto, ana.privateKey, ana.publicKey);
     final borradorJson = jsonEncode({
       'kind': 30023,
       'created_at': ahora,
@@ -122,7 +122,7 @@ void main() {
         {borrador.id, checkpoint.id, privados.id});
     final servido = r.eventos.firstWhere((e) => e['id'] == borrador.id);
     expect(
-        descifrarDeNip44(
+        decryptFromNip44(
             servido['content'] as String, ana.privateKey, ana.publicKey),
         borradorJson);
     r = await pedir(cAna, 'q-k', {

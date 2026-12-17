@@ -115,7 +115,7 @@ const _tagsRuteo = {'expiration', 'nonce', '-'};
 String? invalidRemoteSigningReason(Event evento) {
   if (!isRemoteSigning(evento.kind)) return null;
   String invalido(String detalle) => 'invalid: $detalle (NIP-46)';
-  if (!esPayloadNip44Valido(evento.content)) {
+  if (!isValidNip44Payload(evento.content)) {
     return invalido('kind 24133 sin payload NIP-44 v2 válido en content');
   }
   String? destinatario;

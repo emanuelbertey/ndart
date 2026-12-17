@@ -41,16 +41,16 @@ void main() {
   final seal = Event.create(
     beto,
     kind: 13,
-    content: cifrarParaNip44(jsonEncode(rumor), beto.privateKey, ana.publicKey),
+    content: encryptForNip44(jsonEncode(rumor), beto.privateKey, ana.publicKey),
     createdAt: now - 3600,
   );
 
   print('seal kind: ${seal.kind}, tags: ${seal.tags}');
-  print('payload shape valid: ${esPayloadNip44Valido(seal.content)}');
+  print('payload shape valid: ${isValidNip44Payload(seal.content)}');
 
   // Ana opens the seal and reaches the rumor.
   final opened =
-      jsonDecode(descifrarDeNip44(seal.content, ana.privateKey, seal.pubkey))
+      jsonDecode(decryptFromNip44(seal.content, ana.privateKey, seal.pubkey))
           as Map;
   print('rumor kind: ${opened['kind']}, content: ${opened['content']}');
 }

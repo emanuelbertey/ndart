@@ -32,7 +32,7 @@ void main() {
   // Encrypt the raw 32-byte private key. logN 16 is the
   // default (64 MiB of scrypt work); the security byte 2
   // means no record is kept of how the key was handled.
-  final backup = cifrarClavePrivadaNip49(
+  final backup = encryptPrivateKeyNip49(
     hexToBytes(keys.privateKey),
     password,
   );
@@ -41,8 +41,8 @@ void main() {
 
   // The password recovers the same key, plus the security
   // byte and the logN that were used.
-  final recovered = descifrarClavePrivadaNip49(backup, password);
-  print('security byte: ${recovered.seguridad}');
+  final recovered = decryptPrivateKeyNip49(backup, password);
+  print('security byte: ${recovered.security}');
   print('logN: ${recovered.logN}');
   final restored = NostrKeys.fromPrivateKey(bytesToHex(recovered.privateKey));
   print('same identity: ${restored.publicKey == keys.publicKey}');
@@ -61,7 +61,7 @@ void main() {
   // A wrong password fails the Poly1305 tag instead of
   // returning a wrong key.
   try {
-    descifrarClavePrivadaNip49(backup, 'wrong password');
+    decryptPrivateKeyNip49(backup, 'wrong password');
     print('wrong password accepted: true');
   } on FormatException catch (e) {
     print('wrong password rejected: ${e.message}');

@@ -27,18 +27,18 @@ void main() {
   final nonceUno = [...List.filled(31, 0), 1];
 
   test('clave de conversación oficial y simétrica', () {
-    expect(bytesToHex(claveConversacionNip44(sec1, pub2)), conversacionHex);
-    expect(bytesToHex(claveConversacionNip44(sec2, pub1)), conversacionHex);
+    expect(bytesToHex(conversationKeyNip44(sec1, pub2)), conversacionHex);
+    expect(bytesToHex(conversationKeyNip44(sec2, pub1)), conversacionHex);
   });
 
   test('payload oficial exacto y vuelta', () {
-    final payload = cifrarNip44('a', conversacion, nonce: nonceUno);
+    final payload = encryptNip44('a', conversacion, nonce: nonceUno);
     expect(
         payload,
         'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABee0G5VSK0/9YypIObAt'
         'DKfYEAjD35uVkHyB0F4DwrcNaCXlCWZKaArsGrY6M9wnuTMxWfp1RTN9Xga8no'
         '+kF5Vsb');
-    expect(descifrarNip44(payload, conversacion), 'a');
+    expect(decryptNip44(payload, conversacion), 'a');
   });
 
   test('ida y vuelta entre dos claves, unicode y bordes de relleno', () {
@@ -51,23 +51,23 @@ void main() {
       'x' * 257,
       'x' * 1000,
     ]) {
-      final payload = cifrarParaNip44(texto, sec1, pub2);
-      expect(descifrarDeNip44(payload, sec2, pub1), texto);
+      final payload = encryptForNip44(texto, sec1, pub2);
+      expect(decryptFromNip44(payload, sec2, pub1), texto);
     }
     // Nonce aleatorio: dos cifrados del mismo texto difieren.
-    expect(cifrarParaNip44('hola', sec1, pub2),
-        isNot(cifrarParaNip44('hola', sec1, pub2)));
+    expect(encryptForNip44('hola', sec1, pub2),
+        isNot(encryptForNip44('hola', sec1, pub2)));
   });
 
   test('largo de relleno según la spec', () {
-    expect(largoRellenoNip44(1), 32);
-    expect(largoRellenoNip44(32), 32);
-    expect(largoRellenoNip44(33), 64);
-    expect(largoRellenoNip44(256), 256);
-    expect(largoRellenoNip44(257), 320);
-    expect(largoRellenoNip44(65535), 65536);
-    expect(largoRellenoNip44(65536), 65536);
-    expect(largoRellenoNip44(65537), 81920);
+    expect(paddedLengthNip44(1), 32);
+    expect(paddedLengthNip44(32), 32);
+    expect(paddedLengthNip44(33), 64);
+    expect(paddedLengthNip44(256), 256);
+    expect(paddedLengthNip44(257), 320);
+    expect(paddedLengthNip44(65535), 65536);
+    expect(paddedLengthNip44(65536), 65536);
+    expect(paddedLengthNip44(65537), 81920);
   });
 
   test('prefijo extendido: sha256 del payload oficial', () {
@@ -79,36 +79,36 @@ void main() {
     };
     for (final caso in casos.entries) {
       final texto = 'a' * caso.key;
-      final payload = cifrarNip44(texto, conversacion, nonce: nonceUno);
+      final payload = encryptNip44(texto, conversacion, nonce: nonceUno);
       expect(sha256.convert(utf8.encode(payload)).toString(), caso.value,
           reason: 'largo ${caso.key}');
-      expect(descifrarNip44(payload, conversacion), texto);
+      expect(decryptNip44(payload, conversacion), texto);
     }
   });
 
   test('rechazos: vacío, versión, MAC, clave y pubkey inválida', () {
-    expect(() => cifrarNip44('', conversacion), throwsArgumentError);
+    expect(() => encryptNip44('', conversacion), throwsArgumentError);
     expect(
-        () => descifrarNip44('#loquesea', conversacion), throwsFormatException);
-    expect(() => descifrarNip44('Ag==', conversacion), throwsFormatException);
-    final payload = cifrarNip44('secreto', conversacion);
+        () => decryptNip44('#loquesea', conversacion), throwsFormatException);
+    expect(() => decryptNip44('Ag==', conversacion), throwsFormatException);
+    final payload = encryptNip44('secreto', conversacion);
     final crudo = base64.decode(payload);
     crudo[40] ^= 1; // tocar el cifrado rompe el MAC
-    expect(() => descifrarNip44(base64.encode(crudo), conversacion),
+    expect(() => decryptNip44(base64.encode(crudo), conversacion),
         throwsFormatException);
-    final otra = claveConversacionNip44(sec1, pub1);
-    expect(() => descifrarNip44(payload, otra), throwsFormatException);
+    final otra = conversationKeyNip44(sec1, pub1);
+    expect(() => decryptNip44(payload, otra), throwsFormatException);
     final versionMala = base64.decode(payload)..[0] = 3;
-    expect(() => descifrarNip44(base64.encode(versionMala), conversacion),
+    expect(() => decryptNip44(base64.encode(versionMala), conversacion),
         throwsFormatException);
     expect(
-        () => claveConversacionNip44(
+        () => conversationKeyNip44(
             sec1,
             'ffffffffffffffffffffffffffffffffffffffffffffffffffffffff'
             'ffffffff'),
         throwsFormatException);
     expect(
-        () => claveConversacionNip44(
+        () => conversationKeyNip44(
             '00000000000000000000000000000000000000000000000000000000'
             '00000000',
             pub2),

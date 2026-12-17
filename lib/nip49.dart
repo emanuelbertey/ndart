@@ -1,17 +1,3 @@
-/// NIP-49: clave privada cifrada con contraseña (`ncryptsec`),
-/// librería de cliente como NIP-19/44 — el relay nunca ve la
-/// clave privada ni la contraseña, y un ncryptsec no se
-/// publica en el relay (la spec lo desaconseja: juntar muchos
-/// facilita crackearlos). Contraseña normalizada NFKC
-/// (nfkc_normalization.dart), clave simétrica scrypt
-/// (scrypt.dart, r=8, p=1) y XChaCha20-Poly1305
-/// (xchacha20_poly1305.dart) con el byte de seguridad como
-/// dato asociado; carga de 91 bytes en bech32.
-///
-/// logN por defecto 16 (64 MiB, tabla de la spec) y tope 20
-/// (1 GiB) también al descifrar: un ncryptsec ajeno con logN
-/// inflado no puede pedir 4 GiB para tumbar el proceso.
-///
 /// NIP-49: a private key encrypted with a password
 /// (`ncryptsec`), client-side library code like NIP-19/44 —
 /// the relay never sees the private key or the password,
@@ -41,101 +27,91 @@ import 'xchacha20_poly1305.dart';
 
 /// Highest accepted scrypt logN, when encrypting and when
 /// decrypting alike (see the library doc above).
-const logNMaximoNip49 = 20;
+const maxLogNNip49 = 20;
 
-Uint8List _aleatorios(int n) {
+Uint8List _randomBytes(int n) {
   final rnd = Random.secure();
   return Uint8List.fromList(List.generate(n, (_) => rnd.nextInt(256)));
 }
 
-Uint8List _claveSimetrica(String password, List<int> sal, int logN) =>
-    scrypt(utf8.encode(normalizeNfkc(password)), sal, logN: logN);
+Uint8List _symmetricKey(String password, List<int> salt, int logN) =>
+    scrypt(utf8.encode(normalizeNfkc(password)), salt, logN: logN);
 
-/// Cifra la clave privada cruda de 32 bytes con [password].
-/// [seguridad]: 0 si se sabe que se manejó insegura, 1 si no,
-/// 2 si no se lleva registro (defecto). [sal] y [nonce] solo
-/// para tests deterministas; en uso real van aleatorios.
-///
 /// Encrypts the raw 32-byte private key with [password]
-/// and returns the `ncryptsec` string. [seguridad] is the
+/// and returns the `ncryptsec` string. [security] is the
 /// security byte: 0 if the key is known to have been
 /// handled insecurely, 1 if it was not, 2 if no record is
-/// kept (the default). [sal] (salt, 16 bytes) and [nonce]
+/// kept (the default). [salt] (16 bytes) and [nonce]
 /// (24 bytes) exist only for deterministic tests; in real
 /// use they are drawn at random. Throws [ArgumentError]
 /// for a key that is not 32 bytes, a logN outside 1 to
-/// [logNMaximoNip49], or a security byte outside 0 to 2.
-String cifrarClavePrivadaNip49(List<int> privada, String password,
-    {int logN = 16, int seguridad = 2, List<int>? sal, List<int>? nonce}) {
-  if (privada.length != 32) {
+/// [maxLogNNip49], or a security byte outside 0 to 2.
+String encryptPrivateKeyNip49(List<int> privateKey, String password,
+    {int logN = 16, int security = 2, List<int>? salt, List<int>? nonce}) {
+  if (privateKey.length != 32) {
     throw ArgumentError('NIP-49: la clave privada son 32 bytes crudos');
   }
-  if (logN < 1 || logN > logNMaximoNip49) {
-    throw ArgumentError('NIP-49: logN entre 1 y $logNMaximoNip49');
+  if (logN < 1 || logN > maxLogNNip49) {
+    throw ArgumentError('NIP-49: logN entre 1 y $maxLogNNip49');
   }
-  if (seguridad < 0 || seguridad > 2) {
+  if (security < 0 || security > 2) {
     throw ArgumentError('NIP-49: byte de seguridad 0, 1 o 2');
   }
-  final salReal = sal ?? _aleatorios(16);
-  final nonceReal = nonce ?? _aleatorios(24);
-  if (salReal.length != 16 || nonceReal.length != 24) {
+  final actualSalt = salt ?? _randomBytes(16);
+  final actualNonce = nonce ?? _randomBytes(24);
+  if (actualSalt.length != 16 || actualNonce.length != 24) {
     throw ArgumentError('NIP-49: sal de 16 bytes y nonce de 24');
   }
-  final clave = _claveSimetrica(password, salReal, logN);
+  final key = _symmetricKey(password, actualSalt, logN);
   try {
-    final cifrado =
-        encryptXChaCha20Poly1305(clave, nonceReal, privada, [seguridad]);
+    final ciphertext =
+        encryptXChaCha20Poly1305(key, actualNonce, privateKey, [security]);
     return bech32Encode('ncryptsec', [
-      2, // versión
+      2, // version
       logN,
-      ...salReal,
-      ...nonceReal,
-      seguridad,
-      ...cifrado,
+      ...actualSalt,
+      ...actualNonce,
+      security,
+      ...ciphertext,
     ]);
   } finally {
-    clave.fillRange(0, clave.length, 0);
+    key.fillRange(0, key.length, 0);
   }
 }
 
-/// Descifra un `ncryptsec` con [password]: devuelve la clave
-/// privada cruda, el byte de seguridad y el logN usado. Lanza
-/// FormatException si el formato no es NIP-49 o la contraseña
-/// no da (tag Poly1305).
-///
 /// Decrypts an `ncryptsec` with [password]: returns the
 /// raw private key, the security byte and the logN that
 /// was used. Throws [FormatException] if the format is
 /// not NIP-49 (wrong prefix, payload, version, logN or
 /// security byte) or the password does not match (the
 /// Poly1305 tag fails).
-({Uint8List privateKey, int seguridad, int logN}) descifrarClavePrivadaNip49(
+({Uint8List privateKey, int security, int logN}) decryptPrivateKeyNip49(
     String ncryptsec, String password) {
-  final (hrp, carga) = bech32Decode(ncryptsec);
-  if (hrp != 'ncryptsec' || carga.length != 91) {
+  final (hrp, payload) = bech32Decode(ncryptsec);
+  if (hrp != 'ncryptsec' || payload.length != 91) {
     throw const FormatException(
         'NIP-49: no es un ncryptsec de 91 bytes de carga');
   }
-  if (carga[0] != 2) {
-    throw FormatException('NIP-49: versión ${carga[0]} no soportada');
+  if (payload[0] != 2) {
+    throw FormatException('NIP-49: versión ${payload[0]} no soportada');
   }
-  final logN = carga[1];
-  if (logN < 1 || logN > logNMaximoNip49) {
+  final logN = payload[1];
+  if (logN < 1 || logN > maxLogNNip49) {
     throw FormatException(
-        'NIP-49: logN $logN fuera de rango (tope $logNMaximoNip49)');
+        'NIP-49: logN $logN fuera de rango (tope $maxLogNNip49)');
   }
-  final sal = carga.sublist(2, 18);
-  final nonce = carga.sublist(18, 42);
-  final seguridad = carga[42];
-  if (seguridad > 2) {
-    throw FormatException('NIP-49: byte de seguridad $seguridad inválido');
+  final salt = payload.sublist(2, 18);
+  final nonce = payload.sublist(18, 42);
+  final security = payload[42];
+  if (security > 2) {
+    throw FormatException('NIP-49: byte de seguridad $security inválido');
   }
-  final clave = _claveSimetrica(password, sal, logN);
+  final key = _symmetricKey(password, salt, logN);
   try {
-    final privada =
-        decryptXChaCha20Poly1305(clave, nonce, carga.sublist(43), [seguridad]);
-    return (privateKey: privada, seguridad: seguridad, logN: logN);
+    final privateKey =
+        decryptXChaCha20Poly1305(key, nonce, payload.sublist(43), [security]);
+    return (privateKey: privateKey, security: security, logN: logN);
   } finally {
-    clave.fillRange(0, clave.length, 0);
+    key.fillRange(0, key.length, 0);
   }
 }

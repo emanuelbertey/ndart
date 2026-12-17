@@ -282,7 +282,7 @@ String? _motivoAsercion(Event evento) {
 }
 
 String? _motivoProveedores(Event evento) {
-  if (evento.content.isNotEmpty && !esPayloadNip44Valido(evento.content)) {
+  if (evento.content.isNotEmpty && !isValidNip44Payload(evento.content)) {
     return _invalido('lista privada de proveedores 10040 en '
         'texto plano: va cifrada NIP-44 en content');
   }

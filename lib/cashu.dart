@@ -155,7 +155,7 @@ String? invalidCashuReason(Event evento) {
   // entra como payload NIP-44 v2, nunca en texto plano.
   // The content is money or the key that unlocks it: it only
   // gets in as a NIP-44 v2 payload, never in plaintext.
-  if (!esPayloadNip44Valido(evento.content)) {
+  if (!isValidNip44Payload(evento.content)) {
     return _invalido('kind ${evento.kind} sin payload NIP-44 v2 '
         'válido en content: el estado de la billetera va '
         'cifrado a la propia clave');

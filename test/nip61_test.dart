@@ -144,7 +144,7 @@ void main() {
     // Cobro: historial 7376 cifrado a Beto, e redeemed + p Ana.
     final cobro = Event.create(beto,
         kind: 7376,
-        content: cifrarParaNip44(
+        content: encryptForNip44(
             jsonEncode([
               ['direction', 'in'],
               ['amount', '3'],
@@ -557,7 +557,7 @@ void main() {
       (
         beto,
         7376,
-        cifrarParaNip44('x', beto.privateKey, beto.publicKey),
+        encryptForNip44('x', beto.privateKey, beto.publicKey),
         [
           ['p', ana.publicKey]
         ],
@@ -566,7 +566,7 @@ void main() {
       (
         beto,
         7376,
-        cifrarParaNip44('x', beto.privateKey, beto.publicKey),
+        encryptForNip44('x', beto.privateKey, beto.publicKey),
         [
           ['e', nutzap.id, '', 'redeemed'],
           ['p', 'no-hex']

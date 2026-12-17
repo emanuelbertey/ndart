@@ -26,7 +26,7 @@ void main() {
   final pedido = Event.create(
     cliente,
     kind: kindRemoteSigning,
-    content: cifrarParaNip44(
+    content: encryptForNip44(
       jsonEncode({
         'id': 'req-1',
         'method': 'connect',
@@ -48,7 +48,7 @@ void main() {
   print('filter asks for 24133: ${requestsRemoteSigning([24133])}');
 
   // The signer decrypts what the relay could not.
-  final claro = descifrarDeNip44(
+  final claro = decryptFromNip44(
     pedido.content,
     firmante.privateKey,
     cliente.publicKey,

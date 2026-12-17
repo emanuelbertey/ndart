@@ -33,7 +33,7 @@ void main() {
     final cLector = await rt.conectar();
 
     String cifrar(String texto) =>
-        cifrarParaNip44(texto, ana.privateKey, ana.publicKey);
+        encryptForNip44(texto, ana.privateKey, ana.publicKey);
 
     cLector.enviar([
       'REQ',
@@ -120,7 +120,7 @@ void main() {
         containsAll([billetera.id, token.id]));
     final servida = pedido.eventos.firstWhere((e) => e['id'] == billetera.id);
     expect(
-        descifrarDeNip44(
+        decryptFromNip44(
             servida['content'] as String, ana.privateKey, ana.publicKey),
         billeteraJson);
 

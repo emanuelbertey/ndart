@@ -110,13 +110,13 @@ String? invalidGiftWrapReason(Event evento) {
     if (evento.tags.isNotEmpty) {
       return invalido('sello kind 13 con tags: deben ir vacíos');
     }
-    if (!esPayloadNip44Valido(evento.content)) {
+    if (!isValidNip44Payload(evento.content)) {
       return invalido('sello kind 13 sin payload NIP-44 v2 válido');
     }
     return null;
   }
   if (!isGiftWrap(evento.kind)) return null;
-  if (!esPayloadNip44Valido(evento.content)) {
+  if (!isValidNip44Payload(evento.content)) {
     return invalido(
         'gift wrap kind ${evento.kind} sin payload NIP-44 v2 válido');
   }

@@ -179,12 +179,12 @@ class _Nip44Ventana implements CifradoVentanaNostr {
 
   @override
   Future<String> encrypt(String pubkey, String plaintext) async =>
-      cifrarNip44(plaintext, claveConversacionNip44(_claves.privateKey, pubkey));
+      encryptNip44(plaintext, conversationKeyNip44(_claves.privateKey, pubkey));
 
   @override
   Future<String> decrypt(String pubkey, String ciphertext) async =>
-      descifrarNip44(
-          ciphertext, claveConversacionNip44(_claves.privateKey, pubkey));
+      decryptNip44(
+          ciphertext, conversationKeyNip44(_claves.privateKey, pubkey));
 }
 
 /// Ventana local de cliente: la privada vive solo acá, del lado

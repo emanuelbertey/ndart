@@ -22,12 +22,12 @@ void main() {
   final sec = List.generate(32, (i) => i + 1);
 
   test('vector oficial: descifra con la contraseña de la spec', () {
-    final r = descifrarClavePrivadaNip49(vector, 'nostr');
+    final r = decryptPrivateKeyNip49(vector, 'nostr');
     expect(bytesToHex(r.privateKey),
         '3501454135014541350145413501453fefb02227e449e57cf4d3a3ce05378683');
     expect(r.logN, 16);
-    expect(r.seguridad, inInclusiveRange(0, 2));
-    expect(() => descifrarClavePrivadaNip49(vector, 'otra'),
+    expect(r.security, inInclusiveRange(0, 2));
+    expect(() => decryptPrivateKeyNip49(vector, 'otra'),
         throwsFormatException);
   });
 
@@ -58,10 +58,10 @@ void main() {
   });
 
   test('cifrado determinista igual al banco Python', () {
-    final nc = cifrarClavePrivadaNip49(sec, 'mate amargo',
+    final nc = encryptPrivateKeyNip49(sec, 'mate amargo',
         logN: 10,
-        seguridad: 1,
-        sal: List.generate(16, (i) => i),
+        security: 1,
+        salt: List.generate(16, (i) => i),
         nonce: List.generate(24, (i) => i));
     expect(
         nc,
@@ -69,48 +69,48 @@ void main() {
         'cszyfpx9q4zctszm9qwkan39g6k0p00wmdj8yyzsv04ml29mwtnhkcvf9ca27cqpd'
         'qk3yzj3kc58ghp788y79pn23kcve0lgth');
     expect(nc.length, 162);
-    final r = descifrarClavePrivadaNip49(nc, 'mate amargo');
+    final r = decryptPrivateKeyNip49(nc, 'mate amargo');
     expect(r.privateKey, sec);
-    expect(r.seguridad, 1);
+    expect(r.security, 1);
     expect(r.logN, 10);
   });
 
   test('ida y vuelta: contraseña unicode cruda y normalizada', () {
-    final nc = cifrarClavePrivadaNip49(sec, '\u212b\u2126\u1e9b\u0323',
-        logN: 10, seguridad: 0);
-    final r = descifrarClavePrivadaNip49(nc, '\u00c5\u03a9\u1e69');
+    final nc = encryptPrivateKeyNip49(sec, '\u212b\u2126\u1e9b\u0323',
+        logN: 10, security: 0);
+    final r = decryptPrivateKeyNip49(nc, '\u00c5\u03a9\u1e69');
     expect(r.privateKey, sec);
-    expect(r.seguridad, 0);
+    expect(r.security, 0);
     // Aleatorio: dos cifrados de lo mismo difieren.
-    expect(cifrarClavePrivadaNip49(sec, 'x', logN: 10),
-        isNot(cifrarClavePrivadaNip49(sec, 'x', logN: 10)));
+    expect(encryptPrivateKeyNip49(sec, 'x', logN: 10),
+        isNot(encryptPrivateKeyNip49(sec, 'x', logN: 10)));
   });
 
   test('rechazos: formato, versión, logN inflado, AAD tocado', () {
-    final nc = cifrarClavePrivadaNip49(sec, 'mate', logN: 10);
+    final nc = encryptPrivateKeyNip49(sec, 'mate', logN: 10);
     final (_, carga) = bech32Decode(nc);
     String conCarga(List<int> c) => bech32Encode('ncryptsec', c);
-    expect(() => descifrarClavePrivadaNip49('nsec1qqqq', 'mate'),
+    expect(() => decryptPrivateKeyNip49('nsec1qqqq', 'mate'),
         throwsFormatException);
     expect(
-        () => descifrarClavePrivadaNip49(
+        () => decryptPrivateKeyNip49(
             conCarga([3, ...carga.sublist(1)]), 'mate'),
         throwsFormatException);
     // logN=22 pediría 4 GiB: se rechaza antes de derivar.
     expect(
-        () => descifrarClavePrivadaNip49(
+        () => decryptPrivateKeyNip49(
             conCarga([2, 22, ...carga.sublist(2)]), 'mate'),
         throwsFormatException);
     // Byte de seguridad tocado: el AAD ya no coincide con el tag.
     final tocada = [...carga];
     tocada[42] = tocada[42] == 0 ? 1 : 0;
-    expect(() => descifrarClavePrivadaNip49(conCarga(tocada), 'mate'),
+    expect(() => decryptPrivateKeyNip49(conCarga(tocada), 'mate'),
         throwsFormatException);
-    expect(() => cifrarClavePrivadaNip49(sec.sublist(1), 'mate'),
+    expect(() => encryptPrivateKeyNip49(sec.sublist(1), 'mate'),
         throwsArgumentError);
-    expect(() => cifrarClavePrivadaNip49(sec, 'mate', logN: 21),
+    expect(() => encryptPrivateKeyNip49(sec, 'mate', logN: 21),
         throwsArgumentError);
-    expect(() => cifrarClavePrivadaNip49(sec, 'mate', seguridad: 3),
+    expect(() => encryptPrivateKeyNip49(sec, 'mate', security: 3),
         throwsArgumentError);
   });
 

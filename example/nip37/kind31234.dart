@@ -47,7 +47,7 @@ void main() {
   final borrador = Event.create(
     claves,
     kind: 31234,
-    content: cifrarParaNip44(borradorJson, claves.privateKey, claves.publicKey),
+    content: encryptForNip44(borradorJson, claves.privateKey, claves.publicKey),
     tags: [
       ['d', 'draft-1'],
       ['k', '30023'],
@@ -59,7 +59,7 @@ void main() {
   print('is a NIP-37 kind: ${isDraft(borrador.kind)}');
   print('draft valid: ${invalidDraftReason(borrador) == null}');
   print('decrypts back: '
-      '${descifrarDeNip44(borrador.content, claves.privateKey, claves.publicKey) == borradorJson}');
+      '${decryptFromNip44(borrador.content, claves.privateKey, claves.publicKey) == borradorJson}');
 
   // Deleting the draft: same `d`, empty content. Other
   // devices of the author read this as "draft deleted".

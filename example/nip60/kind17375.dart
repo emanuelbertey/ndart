@@ -37,7 +37,7 @@ void main() {
   final valid = Event.create(
     claves,
     kind: kindCashuWallet,
-    content: cifrarParaNip44(walletTags, claves.privateKey, claves.publicKey),
+    content: encryptForNip44(walletTags, claves.privateKey, claves.publicKey),
   );
   // Null means well formed (or not a NIP-60 kind).
   print('wallet event id: ${valid.id}');
@@ -47,7 +47,7 @@ void main() {
   final invalid = Event.create(
     claves,
     kind: kindCashuWallet,
-    content: cifrarParaNip44(walletTags, claves.privateKey, claves.publicKey),
+    content: encryptForNip44(walletTags, claves.privateKey, claves.publicKey),
     // A public mint tag leaks what the encryption protects.
     tags: [
       ['mint', 'https://mint.ejemplo.com'],

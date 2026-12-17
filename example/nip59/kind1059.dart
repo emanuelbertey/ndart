@@ -54,7 +54,7 @@ void main() {
   final seal = Event.create(
     beto,
     kind: 13,
-    content: cifrarParaNip44(jsonEncode(rumor), beto.privateKey, ana.publicKey),
+    content: encryptForNip44(jsonEncode(rumor), beto.privateKey, ana.publicKey),
     createdAt: now - 3600,
   );
 
@@ -64,7 +64,7 @@ void main() {
   final wrap = Event.create(
     throwaway,
     kind: 1059,
-    content: cifrarParaNip44(
+    content: encryptForNip44(
         jsonEncode(seal.toJson()), throwaway.privateKey, ana.publicKey),
     createdAt: now - 7200,
     tags: [
@@ -83,11 +83,11 @@ void main() {
 
   // Ana opens the wrap, then the seal, and reaches the rumor.
   final openedSeal =
-      jsonDecode(descifrarDeNip44(wrap.content, ana.privateKey, wrap.pubkey))
+      jsonDecode(decryptFromNip44(wrap.content, ana.privateKey, wrap.pubkey))
           as Map;
   print('seal kind: ${openedSeal['kind']}, tags: ${openedSeal['tags']}');
   print('seal author is beto: ${openedSeal['pubkey'] == beto.publicKey}');
-  final openedRumor = jsonDecode(descifrarDeNip44(
+  final openedRumor = jsonDecode(decryptFromNip44(
       openedSeal['content'] as String, ana.privateKey, beto.publicKey)) as Map;
   print(
       'rumor kind: ${openedRumor['kind']}, content: ${openedRumor['content']}');

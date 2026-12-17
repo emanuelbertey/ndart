@@ -168,7 +168,7 @@ String? invalidDraftReason(Event evento) {
       // Vacío = borrador borrado; si no, payload NIP-44 v2.
       // Empty means the draft was deleted; otherwise the
       // content must be a NIP-44 v2 payload.
-      if (evento.content.isNotEmpty && !esPayloadNip44Valido(evento.content)) {
+      if (evento.content.isNotEmpty && !isValidNip44Payload(evento.content)) {
         return invalido('borrador kind 31234 sin payload NIP-44 '
             'v2 válido (vacío solo para señalar borrado)');
       }
@@ -208,7 +208,7 @@ String? invalidDraftReason(Event evento) {
       }
       final motivoK = _motivoTagsK(evento, requerido: false);
       if (motivoK != null) return motivoK;
-      if (!esPayloadNip44Valido(evento.content)) {
+      if (!isValidNip44Payload(evento.content)) {
         return invalido('checkpoint kind 1234 sin payload '
             'NIP-44 v2 válido');
       }
@@ -222,7 +222,7 @@ String? invalidDraftReason(Event evento) {
               '"${t[0]}" la filtraría');
         }
       }
-      if (!esPayloadNip44Valido(evento.content)) {
+      if (!isValidNip44Payload(evento.content)) {
         return invalido('kind 10013 sin payload NIP-44 v2 válido '
             'con los tags relay privados');
       }

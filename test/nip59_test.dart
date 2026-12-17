@@ -38,13 +38,13 @@ void main() {
       ..remove('sig');
     final sello = Event.create(beto,
         kind: 13,
-        content: cifrarParaNip44(jsonEncode(rumor), beto.privateKey, ana.publicKey),
+        content: encryptForNip44(jsonEncode(rumor), beto.privateKey, ana.publicKey),
         createdAt: ahora - 3600);
     Event envolver(int kind, int creado) {
       final efimera = NostrKeys.generate();
       return Event.create(efimera,
           kind: kind,
-          content: cifrarParaNip44(
+          content: encryptForNip44(
               jsonEncode(sello.toJson()), efimera.privateKey, ana.publicKey),
           createdAt: creado,
           tags: [
@@ -63,11 +63,11 @@ void main() {
       'kinds': [1059]
     });
     expect(r.eventos.map((e) => e['id']), [wrap.id]);
-    final selloAbierto = jsonDecode(descifrarDeNip44(
+    final selloAbierto = jsonDecode(decryptFromNip44(
         r.eventos.single['content'] as String, ana.privateKey, wrap.pubkey));
     expect(selloAbierto['kind'], 13);
     expect(selloAbierto['tags'], isEmpty);
-    final rumorAbierto = jsonDecode(descifrarDeNip44(
+    final rumorAbierto = jsonDecode(decryptFromNip44(
         selloAbierto['content'] as String,
         ana.privateKey,
         selloAbierto['pubkey'] as String));

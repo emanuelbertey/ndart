@@ -140,7 +140,7 @@ void main() {
     ]);
     final privado = Event.create(otroProveedor,
         kind: 10040,
-        content: cifrarParaNip44(
+        content: encryptForNip44(
             listaPrivada, otroProveedor.privateKey, otroProveedor.publicKey),
         createdAt: ahora + 7);
     expect((await publicar(cProv, privado))[2], isTrue);
@@ -169,7 +169,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {proveedores.id, privado.id});
     final servidoPrivado = r.eventos.firstWhere((e) => e['id'] == privado.id);
     expect(
-        descifrarDeNip44(servidoPrivado['content'] as String,
+        decryptFromNip44(servidoPrivado['content'] as String,
             otroProveedor.privateKey, otroProveedor.publicKey),
         listaPrivada);
     print('REQ: reemplazo vigente, #d/#k exactos, 10040 '

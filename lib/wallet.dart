@@ -319,10 +319,10 @@ String? _motivoPrivadoInvalido(Event evento, String Function(String) invalido) {
   // Respuesta sin tag: va cifrada con el esquema que pidió el
   // cliente y no siempre lo declara; vale cualquiera de los dos.
   final formaOk = kind == kindResponseWallet && esquema == null
-      ? esPayloadNip44Valido(evento.content) ||
+      ? isValidNip44Payload(evento.content) ||
           _esPayloadNip04Valido(evento.content)
       : efectivo == 'nip44_v2'
-          ? esPayloadNip44Valido(evento.content)
+          ? isValidNip44Payload(evento.content)
           : _esPayloadNip04Valido(evento.content);
   if (!formaOk) {
     return invalido('kind $kind sin payload $efectivo válido en content');

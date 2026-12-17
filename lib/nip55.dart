@@ -560,13 +560,13 @@ class FirmanteAndroidLocal {
             result: firmado.sig, id: s.id, event: jsonEncode(firmado.toJson()));
       case MetodoNip55.nip44Encrypt:
         return ResultadoNip55(
-            result: cifrarNip44(
-                s.payload, claveConversacionNip44(_claves.privateKey, s.pubkey!)),
+            result: encryptNip44(
+                s.payload, conversationKeyNip44(_claves.privateKey, s.pubkey!)),
             id: s.id);
       case MetodoNip55.nip44Decrypt:
         return ResultadoNip55(
-            result: descifrarNip44(
-                s.payload, claveConversacionNip44(_claves.privateKey, s.pubkey!)),
+            result: decryptNip44(
+                s.payload, conversationKeyNip44(_claves.privateKey, s.pubkey!)),
             id: s.id);
       case MetodoNip55.nip04Encrypt || MetodoNip55.nip04Decrypt:
         throw UnsupportedError(

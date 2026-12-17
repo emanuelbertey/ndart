@@ -149,7 +149,7 @@ bool _esPayloadNip04(String payload) {
 }
 
 bool _esPayloadCifrado(String payload) =>
-    _esPayloadNip04(payload) || esPayloadNip44Valido(payload);
+    _esPayloadNip04(payload) || isValidNip44Payload(payload);
 
 /// Tag `encrypted`: a lo sumo uno y pelado. Devuelve si el
 /// evento declara payload cifrado, o el motivo si está mal.
