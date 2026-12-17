@@ -231,7 +231,7 @@ String delegationTokenKey(String delegante, List<int> resumen, String token) =>
 /// created_at las sigue probando [invalidDelegationReason]
 /// fuera del cache). Lo usa el handler EVENT para mandar
 /// el token al pool solo si falta en el cache
-/// (handlers/firmas_secundarias.dart): sin eso, variar el
+/// (handlers/secondary_signatures.dart): sin eso, variar el
 /// token en cada EVENT forzaba la Schnorr sincrónica en el
 /// hilo principal, porque el cache solo cubre el mismo
 /// token repetido.

@@ -365,21 +365,21 @@ class RelayNostr {
     }
     switch (mensaje[0]) {
       case 'EVENT':
-        alEvento(sesion, ws, mensaje);
+        handleEvent(sesion, ws, mensaje);
       case 'REQ':
-        alReq(sesion, ws, mensaje);
+        handleReq(sesion, ws, mensaje);
       case 'CLOSE':
-        alClose(sesion, ws, mensaje);
+        handleClose(sesion, ws, mensaje);
       case 'COUNT':
-        alCount(sesion, ws, mensaje);
+        handleCount(sesion, ws, mensaje);
       case 'AUTH':
-        alAuth(sesion, ws, mensaje);
+        handleAuth(sesion, ws, mensaje);
       case 'NEG-OPEN':
-        alNegOpen(sesion, ws, mensaje);
+        handleNegOpen(sesion, ws, mensaje);
       case 'NEG-MSG':
-        alNegMsg(sesion, ws, mensaje);
+        handleNegMsg(sesion, ws, mensaje);
       case 'NEG-CLOSE':
-        alNegClose(sesion, ws, mensaje);
+        handleNegClose(sesion, ws, mensaje);
       default:
         // Sin eco gigante: el tipo puede ser un string de
         // 100 KB o una estructura que al interpolarla se

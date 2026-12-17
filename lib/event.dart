@@ -285,7 +285,7 @@ class Event {
   /// if that pair was never verified. The EVENT handler uses
   /// it to send an embedded event's signature to the isolate
   /// pool only when it is missing
-  /// (handlers/firmas_secundarias.dart): without it, varying
+  /// (handlers/secondary_signatures.dart): without it, varying
   /// the embedded signature in every EVENT forced the
   /// synchronous Schnorr check of [validate] on the main
   /// thread.
