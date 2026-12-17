@@ -8,7 +8,7 @@
 /// pinned events without replaying its moderation sequence.
 library;
 
-import 'estado_grupo.dart';
+import 'group_state.dart';
 import 'event.dart';
 import 'group_gate.dart';
 import 'sesion.dart';
@@ -42,7 +42,7 @@ import 'sesion.dart';
 /// instead of leaving a stale list in place. An event is
 /// stored first and broadcast to the group only when the store
 /// accepts it.
-void publicarEstadoGrupo(Sesion sesion, EstadoGrupo estado,
+void publicarEstadoGrupo(Sesion sesion, GroupState estado,
     {bool metadata = true, bool miembros = true, bool pins = false}) {
   final identidad = sesion.identidad;
   if (identidad == null) return;
@@ -69,11 +69,11 @@ void publicarEstadoGrupo(Sesion sesion, EstadoGrupo estado,
   if (metadata) {
     emitir(firmado(39000, '', [
       ['d', estado.id],
-      ['name', estado.campos['name'] ?? estado.id],
-      if (estado.campos['picture'] != null)
-        ['picture', estado.campos['picture']!],
-      if (estado.campos['banner'] != null) ['banner', estado.campos['banner']!],
-      if (estado.campos['about'] != null) ['about', estado.campos['about']!],
+      ['name', estado.fields['name'] ?? estado.id],
+      if (estado.fields['picture'] != null)
+        ['picture', estado.fields['picture']!],
+      if (estado.fields['banner'] != null) ['banner', estado.fields['banner']!],
+      if (estado.fields['about'] != null) ['about', estado.fields['about']!],
       for (final flag in ['private', 'restricted', 'hidden', 'closed'])
         if (estado.flags.contains(flag)) [flag],
       if (estado.supportedKinds != null)
@@ -91,13 +91,13 @@ void publicarEstadoGrupo(Sesion sesion, EstadoGrupo estado,
   if (miembros) {
     final admins = [
       for (final entrada in estado.roles.entries)
-        if (entrada.value.any(rolesPrivilegiadosGrupo.contains)) entrada,
+        if (entrada.value.any(groupPrivilegedRoles.contains)) entrada,
     ]..sort((a, b) => a.key.compareTo(b.key));
     emitir(firmado(39001, 'admins del grupo ${estado.id}', [
       ['d', estado.id],
       for (final a in admins) ['p', a.key, ...a.value.toList()..sort()],
     ]));
-    final lista = estado.miembros.toList()..sort();
+    final lista = estado.members.toList()..sort();
     emitir(firmado(39002, 'miembros del grupo ${estado.id}', [
       ['d', estado.id],
       for (final m in lista) ['p', m],

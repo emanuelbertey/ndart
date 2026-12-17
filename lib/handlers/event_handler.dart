@@ -14,9 +14,9 @@ import '../conexion_ws.dart';
 import '../access.dart';
 import '../event.dart';
 import '../expiration.dart';
-import '../cache_grupos.dart';
+import '../group_cache.dart';
 import '../moderacion_grupo.dart';
-import '../validacion_grupo.dart';
+import '../group_validation.dart';
 import '../hex.dart';
 import '../limites.dart';
 import '../pool_verificacion.dart';
@@ -245,7 +245,7 @@ void _process(Sesion session, ConexionWs ws, Event event,
   // validated (member if restricted, supported_kinds, previous,
   // late) and 39000-39005 metadata is signed only by the relay.
   if (manejarEventoGrupo(session, ws, event)) return;
-  final groupReason = motivoEventoGrupo(session, event);
+  final groupReason = invalidGroupEventReason(session, event);
   if (groupReason != null) {
     session.enviar(ws, ['OK', event.id, false, groupReason]);
     return;
@@ -284,7 +284,7 @@ void _process(Sesion session, ConexionWs ws, Event event,
   // NIP-09: kind 5 deletes what it references before being
   // stored and broadcast, so subscribers learn of the deletion.
   if (event.kind == 5) {
-    invalidarCacheGrupo(session);
+    invalidateGroupCache(session);
     final deletionReason = session.almacen.applyDeletion(event);
     if (deletionReason != null) {
       session.enviar(ws, ['OK', event.id, false, deletionReason]);
@@ -301,7 +301,7 @@ void _process(Sesion session, ConexionWs ws, Event event,
       return;
     }
     if (vanishApplies(event, session.publicUrl)) {
-      invalidarCacheGrupo(session);
+      invalidateGroupCache(session);
       session.almacen.applyVanish(event.pubkey, event.createdAt);
       g.registrarVanish(
           event.pubkey, event.createdAt, jsonEncode(event.toJson()));
@@ -352,7 +352,7 @@ void _process(Sesion session, ConexionWs ws, Event event,
   // Ephemeral (20000-29999): broadcast but not stored.
   final isNew = event.isEphemeral || session.almacen.save(event);
   if (isNew && event.kind >= 39000 && event.kind <= 39005) {
-    invalidarCacheGrupo(session, event.dIdentifier);
+    invalidateGroupCache(session, event.dIdentifier);
   }
   session
       .enviar(ws, ['OK', event.id, true, isNew ? '' : 'duplicate: ya estaba']);

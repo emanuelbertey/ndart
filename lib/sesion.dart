@@ -11,7 +11,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'sqlite_store.dart';
-import 'cache_grupos.dart';
+import 'group_cache.dart';
 import 'output_queue.dart';
 import 'conexion_ws.dart';
 import 'event.dart';
@@ -75,7 +75,7 @@ class Sesion {
         topeColaSalida =
             topeColaSalida ?? (config ?? RelayConfig.current).outputQueueBytes,
         cacheGruposGlobal =
-            cacheGruposDe(almacen, config ?? RelayConfig.current),
+            groupCacheFor(almacen, config ?? RelayConfig.current),
         gestion = Gestion(almacen.db),
         poolVerificacion = PoolVerificacion(
             trabajadores: trabajadoresVerificacion, colaMax: colaVerificacion);
@@ -200,20 +200,20 @@ class Sesion {
   /// all its sessions; configurable for tests.
   final int topeRegistrosNeg;
 
-  /// Cache GLOBAL de grupos NIP-29 (cache_grupos.dart):
+  /// Cache GLOBAL de grupos NIP-29 (group_cache.dart):
   /// compartido por todas las sesiones de este almacén con su
   /// propio presupuesto MB, no por conexión.
   ///
   /// Global NIP-29 group cache, shared by every session of
   /// this store under its own MB budget, not per connection.
-  final CacheGrupos cacheGruposGlobal;
+  final GroupCache cacheGruposGlobal;
 
   /// Vista del cache global de estados (compatibilidad con
   /// tests/banco que miden su tamaño).
   ///
   /// View of the global state cache (kept for tests and
   /// benches that measure its size).
-  CacheLruBytes<String, Object?> get cacheGrupos => cacheGruposGlobal.estados;
+  CacheLruBytes<String, Object?> get cacheGrupos => cacheGruposGlobal.states;
 
   /// Live subscriptions per connection: subId to filters.
   final clientes = <ConexionWs, Map<String, List<Filter>>>{};

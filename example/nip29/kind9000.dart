@@ -40,6 +40,6 @@ void main() {
 
   // The tag helpers read the group id and the member entry
   // back out of the event.
-  print('group: ${tag1DeGrupo(putUser, 'h')}');
-  print('member tags: ${tagsDeGrupo(putUser, 'p')}');
+  print('group: ${groupTagValue(putUser, 'h')}');
+  print('member tags: ${groupTags(putUser, 'p')}');
 }

@@ -37,6 +37,6 @@ void main() {
 
   // The tag helpers read the group id and the removed user
   // back out of the event.
-  print('group: ${tag1DeGrupo(removeUser, 'h')}');
-  print('removed: ${tag1DeGrupo(removeUser, 'p') == member.publicKey}');
+  print('group: ${groupTagValue(removeUser, 'h')}');
+  print('removed: ${groupTagValue(removeUser, 'p') == member.publicKey}');
 }

@@ -13,7 +13,7 @@
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/tags_grupo.dart';
+import 'package:ndart/group_tags.dart';
 
 void main() {
   // A member posts the message that will be pinned.
@@ -43,8 +43,8 @@ void main() {
 
   // The group id is the first `d` value, and every pinned
   // event is one `e` tag.
-  print('group: ${tag1DeGrupo(pins, 'd')}');
-  for (final tag in tagsDeGrupo(pins, 'e')) {
+  print('group: ${groupTagValue(pins, 'd')}');
+  for (final tag in groupTags(pins, 'e')) {
     print('pinned: ${tag[1]}');
   }
 }

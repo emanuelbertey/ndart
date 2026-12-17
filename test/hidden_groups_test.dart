@@ -1,9 +1,9 @@
-/// Coherencia del cache de grupos ocultos (gruposOcultos +
-/// portón SQL con tabla temporal, banco/bench_grupos.py): el
-/// resultado cacheado por autenticados y la tabla temporal
-/// materializada tienen que seguir al estado real cuando el
-/// grupo se abre/cierra con edit-metadata 9002, y alternar
-/// anónimo/miembro/no-miembro no puede mezclar conjuntos.
+/// Coherence of the hidden-group cache (hiddenGroups + the
+/// SQL gate with its temp table, banco/bench_grupos.py): the
+/// result cached per authenticated set and the materialized
+/// temp table must follow the real state when the group opens
+/// or closes with edit-metadata 9002, and alternating
+/// anonymous/member/non-member must not mix the sets.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -16,7 +16,7 @@ import 'ayuda_relay.dart';
 import 'cliente_ws.dart';
 
 void main() {
-  test('grupos ocultos: cache sigue a private/hidden y membresía', () async {
+  test('hidden groups: cache follows private/hidden and membership', () async {
     final rt = await levantar();
     addTearDown(rt.close);
     final ana = NostrKeys.generate(); // admin y miembro
@@ -30,7 +30,7 @@ void main() {
             content: contenido,
             tags: tags,
             createdAt: ahora + (dt++));
-    const grupo = 'club-oculto';
+    const group = 'club-oculto';
 
     final cAna = await rt.conectar();
     await autenticar(cAna, ana);
@@ -41,14 +41,14 @@ void main() {
     var ok = await publicar(
         cAna,
         ev(ana, 9007, '', [
-          ['h', grupo],
+          ['h', group],
           ['name', 'Club Oculto'],
           ['private'],
           ['hidden'],
         ]));
     expect(ok[2], isTrue, reason: '$ok');
     final chat = ev(ana, 9, 'secreto del club', [
-      ['h', grupo]
+      ['h', group]
     ]);
     ok = await publicar(cAna, chat);
     expect(ok[2], isTrue, reason: '$ok');
@@ -56,7 +56,7 @@ void main() {
     Future<int> cuantos(ClienteWs c, String id) async {
       final r = await pedir(c, id, {
         'kinds': [9],
-        '#h': [grupo]
+        '#h': [group]
       });
       return r.eventos.length;
     }
@@ -64,7 +64,7 @@ void main() {
     Future<int> metadata(ClienteWs c, String id) async {
       final r = await pedir(c, id, {
         'kinds': [39000],
-        '#d': [grupo]
+        '#d': [group]
       });
       return r.eventos.length;
     }
@@ -75,7 +75,7 @@ void main() {
         'conteo',
         {
           'kinds': [9],
-          '#h': [grupo]
+          '#h': [group]
         }
       ]);
       final m = await c.siguiente();
@@ -83,9 +83,10 @@ void main() {
       return (m[2] as Map)['count'] as int;
     }
 
-    // Privado+oculto: solo la miembro autenticada ve chat y
-    // metadata; anónimo y no-miembro no, ni contando. Repetir
-    // alternando ejercita el cache y la tabla temporal.
+    // Private+hidden: only the authenticated member sees chat
+    // and metadata; anonymous and non-member do not, not even
+    // when counting. Repeating while alternating exercises the
+    // cache and the temp table.
     for (var vuelta = 0; vuelta < 2; vuelta++) {
       expect(await cuantos(cAnon, 'anon$vuelta'), 0);
       expect(await metadata(cAnon, 'anon-meta$vuelta'), 0);
@@ -96,12 +97,12 @@ void main() {
       expect(await conteo(cAna), 1);
     }
 
-    // Abrir el grupo (9002 sin private/hidden): el cache se
-    // invalida y el anónimo pasa a ver chat y metadata.
+    // Open the group (9002 without private/hidden): the cache
+    // is invalidated and anonymous now sees chat and metadata.
     ok = await publicar(
         cAna,
         ev(ana, 9002, '', [
-          ['h', grupo],
+          ['h', group],
           ['name', 'Club Oculto'],
         ]));
     expect(ok[2], isTrue, reason: '$ok');
@@ -109,12 +110,12 @@ void main() {
     expect(await metadata(cAnon, 'anon-meta-abierto'), 1);
     expect(await conteo(cAnon), 1);
 
-    // Re-cerrarlo: vuelve a ocultarse para anónimo/no-miembro y
-    // la miembro lo sigue viendo.
+    // Close it again: it hides from anonymous/non-member once
+    // more and the member keeps seeing it.
     ok = await publicar(
         cAna,
         ev(ana, 9002, '', [
-          ['h', grupo],
+          ['h', group],
           ['name', 'Club Oculto'],
           ['private'],
           ['hidden'],
@@ -126,11 +127,11 @@ void main() {
     expect(await cuantos(cAna, 'ana-cerrado'), 1);
   });
 
-  // La tabla temporal se actualiza por diferencia al alternar
-  // conjuntos (banco/bench_grupos_alternados.py): cada conjunto
-  // tiene que ocultar exactamente lo suyo, también al pasar por
-  // vacío y al cambiar más de la mitad (recarga entera).
-  test('portón SQL alternando conjuntos ocultos por diferencia', () async {
+  // The temp table updates by difference when alternating sets
+  // (banco/bench_grupos_alternados.py): each set must hide
+  // exactly its own groups, also when passing through empty
+  // and when more than half changes (full reload).
+  test('SQL gate alternating hidden sets by difference', () async {
     final dir = await Directory.systemTemp.createTemp('grupos_alt');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = SqliteStore.open('${dir.path}/relay.db');
@@ -165,26 +166,25 @@ void main() {
           isTrue);
     }
     final todos = {for (var i = 0; i < 6; i++) 'g$i'};
-    int visibles(Set<String> mensajes, Set<String> metadatos) =>
-        almacen.count([
+    int visible(Set<String> messages, Set<String> metadata) => almacen.count([
           Filter({
             'kinds': [9, 39000]
           })
-        ], ocultarGrupos: mensajes, ocultarMetadatosGrupos: metadatos);
-    // Anónimo oculta todo; miembro de g0 oculta el resto;
-    // alternar no mezcla, y repetir el mismo conjunto tampoco.
+        ], ocultarGrupos: messages, ocultarMetadatosGrupos: metadata);
+    // Anonymous hides everything; a g0 member hides the rest;
+    // alternating does not mix, and repeating a set neither.
     for (var vuelta = 0; vuelta < 2; vuelta++) {
-      expect(visibles(todos, todos), 0);
-      expect(visibles(todos.difference({'g0'}), todos.difference({'g0'})), 2);
-      expect(visibles(todos, todos), 0);
+      expect(visible(todos, todos), 0);
+      expect(visible(todos.difference({'g0'}), todos.difference({'g0'})), 2);
+      expect(visible(todos, todos), 0);
     }
-    // Solo mensajes / solo metadatos, y conjuntos vacíos.
-    expect(visibles(todos, const {}), 6);
-    expect(visibles(const {}, todos), 6);
-    expect(visibles(const {}, const {}), 12);
-    // Cambio grande (recarga entera) y vuelta a diferencia chica.
-    expect(visibles({'g5'}, {'g5'}), 10);
-    expect(visibles(todos, todos), 0);
-    expect(visibles(todos.difference({'g5'}), todos.difference({'g5'})), 2);
+    // Messages only / metadata only, and empty sets.
+    expect(visible(todos, const {}), 6);
+    expect(visible(const {}, todos), 6);
+    expect(visible(const {}, const {}), 12);
+    // Large change (full reload) and back to a small difference.
+    expect(visible({'g5'}, {'g5'}), 10);
+    expect(visible(todos, todos), 0);
+    expect(visible(todos.difference({'g5'}), todos.difference({'g5'})), 2);
   });
 }

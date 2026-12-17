@@ -12,7 +12,7 @@ import '../app_data.dart';
 import '../gift_wrap.dart';
 import '../filter.dart';
 import '../remote_signing.dart';
-import '../grupos_ocultos.dart';
+import '../hidden_groups.dart';
 import '../hex.dart';
 import '../limites.dart';
 import '../direct_message.dart';
@@ -135,13 +135,13 @@ void handleNegOpen(Sesion session, ConexionWs ws, List<dynamic> message) {
     return;
   }
   final authenticated = session.autenticados[ws] ?? const <String>{};
-  final hidden = gruposOcultos(session, authenticated);
+  final hidden = hiddenGroups(session, authenticated);
   // cap+1: the extra row proves there is excess without loading the whole set.
   final records = session.almacen.records(filter,
       limite: (remaining < maxNegRecords ? remaining : maxNegRecords) + 1,
       autenticados: authenticated,
-      ocultarGrupos: hidden.mensajes,
-      ocultarMetadatosGrupos: hidden.metadatos);
+      ocultarGrupos: hidden.messages,
+      ocultarMetadatosGrupos: hidden.metadata);
   if (records.length > maxNegRecords) {
     _err(session, ws, subId, 'blocked: demasiados registros', maxNegRecords);
     return;

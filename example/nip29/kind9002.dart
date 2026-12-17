@@ -18,7 +18,7 @@
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/moderacion_grupo.dart';
-import 'package:ndart/validacion_grupo.dart';
+import 'package:ndart/group_validation.dart';
 
 void main() {
   final admin = NostrKeys.generate();
@@ -36,7 +36,7 @@ void main() {
   );
   print('edit-metadata kind: ${edit.kind}, '
       'special group event: ${esEventoGrupoEspecial(edit)}, '
-      'metadata valid: ${motivoMetadataGrupo(edit) == null}');
+      'metadata valid: ${invalidGroupMetadataReason(edit) == null}');
 
   // A regular chat message is not a special group event:
   // the moderation handler leaves it to the normal path.
@@ -61,5 +61,5 @@ void main() {
       ['name', ''],
     ],
   );
-  print('empty name: ${motivoMetadataGrupo(emptyName)}');
+  print('empty name: ${invalidGroupMetadataReason(emptyName)}');
 }

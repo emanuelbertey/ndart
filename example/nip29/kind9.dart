@@ -14,7 +14,7 @@
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/validacion_grupo.dart';
+import 'package:ndart/group_validation.dart';
 
 void main() {
   final member = NostrKeys.generate();
@@ -31,7 +31,7 @@ void main() {
 
   // A fresh message passes the timestamp check; one created
   // three hours ago is rejected as a late publication.
-  print('fresh: ${motivoTardioGrupo(message)}');
+  print('fresh: ${invalidLateGroupReason(message)}');
   final late = Event.create(
     member,
     kind: 9,
@@ -41,7 +41,7 @@ void main() {
     ],
     createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000 - 3 * 3600,
   );
-  print('late: ${motivoTardioGrupo(late)}');
+  print('late: ${invalidLateGroupReason(late)}');
 
   // The relay-signed metadata is checked too: a `picture`
   // that is not an http(s) URL is rejected.
@@ -55,5 +55,5 @@ void main() {
       ['picture', 'not-a-url'],
     ],
   );
-  print('metadata: ${motivoMetadataGrupo(metadata)}');
+  print('metadata: ${invalidGroupMetadataReason(metadata)}');
 }

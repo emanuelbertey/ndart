@@ -15,7 +15,7 @@
 //   dart run example/nip29/kind39000.dart
 
 import 'package:ndart/keys.dart';
-import 'package:ndart/estado_grupo.dart';
+import 'package:ndart/group_state.dart';
 import 'package:ndart/event.dart';
 
 void main() {
@@ -37,10 +37,10 @@ void main() {
       'valid: ${metadata.validate() == null}');
 
   // Applying it fills the rebuilt group state.
-  final estado = EstadoGrupo('club')..existe = true;
-  aplicarMetadataGrupo(estado, metadata);
-  print('name: ${estado.campos['name']}, '
-      'private: ${estado.privado}, '
+  final estado = GroupState('club')..exists = true;
+  applyGroupMetadata(estado, metadata);
+  print('name: ${estado.fields['name']}, '
+      'private: ${estado.isPrivate}, '
       'supported kinds: ${estado.supportedKinds}');
 
   // A later metadata event without `private` drops the flag:
@@ -54,7 +54,7 @@ void main() {
       ['name', 'Club'],
     ],
   );
-  aplicarMetadataGrupo(estado, abierta);
-  print('after reopening, private: ${estado.privado}, '
+  applyGroupMetadata(estado, abierta);
+  print('after reopening, private: ${estado.isPrivate}, '
       'supported kinds: ${estado.supportedKinds}');
 }

@@ -14,7 +14,7 @@
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/invitaciones_grupo.dart';
+import 'package:ndart/group_invites.dart';
 
 void main() {
   final admin = NostrKeys.generate();
@@ -34,9 +34,9 @@ void main() {
 
   // What the relay stores is only the hash, never the code,
   // and the hash is bound to the group.
-  final hash = hashInviteGrupo('club', 'secreto-123');
+  final hash = groupInviteHash('club', 'secreto-123');
   print('stored hash: ${hash.substring(0, 16)}..., '
       'contains the code: ${hash.contains('secreto-123')}');
   print('same code, other group, same hash: '
-      '${hashInviteGrupo('otro', 'secreto-123') == hash}');
+      '${groupInviteHash('otro', 'secreto-123') == hash}');
 }

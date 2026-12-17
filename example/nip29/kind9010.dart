@@ -19,7 +19,7 @@
 //   dart run example/nip29/kind9010.dart
 
 import 'package:ndart/keys.dart';
-import 'package:ndart/estado_grupo.dart';
+import 'package:ndart/group_state.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/moderacion_grupo.dart';
 
@@ -52,7 +52,7 @@ void main() {
 
   // What the rebuilt group state keeps from that event: the
   // `e`/`a` tags, in order, as the current pin list.
-  final estado = EstadoGrupo('club')
+  final estado = GroupState('club')
     ..pins.addAll([
       for (final t in pins.tags)
         if (t.length >= 2 && (t[0] == 'e' || t[0] == 'a')) [t[0], t[1]],

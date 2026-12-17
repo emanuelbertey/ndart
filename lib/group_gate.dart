@@ -7,7 +7,7 @@ import 'broadcast.dart';
 import 'event.dart';
 import 'reconstruccion_grupo.dart';
 import 'sesion.dart';
-import 'tags_grupo.dart';
+import 'group_tags.dart';
 
 /// Live broadcast gate: a private group goes only to
 /// authenticated members (the target of a 9000/9001 still
@@ -24,24 +24,24 @@ import 'tags_grupo.dart';
 /// the membership test.
 bool Function(Set<String> authenticated) groupGate(Sesion sesion, Event e) {
   if (e.kind >= 39000 && e.kind <= 39005) {
-    final d = tag1DeGrupo(e, 'd');
+    final d = groupTagValue(e, 'd');
     if (d == null) return (_) => true;
     final estado = estadoGrupo(sesion, d);
-    if (estado == null || !estado.oculto) return (_) => true;
-    final miembros = estado.miembros;
-    return (aut) => aut.any(miembros.contains);
+    if (estado == null || !estado.isHidden) return (_) => true;
+    final members = estado.members;
+    return (aut) => aut.any(members.contains);
   }
-  final h = tag1DeGrupo(e, 'h');
+  final h = groupTagValue(e, 'h');
   if (h == null) return (_) => true;
   final estado = estadoGrupo(sesion, h);
-  if (estado == null || !estado.privado) return (_) => true;
-  final miembros = estado.miembros;
+  if (estado == null || !estado.isPrivate) return (_) => true;
+  final members = estado.members;
   // The target of a 9000/9001 does receive their own
   // addition/removal.
   final destinatario =
-      (e.kind == 9000 || e.kind == 9001) ? tag1DeGrupo(e, 'p') : null;
+      (e.kind == 9000 || e.kind == 9001) ? groupTagValue(e, 'p') : null;
   return (aut) =>
-      aut.any(miembros.contains) ||
+      aut.any(members.contains) ||
       (destinatario != null && aut.contains(destinatario));
 }
 

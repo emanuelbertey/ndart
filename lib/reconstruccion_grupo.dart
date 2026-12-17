@@ -10,9 +10,9 @@
 /// misses.
 library;
 
-import 'estado_grupo.dart';
+import 'group_state.dart';
 import 'sesion.dart';
-import 'tags_grupo.dart';
+import 'group_tags.dart';
 
 /// Estado reconstruido del grupo [id], o null si no es un grupo
 /// gestionado en este relay.
@@ -24,10 +24,10 @@ import 'tags_grupo.dart';
 /// [reconstruirGrupo] and cached, including the null result
 /// for unknown groups, so repeated lookups stay cheap.
 /// Callers that change a group must invalidate its entry.
-EstadoGrupo? estadoGrupo(Sesion sesion, String id) {
-  final estados = sesion.cacheGruposGlobal.estados;
+GroupState? estadoGrupo(Sesion sesion, String id) {
+  final estados = sesion.cacheGruposGlobal.states;
   if (estados.containsKey(id)) {
-    return estados[id] as EstadoGrupo?; // tocar = reciente (LRU)
+    return estados[id] as GroupState?; // tocar = reciente (LRU)
   }
   final estado = reconstruirGrupo(sesion, id);
   estados.save(id, estado);
@@ -56,9 +56,9 @@ EstadoGrupo? estadoGrupo(Sesion sesion, String id) {
 ///    9002 replaces the metadata and 9010 replaces the pin
 ///    list with its `e`/`a` tags. Kind 9005 (delete-event)
 ///    is part of the sequence but changes no group state.
-EstadoGrupo? reconstruirGrupo(Sesion sesion, String id) {
+GroupState? reconstruirGrupo(Sesion sesion, String id) {
   final db = sesion.almacen.db;
-  final estado = EstadoGrupo(id);
+  final estado = GroupState(id);
   // Migración/fork: metadata 39000 firmada por este relay sin
   // secuencia de moderación local también define el grupo.
   // Migration/fork: relay-signed 39000 metadata with no local
@@ -71,20 +71,20 @@ EstadoGrupo? reconstruirGrupo(Sesion sesion, String id) {
         "WHERE name = 'd' AND value = ?) ORDER BY kind",
         [identidad.publicKey, id]);
     for (final f in metas) {
-      final e = eventoGrupoDesdeFila(f);
+      final e = groupEventFromRow(f);
       if (e.kind == 39000) {
-        estado.existe = true;
-        aplicarMetadataGrupo(estado, e);
+        estado.exists = true;
+        applyGroupMetadata(estado, e);
       } else if (e.kind == 39001) {
-        for (final t in tagsDeGrupo(e, 'p')) {
+        for (final t in groupTags(e, 'p')) {
           if (t.length >= 2) {
-            estado.miembros.add(t[1]);
+            estado.members.add(t[1]);
             estado.roles[t[1]] = t.sublist(2).toSet();
           }
         }
       } else {
-        for (final t in tagsDeGrupo(e, 'p')) {
-          if (t.length >= 2) estado.miembros.add(t[1]);
+        for (final t in groupTags(e, 'p')) {
+          if (t.length >= 2) estado.members.add(t[1]);
         }
       }
     }
@@ -96,33 +96,33 @@ EstadoGrupo? reconstruirGrupo(Sesion sesion, String id) {
       'ORDER BY rowid ASC',
       ['h', id]);
   for (final f in filas) {
-    final e = eventoGrupoDesdeFila(f);
+    final e = groupEventFromRow(f);
     switch (e.kind) {
       case 9007:
-        estado.existe = true;
-        estado.miembros.add(e.pubkey);
+        estado.exists = true;
+        estado.members.add(e.pubkey);
         estado.roles[e.pubkey] = {'admin'};
         if (e.tags.any(
-            (t) => camposGrupo.contains(t[0]) || flagsGrupo.contains(t[0]))) {
-          aplicarMetadataGrupo(estado, e);
+            (t) => groupFields.contains(t[0]) || groupFlags.contains(t[0]))) {
+          applyGroupMetadata(estado, e);
         }
       case 9000:
-        final p = tagsDeGrupo(e, 'p');
+        final p = groupTags(e, 'p');
         if (p.isNotEmpty && p.first.length >= 2) {
           final quien = p.first[1];
-          estado.miembros.add(quien);
+          estado.members.add(quien);
           if (p.first.length > 2) {
             estado.roles[quien] = p.first.sublist(2).toSet();
           }
         }
       case 9001:
-        final p = tagsDeGrupo(e, 'p');
+        final p = groupTags(e, 'p');
         if (p.isNotEmpty && p.first.length >= 2) {
-          estado.miembros.remove(p.first[1]);
+          estado.members.remove(p.first[1]);
           estado.roles.remove(p.first[1]);
         }
       case 9002:
-        aplicarMetadataGrupo(estado, e);
+        applyGroupMetadata(estado, e);
       case 9010:
         estado.pins
           ..clear()
@@ -132,5 +132,5 @@ EstadoGrupo? reconstruirGrupo(Sesion sesion, String id) {
           ]);
     }
   }
-  return estado.existe ? estado : null;
+  return estado.exists ? estado : null;
 }

@@ -84,7 +84,7 @@ class PortonesSqlite {
 
   /// Condición NIP-29: mensajes (`h`) de grupos privados y
   /// metadata (`d`, 39000-39005) de grupos ocultos no se sirven
-  /// a no-miembros. Los ids a ocultar los calcula grupos_ocultos.dart
+  /// a no-miembros. Los ids a ocultar los calcula hidden_groups.dart
   /// según quién está autenticado en la conexión.
   ///
   /// Los ids van a una tabla temporal materializada una vez por
@@ -98,7 +98,7 @@ class PortonesSqlite {
   /// el límite de variables de SQLite y el REQ moría). La tabla
   /// es TEMP de esta única conexión y todo el acceso es
   /// sincrónico en el isolate principal, sin interleaving.
-  /// Los sets se tratan como inmutables (gruposOcultos los cachea
+  /// Los sets se tratan como inmutables (hiddenGroups los cachea
   /// y comparte). Al cambiar de conjunto se aplica solo la
   /// diferencia (entran/salen), no se recarga la tabla entera:
   /// dos usuarios alternando REQ —anónimo que oculta 5.000
@@ -203,7 +203,7 @@ class PortonesSqlite {
   /// NIP-29 condition: messages (`h` tag) of private groups
   /// and metadata (`d` tag, kinds 39000-39005) of hidden
   /// groups are not served to non-members. The hidden ids are
-  /// computed by grupos_ocultos.dart from who is authenticated
+  /// computed by hidden_groups.dart from who is authenticated
   /// on the connection, and materialized in a temporary table
   /// updated by difference (see the note on the fields above).
   /// Returns `1` (always true) when nothing is hidden.

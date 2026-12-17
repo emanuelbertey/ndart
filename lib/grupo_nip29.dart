@@ -43,27 +43,27 @@
 library;
 
 /// La implementación vive en archivos por responsabilidad
-/// (estado_grupo, cache_grupos, reconstruccion_grupo,
-/// grupos_ocultos, porton_grupo, publicacion_grupo,
-/// validacion_grupo, moderacion_grupo, membresia_grupo,
-/// invitaciones_grupo, tags_grupo); este archivo solo los
+/// (group_state, group_cache, reconstruccion_grupo,
+/// hidden_groups, group_gate, publicacion_grupo,
+/// group_validation, moderacion_grupo, membresia_grupo,
+/// group_invites, group_tags); este archivo solo los
 /// re-exporta para quien importa el grupo entero.
 ///
 /// The implementation lives in one file per responsibility
-/// (estado_grupo, cache_grupos, reconstruccion_grupo,
-/// grupos_ocultos, porton_grupo, publicacion_grupo,
-/// validacion_grupo, moderacion_grupo, membresia_grupo,
-/// invitaciones_grupo, tags_grupo); this file only re-exports
+/// (group_state, group_cache, reconstruccion_grupo,
+/// hidden_groups, group_gate, publicacion_grupo,
+/// group_validation, moderacion_grupo, membresia_grupo,
+/// group_invites, group_tags); this file only re-exports
 /// them for whoever imports the whole group feature at once.
 
-export 'cache_grupos.dart';
-export 'estado_grupo.dart';
-export 'grupos_ocultos.dart';
-export 'invitaciones_grupo.dart';
+export 'group_cache.dart';
+export 'group_state.dart';
+export 'hidden_groups.dart';
+export 'group_invites.dart';
 export 'membresia_grupo.dart';
 export 'moderacion_grupo.dart';
 export 'group_gate.dart';
 export 'publicacion_grupo.dart';
 export 'reconstruccion_grupo.dart';
-export 'tags_grupo.dart';
-export 'validacion_grupo.dart';
+export 'group_tags.dart';
+export 'group_validation.dart';

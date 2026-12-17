@@ -14,17 +14,17 @@ library;
 
 import 'conexion_ws.dart';
 
-import 'cache_grupos.dart';
-import 'estado_grupo.dart';
+import 'group_cache.dart';
+import 'group_state.dart';
 import 'event.dart';
-import 'invitaciones_grupo.dart';
+import 'group_invites.dart';
 import 'membresia_grupo.dart';
 import 'group_gate.dart';
 import 'publicacion_grupo.dart';
 import 'reconstruccion_grupo.dart';
 import 'sesion.dart';
-import 'tags_grupo.dart';
-import 'validacion_grupo.dart';
+import 'group_tags.dart';
+import 'group_validation.dart';
 
 /// Whether [e] is a special NIP-29 group event, that is,
 /// its kind is between 9000 and 9022 inclusive. Such events
@@ -56,10 +56,10 @@ class ManejadorModeracionGrupo {
   final Event e;
 
   late final String _id;
-  EstadoGrupo? _estado;
+  GroupState? _estado;
 
   /// Estado vigente (ya chequeado que existe, salvo en 9007).
-  EstadoGrupo get _vigente => _estado!;
+  GroupState get _vigente => _estado!;
 
   void _ok(bool aceptado, String motivo) =>
       sesion.enviar(ws, ['OK', e.id, aceptado, motivo]);
@@ -72,7 +72,7 @@ class ManejadorModeracionGrupo {
   /// event at all, so the caller keeps processing it.
   bool manejar() {
     if (!esEventoGrupoEspecial(e)) return false;
-    final hs = tagsDeGrupo(e, 'h');
+    final hs = groupTags(e, 'h');
     if (hs.length != 1 ||
         hs.single.length < 2 ||
         hs.single[1].isEmpty ||
@@ -93,7 +93,7 @@ class ManejadorModeracionGrupo {
       _ok(false, 'invalid: grupo $_id no existe en este relay (NIP-29)');
       return true;
     }
-    final motivoPrevio = motivoPreviousGrupo(sesion, e) ?? motivoTardioGrupo(e);
+    final motivoPrevio = invalidGroupPreviousReason(sesion, e) ?? invalidLateGroupReason(e);
     if (motivoPrevio != null) {
       _ok(false, motivoPrevio);
       return true;
@@ -146,7 +146,7 @@ class ManejadorModeracionGrupo {
           'metadata de grupo (NIP-29)');
       return;
     }
-    final motivo = motivoMetadataGrupo(e) ?? motivoTardioGrupo(e);
+    final motivo = invalidGroupMetadataReason(e) ?? invalidLateGroupReason(e);
     if (motivo != null) {
       _ok(false, motivo);
       return;
@@ -155,7 +155,7 @@ class ManejadorModeracionGrupo {
       _ok(false, 'duplicate: ya estaba');
       return;
     }
-    invalidarCacheGrupo(sesion, _id);
+    invalidateGroupCache(sesion, _id);
     final nuevo = estadoGrupo(sesion, _id)!;
     _ok(true, 'info: grupo $_id creado, sos admin');
     broadcastGroup(sesion, e);
@@ -172,7 +172,7 @@ class ManejadorModeracionGrupo {
       _ok(false, 'duplicate: ya estaba');
       return;
     }
-    invalidarCacheGrupo(sesion, _id);
+    invalidateGroupCache(sesion, _id);
     final vigente = estadoGrupo(sesion, _id);
     _ok(true, info);
     broadcastGroup(sesion, e);
@@ -187,17 +187,17 @@ class ManejadorModeracionGrupo {
   /// Kind 9000 put-user: an admin adds a member, with
   /// optional roles in the `p` tag.
   void _putUser() {
-    if (!_vigente.esAdmin(e.pubkey)) {
+    if (!_vigente.isAdmin(e.pubkey)) {
       _ok(
           false,
           'restricted: solo un admin puede agregar '
           'miembros (NIP-29)');
       return;
     }
-    final p = tagsDeGrupo(e, 'p');
+    final p = groupTags(e, 'p');
     if (p.length != 1 ||
         p.single.length < 2 ||
-        !RegExp(hex64Grupo).hasMatch(p.single[1])) {
+        !RegExp(groupHex64).hasMatch(p.single[1])) {
       _ok(
           false,
           'invalid: put-user exige un tag p con pubkey '
@@ -211,17 +211,17 @@ class ManejadorModeracionGrupo {
   ///
   /// Kind 9001 remove-user: an admin removes a member.
   void _removeUser() {
-    if (!_vigente.esAdmin(e.pubkey)) {
+    if (!_vigente.isAdmin(e.pubkey)) {
       _ok(
           false,
           'restricted: solo un admin puede quitar '
           'miembros (NIP-29)');
       return;
     }
-    final p = tagsDeGrupo(e, 'p');
+    final p = groupTags(e, 'p');
     if (p.length != 1 ||
         p.single.length < 2 ||
-        !RegExp(hex64Grupo).hasMatch(p.single[1])) {
+        !RegExp(groupHex64).hasMatch(p.single[1])) {
       _ok(
           false,
           'invalid: remove-user exige un tag p con pubkey '
@@ -236,14 +236,14 @@ class ManejadorModeracionGrupo {
   /// Kind 9002 edit-metadata: admin-only, and it carries
   /// the complete new metadata state, not a diff.
   void _editMetadata() {
-    if (!_vigente.esAdmin(e.pubkey)) {
+    if (!_vigente.isAdmin(e.pubkey)) {
       _ok(
           false,
           'restricted: solo un admin puede editar la '
           'metadata del grupo (NIP-29)');
       return;
     }
-    final motivo = motivoMetadataGrupo(e);
+    final motivo = invalidGroupMetadataReason(e);
     if (motivo != null) {
       _ok(false, motivo);
       return;
@@ -257,17 +257,17 @@ class ManejadorModeracionGrupo {
   /// one event from the group; the relay's own group state
   /// events (39000-39005) cannot be deleted this way.
   void _deleteEvent() {
-    if (!_vigente.esModerador(e.pubkey)) {
+    if (!_vigente.isModerator(e.pubkey)) {
       _ok(
           false,
           'restricted: solo admin/moderator puede borrar '
           'eventos del grupo (NIP-29)');
       return;
     }
-    final objetivos = tagsDeGrupo(e, 'e');
+    final objetivos = groupTags(e, 'e');
     if (objetivos.length != 1 ||
         objetivos.single.length < 2 ||
-        !RegExp(hex64Grupo).hasMatch(objetivos.single[1])) {
+        !RegExp(groupHex64).hasMatch(objetivos.single[1])) {
       _ok(
           false,
           'invalid: delete-event exige un tag e con id '
@@ -281,8 +281,8 @@ class ManejadorModeracionGrupo {
       _ok(false, 'invalid: evento a borrar no existe acá (NIP-29)');
       return;
     }
-    final objetivo = eventoGrupoDesdeFila(filas.first);
-    if (tag1DeGrupo(objetivo, 'h') != _id ||
+    final objetivo = groupEventFromRow(filas.first);
+    if (groupTagValue(objetivo, 'h') != _id ||
         (objetivo.kind >= 39000 && objetivo.kind <= 39005)) {
       _ok(
           false,
@@ -303,7 +303,7 @@ class ManejadorModeracionGrupo {
   /// Kind 9008 delete-group: admin-only; purges the group
   /// history, its published state and its invite codes.
   void _deleteGroup() {
-    if (!_vigente.esAdmin(e.pubkey)) {
+    if (!_vigente.isAdmin(e.pubkey)) {
       _ok(
           false,
           'restricted: solo un admin puede borrar el '
@@ -324,9 +324,9 @@ class ManejadorModeracionGrupo {
       db.execute('DELETE FROM event_tags WHERE event_id = ?', [f['id']]);
       db.execute('DELETE FROM events WHERE id = ?', [f['id']]);
     }
-    asegurarInvitesGrupo(sesion);
+    ensureGroupInvites(sesion);
     db.execute('DELETE FROM nip29_invites WHERE grupo = ?', [_id]);
-    invalidarCacheGrupo(sesion, _id);
+    invalidateGroupCache(sesion, _id);
   }
 
   /// 9010 update-pin-list: pins e/a, solo admin.
@@ -335,7 +335,7 @@ class ManejadorModeracionGrupo {
   /// tags with event ids and `a` tags with addressable
   /// coordinates.
   void _updatePinList() {
-    if (!_vigente.esAdmin(e.pubkey)) {
+    if (!_vigente.isAdmin(e.pubkey)) {
       _ok(
           false,
           'restricted: solo un admin puede fijar eventos '
@@ -344,7 +344,7 @@ class ManejadorModeracionGrupo {
     }
     for (final t in e.tags) {
       if (t.isEmpty) continue;
-      if (t[0] == 'e' && (t.length < 2 || !RegExp(hex64Grupo).hasMatch(t[1]))) {
+      if (t[0] == 'e' && (t.length < 2 || !RegExp(groupHex64).hasMatch(t[1]))) {
         _ok(false, 'invalid: pin e no es id hex64 (NIP-29)');
         return;
       }

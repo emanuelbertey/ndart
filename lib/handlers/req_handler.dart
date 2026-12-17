@@ -19,7 +19,7 @@ import '../app_data.dart';
 import '../gift_wrap.dart';
 import '../filter.dart';
 import '../remote_signing.dart';
-import '../grupos_ocultos.dart';
+import '../hidden_groups.dart';
 import '../limites.dart';
 import '../direct_message.dart';
 import '../sesion.dart';
@@ -118,7 +118,7 @@ Future<void> handleReq(
   session.ponerSuscripcion(ws, subId, filters);
   final authenticated = session.autenticados[ws] ?? const <String>{};
   // NIP-29: a private/hidden group is not served to non-members.
-  final hidden = gruposOcultos(session, authenticated);
+  final hidden = hiddenGroups(session, authenticated);
   // Ids + size first (consultarIdsConMas): the JSON texts built
   // by SQLite are fetched in batches when sending; the whole
   // result is never materialized (a REQ with limit=1000 of
@@ -126,8 +126,8 @@ Future<void> handleReq(
   // reading, see banco/bench_req_memoria.py).
   final (:ids, hayMas: hasMore) = session.almacen.consultarIdsConMas(filters,
       autenticados: authenticated,
-      ocultarGrupos: hidden.mensajes,
-      ocultarMetadatosGrupos: hidden.metadatos);
+      ocultarGrupos: hidden.messages,
+      ocultarMetadatosGrupos: hidden.metadata);
   // Byte prefix built once: events arrive as UTF-8 bytes from
   // SQLite (bytesByIds) and prefix+bytes+']' is assembled
   // without materializing or re-encoding each event's JSON.
@@ -142,8 +142,8 @@ Future<void> handleReq(
   if (hasMore ??
       session.almacen.count(filters,
               autenticados: authenticated,
-              ocultarGrupos: hidden.mensajes,
-              ocultarMetadatosGrupos: hidden.metadatos) >
+              ocultarGrupos: hidden.messages,
+              ocultarMetadatosGrupos: hidden.metadata) >
           ids.length) {
     hints.add('more');
   }
@@ -160,12 +160,12 @@ Future<void> handleReq(
       requestsDataApp(f.kinds) ||
       requestsDraft(f.kinds));
   final mayHideGroups =
-      hidden.mensajes.isNotEmpty || hidden.metadatos.isNotEmpty;
+      hidden.messages.isNotEmpty || hidden.metadata.isNotEmpty;
   final needsAuth = authenticated.isEmpty &&
       (canMatch1059 || mayHideGroups) &&
       session.almacen.hasAuthHidden(filters,
-          ocultarGrupos: hidden.mensajes,
-          ocultarMetadatosGrupos: hidden.metadatos);
+          ocultarGrupos: hidden.messages,
+          ocultarMetadatosGrupos: hidden.metadata);
   if (needsAuth) hints.add('auth');
   if (hints.isEmpty) hints.add('finish');
   // Batched sending with backpressure (output_queue.dart): a REQ

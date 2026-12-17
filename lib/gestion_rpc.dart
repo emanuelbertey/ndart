@@ -15,7 +15,7 @@ import 'dart:math';
 
 import 'access.dart';
 import 'http_authorization.dart';
-import 'cache_grupos.dart';
+import 'group_cache.dart';
 import 'limites.dart';
 import 'pool_verificacion.dart';
 import 'sesion.dart';
@@ -286,7 +286,7 @@ bool _banevent(Sesion sesion, String id, String razon) {
   sesion.almacen.db.execute('DELETE FROM events WHERE id = ?', [id]);
   // Si era moderación/metadata de un grupo, el estado cacheado
   // (y el de grupos ocultos) quedó viejo.
-  invalidarCacheGrupo(sesion);
+  invalidateGroupCache(sesion);
   return true;
 }
 

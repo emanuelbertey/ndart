@@ -17,7 +17,7 @@
 //
 //   dart run example/nip29/kind9007.dart
 
-import 'package:ndart/cache_grupos.dart';
+import 'package:ndart/group_cache.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/relay_config.dart';
 import 'package:ndart/event.dart';
@@ -39,17 +39,17 @@ void main() {
   // One cache per store; here it is built directly from the
   // relay configuration, whose groups budget is split three
   // quarters for states and one quarter for hidden sets.
-  final cache = CacheGrupos(const RelayConfig(groupsCacheMb: 1));
+  final cache = GroupCache(const RelayConfig(groupsCacheMb: 1));
 
   // A null state means "not a managed group" and is cached
   // too, so repeated lookups of unknown ids stay cheap.
-  cache.estados.save('club', null);
-  print('cached states: ${cache.estados.length}, '
-      'estimated bytes: ${cache.estados.bytes}');
-  print('club is managed: ${cache.estados['club'] != null}');
+  cache.states.save('club', null);
+  print('cached states: ${cache.states.length}, '
+      'estimated bytes: ${cache.states.bytes}');
+  print('club is managed: ${cache.states['club'] != null}');
 
   // A membership or flag change invalidates the group and
   // always clears the hidden sets.
-  cache.invalidar('club');
-  print('cached states after invalidating: ${cache.estados.length}');
+  cache.invalidate('club');
+  print('cached states after invalidating: ${cache.states.length}');
 }
