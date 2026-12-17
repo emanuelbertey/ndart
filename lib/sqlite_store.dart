@@ -200,7 +200,7 @@ class SqliteStore {
   /// NIP-40: deletes already-expired events from SQLite
   /// and returns how many were removed. With [limit], at
   /// most that batch (queries purge this way, in
-  /// tandaPurgaExpirados batches, filtering expiration in
+  /// expiredPurgeBatch batches, filtering expiration in
   /// SQL meanwhile); without [limit], all of them.
   int purgeExpired([int? nowSeconds, int? limit]) =>
       _deletions.purgeExpired(nowSeconds, limit);

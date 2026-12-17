@@ -1,7 +1,7 @@
 /// Transporte WebSocket propio (RFC 6455, solo servidor): el
 /// framing lo hace el relay y no dart:io, porque dart:io
 /// ensambla el mensaje entero sin tope y recién lo entrega
-/// completo — el maxMessage de limites.dart se chequeaba
+/// completo — el maxMessage de limits.dart se chequeaba
 /// sobre el string ya inflado, así que un cliente crudo
 /// mandando frames de continuación sin FIN (o un frame con
 /// largo declarado gigante) acumulaba sin límite en memoria
@@ -10,7 +10,7 @@
 /// banco/bench_fragmentos_ws.py: 30 MiB fragmentados sin FIN
 /// subieron el RSS de 291 a 331 MiB sin corte, y un frame
 /// declarado de 1 GiB quedó abierto goteando. Es la misma
-/// clase de hueco que permessage-deflate (ver limites.dart),
+/// clase de hueco que permessage-deflate (ver limits.dart),
 /// por la vía del ensamblado.
 ///
 /// Acá el largo declarado se mira en la cabecera del frame:
@@ -32,7 +32,7 @@
 /// Own WebSocket transport (RFC 6455, server only): the relay
 /// does the framing itself instead of dart:io, because dart:io
 /// assembles the whole message with no cap and only delivers it
-/// complete — the maxMessage cap in limites.dart was checked on
+/// complete — the maxMessage cap in limits.dart was checked on
 /// the already inflated string, so a raw client sending
 /// continuation frames without FIN (or a frame with a huge
 /// declared length) piled up without limit in memory before any
@@ -59,12 +59,12 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
-import 'limites.dart'
+import 'limits.dart'
     show
-        CubetaTokens,
-        controlWsPorSegundo,
-        maxFragmentosMensaje,
-        rafagaControlWs;
+        TokenBucket,
+        wsControlPerSecond,
+        maxMessageFragments,
+        wsControlBurst;
 
 /// GUID fijo del handshake RFC 6455 para el accept.
 ///
@@ -105,8 +105,8 @@ class ConexionWs {
     _suscripcion = _socket.listen(_alDatos,
         onDone: _alFin, onError: (Object _) => _alFin());
     // Ping periódico: sin pong en el intervalo se destruye
-    // el socket y el cupo se libera (ver limites.dart,
-    // intervaloPingWs). Un cliente vivo responde pong a
+    // el socket y el cupo se libera (ver limits.dart,
+    // wsPingInterval). Un cliente vivo responde pong a
     // nivel protocolo aunque la app esté ociosa.
     _ping = Timer.periodic(intervaloPing, (_) {
       if (_cerrada) return;
@@ -132,13 +132,13 @@ class ConexionWs {
 
   /// Cubeta de frames de control entrantes (ping/pong): sin
   /// ella un ping en pipeline forzaba un pong por frame sin
-  /// techo ni cola acotada (ver limites.dart).
+  /// techo ni cola acotada (ver limits.dart).
   ///
   /// Token bucket for incoming control frames (ping/pong):
   /// without it a pipelined ping forced one pong per frame with
-  /// no ceiling and no bounded queue (see limites.dart).
+  /// no ceiling and no bounded queue (see limits.dart).
   final _cubetaControl =
-      CubetaTokens(rafaga: rafagaControlWs, porSegundo: controlWsPorSegundo);
+      TokenBucket(burst: wsControlBurst, perSecond: wsControlPerSecond);
 
   /// true desde que se inicia el cierre (propio, del cliente
   /// o por error de protocolo): no se entregan mensajes ni
@@ -173,7 +173,7 @@ class ConexionWs {
   // Mensaje fragmentado en curso: opcode inicial (1 texto,
   // 2 binario), partes, bytes y fragmentos acumulados. El
   // conteo de fragmentos también tiene tope
-  // (maxFragmentosMensaje): el de bytes no frena las
+  // (maxMessageFragments): el de bytes no frena las
   // continuaciones vacías, que igual quedan guardadas como
   // chunk en _partes.
   int? _opcodeFragmentado;
@@ -588,19 +588,19 @@ class ConexionWs {
         }
         close(codigo);
       case 0x9: // ping: pong con el mismo payload
-        if (!_cubetaControl.permitir()) {
+        if (!_cubetaControl.allow()) {
           close(1008, 'control rate-limit');
           return;
         }
         _escribirFrame(0xA, payload);
       case 0xA: // pong
-        if (!_cubetaControl.permitir()) {
+        if (!_cubetaControl.allow()) {
           close(1008, 'control rate-limit');
           return;
         }
         _pongPendiente = false;
       default: // texto, binario o continuación
-        if (++_fragmentosMensaje > maxFragmentosMensaje) {
+        if (++_fragmentosMensaje > maxMessageFragments) {
           close(1008, 'demasiados fragmentos');
           return;
         }

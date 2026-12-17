@@ -22,7 +22,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'hex.dart';
-import 'limites.dart';
+import 'limits.dart';
 import 'verify.dart';
 
 /// Outcome of a signature check: [SignatureResult.valid]
@@ -56,7 +56,7 @@ class VerificationPool {
   /// pass 0 to disable the pool. [queueCap] bounds how many
   /// jobs may wait for a free isolate before new work is
   /// refused.
-  VerificationPool({int? workers, this.queueCap = maxColaVerificacion})
+  VerificationPool({int? workers, this.queueCap = maxVerificationQueue})
       : workers = workers ?? defaultWorkers();
 
   /// Verification isolates. 0 means disabled.

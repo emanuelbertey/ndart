@@ -1,5 +1,5 @@
 /// Tope de registros Negentropy retenidos por conexión entre
-/// todas las sesiones (limites.dart, maxRegistrosNegPorConexion):
+/// todas las sesiones (limits.dart, maxNegRecordsPerConnection):
 /// sin él, 20 sesiones x 50.000 registros retenían ~109 MiB por
 /// conexión (banco/bench_neg_sesiones.py).
 import 'dart:io';

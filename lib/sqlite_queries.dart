@@ -13,7 +13,7 @@ import 'sql_query.dart';
 import 'event.dart';
 import 'event_row.dart';
 import 'filter.dart';
-import 'limites.dart' show tandaPurgaExpirados;
+import 'limits.dart' show expiredPurgeBatch;
 import 'sqlite_gates.dart';
 import 'sqlite_prepared.dart';
 import 'driver_tag.dart';
@@ -180,9 +180,9 @@ class SqliteQueries {
       Set<String> hideGroupMetadata = const {}}) {
     // NIP-40: one purge batch per query; whatever expired
     // remains is still not served, the WHERE filters
-    // expiration (sql_query.dart, limites.dart
-    // tandaPurgaExpirados).
-    _purgeExpired(null, tandaPurgaExpirados);
+    // expiration (sql_query.dart, limits.dart
+    // expiredPurgeBatch).
+    _purgeExpired(null, expiredPurgeBatch);
     final seen = <String>{};
     final output = <T>[];
     final extras = <String>{};
@@ -192,7 +192,7 @@ class SqliteQueries {
         uncertain = true;
         continue;
       }
-      // Own cap even when the client asks for no limit (limites.dart).
+      // Own cap even when the client asks for no limit (limits.dart).
       final limit = filter.limit == null || filter.limit! > config.maxLimit
           ? config.maxLimit
           : filter.limit!;

@@ -16,7 +16,7 @@ import '../verification_pool.dart';
 import '../sesion.dart';
 
 /// Has this connection already reached the cap of authenticated
-/// pubkeys, and would this one be a new entry? (See limites.dart,
+/// pubkeys, and would this one be a new entry? (See limits.dart,
 /// maxAuthenticatedPerConnection.)
 bool _atCap(Sesion session, ConexionWs ws, String pubkey) {
   final authenticated = session.autenticados[ws];
@@ -61,7 +61,7 @@ void handleAuth(Sesion session, ConexionWs ws, List<dynamic> message) {
   }
   // Per-connection pubkey cap, before paying for Schnorr: the
   // challenge is reused, and without a cap the set grew at
-  // 20 per second forever (see limites.dart).
+  // 20 per second forever (see limits.dart).
   if (_atCap(session, ws, event.pubkey)) {
     session.enviar(ws, ['OK', event.id, false, _capReason(session)]);
     return;

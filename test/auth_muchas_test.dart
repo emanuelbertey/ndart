@@ -10,7 +10,7 @@ import 'dart:io';
 import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/limites.dart';
+import 'package:ndart/limits.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 

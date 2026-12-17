@@ -169,7 +169,7 @@ void main() {
     // 0 bytes, que igual quedan como chunk en el ensamblador:
     // 10 millones subían el RSS +534 MiB sin corte
     // (banco/bench_fragmentos_vacios.py). Ahora el conteo de
-    // fragmentos por mensaje tiene tope (limites.dart).
+    // fragmentos por mensaje tiene tope (limits.dart).
     final crudo = await Crudo.conectar(rt.puerto);
     final flood = BytesBuilder()..add(frame(false, 1, const []));
     for (var i = 0; i < 5000; i++) {
@@ -220,7 +220,7 @@ void main() {
     // que 200.000 pings en pipeline recibían 200.000 pongs
     // (58.670/s, banco/bench_ping_ws.py) fuera de la cola de
     // salida acotada. Ahora la cubeta de control
-    // (limites.dart) corta con 1008 al pasar la ráfaga.
+    // (limits.dart) corta con 1008 al pasar la ráfaga.
     final crudo = await Crudo.conectar(rt.puerto);
     final flood = BytesBuilder();
     for (var i = 0; i < 200; i++) {

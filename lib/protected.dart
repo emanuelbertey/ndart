@@ -14,7 +14,7 @@ library;
 
 
 import 'event.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 /// true si el evento trae el tag de protección. La NIP lo define
 /// como `["-"]` pelado; se acepta cualquier tag que empiece con
@@ -38,7 +38,7 @@ bool repostEmbedsProtected(Event evento) {
   if (!contenido.startsWith('{')) return false;
   dynamic embebido;
   try {
-    embebido = jsonDecodeAcotado(contenido);
+    embebido = boundedJsonDecode(contenido);
   } catch (_) {
     return false; // no es JSON: no hay evento embebido que proteger
   }

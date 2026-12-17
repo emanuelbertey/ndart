@@ -98,7 +98,7 @@ library;
 
 
 import 'event.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 /// Kind 10019: how to send ecash to the author (relays,
 /// accepted mints and the P2PK wallet pubkey).
@@ -186,7 +186,7 @@ String? _claveP2pk(String valor) {
   }
   dynamic secreto;
   try {
-    secreto = jsonDecodeAcotado(secret);
+    secreto = boundedJsonDecode(secret);
   } catch (_) {
     secreto = null;
   }
@@ -332,7 +332,7 @@ String? invalidNutzapReason(Event evento) {
     }
     dynamic proof;
     try {
-      proof = jsonDecodeAcotado(tag[1]);
+      proof = boundedJsonDecode(tag[1]);
     } catch (_) {
       proof = null;
     }

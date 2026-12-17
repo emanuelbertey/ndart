@@ -236,7 +236,7 @@ class Negentropy {
   /// is created (what the first fingerprint used to cost, and
   /// NEG-OPEN paid two: whole range plus buckets) and 32
   /// bytes per retained record, bounded by the per-connection
-  /// record cap (limites.dart, maxRegistrosNegPorConexion).
+  /// record cap (limits.dart, maxNegRecordsPerConnection).
   late final Uint32List _sumas;
 
   static Uint32List _prefixSums(List<NegentropyRecord> items) {
@@ -290,7 +290,7 @@ class Negentropy {
   }
 
   /// Records retained by this session, for the per-connection
-  /// cap in limites.dart.
+  /// cap in limits.dart.
   int get recordCount => _items.length;
 
   static int _compareRecords(NegentropyRecord a, NegentropyRecord b) {

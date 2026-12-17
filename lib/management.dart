@@ -191,7 +191,7 @@ class Management {
       _db.select('SELECT 1 FROM claims WHERE claim = ?', [claim]).isNotEmpty;
 
   /// Total pending claims, for the cap on automatic
-  /// minting per kind 28935 REQ (see limites.dart).
+  /// minting per kind 28935 REQ (see limits.dart).
   /// `COUNT(*)` over the primary key is cheap and only
   /// runs when minting, not per event.
   int claimCount() =>

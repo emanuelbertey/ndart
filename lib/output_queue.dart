@@ -6,8 +6,8 @@
 /// the generator when the client is not reading. That way
 /// what is queued but undelivered can be counted and bounded;
 /// writing straight to the socket without waiting for drain
-/// would pile up without limit (see limites.dart,
-/// maxColaSalidaBytes). Queueing bytes, not text: the cap is
+/// would pile up without limit (see limits.dart,
+/// maxOutputQueueBytes). Queueing bytes, not text: the cap is
 /// in real bytes (a CJK character is 1 UTF-16 code unit and 3
 /// bytes, an emoji 2 and 4; counting characters a slow
 /// consumer piled up to about 3x the cap before being cut,

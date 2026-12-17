@@ -20,7 +20,7 @@ import '../gift_wrap.dart';
 import '../filter.dart';
 import '../remote_signing.dart';
 import '../hidden_groups.dart';
-import '../limites.dart';
+import '../limits.dart';
 import '../direct_message.dart';
 import '../sesion.dart';
 
@@ -51,7 +51,7 @@ Future<void> handleReq(
   // dropped too.
   void reject(String subId, String reason) {
     session.quitarSuscripcion(ws, subId);
-    session.enviar(ws, ['CLOSED', ecoAcotado(subId), reason]);
+    session.enviar(ws, ['CLOSED', boundedEcho(subId), reason]);
   }
 
   if (message.length < 2 || message[1] is! String) {
@@ -73,7 +73,7 @@ Future<void> handleReq(
   }
   for (final f in rawFilters) {
     final reason =
-        motivoFiltroInvalido(f as Map, session.config.maxFilterValues);
+        invalidFilterReason(f as Map, session.config.maxFilterValues);
     if (reason != null) {
       reject(subId, reason);
       return;
@@ -178,7 +178,7 @@ Future<void> handleReq(
   // the id query, which broke the index-only scan): it starts
   // with as many ids as fit the batch even if all were maximum
   // events — with a small queue cap, starting at 32 saturated
-  // and cut off the honest client (test/limites_test.dart,
+  // and cut off the honest client (test/limits_test.dart,
   // large REQ). If the client closes or replaces the
   // subscription meanwhile, the reply is abandoned.
   bool stillLive() => identical(session.clientes[ws]?[subId], filters);
@@ -214,7 +214,7 @@ Future<void> handleReq(
   if (!stillLive()) return;
   // NIP-43: asking for 28935 generates an ephemeral invite
   // signed by the relay, only for whoever asked. Bounded (see
-  // limites.dart): one live per connection — repeating the REQ
+  // limits.dart): one live per connection — repeating the REQ
   // reuses the same event, with no new claims row or signature
   // — and a global ceiling of pending claims; without an
   // identity the claim is not created (before, the orphan row

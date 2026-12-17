@@ -30,7 +30,7 @@ library;
 
 import 'event.dart';
 import 'relay_list.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _geohash = RegExp(r'^[0-9bcdefghjkmnpqrstuvwxyz]+$');
@@ -67,7 +67,7 @@ String? _motivo30166(Event evento) {
   final contenido = evento.content.trim();
   if (contenido.isNotEmpty) {
     try {
-      if (jsonDecodeAcotado(contenido) is! Map) {
+      if (boundedJsonDecode(contenido) is! Map) {
         return 'invalid: content 30166 debe ser JSON NIP-11 (NIP-66)';
       }
     } catch (_) {

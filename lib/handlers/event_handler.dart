@@ -18,7 +18,7 @@ import '../group_cache.dart';
 import '../group_moderation.dart';
 import '../group_validation.dart';
 import '../hex.dart';
-import '../limites.dart';
+import '../limits.dart';
 import '../verification_pool.dart';
 import '../sesion.dart';
 import '../vanish.dart';
@@ -48,7 +48,7 @@ void handleEvent(Sesion session, ConexionWs ws, List<dynamic> message) {
     final id = raw is Map ? raw['id'] : null;
     if (id is String) {
       session.enviar(
-          ws, ['OK', ecoAcotado(id), false, 'invalid: evento mal formado']);
+          ws, ['OK', boundedEcho(id), false, 'invalid: evento mal formado']);
     } else {
       session.enviar(ws, ['NOTICE', 'error: evento mal formado']);
     }
@@ -64,19 +64,19 @@ void handleEvent(Sesion session, ConexionWs ws, List<dynamic> message) {
     ]);
     return;
   }
-  // Future cap before hashing/verifying (see limites.dart,
-  // maxAdelantoCreatedAtSegundos): a created_at from year 9999
+  // Future cap before hashing/verifying (see limits.dart,
+  // maxCreatedAtLeadSeconds): a created_at from year 9999
   // pinned the event on top of every REQ and poisoned its
   // author's replaceable event.
   if (event.createdAt >
       DateTime.now().millisecondsSinceEpoch ~/ 1000 +
-          maxAdelantoCreatedAtSegundos) {
+          maxCreatedAtLeadSeconds) {
     session.enviar(ws, [
       'OK',
-      ecoAcotado(event.id),
+      boundedEcho(event.id),
       false,
       'invalid: created_at demasiado en el futuro '
-          '(máximo $maxAdelantoCreatedAtSegundos s de adelanto)'
+          '(máximo $maxCreatedAtLeadSeconds s de adelanto)'
     ]);
     return;
   }
@@ -99,7 +99,7 @@ void handleEvent(Sesion session, ConexionWs ws, List<dynamic> message) {
     } else if (!session.encadenarEvento(
         () async => _process(session, ws, event, exactDuplicate: true),
         esDuplicado: true)) {
-      // Chain full (see limites.dart, maxCadenaEventos): the
+      // Chain full (see limits.dart, maxEventChain): the
       // duplicate is already stored, retrying later answers
       // `duplicate`; queueing it without a cap let a duplicate
       // flood pile up work and memory.
@@ -168,7 +168,7 @@ void handleEvent(Sesion session, ConexionWs ws, List<dynamic> message) {
   }
   if (signature == null) {
     // Backpressure: verification queue full, rejected without
-    // verifying or storing (see limites.dart).
+    // verifying or storing (see limits.dart).
     session.enviar(ws, [
       'OK',
       event.id,
@@ -213,7 +213,7 @@ void handleEvent(Sesion session, ConexionWs ws, List<dynamic> message) {
   });
   if (!queued) {
     // Only if the configured verification queue exceeds the
-    // chain cap (see limites.dart): same backpressure as the
+    // chain cap (see limits.dart): same backpressure as the
     // pool queue, without storing.
     session.enviar(ws, [
       'OK',

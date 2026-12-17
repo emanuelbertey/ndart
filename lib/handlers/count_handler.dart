@@ -16,7 +16,7 @@ import '../gift_wrap.dart';
 import '../filter.dart';
 import '../remote_signing.dart';
 import '../hidden_groups.dart';
-import '../limites.dart';
+import '../limits.dart';
 import '../direct_message.dart';
 import '../sesion.dart';
 
@@ -37,23 +37,23 @@ void handleCount(Sesion session, ConexionWs ws, List<dynamic> message) {
       queryId.length > 64 ||
       message.sublist(2).any((f) => f is! Map)) {
     session
-        .enviar(ws, ['CLOSED', ecoAcotado(queryId), 'error: COUNT inválido']);
+        .enviar(ws, ['CLOSED', boundedEcho(queryId), 'error: COUNT inválido']);
     return;
   }
   final rawFilters = message.sublist(2);
   if (rawFilters.length > session.config.maxFilters) {
     session.enviar(ws, [
       'CLOSED',
-      ecoAcotado(queryId),
+      boundedEcho(queryId),
       'error: ${session.config.maxFilters} filtros máximo por COUNT'
     ]);
     return;
   }
   for (final f in rawFilters) {
     final reason =
-        motivoFiltroInvalido(f as Map, session.config.maxFilterValues);
+        invalidFilterReason(f as Map, session.config.maxFilterValues);
     if (reason != null) {
-      session.enviar(ws, ['CLOSED', ecoAcotado(queryId), reason]);
+      session.enviar(ws, ['CLOSED', boundedEcho(queryId), reason]);
       return;
     }
   }
@@ -80,7 +80,7 @@ void handleCount(Sesion session, ConexionWs ws, List<dynamic> message) {
     session.emitirDesafio(ws);
     session.enviar(ws, [
       'CLOSED',
-      ecoAcotado(queryId),
+      boundedEcho(queryId),
       'auth-required: kind 4/1059/21059/78/30078/31234/1234/10013/24133/23194/23195/23196/23197 '
           'solo para su '
           'destinatario/dueño autenticado'
@@ -89,7 +89,7 @@ void handleCount(Sesion session, ConexionWs ws, List<dynamic> message) {
   }
   session.enviar(ws, [
     'COUNT',
-    ecoAcotado(queryId),
+    boundedEcho(queryId),
     {
       'count': () {
         final authenticated = session.autenticados[ws] ?? const <String>{};

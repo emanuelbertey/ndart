@@ -14,7 +14,7 @@
 /// parsing once, ~0.11 ms/event with the same deliveries.
 ///
 /// Values are indexed in sets at construction: a filter
-/// can carry 1,000 values (limites.dart) and a connection
+/// can carry 1,000 values (limits.dart) and a connection
 /// keep 200 live filters, so scanning the list per event
 /// made 10 abusive connections charge tens of ms to every
 /// honest event on the main thread

@@ -19,7 +19,7 @@ import 'management.dart';
 import 'hex.dart';
 import 'identity.dart';
 import 'filter.dart';
-import 'limites.dart';
+import 'limits.dart';
 import 'verification_pool.dart';
 import 'cache_lru.dart';
 import 'relay_config.dart';
@@ -53,16 +53,16 @@ class Sesion {
       int? topeConexionesPorIp,
       int? topeConexiones,
       int? trabajadoresVerificacion,
-      int colaVerificacion = maxColaVerificacion,
+      int colaVerificacion = maxVerificationQueue,
       RelayConfig? config,
       int? topeColaSalida,
-      this.rafagaHttp = rafagaHttpPorIp,
-      this.httpPorSegundo = httpPorIpPorSegundo,
-      this.rafagaUpgrade = rafagaUpgradePorIp,
-      this.upgradePorSegundo = upgradesPorIpPorSegundo,
-      this.topeClaimsPendientes = maxClaimsPendientes,
-      this.topeRegistrosNeg = maxRegistrosNegPorConexion,
-      this.topeCadenaEventos = maxCadenaEventos})
+      this.rafagaHttp = httpBurstPerIp,
+      this.httpPorSegundo = httpPerIpPerSecond,
+      this.rafagaUpgrade = upgradeBurstPerIp,
+      this.upgradePorSegundo = upgradesPerIpPerSecond,
+      this.topeClaimsPendientes = maxPendingClaims,
+      this.topeRegistrosNeg = maxNegRecordsPerConnection,
+      this.topeCadenaEventos = maxEventChain})
       : config = config ?? RelayConfig.current,
         admins = admins ?? (config ?? RelayConfig.current).admins,
         publicUrl = publicUrl ?? (config ?? RelayConfig.current).publicUrl,
@@ -109,7 +109,7 @@ class Sesion {
   /// verificar, y el duplicado se detecta contra el primero.
   /// La cadena no crece sin límite: la vía normal entra por el
   /// pool (cola acotada) y el duplicado exacto, que lo saltea,
-  /// queda acotado por [topeCadenaEventos] (ver limites.dart).
+  /// queda acotado por [topeCadenaEventos] (ver limits.dart).
   Future<void> _cadenaEventos = Future<void>.value();
   var _enCadenaEventos = 0;
 
@@ -178,7 +178,7 @@ class Sesion {
 
   /// Invitación NIP-43 (28935) viva por conexión: repetir el REQ
   /// reusa este evento en vez de acuñar otro claim y firmar de
-  /// nuevo (ver limites.dart, maxClaimsPendientes). Si el claim
+  /// nuevo (ver limits.dart, maxPendingClaims). Si el claim
   /// ya se usó en un join, el próximo REQ acuña una nueva.
   ///
   /// Live NIP-43 invite (kind 28935) per connection: a
@@ -193,7 +193,7 @@ class Sesion {
   final int topeClaimsPendientes;
 
   /// Techo de registros Negentropy retenidos por conexión
-  /// entre todas sus sesiones (ver limites.dart); configurable
+  /// entre todas sus sesiones (ver limits.dart); configurable
   /// para testearlo sin sembrar 50.000 eventos.
   ///
   /// Cap on Negentropy records kept per connection across
@@ -602,18 +602,18 @@ class Sesion {
     }();
   }
 
-  /// Topes de conexiones WS (ver limites.dart); configurables
+  /// Topes de conexiones WS (ver limits.dart); configurables
   /// para testearlos sin abrir 100 conexiones.
   ///
-  /// WebSocket connection caps (see limites.dart);
+  /// WebSocket connection caps (see limits.dart);
   /// configurable so tests need not open 100 connections.
   final int topeConexionesPorIp;
   final int topeConexiones;
 
-  /// Tope de la cola de salida por conexión (ver limites.dart);
+  /// Tope de la cola de salida por conexión (ver limits.dart);
   /// configurable para testear el corte sin difundir 16 MiB.
   ///
-  /// Per-connection outbound queue cap (see limites.dart);
+  /// Per-connection outbound queue cap (see limits.dart);
   /// configurable to test the cutoff without 16 MiB.
   final int topeColaSalida;
 
@@ -722,20 +722,20 @@ class Sesion {
   final desafios = <ConexionWs, String>{};
   final autenticados = <ConexionWs, Set<String>>{};
 
-  /// Rate limit por conexión (ver limites.dart).
+  /// Rate limit por conexión (ver limits.dart).
   ///
-  /// Per-connection rate limit buckets (see limites.dart).
-  final cubetas = <ConexionWs, CubetaTokens>{};
+  /// Per-connection rate limit buckets (see limits.dart).
+  final cubetas = <ConexionWs, TokenBucket>{};
 
   /// True if [ws] may send another message within its
   /// per-connection rate limit.
   bool permitirMensaje(ConexionWs ws) => cubetas
       .putIfAbsent(
           ws,
-          () => CubetaTokens(
-              rafaga: config.messageBurst,
-              porSegundo: config.messagesPerSecond))
-      .permitir();
+          () => TokenBucket(
+              burst: config.messageBurst,
+              perSecond: config.messagesPerSecond))
+      .allow();
 
   /// Enfriamiento de reconexión por IP tras abuso
   /// (config.reconnectWaitSeconds; 0 = desactivado): IP ->
@@ -789,21 +789,21 @@ class Sesion {
     return true;
   }
 
-  /// Tope del aviso rate-limited por conexión (ver limites.dart):
+  /// Tope del aviso rate-limited por conexión (ver limits.dart):
   /// rechazar en silencio, avisar como mucho 1 vez/s.
   ///
   /// Cap on rate-limited notices per connection: reject
   /// silently, warn at most once per second.
-  final avisosRate = <ConexionWs, AvisoLimitado>{};
+  final avisosRate = <ConexionWs, LimitedNotice>{};
 
   /// True if a rate-limited notice may be sent to [ws] now.
   bool debeAvisarRateLimit(ConexionWs ws) =>
-      avisosRate.putIfAbsent(ws, AvisoLimitado.new).debeAvisar();
+      avisosRate.putIfAbsent(ws, LimitedNotice.new).shouldWarn();
 
-  /// Rate limit HTTP por IP (ver limites.dart); configurable
+  /// Rate limit HTTP por IP (ver limits.dart); configurable
   /// para testearlo sin hacer 60 pedidos.
   ///
-  /// HTTP rate limit per IP (see limites.dart); configurable
+  /// HTTP rate limit per IP (see limits.dart); configurable
   /// so tests need not make 60 requests.
   final int rafagaHttp;
   final int httpPorSegundo;
@@ -814,7 +814,7 @@ class Sesion {
   late final _cubetasUpgrade = _CubetasPorIp(rafagaUpgrade, upgradePorSegundo);
 
   /// Rate limit de upgrades WS por IP; configurable para
-  /// testearlo sin hacer 120 handshakes (ver limites.dart).
+  /// testearlo sin hacer 120 handshakes (ver limits.dart).
   ///
   /// WebSocket upgrade rate limit per IP; configurable so
   /// tests need not make 120 handshakes.
@@ -823,8 +823,8 @@ class Sesion {
 
   /// Cubeta global de upgrades: acota el churn rotando IPs,
   /// donde cada IP nueva trae su ráfaga entera.
-  final _cubetaUpgradeTotal = CubetaTokens(
-      rafaga: rafagaUpgradeTotal, porSegundo: upgradesTotalesPorSegundo);
+  final _cubetaUpgradeTotal = TokenBucket(
+      burst: totalUpgradeBurst, perSecond: totalUpgradesPerSecond);
 
   /// IPs con cubeta HTTP viva (para tests/diagnóstico).
   ///
@@ -832,7 +832,7 @@ class Sesion {
   int get httpBucketCount => _cubetasHttp.cantidad;
 
   /// True if an HTTP request from [ip] is within its rate limit.
-  bool permitirHttp(String ip) => _cubetasHttp.permitir(ip);
+  bool permitirHttp(String ip) => _cubetasHttp.allow(ip);
 
   /// true si el upgrade WS de [ip] entra en ritmo (cubeta por
   /// IP y global); false = churn, rechazar 429 sin reservar
@@ -844,11 +844,11 @@ class Sesion {
   /// (per-IP and global buckets); false means churn, reject
   /// with 429 before reserving a slot or handshaking.
   bool permitirUpgrade(String ip) =>
-      _cubetasUpgrade.permitir(ip) && _cubetaUpgradeTotal.permitir();
+      _cubetasUpgrade.allow(ip) && _cubetaUpgradeTotal.allow();
 
   /// Manda el desafío AUTH de la conexión, generándolo solo la
   /// primera vez: el desafío es por conexión y se reusa (ver
-  /// limites.dart, maxAuthenticatedPerConnection), pero cada
+  /// limits.dart, maxAuthenticatedPerConnection), pero cada
   /// REQ/COUNT/NEG-OPEN/EVENT que exige auth volvía a llamar
   /// acá y se generaba uno nuevo (Random.secure + 32 bytes a
   /// hex, ~60-90 µs en el hilo principal) pisando el anterior.
@@ -905,16 +905,16 @@ class Sesion {
   /// Sends a wire message (a JSON array) to [ws], bounding
   /// echoed control text (OK/CLOSED/NOTICE/NEG-ERR) first.
   void enviar(ConexionWs ws, List<dynamic> mensaje) {
-    // Red de seguridad del eco (ver limites.dart, ecoAcotado):
+    // Red de seguridad del eco (ver limits.dart, boundedEcho):
     // las respuestas de control nunca necesitan más de
-    // maxEcoControl caracteres por elemento; un motivo que cita
+    // maxEchoControl caracteres por elemento; un motivo que cita
     // un tag gigante o un id mal formado no infla la salida.
     // EVENT/EOSE/COUNT/AUTH/NEG-MSG no se tocan: llevan eventos
     // o ids ya validados.
     if (mensaje.isNotEmpty &&
         const {'OK', 'CLOSED', 'NOTICE', 'NEG-ERR'}.contains(mensaje[0])) {
       mensaje = [
-        for (final e in mensaje) e is String ? ecoAcotado(e, maxEcoControl) : e,
+        for (final e in mensaje) e is String ? boundedEcho(e, maxEchoControl) : e,
       ];
     }
     enviarTexto(ws, jsonEncode(mensaje));
@@ -955,7 +955,7 @@ class Sesion {
 /// Cubeta de tokens por IP con último uso (ms), para podar:
 /// sin poda, un atacante rotando IPs haría crecer el mapa sin
 /// límite. Al pasar 4.096 IPs se descartan las que ya
-/// recargaron la cubeta entera (inactivas rafaga/porSegundo
+/// recargaron la cubeta entera (inactivas burst/perSecond
 /// segundos): su estado equivale a una cubeta nueva, así que
 /// podarlas no cambia ninguna decisión. La poda se amortiza a
 /// un escaneo por segundo como máximo: sin amortizar, cada
@@ -975,25 +975,25 @@ class Sesion {
 /// IPs cannot grow the map without bound; pruning is
 /// amortized to at most one scan per second.
 class _CubetasPorIp {
-  _CubetasPorIp(this.rafaga, this.porSegundo);
+  _CubetasPorIp(this.burst, this.perSecond);
 
-  final int rafaga;
-  final int porSegundo;
-  final _cubetas = <String, (CubetaTokens, int)>{};
+  final int burst;
+  final int perSecond;
+  final _cubetas = <String, (TokenBucket, int)>{};
   var _ultimaPodaMs = 0;
 
   int get cantidad => _cubetas.length;
 
-  bool permitir(String ip) {
+  bool allow(String ip) {
     final ahora = DateTime.now().millisecondsSinceEpoch;
     if (_cubetas.length > 4096 && ahora - _ultimaPodaMs >= 1000) {
       _ultimaPodaMs = ahora;
-      final inactivaMs = rafaga * 1000 ~/ porSegundo;
+      final inactivaMs = burst * 1000 ~/ perSecond;
       _cubetas.removeWhere((_, v) => ahora - v.$2 >= inactivaMs);
     }
     final cubeta = _cubetas[ip]?.$1 ??
-        CubetaTokens(rafaga: rafaga, porSegundo: porSegundo);
+        TokenBucket(burst: burst, perSecond: perSecond);
     _cubetas[ip] = (cubeta, ahora);
-    return cubeta.permitir();
+    return cubeta.allow();
   }
 }

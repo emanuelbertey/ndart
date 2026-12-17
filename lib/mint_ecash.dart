@@ -87,7 +87,7 @@ library;
 
 
 import 'event.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 /// Kind 38000: a user's recommendation of an ecash mint.
 const kindMintRecommendation = 38000;
@@ -297,7 +297,7 @@ String? invalidMintEcashReason(Event evento) {
   if (evento.content.isNotEmpty) {
     dynamic metadata;
     try {
-      metadata = jsonDecodeAcotado(evento.content);
+      metadata = boundedJsonDecode(evento.content);
     } catch (_) {
       metadata = null;
     }

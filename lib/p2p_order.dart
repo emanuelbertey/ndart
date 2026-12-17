@@ -44,7 +44,7 @@ library;
 
 
 import 'event.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 /// Kind de la orden P2P NIP-69.
 /// The NIP-69 peer-to-peer order kind.
@@ -211,7 +211,7 @@ String? invalidP2pOrderReason(Event evento) {
       case 'rating':
         Object? rating;
         try {
-          rating = jsonDecodeAcotado(tag[1]);
+          rating = boundedJsonDecode(tag[1]);
         } catch (_) {
           rating = null;
         }

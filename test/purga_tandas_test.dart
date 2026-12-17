@@ -1,5 +1,5 @@
 /// Purga NIP-40 por tandas: con muchos vencidos en la base,
-/// una consulta purga solo tandaPurgaExpirados y lo vencido
+/// una consulta purga solo expiredPurgeBatch y lo vencido
 /// que queda no se sirve ni se cuenta (el WHERE filtra la
 /// expiración), en vez de bloquear el hilo purgando todo
 /// (banco/bench_purga_masiva.dart).
@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/filter.dart';
-import 'package:ndart/limites.dart' show tandaPurgaExpirados;
+import 'package:ndart/limits.dart' show expiredPurgeBatch;
 import 'package:test/test.dart';
 
 void main() {
@@ -24,7 +24,7 @@ void main() {
     // queda tras un vencimiento en masa.
     // Cada llamada de abajo purga una tanda: quedan vencidos
     // en la base hasta el final del test.
-    const vencidos = tandaPurgaExpirados * 6;
+    const vencidos = expiredPurgeBatch * 6;
     db.execute('BEGIN');
     final ins = db.prepare('INSERT INTO events '
         '(id, pubkey, created_at, kind, tags, content, sig, expiration) '
@@ -64,7 +64,7 @@ void main() {
       })
     ]).ids;
     expect(ids, ['f' * 64]);
-    expect(enBase(), vencidos + 1 - tandaPurgaExpirados);
+    expect(enBase(), vencidos + 1 - expiredPurgeBatch);
 
     // COUNT y cantidad tampoco cuentan vencidos sin purgar.
     expect(

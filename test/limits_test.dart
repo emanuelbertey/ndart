@@ -9,7 +9,7 @@ import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
-import 'package:ndart/limites.dart';
+import 'package:ndart/limits.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
@@ -159,38 +159,38 @@ void main() {
 
   test('cubeta de tokens: ráfaga, corte y recarga', () {
     var ahora = 1000000;
-    final cubeta = CubetaTokens(ahoraMs: () => ahora);
+    final cubeta = TokenBucket(nowMs: () => ahora);
     for (var i = 0; i < messageBurst; i++) {
-      expect(cubeta.permitir(), isTrue, reason: 'ráfaga $i');
+      expect(cubeta.allow(), isTrue, reason: 'ráfaga $i');
     }
-    expect(cubeta.permitir(), isFalse);
+    expect(cubeta.allow(), isFalse);
     // 1 s después recargó messagesPerSecond tokens, ni uno más.
     ahora += 1000;
     for (var i = 0; i < messagesPerSecond; i++) {
-      expect(cubeta.permitir(), isTrue, reason: 'recarga $i');
+      expect(cubeta.allow(), isTrue, reason: 'recarga $i');
     }
-    expect(cubeta.permitir(), isFalse);
+    expect(cubeta.allow(), isFalse);
     // Esperar mucho no acumula más que la ráfaga.
     ahora += 3600000;
     for (var i = 0; i < messageBurst; i++) {
-      expect(cubeta.permitir(), isTrue);
+      expect(cubeta.allow(), isTrue);
     }
-    expect(cubeta.permitir(), isFalse);
+    expect(cubeta.allow(), isFalse);
   });
 
   test('aviso rate-limited: máximo uno por segundo', () {
     var ahora = 1000000;
-    final aviso = AvisoLimitado(ahoraMs: () => ahora);
-    expect(aviso.debeAvisar(), isTrue);
+    final aviso = LimitedNotice(nowMs: () => ahora);
+    expect(aviso.shouldWarn(), isTrue);
     // Inundar no genera más avisos dentro del mismo segundo.
     for (var i = 0; i < 10000; i++) {
-      expect(aviso.debeAvisar(), isFalse);
+      expect(aviso.shouldWarn(), isFalse);
     }
-    ahora += avisoRateLimitCadaMs - 1;
-    expect(aviso.debeAvisar(), isFalse);
+    ahora += rateLimitNoticeEveryMs - 1;
+    expect(aviso.shouldWarn(), isFalse);
     ahora += 1;
-    expect(aviso.debeAvisar(), isTrue);
-    expect(aviso.debeAvisar(), isFalse);
+    expect(aviso.shouldWarn(), isTrue);
+    expect(aviso.shouldWarn(), isFalse);
   });
 
   test('inundación por WS: rate-limited y otra conexión sana', () async {
@@ -610,13 +610,13 @@ void main() {
     final grande = 'x' * 100000;
 
     // Cada rechazo devolvía ~100 KB en eco (banco/bench_eco.py);
-    // ahora ningún elemento de la respuesta pasa maxEcoControl y
-    // el id/subId en eco queda en maxEcoId.
+    // ahora ningún elemento de la respuesta pasa maxEchoControl y
+    // el id/subId en eco queda en maxEchoId.
     Future<List<dynamic>> rechazo(List<dynamic> mensaje) async {
       cliente.enviar(mensaje);
       final r = await cliente.siguiente();
       for (final e in r) {
-        if (e is String) expect(e.length, lessThanOrEqualTo(maxEcoControl));
+        if (e is String) expect(e.length, lessThanOrEqualTo(maxEchoControl));
       }
       return r;
     }
@@ -630,7 +630,7 @@ void main() {
       }
     ]);
     expect(rReq[0], 'CLOSED');
-    expect((rReq[1] as String).length, maxEcoId);
+    expect((rReq[1] as String).length, maxEchoId);
     final rCount = await rechazo([
       'COUNT',
       grande,
@@ -638,7 +638,7 @@ void main() {
         'kinds': [1]
       }
     ]);
-    expect((rCount[1] as String).length, maxEcoId);
+    expect((rCount[1] as String).length, maxEchoId);
     final rNeg = await rechazo([
       'NEG-OPEN',
       grande,
@@ -648,7 +648,7 @@ void main() {
       ''
     ]);
     expect(rNeg[0], 'NEG-ERR');
-    expect((rNeg[1] as String).length, maxEcoId);
+    expect((rNeg[1] as String).length, maxEchoId);
     expect(
         (await rechazo([
           'REQ',
@@ -663,7 +663,7 @@ void main() {
       {'id': grande}
     ]);
     expect(rEvento[0], 'OK');
-    expect((rEvento[1] as String).length, maxEcoId);
+    expect((rEvento[1] as String).length, maxEchoId);
     // Con forma de evento pero id gigante: el OK tampoco lo ecoa
     // entero (red de seguridad de Sesion.enviar).
     final rForma = await rechazo([
@@ -742,7 +742,7 @@ void main() {
     expect(
         info,
         contains('"created_at_upper_limit":'
-            '$maxAdelantoCreatedAtSegundos'));
+            '$maxCreatedAtLeadSeconds'));
 
     await ws.close();
     await relay.detener();

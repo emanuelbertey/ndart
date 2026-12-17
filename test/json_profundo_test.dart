@@ -7,39 +7,39 @@
 // repost) viaja como string y el escaneo externo no lo ve:
 // ~19 ms de decode por evento firmado antes de rechazarlo
 // (banco/bench_contenido_profundo.py), así que los validadores
-// decodifican con jsonDecodeAcotado.
+// decodifican con boundedJsonDecode.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/limites.dart';
+import 'package:ndart/limits.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
 import 'cliente_ws.dart';
 
 void main() {
-  test('jsonDemasiadoProfundo: tope exacto y strings no cuentan', () {
+  test('jsonTooDeep: tope exacto y strings no cuentan', () {
     String anidado(int n) => '[' * n + ']' * n;
-    expect(jsonDemasiadoProfundo(anidado(maxProfundidadJson)), isFalse);
-    expect(jsonDemasiadoProfundo(anidado(maxProfundidadJson + 1)), isTrue);
-    expect(jsonDemasiadoProfundo('[' * 60000 + ']' * 60000), isTrue);
+    expect(jsonTooDeep(anidado(maxJsonDepth)), isFalse);
+    expect(jsonTooDeep(anidado(maxJsonDepth + 1)), isTrue);
+    expect(jsonTooDeep('[' * 60000 + ']' * 60000), isTrue);
     // Corchetes en string, con comillas y barras escapadas.
     expect(
-        jsonDemasiadoProfundo(jsonEncode([
+        jsonTooDeep(jsonEncode([
           'EVENT',
           {'content': '[' * 5000}
         ])),
         isFalse);
-    expect(jsonDemasiadoProfundo(r'["\"[[[[", {"a": "}]"}]'), isFalse);
+    expect(jsonTooDeep(r'["\"[[[[", {"a": "}]"}]'), isFalse);
     // Cierres de más no bajan de cero ni esconden profundidad.
-    expect(jsonDemasiadoProfundo(']]]]' + anidado(maxProfundidadJson + 1)),
+    expect(jsonTooDeep(']]]]' + anidado(maxJsonDepth + 1)),
         isTrue);
     // Mensajes Nostr reales: EVENT con tags y REQ con filtros.
     expect(
-        jsonDemasiadoProfundo(jsonEncode([
+        jsonTooDeep(jsonEncode([
           'REQ',
           'x',
           {
@@ -50,16 +50,16 @@ void main() {
         isFalse);
   });
 
-  test('jsonDecodeAcotado: mismo resultado y FormatException si profundo', () {
-    expect(jsonDecodeAcotado('{"a":[1,{"b":"[[["}]}'), {
+  test('boundedJsonDecode: mismo resultado y FormatException si profundo', () {
+    expect(boundedJsonDecode('{"a":[1,{"b":"[[["}]}'), {
       'a': [
         1,
         {'b': '[[['}
       ]
     });
-    expect(() => jsonDecodeAcotado('[' * 50000 + ']' * 50000),
+    expect(() => boundedJsonDecode('[' * 50000 + ']' * 50000),
         throwsFormatException);
-    expect(() => jsonDecodeAcotado('no es json'), throwsFormatException);
+    expect(() => boundedJsonDecode('no es json'), throwsFormatException);
   });
 
   test('content profundo en kind 0 rechazado sin decodificar', () async {

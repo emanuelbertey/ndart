@@ -21,7 +21,7 @@ import 'relay_config.dart';
 import 'event.dart';
 import 'identity.dart';
 import 'relay_list.dart';
-import 'limites.dart';
+import 'limits.dart';
 import 'supported_nips.dart';
 
 /// Publishes the relay's own NIP-65/66 events to seed
@@ -173,7 +173,7 @@ class RelayPublication {
         // binary frame cannot break the cast.
         if (message is! String || message.length > 65536) return;
         try {
-          final m = jsonDecodeAcotado(message);
+          final m = boundedJsonDecode(message);
           if (m is List && m.length >= 3 && m[0] == 'OK') {
             if (pending.remove(m[1]) && m[2] == true) accepted++;
             if (pending.isEmpty && !done.isCompleted) {

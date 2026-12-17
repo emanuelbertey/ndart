@@ -56,7 +56,7 @@ library;
 
 
 import 'event.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 final _localPart = RegExp(r'^[a-z0-9._-]+$');
 final _etiqueta = RegExp(r'^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$');
@@ -111,7 +111,7 @@ String? invalidDnsIdentifierReason(Event evento) {
   if (!evento.content.contains('"nip05"')) return null;
   Object? datos;
   try {
-    datos = jsonDecodeAcotado(evento.content);
+    datos = boundedJsonDecode(evento.content);
   } catch (_) {
     return null;
   }

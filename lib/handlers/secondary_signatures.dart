@@ -21,7 +21,7 @@ library;
 import '../delegation.dart';
 import '../event.dart';
 import '../hex.dart';
-import '../limites.dart';
+import '../limits.dart';
 import '../verification_pool.dart';
 
 /// Sends the secondary signatures of [event] missing from
@@ -110,7 +110,7 @@ String? _singleTag(Event event, String name) {
 Event? _embeddedFrom(String text) {
   final Event? embedded;
   try {
-    embedded = Event.fromJson(jsonDecodeAcotado(text));
+    embedded = Event.fromJson(boundedJsonDecode(text));
   } catch (_) {
     return null;
   }

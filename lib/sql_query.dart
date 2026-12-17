@@ -164,7 +164,7 @@ class SqlQuery {
 /// by equality (the column is hex64), so it goes through
 /// `IN` over the primary key/index; only short prefixes
 /// (< 64, internal use: REQ requires exact hex64,
-/// limites.dart) go by range, and one longer than 64 never
+/// limits.dart) go by range, and one longer than 64 never
 /// matches and is dropped. Everything used to go by OR
 /// ranges: with 20,000 seeded events a REQ with 1,000
 /// distinct ids took a 1,150 ms median over WebSocket
@@ -209,8 +209,8 @@ String _placeholders(int n) => List.filled(n, '?').join(', ');
 /// (`expiration IS NULL OR expiration >= now`): expired
 /// events are filtered in SQL instead of relying on the purge
 /// having deleted them first, because the purge now runs in
-/// bounded batches per query (limites.dart,
-/// tandaPurgaExpirados) and an expired event may still be in
+/// bounded batches per query (limits.dart,
+/// expiredPurgeBatch) and an expired event may still be in
 /// the table waiting for its batch. It goes first so the
 /// snapshots below (without kinds, without tags, without
 /// search) all inherit it with its parameter in place. The

@@ -11,7 +11,7 @@ import 'dart:math';
 import 'access.dart';
 import 'http_authorization.dart';
 import 'group_cache.dart';
-import 'limites.dart';
+import 'limits.dart';
 import 'verification_pool.dart';
 import 'sesion.dart';
 
@@ -189,7 +189,7 @@ Future<void> handleRpc(Sesion session, HttpRequest req) async {
   }
   dynamic request;
   try {
-    request = jsonDecodeAcotado(utf8.decode(body));
+    request = boundedJsonDecode(utf8.decode(body));
   } catch (_) {
     respond(400, null, 'error: JSON inválido');
     return;

@@ -37,7 +37,7 @@ library;
 
 
 import 'event.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 
@@ -68,7 +68,7 @@ bool _hintValido(List<String> tag) =>
 String? _motivoMetadata(Event evento) {
   Object? decodificado;
   try {
-    decodificado = jsonDecodeAcotado(evento.content);
+    decodificado = boundedJsonDecode(evento.content);
   } on FormatException {
     return 'invalid: content del canal kind ${evento.kind} no '
         'es JSON (NIP-28)';
@@ -111,7 +111,7 @@ String? _motivoRazon(Event evento) {
   if (evento.content.trim().isEmpty) return null;
   Object? decodificado;
   try {
-    decodificado = jsonDecodeAcotado(evento.content);
+    decodificado = boundedJsonDecode(evento.content);
   } on FormatException {
     return 'invalid: content kind ${evento.kind} no es JSON '
         '(NIP-28)';

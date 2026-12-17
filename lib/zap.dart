@@ -73,7 +73,7 @@ import 'package:crypto/crypto.dart';
 import 'bech32.dart';
 import 'event.dart';
 import 'hex.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 /// Kind del zap request NIP-57: va al callback LNURL, no se
 /// publica en relays.
@@ -255,7 +255,7 @@ _Factura? _parsearBolt11(String texto) {
 Object _validarRequest(String descripcion) {
   dynamic crudo;
   try {
-    crudo = jsonDecodeAcotado(descripcion);
+    crudo = boundedJsonDecode(descripcion);
   } catch (_) {
     return _invalido('tag description no es el JSON del zap request');
   }

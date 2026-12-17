@@ -71,7 +71,7 @@ library;
 
 import 'event.dart';
 import 'dns_identifier.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 /// Kind 31989: a user's recommendation of apps for the
 /// kind named in the `d` tag.
@@ -216,7 +216,7 @@ String? _motivoContenidoFicha(Event evento) {
   if (evento.content.isEmpty) return null;
   Object? datos;
   try {
-    datos = jsonDecodeAcotado(evento.content);
+    datos = boundedJsonDecode(evento.content);
   } catch (_) {
     return _invalido('content de 31990 debe ser vacío o un '
         'objeto JSON tipo metadata kind 0');

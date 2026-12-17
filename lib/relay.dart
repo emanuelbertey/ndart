@@ -14,7 +14,7 @@ import 'conexion_ws.dart';
 import 'identity.dart';
 import 'supported_nips.dart';
 import 'relay_publication.dart';
-import 'limites.dart';
+import 'limits.dart';
 import 'relay_config.dart';
 import 'management_rpc.dart';
 import 'client_ip.dart';
@@ -56,18 +56,18 @@ class RelayNostr {
       int? topeConexionesPorIp,
       int? topeConexiones,
       int? trabajadoresVerificacion,
-      int colaVerificacion = maxColaVerificacion,
+      int colaVerificacion = maxVerificationQueue,
       RelayConfig? config,
       int? topeColaSalida,
-      int rafagaHttp = rafagaHttpPorIp,
-      int httpPorSegundo = httpPorIpPorSegundo,
-      int rafagaUpgrade = rafagaUpgradePorIp,
-      int upgradePorSegundo = upgradesPorIpPorSegundo,
-      int topeClaimsPendientes = maxClaimsPendientes,
-      int topeRegistrosNeg = maxRegistrosNegPorConexion,
-      int topeCadenaEventos = maxCadenaEventos,
-      this.intervaloPing = intervaloPingWs,
-      this.idleHttp = intervaloIdleHttp})
+      int rafagaHttp = httpBurstPerIp,
+      int httpPorSegundo = httpPerIpPerSecond,
+      int rafagaUpgrade = upgradeBurstPerIp,
+      int upgradePorSegundo = upgradesPerIpPerSecond,
+      int topeClaimsPendientes = maxPendingClaims,
+      int topeRegistrosNeg = maxNegRecordsPerConnection,
+      int topeCadenaEventos = maxEventChain,
+      this.intervaloPing = wsPingInterval,
+      this.idleHttp = httpIdleInterval})
       : sesion = Sesion(almacen,
             identidad: identidad,
             admins: admins,
@@ -101,16 +101,16 @@ class RelayNostr {
   /// [publication] auto_push = true in relay.toml.
   final RelayPublication publicacion;
 
-  /// Ping WS para cortar conexiones muertas (ver limites.dart).
+  /// Ping WS para cortar conexiones muertas (ver limits.dart).
   ///
   /// WebSocket ping interval used to drop dead connections
-  /// (see limites.dart).
+  /// (see limits.dart).
   final Duration intervaloPing;
 
-  /// Idle HTTP para cortar slowloris (ver limites.dart).
+  /// Idle HTTP para cortar slowloris (ver limits.dart).
   ///
   /// HTTP idle timeout used to cut slowloris connections
-  /// (see limites.dart).
+  /// (see limits.dart).
   final Duration idleHttp;
 
   /// Identidad propia del relay; solo su pública se expone (NIP-11).
@@ -140,7 +140,7 @@ class RelayNostr {
     await sesion.poolVerificacion.start();
     _servidor = await HttpServer.bind(host, puerto);
     // Slowloris: sin esto dart:io deja la conexión a medio abrir
-    // hasta 2 x 120 s (ver limites.dart).
+    // hasta 2 x 120 s (ver limits.dart).
     _servidor!.idleTimeout = idleHttp;
     _servidor!.listen(_alPedido);
     // NIP-65/66 propios: solo si auto_push = true en el TOML.
@@ -176,7 +176,7 @@ class RelayNostr {
     }
     // Rate limit HTTP por IP (info NIP-11 y RPC NIP-86): sin él
     // inundar GET/POST competía por el hilo principal sin tope
-    // (ver limites.dart). El upgrade WS no pasa por acá: tiene
+    // (ver limits.dart). El upgrade WS no pasa por acá: tiene
     // su propio ritmo por IP/global más abajo, con ráfaga
     // mayor que el cupo concurrente para que reconectar en
     // ráfaga siga siendo legítimo. Se rechaza antes de leer
@@ -229,8 +229,8 @@ class RelayNostr {
             // NIP-11/NIP-13: 0 = no se exige prueba de trabajo.
             'min_pow_difficulty': sesion.dificultadMinimaPow,
             // NIP-11: adelanto máximo de created_at en segundos
-            // sobre el reloj del relay (ver limites.dart).
-            'created_at_upper_limit': maxAdelantoCreatedAtSegundos,
+            // sobre el reloj del relay (ver limits.dart).
+            'created_at_upper_limit': maxCreatedAtLeadSeconds,
           },
           if (identidad != null) 'pubkey': identidad!.publicKey,
           if (identidad != null) 'self': identidad!.publicKey,
@@ -247,7 +247,7 @@ class RelayNostr {
       await solicitud.response.close();
       return;
     }
-    // Ritmo de upgrades por IP y global (ver limites.dart): el
+    // Ritmo de upgrades por IP y global (ver limits.dart): el
     // tope de concurrentes no acota el churn conectar/cerrar.
     // Antes de reservar cupo: un rechazo por ritmo no ocupa
     // lugar ni paga el handshake.
@@ -270,7 +270,7 @@ class RelayNostr {
       await solicitud.response.close();
       return;
     }
-    // Tope de conexiones por IP y total (ver limites.dart):
+    // Tope de conexiones por IP y total (ver limits.dart):
     // reservar antes del upgrade, 429 sin gastar el handshake.
     if (!sesion.reservarConexion(connectionIp)) {
       // Exceso de conexiones = abuso: enfría la IP.
@@ -305,7 +305,7 @@ class RelayNostr {
     sesion.registrar(conexion, connectionIp);
     // Ping periódico dentro de la conexión: sin pong en el
     // intervalo destruye el socket y onDone libera cupo y
-    // suscripciones (ver limites.dart).
+    // suscripciones (ver limits.dart).
     conexion.mensajes.listen(
       (datos) => _alMensaje(conexion, datos),
       onDone: () => sesion.olvidar(conexion),
@@ -318,14 +318,14 @@ class RelayNostr {
     // olvidada) cuyo socket todavía no murió: no se atiende.
     if (!sesion.clientes.containsKey(ws)) return;
     // Rate limit antes de todo: inundar no debe costar ni el
-    // parseo JSON (ver limites.dart, medido 926 ms de espera
+    // parseo JSON (ver limits.dart, medido 926 ms de espera
     // para un usuario normal sin este tope).
     if (!sesion.permitirMensaje(ws)) {
       // Avisar como mucho 1 vez/s: un NOTICE por rechazo dejaba
       // que la inundación forzara 19.929 envíos con 20.000
-      // mensajes (ver limites.dart); el resto cae en silencio.
+      // mensajes (ver limits.dart); el resto cae en silencio.
       if (sesion.debeAvisarRateLimit(ws)) {
-        sesion.enviarTexto(ws, textoAvisoRateLimit);
+        sesion.enviarTexto(ws, rateLimitNoticeText);
       }
       // Rate-limit sostenido = abuso: cortar y enfriar la IP.
       if (sesion.registrarRechazoRate(ws)) {
@@ -335,7 +335,7 @@ class RelayNostr {
       return;
     }
     // Tope antes de parsear: un mensaje gigante no debe costar
-    // JSON + hash + Schnorr + SQLite (ver limites.dart).
+    // JSON + hash + Schnorr + SQLite (ver limits.dart).
     if (datos is! String || datos.length > sesion.config.maxMessage) {
       sesion.enviar(ws, [
         'NOTICE',
@@ -346,10 +346,10 @@ class RelayNostr {
     }
     // Profundidad antes de parsear: 60.000 niveles en 128 KiB
     // costaban ~30 ms de jsonDecode en el hilo principal por
-    // mensaje (ver limites.dart, maxProfundidadJson).
-    if (jsonDemasiadoProfundo(datos)) {
+    // mensaje (ver limits.dart, maxJsonDepth).
+    if (jsonTooDeep(datos)) {
       sesion.enviar(ws,
-          ['NOTICE', 'error: JSON anidado más de $maxProfundidadJson niveles']);
+          ['NOTICE', 'error: JSON anidado más de $maxJsonDepth niveles']);
       return;
     }
     dynamic mensaje;
@@ -383,12 +383,12 @@ class RelayNostr {
       default:
         // Sin eco gigante: el tipo puede ser un string de
         // 100 KB o una estructura que al interpolarla se
-        // expande entera (ver limites.dart, ecoAcotado).
+        // expande entera (ver limits.dart, boundedEcho).
         final tipo = mensaje[0];
         sesion.enviar(ws, [
           'NOTICE',
           'error: tipo desconocido '
-              '${tipo is String ? ecoAcotado(tipo) : tipo.runtimeType}'
+              '${tipo is String ? boundedEcho(tipo) : tipo.runtimeType}'
         ]);
     }
   }

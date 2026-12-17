@@ -14,7 +14,7 @@
 library;
 
 import 'event.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 /// Outcome of [validateAuth]: exactly one of [pubkey] and
 /// [error] is non-null.
@@ -65,16 +65,16 @@ String? authReasonWithoutSignature(Event e, String? desafio, {int? nowSeconds}) 
   if (e.kind != 22242) {
     return 'invalid: AUTH debe ser kind 22242';
   }
-  // Tope de tamaño antes de hashear (ver limites.dart,
-  // maxTamanoAuth): el AUTH legítimo es chico y uno de 110 KB
+  // Tope de tamaño antes de hashear (ver limits.dart,
+  // maxAuthSize): el AUTH legítimo es chico y uno de 110 KB
   // cobraba el SHA-256 entero en el hilo principal.
-  // Size cap before hashing (see limites.dart,
-  // maxTamanoAuth): a legitimate AUTH is small, and a
+  // Size cap before hashing (see limits.dart,
+  // maxAuthSize): a legitimate AUTH is small, and a
   // 110 KB one used to charge the whole SHA-256 to the
   // main isolate.
-  if (authDemasiadoGrande(e.content, e.tags)) {
+  if (authTooLarge(e.content, e.tags)) {
     return 'invalid: AUTH demasiado grande '
-        '(máximo $maxTamanoAuth caracteres entre content y tags)';
+        '(máximo $maxAuthSize caracteres entre content y tags)';
   }
   final motivo = e.validateWithoutSignature();
   if (motivo != null) return motivo;

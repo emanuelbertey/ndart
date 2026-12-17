@@ -10,7 +10,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'cache_lru.dart';
 import 'sql_query.dart';
 import 'filter.dart';
-import 'limites.dart' show tandaPurgaExpirados;
+import 'limits.dart' show expiredPurgeBatch;
 import 'sqlite_gates.dart';
 import 'relay_config.dart';
 import 'sqlite_prepared.dart';
@@ -79,7 +79,7 @@ class SqliteCounts {
       Set<String> hideGroupMetadata = const {}}) {
     // One purge batch; the count filters expiration in SQL
     // anyway (sql_query.dart).
-    _purgeExpired(null, tandaPurgaExpirados);
+    _purgeExpired(null, expiredPurgeBatch);
     if (filters.isEmpty) return 0;
     final queries = [for (final f in filters) filterToSql(f)];
     final (orWhere, params) = orWhereOfQueries(queries);
@@ -369,9 +369,9 @@ class SqliteCounts {
   /// Total number of stored events, not counting expired
   /// ones (NIP-40): the count filters expiration in SQL and
   /// one purge batch runs, instead of purging everything
-  /// before counting (limites.dart, tandaPurgaExpirados).
+  /// before counting (limits.dart, expiredPurgeBatch).
   int get totalCount {
-    _purgeExpired(null, tandaPurgaExpirados);
+    _purgeExpired(null, expiredPurgeBatch);
     return _db.select(
         'SELECT COUNT(*) AS c FROM events WHERE expiration IS NULL '
         'OR expiration >= ?',
@@ -388,7 +388,7 @@ class SqliteCounts {
       Set<String> authenticated = const {},
       Set<String> hideGroups = const {},
       Set<String> hideGroupMetadata = const {}}) {
-    _purgeExpired(null, tandaPurgaExpirados);
+    _purgeExpired(null, expiredPurgeBatch);
     final sqlQuery = filterToSql(filter);
     final (where, whereParams) = orWhereOfQueries([sqlQuery]);
     final (gate, params) = _gates.privateGate(authenticated);

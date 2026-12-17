@@ -30,7 +30,7 @@ library;
 
 
 import 'event.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 /// Kinds NIP-51 conocidos -> nombres de tag de ítem esperados.
 ///
@@ -188,7 +188,7 @@ String? invalidListReason(Event evento) {
   final contenido = evento.content.trim();
   if (contenido.startsWith('[') || contenido.startsWith('{')) {
     try {
-      jsonDecodeAcotado(contenido);
+      boundedJsonDecode(contenido);
       return 'invalid: ítems privados NIP-51 en texto plano, '
           'deben ir cifrados (NIP-44)';
     } catch (_) {

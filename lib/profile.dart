@@ -42,7 +42,7 @@ library;
 
 import 'event.dart';
 import 'git.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 /// Compiled once: building the RegExp for every `t` tag
 /// cost more than the rest of the validation chain for a
@@ -121,7 +121,7 @@ String? invalidProfileReason(Event event) {
 String? _motivoKind0(Event event) {
   Object? datos;
   try {
-    datos = jsonDecodeAcotado(event.content);
+    datos = boundedJsonDecode(event.content);
   } catch (_) {
     return 'invalid: metadata kind 0 no es JSON (NIP-24)';
   }

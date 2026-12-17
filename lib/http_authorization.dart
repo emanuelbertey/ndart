@@ -35,7 +35,7 @@ import 'package:crypto/crypto.dart';
 
 import 'event.dart';
 import 'hex.dart';
-import 'limites.dart';
+import 'limits.dart';
 import 'verify.dart';
 
 /// Ventana de validez del token, en segundos (spec NIP-98).
@@ -87,22 +87,22 @@ Event? nip98EventWithoutSignature({
   try {
     final texto = utf8.decode(base64Decode(header.substring(6)));
     // Mismo tope de profundidad que el mensaje WS antes de
-    // decodificar (ver limites.dart, maxProfundidadJson): el
+    // decodificar (ver limits.dart, maxJsonDepth): el
     // header no pasa por el rate limit de mensajes.
-    if (jsonDemasiadoProfundo(texto)) return null;
+    if (jsonTooDeep(texto)) return null;
     e = Event.fromJson(jsonDecode(texto));
   } catch (_) {
     return null;
   }
   if (e == null || e.kind != 27235 || e.content.isNotEmpty) return null;
   // Mismo tope que el AUTH NIP-42 antes de hashear (ver
-  // limites.dart, maxTamanoAuth): el token legítimo trae 3 tags
+  // limits.dart, maxAuthSize): el token legítimo trae 3 tags
   // cortos y uno gigante cobraba el SHA-256 en el hilo principal.
-  // Same cap as NIP-42 AUTH before hashing (see limites.dart,
-  // maxTamanoAuth): a legitimate token carries 3 short tags,
+  // Same cap as NIP-42 AUTH before hashing (see limits.dart,
+  // maxAuthSize): a legitimate token carries 3 short tags,
   // and a giant one used to charge the SHA-256 to the main
   // isolate.
-  if (authDemasiadoGrande(e.content, e.tags)) return null;
+  if (authTooLarge(e.content, e.tags)) return null;
   if (e.validateWithoutSignature() != null) return null; // formato + id
   if ((now - e.createdAt).abs() > nip98WindowSeconds) return null;
 

@@ -90,7 +90,7 @@ import 'dart:convert';
 
 import 'event.dart';
 import 'nip44.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 /// El 5128 cae en el rango de pedidos pero es el snapshot de
 /// manifiesto nsite NIP-5A, no un trabajo DVM.
@@ -297,7 +297,7 @@ String? _motivoRequest(Event evento, String idPedido, String pubkeyCliente) {
   }
   Object? crudo;
   try {
-    crudo = jsonDecodeAcotado(requests.single[1]);
+    crudo = boundedJsonDecode(requests.single[1]);
   } on FormatException {
     return _invalido('tag request no es JSON del pedido');
   }

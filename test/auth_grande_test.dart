@@ -10,35 +10,35 @@ import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/authentication.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/limites.dart';
+import 'package:ndart/limits.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
 import 'cliente_ws.dart';
 
 void main() {
-  test('authDemasiadoGrande acota content, tags y elementos', () {
+  test('authTooLarge acota content, tags y elementos', () {
     expect(
-        authDemasiadoGrande('', [
+        authTooLarge('', [
           ['relay', 'ws://127.0.0.1'],
           ['challenge', 'a' * 64],
         ]),
         isFalse);
-    expect(authDemasiadoGrande('x' * (maxTamanoAuth + 1), const []), isTrue);
+    expect(authTooLarge('x' * (maxAuthSize + 1), const []), isTrue);
     expect(
-        authDemasiadoGrande('', [
-          ['x', 'y' * (maxTamanoAuth + 1)],
+        authTooLarge('', [
+          ['x', 'y' * (maxAuthSize + 1)],
         ]),
         isTrue);
     expect(
-        authDemasiadoGrande('', [
+        authTooLarge('', [
           for (var i = 0; i <= maxTagsAuth; i++) ['t$i', 'v'],
         ]),
         isTrue);
     // Un solo tag con elementos vacíos sin fin también corta.
     expect(
-        authDemasiadoGrande('', [
-          ['x', for (var i = 0; i <= maxElementosTagsAuth; i++) ''],
+        authTooLarge('', [
+          ['x', for (var i = 0; i <= maxAuthTagElements; i++) ''],
         ]),
         isTrue);
   });

@@ -14,7 +14,7 @@ import '../filter.dart';
 import '../remote_signing.dart';
 import '../hidden_groups.dart';
 import '../hex.dart';
-import '../limites.dart';
+import '../limits.dart';
 import '../direct_message.dart';
 import '../negentropy.dart';
 import '../sesion.dart';
@@ -27,7 +27,7 @@ void _err(Sesion session, ConexionWs ws, String subId, String reason,
     [int? maximum]) {
   session.negentropias[ws]?.remove(subId);
   session.enviar(
-      ws, ['NEG-ERR', ecoAcotado(subId), reason, if (maximum != null) maximum]);
+      ws, ['NEG-ERR', boundedEcho(subId), reason, if (maximum != null) maximum]);
 }
 
 // Manual scan, no RegExp created per call: a NEG message can
@@ -74,7 +74,7 @@ void handleNegOpen(Sesion session, ConexionWs ws, List<dynamic> message) {
     return;
   }
   final reason =
-      motivoFiltroInvalido(message[2] as Map, session.config.maxFilterValues);
+      invalidFilterReason(message[2] as Map, session.config.maxFilterValues);
   if (reason != null) {
     _err(session, ws, subId, reason);
     return;
@@ -112,7 +112,7 @@ void handleNegOpen(Sesion session, ConexionWs ws, List<dynamic> message) {
     return;
   }
   // Budget of records retained per connection across all
-  // sessions (see limites.dart): replacing this session frees
+  // sessions (see limits.dart): replacing this session frees
   // its records, so they do not count against the new one. The
   // query asks for at most the remaining budget + 1: if the
   // filter matches more, it is rejected without loading the

@@ -25,7 +25,7 @@ library;
 
 
 import 'event.dart';
-import 'limites.dart';
+import 'limits.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 
@@ -66,7 +66,7 @@ String? invalidContactsReason(Event evento) {
   if (contenido.isEmpty) return null;
   Object? decodificado;
   try {
-    decodificado = jsonDecodeAcotado(contenido);
+    decodificado = boundedJsonDecode(contenido);
   } on FormatException {
     return 'invalid: content de kind 3 no es vacío ni JSON de '
         'relays (NIP-02)';
