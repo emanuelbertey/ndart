@@ -1,36 +1,3 @@
-/// NIP-89 manejadores de aplicación recomendados, parte relay:
-/// descubrir qué app abre un kind desconocido. La app publica
-/// su ficha kind 31990 (direccionable, `d` = id aleatorio,
-/// un tag `k` por kind que maneja, plantillas de URL por
-/// plataforma con el placeholder `<bech32>` que el cliente
-/// reemplaza por la entidad NIP-19, y `content` opcional
-/// tipo metadata kind 0; vacío = usar el kind 0 del autor).
-/// Un usuario recomienda apps con kind 31989 (direccionable,
-/// `d` = el kind recomendado, un tag `a` por ficha 31990 con
-/// relay hint y plataforma opcionales). El flujo del cliente
-/// es REQ 31989 `#d`=[kind] de su red de confianza y después
-/// buscar la ficha 31990 por coordenada, o directo REQ 31990
-/// `#k`=[kind]. Acá solo se valida la forma; qué app es
-/// confiable lo decide el cliente con su red, no el relay.
-///
-/// También se valida el tag `client` donde aparezca:
-/// `["client", &lt;nombre>, &lt;coordenada 31990 opcional>,
-/// &lt;relay hint ws(s) opcional>]`, a lo sumo uno por evento.
-///
-/// Decisiones donde la spec dice SHOULD o calla: el relay
-/// hint y la plataforma del tag `a` de 31989 son opcionales
-/// (con 3 elementos el tercero puede ser hint o plataforma,
-/// y hint vacío vale como hueco si viene plataforma); una
-/// recomendación sin tags `a` entra, porque al ser
-/// direccionable reemplaza a la anterior y así se retira una
-/// recomendación; en 31990 no se exige tag de plataforma
-/// conocido (web/ios/android se validan, otra plataforma
-/// futura pasa como tag desconocido) ni que la plantilla
-/// traiga `<bech32>` (el MUST de reemplazarlo es del
-/// cliente); `latest`/`next` apuntan a manifiestos de sitio
-/// kind 35128 con hint ws(s) opcional, a lo sumo uno de cada
-/// uno, y la pubkey puede diferir de la de la ficha.
-///
 /// NIP-89 recommended application handlers, relay side:
 /// discovering which app opens an unknown kind. An app
 /// publishes its handler card, kind 31990 (addressable,
@@ -68,7 +35,6 @@
 /// pubkey may differ from the card's.
 library;
 
-
 import 'event.dart';
 import 'dns_identifier.dart';
 import 'limits.dart';
@@ -85,147 +51,147 @@ const kindAppCard = 31990;
 /// with its `latest`/`next` tags.
 const kindSiteManifest = 35128;
 
-final _kindCanonico = RegExp(r'^(0|[1-9]\d*)$');
-final _coordenada = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
-final _plataforma = RegExp(r'^[a-z0-9][a-z0-9_-]*$');
-final _entidad = RegExp(r'^[a-z][a-z0-9]*$');
+final _canonicalKind = RegExp(r'^(0|[1-9]\d*)$');
+final _coordinate = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
+final _platform = RegExp(r'^[a-z0-9][a-z0-9_-]*$');
+final _entity = RegExp(r'^[a-z][a-z0-9]*$');
 
-const _plataformasConocidas = {'web', 'ios', 'android'};
+const _knownPlatforms = {'web', 'ios', 'android'};
 
-String _invalido(String detalle) => 'invalid: $detalle (NIP-89)';
+String _invalid(String detail) => 'invalid: $detail (NIP-89)';
 
-List<List<String>> _tags(Event evento, String nombre) => [
-      for (final t in evento.tags)
-        if (t.isNotEmpty && t[0] == nombre) t
+List<List<String>> _tags(Event event, String name) => [
+      for (final t in event.tags)
+        if (t.isNotEmpty && t[0] == name) t
     ];
 
-/// Kind como valor de tag `d`/`k`: decimal canónico (sin
-/// ceros a la izquierda, así el filtro `#d`/`#k` matchea el
-/// string exacto que pide el cliente) en el rango NIP-01.
-bool _esKind(String valor) {
-  if (!_kindCanonico.hasMatch(valor)) return false;
-  final kind = int.tryParse(valor);
+/// Kind as a `d`/`k` tag value: canonical decimal (no
+/// leading zeros, so the `#d`/`#k` filter matches the
+/// exact string the client asks for) in the NIP-01 range.
+bool _isKind(String value) {
+  if (!_canonicalKind.hasMatch(value)) return false;
+  final kind = int.tryParse(value);
   return kind != null && kind <= 65535;
 }
 
-/// Coordenada `kind:pubkey:d` parseada, o null si no tiene
-/// esa forma. El `d` puede traer `:` adentro.
-({int kind, String pubkey, String d})? _parsearCoordenada(String valor) {
-  final m = _coordenada.firstMatch(valor);
+/// Parsed `kind:pubkey:d` coordinate, or null if it does
+/// not have that shape. The `d` may contain `:` inside.
+({int kind, String pubkey, String d})? _parseCoordinate(String value) {
+  final m = _coordinate.firstMatch(value);
   if (m == null) return null;
   final kind = int.tryParse(m.group(1)!);
   if (kind == null || kind > 65535) return null;
   return (kind: kind, pubkey: m.group(2)!, d: m.group(3)!);
 }
 
-bool _urlValida(String valor, Set<String> esquemas) {
-  final uri = Uri.tryParse(valor);
-  return uri != null && esquemas.contains(uri.scheme) && uri.host.isNotEmpty;
+bool _isValidUrl(String value, Set<String> schemes) {
+  final uri = Uri.tryParse(value);
+  return uri != null && schemes.contains(uri.scheme) && uri.host.isNotEmpty;
 }
 
-bool _esHint(String valor) => _urlValida(valor, {'ws', 'wss'});
+bool _isHint(String value) => _isValidUrl(value, {'ws', 'wss'});
 
-/// Tag `client` en cualquier kind: null si está bien.
-String? _motivoClient(Event evento) {
-  final clientes = _tags(evento, 'client');
-  if (clientes.length > 1) {
-    return _invalido('tag client duplicado, a lo sumo uno por evento');
+/// `client` tag in any kind: null if it is fine.
+String? _clientReason(Event event) {
+  final clients = _tags(event, 'client');
+  if (clients.length > 1) {
+    return _invalid('tag client duplicado, a lo sumo uno por evento');
   }
-  if (clientes.isEmpty) return null;
-  final tag = clientes.single;
+  if (clients.isEmpty) return null;
+  final tag = clients.single;
   if (tag.length < 2 || tag.length > 4 || tag[1].trim().isEmpty) {
-    return _invalido('tag client debe ser ["client", <nombre>, '
+    return _invalid('tag client debe ser ["client", <nombre>, '
         '<coordenada 31990 opcional>, <relay hint ws(s) opcional>]');
   }
   if (tag.length >= 3) {
-    final coord = _parsearCoordenada(tag[2]);
+    final coord = _parseCoordinate(tag[2]);
     if (coord == null || coord.kind != kindAppCard || coord.d.isEmpty) {
-      return _invalido('tag client con dirección que no es '
+      return _invalid('tag client con dirección que no es '
           'coordenada de ficha 31990:pubkey:d');
     }
   }
-  if (tag.length == 4 && !_esHint(tag[3])) {
-    return _invalido('tag client con relay hint que no es ws(s)');
+  if (tag.length == 4 && !_isHint(tag[3])) {
+    return _invalid('tag client con relay hint que no es ws(s)');
   }
   return null;
 }
 
-/// Un solo tag `d` de 2 elementos; devuelve su valor o el
-/// motivo de rechazo en [error].
-({String? valor, String? error}) _unicoD(Event evento, String que) {
-  final ds = _tags(evento, 'd');
+/// A single 2-element `d` tag; returns its value or the
+/// rejection reason in [error].
+({String? value, String? error}) _singleD(Event event, String what) {
+  final ds = _tags(event, 'd');
   if (ds.length != 1 || ds.single.length != 2) {
     return (
-      valor: null,
-      error: _invalido('$que exige un solo tag d con su valor')
+      value: null,
+      error: _invalid('$what exige un solo tag d con su valor')
     );
   }
-  return (valor: ds.single[1], error: null);
+  return (value: ds.single[1], error: null);
 }
 
-/// Kind 31989: recomendación de apps para el kind del `d`.
-String? _motivoRecomendacion(Event evento) {
-  final d = _unicoD(evento, 'recomendación 31989');
+/// Kind 31989: recommendation of apps for the `d` kind.
+String? _recommendationReason(Event event) {
+  final d = _singleD(event, 'recomendación 31989');
   if (d.error != null) return d.error;
-  if (!_esKind(d.valor!)) {
-    return _invalido('tag d de 31989 debe ser el kind '
+  if (!_isKind(d.value!)) {
+    return _invalid('tag d de 31989 debe ser el kind '
         'recomendado, decimal canónico 0-65535');
   }
-  final vistos = <String>{};
-  for (final tag in _tags(evento, 'a')) {
+  final seen = <String>{};
+  for (final tag in _tags(event, 'a')) {
     if (tag.length < 2 || tag.length > 4) {
-      return _invalido('tag a de 31989 debe ser ["a", '
+      return _invalid('tag a de 31989 debe ser ["a", '
           '"31990:pubkey:d", <relay hint opcional>, '
           '<plataforma opcional>]');
     }
-    final coord = _parsearCoordenada(tag[1]);
+    final coord = _parseCoordinate(tag[1]);
     if (coord == null || coord.kind != kindAppCard || coord.d.isEmpty) {
-      return _invalido('tag a de 31989 debe apuntar a una '
+      return _invalid('tag a de 31989 debe apuntar a una '
           'ficha 31990:pubkey:d');
     }
-    // Tercer elemento: relay hint, plataforma, o hueco vacío
-    // si la plataforma viene en el cuarto.
-    String? plataforma;
+    // Third element: relay hint, platform, or empty
+    // placeholder if the platform comes in the fourth.
+    String? platform;
     if (tag.length >= 3 && tag[2].isNotEmpty) {
-      if (_esHint(tag[2])) {
-        // hint válido, la plataforma puede venir después
-      } else if (tag.length == 3 && _plataforma.hasMatch(tag[2])) {
-        plataforma = tag[2];
+      if (_isHint(tag[2])) {
+        // valid hint, the platform may come afterwards
+      } else if (tag.length == 3 && _platform.hasMatch(tag[2])) {
+        platform = tag[2];
       } else {
-        return _invalido('tag a de 31989 con tercer elemento que '
+        return _invalid('tag a de 31989 con tercer elemento que '
             'no es relay hint ws(s) ni plataforma');
       }
     }
     if (tag.length == 4) {
-      if (!_plataforma.hasMatch(tag[3])) {
-        return _invalido('tag a de 31989 con plataforma inválida '
+      if (!_platform.hasMatch(tag[3])) {
+        return _invalid('tag a de 31989 con plataforma inválida '
             '(minúsculas, sin espacios)');
       }
-      plataforma = tag[3];
+      platform = tag[3];
     }
-    if (!vistos.add('${tag[1]}|${plataforma ?? ''}')) {
-      return _invalido('tag a repetido en 31989 para la misma '
+    if (!seen.add('${tag[1]}|${platform ?? ''}')) {
+      return _invalid('tag a repetido en 31989 para la misma '
           'ficha y plataforma');
     }
   }
   return null;
 }
 
-/// `content` de 31990: vacío o metadata tipo kind 0.
-String? _motivoContenidoFicha(Event evento) {
-  if (evento.content.isEmpty) return null;
-  Object? datos;
+/// 31990 `content`: empty or kind-0-like metadata.
+String? _cardContentReason(Event event) {
+  if (event.content.isEmpty) return null;
+  Object? data;
   try {
-    datos = boundedJsonDecode(evento.content);
+    data = boundedJsonDecode(event.content);
   } catch (_) {
-    return _invalido('content de 31990 debe ser vacío o un '
+    return _invalid('content de 31990 debe ser vacío o un '
         'objeto JSON tipo metadata kind 0');
   }
-  if (datos is! Map<String, dynamic>) {
-    return _invalido('content de 31990 debe ser vacío o un '
+  if (data is! Map<String, dynamic>) {
+    return _invalid('content de 31990 debe ser vacío o un '
         'objeto JSON tipo metadata kind 0');
   }
-  const camposTexto = {
+  const textFields = {
     'name',
     'display_name',
     'about',
@@ -236,139 +202,137 @@ String? _motivoContenidoFicha(Event evento) {
     'lud16',
     'lud06',
   };
-  const camposUrl = {'picture', 'website', 'banner'};
-  for (final campo in camposTexto) {
-    final valor = datos[campo];
-    if (valor == null) continue;
-    if (valor is! String) {
-      return _invalido('campo $campo de la ficha 31990 debe '
+  const urlFields = {'picture', 'website', 'banner'};
+  for (final field in textFields) {
+    final value = data[field];
+    if (value == null) continue;
+    if (value is! String) {
+      return _invalid('campo $field de la ficha 31990 debe '
           'ser string');
     }
-    if (camposUrl.contains(campo) &&
-        valor.isNotEmpty &&
-        !_urlValida(valor, {'http', 'https'})) {
-      return _invalido('campo $campo de la ficha 31990 no es '
+    if (urlFields.contains(field) &&
+        value.isNotEmpty &&
+        !_isValidUrl(value, {'http', 'https'})) {
+      return _invalid('campo $field de la ficha 31990 no es '
           'URL http(s)');
     }
-    // El content es metadata tipo kind 0: nip05 con la misma
-    // forma NIP-05 que en el perfil (vacío = sin identificador).
-    if (campo == 'nip05' &&
-        valor.isNotEmpty &&
-        !isValidNip05Identifier(valor)) {
+    // The content is kind-0-like metadata: nip05 with the
+    // same NIP-05 shape as in the profile (empty = no
+    // identifier).
+    if (field == 'nip05' &&
+        value.isNotEmpty &&
+        !isValidNip05Identifier(value)) {
       return 'invalid: campo nip05 de la ficha 31990 no es un '
           'identificador DNS <local-part>@<domain> válido '
           '(NIP-05)';
     }
   }
-  final bot = datos['bot'];
+  final bot = data['bot'];
   if (bot != null && bot is! bool) {
-    return _invalido('campo bot de la ficha 31990 debe ser booleano');
+    return _invalid('campo bot de la ficha 31990 debe ser booleano');
   }
   return null;
 }
 
-/// Plantilla de URL de plataforma: sin espacios; `web` exige
-/// http(s) con host, `ios`/`android` una URI absoluta (esquema
-/// propio o https). El placeholder `<bech32>` se sustituye
-/// antes de parsear para que no rompa la URI.
-bool _plantillaValida(String plataforma, String valor) {
-  if (valor.isEmpty || valor.contains(RegExp(r'\s'))) return false;
-  final uri = Uri.tryParse(valor.replaceAll('<bech32>', 'bech32'));
+/// Platform URL template: no spaces; `web` requires
+/// http(s) with a host, `ios`/`android` an absolute URI
+/// (own scheme or https). The `<bech32>` placeholder is
+/// substituted before parsing so it does not break the URI.
+bool _isValidTemplate(String platform, String value) {
+  if (value.isEmpty || value.contains(RegExp(r'\s'))) return false;
+  final uri = Uri.tryParse(value.replaceAll('<bech32>', 'bech32'));
   if (uri == null || uri.scheme.isEmpty) return false;
-  if (plataforma == 'web') {
+  if (platform == 'web') {
     return (uri.scheme == 'http' || uri.scheme == 'https') &&
         uri.host.isNotEmpty;
   }
   return true;
 }
 
-/// Kind 31990: ficha de la app que maneja kinds.
-String? _motivoFicha(Event evento) {
-  final d = _unicoD(evento, 'ficha 31990');
+/// Kind 31990: card of the app that handles kinds.
+String? _cardReason(Event event) {
+  final d = _singleD(event, 'ficha 31990');
   if (d.error != null) return d.error;
-  if (d.valor!.isEmpty) {
-    return _invalido('tag d de 31990 no puede ser vacío, es el '
+  if (d.value!.isEmpty) {
+    return _invalid('tag d de 31990 no puede ser vacío, es el '
         'id de la ficha');
   }
 
-  final ks = _tags(evento, 'k');
+  final ks = _tags(event, 'k');
   if (ks.isEmpty) {
-    return _invalido('ficha 31990 sin tag k: no declara qué '
+    return _invalid('ficha 31990 sin tag k: no declara qué '
         'kind maneja');
   }
-  final kindsVistos = <String>{};
+  final seenKinds = <String>{};
   for (final tag in ks) {
-    if (tag.length != 2 || !_esKind(tag[1])) {
-      return _invalido('tag k de 31990 debe ser ["k", <kind>] '
+    if (tag.length != 2 || !_isKind(tag[1])) {
+      return _invalid('tag k de 31990 debe ser ["k", <kind>] '
           'decimal canónico 0-65535');
     }
-    if (!kindsVistos.add(tag[1])) {
-      return _invalido('tag k repetido en 31990 para el mismo kind');
+    if (!seenKinds.add(tag[1])) {
+      return _invalid('tag k repetido en 31990 para el mismo kind');
     }
   }
 
-  // latest/next: manifiesto de sitio 35128, uno de cada uno.
-  for (final nombre in ['latest', 'next']) {
-    final tags = _tags(evento, nombre);
+  // latest/next: 35128 site manifest, one of each.
+  for (final name in ['latest', 'next']) {
+    final tags = _tags(event, name);
     if (tags.length > 1) {
-      return _invalido('tag $nombre duplicado en 31990');
+      return _invalid('tag $name duplicado en 31990');
     }
     if (tags.isEmpty) continue;
     final tag = tags.single;
-    final coord = tag.length >= 2 ? _parsearCoordenada(tag[1]) : null;
+    final coord = tag.length >= 2 ? _parseCoordinate(tag[1]) : null;
     if (tag.length < 2 ||
         tag.length > 3 ||
         coord == null ||
         coord.kind != kindSiteManifest ||
         coord.d.isEmpty ||
-        (tag.length == 3 && !_esHint(tag[2]))) {
-      return _invalido('tag $nombre de 31990 debe ser '
-          '["$nombre", "35128:pubkey:d", <relay hint ws(s) '
+        (tag.length == 3 && !_isHint(tag[2]))) {
+      return _invalid('tag $name de 31990 debe ser '
+          '["$name", "35128:pubkey:d", <relay hint ws(s) '
           'opcional>]');
     }
   }
 
-  // Plantillas por plataforma conocida, a lo sumo una por
-  // plataforma+entidad (sin entidad = genérica).
-  final plantillas = <String>{};
-  for (final tag in evento.tags) {
-    if (tag.isEmpty || !_plataformasConocidas.contains(tag[0])) continue;
-    final plataforma = tag[0];
+  // Templates per known platform, at most one per
+  // platform+entity (no entity = generic).
+  final templates = <String>{};
+  for (final tag in event.tags) {
+    if (tag.isEmpty || !_knownPlatforms.contains(tag[0])) continue;
+    final platform = tag[0];
     if (tag.length < 2 ||
         tag.length > 3 ||
-        !_plantillaValida(plataforma, tag[1]) ||
-        (tag.length == 3 && !_entidad.hasMatch(tag[2]))) {
-      return _invalido('tag $plataforma de 31990 debe ser '
-          '["$plataforma", <plantilla de URL con <bech32>>, '
+        !_isValidTemplate(platform, tag[1]) ||
+        (tag.length == 3 && !_entity.hasMatch(tag[2]))) {
+      return _invalid('tag $platform de 31990 debe ser '
+          '["$platform", <plantilla de URL con <bech32>>, '
           '<entidad NIP-19 opcional>]');
     }
-    final entidad = tag.length == 3 ? tag[2] : '';
-    if (!plantillas.add('$plataforma|$entidad')) {
-      return _invalido('tag $plataforma repetido en 31990 para '
+    final entity = tag.length == 3 ? tag[2] : '';
+    if (!templates.add('$platform|$entity')) {
+      return _invalid('tag $platform repetido en 31990 para '
           'la misma entidad');
     }
   }
 
-  return _motivoContenidoFicha(evento);
+  return _cardContentReason(event);
 }
 
-/// null si no es 31989/31990 ni trae tag `client`, o si está
-/// bien formado; motivo de rechazo si no.
-///
-/// Returns null when [evento] is neither 31989/31990 nor
+/// Returns null when [event] is neither 31989/31990 nor
 /// carries a `client` tag, or when it is well formed;
 /// otherwise the rejection reason.
-String? invalidAppHandlerReason(Event evento) {
-  if (evento.kind != kindAppRecommendation &&
-      evento.kind != kindAppCard &&
-      !evento.hasTag('client')) {
+String? invalidAppHandlerReason(Event event) {
+  if (event.kind != kindAppRecommendation &&
+      event.kind != kindAppCard &&
+      !event.hasTag('client')) {
     return null;
   }
-  final motivoClient = _motivoClient(evento);
-  if (motivoClient != null) return motivoClient;
-  if (evento.kind == kindAppRecommendation) {
-    return _motivoRecomendacion(evento);
+  final clientReason = _clientReason(event);
+  if (clientReason != null) return clientReason;
+  if (event.kind == kindAppRecommendation) {
+    return _recommendationReason(event);
   }
-  if (evento.kind == kindAppCard) return _motivoFicha(evento);
+  if (event.kind == kindAppCard) return _cardReason(event);
   return null;
 }

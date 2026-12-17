@@ -1,45 +1,3 @@
-/// NIP-90, parte relay: Data Vending Machines. Pedido de
-/// trabajo kind 5000-5999, resultado kind 6000-6999 (siempre
-/// pedido + 1000) y feedback kind 7000. La spec hoy está
-/// marcada `unrecommended` (prefiere micro-estándares por
-/// caso de uso), pero el tráfico 5000-7000 sigue existiendo;
-/// el relay no ejecuta trabajos ni cobra: valida la forma,
-/// guarda, difunde y filtra por `#e`/`#p`/`#t` como cualquier
-/// evento regular.
-///
-/// Pedido: todos los tags son opcionales según la spec, pero
-/// si vienen van con su forma: `i` entrada con tipo MUST
-/// `url`/`event`/`job`/`text` (url http(s); event/job id
-/// hex64, con relay hint ws(s) y marcador opcionales),
-/// `output` un solo MIME, `param` clave/valor, `bid` un solo
-/// máximo en millisats, `relays` URLs ws(s) sin repetir
-/// donde responder, `p` proveedores preferidos hex64 sin
-/// repetir. Sin cifrar el `content` va vacío (los datos van
-/// en los tags); con tag `encrypted` el content es el payload
-/// cifrado (forma NIP-04 de la spec, o NIP-44 v2 como usan
-/// clientes actuales, sin descifrar), tiene que haber `p` al
-/// proveedor y ningún `i`/`param` en texto plano que lo
-/// filtre.
-///
-/// Resultado: payload en `content` no vacío, un solo `e` al
-/// pedido y un solo `p` al cliente; `request` opcional con el
-/// pedido stringificado tiene que ser un evento firmado de
-/// verdad, kind 5000-5999, coherente con `e`/`p` y con
-/// resultado = pedido + 1000 (y bien formado él mismo). `i`
-/// repite la entrada original (con tipo si lo trae, misma
-/// forma que en el pedido); `amount` opcional en millisats
-/// positivos con bolt11 opcional. Con `encrypted` el payload
-/// va cifrado y sin `i` en claro, como pide la spec.
-///
-/// Feedback 7000: un solo `status`
-/// payment-required/processing/error/success/partial con
-/// info extra opcional, un solo `e`/`p` al pedido/cliente y
-/// `amount` como en el resultado; payment-required exige
-/// `amount` (es la señal de que sin pago no sigue). El
-/// content va vacío o con payload parcial; con `encrypted`,
-/// cifrado. Cancelar un pedido es kind 5 (NIP-09), ya cubierto.
-/// Tags desconocidos pasan.
-///
 /// NIP-90, relay side: Data Vending Machines. A job request
 /// is kind 5000-5999, its result is kind 6000-6999 (always
 /// request + 1000) and feedback is kind 7000. The spec is
@@ -92,9 +50,6 @@ import 'event.dart';
 import 'nip44.dart';
 import 'limits.dart';
 
-/// El 5128 cae en el rango de pedidos pero es el snapshot de
-/// manifiesto nsite NIP-5A, no un trabajo DVM.
-///
 /// Whether [kind] is a NIP-90 DVM kind: a job request
 /// (5000-5999), a result (6000-6999) or feedback (7000).
 /// Kind 5128 falls in the request range but is the NIP-5A
@@ -103,12 +58,12 @@ import 'limits.dart';
 bool isDvm(int kind) => kind >= 5000 && kind <= 7000 && kind != 5128;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
-final _enteroCanonico = RegExp(r'^(0|[1-9]\d*)$');
+final _canonicalInteger = RegExp(r'^(0|[1-9]\d*)$');
 final _mime = RegExp(r'^[a-z][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$');
-final _claveParam = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]*$');
+final _paramKey = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]*$');
 final _bolt11 = RegExp(r'^ln(bc|tb|bcrt|tbs)[0-9a-z]+$');
-const _tiposEntrada = {'url', 'event', 'job', 'text'};
-const _estados = {
+const _inputTypes = {'url', 'event', 'job', 'text'};
+const _statuses = {
   'payment-required',
   'processing',
   'error',
@@ -116,345 +71,347 @@ const _estados = {
   'partial',
 };
 
-String _invalido(String detalle) => 'invalid: $detalle (NIP-90)';
+String _invalid(String detail) => 'invalid: $detail (NIP-90)';
 
-List<List<String>> _tags(Event evento, String nombre) => [
-      for (final t in evento.tags)
-        if (t.isNotEmpty && t[0] == nombre) t
+List<List<String>> _tags(Event event, String name) => [
+      for (final t in event.tags)
+        if (t.isNotEmpty && t[0] == name) t
     ];
 
-bool _url(String valor, Set<String> esquemas) {
-  if (valor.contains(RegExp(r'\s'))) return false;
-  final uri = Uri.tryParse(valor);
-  return uri != null && esquemas.contains(uri.scheme) && uri.host.isNotEmpty;
+bool _url(String value, Set<String> schemes) {
+  if (value.contains(RegExp(r'\s'))) return false;
+  final uri = Uri.tryParse(value);
+  return uri != null && schemes.contains(uri.scheme) && uri.host.isNotEmpty;
 }
 
-/// Forma NIP-04: `<base64>?iv=<base64 de 16 bytes>`, canónico
-/// y cifrado múltiplo de bloque AES (16). Misma regla que
-/// wallet.dart para el legacy de NIP-47.
-bool _esPayloadNip04(String payload) {
-  final partes = payload.split('?iv=');
-  if (partes.length != 2) return false;
+/// NIP-04 shape: `<base64>?iv=<base64 of 16 bytes>`, canonical,
+/// with the ciphertext a multiple of the AES block size (16).
+/// Same rule as wallet.dart for the NIP-47 legacy format.
+bool _isNip04Payload(String payload) {
+  final parts = payload.split('?iv=');
+  if (parts.length != 2) return false;
   try {
-    final cifrado = base64.decode(partes[0]);
-    final iv = base64.decode(partes[1]);
-    return cifrado.length >= 16 &&
-        cifrado.length % 16 == 0 &&
+    final ciphertext = base64.decode(parts[0]);
+    final iv = base64.decode(parts[1]);
+    return ciphertext.length >= 16 &&
+        ciphertext.length % 16 == 0 &&
         iv.length == 16 &&
-        base64.encode(cifrado) == partes[0] &&
-        base64.encode(iv) == partes[1];
+        base64.encode(ciphertext) == parts[0] &&
+        base64.encode(iv) == parts[1];
   } on FormatException {
     return false;
   }
 }
 
-bool _esPayloadCifrado(String payload) =>
-    _esPayloadNip04(payload) || isValidNip44Payload(payload);
+bool _isEncryptedPayload(String payload) =>
+    _isNip04Payload(payload) || isValidNip44Payload(payload);
 
-/// Tag `encrypted`: a lo sumo uno y pelado. Devuelve si el
-/// evento declara payload cifrado, o el motivo si está mal.
-(Object?, String?) _cifrado(Event evento) {
-  final tags = _tags(evento, 'encrypted');
+/// `encrypted` tag: at most one, and bare. Returns whether the
+/// event declares an encrypted payload, or the reason when it
+/// is malformed.
+(Object?, String?) _encryptedTag(Event event) {
+  final tags = _tags(event, 'encrypted');
   if (tags.isEmpty) return (false, null);
   if (tags.length > 1 || tags.single.length != 1) {
     return (
       null,
-      _invalido('tag encrypted debe ser uno solo y '
+      _invalid('tag encrypted debe ser uno solo y '
           'sin elementos: ["encrypted"]')
     );
   }
   return (true, null);
 }
 
-/// Entradas `i`. En el pedido el tipo es obligatorio (MUST de
-/// la spec); en el resultado el ejemplo trae solo el dato,
-/// así que el tipo es opcional pero si viene se valida igual.
-String? _motivoEntradas(Event evento, {required bool exigeTipo}) {
-  final vistos = <String>{};
-  for (final tag in _tags(evento, 'i')) {
+/// `i` inputs. In a request the type is required (a spec
+/// MUST); in a result the example carries only the data, so
+/// the type is optional but validated the same way when
+/// present.
+String? _inputsReason(Event event, {required bool requiresType}) {
+  final seen = <String>{};
+  for (final tag in _tags(event, 'i')) {
     if (tag.length < 2 || tag.length > 5 || tag[1].isEmpty) {
-      return _invalido('tag i debe ser ["i", <dato>, <tipo>, '
+      return _invalid('tag i debe ser ["i", <dato>, <tipo>, '
           '<relay>, <marcador>]');
     }
-    if (!vistos.add(tag.join('\x00'))) {
-      return _invalido('tag i repetido en trabajo DVM');
+    if (!seen.add(tag.join('\x00'))) {
+      return _invalid('tag i repetido en trabajo DVM');
     }
     if (tag.length == 2) {
-      if (exigeTipo) {
-        return _invalido('tag i de pedido sin tipo '
+      if (requiresType) {
+        return _invalid('tag i de pedido sin tipo '
             '(url/event/job/text)');
       }
       continue;
     }
-    final tipo = tag[2];
-    if (!_tiposEntrada.contains(tipo)) {
-      return _invalido('tipo de entrada i "$tipo" no es '
+    final type = tag[2];
+    if (!_inputTypes.contains(type)) {
+      return _invalid('tipo de entrada i "$type" no es '
           'url/event/job/text');
     }
-    if (tipo == 'url' && !_url(tag[1], {'http', 'https'})) {
-      return _invalido('entrada i de tipo url no es URL http(s)');
+    if (type == 'url' && !_url(tag[1], {'http', 'https'})) {
+      return _invalid('entrada i de tipo url no es URL http(s)');
     }
-    if ((tipo == 'event' || tipo == 'job') && !_hex64.hasMatch(tag[1])) {
-      return _invalido('entrada i de tipo $tipo no es id hex64');
+    if ((type == 'event' || type == 'job') && !_hex64.hasMatch(tag[1])) {
+      return _invalid('entrada i de tipo $type no es id hex64');
     }
     if (tag.length >= 4 && tag[3].isNotEmpty && !_url(tag[3], {'ws', 'wss'})) {
-      return _invalido('relay de la entrada i no es ws(s)');
+      return _invalid('relay de la entrada i no es ws(s)');
     }
     if (tag.length == 5 && tag[4].isEmpty) {
-      return _invalido('marcador de la entrada i vacío');
+      return _invalid('marcador de la entrada i vacío');
     }
   }
   return null;
 }
 
-/// Tags `p` hex64 sin repetir, hint ws(s) opcional.
-String? _motivoProveedores(Event evento) {
-  final vistos = <String>{};
-  for (final tag in _tags(evento, 'p')) {
+/// `p` tags: unique hex64, optional ws(s) hint.
+String? _providersReason(Event event) {
+  final seen = <String>{};
+  for (final tag in _tags(event, 'p')) {
     if (tag.length < 2 ||
         tag.length > 3 ||
         !_hex64.hasMatch(tag[1]) ||
         (tag.length == 3 &&
             tag[2].isNotEmpty &&
             !_url(tag[2], {'ws', 'wss'}))) {
-      return _invalido('tag p de DVM debe ser pubkey hex64 '
+      return _invalid('tag p de DVM debe ser pubkey hex64 '
           'con relay hint ws(s) opcional');
     }
-    if (!vistos.add(tag[1])) {
-      return _invalido('tag p repetido en trabajo DVM');
+    if (!seen.add(tag[1])) {
+      return _invalid('tag p repetido en trabajo DVM');
     }
   }
   return null;
 }
 
-/// Millisats canónicos: sin ceros a la izquierda ni signo.
-bool _msat(String valor, {required bool positivo}) =>
-    _enteroCanonico.hasMatch(valor) &&
-    valor.length <= 18 &&
-    (!positivo || valor != '0');
+/// Canonical millisats: no leading zeros, no sign.
+bool _msat(String value, {required bool positive}) =>
+    _canonicalInteger.hasMatch(value) &&
+    value.length <= 18 &&
+    (!positive || value != '0');
 
-/// Tag `amount` de resultado/feedback: a lo sumo uno.
-String? _motivoAmount(Event evento) {
-  final amounts = _tags(evento, 'amount');
+/// `amount` tag of a result/feedback: at most one.
+String? _amountReason(Event event) {
+  final amounts = _tags(event, 'amount');
   if (amounts.length > 1) {
-    return _invalido('tag amount duplicado en DVM');
+    return _invalid('tag amount duplicado en DVM');
   }
   if (amounts.isEmpty) return null;
   final tag = amounts.single;
   if (tag.length < 2 ||
       tag.length > 3 ||
-      !_msat(tag[1], positivo: true) ||
+      !_msat(tag[1], positive: true) ||
       (tag.length == 3 && !_bolt11.hasMatch(tag[2]))) {
-    return _invalido('tag amount debe ser millisats positivos '
+    return _invalid('tag amount debe ser millisats positivos '
         'con bolt11 ln... opcional');
   }
   return null;
 }
 
-/// `e`/`p` únicos al pedido/cliente de resultado y feedback.
-/// Devuelve (idPedido, pubkeyCliente) o el motivo.
-((String, String)?, String?) _pedidoYCliente(Event evento) {
-  final es = _tags(evento, 'e');
-  if (es.length != 1 ||
-      es.single.length < 2 ||
-      es.single.length > 3 ||
-      !_hex64.hasMatch(es.single[1]) ||
-      (es.single.length == 3 &&
-          es.single[2].isNotEmpty &&
-          !_url(es.single[2], {'ws', 'wss'}))) {
+/// Unique `e`/`p` tags to the request/customer of a result
+/// or feedback. Returns (requestId, customerPubkey) or the
+/// reason.
+((String, String)?, String?) _requestAndCustomer(Event event) {
+  final eTags = _tags(event, 'e');
+  if (eTags.length != 1 ||
+      eTags.single.length < 2 ||
+      eTags.single.length > 3 ||
+      !_hex64.hasMatch(eTags.single[1]) ||
+      (eTags.single.length == 3 &&
+          eTags.single[2].isNotEmpty &&
+          !_url(eTags.single[2], {'ws', 'wss'}))) {
     return (
       null,
-      _invalido('resultado/feedback DVM exige un solo tag e '
+      _invalid('resultado/feedback DVM exige un solo tag e '
           'al pedido, id hex64 con hint ws(s) opcional')
     );
   }
-  final ps = _tags(evento, 'p');
-  if (ps.length != 1 ||
-      ps.single.length < 2 ||
-      ps.single.length > 3 ||
-      !_hex64.hasMatch(ps.single[1]) ||
-      (ps.single.length == 3 &&
-          ps.single[2].isNotEmpty &&
-          !_url(ps.single[2], {'ws', 'wss'}))) {
+  final pTags = _tags(event, 'p');
+  if (pTags.length != 1 ||
+      pTags.single.length < 2 ||
+      pTags.single.length > 3 ||
+      !_hex64.hasMatch(pTags.single[1]) ||
+      (pTags.single.length == 3 &&
+          pTags.single[2].isNotEmpty &&
+          !_url(pTags.single[2], {'ws', 'wss'}))) {
     return (
       null,
-      _invalido('resultado/feedback DVM exige un solo tag p '
+      _invalid('resultado/feedback DVM exige un solo tag p '
           'al cliente, pubkey hex64 con hint ws(s) opcional')
     );
   }
-  return ((es.single[1], ps.single[1]), null);
+  return ((eTags.single[1], pTags.single[1]), null);
 }
 
-/// Tag `request` con el pedido stringificado: evento firmado
-/// de verdad, coherente con `e`/`p`; en un resultado además
-/// kind resultado = pedido + 1000.
-String? _motivoRequest(Event evento, String idPedido, String pubkeyCliente) {
-  final requests = _tags(evento, 'request');
+/// `request` tag with the stringified request: a genuinely
+/// signed event, consistent with `e`/`p`; in a result also
+/// result kind = request + 1000.
+String? _requestTagReason(
+    Event event, String requestId, String customerPubkey) {
+  final requests = _tags(event, 'request');
   if (requests.isEmpty) return null;
   if (requests.length > 1 || requests.single.length != 2) {
-    return _invalido('tag request debe ser uno solo con el '
+    return _invalid('tag request debe ser uno solo con el '
         'pedido stringificado');
   }
-  Object? crudo;
+  Object? raw;
   try {
-    crudo = boundedJsonDecode(requests.single[1]);
+    raw = boundedJsonDecode(requests.single[1]);
   } on FormatException {
-    return _invalido('tag request no es JSON del pedido');
+    return _invalid('tag request no es JSON del pedido');
   }
-  final pedido = Event.fromJson(crudo);
-  if (pedido == null || pedido.validate() != null) {
-    return _invalido('tag request no es un evento firmado válido');
+  final requestEvent = Event.fromJson(raw);
+  if (requestEvent == null || requestEvent.validate() != null) {
+    return _invalid('tag request no es un evento firmado válido');
   }
-  if (pedido.kind < 5000 || pedido.kind > 5999) {
-    return _invalido('tag request no es un pedido kind 5000-5999');
+  if (requestEvent.kind < 5000 || requestEvent.kind > 5999) {
+    return _invalid('tag request no es un pedido kind 5000-5999');
   }
-  if (pedido.id != idPedido || pedido.pubkey != pubkeyCliente) {
-    return _invalido('tag request no coincide con los tags '
+  if (requestEvent.id != requestId || requestEvent.pubkey != customerPubkey) {
+    return _invalid('tag request no coincide con los tags '
         'e/p del resultado');
   }
-  if (evento.kind >= 6000 &&
-      evento.kind <= 6999 &&
-      evento.kind != pedido.kind + 1000) {
-    return _invalido('kind de resultado ${evento.kind} no es '
-        'pedido ${pedido.kind} + 1000');
+  if (event.kind >= 6000 &&
+      event.kind <= 6999 &&
+      event.kind != requestEvent.kind + 1000) {
+    return _invalid('kind de resultado ${event.kind} no es '
+        'pedido ${requestEvent.kind} + 1000');
   }
-  return invalidDvmReason(pedido);
+  return invalidDvmReason(requestEvent);
 }
 
-String? _motivoPedido(Event evento, bool cifrado) {
-  final entradas = _motivoEntradas(evento, exigeTipo: true);
-  if (entradas != null) return entradas;
-  final proveedores = _motivoProveedores(evento);
-  if (proveedores != null) return proveedores;
+String? _requestReason(Event event, bool encrypted) {
+  final inputs = _inputsReason(event, requiresType: true);
+  if (inputs != null) return inputs;
+  final providers = _providersReason(event);
+  if (providers != null) return providers;
 
-  final outputs = _tags(evento, 'output');
+  final outputs = _tags(event, 'output');
   if (outputs.length > 1 ||
       (outputs.isNotEmpty &&
           (outputs.single.length != 2 || !_mime.hasMatch(outputs.single[1])))) {
-    return _invalido('tag output debe ser un solo MIME '
+    return _invalid('tag output debe ser un solo MIME '
         '(p. ej. text/plain)');
   }
-  for (final tag in _tags(evento, 'param')) {
-    if (tag.length != 3 || !_claveParam.hasMatch(tag[1])) {
-      return _invalido('tag param debe ser ["param", <clave>, '
+  for (final tag in _tags(event, 'param')) {
+    if (tag.length != 3 || !_paramKey.hasMatch(tag[1])) {
+      return _invalid('tag param debe ser ["param", <clave>, '
           '<valor>]');
     }
   }
-  final bids = _tags(evento, 'bid');
+  final bids = _tags(event, 'bid');
   if (bids.length > 1 ||
       (bids.isNotEmpty &&
           (bids.single.length != 2 ||
-              !_msat(bids.single[1], positivo: false)))) {
-    return _invalido('tag bid debe ser un solo máximo en '
+              !_msat(bids.single[1], positive: false)))) {
+    return _invalid('tag bid debe ser un solo máximo en '
         'millisats');
   }
   final relays = <String>{};
-  for (final tag in _tags(evento, 'relays')) {
+  for (final tag in _tags(event, 'relays')) {
     if (tag.length < 2) {
-      return _invalido('tag relays sin ninguna URL ws(s)');
+      return _invalid('tag relays sin ninguna URL ws(s)');
     }
     for (final url in tag.sublist(1)) {
       if (!_url(url, {'ws', 'wss'})) {
-        return _invalido('tag relays con URL que no es ws(s): $url');
+        return _invalid('tag relays con URL que no es ws(s): $url');
       }
       if (!relays.add(url)) {
-        return _invalido('relay repetido en tag relays: $url');
+        return _invalid('relay repetido en tag relays: $url');
       }
     }
   }
 
-  if (cifrado) {
-    if (_tags(evento, 'p').isEmpty) {
-      return _invalido('pedido cifrado sin tag p al proveedor '
+  if (encrypted) {
+    if (_tags(event, 'p').isEmpty) {
+      return _invalid('pedido cifrado sin tag p al proveedor '
           'con quien se cifró');
     }
-    if (_tags(evento, 'i').isNotEmpty || _tags(evento, 'param').isNotEmpty) {
-      return _invalido('pedido cifrado con i/param en texto '
+    if (_tags(event, 'i').isNotEmpty || _tags(event, 'param').isNotEmpty) {
+      return _invalid('pedido cifrado con i/param en texto '
           'plano: van dentro del payload cifrado');
     }
-    if (!_esPayloadCifrado(evento.content)) {
-      return _invalido('pedido cifrado sin payload NIP-04/'
+    if (!_isEncryptedPayload(event.content)) {
+      return _invalid('pedido cifrado sin payload NIP-04/'
           'NIP-44 válido en content');
     }
-  } else if (evento.content.isNotEmpty) {
-    return _invalido('pedido DVM sin cifrar con content no '
+  } else if (event.content.isNotEmpty) {
+    return _invalid('pedido DVM sin cifrar con content no '
         'vacío: los datos van en tags i/param');
   }
   return null;
 }
 
-String? _motivoResultado(Event evento, bool cifrado) {
-  final (pedidoCliente, motivo) = _pedidoYCliente(evento);
-  if (motivo != null) return motivo;
-  final (idPedido, pubkeyCliente) = pedidoCliente!;
-  final request = _motivoRequest(evento, idPedido, pubkeyCliente);
+String? _resultReason(Event event, bool encrypted) {
+  final (requestCustomer, reason) = _requestAndCustomer(event);
+  if (reason != null) return reason;
+  final (requestId, customerPubkey) = requestCustomer!;
+  final request = _requestTagReason(event, requestId, customerPubkey);
   if (request != null) return request;
-  final entradas = _motivoEntradas(evento, exigeTipo: false);
-  if (entradas != null) return entradas;
-  final amount = _motivoAmount(evento);
+  final inputs = _inputsReason(event, requiresType: false);
+  if (inputs != null) return inputs;
+  final amount = _amountReason(event);
   if (amount != null) return amount;
 
-  if (cifrado) {
-    if (_tags(evento, 'i').isNotEmpty) {
-      return _invalido('resultado cifrado con tag i en texto '
+  if (encrypted) {
+    if (_tags(event, 'i').isNotEmpty) {
+      return _invalid('resultado cifrado con tag i en texto '
           'plano');
     }
-    if (!_esPayloadCifrado(evento.content)) {
-      return _invalido('resultado cifrado sin payload NIP-04/'
+    if (!_isEncryptedPayload(event.content)) {
+      return _invalid('resultado cifrado sin payload NIP-04/'
           'NIP-44 válido en content');
     }
-  } else if (evento.content.isEmpty) {
-    return _invalido('resultado DVM sin payload en content');
+  } else if (event.content.isEmpty) {
+    return _invalid('resultado DVM sin payload en content');
   }
   return null;
 }
 
-String? _motivoFeedback(Event evento, bool cifrado) {
-  final estados = _tags(evento, 'status');
-  if (estados.length != 1 ||
-      estados.single.length < 2 ||
-      estados.single.length > 3 ||
-      !_estados.contains(estados.single[1]) ||
-      (estados.single.length == 3 && estados.single[2].isEmpty)) {
-    return _invalido('feedback DVM exige un solo tag status '
+String? _feedbackReason(Event event, bool encrypted) {
+  final statusTags = _tags(event, 'status');
+  if (statusTags.length != 1 ||
+      statusTags.single.length < 2 ||
+      statusTags.single.length > 3 ||
+      !_statuses.contains(statusTags.single[1]) ||
+      (statusTags.single.length == 3 && statusTags.single[2].isEmpty)) {
+    return _invalid('feedback DVM exige un solo tag status '
         'payment-required/processing/error/success/partial '
         'con info extra opcional');
   }
-  final (pedidoCliente, motivo) = _pedidoYCliente(evento);
-  if (motivo != null) return motivo;
-  final (idPedido, pubkeyCliente) = pedidoCliente!;
-  final request = _motivoRequest(evento, idPedido, pubkeyCliente);
+  final (requestCustomer, reason) = _requestAndCustomer(event);
+  if (reason != null) return reason;
+  final (requestId, customerPubkey) = requestCustomer!;
+  final request = _requestTagReason(event, requestId, customerPubkey);
   if (request != null) return request;
-  final amount = _motivoAmount(evento);
+  final amount = _amountReason(event);
   if (amount != null) return amount;
-  if (estados.single[1] == 'payment-required' &&
-      _tags(evento, 'amount').isEmpty) {
-    return _invalido('feedback payment-required sin tag amount '
+  if (statusTags.single[1] == 'payment-required' &&
+      _tags(event, 'amount').isEmpty) {
+    return _invalid('feedback payment-required sin tag amount '
         'con lo que hay que pagar');
   }
-  if (cifrado && !_esPayloadCifrado(evento.content)) {
-    return _invalido('feedback cifrado sin payload NIP-04/'
+  if (encrypted && !_isEncryptedPayload(event.content)) {
+    return _invalid('feedback cifrado sin payload NIP-04/'
         'NIP-44 válido en content');
   }
   return null;
 }
 
-/// null si no es DVM o si está bien formado; motivo si no.
-///
-/// Why [evento] is a malformed NIP-90 DVM event, or `null`
+/// Why [event] is a malformed NIP-90 DVM event, or `null`
 /// when it is not a DVM kind at all (see [isDvm]) or when
 /// it is well formed. Requests (5000-5999), results
 /// (6000-6999) and feedback (7000) are each checked against
 /// their own tag shapes, including the `encrypted` rules;
 /// the returned reason is the `invalid: ... (NIP-90)`
 /// message the relay answers with.
-String? invalidDvmReason(Event evento) {
-  if (!isDvm(evento.kind)) return null;
-  final (cifrado, motivoCifrado) = _cifrado(evento);
-  if (motivoCifrado != null) return motivoCifrado;
-  if (evento.kind <= 5999) return _motivoPedido(evento, cifrado as bool);
-  if (evento.kind <= 6999) {
-    return _motivoResultado(evento, cifrado as bool);
+String? invalidDvmReason(Event event) {
+  if (!isDvm(event.kind)) return null;
+  final (encrypted, encryptedReason) = _encryptedTag(event);
+  if (encryptedReason != null) return encryptedReason;
+  if (event.kind <= 5999) return _requestReason(event, encrypted as bool);
+  if (event.kind <= 6999) {
+    return _resultReason(event, encrypted as bool);
   }
-  return _motivoFeedback(evento, cifrado as bool);
+  return _feedbackReason(event, encrypted as bool);
 }

@@ -1,27 +1,3 @@
-/// NIP-B0, parte relay: marcadores web kind 39701
-/// (direccionable: reemplaza por autor+kind+`d`, se filtra
-/// por `#d`/`#t` con NIP-01/SQLite). El `d` es la URI
-/// marcada y, si el esquema es https, va sin todo lo que
-/// precede al hostname (`alice.blog/post`, no
-/// `https://alice.blog/post`): así un cliente pide el
-/// marcador de una URI con un solo `#d` canónico. Otros
-/// esquemas conservan la URI completa (`http://…`,
-/// `gemini://…`), porque sin esquema no se distinguirían
-/// del https implícito. El `content` es la descripción
-/// (puede ir vacío) y los tags de la spec son `t` temas
-/// (los valida profile.dart como hashtag, como en
-/// cualquier kind), `published_at` primera publicación y
-/// `title` título del enlace.
-///
-/// El relay valida la forma y que el `d` sea canónico
-/// (host en minúscula, sin credenciales: un `d` con
-/// userinfo filtraría la contraseña a cada suscripto y
-/// nunca coincidiría con el `#d` que arma un cliente);
-/// traer la página, resolver el título o seguir
-/// redirecciones es del cliente. Las respuestas van por
-/// comentarios kind 1111 (NIP-22, ya soportado con
-/// raíz `A`/`K=39701`). Tags desconocidos pasan.
-///
 /// NIP-B0, relay side: web bookmarks of kind 39701
 /// (addressable: replaced per author+kind+`d`, filtered
 /// by `#d`/`#t` through NIP-01/SQLite). The `d` tag is
@@ -52,150 +28,149 @@ library;
 import 'event.dart';
 
 final _control = RegExp(r'[\x00-\x1f\x7f]');
-final _esquema = RegExp(r'^[a-z][a-z0-9+.-]*$');
-final _etiquetaHost = RegExp(r'^[a-z0-9]([a-z0-9-]*[a-z0-9])?$');
-final _digitos = RegExp(r'^(0|[1-9]\d*)$');
+final _scheme = RegExp(r'^[a-z][a-z0-9+.-]*$');
+final _hostLabel = RegExp(r'^[a-z0-9]([a-z0-9-]*[a-z0-9])?$');
+final _digits = RegExp(r'^(0|[1-9]\d*)$');
 
-List<List<String>> _tags(Event evento, String nombre) => [
-      for (final t in evento.tags)
-        if (t.isNotEmpty && t[0] == nombre) t
+List<List<String>> _tags(Event event, String name) => [
+      for (final t in event.tags)
+        if (t.isNotEmpty && t[0] == name) t
     ];
 
-String _invalido(String detalle) => 'invalid: $detalle (NIP-B0)';
+String _invalid(String detail) => 'invalid: $detail (NIP-B0)';
 
-/// Host[:puerto] canónico: minúscula, etiquetas DNS o
-/// IPv4, puerto 1..65535 si viene. Sin userinfo.
-bool _hostCanonico(String hostPuerto) {
-  var host = hostPuerto;
-  final dosPuntos = hostPuerto.lastIndexOf(':');
-  if (dosPuntos >= 0) {
-    host = hostPuerto.substring(0, dosPuntos);
-    final puerto = int.tryParse(hostPuerto.substring(dosPuntos + 1));
-    if (puerto == null || puerto < 1 || puerto > 65535) return false;
+/// Canonical host[:port]: lowercase, DNS labels or IPv4,
+/// port 1..65535 if present. No userinfo.
+bool _isCanonicalHost(String hostPort) {
+  var host = hostPort;
+  final colon = hostPort.lastIndexOf(':');
+  if (colon >= 0) {
+    host = hostPort.substring(0, colon);
+    final port = int.tryParse(hostPort.substring(colon + 1));
+    if (port == null || port < 1 || port > 65535) return false;
   }
   if (host.isEmpty || host.length > 253 || host.contains('@')) {
     return false;
   }
-  // IPv4: cuatro octetos; si todas las etiquetas son
-  // números, tiene que ser una IPv4 válida y no un host
-  // numérico suelto que un cliente resolvería distinto.
-  final etiquetas = host.split('.');
-  if (etiquetas.every((e) => int.tryParse(e) != null)) {
-    return etiquetas.length == 4 &&
-        etiquetas.every((e) {
+  // IPv4: four octets; if every label is a number, it
+  // must be a valid IPv4 and not a stray numeric host
+  // that a client would resolve differently.
+  final labels = host.split('.');
+  if (labels.every((e) => int.tryParse(e) != null)) {
+    return labels.length == 4 &&
+        labels.every((e) {
           final n = int.parse(e);
           return n >= 0 && n <= 255 && e == '$n';
         });
   }
-  return etiquetas.every(
-      (e) => e.isNotEmpty && e.length <= 63 && _etiquetaHost.hasMatch(e));
+  return labels
+      .every((e) => e.isNotEmpty && e.length <= 63 && _hostLabel.hasMatch(e));
 }
 
-/// El `d` como URI canónica de marcador, o el motivo.
-String? _motivoD(String d) {
+/// The `d` as a canonical bookmark URI, or the reason.
+String? _dReason(String d) {
   if (d.isEmpty ||
       d.trim() != d ||
       _control.hasMatch(d) ||
       d.contains(' ') ||
       d.contains(r'\')) {
-    return _invalido('tag d debe ser la URI marcada, sin '
+    return _invalid('tag d debe ser la URI marcada, sin '
         'espacios ni controles');
   }
-  final corteEsquema = d.indexOf('://');
-  if (corteEsquema >= 0) {
-    final esquema = d.substring(0, corteEsquema);
-    if (!_esquema.hasMatch(esquema)) {
-      return _invalido('esquema de la URI del tag d en '
+  final schemeEnd = d.indexOf('://');
+  if (schemeEnd >= 0) {
+    final scheme = d.substring(0, schemeEnd);
+    if (!_scheme.hasMatch(scheme)) {
+      return _invalid('esquema de la URI del tag d en '
           'minúscula, p. ej. http://');
     }
-    if (esquema == 'https') {
-      return _invalido('tag d https va sin esquema ni //: '
+    if (scheme == 'https') {
+      return _invalid('tag d https va sin esquema ni //: '
           'solo desde el hostname');
     }
-    final resto = d.substring(corteEsquema + 3);
-    final finHost = resto.indexOf(RegExp(r'[/?#]'));
-    final host = finHost < 0 ? resto : resto.substring(0, finHost);
-    if (!_hostCanonico(host)) {
-      return _invalido('hostname del tag d no es canónico '
+    final rest = d.substring(schemeEnd + 3);
+    final hostEnd = rest.indexOf(RegExp(r'[/?#]'));
+    final host = hostEnd < 0 ? rest : rest.substring(0, hostEnd);
+    if (!_isCanonicalHost(host)) {
+      return _invalid('hostname del tag d no es canónico '
           '(minúscula, sin credenciales, puerto válido)');
     }
     return null;
   }
   if (d.startsWith('//')) {
-    return _invalido('tag d https va sin //: solo desde '
+    return _invalid('tag d https va sin //: solo desde '
         'el hostname');
   }
-  // Sin esquema = https implícito: el primer segmento es
-  // el hostname (una sola etiqueta vale: intranet/localhost).
-  final finHost = d.indexOf(RegExp(r'[/?#]'));
-  final host = finHost < 0 ? d : d.substring(0, finHost);
-  if (!_hostCanonico(host)) {
-    return _invalido('tag d debe empezar por el hostname '
+  // No scheme = implicit https: the first segment is
+  // the hostname (a single label is fine:
+  // intranet/localhost).
+  final hostEnd = d.indexOf(RegExp(r'[/?#]'));
+  final host = hostEnd < 0 ? d : d.substring(0, hostEnd);
+  if (!_isCanonicalHost(host)) {
+    return _invalid('tag d debe empezar por el hostname '
         'canónico de la URI (https implícito)');
   }
   return null;
 }
 
-/// Tag único opcional `["nombre", valor]`; devuelve el
-/// valor o null dejando el motivo en [motivo].
-({String? valor, String? motivo}) _unico(Event evento, String nombre) {
-  final tags = _tags(evento, nombre);
-  if (tags.isEmpty) return (valor: null, motivo: null);
+/// Optional single tag `["name", value]`; returns the
+/// value or null leaving the reason in [reason].
+({String? value, String? reason}) _single(Event event, String name) {
+  final tags = _tags(event, name);
+  if (tags.isEmpty) return (value: null, reason: null);
   if (tags.length > 1 ||
       tags.single.length != 2 ||
       tags.single[1].trim().isEmpty ||
       _control.hasMatch(tags.single[1])) {
     return (
-      valor: null,
-      motivo: _invalido('tag $nombre debe ser único y '
+      value: null,
+      reason: _invalid('tag $name debe ser único y '
           'no vacío')
     );
   }
-  return (valor: tags.single[1], motivo: null);
+  return (value: tags.single[1], reason: null);
 }
 
-/// null si no es marcador o si está bien formado.
-///
 /// Returns null when the event is not a web bookmark or
 /// when it is well formed; otherwise the rejection
 /// reason. Only kind 39701 is checked.
-String? invalidWebBookmarkReason(Event evento) {
-  if (evento.kind != 39701) return null;
+String? invalidWebBookmarkReason(Event event) {
+  if (event.kind != 39701) return null;
 
-  final ds = _tags(evento, 'd');
+  final ds = _tags(event, 'd');
   if (ds.length != 1 || ds.single.length != 2) {
-    return _invalido('marcador kind 39701 exige '
+    return _invalid('marcador kind 39701 exige '
         'exactamente un tag d con la URI');
   }
-  final motivoD = _motivoD(ds.single[1]);
-  if (motivoD != null) return motivoD;
+  final dReason = _dReason(ds.single[1]);
+  if (dReason != null) return dReason;
 
-  final titulo = _unico(evento, 'title');
-  if (titulo.motivo != null) return titulo.motivo;
+  final title = _single(event, 'title');
+  if (title.reason != null) return title.reason;
 
-  final publicado = _unico(evento, 'published_at');
-  if (publicado.motivo != null) return publicado.motivo;
-  if (publicado.valor != null) {
-    final valor = publicado.valor!;
-    final cuando = _digitos.hasMatch(valor) ? int.tryParse(valor) : null;
-    if (cuando == null || cuando <= 0) {
-      return _invalido('tag published_at debe ser el '
+  final published = _single(event, 'published_at');
+  if (published.reason != null) return published.reason;
+  if (published.value != null) {
+    final value = published.value!;
+    final when = _digits.hasMatch(value) ? int.tryParse(value) : null;
+    if (when == null || when <= 0) {
+      return _invalid('tag published_at debe ser el '
           'timestamp Unix en segundos de la primera '
           'publicación');
     }
-    if (cuando > evento.createdAt) {
-      return _invalido('tag published_at posterior al '
+    if (when > event.createdAt) {
+      return _invalid('tag published_at posterior al '
           'created_at del marcador');
     }
   }
 
-  // Temas t sin repetir (la forma hashtag la valida
-  // profile.dart): un t repetido no aporta y ensucia el
-  // índice #t.
-  final temas = <String>{};
-  for (final t in _tags(evento, 't')) {
-    if (t.length >= 2 && !temas.add(t[1])) {
-      return _invalido('tag t repetido ${t[1]}');
+  // `t` topics without repeats (the hashtag shape is
+  // validated by profile.dart): a repeated `t` adds
+  // nothing and dirties the #t index.
+  final topics = <String>{};
+  for (final t in _tags(event, 't')) {
+    if (t.length >= 2 && !topics.add(t[1])) {
+      return _invalid('tag t repetido ${t[1]}');
     }
   }
   return null;

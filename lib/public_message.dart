@@ -1,21 +1,3 @@
-/// NIP-A4, parte relay: mensajes públicos kind 24. Texto
-/// plano en `content` para uno o más destinatarios en
-/// tags `p` (con relay hint ws(s) opcional). No hay hilos:
-/// los tags `e` están prohibidos por la spec, porque un
-/// kind 24 no responde a otro evento; citar va con tag
-/// `q` (NIP-18, validado en repost.dart donde aparezca) y
-/// la expiración con NIP-40, que la spec recomienda. Es
-/// público de verdad: cualquiera lo lee, sin expectativa
-/// de privacidad, y no se confunde con el rumor kind 14
-/// de los DM NIP-17 (este va firmado y a la vista).
-///
-/// A qué relays mandarlo (inbox del destinatario, outbox
-/// del autor) es ruteo del cliente: eso es NIP-65, que
-/// acá no se implementa por orden expresa de Emanuel; el
-/// relay solo valida la forma, guarda y difunde, y sirve
-/// por `#p` para la pantalla de notificaciones. Tags
-/// desconocidos pasan.
-///
 /// NIP-A4, relay side: public messages, kind 24. Plain
 /// text in `content` for one or more recipients in `p`
 /// tags (with an optional ws(s) relay hint). There are
@@ -40,61 +22,57 @@ library;
 import 'event.dart';
 import 'hex.dart';
 
-String _invalido(String detalle) => 'invalid: $detalle (NIP-A4)';
+String _invalid(String detail) => 'invalid: $detail (NIP-A4)';
 
-bool _esRelayHint(String valor) {
-  final uri = Uri.tryParse(valor);
+bool _isRelayHint(String value) {
+  final uri = Uri.tryParse(value);
   return uri != null &&
       (uri.scheme == 'ws' || uri.scheme == 'wss') &&
       uri.host.isNotEmpty &&
       uri.userInfo.isEmpty;
 }
 
-/// null si no es kind 24 o si está bien formado.
-///
-/// Returns null when [evento] is not kind 24 or is well
+/// Returns null when [event] is not kind 24 or is well
 /// formed; otherwise a human-readable `invalid: ...`
 /// reason (NIP-A4). A well-formed kind 24 has non-empty
 /// plain text in `content`, at least one `p` tag naming
 /// a distinct recipient by lowercase hex64 pubkey (with
 /// an optional ws/wss relay hint), and no `e` tag.
-String? invalidPublicMessageReason(Event evento) {
-  if (evento.kind != 24) return null;
+String? invalidPublicMessageReason(Event event) {
+  if (event.kind != 24) return null;
 
-  if (evento.content.trim().isEmpty) {
-    return _invalido('mensaje kind 24 sin texto en content');
+  if (event.content.trim().isEmpty) {
+    return _invalid('mensaje kind 24 sin texto en content');
   }
 
-  final destinatarios = <String>{};
-  for (final tag in evento.tags) {
+  final recipients = <String>{};
+  for (final tag in event.tags) {
     if (tag.isEmpty) continue;
-    // Sin hilos: un e convertiría el aviso suelto en
-    // respuesta, que es justo lo que la spec prohíbe.
     // No threads: an e tag would turn the standalone
     // notice into a reply, exactly what the spec forbids.
     if (tag[0] == 'e') {
-      return _invalido('kind 24 no lleva tag e: no hay '
+      return _invalid('kind 24 no lleva tag e: no hay '
           'hilos ni respuestas, citar va con q');
     }
     if (tag[0] != 'p') continue;
     if (tag.length < 2 || tag.length > 3) {
-      return _invalido('tag p debe ser ["p", <pubkey>, '
+      return _invalid('tag p debe ser ["p", <pubkey>, '
           '<relay hint?>]');
     }
     if (!isLowercaseHex(tag[1], 64)) {
-      return _invalido('destinatario p debe ser pubkey '
+      return _invalid('destinatario p debe ser pubkey '
           'hex64 en minúscula');
     }
-    if (!destinatarios.add(tag[1])) {
-      return _invalido('destinatario p repetido');
+    if (!recipients.add(tag[1])) {
+      return _invalid('destinatario p repetido');
     }
-    if (tag.length == 3 && !_esRelayHint(tag[2])) {
-      return _invalido('relay hint de p no es una URL '
+    if (tag.length == 3 && !_isRelayHint(tag[2])) {
+      return _invalid('relay hint de p no es una URL '
           'ws(s) válida');
     }
   }
-  if (destinatarios.isEmpty) {
-    return _invalido('mensaje kind 24 sin destinatarios: '
+  if (recipients.isEmpty) {
+    return _invalid('mensaje kind 24 sin destinatarios: '
         'exige al menos un tag p');
   }
   return null;

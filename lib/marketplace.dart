@@ -1,23 +1,3 @@
-/// NIP-15 mercado, parte relay: puesto 30017, producto
-/// 30018, vidriera 30019, producto en subasta 30020, oferta
-/// 1021 y confirmación de oferta 1022. Los direccionables
-/// reemplazan por autor+kind+`d` y se filtran por `#d`/`#t`
-/// con NIP-01/SQLite; acá solo se valida la forma.
-///
-/// El `d` de 30017/30018/30020 MUST ser el `id` del JSON de
-/// `content` (spec): sin eso, editar el puesto/producto
-/// crearía otro y el cliente no podría atar la orden. El
-/// checkout va cifrado en kind 4 (NIP-04): el relay no lo
-/// puede leer ni validar, y que la zona de envío elegida
-/// exista en el puesto, que la subasta no se edite tras la
-/// primera oferta y que la confirmación 1022 la firme el
-/// comerciante son reglas del cliente/comerciante, que es
-/// quien conoce el puesto y las ofertas. Campos y tags
-/// desconocidos pasan (extensiones de cada mercado).
-/// La spec marca NIP-15 `unrecommended` (sugiere NIP-99,
-/// ya soportado); igual se valida para que lo que entre
-/// con estos kinds sea legible por los clientes que lo usan.
-///
 /// NIP-15 marketplace, relay side: stall 30017, product
 /// 30018, marketplace UI 30019, auction product 30020,
 /// bid 1021 and bid confirmation 1022. The addressable
@@ -52,13 +32,13 @@ import 'limits.dart';
 /// bid 1021 and bid confirmation 1022.
 const kindsMarketplace = {30017, 30018, 30019, 30020, 1021, 1022};
 
-String _invalido(String detalle) => 'invalid: $detalle (NIP-15)';
+String _invalid(String detail) => 'invalid: $detail (NIP-15)';
 
-bool _texto(Object? v) => v is String && v.trim().isNotEmpty;
+bool _isNonEmptyText(Object? v) => v is String && v.trim().isNotEmpty;
 
-bool _monto(Object? v) => v is num && v.isFinite && v >= 0;
+bool _isAmount(Object? v) => v is num && v.isFinite && v >= 0;
 
-bool _urlWeb(Object? v) {
+bool _isWebUrl(Object? v) {
   if (v is! String) return false;
   final uri = Uri.tryParse(v);
   return uri != null &&
@@ -66,45 +46,41 @@ bool _urlWeb(Object? v) {
       uri.host.isNotEmpty;
 }
 
-List<List<String>> _tags(Event evento, String nombre) => [
-      for (final t in evento.tags)
-        if (t.isNotEmpty && t[0] == nombre) t
+List<List<String>> _tags(Event event, String name) => [
+      for (final t in event.tags)
+        if (t.isNotEmpty && t[0] == name) t
     ];
 
-/// Zonas de envío: en el puesto con nombre/regiones, en el
-/// producto/subasta solo id + costo extra. [completas] exige
-/// la forma del puesto.
-///
 /// Shipping zones: in the stall with name/regions, in the
-/// product/auction only id plus extra cost. [completas]
+/// product/auction only id plus extra cost. [complete]
 /// requires the stall form.
-String? _zonas(Object? v, {required bool completas}) {
-  if (v is! List) return _invalido('shipping de mercado no es lista');
-  if (completas && v.isEmpty) {
-    return _invalido('puesto sin zonas de envío: el cliente '
+String? _zones(Object? v, {required bool complete}) {
+  if (v is! List) return _invalid('shipping de mercado no es lista');
+  if (complete && v.isEmpty) {
+    return _invalid('puesto sin zonas de envío: el cliente '
         'debe poder elegir exactamente una');
   }
   final ids = <String>{};
-  for (final zona in v) {
-    if (zona is! Map) {
-      return _invalido('zona de envío de mercado no es objeto');
+  for (final zone in v) {
+    if (zone is! Map) {
+      return _invalid('zona de envío de mercado no es objeto');
     }
-    if (!_texto(zona['id']) || !ids.add(zona['id'] as String)) {
-      return _invalido('zona de envío sin id o con id repetido');
+    if (!_isNonEmptyText(zone['id']) || !ids.add(zone['id'] as String)) {
+      return _invalid('zona de envío sin id o con id repetido');
     }
-    if (!_monto(zona['cost'])) {
-      return _invalido('costo de envío de mercado no es '
+    if (!_isAmount(zone['cost'])) {
+      return _invalid('costo de envío de mercado no es '
           'número >= 0');
     }
-    if (zona['name'] != null && zona['name'] is! String) {
-      return _invalido('nombre de zona de envío no es string');
+    if (zone['name'] != null && zone['name'] is! String) {
+      return _invalid('nombre de zona de envío no es string');
     }
-    if (completas) {
-      final regiones = zona['regions'];
-      if (regiones is! List ||
-          regiones.isEmpty ||
-          regiones.any((r) => !_texto(r))) {
-        return _invalido('zona de envío sin regions '
+    if (complete) {
+      final regions = zone['regions'];
+      if (regions is! List ||
+          regions.isEmpty ||
+          regions.any((r) => !_isNonEmptyText(r))) {
+        return _invalid('zona de envío sin regions '
             '(lista de strings no vacíos)');
       }
     }
@@ -112,13 +88,13 @@ String? _zonas(Object? v, {required bool completas}) {
   return null;
 }
 
-String? _imagenes(Object? v) {
+String? _images(Object? v) {
   if (v == null) return null;
-  if (v is! List) return _invalido('images de mercado no es lista');
+  if (v is! List) return _invalid('images de mercado no es lista');
   final urls = <String>{};
   for (final url in v) {
-    if (!_urlWeb(url) || !urls.add(url as String)) {
-      return _invalido('images de mercado con URL no http(s) '
+    if (!_isWebUrl(url) || !urls.add(url as String)) {
+      return _invalid('images de mercado con URL no http(s) '
           'o repetida');
     }
   }
@@ -127,184 +103,182 @@ String? _imagenes(Object? v) {
 
 String? _specs(Object? v) {
   if (v == null) return null;
-  if (v is! List) return _invalido('specs de mercado no es lista');
-  for (final par in v) {
-    if (par is! List ||
-        par.length != 2 ||
-        !_texto(par[0]) ||
-        par[1] is! String) {
-      return _invalido('specs de mercado debe ser lista de '
+  if (v is! List) return _invalid('specs de mercado no es lista');
+  for (final pair in v) {
+    if (pair is! List ||
+        pair.length != 2 ||
+        !_isNonEmptyText(pair[0]) ||
+        pair[1] is! String) {
+      return _invalid('specs de mercado debe ser lista de '
           'pares [clave, valor] string');
     }
   }
   return null;
 }
 
-/// Content JSON objeto + `d` único igual al `id` del JSON,
-/// para 30017/30018/30020. Devuelve el objeto o el motivo.
-///
 /// JSON object `content` plus a single `d` equal to the
 /// JSON `id`, for 30017/30018/30020. Returns the object
 /// or the rejection reason.
-({Map<String, dynamic>? datos, String? motivo}) _conId(
-    Event evento, String que) {
-  final ds = _tags(evento, 'd');
-  if (ds.length != 1 || ds.single.length != 2 || !_texto(ds.single[1])) {
+({Map<String, dynamic>? data, String? reason}) _withId(
+    Event event, String what) {
+  final ds = _tags(event, 'd');
+  if (ds.length != 1 ||
+      ds.single.length != 2 ||
+      !_isNonEmptyText(ds.single[1])) {
     return (
-      datos: null,
-      motivo: _invalido('$que exige exactamente un tag d no vacío')
+      data: null,
+      reason: _invalid('$what exige exactamente un tag d no vacío')
     );
   }
-  Object? datos;
+  Object? data;
   try {
-    datos = boundedJsonDecode(evento.content);
+    data = boundedJsonDecode(event.content);
   } catch (_) {
-    return (datos: null, motivo: _invalido('$que: content no es JSON'));
+    return (data: null, reason: _invalid('$what: content no es JSON'));
   }
-  if (datos is! Map<String, dynamic>) {
+  if (data is! Map<String, dynamic>) {
     return (
-      datos: null,
-      motivo: _invalido('$que: content debe ser objeto JSON')
+      data: null,
+      reason: _invalid('$what: content debe ser objeto JSON')
     );
   }
-  if (datos['id'] != ds.single[1]) {
+  if (data['id'] != ds.single[1]) {
     return (
-      datos: null,
-      motivo: _invalido('$que: el tag d debe ser el id del content')
+      data: null,
+      reason: _invalid('$what: el tag d debe ser el id del content')
     );
   }
-  return (datos: datos, motivo: null);
+  return (data: data, reason: null);
 }
 
-String? _puesto(Event evento) {
-  final (:datos, :motivo) = _conId(evento, 'puesto 30017');
-  if (motivo != null) return motivo;
-  final d = datos!;
-  if (!_texto(d['name'])) {
-    return _invalido('puesto sin name');
+String? _stall(Event event) {
+  final (:data, :reason) = _withId(event, 'puesto 30017');
+  if (reason != null) return reason;
+  final d = data!;
+  if (!_isNonEmptyText(d['name'])) {
+    return _invalid('puesto sin name');
   }
   if (d['description'] != null && d['description'] is! String) {
-    return _invalido('description de puesto no es string');
+    return _invalid('description de puesto no es string');
   }
-  if (!_texto(d['currency'])) {
-    return _invalido('puesto sin currency');
+  if (!_isNonEmptyText(d['currency'])) {
+    return _invalid('puesto sin currency');
   }
-  return _zonas(d['shipping'], completas: true);
+  return _zones(d['shipping'], complete: true);
 }
 
-/// Campos comunes de producto 30018 y subasta 30020.
-///
 /// Fields shared by product 30018 and auction 30020.
-String? _productoBase(Map<String, dynamic> d, String que) {
-  if (!_texto(d['stall_id'])) {
-    return _invalido('$que sin stall_id');
+String? _productBase(Map<String, dynamic> d, String what) {
+  if (!_isNonEmptyText(d['stall_id'])) {
+    return _invalid('$what sin stall_id');
   }
-  if (!_texto(d['name'])) return _invalido('$que sin name');
+  if (!_isNonEmptyText(d['name'])) return _invalid('$what sin name');
   if (d['description'] != null && d['description'] is! String) {
-    return _invalido('description de $que no es string');
+    return _invalid('description de $what no es string');
   }
-  return _imagenes(d['images']) ??
+  return _images(d['images']) ??
       _specs(d['specs']) ??
-      (d['shipping'] == null ? null : _zonas(d['shipping'], completas: false));
+      (d['shipping'] == null ? null : _zones(d['shipping'], complete: false));
 }
 
-String? _producto(Event evento) {
-  final (:datos, :motivo) = _conId(evento, 'producto 30018');
-  if (motivo != null) return motivo;
-  final d = datos!;
-  final base = _productoBase(d, 'producto');
+String? _product(Event event) {
+  final (:data, :reason) = _withId(event, 'producto 30018');
+  if (reason != null) return reason;
+  final d = data!;
+  final base = _productBase(d, 'producto');
   if (base != null) return base;
-  if (!_texto(d['currency'])) {
-    return _invalido('producto sin currency');
+  if (!_isNonEmptyText(d['currency'])) {
+    return _invalid('producto sin currency');
   }
-  if (!_monto(d['price'])) {
-    return _invalido('price de producto no es número >= 0');
+  if (!_isAmount(d['price'])) {
+    return _invalid('price de producto no es número >= 0');
   }
-  // quantity: int >= 0, o null = ilimitado (digital/servicio).
+  // quantity: int >= 0, or null = unlimited (digital/service).
   if (d.containsKey('quantity') &&
       d['quantity'] != null &&
       (d['quantity'] is! int || (d['quantity'] as int) < 0)) {
-    return _invalido('quantity de producto debe ser int >= 0 '
+    return _invalid('quantity de producto debe ser int >= 0 '
         'o null');
   }
-  // Categorías t: la forma hashtag minúscula la exige NIP-24;
-  // acá solo que no se repita la misma categoría.
-  final categorias = <String>{};
-  for (final t in _tags(evento, 't')) {
-    if (t.length >= 2 && !categorias.add(t[1])) {
-      return _invalido('categoría t repetida en producto');
+  // t categories: NIP-24 requires the lowercase hashtag form;
+  // here only that the same category is not repeated.
+  final categories = <String>{};
+  for (final t in _tags(event, 't')) {
+    if (t.length >= 2 && !categories.add(t[1])) {
+      return _invalid('categoría t repetida en producto');
     }
   }
   return null;
 }
 
-String? _subasta(Event evento) {
-  final (:datos, :motivo) = _conId(evento, 'subasta 30020');
-  if (motivo != null) return motivo;
-  final d = datos!;
-  final base = _productoBase(d, 'subasta');
+String? _auction(Event event) {
+  final (:data, :reason) = _withId(event, 'subasta 30020');
+  if (reason != null) return reason;
+  final d = data!;
+  final base = _productBase(d, 'subasta');
   if (base != null) return base;
   if (d['starting_bid'] is! int || (d['starting_bid'] as int) < 0) {
-    return _invalido('starting_bid de subasta debe ser int >= 0');
+    return _invalid('starting_bid de subasta debe ser int >= 0');
   }
   if (d['start_date'] != null &&
       (d['start_date'] is! int || (d['start_date'] as int) < 0)) {
-    return _invalido('start_date de subasta no es timestamp unix');
+    return _invalid('start_date de subasta no es timestamp unix');
   }
   if (d['duration'] != null &&
       (d['duration'] is! int || (d['duration'] as int) <= 0)) {
-    return _invalido('duration de subasta debe ser int > 0 '
+    return _invalid('duration de subasta debe ser int > 0 '
         '(segundos)');
   }
   return null;
 }
 
-String? _vidriera(Event evento) {
-  // La spec no define tags para 30019; si trae d (es
-  // direccionable), uno solo y no vacío.
-  final ds = _tags(evento, 'd');
+String? _marketplaceUi(Event event) {
+  // The spec defines no tags for 30019; if it carries a d (it is
+  // addressable), just one and non-empty.
+  final ds = _tags(event, 'd');
   if (ds.length > 1 ||
-      (ds.isNotEmpty && (ds.single.length != 2 || !_texto(ds.single[1])))) {
-    return _invalido('vidriera 30019 con tag d duplicado o vacío');
+      (ds.isNotEmpty &&
+          (ds.single.length != 2 || !_isNonEmptyText(ds.single[1])))) {
+    return _invalid('vidriera 30019 con tag d duplicado o vacío');
   }
-  Object? datos;
+  Object? data;
   try {
-    datos = boundedJsonDecode(evento.content);
+    data = boundedJsonDecode(event.content);
   } catch (_) {
-    return _invalido('vidriera 30019: content no es JSON');
+    return _invalid('vidriera 30019: content no es JSON');
   }
-  if (datos is! Map<String, dynamic>) {
-    return _invalido('vidriera 30019: content debe ser objeto JSON');
+  if (data is! Map<String, dynamic>) {
+    return _invalid('vidriera 30019: content debe ser objeto JSON');
   }
-  for (final campo in ['name', 'about']) {
-    if (datos[campo] != null && datos[campo] is! String) {
-      return _invalido('$campo de vidriera no es string');
+  for (final field in ['name', 'about']) {
+    if (data[field] != null && data[field] is! String) {
+      return _invalid('$field de vidriera no es string');
     }
   }
-  final ui = datos['ui'];
+  final ui = data['ui'];
   if (ui != null) {
-    if (ui is! Map) return _invalido('ui de vidriera no es objeto');
-    for (final campo in ['picture', 'banner']) {
-      if (ui[campo] != null && !_urlWeb(ui[campo])) {
-        return _invalido('ui.$campo de vidriera no es URL http(s)');
+    if (ui is! Map) return _invalid('ui de vidriera no es objeto');
+    for (final field in ['picture', 'banner']) {
+      if (ui[field] != null && !_isWebUrl(ui[field])) {
+        return _invalid('ui.$field de vidriera no es URL http(s)');
       }
     }
     if (ui['theme'] != null && ui['theme'] is! String) {
-      return _invalido('ui.theme de vidriera no es string');
+      return _invalid('ui.theme de vidriera no es string');
     }
     if (ui['darkMode'] != null && ui['darkMode'] is! bool) {
-      return _invalido('ui.darkMode de vidriera no es bool');
+      return _invalid('ui.darkMode de vidriera no es bool');
     }
   }
-  final comerciantes = datos['merchants'];
-  if (comerciantes != null) {
-    if (comerciantes is! List) {
-      return _invalido('merchants de vidriera no es lista');
+  final merchants = data['merchants'];
+  if (merchants != null) {
+    if (merchants is! List) {
+      return _invalid('merchants de vidriera no es lista');
     }
-    final vistos = <String>{};
-    for (final pk in comerciantes) {
-      if (pk is! String || !isLowercaseHex(pk, 64) || !vistos.add(pk)) {
-        return _invalido('merchants de vidriera debe ser lista '
+    final seen = <String>{};
+    for (final pk in merchants) {
+      if (pk is! String || !isLowercaseHex(pk, 64) || !seen.add(pk)) {
+        return _invalid('merchants de vidriera debe ser lista '
             'de pubkeys hex64 sin repetir');
       }
     }
@@ -312,61 +286,59 @@ String? _vidriera(Event evento) {
   return null;
 }
 
-String? _oferta(Event evento) {
-  final es = _tags(evento, 'e');
+String? _bid(Event event) {
+  final es = _tags(event, 'e');
   if (es.length != 1 ||
       es.single.length < 2 ||
       !isLowercaseHex(es.single[1], 64)) {
-    return _invalido('oferta 1021 exige un solo tag e con el '
+    return _invalid('oferta 1021 exige un solo tag e con el '
         'id hex64 de la subasta');
   }
-  // content: monto en sats, entero positivo en decimal.
-  final monto = int.tryParse(evento.content);
-  if (monto == null || monto <= 0 || evento.content != '$monto') {
-    return _invalido('oferta 1021: content debe ser el monto '
+  // content: amount in sats, a positive integer in decimal.
+  final amount = int.tryParse(event.content);
+  if (amount == null || amount <= 0 || event.content != '$amount') {
+    return _invalid('oferta 1021: content debe ser el monto '
         'en sats, entero positivo');
   }
   return null;
 }
 
-String? _confirmacion(Event evento) {
-  final es = _tags(evento, 'e');
+String? _confirmation(Event event) {
+  final es = _tags(event, 'e');
   if (es.length != 2 ||
       es.any((t) => t.length < 2 || !isLowercaseHex(t[1], 64)) ||
       es[0][1] == es[1][1]) {
-    return _invalido('confirmación 1022 exige dos tags e '
+    return _invalid('confirmación 1022 exige dos tags e '
         'hex64 distintos: oferta y subasta');
   }
-  Object? datos;
+  Object? data;
   try {
-    datos = boundedJsonDecode(evento.content);
+    data = boundedJsonDecode(event.content);
   } catch (_) {
-    return _invalido('confirmación 1022: content no es JSON');
+    return _invalid('confirmación 1022: content no es JSON');
   }
-  if (datos is! Map<String, dynamic>) {
-    return _invalido('confirmación 1022: content debe ser '
+  if (data is! Map<String, dynamic>) {
+    return _invalid('confirmación 1022: content debe ser '
         'objeto JSON');
   }
-  const estados = {'accepted', 'rejected', 'pending', 'winner'};
-  if (!estados.contains(datos['status'])) {
-    return _invalido('status de confirmación 1022 debe ser '
+  const statuses = {'accepted', 'rejected', 'pending', 'winner'};
+  if (!statuses.contains(data['status'])) {
+    return _invalid('status de confirmación 1022 debe ser '
         'accepted/rejected/pending/winner');
   }
-  if (datos['message'] != null && datos['message'] is! String) {
-    return _invalido('message de confirmación 1022 no es string');
+  if (data['message'] != null && data['message'] is! String) {
+    return _invalid('message de confirmación 1022 no es string');
   }
-  if (datos['duration_extended'] != null &&
-      (datos['duration_extended'] is! int ||
-          (datos['duration_extended'] as int) < 0)) {
-    return _invalido('duration_extended de confirmación 1022 '
+  if (data['duration_extended'] != null &&
+      (data['duration_extended'] is! int ||
+          (data['duration_extended'] as int) < 0)) {
+    return _invalid('duration_extended de confirmación 1022 '
         'debe ser int >= 0');
   }
   return null;
 }
 
-/// null si no es de mercado o si está bien formado.
-///
-/// Returns null when [evento] is not a marketplace kind
+/// Returns null when [event] is not a marketplace kind
 /// (see [kindsMarketplace]) or is well formed; otherwise a
 /// human-readable `invalid: ...` reason (NIP-15). In
 /// short: a stall 30017 needs `name`, `currency` and at
@@ -382,14 +354,14 @@ String? _confirmacion(Event evento) {
 /// a `status` of accepted/rejected/pending/winner. For
 /// 30017/30018/30020 the single `d` tag must equal the
 /// `id` inside the JSON `content`.
-String? invalidMarketplaceReason(Event evento) {
-  return switch (evento.kind) {
-    30017 => _puesto(evento),
-    30018 => _producto(evento),
-    30019 => _vidriera(evento),
-    30020 => _subasta(evento),
-    1021 => _oferta(evento),
-    1022 => _confirmacion(evento),
+String? invalidMarketplaceReason(Event event) {
+  return switch (event.kind) {
+    30017 => _stall(event),
+    30018 => _product(event),
+    30019 => _marketplaceUi(event),
+    30020 => _auction(event),
+    1021 => _bid(event),
+    1022 => _confirmation(event),
     _ => null,
   };
 }
