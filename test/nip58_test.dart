@@ -8,7 +8,7 @@
 /// sin a / a de otro emisor / a no 30009 / sin p / p roto /
 /// p repetido, perfil con a sin e / e huérfano / a no 30009 /
 /// par repetido, set con a 30008); NIP-11 declara 58 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -18,9 +18,9 @@ void main() {
   test('NIP-58: definición, premio, perfil y set de insignias', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar(); // emisora
-    final beto = ClavesNostr.generar(); // premiado, exhibe
-    final carla = ClavesNostr.generar(); // premiada
+    final ana = NostrKeys.generate(); // emisora
+    final beto = NostrKeys.generate(); // premiado, exhibe
+    final carla = NostrKeys.generate(); // premiada
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -32,7 +32,7 @@ void main() {
       'premios',
       {
         'kinds': [8],
-        '#p': [beto.publica]
+        '#p': [beto.publicKey]
       }
     ]);
     expect((await cLector.siguiente())[0], 'EOSE');
@@ -50,7 +50,7 @@ void main() {
         ],
         createdAt: ahora);
     expect((await publicar(cAna, definicion))[2], isTrue);
-    final coord = '30009:${ana.publica}:bravery';
+    final coord = '30009:${ana.publicKey}:bravery';
 
     // 2) Premio a Beto y Carla: llega en vivo al lector.
     final premio = Event.create(ana,
@@ -58,8 +58,8 @@ void main() {
         content: '',
         tags: [
           ['a', coord],
-          ['p', beto.publica, 'ws://127.0.0.1'],
-          ['p', carla.publica],
+          ['p', beto.publicKey, 'ws://127.0.0.1'],
+          ['p', carla.publicKey],
         ],
         createdAt: ahora + 1);
     expect((await publicar(cAna, premio))[2], isTrue);
@@ -83,7 +83,7 @@ void main() {
         ],
         createdAt: ahora + 2);
     expect((await publicar(cBeto, set))[2], isTrue);
-    final coordSet = '30008:${beto.publica}:logros';
+    final coordSet = '30008:${beto.publicKey}:logros';
     final perfil = Event.create(beto,
         kind: 10008,
         content: '',
@@ -115,7 +115,7 @@ void main() {
     expect(
         await ids({
           'kinds': [30009],
-          'authors': [ana.publica]
+          'authors': [ana.publicKey]
         }, 'q-def'),
         [edicion.id],
         reason: 'la edición reemplazó a la definición original');
@@ -128,7 +128,7 @@ void main() {
     expect(
         await ids({
           'kinds': [8],
-          '#p': [carla.publica]
+          '#p': [carla.publicKey]
         }, 'q-premio-p'),
         [premio.id]);
     expect(
@@ -140,14 +140,14 @@ void main() {
     expect(
         await ids({
           'kinds': [10008],
-          'authors': [beto.publica]
+          'authors': [beto.publicKey]
         }, 'q-perfil'),
         [perfil.id]);
     print('filtros #a/#p/#d + reemplazo 30009: OK');
 
     // Rechazos: OK false con NIP-58 y no se guardan.
-    final coordAjena = '30009:${carla.publica}:bravery';
-    final invalidos = <(String, ClavesNostr, int, List<List<String>>)>[
+    final coordAjena = '30009:${carla.publicKey}:bravery';
+    final invalidos = <(String, NostrKeys, int, List<List<String>>)>[
       (
         '30009 sin d',
         ana,
@@ -198,7 +198,7 @@ void main() {
         ana,
         8,
         [
-          ['p', beto.publica]
+          ['p', beto.publicKey]
         ]
       ),
       (
@@ -207,7 +207,7 @@ void main() {
         8,
         [
           ['a', coordAjena],
-          ['p', beto.publica]
+          ['p', beto.publicKey]
         ]
       ),
       (
@@ -215,8 +215,8 @@ void main() {
         ana,
         8,
         [
-          ['a', '30023:${ana.publica}:articulo'],
-          ['p', beto.publica]
+          ['a', '30023:${ana.publicKey}:articulo'],
+          ['p', beto.publicKey]
         ]
       ),
       (
@@ -242,8 +242,8 @@ void main() {
         8,
         [
           ['a', coord],
-          ['p', beto.publica],
-          ['p', beto.publica]
+          ['p', beto.publicKey],
+          ['p', beto.publicKey]
         ]
       ),
       (
@@ -267,7 +267,7 @@ void main() {
         beto,
         10008,
         [
-          ['a', '30023:${ana.publica}:articulo'],
+          ['a', '30023:${ana.publicKey}:articulo'],
           ['e', premio.id]
         ]
       ),
@@ -307,25 +307,25 @@ void main() {
     expect(
         await ids({
           'kinds': [30009],
-          'authors': [ana.publica]
+          'authors': [ana.publicKey]
         }, 'q-def2'),
         [edicion.id]);
     expect(
         await ids({
           'kinds': [8],
-          'authors': [ana.publica]
+          'authors': [ana.publicKey]
         }, 'q-premios2'),
         [premio.id]);
     expect(
         await ids({
           'kinds': [10008],
-          'authors': [beto.publica]
+          'authors': [beto.publicKey]
         }, 'q-perfil2'),
         [perfil.id]);
     expect(
         await ids({
           'kinds': [30008],
-          'authors': [beto.publica]
+          'authors': [beto.publicKey]
         }, 'q-set2'),
         [set.id]);
 

@@ -15,13 +15,13 @@
 //
 //   dart run example/nip29/kind9002.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/moderacion_grupo.dart';
 import 'package:ndart/validacion_grupo.dart';
 
 void main() {
-  final admin = ClavesNostr.generar();
+  final admin = NostrKeys.generate();
 
   final edit = Event.create(
     admin,

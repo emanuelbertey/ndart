@@ -16,12 +16,12 @@
 //
 //   dart run example/nip40/kind1.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/expiracion.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A note that lives for one hour.

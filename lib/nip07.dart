@@ -38,7 +38,7 @@
 /// private key.
 library;
 
-import 'claves.dart';
+import 'keys.dart';
 import 'event.dart';
 import 'nip44.dart';
 
@@ -175,16 +175,16 @@ abstract class VentanaNostr {
 
 class _Nip44Ventana implements CifradoVentanaNostr {
   _Nip44Ventana(this._claves);
-  final ClavesNostr _claves;
+  final NostrKeys _claves;
 
   @override
   Future<String> encrypt(String pubkey, String plaintext) async =>
-      cifrarNip44(plaintext, claveConversacionNip44(_claves.privada, pubkey));
+      cifrarNip44(plaintext, claveConversacionNip44(_claves.privateKey, pubkey));
 
   @override
   Future<String> decrypt(String pubkey, String ciphertext) async =>
       descifrarNip44(
-          ciphertext, claveConversacionNip44(_claves.privada, pubkey));
+          ciphertext, claveConversacionNip44(_claves.privateKey, pubkey));
 }
 
 /// Ventana local de cliente: la privada vive solo acá, del lado
@@ -198,13 +198,13 @@ class _Nip44Ventana implements CifradoVentanaNostr {
 /// no AES in Dart in this project), so the interface's
 /// null stands.
 class VentanaNostrLocal extends VentanaNostr {
-  /// Wraps the signer's [ClavesNostr]; the private key is
+  /// Wraps the signer's [NostrKeys]; the private key is
   /// used for signing and NIP-44 and never exposed.
   VentanaNostrLocal(this._claves);
-  final ClavesNostr _claves;
+  final NostrKeys _claves;
 
   @override
-  Future<String> getPublicKey() async => _claves.publica;
+  Future<String> getPublicKey() async => _claves.publicKey;
 
   @override
   Future<Event> signEvent(EventoSinFirmar evento) async => Event.create(

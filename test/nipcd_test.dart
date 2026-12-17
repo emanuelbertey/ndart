@@ -16,7 +16,7 @@
 /// repetido e instalados 10992 a otro kind, con hint no
 /// ws(s) o repetidos. NIP-11 declara CD en extensiones
 /// (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/comando_slash.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
@@ -28,9 +28,9 @@ void main() {
   test('NIP-CD: definición 31992, instalados 10992, invocación', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final servicio = ClavesNostr.generar();
-    final usuaria = ClavesNostr.generar();
-    final molesto = ClavesNostr.generar();
+    final servicio = NostrKeys.generate();
+    final usuaria = NostrKeys.generate();
+    final molesto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cServicio = await rt.conectar();
     final cUsuaria = await rt.conectar();
@@ -101,13 +101,13 @@ void main() {
     expect((await cLector.siguiente())[2]['id'], defPoll.id);
 
     // Instalados: lista 10992 con `a` a la definición.
-    final coord = '31992:${servicio.publica}:8f2c1a';
+    final coord = '31992:${servicio.publicKey}:8f2c1a';
     final instalados = Event.create(usuaria,
         kind: 10992,
         content: '',
         tags: [
           ['a', coord, 'wss://relay.example'],
-          ['a', '31992:${servicio.publica}:poll1'],
+          ['a', '31992:${servicio.publicKey}:poll1'],
         ],
         createdAt: ahora + 12);
     expect((await publicar(cUsuaria, instalados))[2], isTrue);
@@ -116,8 +116,8 @@ void main() {
     // con calificador y arg pubkey en forma nostr:npub.
     final invocacion = Event.create(usuaria,
         kind: 9,
-        content: '/ban@nostr:${encodeNpub(servicio.publica)} '
-            'nostr:${encodeNpub(molesto.publica)} '
+        content: '/ban@nostr:${encodeNpub(servicio.publicKey)} '
+            'nostr:${encodeNpub(molesto.publicKey)} '
             'repeatedly spamming links',
         tags: [
           ['h', '62af9b0']
@@ -141,7 +141,7 @@ void main() {
 
     var pedido = await pedir(cLector, 'defs', {
       'kinds': [31992],
-      'authors': [servicio.publica]
+      'authors': [servicio.publicKey]
     });
     expect(pedido.eventos.map((e) => e['id']).toSet(), {def2.id, defPoll.id});
     pedido = await pedir(cLector, 'inst', {
@@ -190,25 +190,25 @@ void main() {
         isFalse);
 
     final valores = invocacionSlash(definicion, invocacion);
-    expect(valores?['target'], 'nostr:${encodeNpub(molesto.publica)}');
+    expect(valores?['target'], 'nostr:${encodeNpub(molesto.publicKey)}');
     expect(valores?['reason'], 'repeatedly spamming links');
     // Calificador pelado y target hex también parsean; sin
     // reason (opcional) también.
     final pelada = Event.create(usuaria,
         kind: 9,
-        content: '/ban@${encodeNpub(servicio.publica)} '
-            '${molesto.publica}',
+        content: '/ban@${encodeNpub(servicio.publicKey)} '
+            '${molesto.publicKey}',
         tags: [
           ['h', '62af9b0']
         ],
         createdAt: ahora + 22);
-    expect(invocacionSlash(definicion, pelada), {'target': molesto.publica});
+    expect(invocacionSlash(definicion, pelada), {'target': molesto.publicKey});
     // Calificador a otro ejecutor, falta el requerido y
     // /banana no son invocación de esta definición.
     final ajena = Event.create(usuaria,
         kind: 9,
-        content: '/ban@nostr:${encodeNpub(molesto.publica)} '
-            '${molesto.publica} x',
+        content: '/ban@nostr:${encodeNpub(molesto.publicKey)} '
+            '${molesto.publicKey} x',
         tags: [],
         createdAt: ahora + 23);
     expect(invocacionSlash(definicion, ajena), isNull);
@@ -217,7 +217,7 @@ void main() {
     expect(invocacionSlash(definicion, sinTarget), isNull);
     final banana = Event.create(usuaria,
         kind: 9,
-        content: '/banana ${molesto.publica}',
+        content: '/banana ${molesto.publicKey}',
         tags: [],
         createdAt: ahora + 25);
     expect(invocacionSlash(definicion, banana), isNull);
@@ -240,7 +240,7 @@ void main() {
     // Rechazos: no se guardan ni pisan la definición válida.
     List<List<String>> sin(String nombre) =>
         tagsBan('Ban a user').where((t) => t[0] != nombre).toList();
-    final invalidos = <(String, ClavesNostr, int, List<List<String>>)>[
+    final invalidos = <(String, NostrKeys, int, List<List<String>>)>[
       ('31992 sin d', servicio, 31992, sin('d')),
       (
         '31992 command con /',
@@ -379,7 +379,7 @@ void main() {
         usuaria,
         10992,
         [
-          ['a', '30023:${servicio.publica}:articulo'],
+          ['a', '30023:${servicio.publicKey}:articulo'],
         ]
       ),
       (
@@ -412,12 +412,12 @@ void main() {
 
     pedido = await pedir(cLector, 'defs2', {
       'kinds': [31992],
-      'authors': [servicio.publica]
+      'authors': [servicio.publicKey]
     });
     expect(pedido.eventos.map((e) => e['id']).toSet(), {def2.id, defPoll.id});
     pedido = await pedir(cLector, 'inst2', {
       'kinds': [10992],
-      'authors': [usuaria.publica]
+      'authors': [usuaria.publicKey]
     });
     expect(pedido.eventos.map((e) => e['id']), [instalados.id]);
 

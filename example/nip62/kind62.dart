@@ -17,12 +17,12 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/vanish.dart';
 
 void main() {
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
 
   // The vanish request: it applies only to the named relay.
   // Use ['relay', 'ALL_RELAYS'] to ask every relay instead.

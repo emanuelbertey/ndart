@@ -6,14 +6,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
 import 'cliente_ws.dart';
 
-Event auth(ClavesNostr claves, String desafio, {int? createdAt}) =>
+Event auth(NostrKeys claves, String desafio, {int? createdAt}) =>
     Event.create(claves, kind: 22242, content: '', createdAt: createdAt, tags: [
       ['relay', 'ws://127.0.0.1'],
       ['challenge', desafio],
@@ -27,7 +27,7 @@ void main() {
     await relay.escuchar(puerto: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
     final cliente = ClienteWs(ws);
-    final ana = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
 
     // Sin auth: desafío + CLOSED auth-required.
     cliente.enviar([

@@ -109,7 +109,7 @@ String cifrarClavePrivadaNip49(List<int> privada, String password,
 /// not NIP-49 (wrong prefix, payload, version, logN or
 /// security byte) or the password does not match (the
 /// Poly1305 tag fails).
-({Uint8List privada, int seguridad, int logN}) descifrarClavePrivadaNip49(
+({Uint8List privateKey, int seguridad, int logN}) descifrarClavePrivadaNip49(
     String ncryptsec, String password) {
   final (hrp, carga) = bech32Decode(ncryptsec);
   if (hrp != 'ncryptsec' || carga.length != 91) {
@@ -134,7 +134,7 @@ String cifrarClavePrivadaNip49(List<int> privada, String password,
   try {
     final privada = descifrarXChaCha20Poly1305(
         clave, nonce, carga.sublist(43), [seguridad]);
-    return (privada: privada, seguridad: seguridad, logN: logN);
+    return (privateKey: privada, seguridad: seguridad, logN: logN);
   } finally {
     clave.fillRange(0, clave.length, 0);
   }

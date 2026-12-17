@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
 import 'package:ndart/limites.dart';
@@ -56,7 +56,7 @@ void main() {
     await relay.escuchar(puerto: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
     final cliente = ClienteWs(ws);
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
 
     // Mensaje gigante: NOTICE sin parsear ni guardar.
     final grande = Event.create(claves, kind: 1, content: 'x' * 200000);
@@ -198,7 +198,7 @@ void main() {
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     final ev = Event.create(claves, kind: 1, content: 'inundación');
 
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
@@ -411,7 +411,7 @@ void main() {
     expect(eoses, 20);
     escucha.pause(); // deja de leer: consumidor lento
     final publicador = ClienteWs(await WebSocket.connect(url));
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     for (var i = 0; i < 5; i++) {
       final ev = Event.create(claves, kind: 20001, content: 'x' * 90000);
       publicador.enviar(['EVENT', ev.toJson()]);
@@ -705,7 +705,7 @@ void main() {
     await relay.escuchar(puerto: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
     final cliente = ClienteWs(ws);
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
     // Año 9999: OK falso y no se guarda (fijaría el feed y

@@ -23,7 +23,7 @@ void main() {
 
   test('vector oficial: descifra con la contraseña de la spec', () {
     final r = descifrarClavePrivadaNip49(vector, 'nostr');
-    expect(bytesAHex(r.privada),
+    expect(bytesAHex(r.privateKey),
         '3501454135014541350145413501453fefb02227e449e57cf4d3a3ce05378683');
     expect(r.logN, 16);
     expect(r.seguridad, inInclusiveRange(0, 2));
@@ -70,7 +70,7 @@ void main() {
         'qk3yzj3kc58ghp788y79pn23kcve0lgth');
     expect(nc.length, 162);
     final r = descifrarClavePrivadaNip49(nc, 'mate amargo');
-    expect(r.privada, sec);
+    expect(r.privateKey, sec);
     expect(r.seguridad, 1);
     expect(r.logN, 10);
   });
@@ -79,7 +79,7 @@ void main() {
     final nc = cifrarClavePrivadaNip49(sec, '\u212b\u2126\u1e9b\u0323',
         logN: 10, seguridad: 0);
     final r = descifrarClavePrivadaNip49(nc, '\u00c5\u03a9\u1e69');
-    expect(r.privada, sec);
+    expect(r.privateKey, sec);
     expect(r.seguridad, 0);
     // Aleatorio: dos cifrados de lo mismo difieren.
     expect(cifrarClavePrivadaNip49(sec, 'x', logN: 10),

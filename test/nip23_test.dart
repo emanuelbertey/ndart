@@ -4,7 +4,7 @@
 /// borrador 30024, REQ #d/#t/authors, difusión en vivo y rechazos
 /// (sin d, d duplicado, published_at roto, image no http, t vacío).
 /// NIP-11 declara 23.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -14,8 +14,8 @@ void main() {
   test('NIP-23: artículo 30023 editable y borrador 30024', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final lector = await rt.conectar();
@@ -30,7 +30,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Event articulo(ClavesNostr quien, String contenido, int dt,
+    Event articulo(NostrKeys quien, String contenido, int dt,
             {String d = 'mate-amargo', List<List<String>> extra = const []}) =>
         Event.create(quien,
             kind: 30023,
@@ -93,7 +93,7 @@ void main() {
 
     r = await pedir(lector, 'q-autora', {
       'kinds': [30023],
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
       '#t': ['uruguay']
     });
     expect(r.eventos.map((e) => e['id']), [v2.id]);

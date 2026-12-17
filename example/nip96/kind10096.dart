@@ -18,11 +18,11 @@
 import 'dart:convert';
 
 import 'package:ndart/archivos_http.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
 
   final lista = Event.create(
     claves,

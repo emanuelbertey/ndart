@@ -12,12 +12,12 @@
 //
 //   dart run example/nip13/kind1.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/pow.dart';
 
 void main() {
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
 
   // Mine a kind 1 note at difficulty 12: about 4096 hashes on
   // average. The nonce tag records the work and the commitment.

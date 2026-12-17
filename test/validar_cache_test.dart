@@ -4,7 +4,7 @@
 /// no cambia — el cache se consulta recién tras validateWithoutSignature,
 /// así que un contenido tocado con el mismo id+sig cae en el
 /// hash y otra sig es otra verificación.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -19,7 +19,7 @@ Event _copia(Event e, {String? content, String? sig}) => Event(
     );
 
 void main() {
-  final claves = ClavesNostr.desdePrivada('0' * 63 + '1');
+  final claves = NostrKeys.fromPrivateKey('0' * 63 + '1');
   final nota =
       Event.create(claves, kind: 1, content: 'nota embebida', createdAt: 1000);
 

@@ -10,13 +10,13 @@
 //
 //   dart run example/nip29/kind39002.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final relay = ClavesNostr.generar();
-  final ana = ClavesNostr.generar();
-  final beto = ClavesNostr.generar();
+  final relay = NostrKeys.generate();
+  final ana = NostrKeys.generate();
+  final beto = NostrKeys.generate();
 
   // The relay publishes who belongs to group "club".
   final miembros = Event.create(
@@ -25,8 +25,8 @@ void main() {
     content: '',
     tags: [
       ['d', 'club'],
-      ['p', ana.publica],
-      ['p', beto.publica],
+      ['p', ana.publicKey],
+      ['p', beto.publicKey],
     ],
   );
   print('group-members kind: ${miembros.kind}, '
@@ -38,5 +38,5 @@ void main() {
       if (t.length >= 2 && t[0] == 'p') t[1],
   ];
   print('members: ${lista.length}, '
-      'ana is a member: ${lista.contains(ana.publica)}');
+      'ana is a member: ${lista.contains(ana.publicKey)}');
 }

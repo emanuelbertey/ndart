@@ -12,7 +12,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/limites.dart';
 import 'package:ndart/relay.dart';
@@ -69,7 +69,7 @@ void main() {
     await relay.escuchar(puerto: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
     final cliente = ClienteWs(ws);
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
 
     final profundo =
         Event.create(claves, kind: 0, content: '[' * 50000 + ']' * 50000);
@@ -106,7 +106,7 @@ void main() {
     expect(aviso[1], contains('anidado'));
 
     // Nota honesta con corchetes en el content: entra igual.
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     final nota = Event.create(claves, kind: 1, content: '[' * 5000);
     cliente.enviar(['EVENT', nota.toJson()]);
     final ok = await cliente.siguiente();

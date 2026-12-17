@@ -18,12 +18,12 @@
 //   dart run example/nip29/kind9007.dart
 
 import 'package:ndart/cache_grupos.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/config_relay.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
   final crear = Event.create(
     claves,
     kind: 9007,

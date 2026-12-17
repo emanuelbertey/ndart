@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:test/test.dart';
 
 import 'cliente_ws.dart';
@@ -21,7 +21,7 @@ void main() {
     final puerto = relay.puerto;
     print('relay de test en ws://127.0.0.1:$puerto  sqlite=$rutaDb');
 
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     final evento = Event.create(
       claves,
       kind: 1,
@@ -64,7 +64,7 @@ void main() {
       'REQ',
       'sub1',
       {
-        'authors': [claves.publica],
+        'authors': [claves.publicKey],
         'kinds': [1],
       },
     ]);

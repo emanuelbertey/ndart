@@ -13,7 +13,7 @@
 /// repetido); NIP-11 declara 92 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -23,8 +23,8 @@ void main() {
   test('NIP-92: adjuntos imeta en nota y perfil', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -129,12 +129,12 @@ void main() {
 
     var r = await pedir(cLector, 'q1', {
       'kinds': [0],
-      'authors': [beto.publica]
+      'authors': [beto.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {perfil.id});
     r = await pedir(cLector, 'q2', {
       'kinds': [1],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {nota.id});
     print('consultas perfil/nota con imeta: OK');

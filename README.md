@@ -80,7 +80,7 @@ Future<void> main() async {
   // The relay's own key pair, generated on first run and
   // stored with owner-only permissions. Only the public key
   // (npub) is ever exposed, in the NIP-11 document.
-  final identity = IdentidadRelay.cargarOCrear('relay_identidad.key');
+  final identity = RelayIdentity.loadOrCreate('relay_identidad.key');
 
   // Open (or create) the SQLite database holding all events.
   final store = AlmacenSqlite.abrir('relay.db', config);
@@ -98,7 +98,7 @@ Future<void> main() async {
 
 The public entry point `package:ndart/ndart.dart` exports
 `RelayNostr`, `AlmacenSqlite`, `ConfigRelay`,
-`IdentidadRelay`, and the declared NIP lists
+`RelayIdentity`, and the declared NIP lists
 (`nipsSoportados`, `extensionesNipSoportadas`). A commented,
 runnable version of this example lives in
 [`example/main.dart`](example/main.dart), and there is one

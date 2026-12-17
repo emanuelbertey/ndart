@@ -10,7 +10,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -38,7 +38,7 @@ void main() {
   test('misma firma inválida: se siembra el cache y se rechaza igual',
       () async {
     final c = await _levantar();
-    final autor = ClavesNostr.generar();
+    final autor = NostrKeys.generate();
     final nota = Event.create(autor, kind: 1, content: 'firma repetida mala');
     final malo = Event(
         id: nota.id,
@@ -65,7 +65,7 @@ void main() {
   test('mismo efímero válido repetido: OK siempre y cache sembrado',
       () async {
     final c = await _levantar();
-    final autor = ClavesNostr.generar();
+    final autor = NostrKeys.generate();
     final efimero =
         Event.create(autor, kind: 20001, content: 'efimero repetido');
     expect(Event.signatureInCache(efimero.id, efimero.sig), isNull);

@@ -16,11 +16,11 @@
 //   dart run example/nip99/kind30402.dart
 
 import 'package:ndart/classified.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A complete published listing.

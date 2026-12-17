@@ -5,7 +5,7 @@
 /// hex64, server no URL, l con namespace no declarado); el
 /// contenido reportado sigue servido (sin moderación automática);
 /// NIP-11 declara 56.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -15,8 +15,8 @@ void main() {
   test('NIP-56: reportes kind 1984 válidos e inválidos', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar(); // reportada
-    final beto = ClavesNostr.generar(); // reporta
+    final ana = NostrKeys.generate(); // reportada
+    final beto = NostrKeys.generate(); // reporta
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -32,7 +32,7 @@ void main() {
       'reportes',
       {
         'kinds': [1984],
-        '#p': [ana.publica]
+        '#p': [ana.publicKey]
       }
     ]);
     expect((await cMod.siguiente())[0], 'EOSE');
@@ -43,7 +43,7 @@ void main() {
         content: 'insulta al rey',
         tags: [
           ['e', nota.id, 'illegal'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ],
         createdAt: ahora + 1);
     expect((await publicar(cBeto, rNota))[2], isTrue);
@@ -58,7 +58,7 @@ void main() {
         kind: 1984,
         content: '',
         tags: [
-          ['p', ana.publica, 'impersonation'],
+          ['p', ana.publicKey, 'impersonation'],
           ['L', 'social.nos.ontology'],
           ['l', 'NS-nud', 'social.nos.ontology'],
         ],
@@ -76,7 +76,7 @@ void main() {
         tags: [
           ['x', hash, 'malware'],
           ['e', nota.id, 'malware'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['server', 'https://media.example/blob.bin'],
         ],
         createdAt: ahora + 3);
@@ -122,20 +122,20 @@ void main() {
         'sin tipo',
         [
           ['e', nota.id],
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ]
       ),
       (
         'tipo inventado',
         [
-          ['p', ana.publica, 'feo']
+          ['p', ana.publicKey, 'feo']
         ]
       ),
       (
         'x sin e',
         [
           ['x', hash, 'malware'],
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ]
       ),
       (
@@ -148,7 +148,7 @@ void main() {
         'e no hex64',
         [
           ['e', 'xyz', 'spam'],
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ]
       ),
       (
@@ -156,7 +156,7 @@ void main() {
         [
           ['x', 'xyz', 'malware'],
           ['e', nota.id],
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ]
       ),
       (
@@ -164,14 +164,14 @@ void main() {
         [
           ['x', hash, 'malware'],
           ['e', nota.id],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['server', 'media.example']
         ]
       ),
       (
         'l namespace no declarado',
         [
-          ['p', ana.publica, 'nudity'],
+          ['p', ana.publicKey, 'nudity'],
           ['l', 'NS-nud', 'otra.ontologia']
         ]
       ),
@@ -187,7 +187,7 @@ void main() {
     }
     r = await pedir(cMod, 'q-todos', {
       'kinds': [1984],
-      'authors': [beto.publica]
+      'authors': [beto.publicKey]
     });
     expect(r.eventos, hasLength(3),
         reason: 'solo los 3 reportes válidos quedaron guardados');

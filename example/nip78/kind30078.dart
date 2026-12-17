@@ -18,12 +18,12 @@
 //
 //   dart run example/nip78/kind30078.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/app_data.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final me = ClavesNostr.generar();
+  final me = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   print('app-data kinds: $kindsAppData');

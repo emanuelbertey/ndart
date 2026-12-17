@@ -13,7 +13,7 @@
 /// mala o protegido. NIP-11 declara 72 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -23,18 +23,18 @@ void main() {
   test('NIP-72: comunidades moderadas 34550/4550', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final duena = ClavesNostr.generar();
-    final mod = ClavesNostr.generar();
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final duena = NostrKeys.generate();
+    final mod = NostrKeys.generate();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cDuena = await rt.conectar();
     final cMod = await rt.conectar();
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
     final cLector = await rt.conectar();
-    final coord = '34550:${duena.publica}:dart';
-    final coord2 = '34550:${beto.publica}:rust';
+    final coord = '34550:${duena.publicKey}:dart';
+    final coord2 = '34550:${beto.publicKey}:rust';
 
     List<List<String>> definicion({String nombre = 'Dart en español'}) => [
           ['d', 'dart'],
@@ -42,8 +42,8 @@ void main() {
           ['description', 'Comunidad de Dart y Nostr'],
           ['image', 'https://ejemplo.org/dart.png', '256x256'],
           ['rules', 'Sin spam'],
-          ['p', duena.publica, 'wss://relay.ejemplo.org', 'moderator'],
-          ['p', mod.publica, '', 'moderator'],
+          ['p', duena.publicKey, 'wss://relay.ejemplo.org', 'moderator'],
+          ['p', mod.publicKey, '', 'moderator'],
           ['relay', 'wss://relay.ejemplo.org', 'requests'],
           ['relay', 'wss://relay.ejemplo.org', 'approvals'],
           ['relay', 'wss://otro.ejemplo.org'],
@@ -86,7 +86,7 @@ void main() {
         tags: [
           ['d', 'rust'],
           ['name', 'Rust'],
-          ['p', beto.publica, '', 'moderator'],
+          ['p', beto.publicKey, '', 'moderator'],
         ],
         createdAt: ahora);
     expect((await publicar(cBeto, defBeto))[2], isTrue);
@@ -98,8 +98,8 @@ void main() {
         tags: [
           ['A', coord, 'wss://relay.ejemplo.org'],
           ['a', coord, 'wss://relay.ejemplo.org'],
-          ['P', duena.publica],
-          ['p', duena.publica],
+          ['P', duena.publicKey],
+          ['p', duena.publicKey],
           ['K', '34550'],
           ['k', '34550'],
         ],
@@ -113,7 +113,7 @@ void main() {
         tags: [
           ['a', coord, 'wss://relay.ejemplo.org'],
           ['e', post.id, 'wss://relay.ejemplo.org'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['k', '1111'],
         ],
         createdAt: ahora + 21);
@@ -127,7 +127,7 @@ void main() {
           ['a', coord],
           ['a', coord2],
           ['e', post.id],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['k', '1111'],
         ],
         createdAt: ahora + 22);
@@ -144,14 +144,14 @@ void main() {
         ],
         createdAt: ahora + 23);
     expect((await publicar(cAna, articulo))[2], isTrue);
-    final coordArt = '30023:${ana.publica}:guia';
+    final coordArt = '30023:${ana.publicKey}:guia';
     final aprobacionA = Event.create(mod,
         kind: 4550,
         content: '',
         tags: [
           ['a', coord],
           ['a', coordArt],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['k', '30023'],
         ],
         createdAt: ahora + 24);
@@ -163,7 +163,7 @@ void main() {
           ['a', coord],
           ['a', coordArt],
           ['e', articulo.id],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['k', '30023'],
         ],
         createdAt: ahora + 25);
@@ -197,7 +197,7 @@ void main() {
         [
           if (!sinComunidad) ['a', coord],
           ['e', post.id],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['k', '1111'],
           ...?extra,
         ];
@@ -275,7 +275,7 @@ void main() {
             content: '',
             tags: [
               ['d', 'x5'],
-              ['p', mod.publica, '', 'admin']
+              ['p', mod.publicKey, '', 'admin']
             ],
             createdAt: ahora + 46)
       ),
@@ -286,8 +286,8 @@ void main() {
             content: '',
             tags: [
               ['d', 'x6'],
-              ['p', mod.publica, '', 'moderator'],
-              ['p', mod.publica, '', 'moderator']
+              ['p', mod.publicKey, '', 'moderator'],
+              ['p', mod.publicKey, '', 'moderator']
             ],
             createdAt: ahora + 47)
       ),
@@ -339,9 +339,9 @@ void main() {
             kind: 4550,
             content: jsonEncode(post.toJson()),
             tags: [
-              ['a', '34550:${duena.publica}:'],
+              ['a', '34550:${duena.publicKey}:'],
               ['e', post.id],
-              ['p', ana.publica],
+              ['p', ana.publicKey],
             ],
             createdAt: ahora + 52)
       ),
@@ -362,7 +362,7 @@ void main() {
             content: '',
             tags: [
               ['a', coord],
-              ['p', ana.publica],
+              ['p', ana.publicKey],
             ],
             createdAt: ahora + 54)
       ),
@@ -374,7 +374,7 @@ void main() {
             tags: [
               ['a', coord],
               ['e', 'xyz'],
-              ['p', ana.publica],
+              ['p', ana.publicKey],
             ],
             createdAt: ahora + 55)
       ),
@@ -419,7 +419,7 @@ void main() {
             tags: [
               ['a', coord],
               ['e', post.id],
-              ['p', ana.publica],
+              ['p', ana.publicKey],
               ['k', 'nota'],
             ],
             createdAt: ahora + 59)
@@ -432,7 +432,7 @@ void main() {
             tags: [
               ['a', coord],
               ['a', coordArt],
-              ['p', ana.publica],
+              ['p', ana.publicKey],
               ['k', '1111'],
             ],
             createdAt: ahora + 60)
@@ -466,7 +466,7 @@ void main() {
             tags: [
               ['a', coord],
               ['e', post.id],
-              ['p', beto.publica],
+              ['p', beto.publicKey],
               ['k', '1111'],
             ],
             createdAt: ahora + 64)
@@ -487,7 +487,7 @@ void main() {
             tags: [
               ['a', coord],
               ['e', protegido.id],
-              ['p', ana.publica],
+              ['p', ana.publicKey],
               ['k', '1'],
             ],
             createdAt: ahora + 66)
@@ -499,8 +499,8 @@ void main() {
             content: '',
             tags: [
               ['a', coord],
-              ['a', '30023:${ana.publica}:'],
-              ['p', ana.publica],
+              ['a', '30023:${ana.publicKey}:'],
+              ['p', ana.publicKey],
             ],
             createdAt: ahora + 67)
       ),

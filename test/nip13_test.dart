@@ -4,7 +4,7 @@
 /// relay con mínima 12 que rechaza con `pow:` lo no minado,
 /// lo minado con compromiso bajo (suerte), lo que no alcanza
 /// su compromiso, sin compromiso o con compromiso inválido.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/pow.dart';
@@ -13,21 +13,21 @@ import 'package:test/test.dart';
 import 'ayuda_relay.dart';
 
 /// Mina hasta [real] con el tag nonce que se le pase armar.
-Event minarCon(ClavesNostr claves, int real,
+Event minarCon(NostrKeys claves, int real,
     List<String> Function(int nonce) tagNonce) {
   final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   for (var nonce = 0;; nonce++) {
     final tags = [tagNonce(nonce)];
-    final id = Event.computeId(claves.publica, ts, 1, tags, 'pow');
+    final id = Event.computeId(claves.publicKey, ts, 1, tags, 'pow');
     if (idDifficulty(id) >= real) {
       return Event(
           id: id,
-          pubkey: claves.publica,
+          pubkey: claves.publicKey,
           createdAt: ts,
           kind: 1,
           tags: tags,
           content: 'pow',
-          sig: claves.firmar(hexABytes(id)));
+          sig: claves.sign(hexABytes(id)));
     }
   }
 }
@@ -52,7 +52,7 @@ void main() {
     final r = await levantar();
     addTearDown(r.cerrar);
     final c = await r.conectar();
-    final ana = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
     final nota = Event.create(ana, kind: 1, content: 'sin minar');
     final ok = await publicar(c, nota);
     print('sin minar, relay por defecto -> $ok');
@@ -68,7 +68,7 @@ void main() {
     final r = await levantar(dificultadMinimaPow: 12);
     addTearDown(r.cerrar);
     final c = await r.conectar();
-    final ana = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
 
     Future<void> rechazado(Event e, String que) async {
       final ok = await publicar(c, e);

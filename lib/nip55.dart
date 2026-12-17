@@ -43,7 +43,7 @@ library;
 import 'dart:convert';
 import 'dart:io' show gzip;
 
-import 'claves.dart';
+import 'keys.dart';
 import 'event.dart';
 import 'nip07.dart' show EventoSinFirmar;
 import 'nip44.dart';
@@ -524,7 +524,7 @@ class FirmanteAndroidLocal {
     }
   }
 
-  final ClavesNostr _claves;
+  final NostrKeys _claves;
 
   /// Android package name this signer announces.
   final String package;
@@ -536,7 +536,7 @@ class FirmanteAndroidLocal {
   final Set<PermisoNip55> rechazosRecordados = {};
 
   /// This signer's user pubkey, in hex.
-  String get userPubkey => _claves.publica;
+  String get userPubkey => _claves.publicKey;
 
   /// Serves one validated request, as the Intent flow does.
   ResultadoNip55 atender(SolicitudNip55 s, {bool aprobado = true}) {
@@ -561,12 +561,12 @@ class FirmanteAndroidLocal {
       case MetodoNip55.nip44Encrypt:
         return ResultadoNip55(
             result: cifrarNip44(
-                s.payload, claveConversacionNip44(_claves.privada, s.pubkey!)),
+                s.payload, claveConversacionNip44(_claves.privateKey, s.pubkey!)),
             id: s.id);
       case MetodoNip55.nip44Decrypt:
         return ResultadoNip55(
             result: descifrarNip44(
-                s.payload, claveConversacionNip44(_claves.privada, s.pubkey!)),
+                s.payload, claveConversacionNip44(_claves.privateKey, s.pubkey!)),
             id: s.id);
       case MetodoNip55.nip04Encrypt || MetodoNip55.nip04Decrypt:
         throw UnsupportedError(

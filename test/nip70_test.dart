@@ -7,7 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
 import 'package:ndart/relay.dart';
@@ -15,7 +15,7 @@ import 'package:test/test.dart';
 
 import 'cliente_ws.dart';
 
-Event auth(ClavesNostr claves, String desafio) =>
+Event auth(NostrKeys claves, String desafio) =>
     Event.create(claves, kind: 22242, content: '', tags: [
       ['relay', 'ws://127.0.0.1'],
       ['challenge', desafio],
@@ -39,7 +39,7 @@ Future<String> publicarProtegidoRechazado(
 }
 
 Future<void> autenticar(
-    ClienteWs cliente, ClavesNostr claves, String desafio) async {
+    ClienteWs cliente, NostrKeys claves, String desafio) async {
   cliente.enviar(['AUTH', auth(claves, desafio).toJson()]);
   final ok = await cliente.siguiente();
   print('AUTH -> $ok');
@@ -54,8 +54,8 @@ void main() {
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
     final url = 'ws://127.0.0.1:${relay.puerto}';
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final protegido =
         Event.create(ana, kind: 1, content: 'solo para este relay', tags: [
       ['-']

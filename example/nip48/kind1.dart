@@ -23,12 +23,12 @@
 //
 //   dart run example/nip48/kind1.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/bridged.dart';
 
 void main() {
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
 
   // Bridged from ActivityPub: the id is the object's URL.
   final puenteada = Event.create(

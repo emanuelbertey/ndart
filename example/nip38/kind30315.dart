@@ -19,12 +19,12 @@
 //
 //   dart run example/nip38/kind30315.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/status.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A general status that expires in one hour.
@@ -58,7 +58,7 @@ void main() {
       tags: [
         ['d', 'general'],
         ['r', 'https://example.com'],
-        ['p', ana.publica],
+        ['p', ana.publicKey],
       ]);
   print('two links: ${invalidStateReason(broken)}');
 }

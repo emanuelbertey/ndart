@@ -12,7 +12,7 @@
 /// NIP-11 declara 96. El relay no es servidor de
 /// archivos (deprecado a favor de B7): solo la lista.
 import 'package:ndart/archivos_http.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -22,8 +22,8 @@ void main() {
   test('NIP-96: lista 10096 y helpers de servidor de archivos', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final autor = ClavesNostr.generar();
-    final otro = ClavesNostr.generar();
+    final autor = NostrKeys.generate();
+    final otro = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAutor = await rt.conectar();
     final cOtro = await rt.conectar();
@@ -86,7 +86,7 @@ void main() {
 
     var pedido = await pedir(cLector, 'lista', {
       'kinds': [10096],
-      'authors': [autor.publica]
+      'authors': [autor.publicKey]
     });
     expect(pedido.eventos.map((e) => e['id']), [lista2.id]);
     expect(pedido.eventos.single['tags'], lista2.tags);
@@ -324,7 +324,7 @@ void main() {
 
     pedido = await pedir(cLector, 'final', {
       'kinds': [10096],
-      'authors': [autor.publica]
+      'authors': [autor.publicKey]
     });
     expect(pedido.eventos.map((e) => e['id']), [lista2.id]);
 

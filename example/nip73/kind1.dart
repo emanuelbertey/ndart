@@ -18,12 +18,12 @@
 //
 //   dart run example/nip73/kind1.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/external_content.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final me = ClavesNostr.generar();
+  final me = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // The type each identifier declares, which is what the

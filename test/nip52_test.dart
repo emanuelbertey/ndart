@@ -9,7 +9,7 @@
 /// tzid roto, geohash roto, participante roto/repetido, `a`
 /// a kind equivocado/repetido, status/fb rotos, p de RSVP que
 /// no es el autor); NIP-11 declara 52 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -19,9 +19,9 @@ void main() {
   test('NIP-52: calendario 31922/31923/31924 y RSVP 31925', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final caro = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final caro = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -54,8 +54,8 @@ void main() {
           ['start_tzid', 'America/Montevideo'],
           ['location', 'Casa de Ana'],
           ['g', '6g6c'],
-          ['p', beto.publica, rt.url, 'invitado'],
-          ['p', caro.publica, '', 'invitada'],
+          ['p', beto.publicKey, rt.url, 'invitado'],
+          ['p', caro.publicKey, '', 'invitada'],
           ['t', 'asado'],
           ['r', 'https://example.com/asado'],
         ];
@@ -80,7 +80,7 @@ void main() {
     expect((await publicar(cAna, asadoEditado))[2], isTrue);
     var r = await pedir(cLector, 'q1', {
       'kinds': [31923],
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
       '#d': ['asado-1']
     });
     expect(r.eventos.map((e) => e['id']), [asadoEditado.id]);
@@ -111,8 +111,8 @@ void main() {
     expect((await publicar(cAna, cumple))[2], isTrue);
 
     // 4) Calendario 31924 coleccionando ambos por coordenada.
-    final coordAsado = '31923:${ana.publica}:asado-1';
-    final coordVacaciones = '31922:${ana.publica}:vacaciones';
+    final coordAsado = '31923:${ana.publicKey}:asado-1';
+    final coordVacaciones = '31922:${ana.publicKey}:vacaciones';
     final calendario = Event.create(ana,
         kind: 31924,
         content: 'Mi calendario',
@@ -132,7 +132,7 @@ void main() {
     print('calendario por #a: ${r.eventos.length}');
 
     // 5) Beto pide entrar al calendario de Ana con un a a 31924.
-    final coordCalendario = '31924:${ana.publica}:personal';
+    final coordCalendario = '31924:${ana.publicKey}:personal';
     final partido = Event.create(beto,
         kind: 31922,
         content: 'Fútbol 5',
@@ -161,7 +161,7 @@ void main() {
           ['e', asadoEditado.id, rt.url],
           ['status', 'accepted'],
           ['fb', 'busy'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ],
         createdAt: ahora + 6);
     expect((await publicar(cBeto, rsvpBeto))[2], isTrue);
@@ -182,7 +182,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {rsvpBeto.id, rsvpCaro.id});
     r = await pedir(cLector, 'q5', {
       'kinds': [31925],
-      '#p': [ana.publica]
+      '#p': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [rsvpBeto.id]);
     print('RSVP por #a: 2, por #p autor: 1');
@@ -217,8 +217,8 @@ void main() {
         'participante repetido',
         31922,
         baseFecha()
-          ..add(['p', beto.publica])
-          ..add(['p', beto.publica, '', 'otro rol'])
+          ..add(['p', beto.publicKey])
+          ..add(['p', beto.publicKey, '', 'otro rol'])
       ),
       ('a a evento, no calendario', 31922, baseFecha()..add(['a', coordAsado])),
       ('t con espacio', 31922, baseFecha()..add(['t', 'fin de año'])),
@@ -249,7 +249,7 @@ void main() {
         [
           ['d', 'x'],
           ['title', 'X'],
-          ['a', '1:${ana.publica}:x'],
+          ['a', '1:${ana.publicKey}:x'],
         ]
       ),
       (
@@ -342,7 +342,7 @@ void main() {
           ['d', 'x'],
           ['a', coordAsado],
           ['status', 'accepted'],
-          ['p', caro.publica],
+          ['p', caro.publicKey],
         ]
       ),
     ];

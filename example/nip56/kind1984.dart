@@ -18,13 +18,13 @@
 //
 //   dart run example/nip56/kind1984.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/report.dart';
 
 void main() {
-  final autora = ClavesNostr.generar();
-  final lector = ClavesNostr.generar();
+  final autora = NostrKeys.generate();
+  final lector = NostrKeys.generate();
   final nota = Event.create(autora, kind: 1, content: 'hola');
 
   // Reporting a note: the type goes in the `e` tag and the
@@ -47,7 +47,7 @@ void main() {
     kind: 1984,
     content: '',
     tags: [
-      ['p', autora.publica, 'impersonation'],
+      ['p', autora.publicKey, 'impersonation'],
       ['L', 'social.nos.ontology'],
       ['l', 'NS-imp', 'social.nos.ontology'],
     ],
@@ -98,7 +98,7 @@ void main() {
     kind: 1984,
     content: '',
     tags: [
-      ['p', autora.publica, 'feo'],
+      ['p', autora.publicKey, 'feo'],
     ],
   );
   print('invented type: ${invalidReportReason(tipoInventado)}');

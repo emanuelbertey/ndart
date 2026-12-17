@@ -11,7 +11,7 @@
 /// mayúscula, usuario o prueba rotos en cada plataforma de la
 /// spec y reclamo repetido (también cambiando el caso); NIP-11
 /// declara 39 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -21,8 +21,8 @@ void main() {
   test('NIP-39: reclamos, reemplazo, retiro y filtro #i', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -80,7 +80,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {completa.id});
     r = await pedir(cLector, 'q2', {
       'kinds': [10011],
-      'authors': [beto.publica]
+      'authors': [beto.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {deBeto.id});
     print('filtros #i y autor: OK');
@@ -107,7 +107,7 @@ void main() {
     expect((await publicar(cAna, actualizada))[2], isTrue);
     r = await pedir(cLector, 'q3', {
       'kinds': [10011],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {actualizada.id});
     print('reemplazo de lista 10011: OK');
@@ -256,7 +256,7 @@ void main() {
     }
     r = await pedir(cLector, 'q4', {
       'kinds': [10011],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {actualizada.id});
 

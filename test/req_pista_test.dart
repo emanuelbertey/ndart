@@ -2,7 +2,7 @@
 /// pedir limite+1 filas por filtro (consultarConMas). El conteo
 /// exacto solo queda para el solape entre filtros y limit: 0,
 /// donde la fila extra no alcanza para decidir.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -27,7 +27,7 @@ Future<({List<String> ids, List<dynamic> pista})> pedirVarios(
 void main() {
   test('more/finish por limite+1, solape y limit 0 exactos', () async {
     final t = await levantar();
-    final yo = ClavesNostr.generar();
+    final yo = NostrKeys.generate();
     final cli = await t.conectar();
     final eventos = <Event>[];
     for (var i = 0; i < 3; i++) {

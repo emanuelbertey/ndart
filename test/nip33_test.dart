@@ -8,7 +8,7 @@
 /// primero. Filtros `#d`/`#a`, bordes del rango (30000 y 39999
 /// direccionables, 40000 regular) y borrado por coordenada
 /// NIP-09 con tumba. NIP-11 declara 33 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -18,14 +18,14 @@ void main() {
   test('NIP-33: direccionables por coordenada kind:pubkey:d', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
     final cLector = await rt.conectar();
 
-    Event direccionable(ClavesNostr quien, String contenido,
+    Event direccionable(NostrKeys quien, String contenido,
             {int kind = 32123,
             List<List<String>> tags = const [
               ['d', 'cosa']
@@ -86,7 +86,7 @@ void main() {
 
     var r = await pedir(cLector, 'q1', {
       'kinds': [32123],
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
       '#d': ['cosa']
     });
     expect(r.eventos.map((e) => e['id']), [v2.id],
@@ -133,7 +133,7 @@ void main() {
     expect((await publicar(cAna, dVacio))[2], isTrue);
     r = await pedir(cLector, 'q4', {
       'kinds': [32123],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     final idsAna = r.eventos.map((e) => e['id']).toSet();
     expect(idsAna, contains(dVacio.id));
@@ -163,7 +163,7 @@ void main() {
     expect((await publicar(cAna, nuevoPrimero))[2], isTrue);
     r = await pedir(cLector, 'q5', {
       'kinds': [32123],
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
       '#d': ['primero', 'segundo']
     });
     expect(r.eventos.map((e) => e['id']).toSet(),
@@ -171,7 +171,7 @@ void main() {
 
     // Referencia por coordenada: nota con tag a a 32123:...:cosa,
     // filtrable por #a.
-    final coordenada = '32123:${ana.publica}:cosa';
+    final coordenada = '32123:${ana.publicKey}:cosa';
     final cita = Event.create(beto,
         kind: 1,
         content: 'miren esto',
@@ -193,7 +193,7 @@ void main() {
       final tags = kind == 30000
           ? [
               ['d', 'borde'],
-              ['p', beto.publica]
+              ['p', beto.publicKey]
             ]
           : [
               ['d', 'borde']
@@ -236,7 +236,7 @@ void main() {
     expect((await publicar(cAna, borrado))[2], isTrue);
     r = await pedir(cLector, 'q8', {
       'kinds': [32123],
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
       '#d': ['cosa']
     });
     expect(r.eventos, isEmpty);
@@ -248,7 +248,7 @@ void main() {
     expect((await publicar(cAna, renacida))[2], isTrue);
     r = await pedir(cLector, 'q9', {
       'kinds': [32123],
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
       '#d': ['cosa']
     });
     expect(r.eventos.map((e) => e['id']), [renacida.id]);

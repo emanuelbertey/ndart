@@ -22,12 +22,12 @@
 //   dart run example/nip19/kind1.dart
 
 import 'package:ndart/bech32.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
   final note = Event.create(
     ana,
     kind: 1,
@@ -38,7 +38,7 @@ void main() {
   // The payload is the raw 32 bytes; hex is only the
   // in-memory form ndart keeps ids and keys in.
   final noteRef = bech32Encode('note', hexABytes(note.id));
-  final npub = bech32Encode('npub', hexABytes(ana.publica));
+  final npub = bech32Encode('npub', hexABytes(ana.publicKey));
   print('note: $noteRef');
   print('npub: $npub');
 
@@ -49,7 +49,7 @@ void main() {
   print('decoded note id matches: ${bytesAHex(noteBytes) == note.id}');
   final (npubHrp, npubBytes) = bech32Decode(npub);
   print('decoded npub prefix: $npubHrp');
-  print('decoded npub key matches: ${bytesAHex(npubBytes) == ana.publica}');
+  print('decoded npub key matches: ${bytesAHex(npubBytes) == ana.publicKey}');
 
   // One changed character breaks the checksum, so the
   // string is rejected instead of resolving to a wrong id.

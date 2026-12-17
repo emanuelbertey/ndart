@@ -4,7 +4,7 @@
 /// requires for every event the relay accepts.
 library;
 
-import 'claves.dart';
+import 'keys.dart';
 import 'curva.dart';
 import 'hex.dart';
 import 'cache_lru.dart';
@@ -59,7 +59,7 @@ bool verificarFirma(String pubkeyHex, List<int> mensaje32, String sigHex) {
     if (r >= p || s >= n) return false;
     final puntoPub = _puntoPub(pubkeyHex, pub);
     if (puntoPub == null) return false;
-    final e = aEntero(hashEtiquetado(
+    final e = aEntero(taggedHash(
             'BIP0340/challenge', [sig.sublist(0, 32), pub, mensaje32])) %
         n;
     // R = s·G − e·P en una pasada (Shamir), sin sumar en afín.

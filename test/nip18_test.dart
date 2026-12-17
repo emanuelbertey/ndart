@@ -8,7 +8,7 @@
 /// guarda. NIP-11 declara 18.
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -18,8 +18,8 @@ void main() {
   test('NIP-18: reposts kind 6/16 y quote q', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -46,7 +46,7 @@ void main() {
         content: jsonEncode(nota.toJson()),
         tags: [
           ['e', nota.id, rt.url],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ],
         createdAt: ahora + 1);
     expect((await publicar(cBeto, repost))[2], isTrue);
@@ -61,7 +61,7 @@ void main() {
         content: '',
         tags: [
           ['e', nota.id, rt.url],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ],
         createdAt: ahora + 2);
     expect((await publicar(cBeto, repostVacio))[2], isTrue);
@@ -75,7 +75,7 @@ void main() {
         containsAll([repost.id, repostVacio.id]));
     r = await pedir(lector, 'q-p', {
       'kinds': [6],
-      '#p': [ana.publica]
+      '#p': [ana.publicKey]
     });
     expect(r.eventos, hasLength(2));
 
@@ -89,13 +89,13 @@ void main() {
         ],
         createdAt: ahora + 3);
     expect((await publicar(cAna, articulo))[2], isTrue);
-    final coord = '30023:${ana.publica}:mate';
+    final coord = '30023:${ana.publicKey}:mate';
     final generico = Event.create(beto,
         kind: 16,
         content: jsonEncode(articulo.toJson()),
         tags: [
           ['e', articulo.id, rt.url],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['k', '30023'],
           ['a', coord],
         ],
@@ -117,7 +117,7 @@ void main() {
         kind: 1,
         content: 'esto, tal cual',
         tags: [
-          ['q', nota.id, rt.url, ana.publica],
+          ['q', nota.id, rt.url, ana.publicKey],
         ],
         createdAt: ahora + 5);
     expect((await publicar(cBeto, cita))[2], isTrue);

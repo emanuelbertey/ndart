@@ -11,7 +11,7 @@ import 'dart:io';
 
 import 'almacen_sqlite.dart';
 import 'conexion_ws.dart';
-import 'identidad.dart';
+import 'identity.dart';
 import 'nips_soportados.dart';
 import 'publicacion_relay.dart';
 import 'limites.dart';
@@ -117,7 +117,7 @@ class RelayNostr {
   ///
   /// The relay's own identity; only its public key is
   /// exposed (NIP-11).
-  final IdentidadRelay? identidad;
+  final RelayIdentity? identidad;
   HttpServer? _servidor;
 
   /// The TCP port the server is bound to. Only valid after
@@ -232,8 +232,8 @@ class RelayNostr {
             // sobre el reloj del relay (ver limites.dart).
             'created_at_upper_limit': maxAdelantoCreatedAtSegundos,
           },
-          if (identidad != null) 'pubkey': identidad!.publica,
-          if (identidad != null) 'self': identidad!.publica,
+          if (identidad != null) 'pubkey': identidad!.publicKey,
+          if (identidad != null) 'self': identidad!.publicKey,
           // Icono/banner/contacto: NIP-86 en runtime pisa al
           // TOML; sin ninguno de los dos, no se declara.
           if ((sesion.gestion.info('icon') ?? sesion.config.iconoUrl) != null)

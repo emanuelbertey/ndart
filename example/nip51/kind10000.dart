@@ -17,19 +17,19 @@
 //
 //   dart run example/nip51/kind10000.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/lists.dart';
 
 void main() {
-  final me = ClavesNostr.generar();
-  final other = ClavesNostr.generar();
+  final me = NostrKeys.generate();
+  final other = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A muted pubkey, hashtag and word, all public.
   final list =
       Event.create(me, kind: 10000, content: '', createdAt: now, tags: [
-    ['p', other.publica],
+    ['p', other.publicKey],
     ['t', 'spam'],
     ['word', 'spoiler'],
   ]);
@@ -45,6 +45,6 @@ void main() {
   // Private items in plain text are never stored; they
   // must be encrypted in `content`.
   final plain = Event.create(me,
-      kind: 10000, content: '[["p","${other.publica}"]]', createdAt: now + 2);
+      kind: 10000, content: '[["p","${other.publicKey}"]]', createdAt: now + 2);
   print('plain private items rejected: ${invalidListReason(plain)}');
 }

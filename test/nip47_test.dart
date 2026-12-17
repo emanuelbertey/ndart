@@ -18,7 +18,7 @@
 /// NIP-44. NIP-11 declara 47 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
@@ -30,20 +30,20 @@ void main() {
       () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final cliente = ClavesNostr.generar(); // clave de conexión
-    final servicio = ClavesNostr.generar(); // wallet service
-    final espia = ClavesNostr.generar();
+    final cliente = NostrKeys.generate(); // clave de conexión
+    final servicio = NostrKeys.generate(); // wallet service
+    final espia = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cCliente = await rt.conectar();
     final cServicio = await rt.conectar();
     final cEspia = await rt.conectar();
     final cCurioso = await rt.conectar();
 
-    String cifrar(ClavesNostr de, ClavesNostr para, Object pedido) =>
-        cifrarParaNip44(jsonEncode(pedido), de.privada, para.publica);
+    String cifrar(NostrKeys de, NostrKeys para, Object pedido) =>
+        cifrarParaNip44(jsonEncode(pedido), de.privateKey, para.publicKey);
     Map<String, dynamic> descifrar(
-            ClavesNostr yo, ClavesNostr otro, String payload) =>
-        jsonDecode(descifrarDeNip44(payload, yo.privada, otro.publica))
+            NostrKeys yo, NostrKeys otro, String payload) =>
+        jsonDecode(descifrarDeNip44(payload, yo.privateKey, otro.publicKey))
             as Map<String, dynamic>;
     // Forma NIP-04 legacy: base64(cifrado múltiplo de 16)?iv=base64(16).
     final payloadNip04 =
@@ -93,7 +93,7 @@ void main() {
       'servicio',
       {
         'kinds': [23194],
-        '#p': [servicio.publica]
+        '#p': [servicio.publicKey]
       }
     ]);
     expect((await cServicio.siguiente())[0], 'EOSE');
@@ -103,7 +103,7 @@ void main() {
       'cliente',
       {
         'kinds': [23195, 23197],
-        '#p': [cliente.publica]
+        '#p': [cliente.publicKey]
       }
     ]);
     expect((await cCliente.siguiente())[0], 'EOSE');
@@ -134,7 +134,7 @@ void main() {
     expect(m[2]['id'], info2.id);
     final rInfo = await pedir(cCurioso, 'info', {
       'kinds': [13194],
-      'authors': [servicio.publica]
+      'authors': [servicio.publicKey]
     });
     expect(rInfo.eventos.map((e) => e['id']), [info2.id],
         reason: '13194 reemplazable: solo la última');
@@ -149,7 +149,7 @@ void main() {
         }),
         tags: [
           ['encryption', 'nip44_v2'],
-          ['p', servicio.publica],
+          ['p', servicio.publicKey],
           ['expiration', '${ahora + 600}'],
         ],
         createdAt: ahora + 2);
@@ -180,7 +180,7 @@ void main() {
           'result': {'preimage': '0123456789abcdef', 'fees_paid': 12},
         }),
         tags: [
-          ['p', cliente.publica],
+          ['p', cliente.publicKey],
           ['e', pedidoEv.id],
         ],
         createdAt: ahora + 4);
@@ -197,7 +197,7 @@ void main() {
         kind: 23194,
         content: payloadNip04,
         tags: [
-          ['p', servicio.publica]
+          ['p', servicio.publicKey]
         ],
         createdAt: ahora + 5);
     expect((await publicar(cCliente, legacy))[2], isTrue);
@@ -212,7 +212,7 @@ void main() {
           'notification': {'amount': 5000},
         }),
         tags: [
-          ['p', cliente.publica]
+          ['p', cliente.publicKey]
         ],
         createdAt: ahora + 6);
     expect((await publicar(cServicio, notif))[2], isTrue);
@@ -268,7 +268,7 @@ void main() {
         13194,
         'pay_invoice',
         [
-          ['p', cliente.publica]
+          ['p', cliente.publicKey]
         ]
       ),
       (
@@ -277,7 +277,7 @@ void main() {
         '{"method":"pay_invoice","params":{}}',
         [
           ['encryption', 'nip44_v2'],
-          ['p', servicio.publica]
+          ['p', servicio.publicKey]
         ]
       ),
       (
@@ -286,7 +286,7 @@ void main() {
         payloadNip04,
         [
           ['encryption', 'nip44_v2'],
-          ['p', servicio.publica]
+          ['p', servicio.publicKey]
         ]
       ),
       (
@@ -295,7 +295,7 @@ void main() {
         payload44,
         [
           ['encryption', 'nip04'],
-          ['p', servicio.publica]
+          ['p', servicio.publicKey]
         ]
       ),
       (
@@ -304,7 +304,7 @@ void main() {
         payload44,
         [
           ['encryption', 'nip44_v2 nip04'],
-          ['p', servicio.publica]
+          ['p', servicio.publicKey]
         ]
       ),
       (
@@ -321,8 +321,8 @@ void main() {
         payload44,
         [
           ['encryption', 'nip44_v2'],
-          ['p', servicio.publica],
-          ['p', espia.publica]
+          ['p', servicio.publicKey],
+          ['p', espia.publicKey]
         ]
       ),
       (
@@ -331,7 +331,7 @@ void main() {
         payload44,
         [
           ['encryption', 'nip44_v2'],
-          ['p', cliente.publica]
+          ['p', cliente.publicKey]
         ]
       ),
       (
@@ -340,7 +340,7 @@ void main() {
         payload44,
         [
           ['encryption', 'nip44_v2'],
-          ['p', servicio.publica],
+          ['p', servicio.publicKey],
           ['e', marcador.id]
         ]
       ),
@@ -350,7 +350,7 @@ void main() {
         payload44,
         [
           ['encryption', 'nip44_v2'],
-          ['p', cliente.publica]
+          ['p', cliente.publicKey]
         ]
       ),
       (
@@ -359,7 +359,7 @@ void main() {
         payload44,
         [
           ['encryption', 'nip44_v2'],
-          ['p', cliente.publica]
+          ['p', cliente.publicKey]
         ]
       ),
     ];
@@ -379,7 +379,7 @@ void main() {
     // ningún rechazado se guardó ni se difundió.
     final rInfo2 = await pedir(cCurioso, 'info2', {
       'kinds': [13194],
-      'authors': [servicio.publica]
+      'authors': [servicio.publicKey]
     });
     expect(rInfo2.eventos.map((e) => e['id']), [info2.id]);
     final valido = Event.create(cliente,
@@ -387,7 +387,7 @@ void main() {
         content: payload44,
         tags: [
           ['encryption', 'nip44_v2'],
-          ['p', servicio.publica]
+          ['p', servicio.publicKey]
         ],
         createdAt: ahora + 40);
     expect((await publicar(cCliente, valido))[2], isTrue);

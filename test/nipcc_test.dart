@@ -21,7 +21,7 @@
 /// CC en extensiones (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 import 'package:test/test.dart';
@@ -34,10 +34,10 @@ void main() {
       'colección 37517', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final duenio = ClavesNostr.generar();
-    final buscadora = ClavesNostr.generar();
-    final otro = ClavesNostr.generar();
-    final claveVerificacion = ClavesNostr.generar();
+    final duenio = NostrKeys.generate();
+    final buscadora = NostrKeys.generate();
+    final otro = NostrKeys.generate();
+    final claveVerificacion = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cDuenio = await rt.conectar();
     final cBuscadora = await rt.conectar();
@@ -70,7 +70,7 @@ void main() {
           ['hint', 'In the branches'],
           ['image', 'https://blossom.primal.net/ejemplo.jpg'],
           ['r', 'wss://relay.example'],
-          ['verification', claveVerificacion.publica],
+          ['verification', claveVerificacion.publicKey],
         ];
     final tesoro = Event.create(duenio,
         kind: 37516,
@@ -114,7 +114,7 @@ void main() {
           ['n', 'art'],
           ['n', 'modificador-futuro'],
           ['mission', 'Bring a token of nature'],
-          ['verification', claveVerificacion.publica],
+          ['verification', claveVerificacion.publicKey],
         ],
         createdAt: ahora + 11);
     expect((await publicar(cDuenio, tesoroFtf))[2], isTrue);
@@ -122,15 +122,15 @@ void main() {
 
     // Prueba 7517: la firma la clave escondida en el lugar,
     // nombra a la buscadora y apunta al tesoro por naddr.
-    final coord = '37516:${duenio.publica}:first-treasure-1748619568668';
+    final coord = '37516:${duenio.publicKey}:first-treasure-1748619568668';
     final naddr =
-        encodeNaddr('first-treasure-1748619568668', duenio.publica, 37516);
-    Event prueba(ClavesNostr finder, String destino, int t) => Event.create(
+        encodeNaddr('first-treasure-1748619568668', duenio.publicKey, 37516);
+    Event prueba(NostrKeys finder, String destino, int t) => Event.create(
         claveVerificacion,
         kind: 7517,
-        content: 'Geocache verification for ${encodeNpub(finder.publica)}',
+        content: 'Geocache verification for ${encodeNpub(finder.publicKey)}',
         tags: [
-          ['a', '${finder.publica}:$destino']
+          ['a', '${finder.publicKey}:$destino']
         ],
         createdAt: t);
     final pruebaBuscadora = prueba(buscadora, naddr, ahora + 12);
@@ -156,10 +156,10 @@ void main() {
     List<List<String>> tagsLog(String tipo) => [
           ['A', coord],
           ['K', '37516'],
-          ['P', duenio.publica],
+          ['P', duenio.publicKey],
           ['a', coord],
           ['k', '37516'],
-          ['p', duenio.publica],
+          ['p', duenio.publicKey],
           ['t', tipo],
         ];
     final dnf = Event.create(otro,
@@ -176,7 +176,7 @@ void main() {
     expect((await publicar(cDuenio, retiro))[2], isTrue);
 
     // Colección 37517 con los dos tesoros, orden preservado.
-    final coordFtf = '37516:${duenio.publica}:linocut-1';
+    final coordFtf = '37516:${duenio.publicKey}:linocut-1';
     final coleccion = Event.create(otro,
         kind: 37517,
         content: 'Explore the festival grounds!',
@@ -225,11 +225,11 @@ void main() {
     List<List<String>> con(String nombre, List<String> tag) =>
         [for (final t in tagsTesoro('X')) t[0] == nombre ? tag : t];
     final pruebaOtro = prueba(otro, naddr, ahora + 17);
-    final naddrOtro = encodeNaddr('linocut-1', duenio.publica, 37516);
+    final naddrOtro = encodeNaddr('linocut-1', duenio.publicKey, 37516);
     final pruebaOtroTesoro = prueba(buscadora, naddrOtro, ahora + 18);
     final pruebaTocada = pruebaBuscadora.toJson()
       ..['content'] = 'Geocache verification for otro';
-    final invalidos = <(String, ClavesNostr, int, String, List<List<String>>)>[
+    final invalidos = <(String, NostrKeys, int, String, List<List<String>>)>[
       ('37516 sin d', duenio, 37516, '', sin('d')),
       ('37516 sin name', duenio, 37516, '', sin('name')),
       ('37516 sin g', duenio, 37516, '', sin('g')),
@@ -311,7 +311,7 @@ void main() {
         '',
         [
           ...tagsTesoro('X'),
-          ['F', buscadora.publica]
+          ['F', buscadora.publicKey]
         ]
       ),
       ('7516 sin a', buscadora, 7516, 'Found!', []),
@@ -321,7 +321,7 @@ void main() {
         7516,
         'Found!',
         [
-          ['a', '30023:${duenio.publica}:articulo']
+          ['a', '30023:${duenio.publicKey}:articulo']
         ]
       ),
       (
@@ -358,18 +358,18 @@ void main() {
         '7517 content no nombra finder',
         claveVerificacion,
         7517,
-        'Geocache verification for ${encodeNpub(otro.publica)}',
+        'Geocache verification for ${encodeNpub(otro.publicKey)}',
         [
-          ['a', '${buscadora.publica}:$naddr']
+          ['a', '${buscadora.publicKey}:$naddr']
         ]
       ),
       (
         '7517 a sin naddr',
         claveVerificacion,
         7517,
-        'Geocache verification for ${encodeNpub(buscadora.publica)}',
+        'Geocache verification for ${encodeNpub(buscadora.publicKey)}',
         [
-          ['a', '${buscadora.publica}:$coord']
+          ['a', '${buscadora.publicKey}:$coord']
         ]
       ),
       ('1111 t de log desconocido', otro, 1111, 'nota', tagsLog('magia')),

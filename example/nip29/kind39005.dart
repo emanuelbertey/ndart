@@ -11,13 +11,13 @@
 //
 //   dart run example/nip29/kind39005.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/tags_grupo.dart';
 
 void main() {
   // A member posts the message that will be pinned.
-  final member = ClavesNostr.generar();
+  final member = NostrKeys.generate();
   final message = Event.create(
     member,
     kind: 9,
@@ -28,7 +28,7 @@ void main() {
   );
 
   // The relay publishes the pinned list for group "club".
-  final relay = ClavesNostr.generar();
+  final relay = NostrKeys.generate();
   final pins = Event.create(
     relay,
     kind: 39005,

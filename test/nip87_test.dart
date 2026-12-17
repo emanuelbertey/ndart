@@ -19,7 +19,7 @@
 /// cruzada. NIP-11 declara 87 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -30,10 +30,10 @@ void main() {
       () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final mintCashu = ClavesNostr.generar();
-    final federacion = ClavesNostr.generar();
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final mintCashu = NostrKeys.generate();
+    final federacion = NostrKeys.generate();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cMint = await rt.conectar();
     final cFed = await rt.conectar();
@@ -99,7 +99,7 @@ void main() {
           ['u', urlCashu, 'cashu'],
           [
             'a',
-            '38172:${mintCashu.publica}:$dCashu',
+            '38172:${mintCashu.publicKey}:$dCashu',
             'wss://relay.example.com',
             'cashu'
           ],
@@ -113,7 +113,7 @@ void main() {
           ['k', '38173'],
           ['d', dFed],
           ['u', 'fed11abc123', 'fedimint'],
-          ['a', '38173:${federacion.publica}:$dFed'],
+          ['a', '38173:${federacion.publicKey}:$dFed'],
         ],
         createdAt: ahora + 30);
     expect((await publicar(cBeto, recBeto))[2], isTrue);
@@ -153,7 +153,7 @@ void main() {
         tags: [
           ['k', '38172'],
           ['d', dCashu],
-          ['a', '38172:${mintCashu.publica}:$dCashu'],
+          ['a', '38172:${mintCashu.publicKey}:$dCashu'],
         ],
         createdAt: ahora + 50);
     expect((await publicar(cAna, recAna2))[2], isTrue);
@@ -165,7 +165,7 @@ void main() {
     print('reemplazo por autor+kind+d: OK');
 
     // Rechazos: forma inválida no se guarda ni pisa lo válido.
-    final invalidos = <(String, ClavesNostr, int, String, List<List<String>>)>[
+    final invalidos = <(String, NostrKeys, int, String, List<List<String>>)>[
       (
         'anuncio sin d',
         mintCashu,
@@ -394,7 +394,7 @@ void main() {
         [
           ['k', '38172'],
           ['d', dCashu],
-          ['a', '38173:${mintCashu.publica}:$dCashu']
+          ['a', '38173:${mintCashu.publicKey}:$dCashu']
         ]
       ),
       (
@@ -405,7 +405,7 @@ void main() {
         [
           ['k', '38172'],
           ['d', dCashu],
-          ['a', '38172:${mintCashu.publica}:otro-mint']
+          ['a', '38172:${mintCashu.publicKey}:otro-mint']
         ]
       ),
       (
@@ -429,7 +429,7 @@ void main() {
           ['d', dCashu],
           [
             'a',
-            '38172:${mintCashu.publica}:$dCashu',
+            '38172:${mintCashu.publicKey}:$dCashu',
             'https://relay.example.com'
           ]
         ]
@@ -444,7 +444,7 @@ void main() {
           ['d', dCashu],
           [
             'a',
-            '38172:${mintCashu.publica}:$dCashu',
+            '38172:${mintCashu.publicKey}:$dCashu',
             'wss://relay.example.com',
             'fedimint'
           ]

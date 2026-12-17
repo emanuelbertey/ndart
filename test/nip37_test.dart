@@ -10,7 +10,7 @@
 /// cifrar. NIP-11 declara 37 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
@@ -30,15 +30,15 @@ void main() {
   test('NIP-37: borradores 31234/1234/10013 solo para su dueño', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
     final cAnon = await rt.conectar();
 
     String cifrar(String texto) =>
-        cifrarParaNip44(texto, ana.privada, ana.publica);
+        cifrarParaNip44(texto, ana.privateKey, ana.publicKey);
     final borradorJson = jsonEncode({
       'kind': 30023,
       'created_at': ahora,
@@ -101,7 +101,7 @@ void main() {
         kind: 1234,
         content: cifrar(borradorJson),
         tags: [
-          ['a', '31234:${ana.publica}:borrador-1'],
+          ['a', '31234:${ana.publicKey}:borrador-1'],
           ['k', '30023'],
         ],
         createdAt: ahora + 1);
@@ -116,14 +116,14 @@ void main() {
 
     r = await pedir(cAna, 'q-ana', {
       'kinds': [31234, 1234, 10013],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(),
         {borrador.id, checkpoint.id, privados.id});
     final servido = r.eventos.firstWhere((e) => e['id'] == borrador.id);
     expect(
         descifrarDeNip44(
-            servido['content'] as String, ana.privada, ana.publica),
+            servido['content'] as String, ana.privateKey, ana.publicKey),
         borradorJson);
     r = await pedir(cAna, 'q-k', {
       'kinds': [31234],
@@ -164,12 +164,12 @@ void main() {
     await autenticar(cBeto, beto);
     r = await pedir(cBeto, 'q-beto', {
       'kinds': [31234, 1234, 10013],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos, isEmpty);
     expect(r.eose[0], 'EOSE');
     r = await pedir(cBeto, 'q-amplio', {
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos, isEmpty);
     final cuenta = await contar(cBeto, 'c-beto', {
@@ -276,7 +276,7 @@ void main() {
         1234,
         cifrar('{}'),
         [
-          ['a', '31234:${beto.publica}:borrador-1']
+          ['a', '31234:${beto.publicKey}:borrador-1']
         ]
       ),
       (
@@ -284,7 +284,7 @@ void main() {
         1234,
         cifrar('{}'),
         [
-          ['a', '30023:${ana.publica}:mi-articulo']
+          ['a', '30023:${ana.publicKey}:mi-articulo']
         ]
       ),
       (
@@ -292,7 +292,7 @@ void main() {
         1234,
         borradorJson,
         [
-          ['a', '31234:${ana.publica}:borrador-1']
+          ['a', '31234:${ana.publicKey}:borrador-1']
         ]
       ),
       (

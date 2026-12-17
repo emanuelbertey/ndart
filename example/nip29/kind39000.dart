@@ -14,13 +14,13 @@
 //
 //   dart run example/nip29/kind39000.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/estado_grupo.dart';
 import 'package:ndart/event.dart';
 
 void main() {
   // The relay signs the metadata event for group "club".
-  final relay = ClavesNostr.generar();
+  final relay = NostrKeys.generate();
   final metadata = Event.create(
     relay,
     kind: 39000,

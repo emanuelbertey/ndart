@@ -16,7 +16,7 @@
 /// en mayúscula, dirección EVM con checksum, hint no http,
 /// tipo fuera de tabla y raíz `I` sin `K` coincidente;
 /// NIP-11 declara 73 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -26,8 +26,8 @@ void main() {
   test('NIP-73: tipos de la tabla, filtros y rechazos', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -366,7 +366,7 @@ void main() {
     expect(okRoto[3], contains('NIP-73'));
 
     r = await pedir(cLector, 'q4', {
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
       'kinds': [1]
     });
     expect(r.eventos.length, casos.length,

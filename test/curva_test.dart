@@ -1,5 +1,5 @@
 /// La multiplicación jacobiana debe dar lo mismo que sumar en afín.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/curva.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/verificar.dart';
@@ -66,12 +66,12 @@ void main() {
   });
 
   test('firmar y verificar sigue andando; firma tocada no', () {
-    final claves = ClavesNostr.desdePrivada('0' * 63 + '1');
+    final claves = NostrKeys.fromPrivateKey('0' * 63 + '1');
     final mensaje = hexABytes('ab' * 32);
-    final firma = claves.firmar(mensaje);
-    expect(verificarFirma(claves.publica, mensaje, firma), isTrue);
+    final firma = claves.sign(mensaje);
+    expect(verificarFirma(claves.publicKey, mensaje, firma), isTrue);
     final tocada = '${firma.substring(0, 127)}'
         '${firma[127] == '0' ? '1' : '0'}';
-    expect(verificarFirma(claves.publica, mensaje, tocada), isFalse);
+    expect(verificarFirma(claves.publicKey, mensaje, tocada), isFalse);
   });
 }

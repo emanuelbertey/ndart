@@ -22,12 +22,12 @@
 import 'dart:convert';
 
 import 'package:ndart/cashu.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 
 void main() {
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
 
   // The private tags, encrypted to the owner's own key.
   final walletTags = jsonEncode([
@@ -37,7 +37,7 @@ void main() {
   final valid = Event.create(
     claves,
     kind: kindCashuWallet,
-    content: cifrarParaNip44(walletTags, claves.privada, claves.publica),
+    content: cifrarParaNip44(walletTags, claves.privateKey, claves.publicKey),
   );
   // Null means well formed (or not a NIP-60 kind).
   print('wallet event id: ${valid.id}');
@@ -47,7 +47,7 @@ void main() {
   final invalid = Event.create(
     claves,
     kind: kindCashuWallet,
-    content: cifrarParaNip44(walletTags, claves.privada, claves.publica),
+    content: cifrarParaNip44(walletTags, claves.privateKey, claves.publicKey),
     // A public mint tag leaks what the encryption protects.
     tags: [
       ['mint', 'https://mint.ejemplo.com'],

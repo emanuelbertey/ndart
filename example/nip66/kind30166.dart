@@ -23,12 +23,12 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay_monitoring.dart';
 
 void main() {
-  final monitor = ClavesNostr.generar();
+  final monitor = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A full report, with the relay's NIP-11 document as

@@ -21,13 +21,13 @@
 //
 //   dart run example/nip84/kind9802.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/highlight.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final author = ClavesNostr.generar();
-  final reader = ClavesNostr.generar();
+  final author = NostrKeys.generate();
+  final reader = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // The article being highlighted (NIP-23, kind 30023).
@@ -49,9 +49,9 @@ void main() {
       content: 'stores signed events',
       createdAt: now + 10,
       tags: [
-        ['a', '30023:${author.publica}:relay', 'wss://relay.example.com'],
-        ['e', article.id, 'wss://relay.example.com', author.publica],
-        ['p', author.publica, 'wss://relay.example.com', 'author'],
+        ['a', '30023:${author.publicKey}:relay', 'wss://relay.example.com'],
+        ['e', article.id, 'wss://relay.example.com', author.publicKey],
+        ['p', author.publicKey, 'wss://relay.example.com', 'author'],
         [
           'context',
           'A relay stores signed events and serves them to '
@@ -70,7 +70,7 @@ void main() {
       tags: [
         ['r', 'https://example.com/relay', 'source'],
         ['r', 'https://example.com/filters', 'mention'],
-        ['p', author.publica, '', 'mention'],
+        ['p', author.publicKey, '', 'mention'],
         ['comment', 'this is the part worth reading'],
       ]);
   print('quote highlight valid: ${invalidHighlightReason(quote) == null}');

@@ -7,7 +7,7 @@
 /// applied-as-commits) y 1632 cerrado, lista grasp 10317 que
 /// reemplaza; filtros `#a`/`#d`/`#r`/`#e`. Rechazos sin
 /// guardar por cada kind. NIP-11 declara 34 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -18,8 +18,8 @@ void main() {
   test('NIP-34: git (repo, patch, PR, issue, estados)', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar(); // mantenedora
-    final beto = ClavesNostr.generar(); // contribuidor
+    final ana = NostrKeys.generate(); // mantenedora
+    final beto = NostrKeys.generate(); // contribuidor
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -29,7 +29,7 @@ void main() {
     const tip = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
     const tip2 = 'cccccccccccccccccccccccccccccccccccccccc';
     const merge = 'dddddddddddddddddddddddddddddddddddddddd';
-    final coord = '30617:${ana.publica}:ndart';
+    final coord = '30617:${ana.publicKey}:ndart';
 
     cLector.enviar([
       'REQ',
@@ -63,7 +63,7 @@ void main() {
           ],
           ['relays', 'wss://relay.example.com'],
           ['r', euc, 'euc'],
-          ['maintainers', beto.publica],
+          ['maintainers', beto.publicKey],
           ['t', 'nostr'],
         ],
         createdAt: ahora);
@@ -91,7 +91,7 @@ void main() {
           ['a', coord],
           ['r', euc],
           ['r', tip],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['t', 'root'],
           ['commit', tip],
           ['parent-commit', euc],
@@ -108,7 +108,7 @@ void main() {
         tags: [
           ['a', coord],
           ['r', euc],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['subject', 'Mejora del relay'],
           ['t', 'enhancement'],
           ['c', tip],
@@ -125,9 +125,9 @@ void main() {
         tags: [
           ['a', coord],
           ['r', euc],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['E', pr.id],
-          ['P', beto.publica],
+          ['P', beto.publicKey],
           ['c', tip2],
           ['clone', 'https://example.com/beto/ndart.git'],
           ['merge-base', euc],
@@ -141,7 +141,7 @@ void main() {
         content: 'Falla al conectar',
         tags: [
           ['a', coord],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['subject', 'Falla de conexión'],
           ['t', 'Bug'],
         ],
@@ -155,10 +155,10 @@ void main() {
         tags: [
           ['E', issue.id],
           ['K', '1621'],
-          ['P', beto.publica],
+          ['P', beto.publicKey],
           ['e', issue.id],
           ['k', '1621'],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
         ],
         createdAt: ahora + 6);
     expect((await publicar(cAna, comentario))[2], isTrue);
@@ -169,11 +169,11 @@ void main() {
         content: 'Aplicado, gracias',
         tags: [
           ['e', patch.id, '', 'root'],
-          ['p', ana.publica],
-          ['p', beto.publica],
+          ['p', ana.publicKey],
+          ['p', beto.publicKey],
           ['a', coord],
           ['r', euc],
-          ['q', patch.id, 'wss://relay.example.com', beto.publica],
+          ['q', patch.id, 'wss://relay.example.com', beto.publicKey],
           ['merge-commit', merge],
           ['r', merge],
           ['applied-as-commits', merge],
@@ -186,8 +186,8 @@ void main() {
         content: '',
         tags: [
           ['e', issue.id, '', 'root'],
-          ['p', ana.publica],
-          ['p', beto.publica],
+          ['p', ana.publicKey],
+          ['p', beto.publicKey],
           ['a', coord],
         ],
         createdAt: ahora + 8);
@@ -350,7 +350,7 @@ void main() {
         1617,
         'patch',
         [
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ]
       ),
       (
@@ -358,8 +358,8 @@ void main() {
         1617,
         'patch',
         [
-          ['a', '30023:${ana.publica}:x'],
-          ['p', ana.publica]
+          ['a', '30023:${ana.publicKey}:x'],
+          ['p', ana.publicKey]
         ]
       ),
       (
@@ -368,7 +368,7 @@ void main() {
         '',
         [
           ['a', coord],
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ]
       ),
       (
@@ -377,7 +377,7 @@ void main() {
         'patch',
         [
           ['a', coord],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['t', 'root'],
           ['t', 'root-revision']
         ]
@@ -388,7 +388,7 @@ void main() {
         'patch',
         [
           ['a', coord],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['committer', 'Beto', 'b@e.com', 'ayer', '-180']
         ]
       ),
@@ -398,7 +398,7 @@ void main() {
         'pr',
         [
           ['a', coord],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['clone', 'https://e.com/x.git']
         ]
       ),
@@ -408,7 +408,7 @@ void main() {
         'pr',
         [
           ['a', coord],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['c', tip]
         ]
       ),
@@ -418,7 +418,7 @@ void main() {
         'pr',
         [
           ['a', coord],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['c', tip],
           ['clone', 'https://e.com/x.git'],
           ['branch-name', 'mi rama']
@@ -430,8 +430,8 @@ void main() {
         '',
         [
           ['a', coord],
-          ['p', ana.publica],
-          ['P', beto.publica],
+          ['p', ana.publicKey],
+          ['P', beto.publicKey],
           ['c', tip],
           ['clone', 'https://e.com/x.git']
         ]
@@ -442,9 +442,9 @@ void main() {
         '',
         [
           ['a', coord],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['E', pr.id],
-          ['P', beto.publica],
+          ['P', beto.publicKey],
           ['K', '1621'],
           ['c', tip],
           ['clone', 'https://e.com/x.git']
@@ -464,7 +464,7 @@ void main() {
         'issue',
         [
           ['a', coord],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['t', 'Bug'],
           ['t', 'Bug']
         ]
@@ -475,7 +475,7 @@ void main() {
         '',
         [
           ['e', issue.id],
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ]
       ),
       (
@@ -484,7 +484,7 @@ void main() {
         '',
         [
           ['e', issue.id, '', 'root'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['q', patch.id]
         ]
       ),
@@ -494,7 +494,7 @@ void main() {
         '',
         [
           ['e', patch.id, '', 'root'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['merge-commit', 'zz']
         ]
       ),

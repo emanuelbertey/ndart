@@ -17,11 +17,11 @@
 import 'dart:convert';
 
 import 'package:ndart/subject.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final autora = ClavesNostr.generar();
+  final autora = NostrKeys.generate();
 
   final nota = Event.create(
     autora,

@@ -10,7 +10,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/pool_verificacion.dart';
 import 'package:ndart/relay.dart';
@@ -19,7 +19,7 @@ import 'package:test/test.dart';
 import 'ayuda_relay.dart';
 import 'cliente_ws.dart';
 
-Event _nota(ClavesNostr claves, String texto, {int? creado}) =>
+Event _nota(NostrKeys claves, String texto, {int? creado}) =>
     Event.create(claves, kind: 1, content: texto, createdAt: creado);
 
 Event _firmaMala(Event e) => Event(
@@ -35,7 +35,7 @@ void main() {
   test('pool verifica en paralelo y rechaza firma mala', () async {
     final pool = PoolVerificacion(trabajadores: 3, colaMax: 64);
     addTearDown(pool.cerrar);
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     final eventos = [for (var i = 0; i < 30; i++) _nota(claves, 'n$i')];
     final resultados = await Future.wait([
       for (final e in eventos) pool.verificar(e.pubkey, e.id, e.sig)!,
@@ -52,7 +52,7 @@ void main() {
     // entra, se rechaza al instante en vez de acumularse.
     final pool = PoolVerificacion(trabajadores: 1, colaMax: 0);
     addTearDown(pool.cerrar);
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     final e = _nota(claves, 'uno');
     final primero = pool.verificar(e.pubkey, e.id, e.sig);
     expect(primero, isNotNull);
@@ -63,7 +63,7 @@ void main() {
   });
 
   test('desactivado y cerrado verifican local (fallback)', () async {
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     final e = _nota(claves, 'local');
     final apagado = PoolVerificacion(trabajadores: 0);
     expect(
@@ -92,7 +92,7 @@ void main() {
     });
     final c =
         ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
     // Ráfaga sin esperar OK: nota, su duplicado, firma mala,
@@ -152,7 +152,7 @@ void main() {
     });
     final c =
         ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     expect((await publicar(c, _nota(claves, 'sin pool')))[2], isTrue);
     expect((await publicar(c, _firmaMala(_nota(claves, 'mala'))))[2], isFalse);
     await c.ws.close();
@@ -174,7 +174,7 @@ void main() {
     });
     final c =
         ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     final nota = _nota(claves, 'ya guardada');
     expect((await publicar(c, nota))[2], isTrue);
     expect(almacen.yaGuardadoConFirma(nota.id, nota.sig), isTrue);
@@ -204,10 +204,10 @@ void main() {
       () async {
     final dir = await Directory.systemTemp.createTemp('relay_rpc_pool');
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
-    final admin = ClavesNostr.generar();
+    final admin = NostrKeys.generate();
     // 1 trabajador y cola 63: capacidad total 64 trabajos.
     final relay = RelayNostr(almacen,
-        admins: {admin.publica},
+        admins: {admin.publicKey},
         trabajadoresVerificacion: 1,
         colaVerificacion: 63);
     await relay.escuchar(puerto: 0);

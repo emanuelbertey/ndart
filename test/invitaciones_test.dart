@@ -3,7 +3,7 @@
 /// REQ anónimo creaba una fila en claims y firmaba en el hilo
 /// principal (banco/bench_invitaciones.py: 500 claims distintos
 /// en 0,83 s con 20 conexiones).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -67,7 +67,7 @@ void main() {
 
     // Al usarse un claim en un join, la misma conexión puede
     // acuñar una invitación nueva (la previa ya no es válida).
-    final yo = ClavesNostr.generar();
+    final yo = NostrKeys.generate();
     await autenticar(a, yo); // el 28934 lleva tag `-` (NIP-70)
     final ok = await publicar(
         a,

@@ -18,12 +18,12 @@
 //
 //   dart run example/nipc0/kind1337.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/code.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final dev = ClavesNostr.generar();
+  final dev = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A complete snippet, described by its tags.

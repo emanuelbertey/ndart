@@ -7,7 +7,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
@@ -19,11 +19,11 @@ void main() {
   test('grupos ocultos: cache sigue a private/hidden y membresía', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar(); // admin y miembro
-    final beto = ClavesNostr.generar(); // autenticado no-miembro
+    final ana = NostrKeys.generate(); // admin y miembro
+    final beto = NostrKeys.generate(); // autenticado no-miembro
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     var dt = 0;
-    Event ev(ClavesNostr quien, int kind, String contenido,
+    Event ev(NostrKeys quien, int kind, String contenido,
             List<List<String>> tags) =>
         Event.create(quien,
             kind: kind,

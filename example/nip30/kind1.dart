@@ -19,13 +19,13 @@
 //
 //   dart run example/nip30/kind1.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/emoji.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final author = ClavesNostr.generar();
-  final setOwner = ClavesNostr.generar();
+  final author = NostrKeys.generate();
+  final setOwner = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // The note: each `:shortcode:` in the content has its
@@ -40,7 +40,7 @@ void main() {
           'emoji',
           'mate',
           'https://example.com/mate.png',
-          '30030:${setOwner.publica}:bebidas',
+          '30030:${setOwner.publicKey}:bebidas',
         ],
         ['emoji', 'termo-2', 'https://example.com/termo.png'],
       ]);

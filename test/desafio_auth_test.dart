@@ -5,7 +5,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -60,7 +60,7 @@ void main() {
         primero);
 
     // Firmar con el primer desafío autentica igual.
-    final ana = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
     cliente.enviar([
       'AUTH',
       Event.create(ana, kind: 22242, content: '', tags: [

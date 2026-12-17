@@ -10,7 +10,7 @@
 /// duplicada, summary vacío/duplicado, r roto/repetido, a
 /// no direccionable/roto/repetido, y tag goal roto/
 /// repetido en un artículo; NIP-11 declara 75 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -20,8 +20,8 @@ void main() {
   test('NIP-75: objetivo completo, mínimo, goal en artículo', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -50,9 +50,9 @@ void main() {
           ['image', 'https://example.com/viaje.jpg'],
           ['summary', 'Pasaje y estadía'],
           ['r', 'https://example.com/campana'],
-          ['a', '30023:${ana.publica}:viaje', 'wss://relay.example.com'],
-          ['zap', ana.publica, 'wss://alicerelay.example.com', '2'],
-          ['zap', beto.publica, 'wss://bobrelay.example.com', '1'],
+          ['a', '30023:${ana.publicKey}:viaje', 'wss://relay.example.com'],
+          ['zap', ana.publicKey, 'wss://alicerelay.example.com', '2'],
+          ['zap', beto.publicKey, 'wss://bobrelay.example.com', '1'],
         ],
         createdAt: ahora);
     expect((await publicar(cAna, completo))[2], isTrue);
@@ -91,7 +91,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {completo.id, minimo.id});
     r = await pedir(cLector, 'q2', {
       'kinds': [9041],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {completo.id});
     print('filtros kind/autor y artículo con goal: OK');
@@ -172,14 +172,14 @@ void main() {
           ['r', 'https://example.com/campana']
         ]
       ),
-      ('a no direccionable', 'meta', con(['a', '1:${ana.publica}:x'])),
+      ('a no direccionable', 'meta', con(['a', '1:${ana.publicKey}:x'])),
       ('a roto', 'meta', con(['a', 'sin-coordenada'])),
       (
         'a repetido',
         'meta',
         [
-          ...con(['a', '30023:${ana.publica}:viaje']),
-          ['a', '30023:${ana.publica}:viaje']
+          ...con(['a', '30023:${ana.publicKey}:viaje']),
+          ['a', '30023:${ana.publicKey}:viaje']
         ]
       ),
     ];

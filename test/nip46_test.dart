@@ -14,7 +14,7 @@
 /// NIP-11 declara 46 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
@@ -25,20 +25,20 @@ void main() {
   test('NIP-46: firma remota 24133 solo al destinatario auth', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final cliente = ClavesNostr.generar(); // clave descartable
-    final firmante = ClavesNostr.generar(); // bunker
-    final espia = ClavesNostr.generar();
+    final cliente = NostrKeys.generate(); // clave descartable
+    final firmante = NostrKeys.generate(); // bunker
+    final espia = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cCliente = await rt.conectar();
     final cFirmante = await rt.conectar();
     final cEspia = await rt.conectar();
     final cCurioso = await rt.conectar();
 
-    String cifrar(ClavesNostr de, ClavesNostr para, Object pedido) =>
-        cifrarParaNip44(jsonEncode(pedido), de.privada, para.publica);
+    String cifrar(NostrKeys de, NostrKeys para, Object pedido) =>
+        cifrarParaNip44(jsonEncode(pedido), de.privateKey, para.publicKey);
     Map<String, dynamic> descifrar(
-            ClavesNostr yo, ClavesNostr otro, String payload) =>
-        jsonDecode(descifrarDeNip44(payload, yo.privada, otro.publica))
+            NostrKeys yo, NostrKeys otro, String payload) =>
+        jsonDecode(descifrarDeNip44(payload, yo.privateKey, otro.publicKey))
             as Map<String, dynamic>;
 
     // Pedir 24133 sin autenticar: AUTH + CLOSED auth-required.
@@ -88,7 +88,7 @@ void main() {
       'firmante',
       {
         'kinds': [24133],
-        '#p': [firmante.publica]
+        '#p': [firmante.publicKey]
       }
     ]);
     expect((await cFirmante.siguiente())[0], 'EOSE');
@@ -98,7 +98,7 @@ void main() {
       'cliente',
       {
         'kinds': [24133],
-        '#p': [cliente.publica]
+        '#p': [cliente.publicKey]
       }
     ]);
     expect((await cCliente.siguiente())[0], 'EOSE');
@@ -109,10 +109,10 @@ void main() {
         content: cifrar(cliente, firmante, {
           'id': 'req-1',
           'method': 'connect',
-          'params': [firmante.publica, 'secreto-1', 'sign_event:1'],
+          'params': [firmante.publicKey, 'secreto-1', 'sign_event:1'],
         }),
         tags: [
-          ['p', firmante.publica]
+          ['p', firmante.publicKey]
         ],
         createdAt: ahora);
     expect((await publicar(cCliente, connect))[2], isTrue);
@@ -140,7 +140,7 @@ void main() {
         kind: 24133,
         content: cifrar(firmante, cliente, {'id': 'req-1', 'result': 'ack'}),
         tags: [
-          ['p', cliente.publica]
+          ['p', cliente.publicKey]
         ],
         createdAt: ahora + 2);
     expect((await publicar(cFirmante, ack))[2], isTrue);
@@ -165,7 +165,7 @@ void main() {
           'params': [jsonEncode(borrador)],
         }),
         tags: [
-          ['p', firmante.publica, 'wss://relay.example.com']
+          ['p', firmante.publicKey, 'wss://relay.example.com']
         ],
         createdAt: ahora + 3);
     expect((await publicar(cCliente, signEvent))[2], isTrue);
@@ -183,7 +183,7 @@ void main() {
         content: cifrar(firmante, cliente,
             {'id': 'req-2', 'result': jsonEncode(firmada.toJson())}),
         tags: [
-          ['p', cliente.publica]
+          ['p', cliente.publicKey]
         ],
         createdAt: ahora + 4);
     expect((await publicar(cFirmante, respuesta))[2], isTrue);
@@ -192,7 +192,7 @@ void main() {
     final recibida =
         jsonDecode(resultado['result'] as String) as Map<String, dynamic>;
     expect(recibida['id'], firmada.id);
-    expect(recibida['pubkey'], firmante.publica);
+    expect(recibida['pubkey'], firmante.publicKey);
     print('sign_event ida y vuelta, nota firmada ${firmada.id}');
 
     // Efímero: nada quedó guardado. REQ autenticado vacío y
@@ -224,14 +224,14 @@ void main() {
         'content en texto plano',
         '{"id":"x","method":"ping","params":[]}',
         [
-          ['p', firmante.publica]
+          ['p', firmante.publicKey]
         ]
       ),
       (
         'content NIP-44 de mentira',
         'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
         [
-          ['p', firmante.publica]
+          ['p', firmante.publicKey]
         ]
       ),
       ('sin tag p', payload, []),
@@ -239,8 +239,8 @@ void main() {
         'dos tag p',
         payload,
         [
-          ['p', firmante.publica],
-          ['p', espia.publica]
+          ['p', firmante.publicKey],
+          ['p', espia.publicKey]
         ]
       ),
       (
@@ -254,21 +254,21 @@ void main() {
         'p al propio autor',
         payload,
         [
-          ['p', cliente.publica]
+          ['p', cliente.publicKey]
         ]
       ),
       (
         'hint http',
         payload,
         [
-          ['p', firmante.publica, 'https://relay.example.com']
+          ['p', firmante.publicKey, 'https://relay.example.com']
         ]
       ),
       (
         'tag e que filtra',
         payload,
         [
-          ['p', firmante.publica],
+          ['p', firmante.publicKey],
           ['e', marcador.id]
         ]
       ),
@@ -288,7 +288,7 @@ void main() {
         kind: 24133,
         content: payload,
         tags: [
-          ['p', firmante.publica]
+          ['p', firmante.publicKey]
         ],
         createdAt: ahora + 30);
     expect((await publicar(cCliente, ping))[2], isTrue);

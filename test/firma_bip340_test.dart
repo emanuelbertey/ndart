@@ -1,7 +1,7 @@
 /// Firma Schnorr BIP-340 contra los vectores oficiales
 /// (bip-0340/test-vectors.csv, índices 0 y 1): derivación de
 /// pública, firma exacta con aux_rand fijo y verificación.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/verificar.dart';
 import 'package:test/test.dart';
@@ -29,9 +29,9 @@ void main() {
 
   test('vectores oficiales: pública, firma exacta y verificación', () {
     for (final (secreta, publica, aux, mensaje, firma) in vectores) {
-      final claves = ClavesNostr.desdePrivada(secreta);
-      expect(claves.publica, publica);
-      expect(claves.firmar(hexABytes(mensaje), aux: hexABytes(aux)),
+      final claves = NostrKeys.fromPrivateKey(secreta);
+      expect(claves.publicKey, publica);
+      expect(claves.sign(hexABytes(mensaje), aux: hexABytes(aux)),
           firma);
       expect(verificarFirma(publica, hexABytes(mensaje), firma), isTrue);
       // Mensaje o firma tocados no verifican.

@@ -20,14 +20,14 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
   // In a running relay this is its persistent identity key;
   // here a fresh key pair stands in for it.
-  final relay = ClavesNostr.generar();
-  final member = ClavesNostr.generar();
+  final relay = NostrKeys.generate();
+  final member = NostrKeys.generate();
 
   // The author is the relay, never the member. The role id
   // ("admin") refers to a kind 33534 role definition; omit
@@ -38,7 +38,7 @@ void main() {
     content: '',
     tags: [
       ['-'],
-      ['member', member.publica, 'admin'],
+      ['member', member.publicKey, 'admin'],
     ],
   );
 

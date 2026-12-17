@@ -4,7 +4,7 @@
 /// cita con tag `q`. REQ con ids+#e trae el hilo completo,
 /// REQ authors/kinds y `#q` filtran, y la anidada llega en vivo
 /// por una suscripción `#e` abierta. NIP-11 declara 10.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -14,9 +14,9 @@ void main() {
   test('NIP-10: hilo kind 1 root/reply, cita q, en vivo', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final carla = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final carla = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -34,8 +34,8 @@ void main() {
         kind: 1,
         content: 'amargo, obvio',
         tags: [
-          ['e', raiz.id, '', 'root', ana.publica],
-          ['p', ana.publica],
+          ['e', raiz.id, '', 'root', ana.publicKey],
+          ['p', ana.publicKey],
         ],
         createdAt: ahora + 1);
     expect((await publicar(cBeto, respuesta))[2], isTrue);
@@ -67,10 +67,10 @@ void main() {
         kind: 1,
         content: 'amargo y con yuyos',
         tags: [
-          ['e', raiz.id, '', 'root', ana.publica],
-          ['e', respuesta.id, '', 'reply', beto.publica],
-          ['p', ana.publica],
-          ['p', beto.publica],
+          ['e', raiz.id, '', 'root', ana.publicKey],
+          ['e', respuesta.id, '', 'reply', beto.publicKey],
+          ['p', ana.publicKey],
+          ['p', beto.publicKey],
         ],
         createdAt: ahora + 2);
     expect((await publicar(cCarla, anidada))[2], isTrue);
@@ -88,8 +88,8 @@ void main() {
         kind: 1,
         content: 'esto: nostr:nevent1ejemplo',
         tags: [
-          ['q', respuesta.id, '', beto.publica],
-          ['p', beto.publica],
+          ['q', respuesta.id, '', beto.publicKey],
+          ['p', beto.publicKey],
         ],
         createdAt: ahora + 3);
     expect((await publicar(cAna, cita))[2], isTrue);
@@ -124,19 +124,19 @@ void main() {
     // Tags preservados tal cual: marcadores root/reply y p.
     final porId = {for (final e in hilo) e['id'] as String: e};
     expect(porId[respuesta.id]!['tags'], [
-      ['e', raiz.id, '', 'root', ana.publica],
-      ['p', ana.publica],
+      ['e', raiz.id, '', 'root', ana.publicKey],
+      ['p', ana.publicKey],
     ]);
     expect(porId[anidada.id]!['tags'], [
-      ['e', raiz.id, '', 'root', ana.publica],
-      ['e', respuesta.id, '', 'reply', beto.publica],
-      ['p', ana.publica],
-      ['p', beto.publica],
+      ['e', raiz.id, '', 'root', ana.publicKey],
+      ['e', respuesta.id, '', 'reply', beto.publicKey],
+      ['p', ana.publicKey],
+      ['p', beto.publicKey],
     ]);
 
     // REQ authors/kinds: solo las notas de Beto.
     var r = await pedir(lector, 'q-beto', {
-      'authors': [beto.publica],
+      'authors': [beto.publicKey],
       'kinds': [1]
     });
     expect(r.eventos.map((e) => e['id']), [respuesta.id]);
@@ -149,14 +149,14 @@ void main() {
     print('cita #q: ${r.eventos.map((e) => e['content']).toList()}');
     expect(r.eventos.map((e) => e['id']), [cita.id]);
     expect(r.eventos.single['tags'], [
-      ['q', respuesta.id, '', beto.publica],
-      ['p', beto.publica],
+      ['q', respuesta.id, '', beto.publicKey],
+      ['p', beto.publicKey],
     ]);
 
     // REQ #p: notas que involucran a Beto (anidada + cita).
     r = await pedir(lector, 'q-p', {
       'kinds': [1],
-      '#p': [beto.publica]
+      '#p': [beto.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {anidada.id, cita.id});
 

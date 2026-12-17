@@ -12,7 +12,7 @@
 /// plano. NIP-11 declara 85 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
@@ -23,9 +23,9 @@ void main() {
   test('NIP-85: aserciones 30382-30385 y proveedores 10040', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final proveedor = ClavesNostr.generar();
-    final otroProveedor = ClavesNostr.generar();
-    final ana = ClavesNostr.generar();
+    final proveedor = NostrKeys.generate();
+    final otroProveedor = NostrKeys.generate();
+    final ana = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cProv = await rt.conectar();
     final cAna = await rt.conectar();
@@ -47,8 +47,8 @@ void main() {
         kind: 30382,
         content: '',
         tags: [
-          ['d', ana.publica],
-          ['p', ana.publica, 'wss://relay.example.com'],
+          ['d', ana.publicKey],
+          ['p', ana.publicKey, 'wss://relay.example.com'],
           ['rank', '89'],
           ['followers', '1234'],
           ['active_hours_start', '9'],
@@ -68,7 +68,7 @@ void main() {
         kind: 30382,
         content: '',
         tags: [
-          ['d', ana.publica],
+          ['d', ana.publicKey],
           ['rank', '91'],
         ],
         createdAt: ahora + 1);
@@ -91,7 +91,7 @@ void main() {
           ['zap_amount', '2100'],
         ],
         createdAt: ahora + 3);
-    final coordenada = '30023:${ana.publica}:mi-articulo';
+    final coordenada = '30023:${ana.publicKey}:mi-articulo';
     final sobreArticulo = Event.create(proveedor,
         kind: 30384,
         content: '',
@@ -125,10 +125,10 @@ void main() {
         kind: 10040,
         content: '',
         tags: [
-          ['30382:rank', proveedor.publica, 'wss://nip85.example.com'],
-          ['30382:rank', otroProveedor.publica, 'wss://otro.example.com'],
-          ['30382:zap_amt_sent', proveedor.publica, 'wss://nip85.example.com'],
-          ['30385:rank', proveedor.publica, 'wss://nip85.example.com'],
+          ['30382:rank', proveedor.publicKey, 'wss://nip85.example.com'],
+          ['30382:rank', otroProveedor.publicKey, 'wss://otro.example.com'],
+          ['30382:zap_amt_sent', proveedor.publicKey, 'wss://nip85.example.com'],
+          ['30385:rank', proveedor.publicKey, 'wss://nip85.example.com'],
         ],
         createdAt: ahora + 6);
     expect((await publicar(cAna, proveedores))[2], isTrue);
@@ -136,12 +136,12 @@ void main() {
     // 10040 privado de otro usuario: lista cifrada NIP-44 a
     // su propia clave, sin tags públicos.
     final listaPrivada = jsonEncode([
-      ['30383:rank', proveedor.publica, 'wss://nip85.example.com'],
+      ['30383:rank', proveedor.publicKey, 'wss://nip85.example.com'],
     ]);
     final privado = Event.create(otroProveedor,
         kind: 10040,
         content: cifrarParaNip44(
-            listaPrivada, otroProveedor.privada, otroProveedor.publica),
+            listaPrivada, otroProveedor.privateKey, otroProveedor.publicKey),
         createdAt: ahora + 7);
     expect((await publicar(cProv, privado))[2], isTrue);
 
@@ -149,7 +149,7 @@ void main() {
     // #d (sujeto), #p (hint) y #k (tipo NIP-73 de 30385).
     var r = await pedir(cLector, 'q1', {
       'kinds': [30382],
-      '#d': [ana.publica]
+      '#d': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [sobreAnaV2.id]);
     r = await pedir(cLector, 'q2', {
@@ -164,13 +164,13 @@ void main() {
     expect(r.eventos.map((e) => e['id']), [sobreLibro.id]);
     r = await pedir(cLector, 'q4', {
       'kinds': [10040],
-      'authors': [ana.publica, otroProveedor.publica]
+      'authors': [ana.publicKey, otroProveedor.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {proveedores.id, privado.id});
     final servidoPrivado = r.eventos.firstWhere((e) => e['id'] == privado.id);
     expect(
         descifrarDeNip44(servidoPrivado['content'] as String,
-            otroProveedor.privada, otroProveedor.publica),
+            otroProveedor.privateKey, otroProveedor.publicKey),
         listaPrivada);
     print('REQ: reemplazo vigente, #d/#k exactos, 10040 '
         'público y privado descifra');
@@ -198,7 +198,7 @@ void main() {
         'rank 101',
         30382,
         [
-          ['d', ana.publica],
+          ['d', ana.publicKey],
           ['rank', '101']
         ],
         ''
@@ -207,7 +207,7 @@ void main() {
         'rank no entero',
         30382,
         [
-          ['d', ana.publica],
+          ['d', ana.publicKey],
           ['rank', 'ochenta']
         ],
         ''
@@ -216,7 +216,7 @@ void main() {
         'followers duplicado',
         30382,
         [
-          ['d', ana.publica],
+          ['d', ana.publicKey],
           ['followers', '1'],
           ['followers', '2']
         ],
@@ -235,7 +235,7 @@ void main() {
         'sin resultado',
         30382,
         [
-          ['d', ana.publica],
+          ['d', ana.publicKey],
           ['alt', 'aserción']
         ],
         ''
@@ -244,8 +244,8 @@ void main() {
         'p de otro sujeto',
         30382,
         [
-          ['d', ana.publica],
-          ['p', proveedor.publica],
+          ['d', ana.publicKey],
+          ['p', proveedor.publicKey],
           ['rank', '1']
         ],
         ''
@@ -254,8 +254,8 @@ void main() {
         'hint p http',
         30382,
         [
-          ['d', ana.publica],
-          ['p', ana.publica, 'https://relay.example.com'],
+          ['d', ana.publicKey],
+          ['p', ana.publicKey, 'https://relay.example.com'],
           ['rank', '1']
         ],
         ''
@@ -264,7 +264,7 @@ void main() {
         'horas activas 25',
         30382,
         [
-          ['d', ana.publica],
+          ['d', ana.publicKey],
           ['active_hours_start', '25']
         ],
         ''
@@ -273,7 +273,7 @@ void main() {
         '30384 coordenada kind 1',
         30384,
         [
-          ['d', '1:${ana.publica}:x'],
+          ['d', '1:${ana.publicKey}:x'],
           ['rank', '1']
         ],
         ''
@@ -311,7 +311,7 @@ void main() {
         '10040 kind malo',
         10040,
         [
-          ['30386:rank', proveedor.publica, 'wss://x.example.com']
+          ['30386:rank', proveedor.publicKey, 'wss://x.example.com']
         ],
         ''
       ),
@@ -319,7 +319,7 @@ void main() {
         '10040 tag de otro kind',
         10040,
         [
-          ['30383:followers', proveedor.publica, 'wss://x.example.com']
+          ['30383:followers', proveedor.publicKey, 'wss://x.example.com']
         ],
         ''
       ),
@@ -335,7 +335,7 @@ void main() {
         '10040 relay http',
         10040,
         [
-          ['30382:rank', proveedor.publica, 'https://x.example.com']
+          ['30382:rank', proveedor.publicKey, 'https://x.example.com']
         ],
         ''
       ),
@@ -343,7 +343,7 @@ void main() {
         '10040 sin relay',
         10040,
         [
-          ['30382:rank', proveedor.publica]
+          ['30382:rank', proveedor.publicKey]
         ],
         ''
       ),
@@ -351,8 +351,8 @@ void main() {
         '10040 duplicada',
         10040,
         [
-          ['30382:rank', proveedor.publica, 'wss://x.example.com'],
-          ['30382:rank', proveedor.publica, 'wss://x.example.com'],
+          ['30382:rank', proveedor.publicKey, 'wss://x.example.com'],
+          ['30382:rank', proveedor.publicKey, 'wss://x.example.com'],
         ],
         ''
       ),

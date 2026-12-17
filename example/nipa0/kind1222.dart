@@ -14,12 +14,12 @@
 //
 //   dart run example/nipa0/kind1222.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/voice.dart';
 
 void main() {
-  final autor = ClavesNostr.generar();
+  final autor = NostrKeys.generate();
   const url = 'https://example.com/voice.m4a';
 
   final voz = Event.create(

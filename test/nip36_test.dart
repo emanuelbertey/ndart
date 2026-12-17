@@ -6,7 +6,7 @@
 /// nada, eso es del cliente). Rechazos sin guardar: aviso
 /// duplicado, tercer elemento, motivo vacío o solo espacios.
 /// NIP-11 declara 36 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -16,8 +16,8 @@ void main() {
   test('NIP-36: content-warning con motivo opcional', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();

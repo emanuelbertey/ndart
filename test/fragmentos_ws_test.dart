@@ -11,7 +11,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/config_relay.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
@@ -307,7 +307,7 @@ void main() {
       final contenido =
           List.generate(5001, (i) => String.fromCharCode(97 + i % 26)).join();
       final evento =
-          Event.create(ClavesNostr.generar(), kind: 1, content: contenido);
+          Event.create(NostrKeys.generate(), kind: 1, content: contenido);
       crudoGrande.socket.add(
           frame(true, 1, utf8.encode(jsonEncode(['EVENT', evento.toJson()]))));
       final (opcode, payload) = await crudoGrande.siguienteFrame();

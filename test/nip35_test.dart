@@ -14,7 +14,7 @@
 /// repetido, comentario sin contenido/sin e/e roto/marcador
 /// roto/dos root/dos reply/reply sin root/p roto. NIP-11
 /// declara 35 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -24,8 +24,8 @@ void main() {
   test('NIP-35: torrent 2003, comentario 2004 y rechazos', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -100,8 +100,8 @@ void main() {
         kind: 2004,
         content: 'se baja rápido, gracias',
         tags: [
-          ['e', torrent.id, 'wss://relay.example.com', 'root', ana.publica],
-          ['p', ana.publica],
+          ['e', torrent.id, 'wss://relay.example.com', 'root', ana.publicKey],
+          ['p', ana.publicKey],
         ],
         createdAt: ahora + 2);
     expect((await publicar(cBeto, comentario))[2], isTrue);
@@ -110,8 +110,8 @@ void main() {
         content: 'de nada',
         tags: [
           ['e', torrent.id, '', 'root'],
-          ['e', comentario.id, '', 'reply', beto.publica],
-          ['p', beto.publica],
+          ['e', comentario.id, '', 'reply', beto.publicKey],
+          ['p', beto.publicKey],
         ],
         createdAt: ahora + 3);
     expect((await publicar(cAna, respuesta))[2], isTrue);

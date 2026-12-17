@@ -19,11 +19,11 @@
 //   dart run example/nip52/kind31922.dart
 
 import 'package:ndart/calendar.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
 
   final valid = Event.create(
     claves,

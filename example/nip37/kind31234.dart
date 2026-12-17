@@ -24,12 +24,12 @@
 import 'dart:convert';
 
 import 'package:ndart/draft.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 
 void main() {
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
   final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // The unsigned article being drafted, as JSON. It is only
@@ -47,7 +47,7 @@ void main() {
   final borrador = Event.create(
     claves,
     kind: 31234,
-    content: cifrarParaNip44(borradorJson, claves.privada, claves.publica),
+    content: cifrarParaNip44(borradorJson, claves.privateKey, claves.publicKey),
     tags: [
       ['d', 'draft-1'],
       ['k', '30023'],
@@ -59,7 +59,7 @@ void main() {
   print('is a NIP-37 kind: ${isDraft(borrador.kind)}');
   print('draft valid: ${invalidDraftReason(borrador) == null}');
   print('decrypts back: '
-      '${descifrarDeNip44(borrador.content, claves.privada, claves.publica) == borradorJson}');
+      '${descifrarDeNip44(borrador.content, claves.privateKey, claves.publicKey) == borradorJson}');
 
   // Deleting the draft: same `d`, empty content. Other
   // devices of the author read this as "draft deleted".

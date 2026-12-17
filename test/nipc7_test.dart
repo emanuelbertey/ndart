@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -22,8 +22,8 @@ void main() {
     final url = 'ws://127.0.0.1:${relay.puerto}';
     final ana = ClienteWs(await WebSocket.connect(url));
     final beto = ClienteWs(await WebSocket.connect(url));
-    final clavesAna = ClavesNostr.generar();
-    final clavesBeto = ClavesNostr.generar();
+    final clavesAna = NostrKeys.generate();
+    final clavesBeto = NostrKeys.generate();
 
     Future<List<dynamic>> publicar(ClienteWs c, Event e) async {
       c.enviar(['EVENT', e.toJson()]);
@@ -70,7 +70,7 @@ void main() {
         content: 'nostr:nevent1ejemplo\nhola ana',
         tags: [
           ['h', 'general'],
-          ['q', hola.id, url, clavesAna.publica],
+          ['q', hola.id, url, clavesAna.publicKey],
         ]);
     // Beto también recibe su propio mensaje por la suscripción;
     // el OK y el EVENT pueden llegar en cualquier orden.

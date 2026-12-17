@@ -11,13 +11,13 @@
 //
 //   dart run example/nip29/kind39003.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
   // The relay publishes the roles it supports for group
   // "club": admins manage everything, moderators only delete.
-  final relay = ClavesNostr.generar();
+  final relay = NostrKeys.generate();
   final roles = Event.create(
     relay,
     kind: 39003,

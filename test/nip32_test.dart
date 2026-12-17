@@ -6,7 +6,7 @@
 /// o marca no declarada con L presente, e/p no hex64, a no
 /// coordenada, r no URL, t vacío, L/l vacíos, auto-reporte con
 /// marca ajena); NIP-11 declara 32 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -16,8 +16,8 @@ void main() {
   test('NIP-32: etiquetas kind 1985 y auto-reporte L/l', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar(); // autora etiquetada
-    final beto = ClavesNostr.generar(); // etiqueta
+    final ana = NostrKeys.generate(); // autora etiquetada
+    final beto = NostrKeys.generate(); // etiqueta
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -46,7 +46,7 @@ void main() {
           ['L', 'license'],
           ['l', 'MIT', 'license'],
           ['e', nota.id, 'ws://127.0.0.1'],
-          ['p', ana.publica, 'ws://127.0.0.1'],
+          ['p', ana.publicKey, 'ws://127.0.0.1'],
         ],
         createdAt: ahora + 1);
     expect((await publicar(cBeto, licencia))[2], isTrue);
@@ -64,14 +64,14 @@ void main() {
         tags: [
           ['L', '#t'],
           ['l', 'permies', '#t'],
-          ['p', ana.publica],
-          ['p', beto.publica],
+          ['p', ana.publicKey],
+          ['p', beto.publicKey],
         ],
         createdAt: ahora + 2);
     expect((await publicar(cBeto, tema))[2], isTrue);
 
     // 3) Objetivos r (URL), a (coordenada) y t (tema) en un 1985.
-    final coord = '30023:${ana.publica}:mi-articulo';
+    final coord = '30023:${ana.publicKey}:mi-articulo';
     final varios = Event.create(beto,
         kind: 1985,
         content: '',
@@ -270,7 +270,7 @@ void main() {
     }
     final r = await pedir(cLector, 'q-todos', {
       'kinds': [1985],
-      'authors': [beto.publica]
+      'authors': [beto.publicKey]
     });
     expect(r.eventos, hasLength(4),
         reason: 'solo las 4 etiquetas válidas quedaron guardadas');

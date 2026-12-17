@@ -22,16 +22,16 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nutzap.dart';
 
 void main() {
-  final sender = ClavesNostr.generar();
-  final recipient = ClavesNostr.generar();
+  final sender = NostrKeys.generate();
+  final recipient = NostrKeys.generate();
   // The recipient's wallet key from their 10019, never their
   // Nostr identity.
-  final wallet = ClavesNostr.generar();
+  final wallet = NostrKeys.generate();
 
   String proof(String secret) => jsonEncode({
         'amount': 2,
@@ -41,7 +41,7 @@ void main() {
       });
   final lockedSecret = jsonEncode([
     'P2PK',
-    {'nonce': '11' * 32, 'data': '02${wallet.publica}'},
+    {'nonce': '11' * 32, 'data': '02${wallet.publicKey}'},
   ]);
 
   final valid = Event.create(
@@ -52,7 +52,7 @@ void main() {
       ['proof', proof(lockedSecret)],
       ['unit', 'sat'],
       ['u', 'https://mint.ejemplo.com'],
-      ['p', recipient.publica],
+      ['p', recipient.publicKey],
     ],
   );
   // Null means well formed (or not a NIP-61 kind).
@@ -69,7 +69,7 @@ void main() {
       // spend this proof.
       ['proof', proof('plain-secret')],
       ['u', 'https://mint.ejemplo.com'],
-      ['p', recipient.publica],
+      ['p', recipient.publicKey],
     ],
   );
   print('invalid event rejected for: '

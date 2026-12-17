@@ -13,7 +13,7 @@
 /// duplicado, image rota/dimensión rota/repetida, g roto/
 /// repetido, e/a rotos o repetidos; NIP-11 declara 99
 /// (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -23,8 +23,8 @@ void main() {
   test('NIP-99: clasificado completo, sold reemplaza, filtros', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -52,7 +52,7 @@ void main() {
           ['status', status],
           ['g', '6gydj'],
           ['e', 'b' * 64, 'wss://relay.example.com'],
-          ['a', '30023:${beto.publica}:guia-bicis', 'wss://relay.example.com'],
+          ['a', '30023:${beto.publicKey}:guia-bicis', 'wss://relay.example.com'],
         ];
 
     final completo = Event.create(ana,
@@ -238,8 +238,8 @@ void main() {
         'a repetido',
         'texto',
         [
-          ...con(['a', '30023:${beto.publica}:guia']),
-          ['a', '30023:${beto.publica}:guia']
+          ...con(['a', '30023:${beto.publicKey}:guia']),
+          ['a', '30023:${beto.publicKey}:guia']
         ]
       ),
     ];

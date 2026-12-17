@@ -5,7 +5,7 @@
 /// r, r no ws(s), marcador desconocido, relay repetido
 /// (también disfrazado con barra final), content no vacío.
 /// NIP-11 declara 65 y 66.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -15,8 +15,8 @@ void main() {
   test('NIP-65: lista 10002 en vivo, reemplazo y rechazos', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final alice = ClavesNostr.generar();
-    final otro = ClavesNostr.generar();
+    final alice = NostrKeys.generate();
+    final otro = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final c = await rt.conectar();
     final lector = await rt.conectar();
@@ -29,7 +29,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Event lista(ClavesNostr quien, List<List<String>> tags,
+    Event lista(NostrKeys quien, List<List<String>> tags,
             {int ts = 0, String content = ''}) =>
         Event.create(quien,
             kind: 10002,
@@ -69,7 +69,7 @@ void main() {
 
     final pedido = await pedir(c, 'q', {
       'kinds': [10002],
-      'authors': [alice.publica],
+      'authors': [alice.publicKey],
     });
     expect(pedido.eventos.single['id'], v2.id);
     final porR = await pedir(c, 'qr', {
@@ -104,7 +104,7 @@ void main() {
     }
     final sigue = await pedir(c, 'q2', {
       'kinds': [10002],
-      'authors': [alice.publica],
+      'authors': [alice.publicKey],
     });
     expect(sigue.eventos.single['id'], v2.id);
 

@@ -16,12 +16,12 @@
 //
 //   dart run example/nip39/kind10011.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/external_identities.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // Two claims: a GitHub user proved by a gist id, and a

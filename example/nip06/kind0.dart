@@ -22,7 +22,7 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip06.dart';
 import 'package:ndart/nip19.dart';
@@ -35,12 +35,12 @@ void main() {
   // Account 0 is the default; the account index and an
   // optional passphrase each yield a different key.
   final derived = derivarClaveNip06(phrase);
-  print('public key: ${derived.publica}');
-  print('npub: ${encodeNpub(derived.publica)}');
+  print('public key: ${derived.publicKey}');
+  print('npub: ${encodeNpub(derived.publicKey)}');
 
   // The derived private key signs like any other key; a
   // kind 0 profile is the usual first event for an identity.
-  final keys = ClavesNostr.desdePrivada(derived.privada);
+  final keys = NostrKeys.fromPrivateKey(derived.privateKey);
   final profile = Event.create(
     keys,
     kind: 0,
@@ -48,7 +48,7 @@ void main() {
     tags: [],
   );
   print('kind 0 event id: ${profile.id}');
-  print('kind 0 author matches: ${profile.pubkey == derived.publica}');
+  print('kind 0 author matches: ${profile.pubkey == derived.publicKey}');
 
   // One changed word breaks the BIP39 checksum, so the
   // phrase is rejected instead of deriving a wrong key.

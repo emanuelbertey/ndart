@@ -1,5 +1,5 @@
 /// NIP-67: EOSE con pista finish/more/auth; auth exige AUTH antes.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -8,7 +8,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-67 finish y more', () async {
     final t = await levantar();
-    final yo = ClavesNostr.generar();
+    final yo = NostrKeys.generate();
     final cli = await t.conectar();
     for (var i = 0; i < 3; i++) {
       await publicar(cli, Event.create(yo, kind: 1, content: 'n$i'));
@@ -30,8 +30,8 @@ void main() {
 
   test('NIP-67 auth con AUTH antes del EOSE', () async {
     final t = await levantar();
-    final ana = ClavesNostr.generar();
-    final envoltorio = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final envoltorio = NostrKeys.generate();
     final cli = await t.conectar();
     await publicar(
         cli,
@@ -40,7 +40,7 @@ void main() {
             content:
                 'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
             tags: [
-              ['p', ana.publica]
+              ['p', ana.publicKey]
             ]));
     // Filter amplio anónimo: no ve el 1059, EOSE trae auth y
     // el AUTH llegó antes (pedir lo salta, acá lo verificamos crudo).
@@ -58,8 +58,8 @@ void main() {
     // REQ anónimo juntando todos los destinatarios 1059; un
     // filtro que no puede matchear 1059 no debe dispararla.
     final t = await levantar();
-    final ana = ClavesNostr.generar();
-    final envoltorio = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final envoltorio = NostrKeys.generate();
     final cli = await t.conectar();
     await publicar(
         cli,
@@ -68,7 +68,7 @@ void main() {
             content:
                 'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
             tags: [
-              ['p', ana.publica]
+              ['p', ana.publicKey]
             ]));
     cli.enviar([
       'REQ',

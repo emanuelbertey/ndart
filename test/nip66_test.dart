@@ -10,7 +10,7 @@
 /// mayúscula/repetido. NIP-11 declara 65 y 66.
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -20,8 +20,8 @@ void main() {
   test('NIP-66: 30166/10166 en vivo, reemplazo y rechazos', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final monitor = ClavesNostr.generar();
-    final otro = ClavesNostr.generar();
+    final monitor = NostrKeys.generate();
+    final otro = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final c = await rt.conectar();
     final lector = await rt.conectar();
@@ -34,7 +34,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Event descubrimiento(ClavesNostr quien, List<List<String>> tags,
+    Event descubrimiento(NostrKeys quien, List<List<String>> tags,
             {int ts = 0, String content = ''}) =>
         Event.create(quien,
             kind: 30166,
@@ -157,7 +157,7 @@ void main() {
     }
     final sigue = await pedir(c, 'q2', {
       'kinds': [30166],
-      'authors': [monitor.publica],
+      'authors': [monitor.publicKey],
     });
     expect(sigue.eventos.single['id'], v2.id);
 

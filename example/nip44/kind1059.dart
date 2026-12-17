@@ -15,19 +15,19 @@
 //
 //   dart run example/nip44/kind1059.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/nip44.dart';
 
 void main() {
-  final sender = ClavesNostr.generar();
-  final recipient = ClavesNostr.generar();
+  final sender = NostrKeys.generate();
+  final recipient = NostrKeys.generate();
 
   // The payload that would sit in the kind 1059 content.
-  final payload = cifrarParaNip44('hola', sender.privada, recipient.publica);
+  final payload = cifrarParaNip44('hola', sender.privateKey, recipient.publicKey);
   print('payload: $payload');
   print('valid payload: ${esPayloadNip44Valido(payload)}');
 
   // Only the recipient (or the sender) can open it.
-  final opened = descifrarDeNip44(payload, recipient.privada, sender.publica);
+  final opened = descifrarDeNip44(payload, recipient.privateKey, sender.publicKey);
   print('opened: $opened');
 }

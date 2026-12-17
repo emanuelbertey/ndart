@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
 import 'package:ndart/autenticacion.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/limites.dart';
 import 'package:ndart/relay.dart';
@@ -50,7 +50,7 @@ void main() {
     await relay.escuchar(puerto: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
     final cliente = ClienteWs(ws);
-    final ana = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
 
     cliente.enviar([
       'REQ',

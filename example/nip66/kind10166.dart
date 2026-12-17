@@ -22,19 +22,19 @@
 import 'dart:io';
 
 import 'package:ndart/config_relay.dart';
-import 'package:ndart/identidad.dart';
+import 'package:ndart/identity.dart';
 import 'package:ndart/publicacion_relay.dart';
 
 Future<void> main() async {
   final dir = await Directory.systemTemp.createTemp('ndart_ejemplo_');
   try {
-    final identidad = IdentidadRelay.cargarOCrear('${dir.path}/identidad.key');
+    final identidad = RelayIdentity.loadOrCreate('${dir.path}/identidad.key');
 
     // Default: auto_push off, so no self-events and
     // publishing is a no-op that opens no connection.
     final apagada = PublicacionRelay(const ConfigRelay(), identidad);
     print('off, self-events: ${apagada.eventosPropios().length}');
-    print('off, accepted OKs: ${await apagada.publicarAhora()}');
+    print('off, accepted OKs: ${await apagada.publicKeyrAhora()}');
 
     // On, with an own URL: the three self-events are
     // built and signed. Publishing them to the seed

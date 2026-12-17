@@ -19,12 +19,12 @@
 //
 //   dart run example/nip31/kind7777.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/alt_summary.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
 
   // A custom kind with unreadable content: the `alt` tag is
   // the fallback a kind-1 client would display.

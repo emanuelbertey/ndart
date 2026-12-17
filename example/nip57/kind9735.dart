@@ -28,7 +28,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/zap.dart';
@@ -90,20 +90,20 @@ String _bolt11(String hrp, String description, List<int> preimage) {
 }
 
 void main() {
-  final sender = ClavesNostr.generar();
-  final recipient = ClavesNostr.generar();
-  final lnurlServer = ClavesNostr.generar();
+  final sender = NostrKeys.generate();
+  final recipient = NostrKeys.generate();
+  final lnurlServer = NostrKeys.generate();
 
   // The note being zapped, with zap splits: the recipient
   // shares with a co-author, weights 2 and 1.
-  final coAuthor = ClavesNostr.generar();
+  final coAuthor = NostrKeys.generate();
   final note = Event.create(
     recipient,
     kind: 1,
     content: 'A relay in Dart, zaps welcome.',
     tags: [
-      ['zap', recipient.publica, 'wss://relay.ejemplo.com', '2'],
-      ['zap', coAuthor.publica, 'wss://relay.ejemplo.com', '1'],
+      ['zap', recipient.publicKey, 'wss://relay.ejemplo.com', '2'],
+      ['zap', coAuthor.publicKey, 'wss://relay.ejemplo.com', '1'],
     ],
   );
   print('note with zap splits rejected for: '
@@ -118,7 +118,7 @@ void main() {
     tags: [
       ['relays', 'wss://relay.ejemplo.com'],
       ['amount', '1000'],
-      ['p', recipient.publica],
+      ['p', recipient.publicKey],
       ['e', note.id],
     ],
   );
@@ -135,8 +135,8 @@ void main() {
         tags: [
           ['bolt11', invoice],
           ['description', desc],
-          ['p', recipient.publica],
-          ['P', sender.publica],
+          ['p', recipient.publicKey],
+          ['P', sender.publicKey],
           ['e', note.id],
           ['preimage', bytesAHex(preimage)],
         ],

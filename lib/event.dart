@@ -9,7 +9,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-import 'claves.dart';
+import 'keys.dart';
 import 'hex.dart';
 import 'cache_lru.dart';
 import 'config_relay.dart';
@@ -185,24 +185,24 @@ class Event {
 
   /// Crea y firma un evento nuevo.
   ///
-  /// Builds a new event signed with [claves]: fills in the
+  /// Builds a new event signed with [keys]: fills in the
   /// current time unless [createdAt] is given, computes
   /// the id, and Schnorr-signs it. See
   /// `example/nip01/kind1.dart` for a runnable kind 1 note.
   ///
   factory Event.create(
-    ClavesNostr claves, {
+    NostrKeys keys, {
     required int kind,
     required String content,
     List<List<String>> tags = const [],
     int? createdAt,
   }) {
     final ts = createdAt ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final id = computeId(claves.publica, ts, kind, tags, content);
-    final sig = claves.firmar(hexABytes(id));
+    final id = computeId(keys.publicKey, ts, kind, tags, content);
+    final sig = keys.sign(hexABytes(id));
     return Event(
       id: id,
-      pubkey: claves.publica,
+      pubkey: keys.publicKey,
       createdAt: ts,
       kind: kind,
       tags: tags,

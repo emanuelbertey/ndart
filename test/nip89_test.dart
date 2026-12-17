@@ -20,7 +20,7 @@
 /// NIP-11 declara 89 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -30,9 +30,9 @@ void main() {
   test('NIP-89: ficha 31990, recomendación 31989, tag client', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final app = ClavesNostr.generar();
-    final otra = ClavesNostr.generar();
-    final ana = ClavesNostr.generar();
+    final app = NostrKeys.generate();
+    final otra = NostrKeys.generate();
+    final ana = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cApp = await rt.conectar();
     final cOtra = await rt.conectar();
@@ -60,8 +60,8 @@ void main() {
           ['d', 'zapstr'],
           ['k', '31337'],
           ['k', '30023'],
-          ['latest', '35128:${app.publica}:sitio', 'wss://relay.example.com'],
-          ['next', '35128:${app.publica}:sitio-v2'],
+          ['latest', '35128:${app.publicKey}:sitio', 'wss://relay.example.com'],
+          ['next', '35128:${app.publicKey}:sitio-v2'],
           ['web', 'https://zapstr.example.com/a/<bech32>', 'naddr'],
           ['web', 'https://zapstr.example.com/p/<bech32>', 'nprofile'],
           ['web', 'https://zapstr.example.com/e/<bech32>'],
@@ -89,8 +89,8 @@ void main() {
     expect((await publicar(cOtra, minima))[2], isTrue);
 
     // Ana recomienda ambas para kind 31337.
-    final coordApp = '31990:${app.publica}:zapstr';
-    final coordOtra = '31990:${otra.publica}:otra-app';
+    final coordApp = '31990:${app.publicKey}:zapstr';
+    final coordOtra = '31990:${otra.publicKey}:otra-app';
     final recomendacion = Event.create(ana,
         kind: 31989,
         content: '',
@@ -240,7 +240,7 @@ void main() {
         '',
         [
           ['d', '31337'],
-          ['a', '30023:${app.publica}:zapstr']
+          ['a', '30023:${app.publicKey}:zapstr']
         ]
       ),
       (
@@ -258,7 +258,7 @@ void main() {
         '',
         [
           ['d', '31337'],
-          ['a', '31990:${app.publica}:']
+          ['a', '31990:${app.publicKey}:']
         ]
       ),
       (
@@ -409,7 +409,7 @@ void main() {
         [
           ['d', 'roto-latest'],
           ['k', '1'],
-          ['latest', '31990:${app.publica}:sitio']
+          ['latest', '31990:${app.publicKey}:sitio']
         ]
       ),
       (
@@ -419,7 +419,7 @@ void main() {
         [
           ['d', 'roto-latest2'],
           ['k', '1'],
-          ['latest', '35128:${app.publica}:sitio', 'https://relay.example.com']
+          ['latest', '35128:${app.publicKey}:sitio', 'https://relay.example.com']
         ]
       ),
       (
@@ -429,8 +429,8 @@ void main() {
         [
           ['d', 'roto-next'],
           ['k', '1'],
-          ['next', '35128:${app.publica}:v2'],
-          ['next', '35128:${app.publica}:v3']
+          ['next', '35128:${app.publicKey}:v2'],
+          ['next', '35128:${app.publicKey}:v3']
         ]
       ),
       (
@@ -491,7 +491,7 @@ void main() {
         1,
         'nota',
         [
-          ['client', 'Zapstr', '30023:${app.publica}:zapstr']
+          ['client', 'Zapstr', '30023:${app.publicKey}:zapstr']
         ]
       ),
       (

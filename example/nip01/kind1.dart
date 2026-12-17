@@ -11,13 +11,13 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
   // A fresh key pair. In a real client the private key is
   // stored by the user and never sent anywhere.
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
 
   // Event.create fills in created_at, computes the id as
   // the SHA-256 of the NIP-01 serialization, and signs it.

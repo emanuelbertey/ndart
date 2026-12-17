@@ -8,7 +8,7 @@
 /// p); NIP-11 declara 28 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -18,9 +18,9 @@ void main() {
   test('NIP-28: canal 40/41, mensajes 42, ocultar 43, silenciar 44', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final caro = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final caro = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -81,7 +81,7 @@ void main() {
         tags: [
           ['e', canal.id, rt.url, 'root'],
           ['e', mensaje.id, rt.url, 'reply'],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
         ],
         createdAt: ahora + 3);
     expect((await publicar(cCaro, respuesta))[2], isTrue);
@@ -105,7 +105,7 @@ void main() {
         kind: 44,
         content: jsonEncode({'reason': 'spam'}),
         tags: [
-          ['p', caro.publica],
+          ['p', caro.publicKey],
         ],
         createdAt: ahora + 5);
     expect((await publicar(cAna, silenciar))[2], isTrue);
@@ -116,7 +116,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {ocultar.id});
     r = await pedir(cLector, 'q3', {
       'kinds': [44],
-      '#p': [caro.publica]
+      '#p': [caro.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {silenciar.id});
     print('ocultar 43 y silenciar 44 consultables');
@@ -213,8 +213,8 @@ void main() {
         44,
         '',
         [
-          ['p', beto.publica],
-          ['p', caro.publica],
+          ['p', beto.publicKey],
+          ['p', caro.publicKey],
         ]
       ),
       (

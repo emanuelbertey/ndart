@@ -19,7 +19,7 @@
 /// (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -29,14 +29,14 @@ void main() {
   test('NIP-82: aplicaciones de software', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final dev = ClavesNostr.generar();
-    final usuaria = ClavesNostr.generar();
+    final dev = NostrKeys.generate();
+    final usuaria = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cDev = await rt.conectar();
     final cUsuaria = await rt.conectar();
     final cLector = await rt.conectar();
     const appId = 'org.ejemplo.ndart';
-    final coordApp = '32267:${dev.publica}:$appId';
+    final coordApp = '32267:${dev.publicKey}:$appId';
     final hashCert = 'ab' * 32;
 
     List<List<String>> ficha({String nombre = 'ndart'}) => [
@@ -52,7 +52,7 @@ void main() {
           ['t', 'relay'],
           ['url', 'https://ejemplo.org/ndart'],
           ['repository', 'git@ejemplo.org:ndart.git'],
-          ['a', '30617:${dev.publica}:ndart', 'wss://relay.ejemplo.org'],
+          ['a', '30617:${dev.publicKey}:ndart', 'wss://relay.ejemplo.org'],
           ['license', 'MIT'],
         ];
 
@@ -177,7 +177,7 @@ void main() {
     expect((await publicar(cUsuaria, catalogo2))[2], isTrue);
     r = await pedir(cLector, 'q-catalogo', {
       'kinds': [10067],
-      'authors': [usuaria.publica]
+      'authors': [usuaria.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [catalogo2.id]);
 
@@ -262,7 +262,7 @@ void main() {
       ),
       (
         'a que no es repo 30617',
-        ev(32267, fichaBase()..add(['a', '30023:${dev.publica}:guia']))
+        ev(32267, fichaBase()..add(['a', '30023:${dev.publicKey}:guia']))
       ),
       (
         'license no SPDX',
@@ -332,7 +332,7 @@ void main() {
         ev(30267, [
           ['d', 's3'],
           ['f', 'linux-x86_64'],
-          ['a', '30023:${dev.publica}:guia'],
+          ['a', '30023:${dev.publicKey}:guia'],
         ])
       ),
       (

@@ -69,7 +69,7 @@ EstadoGrupo? reconstruirGrupo(Sesion sesion, String id) {
         'SELECT * FROM events WHERE kind IN (39000, 39001, 39002) '
         'AND pubkey = ? AND id IN (SELECT event_id FROM event_tags '
         "WHERE name = 'd' AND value = ?) ORDER BY kind",
-        [identidad.publica, id]);
+        [identidad.publicKey, id]);
     for (final f in metas) {
       final e = eventoGrupoDesdeFila(f);
       if (e.kind == 39000) {

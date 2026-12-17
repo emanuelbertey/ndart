@@ -18,11 +18,11 @@
 import 'dart:convert';
 
 import 'package:ndart/article.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
   final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   final articulo = Event.create(

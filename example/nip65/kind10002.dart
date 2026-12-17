@@ -17,12 +17,12 @@
 //
 //   dart run example/nip65/kind10002.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay_list.dart';
 
 void main() {
-  final me = ClavesNostr.generar();
+  final me = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // One relay for both directions, one write-only and

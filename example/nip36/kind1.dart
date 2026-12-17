@@ -17,11 +17,11 @@
 //   dart run example/nip36/kind1.dart
 
 import 'package:ndart/content_warning.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
 
   final flagged = Event.create(
     ana,

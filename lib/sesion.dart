@@ -17,7 +17,7 @@ import 'conexion_ws.dart';
 import 'event.dart';
 import 'gestion.dart';
 import 'hex.dart';
-import 'identidad.dart';
+import 'identity.dart';
 import 'filter.dart';
 import 'limites.dart';
 import 'pool_verificacion.dart';
@@ -153,7 +153,7 @@ class Sesion {
   /// Identidad del relay (firma NIP-43) y admins NIP-86 extra.
   ///
   /// Relay identity (signs NIP-43) and extra NIP-86 admins.
-  final IdentidadRelay? identidad;
+  final RelayIdentity? identidad;
   final Set<String> admins;
 
   /// URL pública del relay (ws://...), para NIP-62/86/98. Si es

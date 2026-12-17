@@ -28,13 +28,13 @@
 //
 //   dart run example/nip34/kind30617.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/git.dart';
 
 void main() {
-  final ana = ClavesNostr.generar(); // repository owner
-  final beto = ClavesNostr.generar(); // maintainer
+  final ana = NostrKeys.generate(); // repository owner
+  final beto = NostrKeys.generate(); // maintainer
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   final announcement = Event.create(
@@ -49,7 +49,7 @@ void main() {
       ['web', 'https://example.com/my-repo'],
       ['clone', 'https://example.com/my-repo.git'],
       ['relays', 'wss://relay.example.com'],
-      ['maintainers', beto.publica],
+      ['maintainers', beto.publicKey],
       // Earliest unique commit: a git commit id (hex40 for
       // SHA-1), marked `euc`.
       ['r', 'a' * 40, 'euc'],
@@ -61,7 +61,7 @@ void main() {
       '${isKindGit(announcement.kind)}');
   print('git kinds: ${kindsGit.toList()..sort()}');
   print('coordinate other events reference: '
-      '30617:${ana.publica}:my-repo');
+      '30617:${ana.publicKey}:my-repo');
   print('relay shape check: '
       '${invalidGitReason(announcement) ?? 'valid'}');
 

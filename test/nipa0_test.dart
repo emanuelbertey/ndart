@@ -8,7 +8,7 @@
 /// 1244 sin raíz/padre/K/P, padre ajeno que no es voz ni
 /// comentario. NIP-11 declara A0 en supported_nip_extensions
 /// (no es número; 65/66 no).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -18,8 +18,8 @@ void main() {
   test('NIP-A0: voz 1222 y respuesta 1244 (NIP-22)', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -76,12 +76,12 @@ void main() {
         kind: 1244,
         content: 'https://example.com/respuesta.m4a',
         tags: [
-          ['E', raiz.id, '', ana.publica],
+          ['E', raiz.id, '', ana.publicKey],
           ['K', '1222'],
-          ['P', ana.publica],
-          ['e', raiz.id, '', ana.publica],
+          ['P', ana.publicKey],
+          ['e', raiz.id, '', ana.publicKey],
           ['k', '1222'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ],
         createdAt: ahora + 2);
     expect((await publicar(cBeto, respuesta))[2], isTrue);
@@ -94,12 +94,12 @@ void main() {
         kind: 1244,
         content: 'https://example.com/otra.m4a',
         tags: [
-          ['E', raiz.id, '', ana.publica],
+          ['E', raiz.id, '', ana.publicKey],
           ['K', '1222'],
-          ['P', ana.publica],
-          ['e', respuesta.id, '', beto.publica],
+          ['P', ana.publicKey],
+          ['e', respuesta.id, '', beto.publicKey],
           ['k', '1244'],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           [
             'imeta',
             'url https://example.com/otra.m4a',
@@ -166,9 +166,9 @@ void main() {
         1244,
         'https://example.com/r.m4a',
         [
-          ['e', raiz.id, '', ana.publica],
+          ['e', raiz.id, '', ana.publicKey],
           ['k', '1222'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ]
       ),
       (
@@ -176,9 +176,9 @@ void main() {
         1244,
         'https://example.com/r.m4a',
         [
-          ['E', raiz.id, '', ana.publica],
+          ['E', raiz.id, '', ana.publicKey],
           ['K', '1222'],
-          ['P', ana.publica],
+          ['P', ana.publicKey],
         ]
       ),
       (
@@ -186,11 +186,11 @@ void main() {
         1244,
         'https://example.com/r.m4a',
         [
-          ['E', raiz.id, '', ana.publica],
-          ['P', ana.publica],
-          ['e', raiz.id, '', ana.publica],
+          ['E', raiz.id, '', ana.publicKey],
+          ['P', ana.publicKey],
+          ['e', raiz.id, '', ana.publicKey],
           ['k', '1222'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ]
       ),
       (
@@ -200,9 +200,9 @@ void main() {
         [
           ['E', raiz.id],
           ['K', '1222'],
-          ['e', raiz.id, '', ana.publica],
+          ['e', raiz.id, '', ana.publicKey],
           ['k', '1222'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ]
       ),
       (
@@ -210,12 +210,12 @@ void main() {
         1244,
         'https://example.com/r.m4a',
         [
-          ['E', raiz.id, '', ana.publica],
+          ['E', raiz.id, '', ana.publicKey],
           ['K', '1222'],
-          ['P', ana.publica],
-          ['e', simple.id, '', beto.publica],
+          ['P', ana.publicKey],
+          ['e', simple.id, '', beto.publicKey],
           ['k', '1'],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
         ]
       ),
       (
@@ -223,12 +223,12 @@ void main() {
         1244,
         'https://example.com/r.m4a',
         [
-          ['E', raiz.id, '', ana.publica],
+          ['E', raiz.id, '', ana.publicKey],
           ['K', '1222'],
-          ['P', ana.publica],
+          ['P', ana.publicKey],
           ['e', 'no-es-id'],
           ['k', '1222'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ]
       ),
     ];

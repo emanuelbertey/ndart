@@ -20,10 +20,10 @@
 import 'dart:convert';
 
 import 'package:ndart/autenticacion.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
-Event authEvent(ClavesNostr keys, String challenge, {int? createdAt}) =>
+Event authEvent(NostrKeys keys, String challenge, {int? createdAt}) =>
     Event.create(
       keys,
       kind: 22242,
@@ -36,7 +36,7 @@ Event authEvent(ClavesNostr keys, String challenge, {int? createdAt}) =>
     );
 
 void main() {
-  final ana = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
   // In real use this string comes from the relay, per
   // connection; here it is fixed so the example is readable.
   const challenge = 'ejemplo-desafio-123';
@@ -44,7 +44,7 @@ void main() {
   final auth = authEvent(ana, challenge);
   final result = validarAuth(auth, challenge);
   print('authenticated pubkey: ${result.pubkey}');
-  print('matches signer: ${result.pubkey == ana.publica}');
+  print('matches signer: ${result.pubkey == ana.publicKey}');
 
   final wrong = validarAuth(authEvent(ana, 'otro-desafio'), challenge);
   print('wrong challenge rejected: ${wrong.error}');

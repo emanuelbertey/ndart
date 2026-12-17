@@ -14,13 +14,13 @@
 //
 //   dart run example/nip29/kind9001.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/grupo_nip29.dart';
 
 void main() {
-  final admin = ClavesNostr.generar();
-  final member = ClavesNostr.generar();
+  final admin = NostrKeys.generate();
+  final member = NostrKeys.generate();
 
   // The admin removes the member from group "club".
   final removeUser = Event.create(
@@ -29,7 +29,7 @@ void main() {
     content: '',
     tags: [
       ['h', 'club'],
-      ['p', member.publica],
+      ['p', member.publicKey],
     ],
   );
   print('remove-user kind: ${removeUser.kind}, '
@@ -38,5 +38,5 @@ void main() {
   // The tag helpers read the group id and the removed user
   // back out of the event.
   print('group: ${tag1DeGrupo(removeUser, 'h')}');
-  print('removed: ${tag1DeGrupo(removeUser, 'p') == member.publica}');
+  print('removed: ${tag1DeGrupo(removeUser, 'p') == member.publicKey}');
 }

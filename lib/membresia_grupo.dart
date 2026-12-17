@@ -120,7 +120,7 @@ class ManejadorMembresiaGrupo {
           'WHERE grupo = ? AND hash = ?',
           [_id, hashInviteGrupo(_id, code!)]);
     }
-    final alta = Event.create(sesion.identidad!.claves,
+    final alta = Event.create(sesion.identidad!.keys,
         kind: 9000,
         content: 'join aceptado por el relay',
         tags: [
@@ -151,7 +151,7 @@ class ManejadorMembresiaGrupo {
           'procesar leaves (NIP-29)');
       return;
     }
-    final baja = Event.create(sesion.identidad!.claves,
+    final baja = Event.create(sesion.identidad!.keys,
         kind: 9001,
         content: 'leave procesado por el relay',
         tags: [

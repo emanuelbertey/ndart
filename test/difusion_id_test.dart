@@ -9,7 +9,7 @@
 /// `ids: []` no recibe, reemplazar/CLOSE bajan la
 /// suscripción del índice.
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -22,7 +22,7 @@ void main() {
     addTearDown(r.cerrar);
     final oyente = await r.conectar();
     final pub = await r.conectar();
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     final ajeno = 'b' * 64;
     var n = 0;
 

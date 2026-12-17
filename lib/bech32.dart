@@ -7,7 +7,7 @@
 /// Nostr (`npub`, `nsec`, `note`, `nprofile`, `nevent`,
 /// `naddr`, `nrelay`, `ncryptsec`): nip19.dart and nip49.dart
 /// build their TLV payloads on top of these two functions,
-/// and identidad.dart derives the relay's own `npub` with
+/// and identity.dart derives the relay's own `npub` with
 /// them. Only plain bech32 is supported, not bech32m: the
 /// checksum constant is the BIP-173 one (polymod equal to 1),
 /// which is what NIP-19 mandates. Decoding is strict on

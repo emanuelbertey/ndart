@@ -20,12 +20,12 @@
 //
 //   dart run example/nip07/kind1.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/nip07.dart';
 
 Future<void> main() async {
   // The page only ever holds the interface, never the keys.
-  final VentanaNostr signer = VentanaNostrLocal(ClavesNostr.generar());
+  final VentanaNostr signer = VentanaNostrLocal(NostrKeys.generate());
   final pubkey = await signer.getPublicKey();
   print('public key: $pubkey');
 
@@ -46,7 +46,7 @@ Future<void> main() async {
   // nip44 is offered, nip04 is not: a page checks for null
   // before using either, exactly as the spec intends.
   print('nip04 offered: ${signer.nip04 != null}');
-  final other = VentanaNostrLocal(ClavesNostr.generar());
+  final other = VentanaNostrLocal(NostrKeys.generate());
   final otherPubkey = await other.getPublicKey();
   final sealed = await signer.nip44!.encrypt(otherPubkey, 'hola');
   print('nip44 round trip: ${await other.nip44.decrypt(pubkey, sealed)}');

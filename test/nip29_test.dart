@@ -5,7 +5,7 @@
 /// moderator solo borra (9005), edit-metadata 9002, previous
 /// desconocido rechazado, pins 9010→39005, leave 9022, metadata
 /// falsa rechazada y delete-group 9008 que purga. NIP-11 declara 29.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -15,12 +15,12 @@ void main() {
   test('NIP-29: grupo gestionado con membresía y roles', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar(); // admin
-    final beto = ClavesNostr.generar(); // miembro por invitación
-    final carla = ClavesNostr.generar(); // moderator
+    final ana = NostrKeys.generate(); // admin
+    final beto = NostrKeys.generate(); // miembro por invitación
+    final carla = NostrKeys.generate(); // moderator
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     var dt = 0;
-    Event ev(ClavesNostr quien, int kind, String contenido,
+    Event ev(NostrKeys quien, int kind, String contenido,
             List<List<String>> tags) =>
         Event.create(quien,
             kind: kind, content: contenido, tags: tags,
@@ -52,7 +52,7 @@ void main() {
     // Metadata firmada por el relay (self), no por Ana.
     var r = await pedir(await rt.conectar(), 'meta', {
       'kinds': [39000, 39001, 39002, 39003],
-      'authors': [rt.identidad.publica],
+      'authors': [rt.identidad.publicKey],
       '#d': [grupo],
     });
     final porKind = {for (final e in r.eventos) e['kind'] as int: e};
@@ -61,8 +61,8 @@ void main() {
     expect(porKind[39000]!['tags'], contains(equals(['name', 'Mate Club'])));
     expect(porKind[39000]!['tags'], contains(equals(['private'])));
     expect(porKind[39001]!['tags'],
-        contains(equals(['p', ana.publica, 'admin'])));
-    expect(porKind[39002]!['tags'], contains(equals(['p', ana.publica])));
+        contains(equals(['p', ana.publicKey, 'admin'])));
+    expect(porKind[39002]!['tags'], contains(equals(['p', ana.publicKey])));
     expect(porKind[39003]!['tags'].toString(), contains('moderator'));
 
     // No-miembro: no escribe (restricted) y join cerrado sin código no.
@@ -140,7 +140,7 @@ void main() {
     // Carla entra como moderator por put-user de la admin; no
     // puede editar metadata, sí borrar el mensaje de Beto.
     ok = await publicar(
-        cAna, ev(ana, 9000, '', h([['p', carla.publica, 'moderator']])));
+        cAna, ev(ana, 9000, '', h([['p', carla.publicKey, 'moderator']])));
     expect(ok[2], isTrue);
     ok = await publicar(cCarla,
         ev(carla, 9002, '', h([['name', 'Hackeado']])));
@@ -206,8 +206,8 @@ void main() {
         if ((t as List)[0] == 'p') t[1]
     ];
     print('miembros finales: $miembros');
-    expect(miembros, containsAll([ana.publica, carla.publica]));
-    expect(miembros, isNot(contains(beto.publica)));
+    expect(miembros, containsAll([ana.publicKey, carla.publicKey]));
+    expect(miembros, isNot(contains(beto.publicKey)));
 
     // Delete-group purga historia y metadata.
     cAna.enviar(['CLOSE', 'grupo-vivo']);

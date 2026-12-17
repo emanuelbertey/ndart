@@ -16,15 +16,15 @@
 //
 //   dart run example/nipcc/kind37516.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/geocaching.dart';
 
 void main() {
-  final owner = ClavesNostr.generar();
+  final owner = NostrKeys.generate();
   // The key hidden at the spot; only its public half is
   // published in the listing.
-  final hiddenKey = ClavesNostr.generar();
+  final hiddenKey = NostrKeys.generate();
 
   final treasure = Event.create(
     owner,
@@ -41,7 +41,7 @@ void main() {
       ['S', 'small'],
       ['t', 'traditional'],
       ['hint', 'Look behind the third pillar'],
-      ['verification', hiddenKey.publica],
+      ['verification', hiddenKey.publicKey],
     ],
   );
 
@@ -54,7 +54,7 @@ void main() {
   // The winner tag `F` only makes sense on a
   // `first-to-find` cache; without that modifier the
   // listing is rejected.
-  final winner = ClavesNostr.generar();
+  final winner = NostrKeys.generate();
   final premature = Event.create(
     owner,
     kind: 37516,
@@ -66,7 +66,7 @@ void main() {
       ['D', '2'],
       ['T', '3'],
       ['S', 'small'],
-      ['F', winner.publica],
+      ['F', winner.publicKey],
     ],
   );
   print('winner without modifier: ${invalidGeocachingReason(premature)}');

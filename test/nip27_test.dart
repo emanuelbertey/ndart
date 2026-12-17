@@ -7,7 +7,7 @@
 /// por `#p`, cita `nevent` por `#q`, mención sin tags (vale, no
 /// notifica), mención inválida como texto libre y artículo
 /// 30023 con mención. NIP-11 declara 27 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 import 'package:ndart/nip21.dart';
@@ -86,8 +86,8 @@ void main() {
   test('NIP-27 por WebSocket: mención, cita y texto libre', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final autor = ClavesNostr.generar();
-    final mencionado = ClavesNostr.generar();
+    final autor = NostrKeys.generate();
+    final mencionado = NostrKeys.generate();
     final lector = await rt.conectar();
     final cAutor = await rt.conectar();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -102,7 +102,7 @@ void main() {
     expect((await lector.siguiente())[0], 'EOSE');
 
     // Mención con tags sugeridos: en vivo y por #p.
-    final textoMencion = 'hola ${uriNprofile(mencionado.publica)} !';
+    final textoMencion = 'hola ${uriNprofile(mencionado.publicKey)} !';
     final mencion = Event.create(autor,
         kind: 1,
         content: textoMencion,
@@ -112,16 +112,16 @@ void main() {
     var m = await lector.siguiente();
     expect(m[2]['id'], mencion.id);
     expect(m[2]['tags'], [
-      ['p', mencionado.publica]
+      ['p', mencionado.publicKey]
     ]);
     var r = await pedir(lector, 'por-p', {
-      '#p': [mencionado.publica]
+      '#p': [mencionado.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [mencion.id]);
 
     // Cita a la nota anterior con q: se sirve por #q.
     final textoCita =
-        'esto ${uriNevent(mencion.id, authorHex: autor.publica, kind: 1)}';
+        'esto ${uriNevent(mencion.id, authorHex: autor.publicKey, kind: 1)}';
     final cita = Event.create(mencionado,
         kind: 1,
         content: textoCita,
@@ -138,12 +138,12 @@ void main() {
     // trae) — la spec lo deja a elección del cliente.
     final sinTags = Event.create(autor,
         kind: 1,
-        content: 'sin avisar ${uriNpub(mencionado.publica)}',
+        content: 'sin avisar ${uriNpub(mencionado.publicKey)}',
         createdAt: ahora + 2);
     expect((await publicar(cAutor, sinTags))[2], isTrue);
     expect((await lector.siguiente())[2]['id'], sinTags.id);
     r = await pedir(lector, 'por-p-2', {
-      '#p': [mencionado.publica]
+      '#p': [mencionado.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [mencion.id]);
 
@@ -158,7 +158,7 @@ void main() {
     lector.enviar(['CLOSE', 'vivo']);
 
     // También en un artículo 30023 (content legible, spec).
-    final textoArticulo = 'gracias ${uriNpub(mencionado.publica)}';
+    final textoArticulo = 'gracias ${uriNpub(mencionado.publicKey)}';
     final articulo = Event.create(autor,
         kind: 30023,
         content: textoArticulo,
@@ -170,7 +170,7 @@ void main() {
     expect((await publicar(cAutor, articulo))[2], isTrue);
     r = await pedir(lector, 'articulo', {
       'kinds': [30023],
-      '#p': [mencionado.publica]
+      '#p': [mencionado.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [articulo.id]);
 

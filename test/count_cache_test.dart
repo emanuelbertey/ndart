@@ -7,7 +7,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
@@ -17,11 +17,11 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_count_cache');
     final ruta = '${dir.path}/relay.db';
     final almacen = AlmacenSqlite.abrir(ruta);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     var ts = ahora - 1000;
-    Event nota(ClavesNostr c, String texto,
+    Event nota(NostrKeys c, String texto,
             {int kind = 1, List<List<String>> tags = const []}) =>
         Event.create(c,
             kind: kind, content: texto, tags: tags, createdAt: ts++);
@@ -75,7 +75,7 @@ void main() {
     expect(contarKind1(), 2);
 
     // Vanish NIP-62 invalida.
-    expect(almacen.aplicarVanish(beto.publica, ahora), greaterThan(0));
+    expect(almacen.aplicarVanish(beto.publicKey, ahora), greaterThan(0));
     expect(contarKind1(), 0);
 
     almacen.cerrar();
@@ -85,7 +85,7 @@ void main() {
   test('autenticados y grupos ocultos no comparten conteo', () async {
     final dir = await Directory.systemTemp.createTemp('relay_count_cache2');
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
-    final ana = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     // Dato de app kind 78: solo lo cuenta su dueño autenticado.
     almacen.guardar(
@@ -100,12 +100,12 @@ void main() {
         createdAt: ahora - 9));
     final todo = [Filter({})];
     expect(almacen.contar(todo), 1); // solo el de grupo, sin ocultar
-    expect(almacen.contar(todo, autenticados: {ana.publica}), 2);
+    expect(almacen.contar(todo, autenticados: {ana.publicKey}), 2);
     expect(almacen.contar(todo), 1); // el cache no mezcla claves
     expect(almacen.contar(todo, ocultarGrupos: {'grupo1'}), 0);
     expect(
         almacen.contar(todo,
-            autenticados: {ana.publica}, ocultarGrupos: {'grupo1'}),
+            autenticados: {ana.publicKey}, ocultarGrupos: {'grupo1'}),
         1);
     expect(almacen.contar(todo), 1);
     almacen.cerrar();

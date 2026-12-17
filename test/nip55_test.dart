@@ -10,7 +10,7 @@
 /// NIP-11 declara 55.
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip55.dart';
 import 'package:test/test.dart';
@@ -18,9 +18,9 @@ import 'package:test/test.dart';
 import 'ayuda_relay.dart';
 
 void main() {
-  final clavesAna = ClavesNostr.generar();
+  final clavesAna = NostrKeys.generate();
   final ana = FirmanteAndroidLocal(clavesAna, package: 'com.example.signer');
-  final beto = FirmanteAndroidLocal(ClavesNostr.generar(),
+  final beto = FirmanteAndroidLocal(NostrKeys.generate(),
       package: 'com.example.signer');
 
   String eventoJson(int kind, String content) => jsonEncode({
@@ -50,7 +50,7 @@ void main() {
 
     final conexion = ana.atender(SolicitudNip55(
         metodo: MetodoNip55.getPublicKey, permissions: permisos));
-    expect(conexion.result, clavesAna.publica);
+    expect(conexion.result, clavesAna.publicKey);
     expect(conexion.result, matches(RegExp(r'^[0-9a-f]{64}$')));
     expect(conexion.package, 'com.example.signer');
     expect(conexion.rejected, isFalse);

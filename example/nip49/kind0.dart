@@ -20,20 +20,20 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/nip49.dart';
 
 void main() {
-  final keys = ClavesNostr.generar();
+  final keys = NostrKeys.generate();
   const password = 'correct horse battery staple';
 
   // Encrypt the raw 32-byte private key. logN 16 is the
   // default (64 MiB of scrypt work); the security byte 2
   // means no record is kept of how the key was handled.
   final backup = cifrarClavePrivadaNip49(
-    hexABytes(keys.privada),
+    hexABytes(keys.privateKey),
     password,
   );
   print('ncryptsec prefix: ${backup.substring(0, 9)}');
@@ -44,8 +44,8 @@ void main() {
   final recovered = descifrarClavePrivadaNip49(backup, password);
   print('security byte: ${recovered.seguridad}');
   print('logN: ${recovered.logN}');
-  final restored = ClavesNostr.desdePrivada(bytesAHex(recovered.privada));
-  print('same identity: ${restored.publica == keys.publica}');
+  final restored = NostrKeys.fromPrivateKey(bytesAHex(recovered.privateKey));
+  print('same identity: ${restored.publicKey == keys.publicKey}');
 
   // The recovered key signs like any other key; a kind 0
   // profile is the usual first event for an identity.
@@ -56,7 +56,7 @@ void main() {
     tags: [],
   );
   print('kind 0 event id: ${profile.id}');
-  print('kind 0 author matches: ${profile.pubkey == keys.publica}');
+  print('kind 0 author matches: ${profile.pubkey == keys.publicKey}');
 
   // A wrong password fails the Poly1305 tag instead of
   // returning a wrong key.

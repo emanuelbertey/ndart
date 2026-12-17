@@ -1,7 +1,7 @@
 /// Identidad del relay: su propio par de claves Nostr.
 ///
 /// Al arrancar, si no existe el archivo de identidad se genera con
-/// Random.secure (vía ClavesNostr.generar) y la privada se guarda ahí
+/// Random.secure (vía NostrKeys.generate) y la privada se guarda ahí
 /// con permisos 600. Nunca va a SQLite, nunca a logs, nunca se imprime.
 /// Solo se expone la pública. Generar identidad no es publicar:
 /// la publicación propia NIP-65/66 solo sale con
@@ -11,7 +11,7 @@
 /// The relay identity: its own Nostr key pair.
 ///
 /// On startup, if the identity file does not exist it is
-/// generated with Random.secure (via ClavesNostr.generar) and
+/// generated with Random.secure (via NostrKeys.generate) and
 /// the private key is stored there with 600 permissions. It
 /// never goes to SQLite, never to logs, and is never printed.
 /// Only the public key is exposed. Creating an identity is not
@@ -23,50 +23,50 @@ library;
 import 'dart:io';
 
 import 'bech32.dart';
-import 'claves.dart';
+import 'keys.dart';
 import 'hex.dart';
 
 /// The relay identity: its own Nostr key pair. Load or
-/// create it with [IdentidadRelay.cargarOCrear]; only the
+/// create it with [RelayIdentity.loadOrCreate]; only the
 /// public key is ever exposed.
-class IdentidadRelay {
-  IdentidadRelay._(this.claves, this.ruta);
+class RelayIdentity {
+  RelayIdentity._(this.keys, this.path);
 
   /// The relay key pair. The private key stays in memory and
   /// in the identity file; never log or publish it.
-  final ClavesNostr claves;
+  final NostrKeys keys;
 
   /// Path of the identity file holding the private key.
-  final String ruta;
+  final String path;
 
   /// The relay public key, hex encoded.
-  String get publica => claves.publica;
+  String get publicKey => keys.publicKey;
 
   /// The relay public key, bech32 encoded as an `npub`.
-  String get npub => bech32Encode('npub', hexABytes(claves.publica));
+  String get npub => bech32Encode('npub', hexABytes(keys.publicKey));
 
-  /// Carga la identidad de [ruta]; si no existe, la genera y la guarda.
+  /// Carga la identidad de [path]; si no existe, la genera y la guarda.
   ///
-  /// Loads the identity from [ruta]; if the file does not
+  /// Loads the identity from [path]; if the file does not
   /// exist, generates a new key pair and stores the private
   /// key there with restricted permissions (600 on POSIX,
   /// current-user-only ACL on Windows) before writing it.
-  static IdentidadRelay cargarOCrear(String ruta) {
-    final archivo = File(ruta);
+  static RelayIdentity loadOrCreate(String path) {
+    final archivo = File(path);
     if (archivo.existsSync()) {
       final privada = archivo.readAsStringSync().trim();
-      return IdentidadRelay._(ClavesNostr.desdePrivada(privada), ruta);
+      return RelayIdentity._(NostrKeys.fromPrivateKey(privada), path);
     }
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     archivo.parent.createSync(recursive: true);
     // Crear vacío y bajar permisos antes de escribir la privada.
     // Create it empty and restrict permissions before writing
     // the private key.
     archivo.createSync();
-    _permisos600(ruta);
-    archivo.writeAsStringSync('${claves.privada}\n', flush: true);
-    _permisos600(ruta);
-    return IdentidadRelay._(claves, ruta);
+    _permisos600(path);
+    archivo.writeAsStringSync('${claves.privateKey}\n', flush: true);
+    _permisos600(path);
+    return RelayIdentity._(claves, path);
   }
 
   static void _permisos600(String ruta) {

@@ -122,17 +122,17 @@ Uint8List semillaBip39(String frase, {String passphrase = ''}) {
 /// Un nodo BIP32: clave privada y chain code de 32 bytes.
 ///
 /// A BIP32 node: 32-byte private key and chain code.
-typedef _Nodo = ({Uint8List privada, Uint8List cadena});
+typedef _Nodo = ({Uint8List privateKey, Uint8List cadena});
 
 _Nodo _hijo(_Nodo padre, int indice) {
   final datos = indice >= 0x80000000
-      ? [0, ...padre.privada, ...aBytes(BigInt.from(indice), 4)]
+      ? [0, ...padre.privateKey, ...aBytes(BigInt.from(indice), 4)]
       : [
-          ..._publicaComprimida(padre.privada),
+          ..._publicaComprimida(padre.privateKey),
           ...aBytes(BigInt.from(indice), 4),
         ];
   final i = Hmac(sha512, padre.cadena).convert(datos).bytes;
-  final hija = (aEntero(i.sublist(0, 32)) + aEntero(padre.privada)) % n;
+  final hija = (aEntero(i.sublist(0, 32)) + aEntero(padre.privateKey)) % n;
   if (hija == BigInt.zero || aEntero(i.sublist(0, 32)) >= n) {
     // BIP32 pide reintentar con el índice siguiente; con una
     // ruta fija eso cambiaría la clave en silencio, así que
@@ -144,13 +144,13 @@ _Nodo _hijo(_Nodo padre, int indice) {
     throw StateError('derivación BIP32 inválida en índice $indice');
   }
   return (
-    privada: aBytes(hija),
+    privateKey: aBytes(hija),
     cadena: Uint8List.fromList(i.sublist(32)),
   );
 }
 
-Uint8List _publicaComprimida(Uint8List privada) {
-  final punto = multiplicar(aEntero(privada), generador)!;
+Uint8List _publicaComprimida(Uint8List privateKey) {
+  final punto = multiplicar(aEntero(privateKey), generador)!;
   return Uint8List.fromList(
       [punto.$2.isOdd ? 0x03 : 0x02, ...aBytes(punto.$1)]);
 }
@@ -158,16 +158,16 @@ Uint8List _publicaComprimida(Uint8List privada) {
 /// Clave Nostr de la frase por la ruta NIP-06
 /// `m/44'/1237'/<cuenta>'/0/0`. Devuelve la privada derivada
 /// tal cual (hex, como en los vectores de la spec) y la
-/// pública x-only. Ojo: ClavesNostr.desdePrivada puede negar
+/// pública x-only. Ojo: NostrKeys.fromPrivateKey puede negar
 /// la privada para dejar y par; la pública es la misma.
 ///
 /// Nostr key for the phrase along the NIP-06 path
 /// `m/44'/1237'/account'/0/0`. Returns the derived private
 /// key as-is (hex, as in the spec's test vectors) and the
-/// x-only public key. Note: ClavesNostr.desdePrivada may
+/// x-only public key. Note: NostrKeys.fromPrivateKey may
 /// negate the private key to make y even; the public key
 /// stays the same.
-({String privada, String publica}) derivarClaveNip06(String frase,
+({String privateKey, String publicKey}) derivarClaveNip06(String frase,
     {int cuenta = 0, String passphrase = ''}) {
   if (cuenta < 0 || cuenta >= 0x80000000) {
     throw ArgumentError('cuenta NIP-06 fuera de rango: $cuenta');
@@ -178,16 +178,16 @@ Uint8List _publicaComprimida(Uint8List privada) {
       .convert(semillaBip39(frase, passphrase: passphrase))
       .bytes;
   var nodo = (
-    privada: Uint8List.fromList(maestra.sublist(0, 32)),
+    privateKey: Uint8List.fromList(maestra.sublist(0, 32)),
     cadena: Uint8List.fromList(maestra.sublist(32)),
   );
   for (final indice in [44, 1237, cuenta]) {
     nodo = _hijo(nodo, indice + 0x80000000);
   }
   nodo = _hijo(_hijo(nodo, 0), 0);
-  final punto = multiplicar(aEntero(nodo.privada), generador)!;
+  final punto = multiplicar(aEntero(nodo.privateKey), generador)!;
   return (
-    privada: bytesAHex(nodo.privada),
-    publica: bytesAHex(aBytes(punto.$1)),
+    privateKey: bytesAHex(nodo.privateKey),
+    publicKey: bytesAHex(aBytes(punto.$1)),
   );
 }

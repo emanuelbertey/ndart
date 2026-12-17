@@ -15,7 +15,7 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/ots_stamp.dart';
@@ -60,7 +60,7 @@ String _ots(String id) {
 }
 
 void main() {
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
 
   // The note being sealed.
   final nota = Event.create(claves, kind: 1, content: 'seal me');

@@ -6,7 +6,7 @@
 /// forma (set sin d, d duplicado, ítem fuera de lugar, p no hex,
 /// relay no ws, word en mayúsculas, privados en texto plano,
 /// emoji sin URL). NIP-11 declara 51.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -16,9 +16,9 @@ void main() {
   test('NIP-51: listas estándar, sets y rechazos de forma', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final carla = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final carla = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cLector = await rt.conectar();
@@ -34,7 +34,7 @@ void main() {
         kind: 10000,
         content: 'QmxvYiBjaWZyYWRvIE5JUC00NA==',
         tags: [
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['t', 'spam'],
           ['word', 'cripto'],
           ['e', nota.id],
@@ -52,7 +52,7 @@ void main() {
         createdAt: ahora + 2);
     expect((await publicar(cAna, mute2))[2], isTrue);
     var r = await pedir(cLector, 'q-mute', {
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
       'kinds': [10000]
     });
     expect(r.eventos.map((e) => e['id']), [mute2.id]);
@@ -70,7 +70,7 @@ void main() {
 
     // Sets: dos bookmark sets coexisten por d; actualizar uno no
     // toca al otro.
-    final coordArticulo = '30023:${carla.publica}:mate';
+    final coordArticulo = '30023:${carla.publicKey}:mate';
     final lecturas1 = Event.create(ana,
         kind: 30003,
         content: '',
@@ -102,7 +102,7 @@ void main() {
         createdAt: ahora + 6);
     expect((await publicar(cAna, lecturas2))[2], isTrue);
     r = await pedir(cLector, 'q-sets', {
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
       'kinds': [30003]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {lecturas2.id, otros.id});
@@ -128,8 +128,8 @@ void main() {
         tags: [
           ['d', 'amigos'],
           ['title', 'Amigos'],
-          ['p', beto.publica],
-          ['p', carla.publica],
+          ['p', beto.publicKey],
+          ['p', carla.publicKey],
         ],
         createdAt: ahora + 7);
     expect((await publicar(cAna, amigos))[2], isTrue);
@@ -145,7 +145,7 @@ void main() {
         content: '',
         tags: [
           ['d', '1'],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
         ],
         createdAt: ahora + 8);
     expect((await publicar(cAna, muteKind))[2], isTrue);
@@ -164,7 +164,7 @@ void main() {
             kind: 30000,
             content: '',
             tags: [
-              ['p', beto.publica]
+              ['p', beto.publicKey]
             ],
             createdAt: t++),
         'set sin d');
@@ -175,7 +175,7 @@ void main() {
             tags: [
               ['d', 'uno'],
               ['d', 'dos'],
-              ['p', beto.publica],
+              ['p', beto.publicKey],
             ],
             createdAt: t++),
         'set con d duplicado');
@@ -185,7 +185,7 @@ void main() {
             content: '',
             tags: [
               ['d', 'notas'],
-              ['p', beto.publica],
+              ['p', beto.publicKey],
             ],
             createdAt: t++),
         'kind mute set con d no numérico');
@@ -203,7 +203,7 @@ void main() {
             kind: 10003,
             content: '',
             tags: [
-              ['p', beto.publica]
+              ['p', beto.publicKey]
             ],
             createdAt: t++),
         'bookmarks con ítem p');
@@ -238,7 +238,7 @@ void main() {
     await rechaza(
         Event.create(ana,
             kind: 10000,
-            content: '[["p","${beto.publica}"]]',
+            content: '[["p","${beto.publicKey}"]]',
             tags: const [],
             createdAt: t++),
         'privados en texto plano');
@@ -266,7 +266,7 @@ void main() {
     // Nada de lo rechazado quedó guardado: la mute vigente sigue
     // siendo mute2 y no hay set 30002/30030.
     r = await pedir(cLector, 'q-final', {
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
       'kinds': [10000, 30002, 30030]
     });
     expect(r.eventos.map((e) => e['id']), [mute2.id]);

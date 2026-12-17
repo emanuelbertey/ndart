@@ -11,12 +11,12 @@
 //
 //   dart run example/nip7d/kind11.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/forum.dart';
 
 void main() {
-  final autor = ClavesNostr.generar();
+  final autor = NostrKeys.generate();
 
   final hilo = Event.create(
     autor,

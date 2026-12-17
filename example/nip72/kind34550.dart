@@ -26,14 +26,14 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/community.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final owner = ClavesNostr.generar();
-  final moderator = ClavesNostr.generar();
-  final author = ClavesNostr.generar();
+  final owner = NostrKeys.generate();
+  final moderator = NostrKeys.generate();
+  final author = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // The community definition, addressed by its
@@ -45,12 +45,12 @@ void main() {
     ['description', 'Dart talk, moderated.'],
     ['image', 'https://example.com/dart.png', '256x256'],
     ['rules', 'Be kind.'],
-    ['p', moderator.publica, 'wss://relay.example.com', 'moderator'],
+    ['p', moderator.publicKey, 'wss://relay.example.com', 'moderator'],
     ['relay', 'wss://relay.example.com', 'author'],
     ['relay', 'wss://relay.example.com', 'approvals'],
   ]);
   print('definition valid: ${invalidCommunityReason(community) == null}');
-  final coordinate = '34550:${owner.publica}:dart';
+  final coordinate = '34550:${owner.publicKey}:dart';
 
   // A top-level post: a NIP-22 comment rooted at the
   // community (uppercase root, lowercase parent).
@@ -61,10 +61,10 @@ void main() {
       tags: [
         ['A', coordinate],
         ['K', '34550'],
-        ['P', owner.publica],
+        ['P', owner.publicKey],
         ['a', coordinate],
         ['k', '34550'],
-        ['p', owner.publica],
+        ['p', owner.publicKey],
       ]);
 
   // The moderator approves it, embedding the full post.
@@ -75,7 +75,7 @@ void main() {
       tags: [
         ['a', coordinate],
         ['e', post.id],
-        ['p', author.publica],
+        ['p', author.publicKey],
         ['k', '1111'],
       ]);
   print('approval valid: ${invalidCommunityReason(approval) == null}');
@@ -89,7 +89,7 @@ void main() {
       tags: [
         ['a', coordinate],
         ['e', post.id],
-        ['p', author.publica],
+        ['p', author.publicKey],
         ['k', '1111'],
       ]);
   print('approval without embedded post rejected: '

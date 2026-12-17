@@ -8,7 +8,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/limites.dart';
 import 'package:ndart/relay.dart';
@@ -16,7 +16,7 @@ import 'package:test/test.dart';
 
 import 'cliente_ws.dart';
 
-Event auth(ClavesNostr claves, String desafio) =>
+Event auth(NostrKeys claves, String desafio) =>
     Event.create(claves, kind: 22242, content: '', tags: [
       ['relay', 'ws://127.0.0.1'],
       ['challenge', desafio],
@@ -43,7 +43,7 @@ void main() {
 
     final claves = [
       for (var i = 0; i <= maxAutenticadosPorConexion; i++)
-        ClavesNostr.generar()
+        NostrKeys.generate()
     ];
     for (var i = 0; i < maxAutenticadosPorConexion; i++) {
       cliente.enviar(['AUTH', auth(claves[i], desafio).toJson()]);

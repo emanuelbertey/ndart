@@ -18,13 +18,13 @@
 //
 //   dart run example/nip88/kind1068.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/poll.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
-  final beto = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
+  final beto = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // The poll: the question in `content`, two options with

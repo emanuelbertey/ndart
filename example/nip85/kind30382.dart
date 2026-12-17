@@ -19,20 +19,20 @@
 import 'dart:convert';
 
 import 'package:ndart/assertions.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final proveedor = ClavesNostr.generar();
-  final usuaria = ClavesNostr.generar();
+  final proveedor = NostrKeys.generate();
+  final usuaria = NostrKeys.generate();
 
   final asercion = Event.create(
     proveedor,
     kind: 30382,
     content: '',
     tags: [
-      ['d', usuaria.publica],
-      ['p', usuaria.publica, 'wss://relay.ejemplo.com'],
+      ['d', usuaria.publicKey],
+      ['p', usuaria.publicKey, 'wss://relay.ejemplo.com'],
       ['rank', '89'],
       ['followers', '1234'],
       ['active_hours_start', '9'],
@@ -50,7 +50,7 @@ void main() {
     kind: 30382,
     content: '',
     tags: [
-      ['d', usuaria.publica],
+      ['d', usuaria.publicKey],
       ['rank', '101'],
     ],
   );

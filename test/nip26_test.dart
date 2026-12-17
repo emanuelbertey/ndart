@@ -9,7 +9,7 @@
 /// de ventana, condición no soportada, sin condiciones,
 /// tag duplicado / corto / con pubkey o token no hex.
 /// NIP-11 declara 26 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/delegacion.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
@@ -20,9 +20,9 @@ void main() {
   test('NIP-26: firma delegada con tag delegation', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final delegante = ClavesNostr.generar();
-    final delegado = ClavesNostr.generar();
-    final otro = ClavesNostr.generar();
+    final delegante = NostrKeys.generate();
+    final delegado = NostrKeys.generate();
+    final otro = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cDelegado = await rt.conectar();
     final cLector = await rt.conectar();
@@ -42,13 +42,13 @@ void main() {
     final delegada = Event.create(delegado,
         kind: 1,
         content: 'hola de parte del delegante',
-        tags: [tagDelegacion(delegante, delegado.publica, condiciones)],
+        tags: [tagDelegacion(delegante, delegado.publicKey, condiciones)],
         createdAt: ahora);
     expect((await publicar(cDelegado, delegada))[2], isTrue);
     var m = await cLector.siguiente();
     expect(m[0], 'EVENT');
     expect(m[2]['id'], delegada.id);
-    expect(m[2]['pubkey'], delegado.publica);
+    expect(m[2]['pubkey'], delegado.publicKey);
     expect(m[2]['tags'], contains(equals(delegada.tags[0])));
 
     // Varios kind= en la misma delegación: cualquiera vale.
@@ -56,7 +56,7 @@ void main() {
         kind: 1,
         content: 'kind entre varios',
         tags: [
-          tagDelegacion(delegante, delegado.publica,
+          tagDelegacion(delegante, delegado.publicKey,
               'kind=0&kind=1&created_at>${ahora - 60}')
         ],
         createdAt: ahora + 1);
@@ -81,12 +81,12 @@ void main() {
     final servida = r.eventos.firstWhere((e) => e['id'] == delegada.id);
     expect(servida['tags'], contains(equals(delegada.tags[0])));
 
-    final tokenBueno = tagDelegacion(delegante, delegado.publica, condiciones);
+    final tokenBueno = tagDelegacion(delegante, delegado.publicKey, condiciones);
     final invalidos = <(String, List<List<String>>, int)>[
       // Token firmado para otro delegado, usado por este.
       (
         'token de otro delegado',
-        [tagDelegacion(delegante, otro.publica, condiciones)],
+        [tagDelegacion(delegante, otro.publicKey, condiciones)],
         ahora + 10
       ),
       // Condiciones estiradas después de firmar el token.
@@ -95,7 +95,7 @@ void main() {
         [
           [
             'delegation',
-            delegante.publica,
+            delegante.publicKey,
             'kind=1&created_at>${ahora - 60}&created_at<${ahora + 9999999}',
             tokenBueno[3],
           ]
@@ -107,7 +107,7 @@ void main() {
         'kind fuera de condiciones',
         [
           tagDelegacion(
-              delegante, delegado.publica, 'kind=0&created_at>${ahora - 60}')
+              delegante, delegado.publicKey, 'kind=0&created_at>${ahora - 60}')
         ],
         ahora + 12
       ),
@@ -115,32 +115,32 @@ void main() {
       (
         'created_at en la cota',
         [
-          tagDelegacion(delegante, delegado.publica, 'kind=1&created_at>$ahora')
+          tagDelegacion(delegante, delegado.publicKey, 'kind=1&created_at>$ahora')
         ],
         ahora
       ),
       (
         'created_at vencido',
         [
-          tagDelegacion(delegante, delegado.publica, 'kind=1&created_at<$ahora')
+          tagDelegacion(delegante, delegado.publicKey, 'kind=1&created_at<$ahora')
         ],
         ahora + 13
       ),
       (
         'condición no soportada',
-        [tagDelegacion(delegante, delegado.publica, 'kind=1&content=hola')],
+        [tagDelegacion(delegante, delegado.publicKey, 'kind=1&content=hola')],
         ahora + 14
       ),
       (
         'sin condiciones',
-        [tagDelegacion(delegante, delegado.publica, '')],
+        [tagDelegacion(delegante, delegado.publicKey, '')],
         ahora + 15
       ),
       ('tag duplicado', [tokenBueno, tokenBueno], ahora + 16),
       (
         'tag corto',
         [
-          ['delegation', delegante.publica, condiciones]
+          ['delegation', delegante.publicKey, condiciones]
         ],
         ahora + 17
       ),
@@ -154,7 +154,7 @@ void main() {
       (
         'token no hex',
         [
-          ['delegation', delegante.publica, condiciones, 'zz']
+          ['delegation', delegante.publicKey, condiciones, 'zz']
         ],
         ahora + 19
       ),
@@ -187,12 +187,12 @@ void main() {
   // o para otro delegado sigue rechazado, y un token inválido
   // cacheado no tapa al válido.
   test('NIP-26: cache del token no cambia la semántica', () {
-    final delegante = ClavesNostr.generar();
-    final delegado = ClavesNostr.generar();
-    final otro = ClavesNostr.generar();
+    final delegante = NostrKeys.generate();
+    final delegado = NostrKeys.generate();
+    final otro = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final tag = tagDelegacion(delegante, delegado.publica, 'kind=1');
-    Event nota(ClavesNostr autor, List<List<String>> tags, String texto) =>
+    final tag = tagDelegacion(delegante, delegado.publicKey, 'kind=1');
+    Event nota(NostrKeys autor, List<List<String>> tags, String texto) =>
         Event.create(autor,
             kind: 1, content: texto, tags: tags, createdAt: ahora);
 
@@ -201,7 +201,7 @@ void main() {
     // Condiciones cambiadas tras firmar: otro resumen, no verifica.
     final cambiadas = [
       'delegation',
-      delegante.publica,
+      delegante.publicKey,
       'kind=1&created_at>0',
       tag[3]
     ];

@@ -8,7 +8,7 @@
 /// coincide o no es resultado, variante/comentario sin
 /// cerrar, resultado dentro de variante, tag en medio de las
 /// jugadas. NIP-11 declara 64 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -72,8 +72,8 @@ void main() {
   test('NIP-64: ajedrez kind 64 con PGN válido', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();

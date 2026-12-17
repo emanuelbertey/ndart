@@ -21,12 +21,12 @@
 //
 //   dart run example/nip69/kind38383.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/p2p_order.dart';
 
 void main() {
-  final author = ClavesNostr.generar();
+  final author = NostrKeys.generate();
 
   final valid = Event.create(
     author,

@@ -26,15 +26,15 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/autorizacion_http.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/gestion_rpc.dart';
 
 void main() {
   // In production this is the relay identity or a configured
   // admin key; a fresh key pair stands in for it here.
-  final admin = ClavesNostr.generar();
-  final banned = ClavesNostr.generar();
+  final admin = NostrKeys.generate();
+  final banned = NostrKeys.generate();
 
   print('supported methods: ${metodos86.length}');
   print('banpubkey supported: ${metodos86.contains('banpubkey')}');
@@ -42,7 +42,7 @@ void main() {
   const url = 'https://relay.example.com/';
   final body = utf8.encode(jsonEncode({
     'method': 'banpubkey',
-    'params': [banned.publica, 'spam'],
+    'params': [banned.publicKey, 'spam'],
   }));
 
   // The kind 27235 token binds this URL, the POST method and
@@ -72,5 +72,5 @@ void main() {
     cuerpo: body,
     ahora: now,
   );
-  print('authorized admin: ${pubkey == admin.publica}');
+  print('authorized admin: ${pubkey == admin.publicKey}');
 }

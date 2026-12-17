@@ -12,12 +12,12 @@
 //
 //   dart run example/nip29/kind9.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/validacion_grupo.dart';
 
 void main() {
-  final member = ClavesNostr.generar();
+  final member = NostrKeys.generate();
   final message = Event.create(
     member,
     kind: 9,
@@ -45,7 +45,7 @@ void main() {
 
   // The relay-signed metadata is checked too: a `picture`
   // that is not an http(s) URL is rejected.
-  final relay = ClavesNostr.generar();
+  final relay = NostrKeys.generate();
   final metadata = Event.create(
     relay,
     kind: 39000,

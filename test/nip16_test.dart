@@ -6,7 +6,7 @@
 /// gana el id menor; efímero 20000-29999 se difunde en vivo
 /// pero no se guarda. Otro autor con el mismo kind
 /// reemplazable no se pisa. NIP-11 declara 16.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -16,8 +16,8 @@ void main() {
   test('NIP-16: regular, reemplazable y efímero por rango', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -39,7 +39,7 @@ void main() {
     expect(
         await ids({
           'kinds': [9999],
-          'authors': [ana.publica]
+          'authors': [ana.publicKey]
         }),
         {reg1.id, reg2.id});
 

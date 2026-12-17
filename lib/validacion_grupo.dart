@@ -111,7 +111,7 @@ String? motivoEventoGrupo(Sesion sesion, Event e) {
     if (ds.length != 1 || ds.single.length < 2 || ds.single[1].isEmpty) {
       return 'invalid: metadata de grupo exige un tag d (NIP-29)';
     }
-    if (sesion.identidad == null || e.pubkey != sesion.identidad!.publica) {
+    if (sesion.identidad == null || e.pubkey != sesion.identidad!.publicKey) {
       return 'invalid: kind ${e.kind} solo lo firma el relay '
           '(NIP-29)';
     }

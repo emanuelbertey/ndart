@@ -11,7 +11,7 @@
 /// NIP-11 declara 15 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -21,8 +21,8 @@ void main() {
   test('NIP-15: mercado puesto/producto/subasta', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final comerciante = ClavesNostr.generar();
-    final cliente = ClavesNostr.generar();
+    final comerciante = NostrKeys.generate();
+    final cliente = NostrKeys.generate();
     final lector = await rt.conectar();
     final cComerciante = await rt.conectar();
     final cCliente = await rt.conectar();
@@ -106,7 +106,7 @@ void main() {
             content: jsonEncode({
               'name': 'Mercado rioplatense',
               'ui': {'theme': 'claro', 'darkMode': false},
-              'merchants': [comerciante.publica]
+              'merchants': [comerciante.publicKey]
             }),
             tags: [
               ['d', 'mercado-1']

@@ -12,12 +12,12 @@
 //
 //   dart run example/nip29/kind9009.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/invitaciones_grupo.dart';
 
 void main() {
-  final admin = ClavesNostr.generar();
+  final admin = NostrKeys.generate();
 
   // The admin creates an invite for group "club".
   final invitacion = Event.create(

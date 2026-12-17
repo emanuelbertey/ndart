@@ -18,14 +18,14 @@
 //
 //   dart run example/nip29/kind9010.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/estado_grupo.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/moderacion_grupo.dart';
 
 void main() {
-  final admin = ClavesNostr.generar();
-  final member = ClavesNostr.generar();
+  final admin = NostrKeys.generate();
+  final member = NostrKeys.generate();
 
   // A message worth pinning in the group.
   final note = Event.create(
@@ -44,7 +44,7 @@ void main() {
     tags: [
       ['h', 'club'],
       ['e', note.id],
-      ['a', '30023:${admin.publica}:reglas'],
+      ['a', '30023:${admin.publicKey}:reglas'],
     ],
   );
   print('update-pin-list kind: ${pins.kind}, '

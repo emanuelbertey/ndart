@@ -2,7 +2,7 @@
 ///
 /// Nostr keys and BIP-340 signing (Schnorr over secp256k1).
 ///
-/// This is the signing side of NIP-01: [ClavesNostr] holds a
+/// This is the signing side of NIP-01: [NostrKeys] holds a
 /// key pair, generates fresh ones, rebuilds a pair from a
 /// stored private key, and produces the 64-byte Schnorr
 /// signature every event carries. Signature checking lives
@@ -24,7 +24,7 @@ import 'hex.dart';
 /// example `BIP0340/challenge`) domain-separates each use,
 /// so a hash made for one purpose can never be replayed as
 /// another. Returns the 32 raw hash bytes.
-Uint8List hashEtiquetado(String etiqueta, List<List<int>> partes) {
+Uint8List taggedHash(String etiqueta, List<List<int>> partes) {
   final tagHash = sha256.convert(utf8.encode(etiqueta)).bytes;
   return Uint8List.fromList(sha256.convert([
     ...tagHash,
@@ -37,32 +37,32 @@ Uint8List hashEtiquetado(String etiqueta, List<List<int>> partes) {
 /// key, both as lowercase hex. The public key is the
 /// identity other clients and relays see (`pubkey` in every
 /// event); the private key never leaves the owner. Create
-/// one with [ClavesNostr.generar] for a fresh identity or
-/// [ClavesNostr.desdePrivada] to restore a stored one, and
-/// sign with [firmar].
-class ClavesNostr {
+/// one with [NostrKeys.generate] for a fresh identity or
+/// [NostrKeys.fromPrivateKey] to restore a stored one, and
+/// sign with [sign].
+class NostrKeys {
   /// Builds the pair directly from the two hex strings,
   /// without deriving or checking anything. Prefer
-  /// [ClavesNostr.generar] or [ClavesNostr.desdePrivada],
+  /// [NostrKeys.generate] or [NostrKeys.fromPrivateKey],
   /// which guarantee the two halves match.
-  ClavesNostr(this.privada, this.publica);
+  NostrKeys(this.privateKey, this.publicKey);
 
   /// Private key: 32 bytes as 64 lowercase hex characters.
   /// Adjusted so the public point has even y (BIP-340), so
   /// it may be the negation of the secret originally drawn
-  /// or supplied; it always matches [publica].
-  final String privada; // hex 32 bytes
+  /// or supplied; it always matches [publicKey].
+  final String privateKey; // hex 32 bytes
 
   /// Public key: the x coordinate only, 32 bytes as 64
   /// lowercase hex characters. This is the `pubkey` that
   /// goes into every signed event.
-  final String publica; // hex 32 bytes x-only
+  final String publicKey; // hex 32 bytes x-only
 
   /// Generates a fresh key pair from a secure random
   /// source, retrying until the secret is in range. The
   /// private key is adjusted to even y (BIP-340), so the
   /// pair is ready to sign.
-  factory ClavesNostr.generar() {
+  factory NostrKeys.generate() {
     final rnd = Random.secure();
     while (true) {
       final bytes =
@@ -71,7 +71,7 @@ class ClavesNostr {
       if (d == BigInt.zero || d >= n) continue;
       final punto = multiplicar(d, generador)!;
       final dEfectiva = punto.$2.isOdd ? n - d : d;
-      return ClavesNostr(
+      return NostrKeys(
           bytesAHex(aBytes(dEfectiva)), bytesAHex(aBytes(punto.$1)));
     }
   }
@@ -82,21 +82,21 @@ class ClavesNostr {
   /// Rebuilds the pair from a stored private key in hex:
   /// derives the x-only public key and adjusts the private
   /// key to even y (BIP-340), exactly like [generar]. The
-  /// stored [privada] may therefore differ from the input
+  /// stored [privateKey] may therefore differ from the input
   /// (its negation) while naming the same identity.
   /// Throws a [FormatException] unless the input is 64
   /// lowercase hex characters naming a secret in range.
-  factory ClavesNostr.desdePrivada(String privadaHex) {
-    if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(privadaHex)) {
+  factory NostrKeys.fromPrivateKey(String privateKeyHex) {
+    if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(privateKeyHex)) {
       throw FormatException('clave privada: se esperan 64 hex en minúscula');
     }
-    final d = aEntero(hexABytes(privadaHex));
+    final d = aEntero(hexABytes(privateKeyHex));
     if (d == BigInt.zero || d >= n) {
       throw FormatException('clave privada fuera de rango');
     }
     final punto = multiplicar(d, generador)!;
     final dEfectiva = punto.$2.isOdd ? n - d : d;
-    return ClavesNostr(
+    return NostrKeys(
         bytesAHex(aBytes(dEfectiva)), bytesAHex(aBytes(punto.$1)));
   }
 
@@ -111,21 +111,21 @@ class ClavesNostr {
   /// only to reproduce the official test vectors. Signing
   /// the same message twice therefore yields different,
   /// equally valid signatures.
-  String firmar(List<int> mensaje32, {List<int>? aux}) {
+  String sign(List<int> mensaje32, {List<int>? aux}) {
     if (aux != null && aux.length != 32) {
       throw ArgumentError('aux_rand BIP-340 de 32 bytes');
     }
-    final d = aEntero(hexABytes(privada));
-    final pub = hexABytes(publica);
+    final d = aEntero(hexABytes(privateKey));
+    final pub = hexABytes(publicKey);
     aux ??= Uint8List.fromList(
         List.generate(32, (_) => Random.secure().nextInt(256)));
-    final t = aBytes(d ^ aEntero(hashEtiquetado('BIP0340/aux', [aux])));
+    final t = aBytes(d ^ aEntero(taggedHash('BIP0340/aux', [aux])));
     final k0 =
-        aEntero(hashEtiquetado('BIP0340/nonce', [t, pub, mensaje32])) % n;
+        aEntero(taggedHash('BIP0340/nonce', [t, pub, mensaje32])) % n;
     if (k0 == BigInt.zero) throw StateError('nonce cero, reintentar');
     final r = multiplicar(k0, generador)!;
     final k = r.$2.isOdd ? n - k0 : k0;
-    final e = aEntero(hashEtiquetado(
+    final e = aEntero(taggedHash(
             'BIP0340/challenge', [aBytes(r.$1), pub, mensaje32])) %
         n;
     return bytesAHex([...aBytes(r.$1), ...aBytes((k + e * d) % n)]);

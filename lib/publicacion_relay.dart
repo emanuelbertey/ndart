@@ -31,7 +31,7 @@ import 'dart:io';
 
 import 'config_relay.dart';
 import 'event.dart';
-import 'identidad.dart';
+import 'identity.dart';
 import 'relay_list.dart';
 import 'limites.dart';
 import 'nips_soportados.dart';
@@ -53,7 +53,7 @@ class PublicacionRelay {
 
   /// The relay identity that signs the self-events, or
   /// null when the relay has none.
-  final IdentidadRelay? identidad;
+  final RelayIdentity? identidad;
   final void Function(String) _alAvisar;
   Timer? _reloj;
   bool _publicando = false;
@@ -131,10 +131,10 @@ class PublicacionRelay {
       'supported_nip_extensions': extensionesNipSoportadas,
     });
     return [
-      Event.create(id.claves, kind: 10002, content: '', tags: [
+      Event.create(id.keys, kind: 10002, content: '', tags: [
         ['r', url],
       ]),
-      Event.create(id.claves, kind: 30166, content: info11, tags: [
+      Event.create(id.keys, kind: 30166, content: info11, tags: [
         ['d', url],
         ['n', 'clearnet'],
         for (final nip in nipsSoportados) ['N', '$nip'],
@@ -142,7 +142,7 @@ class PublicacionRelay {
         ['R', '!auth'],
         ['R', config.powMinimo > 0 ? 'pow' : '!pow'],
       ]),
-      Event.create(id.claves, kind: 10166, content: '', tags: [
+      Event.create(id.keys, kind: 10166, content: '', tags: [
         ['frequency', '${config.intervaloPublicacionSegundos}'],
         ['timeout', 'open', '5000'],
         ['c', 'open'],

@@ -16,12 +16,12 @@
 //   dart run example/nipc7/kind9.dart
 
 import 'package:ndart/chat_c7.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
-  final beto = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
+  final beto = NostrKeys.generate();
 
   // A chat message in the "general" channel.
   final hello =
@@ -34,7 +34,7 @@ void main() {
   // A reply quoting the parent message with a `q` tag.
   final reply = Event.create(beto, kind: kindChatC7, content: 'hi ana', tags: [
     ['h', 'general'],
-    ['q', hello.id, 'wss://relay.example.com', ana.publica],
+    ['q', hello.id, 'wss://relay.example.com', ana.publicKey],
   ]);
   print('reply quotes: ${hello.id.substring(0, 8)}...');
   print('valid: ${invalidChatC7Reason(reply) == null}');

@@ -19,13 +19,13 @@
 import 'dart:convert';
 
 import 'package:ndart/borrado.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
   // A fresh key pair. Only the author of an event can ask
   // for it to be deleted, so both events share this key.
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
 
   final nota = Event.create(
     claves,
@@ -43,7 +43,7 @@ void main() {
     tags: [
       ['e', nota.id],
       ['k', '1'],
-      ['a', '30023:${claves.publica}:my-article'],
+      ['a', '30023:${claves.publicKey}:my-article'],
     ],
   );
 

@@ -12,7 +12,7 @@
 /// que no es audio/*; 10064 con url o p repetido/no hex64;
 /// 10054 con url rota o ítem repetido. NIP-11 declara F4
 /// en extensiones (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -22,10 +22,10 @@ void main() {
   test('NIP-F4: podcast 10154, episodio 54, listas 10064/10054', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final podcast = ClavesNostr.generar();
-    final autora = ClavesNostr.generar();
-    final editor = ClavesNostr.generar();
-    final oyente = ClavesNostr.generar();
+    final podcast = NostrKeys.generate();
+    final autora = NostrKeys.generate();
+    final editor = NostrKeys.generate();
+    final oyente = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cPodcast = await rt.conectar();
     final cAutora = await rt.conectar();
@@ -47,8 +47,8 @@ void main() {
           ['description', 'Charlas de relay y mate.'],
           ['website', 'https://example.com'],
           ['website', 'https://example.org/podcast'],
-          ['p', autora.publica, 'host'],
-          ['p', editor.publica, 'editor'],
+          ['p', autora.publicKey, 'host'],
+          ['p', editor.publicKey, 'editor'],
         ];
     final meta = Event.create(podcast,
         kind: 10154,
@@ -99,7 +99,7 @@ void main() {
         kind: 10064,
         content: '',
         tags: [
-          ['p', podcast.publica]
+          ['p', podcast.publicKey]
         ],
         createdAt: ahora + 30);
     expect((await publicar(cAutora, authored))[2], isTrue);
@@ -107,7 +107,7 @@ void main() {
         kind: 10054,
         content: '',
         tags: [
-          ['p', podcast.publica],
+          ['p', podcast.publicKey],
           ['url', 'https://example.com/feed.xml'],
         ],
         createdAt: ahora + 31);
@@ -115,24 +115,24 @@ void main() {
 
     var pedido = await pedir(cLector, 'meta', {
       'kinds': [10154],
-      'authors': [podcast.publica]
+      'authors': [podcast.publicKey]
     });
     expect(pedido.eventos.map((e) => e['id']), [meta2.id]);
     pedido = await pedir(cLector, 'eps', {
       'kinds': [54],
-      'authors': [podcast.publica]
+      'authors': [podcast.publicKey]
     });
     expect(pedido.eventos.map((e) => e['id']), [episodio.id]);
     pedido = await pedir(cLector, 'listas', {
       'kinds': [10054, 10064],
-      '#p': [podcast.publica]
+      '#p': [podcast.publicKey]
     });
     expect(pedido.eventos.map((e) => e['id']).toSet(),
         {authored.id, favoritos.id});
     print('F4: metadata reemplaza, episodio y listas por #p OK');
 
     // Rechazos: no se guardan ni pisan la metadata válida.
-    final invalidos = <(String, ClavesNostr, int, String, List<List<String>>)>[
+    final invalidos = <(String, NostrKeys, int, String, List<List<String>>)>[
       (
         '10154 sin title',
         podcast,
@@ -183,7 +183,7 @@ void main() {
           ['title', 'A'],
           ['image', 'https://example.com/p.jpg'],
           ['description', 'x'],
-          ['p', autora.publica, 'productor'],
+          ['p', autora.publicKey, 'productor'],
         ]
       ),
       (
@@ -193,7 +193,7 @@ void main() {
         '',
         [
           ...tagsMeta('A'),
-          ['p', autora.publica, 'cohost'],
+          ['p', autora.publicKey, 'cohost'],
         ]
       ),
       (
@@ -273,8 +273,8 @@ void main() {
         10064,
         '',
         [
-          ['p', podcast.publica],
-          ['p', podcast.publica],
+          ['p', podcast.publicKey],
+          ['p', podcast.publicKey],
         ]
       ),
       (
@@ -301,8 +301,8 @@ void main() {
         10054,
         '',
         [
-          ['p', podcast.publica],
-          ['p', podcast.publica],
+          ['p', podcast.publicKey],
+          ['p', podcast.publicKey],
         ]
       ),
     ];
@@ -318,7 +318,7 @@ void main() {
 
     pedido = await pedir(cLector, 'meta2', {
       'kinds': [10154],
-      'authors': [podcast.publica]
+      'authors': [podcast.publicKey]
     });
     expect(pedido.eventos.map((e) => e['id']), [meta2.id]);
     pedido = await pedir(cLector, 'eps2', {

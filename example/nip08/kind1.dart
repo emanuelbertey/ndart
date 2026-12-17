@@ -12,17 +12,17 @@
 //
 //   dart run example/nip08/kind1.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/menciones_legadas.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
-  final beto = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
+  final beto = NostrKeys.generate();
 
   // Creator side: mentioning Beto appends his `p` tag and
   // gives back the `#[0]` text to embed in the content.
-  final mencion = mencionarLegado([], 'p', beto.publica);
+  final mencion = mencionarLegado([], 'p', beto.publicKey);
   final nota = Event.create(
     ana,
     kind: 1,

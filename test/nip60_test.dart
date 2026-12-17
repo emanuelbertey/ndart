@@ -15,7 +15,7 @@
 /// 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
@@ -27,13 +27,13 @@ void main() {
       () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cLector = await rt.conectar();
 
     String cifrar(String texto) =>
-        cifrarParaNip44(texto, ana.privada, ana.publica);
+        cifrarParaNip44(texto, ana.privateKey, ana.publicKey);
 
     cLector.enviar([
       'REQ',
@@ -114,14 +114,14 @@ void main() {
     // descifra con la clave de Ana a lo que cifró.
     final pedido = await pedir(cAna, 'mi-billetera', {
       'kinds': [17375, 7375],
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
     });
     expect(pedido.eventos.map((e) => e['id']),
         containsAll([billetera.id, token.id]));
     final servida = pedido.eventos.firstWhere((e) => e['id'] == billetera.id);
     expect(
         descifrarDeNip44(
-            servida['content'] as String, ana.privada, ana.publica),
+            servida['content'] as String, ana.privateKey, ana.publicKey),
         billeteraJson);
 
     // El e redeemed público se filtra por #e.
@@ -147,7 +147,7 @@ void main() {
     expect(okVieja[3], contains('duplicate'));
     final trasReemplazo = await pedir(cAna, 'billetera-actual', {
       'kinds': [17375],
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
     });
     expect(trasReemplazo.eventos.single['id'], billetera2.id);
 
@@ -163,7 +163,7 @@ void main() {
     expect((await publicar(cAna, borrado))[2], isTrue);
     final trasGasto = await pedir(cAna, 'tokens', {
       'kinds': [7375],
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
     });
     expect(trasGasto.eventos, isEmpty);
     final okZombie = await publicar(cAna, token);
@@ -305,7 +305,7 @@ void main() {
     // historial y quote.
     final quedan = await pedir(cAna, 'quedan', {
       'kinds': [17375, 7375, 7376, 7374],
-      'authors': [ana.publica],
+      'authors': [ana.publicKey],
     });
     expect(quedan.eventos.map((e) => e['id']),
         containsAll([billetera2.id, historial.id, quote.id]));

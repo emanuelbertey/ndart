@@ -14,7 +14,7 @@
 /// filtran (`t`, `subject`). NIP-11 declara 4 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -24,9 +24,9 @@ void main() {
   test('NIP-04: kind 4 solo para autor/destinatario auth', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final espia = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final espia = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -115,7 +115,7 @@ void main() {
         kind: 4,
         content: payload(7),
         tags: [
-          ['p', beto.publica, 'wss://relay.example.com']
+          ['p', beto.publicKey, 'wss://relay.example.com']
         ],
         createdAt: ahora);
     expect((await publicar(cAna, dm1))[2], isTrue);
@@ -127,7 +127,7 @@ void main() {
         kind: 4,
         content: payload(9),
         tags: [
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['e', dm1.id]
         ],
         createdAt: ahora + 1);
@@ -153,12 +153,12 @@ void main() {
     // la nota, con pista auth en el EOSE.
     var r = await pedir(cBeto, 'b1', {
       'kinds': [4],
-      '#p': [beto.publica]
+      '#p': [beto.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [dm1.id]);
     r = await pedir(cAna, 'a1', {
       'kinds': [4],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [dm1.id]);
     r = await pedir(cEspia, 'e1', {
@@ -216,7 +216,7 @@ void main() {
         kind: 4,
         content: payload(11),
         tags: [
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ],
         createdAt: ahora + 3);
     expect((await publicar(cAna, propio))[2], isTrue);
@@ -229,14 +229,14 @@ void main() {
         'content en claro',
         'hola beto',
         [
-          ['p', beto.publica]
+          ['p', beto.publicKey]
         ]
       ),
       (
         'sin iv',
         base64.encode(List.filled(32, 1)),
         [
-          ['p', beto.publica]
+          ['p', beto.publicKey]
         ]
       ),
       (
@@ -244,7 +244,7 @@ void main() {
         '${base64.encode(List.filled(32, 1))}'
             '?iv=${base64.encode(List.filled(8, 2))}',
         [
-          ['p', beto.publica]
+          ['p', beto.publicKey]
         ]
       ),
       (
@@ -252,7 +252,7 @@ void main() {
         '${base64.encode(List.filled(20, 1))}'
             '?iv=${base64.encode(List.filled(16, 2))}',
         [
-          ['p', beto.publica]
+          ['p', beto.publicKey]
         ]
       ),
       (
@@ -260,7 +260,7 @@ void main() {
         '${base64.encode(List.filled(32, 1)).replaceAll('=', '')}'
             '?iv=${base64.encode(List.filled(16, 2))}',
         [
-          ['p', beto.publica]
+          ['p', beto.publicKey]
         ]
       ),
       ('sin p', payload(21), []),
@@ -268,8 +268,8 @@ void main() {
         'dos p',
         payload(22),
         [
-          ['p', beto.publica],
-          ['p', espia.publica]
+          ['p', beto.publicKey],
+          ['p', espia.publicKey]
         ]
       ),
       (
@@ -283,14 +283,14 @@ void main() {
         'hint http',
         payload(24),
         [
-          ['p', beto.publica, 'https://relay.example.com']
+          ['p', beto.publicKey, 'https://relay.example.com']
         ]
       ),
       (
         'dos e',
         payload(25),
         [
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['e', dm1.id],
           ['e', dm2.id]
         ]
@@ -299,7 +299,7 @@ void main() {
         'e no hex',
         payload(26),
         [
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['e', 'anterior']
         ]
       ),
@@ -307,7 +307,7 @@ void main() {
         'tag t que filtra',
         payload(27),
         [
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['t', 'secreto']
         ]
       ),
@@ -315,7 +315,7 @@ void main() {
         'subject que filtra',
         payload(28),
         [
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['subject', 'hola']
         ]
       ),

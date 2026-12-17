@@ -6,7 +6,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -16,7 +16,7 @@ void main() {
   test('esDuplicadoExacto solo con todos los campos iguales', () async {
     final dir = await Directory.systemTemp.createTemp('relay_dup_exacto');
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     final nota = Event.create(claves, kind: 1, content: 'hola', tags: [
       ['t', 'tema'],
       ['p', 'ab' * 32]
@@ -53,7 +53,7 @@ void main() {
     final r = await levantar();
     addTearDown(r.cerrar);
     final c = await r.conectar();
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     final nota = Event.create(claves, kind: 1, content: 'hola duplicado');
     expect((await publicar(c, nota))[2], isTrue);
     final dup = await publicar(c, nota);

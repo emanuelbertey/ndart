@@ -11,7 +11,7 @@
 /// (barra final, mayúsculas) y tag con elementos de más.
 /// NIP-11 declara B7 en extensiones (no 65/66).
 import 'package:ndart/blossom.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -21,8 +21,8 @@ void main() {
   test('NIP-B7: lista Blossom 10063 y recuperación por hash', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final autor = ClavesNostr.generar();
-    final otro = ClavesNostr.generar();
+    final autor = NostrKeys.generate();
+    final otro = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAutor = await rt.conectar();
     final cOtro = await rt.conectar();
@@ -88,7 +88,7 @@ void main() {
 
     var pedido = await pedir(cLector, 'lista', {
       'kinds': [10063],
-      'authors': [autor.publica]
+      'authors': [autor.publicKey]
     });
     expect(pedido.eventos.map((e) => e['id']), [lista2.id]);
     expect(pedido.eventos.single['tags'], lista2.tags);
@@ -209,7 +209,7 @@ void main() {
     // Nada de lo rechazado pisó la lista válida.
     pedido = await pedir(cLector, 'final', {
       'kinds': [10063],
-      'authors': [autor.publica]
+      'authors': [autor.publicKey]
     });
     expect(pedido.eventos.map((e) => e['id']), [lista2.id]);
 

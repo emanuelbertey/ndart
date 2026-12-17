@@ -6,7 +6,7 @@
 /// `kinds: []` no recibe, reemplazar/CLOSE/REQ rechazado bajan
 /// la suscripción del índice.
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -18,7 +18,7 @@ void main() {
     addTearDown(r.cerrar);
     final oyente = await r.conectar();
     final pub = await r.conectar();
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     var n = 0;
 
     Future<void> suscribir(String subId, List<Map<String, dynamic>> filtros,

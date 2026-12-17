@@ -20,13 +20,13 @@
 //
 //   dart run example/nip53/kind30311.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/live.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final host = ClavesNostr.generar();
-  final speaker = ClavesNostr.generar();
+  final host = NostrKeys.generate();
+  final speaker = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // The announcement: one `d`, title/summary/image, the
@@ -46,8 +46,8 @@ void main() {
     ['current_participants', '3'],
     ['total_participants', '10'],
     ['relays', 'wss://relay.example.com'],
-    ['p', host.publica, '', 'Host'],
-    ['p', speaker.publica, 'wss://relay.example.com', 'Speaker'],
+    ['p', host.publicKey, '', 'Host'],
+    ['p', speaker.publicKey, 'wss://relay.example.com', 'Speaker'],
   ]);
   print('live event valid: ${invalidLiveReason(live) == null}');
 
@@ -58,7 +58,7 @@ void main() {
       content: 'hello everyone',
       createdAt: now + 10,
       tags: [
-        ['a', '30311:${host.publica}:charla-1', 'wss://relay.example.com'],
+        ['a', '30311:${host.publicKey}:charla-1', 'wss://relay.example.com'],
       ]);
   print('live chat valid: ${invalidLiveReason(chat) == null}');
 

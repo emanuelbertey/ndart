@@ -17,13 +17,13 @@
 //
 //   dart run example/nip29/kind9000.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/grupo_nip29.dart';
 
 void main() {
-  final admin = ClavesNostr.generar();
-  final member = ClavesNostr.generar();
+  final admin = NostrKeys.generate();
+  final member = NostrKeys.generate();
 
   // The admin adds the member to group "club" as moderator.
   final putUser = Event.create(
@@ -32,7 +32,7 @@ void main() {
     content: '',
     tags: [
       ['h', 'club'],
-      ['p', member.publica, 'moderator'],
+      ['p', member.publicKey, 'moderator'],
     ],
   );
   print('put-user kind: ${putUser.kind}, '

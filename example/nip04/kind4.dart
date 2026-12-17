@@ -16,13 +16,13 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/direct_message.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
-  final beto = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
+  final beto = NostrKeys.generate();
 
   // 32 bytes of "ciphertext" (a multiple of the 16-byte AES
   // block) and a 16-byte iv, both canonical base64.
@@ -33,11 +33,11 @@ void main() {
     kind: kindDirectMessage,
     content: payload,
     tags: [
-      ['p', beto.publica, 'wss://relay.example.com'],
+      ['p', beto.publicKey, 'wss://relay.example.com'],
     ],
   );
   print('kind: ${dm.kind}, recipient: '
-      '${directMessageRecipient(dm) == beto.publica}');
+      '${directMessageRecipient(dm) == beto.publicKey}');
   print('valid: ${invalidDirectMessageReason(dm) == null}');
 
   // Clear-text content is not a NIP-04 payload: rejected.
@@ -46,7 +46,7 @@ void main() {
     kind: kindDirectMessage,
     content: 'hola beto',
     tags: [
-      ['p', beto.publica],
+      ['p', beto.publicKey],
     ],
   );
   print('clear text: ${invalidDirectMessageReason(claro)}');

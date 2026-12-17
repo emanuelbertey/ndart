@@ -20,12 +20,12 @@
 //
 //   dart run example/nip82/kind32267.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/software.dart';
 
 void main() {
-  final dev = ClavesNostr.generar();
+  final dev = NostrKeys.generate();
   const appId = 'org.example.ndart';
 
   // Full listing: platforms, summary, icon, repository and
@@ -45,7 +45,7 @@ void main() {
       ['t', 'relay'],
       ['url', 'https://example.com/ndart'],
       ['repository', 'git@example.com:ndart.git'],
-      ['a', '30617:${dev.publica}:ndart', 'wss://relay.example.com'],
+      ['a', '30617:${dev.publicKey}:ndart', 'wss://relay.example.com'],
       ['license', 'MIT'],
     ],
   );

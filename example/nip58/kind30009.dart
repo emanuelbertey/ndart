@@ -20,12 +20,12 @@
 //
 //   dart run example/nip58/kind30009.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/badge.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A complete definition, with image and thumbnail.
@@ -38,7 +38,7 @@ void main() {
     ['thumb', 'https://example.com/bravery_256.png', '256x256'],
   ]);
   print('definition valid: ${invalidBadgeReason(definition) == null}');
-  print('award coordinate: 30009:${ana.publica}:bravery');
+  print('award coordinate: 30009:${ana.publicKey}:bravery');
 
   // The image must be an http(s) URL clients can load,
   // not a bare file name.

@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/identidad.dart';
+import 'package:ndart/identity.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
@@ -13,11 +13,11 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_identidad');
     final ruta = '${dir.path}/relay_identidad.key';
 
-    final primera = IdentidadRelay.cargarOCrear(ruta);
-    expect(primera.publica, matches(RegExp(r'^[0-9a-f]{64}$')));
+    final primera = RelayIdentity.loadOrCreate(ruta);
+    expect(primera.publicKey, matches(RegExp(r'^[0-9a-f]{64}$')));
     expect(primera.npub, startsWith('npub1'));
     expect(primera.npub.length, 63);
-    print('pública generada: ${primera.publica}');
+    print('pública generada: ${primera.publicKey}');
     print('npub: ${primera.npub}');
 
     if (Platform.isWindows) {
@@ -36,8 +36,8 @@ void main() {
       expect(modo, 0x180, reason: '600 octal');
     }
 
-    final segunda = IdentidadRelay.cargarOCrear(ruta);
-    expect(segunda.publica, primera.publica, reason: 'misma al reabrir');
+    final segunda = RelayIdentity.loadOrCreate(ruta);
+    expect(segunda.publicKey, primera.publicKey, reason: 'misma al reabrir');
     expect(segunda.npub, primera.npub);
 
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
@@ -49,7 +49,7 @@ void main() {
     final cuerpo = await respuesta.transform(utf8.decoder).join();
     print('NIP-11: $cuerpo');
     final info = jsonDecode(cuerpo) as Map;
-    expect(info['pubkey'], primera.publica);
+    expect(info['pubkey'], primera.publicKey);
     expect(info['name'], 'ndart');
     expect(info['software'], 'spacebit');
     expect(info['version'], '0.0.1');

@@ -11,7 +11,7 @@
 /// vacío/repetido, `repo` que no es URL ni coordenada
 /// 30617, coordenada con pubkey corta o hint http y dos
 /// `repo`. NIP-11 declara C0 en extensiones (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -21,7 +21,7 @@ void main() {
   test('NIP-C0: fragmentos de código', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final dev = ClavesNostr.generar();
+    final dev = NostrKeys.generate();
     final lector = await rt.conectar();
     final cDev = await rt.conectar();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -79,7 +79,7 @@ void main() {
           ['license', 'Apache-2.0'],
           ['dep', 'serde 1.0'],
           ['dep', 'tokio 1'],
-          ['repo', '30617:${dev.publica}:ndart', 'wss://relay.ejemplo.org'],
+          ['repo', '30617:${dev.publicKey}:ndart', 'wss://relay.ejemplo.org'],
           ['L', 'ugc'],
           ['t', 'rust'],
         ],
@@ -213,7 +213,7 @@ void main() {
         'repo hint http',
         'x',
         [
-          ['repo', '30617:${dev.publica}:ndart', 'https://relay.ejemplo.org']
+          ['repo', '30617:${dev.publicKey}:ndart', 'https://relay.ejemplo.org']
         ]
       ),
       (

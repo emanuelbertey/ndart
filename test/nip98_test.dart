@@ -9,7 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -17,8 +17,8 @@ import 'ayuda_relay.dart';
 
 void main() {
   test('NIP-98: token HTTP 27235 válido e inválidos', () async {
-    final admin = ClavesNostr.generar();
-    final t = await levantar(admins: {admin.publica});
+    final admin = NostrKeys.generate();
+    final t = await levantar(admins: {admin.publicKey});
     final cli = await t.conectar();
     // Fresco en cada uso: con un `ahora` fijo, el caso futuro
     // (+61 s) deja de ser futuro si el test tarda más de 1 s.
@@ -33,7 +33,7 @@ void main() {
       bool sinPayload = false,
       String content = '',
       int? createdAt,
-      ClavesNostr? quien,
+      NostrKeys? quien,
       List<List<String>>? tagsExtra,
       bool romperFirma = false,
       String cuerpo = '{"method":"supportedmethods","params":[]}',
@@ -106,7 +106,7 @@ void main() {
             ]
           ]),
       'firma rota': () => rpc(romperFirma: true),
-      'no admin': () => rpc(quien: ClavesNostr.generar()),
+      'no admin': () => rpc(quien: NostrKeys.generate()),
     };
     for (final entrada in invalidos.entries) {
       expect(await entrada.value(), 401, reason: entrada.key);

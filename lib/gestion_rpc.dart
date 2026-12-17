@@ -58,7 +58,7 @@ const metodos86 = [
 ];
 
 bool _esAdmin(Sesion s, String pubkey) =>
-    s.admins.contains(pubkey) || s.identidad?.publica == pubkey;
+    s.admins.contains(pubkey) || s.identidad?.publicKey == pubkey;
 
 /// Valida el header Authorization NIP-98 (lib/autorizacion_http.dart)
 /// y que el firmante sea admin. El tag `u` tiene que ser la URL

@@ -55,10 +55,10 @@ void publicarEstadoGrupo(Sesion sesion, EstadoGrupo estado,
     final filas = sesion.almacen.db.select(
         'SELECT MAX(created_at) AS m FROM events '
         'WHERE pubkey = ? AND kind = ?',
-        [identidad.publica, kind]);
+        [identidad.publicKey, kind]);
     final previo = filas.first['m'] as int?;
     final ts = previo != null && previo >= ahora ? previo + 1 : ahora;
-    return Event.create(identidad.claves,
+    return Event.create(identidad.keys,
         kind: kind, content: content, createdAt: ts, tags: tags);
   }
 

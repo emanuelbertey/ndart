@@ -20,12 +20,12 @@
 //
 //   dart run example/nip75/kind9041.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/zap_target.dart';
 
 void main() {
-  final author = ClavesNostr.generar();
+  final author = NostrKeys.generate();
 
   final valid = Event.create(
     author,

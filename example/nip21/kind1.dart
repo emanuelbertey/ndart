@@ -11,18 +11,18 @@
 //
 //   dart run example/nip21/kind1.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip21.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
-  final beto = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
+  final beto = NostrKeys.generate();
 
   // Build the shareable URI for Beto's profile, with a relay
   // hint so other clients know where to fetch his kind 0.
   final mention = uriNprofile(
-    beto.publica,
+    beto.publicKey,
     relays: ['wss://relay.ejemplo.com'],
   );
   print('mention URI: $mention');
@@ -34,7 +34,7 @@ void main() {
     kind: 1,
     content: 'hola $mention',
     tags: [
-      ['p', beto.publica],
+      ['p', beto.publicKey],
     ],
   );
   print('kind 1 content: ${note.content}');
@@ -43,7 +43,7 @@ void main() {
   // A reading client parses the URI back to the entity.
   final decoded = decodeNostrUri(mention);
   print('URI type: ${decoded.tipo}');
-  print('URI key matches: ${decoded.especial == beto.publica}');
+  print('URI key matches: ${decoded.especial == beto.publicKey}');
   print('URI relays: ${decoded.relays}');
   print('is a nostr URI: ${isNostrUri(mention)}');
   print('plain text is not: ${isNostrUri('hola')}');

@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -21,8 +21,8 @@ void main() {
     await relay.escuchar(puerto: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
     final cliente = ClienteWs(ws);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     var q = 0;
 
     Future<void> publicar(Event e) async {
@@ -61,7 +61,7 @@ void main() {
     ]);
     final reaccion = Event.create(beto, kind: 7, content: '+', tags: [
       ['e', nota1.id],
-      ['p', ana.publica],
+      ['p', ana.publicKey],
     ]);
     for (final e in [nota1, nota2, nota3, reaccion]) {
       await publicar(e);
@@ -86,7 +86,7 @@ void main() {
     expect(
         await contar([
           {
-            'authors': [ana.publica]
+            'authors': [ana.publicKey]
           }
         ]),
         2);
@@ -104,7 +104,7 @@ void main() {
             'kinds': [1]
           },
           {
-            'authors': [ana.publica]
+            'authors': [ana.publicKey]
           },
         ]),
         3);
@@ -206,7 +206,7 @@ void main() {
     expect(
         await contar([
           {
-            'authors': [ana.publica],
+            'authors': [ana.publicKey],
             '#t': ['mate']
           }
         ]),
@@ -215,7 +215,7 @@ void main() {
     expect(
         await contar([
           {
-            'authors': [ana.publica],
+            'authors': [ana.publicKey],
             '#t': ['mate', 'yerba']
           }
         ]),
@@ -226,7 +226,7 @@ void main() {
           {
             'kinds': [7],
             '#t': ['mate'],
-            '#p': [ana.publica]
+            '#p': [ana.publicKey]
           }
         ]),
         0,
@@ -258,11 +258,11 @@ void main() {
     expect(
         await contar([
           {
-            'authors': [ana.publica],
+            'authors': [ana.publicKey],
             '#t': ['mate']
           },
           {
-            'authors': [ana.publica],
+            'authors': [ana.publicKey],
             '#t': ['yerba']
           },
         ]),

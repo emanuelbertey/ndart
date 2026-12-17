@@ -1,6 +1,6 @@
 /// NIP-43: invite 28935, join 28934 con claim, alta 8000 y lista
 /// 13534 firmadas por self con tag -, leave 28936 y baja 8001.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -9,7 +9,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-43 join/leave con claim', () async {
     final t = await levantar();
-    final yo = ClavesNostr.generar();
+    final yo = NostrKeys.generate();
     final cli = await t.conectar();
     await autenticar(cli, yo);
 
@@ -26,7 +26,7 @@ void main() {
     final inv = await pedir(cli, 'inv', {'kinds': [28935]});
     expect(inv.eventos, hasLength(1));
     final eventoInv = inv.eventos.single;
-    expect(eventoInv['pubkey'], t.identidad.publica);
+    expect(eventoInv['pubkey'], t.identidad.publicKey);
     final tags = (eventoInv['tags'] as List).cast<List>();
     expect(tags.any((x) => x[0] == '-'), isTrue);
     final claim = tags.firstWhere((x) => x[0] == 'claim')[1] as String;
@@ -40,10 +40,10 @@ void main() {
 
     // Alta 8000 y lista 13534 de self, con member yo.
     var r = await pedir(cli, 'alta', {'kinds': [8000]});
-    expect(r.eventos.single['pubkey'], t.identidad.publica);
+    expect(r.eventos.single['pubkey'], t.identidad.publicKey);
     r = await pedir(cli, 'lista', {'kinds': [13534]});
     final miembros = (r.eventos.single['tags'] as List).cast<List>();
-    expect(miembros.any((x) => x[0] == 'member' && x[1] == yo.publica),
+    expect(miembros.any((x) => x[0] == 'member' && x[1] == yo.publicKey),
         isTrue);
 
     // Join de nuevo: duplicate OK.
@@ -67,10 +67,10 @@ void main() {
     expect(r.eventos, hasLength(1));
     r = await pedir(cli, 'lista2', {'kinds': [13534]});
     final miembros2 = (r.eventos.single['tags'] as List).cast<List>();
-    expect(miembros2.any((x) => x[0] == 'member' && x[1] == yo.publica),
+    expect(miembros2.any((x) => x[0] == 'member' && x[1] == yo.publicKey),
         isFalse);
     expect((await t.info11())['supported_nips'], contains(43));
-    expect((await t.info11())['self'], t.identidad.publica);
+    expect((await t.info11())['self'], t.identidad.publicKey);
     await t.cerrar();
   });
 }

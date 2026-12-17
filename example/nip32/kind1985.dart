@@ -19,13 +19,13 @@
 //
 //   dart run example/nip32/kind1985.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/label.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
-  final beto = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
+  final beto = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   final note =
@@ -41,7 +41,7 @@ void main() {
         ['L', 'license'],
         ['l', 'MIT', 'license'],
         ['e', note.id],
-        ['p', ana.publica],
+        ['p', ana.publicKey],
       ]);
   print('license valid: ${invalidLabelReason(license) == null}');
 
@@ -50,8 +50,8 @@ void main() {
   final topic =
       Event.create(beto, kind: 1985, content: '', createdAt: now + 2, tags: [
     ['l', 'permies'],
-    ['p', ana.publica],
-    ['p', beto.publica],
+    ['p', ana.publicKey],
+    ['p', beto.publicKey],
   ]);
   print('topic valid: ${invalidLabelReason(topic) == null}');
 

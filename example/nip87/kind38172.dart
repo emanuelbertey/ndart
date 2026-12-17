@@ -19,12 +19,12 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/mint_ecash.dart';
 
 void main() {
-  final mint = ClavesNostr.generar();
+  final mint = NostrKeys.generate();
 
   final anuncio = Event.create(
     mint,

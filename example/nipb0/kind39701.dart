@@ -18,12 +18,12 @@
 //
 //   dart run example/nipb0/kind39701.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/web_bookmark.dart';
 
 void main() {
-  final author = ClavesNostr.generar();
+  final author = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // An https bookmark: `d` starts at the hostname.

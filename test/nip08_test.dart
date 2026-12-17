@@ -6,7 +6,7 @@
 /// tag igual sin duplicar. Por WebSocket: nota con `#[0]`/`#[1]`
 /// en vivo y por `#p`/`#e`, y menciones inválidas como texto
 /// libre que el relay guarda tal cual. NIP-11 declara 8.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/menciones_legadas.dart';
 import 'package:test/test.dart';
@@ -77,8 +77,8 @@ void main() {
   test('NIP-08 por WebSocket: mención válida y texto libre', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final autor = ClavesNostr.generar();
-    final mencionado = ClavesNostr.generar();
+    final autor = NostrKeys.generate();
+    final mencionado = NostrKeys.generate();
     final lector = await rt.conectar();
     final cAutor = await rt.conectar();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -99,7 +99,7 @@ void main() {
     expect((await lector.siguiente())[2]['id'], citada.id);
 
     var tags = <List<String>>[];
-    final mPub = mencionarLegado(tags, 'p', mencionado.publica);
+    final mPub = mencionarLegado(tags, 'p', mencionado.publicKey);
     tags = mPub.tags;
     final mEv = mencionarLegado(tags, 'e', citada.id);
     tags = mEv.tags;
@@ -114,7 +114,7 @@ void main() {
     expect(m[2]['id'], nota.id);
     expect(m[2]['content'], nota.content);
     var r = await pedir(lector, 'por-p', {
-      '#p': [mencionado.publica]
+      '#p': [mencionado.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [nota.id]);
     r = await pedir(lector, 'por-e', {

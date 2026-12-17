@@ -20,13 +20,13 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/repost.dart';
 
 void main() {
-  final autora = ClavesNostr.generar();
-  final lector = ClavesNostr.generar();
+  final autora = NostrKeys.generate();
+  final lector = NostrKeys.generate();
   final nota = Event.create(autora, kind: 1, content: 'hola');
 
   // Reposting the note, embedding its full JSON in content.

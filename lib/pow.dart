@@ -13,7 +13,7 @@
 /// miner. The relay may require a minimum; 0 requires nothing.
 library;
 
-import 'claves.dart';
+import 'keys.dart';
 import 'event.dart';
 import 'hex.dart';
 
@@ -112,7 +112,7 @@ String? powReason(Event evento, int minima) {
 /// [tags] are kept before the nonce tag; [createdAt] defaults
 /// to the current time in seconds. Expected work doubles with
 /// each extra bit, so keep [dificultad] modest.
-Event minePow(ClavesNostr claves,
+Event minePow(NostrKeys claves,
     {required int kind,
     required String content,
     required int dificultad,
@@ -124,16 +124,16 @@ Event minePow(ClavesNostr claves,
       ...tags,
       ['nonce', '$nonce', '$dificultad'],
     ];
-    final id = Event.computeId(claves.publica, ts, kind, conNonce, content);
+    final id = Event.computeId(claves.publicKey, ts, kind, conNonce, content);
     if (idDifficulty(id) >= dificultad) {
       return Event(
         id: id,
-        pubkey: claves.publica,
+        pubkey: claves.publicKey,
         createdAt: ts,
         kind: kind,
         tags: conNonce,
         content: content,
-        sig: claves.firmar(hexABytes(id)),
+        sig: claves.sign(hexABytes(id)),
       );
     }
   }

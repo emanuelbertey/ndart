@@ -9,7 +9,7 @@
 /// más, y tag `e` (sin hilos). Una nota kind 1 con `e`
 /// sigue entrando: la prohibición es solo del 24.
 /// NIP-11 declara A4 en extensiones (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -19,9 +19,9 @@ void main() {
   test('NIP-A4: mensajes públicos kind 24', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final carla = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final carla = NostrKeys.generate();
     final lector = await rt.conectar();
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -50,7 +50,7 @@ void main() {
             kind: 24,
             content: 'Beto, te dejé el libro en la puerta.',
             tags: [
-              ['p', beto.publica, 'wss://relay.example'],
+              ['p', beto.publicKey, 'wss://relay.example'],
             ],
             createdAt: ahora),
         cAna);
@@ -62,8 +62,8 @@ void main() {
             kind: 24,
             content: 'Mañana a las 10 en la plaza.',
             tags: [
-              ['p', beto.publica],
-              ['p', carla.publica],
+              ['p', beto.publicKey],
+              ['p', carla.publicKey],
               ['expiration', '${ahora + 86400}'],
             ],
             createdAt: ahora + 1),
@@ -82,8 +82,8 @@ void main() {
             kind: 24,
             content: 'Carla, mirá esto: nostr:nevent1…',
             tags: [
-              ['p', carla.publica],
-              ['q', nota.id, 'wss://relay.example', beto.publica],
+              ['p', carla.publicKey],
+              ['q', nota.id, 'wss://relay.example', beto.publicKey],
             ],
             createdAt: ahora + 3),
         cAna);
@@ -95,7 +95,7 @@ void main() {
             content: '+',
             tags: [
               ['e', aviso.id],
-              ['p', ana.publica],
+              ['p', ana.publicKey],
               ['k', '24'],
             ],
             createdAt: ahora + 4),
@@ -105,12 +105,12 @@ void main() {
     // Notificaciones de Beto y de Carla por #p.
     var r = await pedir(lector, 'para-beto', {
       'kinds': [24],
-      '#p': [beto.publica]
+      '#p': [beto.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {aviso.id, grupal.id});
     r = await pedir(lector, 'para-carla', {
       'kinds': [24],
-      '#p': [carla.publica]
+      '#p': [carla.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {grupal.id, cita.id});
 
@@ -128,13 +128,13 @@ void main() {
     mal(
         'content vacío',
         [
-          ['p', beto.publica]
+          ['p', beto.publicKey]
         ],
         content: '');
     mal(
         'content blanco',
         [
-          ['p', beto.publica]
+          ['p', beto.publicKey]
         ],
         content: '   \n ');
     mal('sin p', [
@@ -144,23 +144,23 @@ void main() {
       ['p', 'beto']
     ]);
     mal('p en mayúscula', [
-      ['p', beto.publica.toUpperCase()]
+      ['p', beto.publicKey.toUpperCase()]
     ]);
     mal('p repetido', [
-      ['p', beto.publica],
-      ['p', beto.publica, 'wss://relay.example'],
+      ['p', beto.publicKey],
+      ['p', beto.publicKey, 'wss://relay.example'],
     ]);
     mal('hint https', [
-      ['p', beto.publica, 'https://relay.example']
+      ['p', beto.publicKey, 'https://relay.example']
     ]);
     mal('hint con credenciales', [
-      ['p', beto.publica, 'wss://ana:secreto@relay.example']
+      ['p', beto.publicKey, 'wss://ana:secreto@relay.example']
     ]);
     mal('p con elementos de más', [
-      ['p', beto.publica, 'wss://relay.example', 'extra']
+      ['p', beto.publicKey, 'wss://relay.example', 'extra']
     ]);
     mal('tag e (hilo)', [
-      ['p', beto.publica],
+      ['p', beto.publicKey],
       ['e', nota.id],
     ]);
 
@@ -177,7 +177,7 @@ void main() {
         content: 'Respuesta normal con e.',
         tags: [
           ['e', nota.id, '', 'reply'],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
         ],
         createdAt: ahora + 30);
     expect((await publicar(cAna, respuesta))[2], isTrue);

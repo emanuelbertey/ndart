@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -20,9 +20,9 @@ void main() {
     final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
     final relay = RelayNostr(almacen);
     await relay.escuchar(puerto: 0);
-    final ana = ClavesNostr.generar(); // destinataria
-    final beto = ClavesNostr.generar(); // tercero
-    final envoltorio = ClavesNostr.generar(); // clave descartable
+    final ana = NostrKeys.generate(); // destinataria
+    final beto = NostrKeys.generate(); // tercero
+    final envoltorio = NostrKeys.generate(); // clave descartable
 
     Future<ClienteWs> conectar() async =>
         ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
@@ -62,7 +62,7 @@ void main() {
       return ids;
     }
 
-    Future<void> autenticar(ClienteWs c, ClavesNostr claves) async {
+    Future<void> autenticar(ClienteWs c, NostrKeys claves) async {
       c.enviar([
         'REQ',
         'auth',
@@ -76,7 +76,7 @@ void main() {
       expect((await c.siguiente())[2], isTrue);
     }
 
-    final dm1 = wrap(ana.publica);
+    final dm1 = wrap(ana.publicKey);
     await publicar(pub, dm1);
 
     // Anónimo: ni pidiendo 1059 ni con filtro amplio lo ve.
@@ -138,7 +138,7 @@ void main() {
       }
     ]);
     expect((await lectorBeto.siguiente())[0], 'EOSE');
-    final dm2 = wrap(ana.publica,
+    final dm2 = wrap(ana.publicKey,
         'AgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
     await publicar(pub, dm2);
     final enVivo = await lectorAna.siguiente();

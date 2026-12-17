@@ -37,10 +37,10 @@ Event? _firmado(Sesion sesion, int kind, List<List<String>> tags) {
   final filas = sesion.almacen.db.select(
       'SELECT MAX(created_at) AS m FROM events '
       'WHERE pubkey = ? AND kind = ?',
-      [identidad.publica, kind]);
+      [identidad.publicKey, kind]);
   final previo = filas.first['m'] as int?;
   final ts = previo != null && previo >= ahora ? previo + 1 : ahora;
-  final e = Event.create(identidad.claves,
+  final e = Event.create(identidad.keys,
       kind: kind,
       content: '',
       createdAt: ts,
@@ -125,7 +125,7 @@ void publicarRol(Sesion sesion, String id, String? label, String? descripcion,
 Event? invitacion(Sesion sesion, String claim) {
   final identidad = sesion.identidad;
   if (identidad == null) return null;
-  return Event.create(identidad.claves, kind: 28935, content: '', tags: [
+  return Event.create(identidad.keys, kind: 28935, content: '', tags: [
     ['-'],
     ['claim', claim],
   ]);

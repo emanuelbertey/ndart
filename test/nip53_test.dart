@@ -15,7 +15,7 @@
 /// 1311 sin `a`/con `a` a otro kind/vacío, 10312 sin `a`/
 /// hand roto, 30313 con `a` que no es 30312; NIP-11
 /// declara 53 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -25,15 +25,15 @@ void main() {
   test('NIP-53: en vivo, espacio/sala, chat, presencia y filtros', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final carla = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final carla = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
     final cCarla = await rt.conectar();
     final cLector = await rt.conectar();
-    final coordVivo = '30311:${ana.publica}:charla-1';
+    final coordVivo = '30311:${ana.publicKey}:charla-1';
 
     cLector.enviar([
       'REQ',
@@ -61,9 +61,9 @@ void main() {
           ['total_participants', '10'],
           ['relays', 'wss://relay.example.com', 'ws://127.0.0.1:7777'],
           ['pinned', 'a' * 64],
-          ['p', ana.publica, '', 'Host'],
-          ['p', beto.publica, 'wss://relay.example.com', 'Speaker', 'b' * 128],
-          ['p', carla.publica, '', 'Participant'],
+          ['p', ana.publicKey, '', 'Host'],
+          ['p', beto.publicKey, 'wss://relay.example.com', 'Speaker', 'b' * 128],
+          ['p', carla.publicKey, '', 'Participant'],
         ],
         createdAt: ahora);
     expect((await publicar(cAna, vivo))[2], isTrue);
@@ -85,7 +85,7 @@ void main() {
           ['starts', '$ahora'],
           ['ends', '${ahora + 3600}'],
           ['status', 'ended'],
-          ['p', ana.publica, '', 'Host'],
+          ['p', ana.publicKey, '', 'Host'],
         ],
         createdAt: ahora + 10);
     expect((await publicar(cAna, cierre))[2], isTrue);
@@ -108,8 +108,8 @@ void main() {
           ['service', 'https://meet.example.com'],
           ['endpoint', 'wss://meet.example.com/ws'],
           ['relays', 'wss://relay.example.com'],
-          ['p', beto.publica, '', 'Owner'],
-          ['p', ana.publica, '', 'Moderator'],
+          ['p', beto.publicKey, '', 'Owner'],
+          ['p', ana.publicKey, '', 'Moderator'],
         ],
         createdAt: ahora + 20);
     expect((await publicar(cBeto, espacio))[2], isTrue);
@@ -120,15 +120,15 @@ void main() {
           ['d', 'mesa-1'],
           [
             'a',
-            '30312:${beto.publica}:sala-general',
+            '30312:${beto.publicKey}:sala-general',
             'wss://relay.example.com',
             'root'
           ],
           ['title', 'Mesa 1'],
           ['status', 'open'],
           ['starts', '${ahora + 20}'],
-          ['p', beto.publica, '', 'Host'],
-          ['p', carla.publica, '', 'Speaker'],
+          ['p', beto.publicKey, '', 'Host'],
+          ['p', carla.publicKey, '', 'Speaker'],
         ],
         createdAt: ahora + 21);
     expect((await publicar(cBeto, sala))[2], isTrue);
@@ -139,7 +139,7 @@ void main() {
         content: '¡Buenas! Llego justo',
         tags: [
           ['a', coordVivo, 'wss://relay.example.com'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ],
         createdAt: ahora + 30);
     expect((await publicar(cCarla, chat))[2], isTrue);
@@ -149,7 +149,7 @@ void main() {
         tags: [
           [
             'a',
-            '30312:${beto.publica}:sala-general',
+            '30312:${beto.publicKey}:sala-general',
             'wss://relay.example.com',
             'root'
           ],
@@ -161,7 +161,7 @@ void main() {
         kind: 10312,
         content: '',
         tags: [
-          ['a', '30312:${beto.publica}:sala-general'],
+          ['a', '30312:${beto.publicKey}:sala-general'],
           ['hand', '1'],
           ['muted', '0'],
           ['onstage', '1'],
@@ -170,7 +170,7 @@ void main() {
     expect((await publicar(cCarla, presencia2))[2], isTrue);
     r = await pedir(cLector, 'q2', {
       'kinds': [10312],
-      'authors': [carla.publica]
+      'authors': [carla.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {presencia2.id});
     print('presencia 10312 reemplaza: solo hand=1');
@@ -183,7 +183,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {chat.id});
     r = await pedir(cLector, 'q4', {
       'kinds': [30312, 30313],
-      '#p': [carla.publica]
+      '#p': [carla.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {sala.id});
     r = await pedir(cLector, 'q5', {
@@ -199,7 +199,7 @@ void main() {
           ['title', 'Rota'],
           ['status', 'planned'],
           ['starts', '$ahora'],
-          ['p', ana.publica, '', 'Host'],
+          ['p', ana.publicKey, '', 'Host'],
         ];
     List<List<String>> sin(String nombre) => [
           for (final t in base())
@@ -261,25 +261,25 @@ void main() {
         'participante sin rol',
         30311,
         '',
-        con(['p', beto.publica, 'wss://relay.example.com'])
+        con(['p', beto.publicKey, 'wss://relay.example.com'])
       ),
       (
         'participante hint roto',
         30311,
         '',
-        con(['p', beto.publica, 'https://relay.example.com', 'Speaker'])
+        con(['p', beto.publicKey, 'https://relay.example.com', 'Speaker'])
       ),
       (
         'participante prueba rota',
         30311,
         '',
-        con(['p', beto.publica, '', 'Speaker', 'xyz'])
+        con(['p', beto.publicKey, '', 'Speaker', 'xyz'])
       ),
       (
         'participante repetido',
         30311,
         '',
-        con(['p', ana.publica, '', 'Speaker'])
+        con(['p', ana.publicKey, '', 'Speaker'])
       ),
       ('image no URL', 30311, '', con(['image', 'portada.jpg'])),
       ('streaming no URL', 30311, '', con(['streaming', 'vivo'])),
@@ -289,7 +289,7 @@ void main() {
         1311,
         'hola',
         [
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ]
       ),
       (
@@ -297,7 +297,7 @@ void main() {
         1311,
         'hola',
         [
-          ['a', '30023:${ana.publica}:articulo']
+          ['a', '30023:${ana.publicKey}:articulo']
         ]
       ),
       (
@@ -330,7 +330,7 @@ void main() {
         10312,
         '',
         [
-          ['a', '30312:${beto.publica}:sala-general'],
+          ['a', '30312:${beto.publicKey}:sala-general'],
           ['hand', 'sí'],
         ]
       ),

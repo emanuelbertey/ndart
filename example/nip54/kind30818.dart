@@ -15,12 +15,12 @@
 //
 //   dart run example/nip54/kind30818.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/wiki.dart';
 
 void main() {
-  final autor = ClavesNostr.generar();
+  final autor = NostrKeys.generate();
 
   // The topic name must be normalized before it goes in `d`.
   print('normalized d: ${normalizeDTagWiki("What's Up?")}');

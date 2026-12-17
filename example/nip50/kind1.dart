@@ -19,11 +19,11 @@
 //   dart run example/nip50/kind1.dart
 
 import 'package:ndart/busqueda.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
   final nota = Event.create(
     claves,
     kind: 1,

@@ -15,20 +15,20 @@
 //
 //   dart run example/nipa4/kind24.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/public_message.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
-  final beto = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
+  final beto = NostrKeys.generate();
 
   final aviso = Event.create(
     ana,
     kind: 24,
     content: 'hola beto, esto lo puede leer cualquiera',
     tags: [
-      ['p', beto.publica, 'wss://relay.example.com'],
+      ['p', beto.publicKey, 'wss://relay.example.com'],
     ],
   );
   print('kind: ${aviso.kind}');
@@ -40,7 +40,7 @@ void main() {
     kind: 24,
     content: 'respondiendo',
     tags: [
-      ['p', beto.publica],
+      ['p', beto.publicKey],
       ['e', aviso.id],
     ],
   );

@@ -1,6 +1,6 @@
 /// NIP-77 por WS: NEG-OPEN/NEG-MSG reconcilia have/need reales,
 /// NEG-ERR en filtro inválido y 1059 sin auth, NEG-CLOSE libera.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/negentropy.dart';
@@ -11,7 +11,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-77 reconciliación have/need contra el relay', () async {
     final t = await levantar();
-    final yo = ClavesNostr.generar();
+    final yo = NostrKeys.generate();
     final cli = await t.conectar();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final enRelay = <Event>[];

@@ -21,14 +21,14 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/contacts.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final me = ClavesNostr.generar();
-  final alice = ClavesNostr.generar();
-  final bob = ClavesNostr.generar();
+  final me = NostrKeys.generate();
+  final alice = NostrKeys.generate();
+  final bob = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A follow list: Alice with a relay hint and a
@@ -41,23 +41,23 @@ void main() {
       }),
       createdAt: now,
       tags: [
-        ['p', alice.publica, 'wss://relay.example.com', 'alice'],
-        ['p', bob.publica],
+        ['p', alice.publicKey, 'wss://relay.example.com', 'alice'],
+        ['p', bob.publicKey],
       ]);
   print('follow list valid: ${invalidContactsReason(list) == null}');
 
   // The same pubkey twice is not a valid list.
   final repeated =
       Event.create(me, kind: 3, content: '', createdAt: now + 1, tags: [
-    ['p', alice.publica],
-    ['p', alice.publica],
+    ['p', alice.publicKey],
+    ['p', alice.publicKey],
   ]);
   print('repeated pubkey rejected: ${invalidContactsReason(repeated)}');
 
   // A relay hint must be a ws/wss URL.
   final badHint =
       Event.create(me, kind: 3, content: '', createdAt: now + 2, tags: [
-    ['p', bob.publica, 'https://relay.example.com'],
+    ['p', bob.publicKey, 'https://relay.example.com'],
   ]);
   print('https relay hint rejected: ${invalidContactsReason(badHint)}');
 }

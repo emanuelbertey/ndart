@@ -9,7 +9,7 @@
 /// (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -19,8 +19,8 @@ void main() {
   test('NIP-30: emoji custom kind 0/1/1111/30030', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -58,7 +58,7 @@ void main() {
             'emoji',
             'mate',
             'https://ejemplo.test/mate.png',
-            '30030:${beto.publica}:mates'
+            '30030:${beto.publicKey}:mates'
           ],
           ['emoji', 'wave_2', 'https://ejemplo.test/wave.gif'],
         ],
@@ -157,7 +157,7 @@ void main() {
             'emoji',
             'mate',
             'https://ejemplo.test/m.png',
-            '30023:${beto.publica}:mates'
+            '30023:${beto.publicKey}:mates'
           ]
         ]
       ),
@@ -179,7 +179,7 @@ void main() {
             'emoji',
             'mate',
             'https://ejemplo.test/m.png',
-            '30030:${beto.publica}'
+            '30030:${beto.publicKey}'
           ]
         ]
       ),

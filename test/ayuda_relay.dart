@@ -6,10 +6,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/config_relay.dart';
 import 'package:ndart/event.dart';
-import 'package:ndart/identidad.dart';
+import 'package:ndart/identity.dart';
 import 'package:ndart/relay.dart';
 
 import 'cliente_ws.dart';
@@ -19,7 +19,7 @@ class RelayTest {
   final Directory dir;
   final AlmacenSqlite almacen;
   final RelayNostr relay;
-  final IdentidadRelay identidad;
+  final RelayIdentity identidad;
 
   int get puerto => relay.puerto;
   String get url => 'ws://127.0.0.1:$puerto';
@@ -50,7 +50,7 @@ Future<RelayTest> levantar(
     ConfigRelay? config}) async {
   final dir = await Directory.systemTemp.createTemp('relay_test');
   final almacen = AlmacenSqlite.abrir('${dir.path}/relay.db');
-  final identidad = IdentidadRelay.cargarOCrear('${dir.path}/id.key');
+  final identidad = RelayIdentity.loadOrCreate('${dir.path}/id.key');
   final relay = RelayNostr(almacen,
       identidad: identidad,
       admins: admins,
@@ -90,10 +90,10 @@ Future<({List<Map<String, dynamic>> eventos, List<dynamic> eose})> pedir(
 }
 
 /// Autentica NIP-42: pide 1059 para disparar el desafío.
-Future<void> autenticar(ClienteWs c, ClavesNostr claves) async {
+Future<void> autenticar(ClienteWs c, NostrKeys claves) async {
   c.enviar([
     'REQ',
-    'auth-${claves.publica.substring(0, 8)}',
+    'auth-${claves.publicKey.substring(0, 8)}',
     {
       'kinds': [1059]
     }

@@ -7,7 +7,7 @@
 /// numéricos, rango fa invertido, pm vacío/repetido,
 /// expiration anterior a expires_at, source/rating/g mal
 /// formados. NIP-11 declara 69 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -17,7 +17,7 @@ void main() {
   test('NIP-69: orden P2P 38383', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
     final lector = await rt.conectar();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 

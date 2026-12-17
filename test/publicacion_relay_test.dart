@@ -52,14 +52,14 @@ interval_seconds = 60
             relaysPublicacion: [semilla.url],
             intervaloPublicacionSegundos: 1));
     addTearDown(apagado.cerrar);
-    expect(apagado.relay.publicacion.activa, isFalse);
-    expect(apagado.relay.publicacion.eventosPropios(), isEmpty);
-    expect(await apagado.relay.publicacion.publicarAhora(), 0);
+    expect(apagado.relay.publicKeycion.activa, isFalse);
+    expect(apagado.relay.publicKeycion.eventosPropios(), isEmpty);
+    expect(await apagado.relay.publicKeycion.publicKeyrAhora(), 0);
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final lectorSemilla = await semilla.conectar();
     var pedido = await pedir(lectorSemilla, 'q0', {
       'kinds': [10002, 30166, 10166],
-      'authors': [apagado.identidad.publica],
+      'authors': [apagado.identidad.publicKey],
     });
     expect(pedido.eventos, isEmpty);
 
@@ -71,12 +71,12 @@ interval_seconds = 60
             relaysPublicacion: [semilla.url],
             intervaloPublicacionSegundos: 3600));
     addTearDown(encendido.cerrar);
-    expect(encendido.relay.publicacion.activa, isTrue);
+    expect(encendido.relay.publicKeycion.activa, isTrue);
     List<Map<String, dynamic>> eventos = const [];
     for (var i = 0; i < 50 && eventos.length < 3; i++) {
       pedido = await pedir(lectorSemilla, 'q$i', {
         'kinds': [10002, 30166, 10166],
-        'authors': [encendido.identidad.publica],
+        'authors': [encendido.identidad.publicKey],
       });
       eventos = pedido.eventos;
       if (eventos.length < 3) {
@@ -86,7 +86,7 @@ interval_seconds = 60
     expect(eventos.map((e) => e['kind']).toSet(), {10002, 30166, 10166});
     for (final crudo in eventos) {
       final e = Event.fromJson(crudo)!;
-      expect(e.pubkey, encendido.identidad.publica);
+      expect(e.pubkey, encendido.identidad.publicKey);
       expect(e.validate(), isNull, reason: 'firma kind ${e.kind}');
     }
     final lista = eventos.singleWhere((e) => e['kind'] == 10002);
@@ -112,7 +112,7 @@ interval_seconds = 60
             relaysPublicacion: [semilla.url],
             intervaloPublicacionSegundos: 1));
     addTearDown(sinUrl.cerrar);
-    expect(sinUrl.relay.publicacion.activa, isFalse);
-    expect(await sinUrl.relay.publicacion.publicarAhora(), 0);
+    expect(sinUrl.relay.publicKeycion.activa, isFalse);
+    expect(await sinUrl.relay.publicKeycion.publicKeyrAhora(), 0);
   });
 }

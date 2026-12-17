@@ -15,13 +15,13 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 
 void main() {
-  final ana = ClavesNostr.generar(); // recipient
-  final beto = ClavesNostr.generar(); // real author
+  final ana = NostrKeys.generate(); // recipient
+  final beto = NostrKeys.generate(); // real author
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // Rumor: the unsigned inner message.
@@ -31,7 +31,7 @@ void main() {
     content: 'hello ana',
     createdAt: now,
     tags: [
-      ['p', ana.publica],
+      ['p', ana.publicKey],
     ],
   ).toJson()
     ..remove('sig');
@@ -41,7 +41,7 @@ void main() {
   final seal = Event.create(
     beto,
     kind: 13,
-    content: cifrarParaNip44(jsonEncode(rumor), beto.privada, ana.publica),
+    content: cifrarParaNip44(jsonEncode(rumor), beto.privateKey, ana.publicKey),
     createdAt: now - 3600,
   );
 
@@ -50,7 +50,7 @@ void main() {
 
   // Ana opens the seal and reaches the rumor.
   final opened =
-      jsonDecode(descifrarDeNip44(seal.content, ana.privada, seal.pubkey))
+      jsonDecode(descifrarDeNip44(seal.content, ana.privateKey, seal.pubkey))
           as Map;
   print('rumor kind: ${opened['kind']}, content: ${opened['content']}');
 }

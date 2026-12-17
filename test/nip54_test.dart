@@ -17,7 +17,7 @@
 /// a/p/source, p que no es el autor destino, source
 /// duplicado o igual a la base, marcador e roto; NIP-11
 /// declara 54 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/wiki.dart';
 import 'package:test/test.dart';
@@ -40,9 +40,9 @@ void main() {
   test('NIP-54: artículo, fork/defer, redirect, merge, filtros', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final carla = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final carla = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -111,7 +111,7 @@ void main() {
           ['title', 'Bitcoin (versión de Beto)'],
           [
             'a',
-            '30818:${ana.publica}:bitcoin',
+            '30818:${ana.publicKey}:bitcoin',
             'wss://relay.example.com',
             'fork'
           ],
@@ -126,7 +126,7 @@ void main() {
         content: 'La versión de Ana es mejor que la mía.',
         tags: [
           ['d', 'bitcoin'],
-          ['a', '30818:${ana.publica}:bitcoin', '', 'defer'],
+          ['a', '30818:${ana.publicKey}:bitcoin', '', 'defer'],
           ['e', bitcoinV2.id, '', 'defer'],
         ],
         createdAt: ahora + 40);
@@ -147,7 +147,7 @@ void main() {
         content: '',
         tags: [
           ['d', 'btc'],
-          ['a', '30818:${ana.publica}:bitcoin', 'wss://relay.example.com'],
+          ['a', '30818:${ana.publicKey}:bitcoin', 'wss://relay.example.com'],
         ],
         createdAt: ahora + 50);
     expect((await publicar(cBeto, redirect))[2], isTrue);
@@ -157,9 +157,9 @@ void main() {
         kind: 818,
         content: 'I added information about the block size limit',
         tags: [
-          ['a', '30818:${ana.publica}:bitcoin', 'wss://relay.example.com'],
+          ['a', '30818:${ana.publicKey}:bitcoin', 'wss://relay.example.com'],
           ['e', bitcoinV2.id, 'wss://relay.example.com'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['e', bitcoinBeto.id, 'wss://relay.example.com', 'source'],
         ],
         createdAt: ahora + 60);
@@ -183,12 +183,12 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {redirect.id});
     r = await pedir(cLector, 'q4', {
       'kinds': [818],
-      '#p': [ana.publica]
+      '#p': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {merge.id});
     r = await pedir(cLector, 'q5', {
       'kinds': [818],
-      '#a': ['30818:${ana.publica}:bitcoin']
+      '#a': ['30818:${ana.publicKey}:bitcoin']
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {merge.id});
     print('filtros #d/#p/#a, fork/defer, redirect y merge: OK');
@@ -247,19 +247,19 @@ void main() {
         'a de otro kind',
         30818,
         'texto',
-        con(['a', '30023:${beto.publica}:bitcoin'])
+        con(['a', '30023:${beto.publicKey}:bitcoin'])
       ),
       (
         'a con d sin normalizar',
         30818,
         'texto',
-        con(['a', '30818:${beto.publica}:Bitcoin'])
+        con(['a', '30818:${beto.publicKey}:Bitcoin'])
       ),
       (
         'a hint roto',
         30818,
         'texto',
-        con(['a', '30818:${beto.publica}:bitcoin', 'https://relay.example.com'])
+        con(['a', '30818:${beto.publicKey}:bitcoin', 'https://relay.example.com'])
       ),
       ('e roto', 30818, 'texto', con(['e', 'xyz'])),
       (
@@ -267,8 +267,8 @@ void main() {
         30818,
         'texto',
         [
-          ...con(['a', '30818:${beto.publica}:bitcoin']),
-          ['a', '30818:${carla.publica}:bitcoin'],
+          ...con(['a', '30818:${beto.publicKey}:bitcoin']),
+          ['a', '30818:${carla.publicKey}:bitcoin'],
         ]
       ),
       (
@@ -276,7 +276,7 @@ void main() {
         30818,
         'texto',
         [
-          ...con(['a', '30818:${beto.publica}:bitcoin', '', 'copia']),
+          ...con(['a', '30818:${beto.publicKey}:bitcoin', '', 'copia']),
           ['e', 'b' * 64, '', 'copia'],
         ]
       ),
@@ -285,7 +285,7 @@ void main() {
         30818,
         'texto',
         [
-          ...con(['a', '30818:${beto.publica}:bitcoin', '', 'fork']),
+          ...con(['a', '30818:${beto.publicKey}:bitcoin', '', 'fork']),
           ['e', 'b' * 64],
         ]
       ),
@@ -293,13 +293,13 @@ void main() {
         'fork sin e',
         30818,
         'texto',
-        con(['a', '30818:${beto.publica}:bitcoin', '', 'fork'])
+        con(['a', '30818:${beto.publicKey}:bitcoin', '', 'fork'])
       ),
       (
         'autorrefencia',
         30818,
         'texto',
-        con(['a', '30818:${ana.publica}:tema-roto'])
+        con(['a', '30818:${ana.publicKey}:tema-roto'])
       ),
       (
         'redirect sin a',
@@ -315,8 +315,8 @@ void main() {
         '',
         [
           ['d', 'btc2'],
-          ['a', '30818:${ana.publica}:bitcoin'],
-          ['a', '30818:${beto.publica}:bitcoin'],
+          ['a', '30818:${ana.publicKey}:bitcoin'],
+          ['a', '30818:${beto.publicKey}:bitcoin'],
         ]
       ),
       (
@@ -325,7 +325,7 @@ void main() {
         '',
         [
           ['d', 'btc2'],
-          ['a', '30023:${ana.publica}:bitcoin'],
+          ['a', '30023:${ana.publicKey}:bitcoin'],
         ]
       ),
       (
@@ -334,7 +334,7 @@ void main() {
         '',
         [
           ['d', 'bitcoin'],
-          ['a', '30818:${ana.publica}:bitcoin'],
+          ['a', '30818:${ana.publicKey}:bitcoin'],
         ]
       ),
       (
@@ -343,7 +343,7 @@ void main() {
         '',
         [
           ['d', 'BTC'],
-          ['a', '30818:${ana.publica}:bitcoin'],
+          ['a', '30818:${ana.publicKey}:bitcoin'],
         ]
       ),
       (
@@ -351,7 +351,7 @@ void main() {
         818,
         'merge',
         [
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['e', 'b' * 64, '', 'source'],
         ]
       ),
@@ -360,7 +360,7 @@ void main() {
         818,
         'merge',
         [
-          ['a', '30818:${ana.publica}:bitcoin'],
+          ['a', '30818:${ana.publicKey}:bitcoin'],
           ['e', 'b' * 64, '', 'source'],
         ]
       ),
@@ -369,8 +369,8 @@ void main() {
         818,
         'merge',
         [
-          ['a', '30818:${ana.publica}:bitcoin'],
-          ['p', carla.publica],
+          ['a', '30818:${ana.publicKey}:bitcoin'],
+          ['p', carla.publicKey],
           ['e', 'b' * 64, '', 'source'],
         ]
       ),
@@ -379,8 +379,8 @@ void main() {
         818,
         'merge',
         [
-          ['a', '30818:${ana.publica}:bitcoin'],
-          ['p', ana.publica],
+          ['a', '30818:${ana.publicKey}:bitcoin'],
+          ['p', ana.publicKey],
           ['e', 'b' * 64],
         ]
       ),
@@ -389,8 +389,8 @@ void main() {
         818,
         'merge',
         [
-          ['a', '30818:${ana.publica}:bitcoin'],
-          ['p', ana.publica],
+          ['a', '30818:${ana.publicKey}:bitcoin'],
+          ['p', ana.publicKey],
           ['e', 'b' * 64, '', 'source'],
           ['e', 'c' * 64, '', 'source'],
         ]
@@ -400,8 +400,8 @@ void main() {
         818,
         'merge',
         [
-          ['a', '30818:${ana.publica}:bitcoin'],
-          ['p', ana.publica],
+          ['a', '30818:${ana.publicKey}:bitcoin'],
+          ['p', ana.publicKey],
           ['e', 'b' * 64],
           ['e', 'b' * 64, '', 'source'],
         ]
@@ -411,8 +411,8 @@ void main() {
         818,
         'merge',
         [
-          ['a', '30818:${ana.publica}:bitcoin'],
-          ['p', ana.publica],
+          ['a', '30818:${ana.publicKey}:bitcoin'],
+          ['p', ana.publicKey],
           ['e', 'b' * 64, '', 'fork'],
         ]
       ),

@@ -17,12 +17,12 @@
 //
 //   dart run example/nip89/kind31990.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/app_handler.dart';
 
 void main() {
-  final app = ClavesNostr.generar();
+  final app = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A card handling kinds 1 and 30023, with a web URL

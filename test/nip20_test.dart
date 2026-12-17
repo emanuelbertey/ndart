@@ -6,7 +6,7 @@
 /// mute|error`, más `auth-required` de NIP-42 y `unsupported`
 /// en CLOSED) seguido de `: ` y texto humano. REQ rechazado
 /// recibe CLOSED con el mismo formato. NIP-11 declara 20.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -29,7 +29,7 @@ void main() {
   test('NIP-20: OK aceptado, duplicado, inválido y mal formado', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
     final c = await rt.conectar();
 
     final nota = Event.create(ana, kind: 1, content: 'hola nip20');
@@ -109,7 +109,7 @@ void main() {
   test('NIP-20: sin PoW suficiente, false pow:', () async {
     final rt = await levantar(dificultadMinimaPow: 8);
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
     final c = await rt.conectar();
     // Primer dígito hex no cero => dificultad < 4 < 8, seguro.
     var i = 0;

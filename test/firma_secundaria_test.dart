@@ -14,7 +14,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/delegacion.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
@@ -41,16 +41,16 @@ Future<ClienteWs> _levantar(
 }
 
 Event _delegadaBasura(String semilla) {
-  final delegado = ClavesNostr.generar();
-  final delegante = ClavesNostr.generar();
+  final delegado = NostrKeys.generate();
+  final delegante = NostrKeys.generate();
   return Event.create(delegado, kind: 1, content: 'delegada $semilla', tags: [
-    ['delegation', delegante.publica, 'kind=1', _basura(semilla)]
+    ['delegation', delegante.publicKey, 'kind=1', _basura(semilla)]
   ]);
 }
 
 Event _repostBasura(String semilla) {
-  final autor = ClavesNostr.generar();
-  final interno = ClavesNostr.generar();
+  final autor = NostrKeys.generate();
+  final interno = NostrKeys.generate();
   final nota = Event.create(interno, kind: 1, content: 'interna $semilla');
   final embebido = Event(
       id: nota.id,
@@ -65,7 +65,7 @@ Event _repostBasura(String semilla) {
       content: jsonEncode(embebido.toJson()),
       tags: [
         ['e', nota.id],
-        ['p', interno.publica],
+        ['p', interno.publicKey],
       ]);
 }
 
@@ -87,12 +87,12 @@ void main() {
 
   test('con pool normal la semántica no cambia', () async {
     final c = await _levantar(trabajadores: 2, cola: 64);
-    final delegado = ClavesNostr.generar();
-    final delegante = ClavesNostr.generar();
+    final delegado = NostrKeys.generate();
+    final delegante = NostrKeys.generate();
     final buena = Event.create(delegado,
         kind: 1,
         content: 'delegada buena',
-        tags: [tagDelegacion(delegante, delegado.publica, 'kind=1')]);
+        tags: [tagDelegacion(delegante, delegado.publicKey, 'kind=1')]);
     c.enviar(['EVENT', buena.toJson()]);
     var ok = await c.siguiente();
     expect(ok[2], isTrue, reason: '$ok');
@@ -103,13 +103,13 @@ void main() {
     expect(ok[2], isFalse);
     expect(ok[3], contains('token de delegación no verifica'));
 
-    final autor = ClavesNostr.generar();
-    final interno = ClavesNostr.generar();
+    final autor = NostrKeys.generate();
+    final interno = NostrKeys.generate();
     final nota = Event.create(interno, kind: 1, content: 'para repostear');
     final repost =
         Event.create(autor, kind: 6, content: jsonEncode(nota.toJson()), tags: [
       ['e', nota.id],
-      ['p', interno.publica],
+      ['p', interno.publicKey],
     ]);
     c.enviar(['EVENT', repost.toJson()]);
     ok = await c.siguiente();

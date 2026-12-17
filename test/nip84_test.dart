@@ -13,7 +13,7 @@
 /// marca r desconocida, dos r source, y en quote highlight
 /// p sin rol / r sin marca; mention sin comment tampoco va.
 /// NIP-11 declara 84 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -23,10 +23,10 @@ void main() {
   test('NIP-84: destacado, quote highlight, externo, media, filtros', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final carla = ClavesNostr.generar();
-    final editora = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final carla = NostrKeys.generate();
+    final editora = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -58,10 +58,10 @@ void main() {
         kind: 9802,
         content: 'guarda eventos firmados',
         tags: [
-          ['a', '30023:${beto.publica}:relay', 'wss://relay.example.com'],
-          ['e', articulo.id, 'wss://relay.example.com', beto.publica],
-          ['p', beto.publica, 'wss://relay.example.com', 'author'],
-          ['p', editora.publica, 'wss://relay.example.com', 'editor'],
+          ['a', '30023:${beto.publicKey}:relay', 'wss://relay.example.com'],
+          ['e', articulo.id, 'wss://relay.example.com', beto.publicKey],
+          ['p', beto.publicKey, 'wss://relay.example.com', 'author'],
+          ['p', editora.publicKey, 'wss://relay.example.com', 'editor'],
           [
             'context',
             'Un relay guarda eventos firmados y los sirve a quien '
@@ -84,8 +84,8 @@ void main() {
         tags: [
           ['r', 'https://example.com/firmas', 'source'],
           ['r', 'https://example.com/otra', 'mention'],
-          ['p', beto.publica, '', 'author'],
-          ['p', ana.publica, '', 'mention'],
+          ['p', beto.publicKey, '', 'author'],
+          ['p', ana.publicKey, '', 'mention'],
           ['comment', 'Esto que dice Beto, mirá Ana, es la clave.'],
         ],
         createdAt: ahora + 20);
@@ -100,7 +100,7 @@ void main() {
         tags: [
           ['i', 'isbn:9789500766697'],
           ['r', 'El Aleph, Jorge Luis Borges (1949)'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ],
         createdAt: ahora + 30);
     expect((await publicar(cBeto, libro))[2], isTrue);
@@ -139,7 +139,7 @@ void main() {
 
     var r = await pedir(cLector, 'q1', {
       'kinds': [9802],
-      '#a': ['30023:${beto.publica}:relay']
+      '#a': ['30023:${beto.publicKey}:relay']
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {destacado.id});
     r = await pedir(cLector, 'q2', {
@@ -159,7 +159,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {libro.id});
     r = await pedir(cLector, 'q5', {
       'kinds': [9802],
-      '#p': [editora.publica]
+      '#p': [editora.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {destacado.id});
     print('filtros #a/#e/#r/#i/#p, quote, externo y media: OK');
@@ -224,7 +224,7 @@ void main() {
         ]
       ),
       ('a roto', 'frase', con(['a', '30023:no-es-pubkey:relay'])),
-      ('a kind gigante', 'frase', con(['a', '99999:${beto.publica}:x'])),
+      ('a kind gigante', 'frase', con(['a', '99999:${beto.publicKey}:x'])),
       ('i sin tipo', 'frase', con(['i', '9789500766697'])),
       ('i con espacios', 'frase', con(['i', 'isbn:978 950'])),
       (
@@ -259,15 +259,15 @@ void main() {
         ]
       ),
       ('p roto', 'frase', con(['p', 'xyz'])),
-      ('p hint roto', 'frase', con(['p', beto.publica, 'https://x.example'])),
-      ('p rol roto', 'frase', con(['p', beto.publica, '', 'traductor'])),
-      ('p rol en 3.er elemento', 'frase', con(['p', beto.publica, 'author'])),
+      ('p hint roto', 'frase', con(['p', beto.publicKey, 'https://x.example'])),
+      ('p rol roto', 'frase', con(['p', beto.publicKey, '', 'traductor'])),
+      ('p rol en 3.er elemento', 'frase', con(['p', beto.publicKey, 'author'])),
       (
         'p repetido',
         'frase',
         [
-          ...con(['p', beto.publica, '', 'author']),
-          ['p', beto.publica, '', 'author'],
+          ...con(['p', beto.publicKey, '', 'author']),
+          ['p', beto.publicKey, '', 'author'],
         ]
       ),
       (
@@ -275,7 +275,7 @@ void main() {
         'frase',
         [
           ['r', 'https://example.com/fuente', 'source'],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['comment', 'cita'],
         ]
       ),
@@ -290,7 +290,7 @@ void main() {
       (
         'p mention sin comment',
         'frase',
-        con(['p', ana.publica, '', 'mention'])
+        con(['p', ana.publicKey, '', 'mention'])
       ),
       (
         'r mention sin comment',

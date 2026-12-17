@@ -11,12 +11,12 @@
 //
 //   dart run example/nip19/kind0.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
   final profile = Event.create(
     ana,
     kind: 0,
@@ -26,12 +26,12 @@ void main() {
   print('kind 0 author: ${profile.pubkey}');
 
   // Bare form: only the key, no hints.
-  final npub = encodeNpub(ana.publica);
+  final npub = encodeNpub(ana.publicKey);
   print('npub: $npub');
 
   // Compound form: the key plus where to find the profile.
   final nprofile = encodeNprofile(
-    ana.publica,
+    ana.publicKey,
     relays: ['wss://relay.ejemplo.com'],
   );
   print('nprofile: $nprofile');
@@ -40,9 +40,9 @@ void main() {
   // also returns the relay hints.
   final fromNpub = decodeNip19(npub);
   print('npub type: ${fromNpub.tipo}');
-  print('npub key matches: ${fromNpub.especial == ana.publica}');
+  print('npub key matches: ${fromNpub.especial == ana.publicKey}');
   final fromNprofile = decodeNip19(nprofile);
   print('nprofile type: ${fromNprofile.tipo}');
-  print('nprofile key matches: ${fromNprofile.especial == ana.publica}');
+  print('nprofile key matches: ${fromNprofile.especial == ana.publicKey}');
   print('nprofile relays: ${fromNprofile.relays}');
 }

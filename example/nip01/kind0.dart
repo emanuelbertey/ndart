@@ -16,20 +16,20 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
   // A fresh identity. `publica` is what the world sees;
   // `privada` stays with the owner and is never sent.
-  final claves = ClavesNostr.generar();
-  print('pubkey: ${claves.publica}');
+  final claves = NostrKeys.generate();
+  print('pubkey: ${claves.publicKey}');
 
   // Restoring from the stored private key derives the same
   // public key, so the identity survives restarts.
-  final restored = ClavesNostr.desdePrivada(claves.privada);
+  final restored = NostrKeys.fromPrivateKey(claves.privateKey);
   print('same identity after restore: '
-      '${restored.publica == claves.publica}');
+      '${restored.publicKey == claves.publicKey}');
 
   // Sign the profile. Event.create computes the id and
   // BIP-340-signs it with the private key.

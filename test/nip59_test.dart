@@ -8,7 +8,7 @@
 /// guardar. NIP-11 declara 59 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
@@ -18,8 +18,8 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-59: gift wrap 1059/21059, sello 13 y borrado', () async {
     final t = await levantar();
-    final ana = ClavesNostr.generar(); // destinataria
-    final beto = ClavesNostr.generar(); // remitente / tercero
+    final ana = NostrKeys.generate(); // destinataria
+    final beto = NostrKeys.generate(); // remitente / tercero
     final pub = await t.conectar();
     final cliAna = await t.conectar();
     final cliBeto = await t.conectar();
@@ -33,22 +33,22 @@ void main() {
         content: 'hola ana, soy beto',
         createdAt: ahora,
         tags: [
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ]).toJson()
       ..remove('sig');
     final sello = Event.create(beto,
         kind: 13,
-        content: cifrarParaNip44(jsonEncode(rumor), beto.privada, ana.publica),
+        content: cifrarParaNip44(jsonEncode(rumor), beto.privateKey, ana.publicKey),
         createdAt: ahora - 3600);
     Event envolver(int kind, int creado) {
-      final efimera = ClavesNostr.generar();
+      final efimera = NostrKeys.generate();
       return Event.create(efimera,
           kind: kind,
           content: cifrarParaNip44(
-              jsonEncode(sello.toJson()), efimera.privada, ana.publica),
+              jsonEncode(sello.toJson()), efimera.privateKey, ana.publicKey),
           createdAt: creado,
           tags: [
-            ['p', ana.publica]
+            ['p', ana.publicKey]
           ]);
     }
 
@@ -64,12 +64,12 @@ void main() {
     });
     expect(r.eventos.map((e) => e['id']), [wrap.id]);
     final selloAbierto = jsonDecode(descifrarDeNip44(
-        r.eventos.single['content'] as String, ana.privada, wrap.pubkey));
+        r.eventos.single['content'] as String, ana.privateKey, wrap.pubkey));
     expect(selloAbierto['kind'], 13);
     expect(selloAbierto['tags'], isEmpty);
     final rumorAbierto = jsonDecode(descifrarDeNip44(
         selloAbierto['content'] as String,
-        ana.privada,
+        ana.privateKey,
         selloAbierto['pubkey'] as String));
     expect(rumorAbierto['kind'], 14);
     expect(rumorAbierto['content'], 'hola ana, soy beto');
@@ -174,17 +174,17 @@ void main() {
       (
         'sello con tags',
         Event.create(beto, kind: 13, content: payload, tags: [
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ])
       ),
       ('sello suelto', sello),
       (
         'wrap sin p',
-        Event.create(ClavesNostr.generar(), kind: 1059, content: payload)
+        Event.create(NostrKeys.generate(), kind: 1059, content: payload)
       ),
       (
         'p roto',
-        Event.create(ClavesNostr.generar(),
+        Event.create(NostrKeys.generate(),
             kind: 1059,
             content: payload,
             tags: [
@@ -193,53 +193,53 @@ void main() {
       ),
       (
         'p repetido',
-        Event.create(ClavesNostr.generar(),
+        Event.create(NostrKeys.generate(),
             kind: 1059,
             content: payload,
             tags: [
-              ['p', ana.publica],
-              ['p', ana.publica]
+              ['p', ana.publicKey],
+              ['p', ana.publicKey]
             ])
       ),
       (
         'hint roto',
-        Event.create(ClavesNostr.generar(),
+        Event.create(NostrKeys.generate(),
             kind: 1059,
             content: payload,
             tags: [
-              ['p', ana.publica, 'https://relay.example.com']
+              ['p', ana.publicKey, 'https://relay.example.com']
             ])
       ),
       (
         'content plano',
-        Event.create(ClavesNostr.generar(),
+        Event.create(NostrKeys.generate(),
             kind: 1059,
             content: 'cifrado',
             tags: [
-              ['p', ana.publica]
+              ['p', ana.publicKey]
             ])
       ),
       (
         'payload versión 1',
-        Event.create(ClavesNostr.generar(),
+        Event.create(NostrKeys.generate(),
             kind: 1059,
             content: version1,
             tags: [
-              ['p', ana.publica]
+              ['p', ana.publicKey]
             ])
       ),
       (
         'relleno imposible',
-        Event.create(ClavesNostr.generar(),
+        Event.create(NostrKeys.generate(),
             kind: 1059,
             content: rellenoRoto,
             tags: [
-              ['p', ana.publica]
+              ['p', ana.publicKey]
             ])
       ),
       (
         '21059 sin p',
-        Event.create(ClavesNostr.generar(), kind: 21059, content: payload)
+        Event.create(NostrKeys.generate(), kind: 21059, content: payload)
       ),
     ];
     for (final (nombre, evento) in invalidos) {

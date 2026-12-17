@@ -21,15 +21,15 @@
 //
 //   dart run example/nipcd/kind31992.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/comando_slash.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 
 void main() {
-  final service = ClavesNostr.generar();
-  final user = ClavesNostr.generar();
-  final target = ClavesNostr.generar();
+  final service = NostrKeys.generate();
+  final user = NostrKeys.generate();
+  final target = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // The definition: /ban takes a required pubkey and an
@@ -51,7 +51,7 @@ void main() {
   // pointing at the 31992 coordinate.
   final installed =
       Event.create(user, kind: 10992, content: '', createdAt: now, tags: [
-    ['a', '31992:${service.publica}:ban1'],
+    ['a', '31992:${service.publicKey}:ban1'],
   ]);
   print('installed valid: '
       '${motivoComandoSlashInvalido(installed) == null}');
@@ -61,8 +61,8 @@ void main() {
   final parsed = DefinicionSlash.desdeEvento(definition);
   final invocation = Event.create(user,
       kind: 9,
-      content: '/ban@nostr:${encodeNpub(service.publica)} '
-          '${target.publica} repeated spam',
+      content: '/ban@nostr:${encodeNpub(service.publicKey)} '
+          '${target.publicKey} repeated spam',
       createdAt: now);
   print('in scope: ${alcanceSlashIncluye(parsed, invocation)}');
   print('arguments: ${invocacionSlash(parsed, invocation)}');

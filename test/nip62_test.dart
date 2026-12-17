@@ -1,6 +1,6 @@
 /// NIP-62 vanish: borra autor + 1059 dirigido, anti-rebroadcast,
 /// vanish ajeno no aplica, URL propia sí, sin tag relay inválido.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -9,8 +9,8 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-62 ALL_RELAYS', () async {
     final t = await levantar(urlPublica: 'ws://127.0.0.1:7777');
-    final yo = ClavesNostr.generar();
-    final otro = ClavesNostr.generar();
+    final yo = NostrKeys.generate();
+    final otro = NostrKeys.generate();
     final cli = await t.conectar();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
@@ -23,7 +23,7 @@ void main() {
         content:
             'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
         tags: [
-          ['p', yo.publica]
+          ['p', yo.publicKey]
         ]);
     expect((await publicar(cli, wrap))[2], isTrue);
 
@@ -34,7 +34,7 @@ void main() {
     ]);
     expect((await publicar(cli, ajeno))[2], isTrue);
     var r = await pedir(cli, 'a', {
-      'authors': [yo.publica],
+      'authors': [yo.publicKey],
       'kinds': [1]
     });
     expect(r.eventos, hasLength(1));
@@ -69,7 +69,7 @@ void main() {
 
   test('NIP-62 por URL propia', () async {
     final t = await levantar(urlPublica: 'ws://127.0.0.1:7777');
-    final yo = ClavesNostr.generar();
+    final yo = NostrKeys.generate();
     final cli = await t.conectar();
     expect((await publicar(cli, Event.create(yo, kind: 1, content: 'x')))[2],
         isTrue);

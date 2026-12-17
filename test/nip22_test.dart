@@ -7,7 +7,7 @@
 /// no coincide con la coordenada, P que no es el autor, padre
 /// distinto de la raíz sin ser 1111, externo con K numérico, vacío).
 /// NIP-11 declara 22.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -17,9 +17,9 @@ void main() {
   test('NIP-22: comentarios kind 1111 raíz/padre', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final carla = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final carla = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -33,7 +33,7 @@ void main() {
         ],
         createdAt: ahora);
     expect((await publicar(cAna, articulo))[2], isTrue);
-    final coord = '30023:${ana.publica}:mate';
+    final coord = '30023:${ana.publicKey}:mate';
 
     // Lector suscrito al hilo del artículo por raíz #A: queda vivo.
     lector.enviar([
@@ -53,10 +53,10 @@ void main() {
         tags: [
           ['A', coord],
           ['K', '30023'],
-          ['P', ana.publica],
+          ['P', ana.publicKey],
           ['a', coord],
           ['k', '30023'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ],
         createdAt: ahora + 1);
     expect((await publicar(cBeto, primero))[2], isTrue);
@@ -71,10 +71,10 @@ void main() {
         tags: [
           ['A', coord],
           ['K', '30023'],
-          ['P', ana.publica],
-          ['e', primero.id, '', beto.publica],
+          ['P', ana.publicKey],
+          ['e', primero.id, '', beto.publicKey],
           ['k', '1111'],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
         ],
         createdAt: ahora + 2);
     expect((await publicar(await rt.conectar(), respuesta))[2], isTrue);
@@ -117,10 +117,10 @@ void main() {
     List<List<String>> base() => [
           ['A', coord],
           ['K', '30023'],
-          ['P', ana.publica],
+          ['P', ana.publicKey],
           ['a', coord],
           ['k', '30023'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ];
     final rotos = <Event>[
       // Sin raíz (solo padre).
@@ -130,7 +130,7 @@ void main() {
           tags: [
             ['a', coord],
             ['k', '30023'],
-            ['p', ana.publica],
+            ['p', ana.publicKey],
           ],
           createdAt: ahora + 4),
       // Sin K.
@@ -144,12 +144,12 @@ void main() {
           kind: 1111,
           content: 'x',
           tags: [
-            ['E', articulo.id, '', ana.publica],
+            ['E', articulo.id, '', ana.publicKey],
             ['K', '1'],
-            ['P', ana.publica],
-            ['e', articulo.id, '', ana.publica],
+            ['P', ana.publicKey],
+            ['e', articulo.id, '', ana.publicKey],
             ['k', '1'],
-            ['p', ana.publica],
+            ['p', ana.publicKey],
           ],
           createdAt: ahora + 6),
       // K no coincide con el kind de la coordenada.
@@ -162,7 +162,7 @@ void main() {
       Event.create(beto,
           kind: 1111,
           content: 'x',
-          tags: base()..[2] = ['P', carla.publica],
+          tags: base()..[2] = ['P', carla.publicKey],
           createdAt: ahora + 8),
       // Padre distinto de la raíz y no es otro comentario.
       Event.create(beto,
@@ -171,10 +171,10 @@ void main() {
           tags: [
             ['A', coord],
             ['K', '30023'],
-            ['P', ana.publica],
-            ['e', articulo.id, '', ana.publica],
+            ['P', ana.publicKey],
+            ['e', articulo.id, '', ana.publicKey],
             ['k', '30023'],
-            ['p', ana.publica],
+            ['p', ana.publicKey],
           ],
           createdAt: ahora + 9),
       // Externo con K numérico en vez del tipo NIP-73.

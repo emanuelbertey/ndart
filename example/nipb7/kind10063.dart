@@ -21,11 +21,11 @@
 //   dart run example/nipb7/kind10063.dart
 
 import 'package:ndart/blossom.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final author = ClavesNostr.generar();
+  final author = NostrKeys.generate();
   final list = Event.create(
     author,
     kind: 10063,

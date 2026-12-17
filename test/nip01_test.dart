@@ -5,7 +5,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -45,7 +45,7 @@ void main() {
     addTearDown(relay.detener);
     final cliente =
         ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.puerto}'));
-    final claves = ClavesNostr.generar();
+    final claves = NostrKeys.generate();
     final nota = Event.create(claves, kind: 1, content: 'hola nip01');
     cliente.enviar(['EVENT', nota.toJson()]);
     expect((await cliente.siguiente())[2], isTrue);
@@ -76,7 +76,7 @@ void main() {
 
     // Prefijo en authors: CLOSED (MUST hex64 exacto).
     var r = await req('s1', {
-      'authors': [claves.publica.substring(0, 8)]
+      'authors': [claves.publicKey.substring(0, 8)]
     });
     expect(r[0], 'CLOSED');
     // #ee no es #<una letra>: CLOSED unsupported.

@@ -12,7 +12,7 @@
 /// con espacios, tag con elementos de menos o de más y
 /// par exacto repetido. NIP-11 declara A3 en extensiones
 /// (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -22,8 +22,8 @@ void main() {
   test('NIP-A3: destinos de pago payto kind 10133', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final lector = await rt.conectar();
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -110,7 +110,7 @@ void main() {
     // Solo la última versión de Ana, no la de la spec.
     var r = await pedir(lector, 'ana', {
       'kinds': [10133],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [v2.id]);
     expect(r.eventos.single['tags'], hasLength(6));
@@ -174,7 +174,7 @@ void main() {
     // Los rechazos no pisaron la lista válida de Ana.
     r = await pedir(lector, 'ana-sigue', {
       'kinds': [10133],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [v2.id]);
 
@@ -184,7 +184,7 @@ void main() {
     expect((await publicar(cAna, vacia))[2], isTrue);
     r = await pedir(lector, 'ana-vacia', {
       'kinds': [10133],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [vacia.id]);
     expect(r.eventos.single['tags'], isEmpty);
@@ -192,7 +192,7 @@ void main() {
     // La nota con payto quedó guardada.
     r = await pedir(lector, 'nota', {
       'kinds': [1],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [nota.id]);
 

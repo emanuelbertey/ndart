@@ -10,7 +10,7 @@
 /// dos d, title repetido/vacío, published_at no
 /// numérico / futuro, t repetido. NIP-11 declara B0 en
 /// extensiones (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -20,8 +20,8 @@ void main() {
   test('NIP-B0: marcadores web 39701', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final lector = await rt.conectar();
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -96,7 +96,7 @@ void main() {
         cBeto);
 
     // Respuesta: comentario NIP-22 raíz A/K=39701.
-    final coordenada = '39701:${ana.publica}:alice.blog/post';
+    final coordenada = '39701:${ana.publicKey}:alice.blog/post';
     final comentario = await enVivo(
         Event.create(beto,
             kind: 1111,
@@ -104,10 +104,10 @@ void main() {
             tags: [
               ['A', coordenada],
               ['K', '39701'],
-              ['P', ana.publica],
+              ['P', ana.publicKey],
               ['a', coordenada],
               ['k', '39701'],
-              ['p', ana.publica],
+              ['p', ana.publicKey],
             ],
             createdAt: ahora + 4),
         cBeto);

@@ -17,7 +17,7 @@
 /// 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
@@ -28,9 +28,9 @@ void main() {
   test('NIP-61: info 10019, nutzap 9321 P2PK, cobro 7376', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final billetera = ClavesNostr.generar(); // clave P2PK, no identidad
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final billetera = NostrKeys.generate(); // clave P2PK, no identidad
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -52,7 +52,7 @@ void main() {
           'id': id,
           'secret': jsonEncode([
             'P2PK',
-            {'nonce': nonce, 'data': '02${lock ?? billetera.publica}'}
+            {'nonce': nonce, 'data': '02${lock ?? billetera.publicKey}'}
           ]),
           if (dleq) 'dleq': {'e': 'aa' * 32, 's': 'bb' * 32, 'r': 'cc' * 32},
         });
@@ -80,7 +80,7 @@ void main() {
           ['relay', 'wss://relay2.example.com'],
           ['mint', 'https://mint1.example.com', 'usd', 'sat'],
           ['mint', 'https://mint2.example.com', 'sat'],
-          ['pubkey', billetera.publica],
+          ['pubkey', billetera.publicKey],
         ],
         createdAt: ahora + 1);
     expect((await publicar(cBeto, info))[2], isTrue);
@@ -103,7 +103,7 @@ void main() {
           ['u', 'https://mint1.example.com'],
           ['e', nota.id, 'wss://relay1.example.com'],
           ['k', '1'],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
         ],
         createdAt: ahora + 2);
     expect((await publicar(cAna, nutzap))[2], isTrue);
@@ -113,13 +113,13 @@ void main() {
     // Flujo de recepción de la spec: kinds + #p + #u.
     final recibidos = await pedir(cBeto, 'mis-nutzaps', {
       'kinds': [9321],
-      '#p': [beto.publica],
+      '#p': [beto.publicKey],
       '#u': ['https://mint1.example.com'],
     });
     expect(recibidos.eventos.single['id'], nutzap.id);
     final deOtroMint = await pedir(cBeto, 'otro-mint', {
       'kinds': [9321],
-      '#p': [beto.publica],
+      '#p': [beto.publicKey],
       '#u': ['https://mint2.example.com'],
     });
     expect(deOtroMint.eventos, isEmpty);
@@ -132,9 +132,9 @@ void main() {
           ['proof', proof(nonce: '33' * 32, c: '02${'44' * 32}')],
           ['unit', 'usd'],
           ['u', 'https://mint1.example.com'],
-          ['a', '30023:${beto.publica}:mi-articulo'],
+          ['a', '30023:${beto.publicKey}:mi-articulo'],
           ['k', '30023'],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
         ],
         createdAt: ahora + 3);
     expect((await publicar(cAna, nutzapArticulo))[2], isTrue);
@@ -150,11 +150,11 @@ void main() {
               ['amount', '3'],
               ['unit', 'sat'],
             ]),
-            beto.privada,
-            beto.publica),
+            beto.privateKey,
+            beto.publicKey),
         tags: [
           ['e', nutzap.id, 'wss://relay1.example.com', 'redeemed'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
         ],
         createdAt: ahora + 4);
     expect((await publicar(cBeto, cobro))[2], isTrue);
@@ -162,7 +162,7 @@ void main() {
     expect((vivo[2] as Map)['id'], cobro.id);
     final porEmisora = await pedir(cAna, 'cobrados', {
       'kinds': [7376],
-      '#p': [ana.publica],
+      '#p': [ana.publicKey],
     });
     expect(porEmisora.eventos.single['id'], cobro.id);
 
@@ -173,7 +173,7 @@ void main() {
         tags: [
           ['relay', 'wss://relay1.example.com'],
           ['mint', 'https://mint3.example.com', 'sat'],
-          ['pubkey', '02${billetera.publica}'],
+          ['pubkey', '02${billetera.publicKey}'],
         ],
         createdAt: ahora + 10);
     expect((await publicar(cBeto, info2))[2], isTrue);
@@ -185,7 +185,7 @@ void main() {
         tags: [
           ['relay', 'wss://relay1.example.com'],
           ['mint', 'https://mint1.example.com', 'sat'],
-          ['pubkey', billetera.publica],
+          ['pubkey', billetera.publicKey],
         ],
         createdAt: ahora + 5);
     final okVieja = await publicar(cBeto, vieja);
@@ -193,7 +193,7 @@ void main() {
     expect(okVieja[3], contains('duplicate'));
     final infoActual = await pedir(cAna, 'info-beto', {
       'kinds': [10019],
-      'authors': [beto.publica],
+      'authors': [beto.publicKey],
     });
     expect(infoActual.eventos.single['id'], info2.id);
     cLector.enviar(['CLOSE', 'nutzaps']);
@@ -202,12 +202,12 @@ void main() {
     List<List<String>> infoOk() => [
           ['relay', 'wss://relay1.example.com'],
           ['mint', 'https://mint1.example.com', 'sat'],
-          ['pubkey', billetera.publica],
+          ['pubkey', billetera.publicKey],
         ];
     List<List<String>> nutzapOk() => [
           ['proof', proof()],
           ['u', 'https://mint1.example.com'],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
         ];
     String proofCrudo(Map<String, dynamic> cambios) {
       final base = <String, dynamic>{
@@ -216,14 +216,14 @@ void main() {
         'id': '000a93d6f8a1d2c4',
         'secret': jsonEncode([
           'P2PK',
-          {'nonce': '66' * 32, 'data': '02${billetera.publica}'}
+          {'nonce': '66' * 32, 'data': '02${billetera.publicKey}'}
         ]),
       };
       base.addAll(cambios);
       return jsonEncode(base);
     }
 
-    final rechazos = <(ClavesNostr, int, String, List<List<String>>, String)>[
+    final rechazos = <(NostrKeys, int, String, List<List<String>>, String)>[
       // Info 10019 rota.
       (beto, 10019, 'hola', infoOk(), 'NIP-61'),
       (beto, 10019, '', infoOk()..removeAt(0), 'NIP-61'),
@@ -287,7 +287,7 @@ void main() {
         '',
         [
           ...infoOk().sublist(0, 2),
-          ['pubkey', beto.publica]
+          ['pubkey', beto.publicKey]
         ],
         'NIP-61'
       ),
@@ -297,7 +297,7 @@ void main() {
         '',
         [
           ...infoOk().sublist(0, 2),
-          ['pubkey', '03${billetera.publica}']
+          ['pubkey', '03${billetera.publicKey}']
         ],
         'NIP-61'
       ),
@@ -307,7 +307,7 @@ void main() {
         '',
         [
           ...infoOk(),
-          ['pubkey', ana.publica]
+          ['pubkey', ana.publicKey]
         ],
         'NIP-61'
       ),
@@ -385,7 +385,7 @@ void main() {
             proofCrudo({
               'secret': jsonEncode([
                 'P2PK',
-                {'nonce': '66' * 32, 'data': billetera.publica}
+                {'nonce': '66' * 32, 'data': billetera.publicKey}
               ])
             })
           ],
@@ -403,7 +403,7 @@ void main() {
             proofCrudo({
               'secret': jsonEncode([
                 'P2PK',
-                {'nonce': 'corto', 'data': '02${billetera.publica}'}
+                {'nonce': 'corto', 'data': '02${billetera.publicKey}'}
               ])
             })
           ],
@@ -451,7 +451,7 @@ void main() {
           ['proof', proof()],
           [
             'proof',
-            proof(lock: ana.publica, nonce: '77' * 32, c: '02${'88' * 32}')
+            proof(lock: ana.publicKey, nonce: '77' * 32, c: '02${'88' * 32}')
           ],
           ...nutzapOk().sublist(1)
         ],
@@ -498,7 +498,7 @@ void main() {
         '',
         [
           ...nutzapOk(),
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ],
         'NIP-61'
       ),
@@ -538,7 +538,7 @@ void main() {
         '',
         [
           ...nutzapOk(),
-          ['a', '30023:${beto.publica}:mi-articulo'],
+          ['a', '30023:${beto.publicKey}:mi-articulo'],
           ['k', '1']
         ],
         'NIP-61'
@@ -549,7 +549,7 @@ void main() {
         '',
         [
           ...nutzapOk(),
-          ['a', '1:${beto.publica}:x']
+          ['a', '1:${beto.publicKey}:x']
         ],
         'NIP-61'
       ),
@@ -557,16 +557,16 @@ void main() {
       (
         beto,
         7376,
-        cifrarParaNip44('x', beto.privada, beto.publica),
+        cifrarParaNip44('x', beto.privateKey, beto.publicKey),
         [
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ],
         'NIP-60'
       ),
       (
         beto,
         7376,
-        cifrarParaNip44('x', beto.privada, beto.publica),
+        cifrarParaNip44('x', beto.privateKey, beto.publicKey),
         [
           ['e', nutzap.id, '', 'redeemed'],
           ['p', 'no-hex']

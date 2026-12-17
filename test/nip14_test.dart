@@ -7,7 +7,7 @@
 /// con salto de línea. El `subject` de otro kind (parche
 /// NIP-34) no lo toca este validador. NIP-11 declara 14
 /// (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -17,8 +17,8 @@ void main() {
   test('NIP-14: asunto en notas de texto', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final autor = ClavesNostr.generar();
-    final otro = ClavesNostr.generar();
+    final autor = NostrKeys.generate();
+    final otro = NostrKeys.generate();
     final lector = await rt.conectar();
     final cAutor = await rt.conectar();
     final cOtro = await rt.conectar();
@@ -55,7 +55,7 @@ void main() {
         tags: [
           ['subject', 'Re: Juntada del sábado'],
           ['e', raiz.id, '', 'root'],
-          ['p', autor.publica],
+          ['p', autor.publicKey],
         ],
         createdAt: ahora + 1);
     expect((await publicar(cOtro, respuesta))[2], isTrue);

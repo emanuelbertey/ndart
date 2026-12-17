@@ -16,7 +16,7 @@
 /// amount. NIP-11 declara 90 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -29,8 +29,8 @@ void main() {
   test('NIP-90: DVM pedido/feedback/resultado', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar(); // cliente
-    final beto = ClavesNostr.generar(); // proveedor
+    final ana = NostrKeys.generate(); // cliente
+    final beto = NostrKeys.generate(); // proveedor
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -68,7 +68,7 @@ void main() {
           ['param', 'lang', 'es'],
           ['bid', '21000'],
           ['relays', 'wss://relay.example.com', rt.url],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['t', 'bitcoin'],
         ],
         createdAt: ahora);
@@ -83,7 +83,7 @@ void main() {
             tags: [
               ['status', 'processing'],
               ['e', pedido.id, rt.url],
-              ['p', ana.publica],
+              ['p', ana.publicKey],
             ],
             createdAt: ahora + 1),
         'feedback processing');
@@ -96,7 +96,7 @@ void main() {
               ['status', 'payment-required', 'pagá para seguir'],
               ['amount', '10000', 'lnbc100n1p0exampleinvoice'],
               ['e', pedido.id],
-              ['p', ana.publica],
+              ['p', ana.publicKey],
             ],
             createdAt: ahora + 2),
         'feedback payment-required');
@@ -109,7 +109,7 @@ void main() {
           ['request', jsonEncode(pedido.toJson())],
           ['e', pedido.id, rt.url],
           ['i', 'https://example.com/articulo', 'url'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['amount', '10000'],
         ],
         createdAt: ahora + 3);
@@ -136,7 +136,7 @@ void main() {
         kind: 5003,
         content: _payloadNip04(),
         tags: [
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['encrypted'],
         ],
         createdAt: ahora + 5);
@@ -148,7 +148,7 @@ void main() {
             content: _payloadNip04(),
             tags: [
               ['e', pedidoCifrado.id],
-              ['p', ana.publica],
+              ['p', ana.publicKey],
               ['encrypted'],
             ],
             createdAt: ahora + 6),
@@ -168,14 +168,14 @@ void main() {
     expect(r.eventos, hasLength(3));
     // Por #p al proveedor: pedidos dirigidos a él.
     r = await pedir(cLector, 'q3', {
-      '#p': [beto.publica]
+      '#p': [beto.publicKey]
     });
     expect(r.eventos.map((e) => e['kind']).toSet(), {5001, 5003});
     print('REQ DVM: ${validos.length}; #e pedido 3; #p proveedor 2');
 
     // Rechazos: (nombre, kind, content, tags).
     final ePedido = ['e', pedido.id];
-    final pAna = ['p', ana.publica];
+    final pAna = ['p', ana.publicKey];
     final invalidos = <(String, int, String, List<List<String>>)>[
       (
         'i sin tipo',
@@ -287,8 +287,8 @@ void main() {
         5001,
         '',
         [
-          ['p', beto.publica],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
+          ['p', beto.publicKey],
         ]
       ),
       ('content sin cifrar', 5001, 'resumí esto', []),
@@ -305,7 +305,7 @@ void main() {
         5001,
         _payloadNip04(),
         [
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['encrypted'],
           ['i', 'secreto', 'text'],
         ]
@@ -315,7 +315,7 @@ void main() {
         5001,
         'no-es-payload',
         [
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['encrypted'],
         ]
       ),
@@ -324,7 +324,7 @@ void main() {
         5001,
         _payloadNip04(),
         [
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['encrypted', 'si'],
         ]
       ),
@@ -346,7 +346,7 @@ void main() {
         [
           ePedido,
           pAna,
-          ['p', beto.publica],
+          ['p', beto.publicKey],
         ]
       ),
       (

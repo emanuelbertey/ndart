@@ -12,11 +12,11 @@
 //
 //   dart run example/nip29/kind9021.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final ana = ClavesNostr.generar();
+  final ana = NostrKeys.generate();
 
   // Joining the open group "club": just the `h` tag.
   final joinAbierto = Event.create(

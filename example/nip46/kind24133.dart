@@ -14,14 +14,14 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/remote_signing.dart';
 import 'package:ndart/nip44.dart';
 
 void main() {
-  final cliente = ClavesNostr.generar(); // throwaway client key
-  final firmante = ClavesNostr.generar(); // the bunker signer
+  final cliente = NostrKeys.generate(); // throwaway client key
+  final firmante = NostrKeys.generate(); // the bunker signer
 
   final pedido = Event.create(
     cliente,
@@ -30,19 +30,19 @@ void main() {
       jsonEncode({
         'id': 'req-1',
         'method': 'connect',
-        'params': [firmante.publica, 'secret-1', 'sign_event:1'],
+        'params': [firmante.publicKey, 'secret-1', 'sign_event:1'],
       }),
-      cliente.privada,
-      firmante.publica,
+      cliente.privateKey,
+      firmante.publicKey,
     ),
     tags: [
-      ['p', firmante.publica],
+      ['p', firmante.publicKey],
     ],
   );
 
   print('kind: ${pedido.kind}');
   print('recipient is the signer: '
-      '${remoteSigningRecipient(pedido) == firmante.publica}');
+      '${remoteSigningRecipient(pedido) == firmante.publicKey}');
   // Null means well formed: NIP-44 payload, one p tag, no leaks.
   print('rejection reason: ${invalidRemoteSigningReason(pedido)}');
   print('filter asks for 24133: ${requestsRemoteSigning([24133])}');
@@ -50,8 +50,8 @@ void main() {
   // The signer decrypts what the relay could not.
   final claro = descifrarDeNip44(
     pedido.content,
-    firmante.privada,
-    cliente.publica,
+    firmante.privateKey,
+    cliente.publicKey,
   );
   print('signer reads: $claro');
 }

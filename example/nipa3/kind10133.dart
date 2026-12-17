@@ -18,12 +18,12 @@
 //
 //   dart run example/nipa3/kind10133.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/payment_target.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final author = ClavesNostr.generar();
+  final author = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // One destination per network; bitcoin appears twice

@@ -19,12 +19,12 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/marketplace.dart';
 
 void main() {
-  final comerciante = ClavesNostr.generar();
+  final comerciante = NostrKeys.generate();
 
   final puesto = Event.create(
     comerciante,

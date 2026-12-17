@@ -20,19 +20,19 @@
 //
 //   dart run example/nip26/kind1.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/delegacion.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final delegator = ClavesNostr.generar();
-  final delegate = ClavesNostr.generar();
+  final delegator = NostrKeys.generate();
+  final delegate = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // Kind 1 only, valid for the next 30 days.
   final conditions =
       'kind=1&created_at>${now - 60}&created_at<${now + 2592000}';
-  final tag = tagDelegacion(delegator, delegate.publica, conditions);
+  final tag = tagDelegacion(delegator, delegate.publicKey, conditions);
   print('delegation tag: [${tag[0]}, ${tag[1]}, ${tag[2]}, ...]');
 
   // The delegate signs the note; the tag proves the

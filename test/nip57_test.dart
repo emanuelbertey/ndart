@@ -19,7 +19,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/bech32.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:test/test.dart';
@@ -92,10 +92,10 @@ void main() {
       () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar(); // remitente
-    final beto = ClavesNostr.generar(); // destinatario
-    final carla = ClavesNostr.generar();
-    final servidor = ClavesNostr.generar(); // servidor LNURL
+    final ana = NostrKeys.generate(); // remitente
+    final beto = NostrKeys.generate(); // destinatario
+    final carla = NostrKeys.generate();
+    final servidor = NostrKeys.generate(); // servidor LNURL
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -116,8 +116,8 @@ void main() {
         kind: 1,
         content: 'relay en Dart, zaps bienvenidos',
         tags: [
-          ['zap', ana.publica, 'wss://relay.example.com', '2'],
-          ['zap', carla.publica, 'wss://relay.example.com', '1'],
+          ['zap', ana.publicKey, 'wss://relay.example.com', '2'],
+          ['zap', carla.publicKey, 'wss://relay.example.com', '1'],
         ],
         createdAt: ahora);
     expect((await publicar(cBeto, nota))[2], isTrue);
@@ -138,7 +138,7 @@ void main() {
                   ['relays', 'wss://relay.example.com'],
                   ['amount', '1000'],
                   ['lnurl', lnurl],
-                  ['p', beto.publica],
+                  ['p', beto.publicKey],
                   ['e', nota.id],
                 ],
             createdAt: ahora + creado);
@@ -164,8 +164,8 @@ void main() {
           ['description', desc ?? descripcion],
           ...(resto ??
               [
-                ['p', beto.publica],
-                ['P', ana.publica],
+                ['p', beto.publicKey],
+                ['P', ana.publicKey],
                 ['e', nota.id],
                 ['preimage', bytesAHex(preimage)],
               ]),
@@ -186,8 +186,8 @@ void main() {
     final vivo = await cLector.siguiente();
     expect(vivo[0], 'EVENT');
     expect(vivo[2]['id'], recibo.id);
-    print('en vivo receipt 9735 de ${ana.publica.substring(0, 8)} '
-        'a ${beto.publica.substring(0, 8)}: $factura');
+    print('en vivo receipt 9735 de ${ana.publicKey.substring(0, 8)} '
+        'a ${beto.publicKey.substring(0, 8)}: $factura');
     cLector.enviar(['CLOSE', 'zaps']);
 
     // Segundo receipt: zapea el artículo de Beto por tag a,
@@ -201,11 +201,11 @@ void main() {
         ],
         createdAt: ahora + 15);
     expect((await publicar(cBeto, articulo))[2], isTrue);
-    final coord = '30023:${beto.publica}:zaps';
+    final coord = '30023:${beto.publicKey}:zaps';
     final pedidoArticulo = request(creado: 16, tags: [
       ['relays', 'wss://relay.example.com', 'wss://otro.example.com'],
       ['amount', '21000'],
-      ['p', beto.publica],
+      ['p', beto.publicKey],
       ['a', coord],
     ]);
     final descArticulo = jsonEncode(pedidoArticulo.toJson());
@@ -215,7 +215,7 @@ void main() {
         tags: [
           ['bolt11', _bolt11('lnbc210n', descArticulo, List.filled(32, 7))],
           ['description', descArticulo],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['a', coord, 'wss://relay.example.com'],
         ],
         createdAt: ahora + 40);
@@ -224,7 +224,7 @@ void main() {
     // Consultas: por destinatario y por nota zapeada.
     final porP = await pedir(cLector, 'por-p', {
       'kinds': [9735],
-      '#p': [beto.publica]
+      '#p': [beto.publicKey]
     });
     expect(porP.eventos.map((e) => e['id']),
         containsAll([recibo.id, reciboArticulo.id]));
@@ -250,38 +250,38 @@ void main() {
         _bolt11(hrp, desc, preimage);
     final sinRelays = descDe(request(creado: 100, tags: [
       ['amount', '1000'],
-      ['p', beto.publica],
+      ['p', beto.publicKey],
       ['e', nota.id],
     ]));
     final relaysHttp = descDe(request(creado: 101, tags: [
       ['relays', 'https://relay.example.com'],
       ['amount', '1000'],
-      ['p', beto.publica],
+      ['p', beto.publicKey],
       ['e', nota.id],
     ]));
     final amountDistinto = descDe(request(creado: 102, tags: [
       ['relays', 'wss://relay.example.com'],
       ['amount', '2000'],
-      ['p', beto.publica],
+      ['p', beto.publicKey],
       ['e', nota.id],
     ]));
     final amountCero = descDe(request(creado: 103, tags: [
       ['relays', 'wss://relay.example.com'],
       ['amount', '0'],
-      ['p', beto.publica],
+      ['p', beto.publicKey],
       ['e', nota.id],
     ]));
     final amountTexto = descDe(request(creado: 104, tags: [
       ['relays', 'wss://relay.example.com'],
       ['amount', 'mil'],
-      ['p', beto.publica],
+      ['p', beto.publicKey],
       ['e', nota.id],
     ]));
     final lnurlRoto = descDe(request(creado: 105, tags: [
       ['relays', 'wss://relay.example.com'],
       ['amount', '1000'],
       ['lnurl', 'lnurl1noesbech32valido'],
-      ['p', beto.publica],
+      ['p', beto.publicKey],
       ['e', nota.id],
     ]));
     final noEsRequest = descDe(Event.create(ana,
@@ -297,7 +297,7 @@ void main() {
         'sin bolt11',
         receipt(tags: [
           ['description', descripcion],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
         ])
       ),
       (
@@ -331,8 +331,8 @@ void main() {
         'preimage no coincide',
         receipt(
             tags: tagsReceipt(resto: [
-          ['p', beto.publica],
-          ['P', ana.publica],
+          ['p', beto.publicKey],
+          ['P', ana.publicKey],
           ['e', nota.id],
           ['preimage', 'cd' * 32],
         ]))
@@ -390,7 +390,7 @@ void main() {
         'p distinto del request',
         receipt(
             tags: tagsReceipt(resto: [
-          ['p', carla.publica],
+          ['p', carla.publicKey],
           ['e', nota.id],
         ]))
       ),
@@ -398,8 +398,8 @@ void main() {
         'P distinto del autor',
         receipt(
             tags: tagsReceipt(resto: [
-          ['p', beto.publica],
-          ['P', carla.publica],
+          ['p', beto.publicKey],
+          ['P', carla.publicKey],
           ['e', nota.id],
         ]))
       ),
@@ -407,14 +407,14 @@ void main() {
         'e ausente habiendo en request',
         receipt(
             tags: tagsReceipt(resto: [
-          ['p', beto.publica],
+          ['p', beto.publicKey],
         ]))
       ),
       (
         'e distinto del request',
         receipt(
             tags: tagsReceipt(resto: [
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['e', 'ef' * 32],
         ]))
       ),
@@ -422,7 +422,7 @@ void main() {
         'a sin a en request',
         receipt(
             tags: tagsReceipt(resto: [
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['e', nota.id],
           ['a', coord],
         ]))
@@ -439,8 +439,8 @@ void main() {
         'p duplicado',
         receipt(
             tags: tagsReceipt(resto: [
-          ['p', beto.publica],
-          ['p', beto.publica],
+          ['p', beto.publicKey],
+          ['p', beto.publicKey],
           ['e', nota.id],
         ]))
       ),
@@ -448,7 +448,7 @@ void main() {
         'preimage corto',
         receipt(
             tags: tagsReceipt(resto: [
-          ['p', beto.publica],
+          ['p', beto.publicKey],
           ['e', nota.id],
           ['preimage', 'abcd'],
         ]))
@@ -466,19 +466,19 @@ void main() {
       (
         'peso cero',
         [
-          ['zap', ana.publica, 'wss://relay.example.com', '0']
+          ['zap', ana.publicKey, 'wss://relay.example.com', '0']
         ]
       ),
       (
         'peso texto',
         [
-          ['zap', ana.publica, 'wss://relay.example.com', 'mucho']
+          ['zap', ana.publicKey, 'wss://relay.example.com', 'mucho']
         ]
       ),
       (
         'relay http',
         [
-          ['zap', ana.publica, 'https://relay.example.com']
+          ['zap', ana.publicKey, 'https://relay.example.com']
         ]
       ),
       (
@@ -490,14 +490,14 @@ void main() {
       (
         'pubkey repetida',
         [
-          ['zap', ana.publica, 'wss://relay.example.com'],
-          ['zap', ana.publica, 'wss://otro.example.com'],
+          ['zap', ana.publicKey, 'wss://relay.example.com'],
+          ['zap', ana.publicKey, 'wss://otro.example.com'],
         ]
       ),
       (
         'sin relay',
         [
-          ['zap', ana.publica]
+          ['zap', ana.publicKey]
         ]
       ),
     ];

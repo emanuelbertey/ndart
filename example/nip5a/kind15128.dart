@@ -19,12 +19,12 @@
 //
 //   dart run example/nip5a/kind15128.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nsite_site.dart';
 
 void main() {
-  final autora = ClavesNostr.generar();
+  final autora = NostrKeys.generate();
   final paths = [
     ['path', '/index.html', 'a' * 64],
     ['path', '/about.html', 'b' * 64],
@@ -70,7 +70,7 @@ void main() {
     tags: [
       ...paths,
       ['x', agregado, 'aggregate'],
-      ['a', '$kindRootNsite:${autora.publica}:'],
+      ['a', '$kindRootNsite:${autora.publicKey}:'],
     ],
   );
   print('snapshot: ${invalidNsiteReason(snapshot) ?? 'ok'}');

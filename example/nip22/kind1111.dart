@@ -21,19 +21,19 @@
 //
 //   dart run example/nip22/kind1111.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/comment.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final author = ClavesNostr.generar();
-  final reader = ClavesNostr.generar();
-  final other = ClavesNostr.generar();
+  final author = NostrKeys.generate();
+  final reader = NostrKeys.generate();
+  final other = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // The commented object: an article, addressed by its
   // coordinate `30023:<pubkey>:mate`.
-  final coordinate = '30023:${author.publica}:mate';
+  final coordinate = '30023:${author.publicKey}:mate';
 
   // Top level: root and parent are both the article.
   final first = Event.create(reader,
@@ -43,10 +43,10 @@ void main() {
       tags: [
         ['A', coordinate],
         ['K', '30023'],
-        ['P', author.publica],
+        ['P', author.publicKey],
         ['a', coordinate],
         ['k', '30023'],
-        ['p', author.publica],
+        ['p', author.publicKey],
       ]);
   print('top level valid: ${invalidCommentReason(first) == null}');
 
@@ -59,10 +59,10 @@ void main() {
       tags: [
         ['A', coordinate],
         ['K', '30023'],
-        ['P', author.publica],
-        ['e', first.id, '', reader.publica],
+        ['P', author.publicKey],
+        ['e', first.id, '', reader.publicKey],
         ['k', '1111'],
-        ['p', reader.publica],
+        ['p', reader.publicKey],
       ]);
   print('reply valid: ${invalidCommentReason(reply) == null}');
 
@@ -90,10 +90,10 @@ void main() {
       tags: [
         ['E', note.id],
         ['K', '1'],
-        ['P', author.publica],
+        ['P', author.publicKey],
         ['e', note.id],
         ['k', '1'],
-        ['p', author.publica],
+        ['p', author.publicKey],
       ]);
   print('kind 1 root rejected: ${invalidCommentReason(onNote)}');
 }

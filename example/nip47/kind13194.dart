@@ -19,11 +19,11 @@
 //   dart run example/nip47/kind13194.dart
 
 import 'package:ndart/wallet.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final wallet = ClavesNostr.generar();
+  final wallet = NostrKeys.generate();
   final info = Event.create(
     wallet,
     kind: kindInfoWallet,

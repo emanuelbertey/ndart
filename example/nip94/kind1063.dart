@@ -18,11 +18,11 @@
 import 'dart:convert';
 
 import 'package:ndart/file.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final claves = ClavesNostr.generar();
+  final claves = NostrKeys.generate();
 
   // Placeholder hashes: a real event carries the actual
   // SHA-256 of the file (and of the original, if transformed).

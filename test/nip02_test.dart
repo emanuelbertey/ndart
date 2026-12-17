@@ -6,7 +6,7 @@
 /// devuelve solo la lista sin Ana.
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -16,8 +16,8 @@ void main() {
   test('NIP-02: publicar, suscribirse y dejar de seguir', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -39,7 +39,7 @@ void main() {
       'REQ',
       'sigue-a',
       {
-        'authors': [ana.publica],
+        'authors': [ana.publicKey],
         'kinds': [0, 1]
       }
     ]);
@@ -60,16 +60,16 @@ void main() {
         kind: 3,
         content: '',
         tags: [
-          ['p', ana.publica, '', 'ana']
+          ['p', ana.publicKey, '', 'ana']
         ],
         createdAt: ahora + 3);
     expect((await publicar(cBeto, sigue))[2], isTrue);
     var r = await pedir(cBeto, 'q-kind3', {
-      'authors': [beto.publica],
+      'authors': [beto.publicKey],
       'kinds': [3]
     });
     expect(r.eventos.map((e) => e['id']), [sigue.id]);
-    expect((r.eventos.single['tags'] as List).first[1], ana.publica);
+    expect((r.eventos.single['tags'] as List).first[1], ana.publicKey);
 
     // En vivo por la suscripción abierta.
     final nota3 = Event.create(ana,
@@ -97,7 +97,7 @@ void main() {
       'REQ',
       'q-notas',
       {
-        'authors': [ana.publica],
+        'authors': [ana.publicKey],
         'kinds': [1]
       }
     ]);
@@ -114,7 +114,7 @@ void main() {
         'historial: ${notas.map((e) => e['content']).toList()}');
     expect(notas.map((e) => e['id']), contains(nota4.id));
     r = await pedir(cBeto, 'q-kind3-final', {
-      'authors': [beto.publica],
+      'authors': [beto.publicKey],
       'kinds': [3]
     });
     expect(r.eventos, hasLength(1));
@@ -126,9 +126,9 @@ void main() {
   test('NIP-02: forma inválida se rechaza y no se guarda', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final beto = ClavesNostr.generar();
-    final ana = ClavesNostr.generar();
-    final carla = ClavesNostr.generar();
+    final beto = NostrKeys.generate();
+    final ana = NostrKeys.generate();
+    final carla = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final c = await rt.conectar();
 
@@ -140,14 +140,14 @@ void main() {
           'wss://relay.example.com': {'read': true, 'write': false}
         }),
         tags: [
-          ['p', ana.publica, 'wss://relay.example.com', 'ana'],
-          ['p', carla.publica],
+          ['p', ana.publicKey, 'wss://relay.example.com', 'ana'],
+          ['p', carla.publicKey],
         ],
         createdAt: ahora);
     expect((await publicar(c, valida))[2], isTrue);
     var r = await pedir(c, 'q-p', {
       'kinds': [3],
-      '#p': [carla.publica]
+      '#p': [carla.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [valida.id]);
 
@@ -165,8 +165,8 @@ void main() {
           kind: 3,
           content: '',
           tags: [
-            ['p', ana.publica],
-            ['p', ana.publica, '', 'otra vez'],
+            ['p', ana.publicKey],
+            ['p', ana.publicKey, '', 'otra vez'],
           ],
           createdAt: ahora + 2),
       // Relay hint que no es ws/wss.
@@ -174,7 +174,7 @@ void main() {
           kind: 3,
           content: '',
           tags: [
-            ['p', ana.publica, 'https://relay.example.com']
+            ['p', ana.publicKey, 'https://relay.example.com']
           ],
           createdAt: ahora + 3),
       // Content que no es vacío ni JSON de relays.
@@ -194,7 +194,7 @@ void main() {
     }
     // Ninguna inválida pisó la válida (reemplazable: sigue esa).
     r = await pedir(c, 'q-final', {
-      'authors': [beto.publica],
+      'authors': [beto.publicKey],
       'kinds': [3]
     });
     expect(r.eventos.map((e) => e['id']), [valida.id]);

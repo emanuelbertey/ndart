@@ -23,10 +23,10 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:ndart/autorizacion_http.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
-String headerFor(ClavesNostr keys, String url, List<int> body,
+String headerFor(NostrKeys keys, String url, List<int> body,
     {int? createdAt}) {
   final token = Event.create(
     keys,
@@ -43,7 +43,7 @@ String headerFor(ClavesNostr keys, String url, List<int> body,
 }
 
 void main() {
-  final admin = ClavesNostr.generar();
+  final admin = NostrKeys.generate();
   const url = 'https://relay.example.com/';
   final body = utf8.encode('{"method":"supportedmethods","params":[]}');
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -58,7 +58,7 @@ void main() {
     ahora: now,
   );
   print('authorized pubkey: $pubkey');
-  print('matches signer: ${pubkey == admin.publica}');
+  print('matches signer: ${pubkey == admin.publicKey}');
 
   final tampered = pubkeyNip98(
     header: header,

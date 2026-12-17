@@ -26,14 +26,14 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/gift_wrap.dart';
 import 'package:ndart/nip44.dart';
 
 void main() {
-  final ana = ClavesNostr.generar(); // recipient
-  final beto = ClavesNostr.generar(); // real author
+  final ana = NostrKeys.generate(); // recipient
+  final beto = NostrKeys.generate(); // real author
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // Rumor: the unsigned inner message.
@@ -43,7 +43,7 @@ void main() {
     content: 'hello ana',
     createdAt: now,
     tags: [
-      ['p', ana.publica],
+      ['p', ana.publicKey],
     ],
   ).toJson()
     ..remove('sig');
@@ -54,41 +54,41 @@ void main() {
   final seal = Event.create(
     beto,
     kind: 13,
-    content: cifrarParaNip44(jsonEncode(rumor), beto.privada, ana.publica),
+    content: cifrarParaNip44(jsonEncode(rumor), beto.privateKey, ana.publicKey),
     createdAt: now - 3600,
   );
 
   // Wrap: kind 1059 from a throwaway key, `p` tag to Ana,
   // seal encrypted for her.
-  final throwaway = ClavesNostr.generar();
+  final throwaway = NostrKeys.generate();
   final wrap = Event.create(
     throwaway,
     kind: 1059,
     content: cifrarParaNip44(
-        jsonEncode(seal.toJson()), throwaway.privada, ana.publica),
+        jsonEncode(seal.toJson()), throwaway.privateKey, ana.publicKey),
     createdAt: now - 7200,
     tags: [
-      ['p', ana.publica],
+      ['p', ana.publicKey],
     ],
   );
 
   print('wrap kind: ${wrap.kind}, gift wrap: ${isGiftWrap(wrap.kind)}');
   print(
-      'wrap author is the throwaway key: ${wrap.pubkey == throwaway.publica}');
+      'wrap author is the throwaway key: ${wrap.pubkey == throwaway.publicKey}');
   final recipients = giftWrapRecipients(wrap);
   print(
-      'recipients: ${recipients.length == 1 && recipients.single == ana.publica ? 'ana only' : 'unexpected'}');
+      'recipients: ${recipients.length == 1 && recipients.single == ana.publicKey ? 'ana only' : 'unexpected'}');
   print('relay shape check: ${invalidGiftWrapReason(wrap) ?? 'valid'}');
   print('seal shape check: ${invalidGiftWrapReason(seal) ?? 'valid'}');
 
   // Ana opens the wrap, then the seal, and reaches the rumor.
   final openedSeal =
-      jsonDecode(descifrarDeNip44(wrap.content, ana.privada, wrap.pubkey))
+      jsonDecode(descifrarDeNip44(wrap.content, ana.privateKey, wrap.pubkey))
           as Map;
   print('seal kind: ${openedSeal['kind']}, tags: ${openedSeal['tags']}');
-  print('seal author is beto: ${openedSeal['pubkey'] == beto.publica}');
+  print('seal author is beto: ${openedSeal['pubkey'] == beto.publicKey}');
   final openedRumor = jsonDecode(descifrarDeNip44(
-      openedSeal['content'] as String, ana.privada, beto.publica)) as Map;
+      openedSeal['content'] as String, ana.privateKey, beto.publicKey)) as Map;
   print(
       'rumor kind: ${openedRumor['kind']}, content: ${openedRumor['content']}');
 }

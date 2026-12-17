@@ -4,7 +4,7 @@
 /// en vivo por `#e`, REQ `#e`/`#a`/`#i` y rechazos (kind 7 sin e,
 /// e/p/k/a rotos, shortcode sin tag emoji, kind 17 sin i).
 /// NIP-11 declara 25.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -14,9 +14,9 @@ void main() {
   test('NIP-25: reacciones kind 7 y externa kind 17', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final carla = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final carla = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -37,14 +37,14 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Event reaccion(ClavesNostr quien, String contenido, int dt,
+    Event reaccion(NostrKeys quien, String contenido, int dt,
             {List<List<String>> extra = const []}) =>
         Event.create(quien,
             kind: 7,
             content: contenido,
             tags: [
-              ['e', nota.id, '', ana.publica],
-              ['p', ana.publica],
+              ['e', nota.id, '', ana.publicKey],
+              ['p', ana.publicKey],
               ['k', '1'],
               ...extra,
             ],
@@ -76,14 +76,14 @@ void main() {
         ],
         createdAt: ahora + 4);
     expect((await publicar(cAna, articulo))[2], isTrue);
-    final coord = '30023:${ana.publica}:mate';
+    final coord = '30023:${ana.publicKey}:mate';
     final aArticulo = Event.create(beto,
         kind: 7,
         content: '🧉',
         tags: [
           ['e', articulo.id],
           ['a', coord],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ['k', '30023'],
         ],
         createdAt: ahora + 5);

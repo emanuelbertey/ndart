@@ -59,7 +59,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-import 'claves.dart';
+import 'keys.dart';
 import 'event.dart';
 import 'hex.dart';
 import 'cache_lru.dart';
@@ -80,15 +80,15 @@ final _condCreado = RegExp(r'^created_at([<>])(\d+)$');
 /// [pubkeyDelegado] is the delegate's hex pubkey, the one
 /// that will sign the event itself.
 List<String> tagDelegacion(
-    ClavesNostr delegante, String pubkeyDelegado, String condiciones) {
+    NostrKeys delegante, String pubkeyDelegado, String condiciones) {
   final resumen = sha256
       .convert(utf8.encode('nostr:delegation:$pubkeyDelegado:$condiciones'))
       .bytes;
   return [
     'delegation',
-    delegante.publica,
+    delegante.publicKey,
     condiciones,
-    delegante.firmar(resumen),
+    delegante.sign(resumen),
   ];
 }
 

@@ -12,7 +12,7 @@
 /// p roto/repetido/hint roto, content-warning duplicado,
 /// location duplicada/vacía, g roto/repetido; NIP-11 declara
 /// 68 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -22,9 +22,9 @@ void main() {
   test('NIP-68: foto completa, mínima y filtros #m/#x/#t/#g/#p', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final carla = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final carla = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -68,11 +68,11 @@ void main() {
             'alt Another scenic photo',
             'x $hash2',
             'fallback https://nostrcheck.me/alt2.jpg',
-            'annotate-user ${carla.publica}:0.25:0.75',
+            'annotate-user ${carla.publicKey}:0.25:0.75',
           ],
           ['content-warning', 'ninguno, es de prueba'],
-          ['p', carla.publica, 'wss://relay.example.com'],
-          ['p', beto.publica],
+          ['p', carla.publicKey, 'wss://relay.example.com'],
+          ['p', beto.publicKey],
           ['m', 'image/jpeg'],
           ['x', hash1],
           ['x', hash2],
@@ -144,7 +144,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {completa.id});
     r = await pedir(cLector, 'q5', {
       'kinds': [20],
-      '#p': [carla.publica]
+      '#p': [carla.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {completa.id});
     print('filtros #m/#x/#t/#g/#p: OK');
@@ -201,7 +201,7 @@ void main() {
           'imeta',
           'url https://example.com/x.jpg',
           'm image/jpeg',
-          'annotate-user ${carla.publica}:1.5:0.5'
+          'annotate-user ${carla.publicKey}:1.5:0.5'
         ])
       ),
       (
@@ -210,7 +210,7 @@ void main() {
           'imeta',
           'url https://example.com/x.jpg',
           'm image/jpeg',
-          'annotate-user ${carla.publica}'
+          'annotate-user ${carla.publicKey}'
         ])
       ),
       (
@@ -252,11 +252,11 @@ void main() {
       (
         'p repetido',
         [
-          ...con(['p', carla.publica]),
-          ['p', carla.publica]
+          ...con(['p', carla.publicKey]),
+          ['p', carla.publicKey]
         ]
       ),
-      ('p hint roto', con(['p', carla.publica, 'https://relay.example.com'])),
+      ('p hint roto', con(['p', carla.publicKey, 'https://relay.example.com'])),
       (
         'content-warning duplicado',
         [

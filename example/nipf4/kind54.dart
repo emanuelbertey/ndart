@@ -18,13 +18,13 @@
 //
 //   dart run example/nipf4/kind54.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/podcast.dart';
 
 void main() {
   // The podcast itself signs its episodes.
-  final podcast = ClavesNostr.generar();
+  final podcast = NostrKeys.generate();
 
   final valid = Event.create(
     podcast,

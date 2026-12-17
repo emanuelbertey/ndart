@@ -4,7 +4,7 @@
 import 'dart:io';
 
 import 'package:ndart/almacen_sqlite.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
@@ -20,8 +20,8 @@ void main() {
     await relay.escuchar(puerto: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.puerto}');
     final cliente = ClienteWs(ws);
-    final autor = ClavesNostr.generar();
-    final otro = ClavesNostr.generar();
+    final autor = NostrKeys.generate();
+    final otro = NostrKeys.generate();
     final t0 = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     var sub = 0;
 
@@ -115,7 +115,7 @@ void main() {
         kind: 5,
         content: '',
         tags: [
-          ['a', '30023:${autor.publica}:articulo'],
+          ['a', '30023:${autor.publicKey}:articulo'],
         ],
         createdAt: t0 + 4);
     expect((await publicar(borradoCoord))[2], isTrue);

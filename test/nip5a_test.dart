@@ -20,7 +20,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -42,9 +42,9 @@ void main() {
   test('NIP-5A: manifiestos nsite 15128/35128 y snapshot 5128', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final carla = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final carla = NostrKeys.generate();
     final lector = await rt.conectar();
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -81,10 +81,10 @@ void main() {
         Event.create(ana, kind: 15128, content: '', createdAt: ahora, tags: [
           ...pathsRaiz,
           ['x', agregadoRaiz, 'aggregate'],
-          ['app', '31990:${ana.publica}:my-app', 'wss://relay.example.com'],
+          ['app', '31990:${ana.publicKey}:my-app', 'wss://relay.example.com'],
           [
             'app',
-            '32267:${ana.publica}:com.example.webapp',
+            '32267:${ana.publicKey}:com.example.webapp',
             'wss://relay.example.com'
           ],
           ['server', 'https://blossom.example.com'],
@@ -115,7 +115,7 @@ void main() {
 
     // Copia de la raíz de Ana como nombrado de Carla, sin x
     // (es SHOULD) y con source git nostr://.
-    final coordRaizAna = '15128:${ana.publica}:';
+    final coordRaizAna = '15128:${ana.publicKey}:';
     final copia = await enVivo(
         Event.create(carla,
             kind: 35128,
@@ -152,7 +152,7 @@ void main() {
             tags: [
               ...pathsCopia,
               ['x', agregado(pathsCopia), 'aggregate'],
-              ['a', '35128:${carla.publica}:copia'],
+              ['a', '35128:${carla.publicKey}:copia'],
               ['A', coordRaizAna],
             ]),
         cCarla);
@@ -187,7 +187,7 @@ void main() {
 
     var r = await pedir(lector, 'raiz', {
       'kinds': [15128],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [raiz2.id]);
     r = await pedir(lector, 'por-d', {
@@ -219,7 +219,7 @@ void main() {
     final invalidos = <(String, Event)>[];
     var t = ahora + 10;
     void mal(String nombre, int kind, List<List<String>> tags,
-        {ClavesNostr? autor}) {
+        {NostrKeys? autor}) {
       invalidos.add((
         nombre,
         Event.create(autor ?? ana,
@@ -301,7 +301,7 @@ void main() {
     mal('snapshot a a otro kind', 5128, [
       ...base(),
       ['x', agregado(base()), 'aggregate'],
-      ['a', '30023:${ana.publica}:articulo'],
+      ['a', '30023:${ana.publicKey}:articulo'],
     ]);
     mal(
         'copia solo a',
@@ -327,8 +327,8 @@ void main() {
         [
           ['d', 'copia'],
           ...base(),
-          ['a', '35128:${carla.publica}:copia'],
-          ['A', '35128:${carla.publica}:copia'],
+          ['a', '35128:${carla.publicKey}:copia'],
+          ['A', '35128:${carla.publicKey}:copia'],
         ],
         autor: carla);
     mal('server ftp', 15128, [
@@ -351,20 +351,20 @@ void main() {
     ]);
     mal('app sin relay', 15128, [
       ...base(),
-      ['app', '31990:${ana.publica}:my-app']
+      ['app', '31990:${ana.publicKey}:my-app']
     ]);
     mal('app no direccionable', 15128, [
       ...base(),
-      ['app', '1:${ana.publica}:nota', 'wss://relay.example.com']
+      ['app', '1:${ana.publicKey}:nota', 'wss://relay.example.com']
     ]);
     mal('app repetido', 15128, [
       ...base(),
-      ['app', '31990:${ana.publica}:my-app', 'wss://relay.example.com'],
-      ['app', '31990:${ana.publica}:my-app', 'wss://otro.example.com'],
+      ['app', '31990:${ana.publicKey}:my-app', 'wss://relay.example.com'],
+      ['app', '31990:${ana.publicKey}:my-app', 'wss://otro.example.com'],
     ]);
 
     for (final (nombre, ev) in invalidos) {
-      final conn = ev.pubkey == carla.publica ? cCarla : cAna;
+      final conn = ev.pubkey == carla.publicKey ? cCarla : cAna;
       final ok = await publicar(conn, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-5A'), reason: nombre);

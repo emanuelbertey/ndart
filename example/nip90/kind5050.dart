@@ -19,13 +19,13 @@
 //
 //   dart run example/nip90/kind5050.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/dvm.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final customer = ClavesNostr.generar();
-  final provider = ClavesNostr.generar();
+  final customer = NostrKeys.generate();
+  final provider = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // The job request: generate text from this prompt, at
@@ -36,7 +36,7 @@ void main() {
     ['output', 'text/plain'],
     ['bid', '10000'],
     ['relays', 'wss://relay.example.com'],
-    ['p', provider.publica],
+    ['p', provider.publicKey],
   ]);
   print('request valid: ${invalidDvmReason(request) == null}');
 
@@ -49,7 +49,7 @@ void main() {
       tags: [
         ['status', 'payment-required'],
         ['e', request.id],
-        ['p', customer.publica],
+        ['p', customer.publicKey],
         ['amount', '5000'],
       ]);
   print('feedback valid: ${invalidDvmReason(feedback) == null}');
@@ -65,7 +65,7 @@ void main() {
       createdAt: now + 20,
       tags: [
         ['e', request.id],
-        ['p', customer.publica],
+        ['p', customer.publicKey],
         ['i', 'Write a haiku about relays', 'text'],
         ['amount', '5000'],
       ]);

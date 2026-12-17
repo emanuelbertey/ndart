@@ -24,14 +24,14 @@
 
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/nip55.dart';
 
 void main() {
   // The signer holds the keys; the client only ever holds
   // requests, results, and the signer's package name.
   final signer = FirmanteAndroidLocal(
-    ClavesNostr.generar(),
+    NostrKeys.generate(),
     package: 'com.example.signer',
   );
 

@@ -5,7 +5,7 @@
 /// y deprecado). Entrada inválida no se firma. Por WebSocket:
 /// la nota firmada por la ventana entra, se difunde y se baja
 /// por REQ; el relay nunca ve la privada. NIP-11 declara 7.
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/nip07.dart';
 import 'package:test/test.dart';
 
@@ -13,12 +13,12 @@ import 'ayuda_relay.dart';
 
 void main() {
   test('getPublicKey, signEvent y nip44 entre ventanas', () async {
-    final clavesAna = ClavesNostr.generar();
+    final clavesAna = NostrKeys.generate();
     final VentanaNostr ana = VentanaNostrLocal(clavesAna);
-    final VentanaNostr beto = VentanaNostrLocal(ClavesNostr.generar());
+    final VentanaNostr beto = VentanaNostrLocal(NostrKeys.generate());
     final pubAna = await ana.getPublicKey();
     final pubBeto = await beto.getPublicKey();
-    expect(pubAna, clavesAna.publica);
+    expect(pubAna, clavesAna.publicKey);
     expect(pubAna, matches(RegExp(r'^[0-9a-f]{64}$')));
 
     final tags = <List<String>>[
@@ -63,7 +63,7 @@ void main() {
     final cifrado = await ana.nip44!.encrypt(pubBeto, 'secreto de ventana');
     expect(cifrado, isNot(contains('secreto')));
     expect(await beto.nip44!.decrypt(pubAna, cifrado), 'secreto de ventana');
-    final VentanaNostr espia = VentanaNostrLocal(ClavesNostr.generar());
+    final VentanaNostr espia = VentanaNostrLocal(NostrKeys.generate());
     await expectLater(espia.nip44!.decrypt(pubAna, cifrado), throwsA(anything));
     // nip04 opcional ausente: null comprobable, no texto claro.
     expect(ana.nip04, isNull);
@@ -101,7 +101,7 @@ void main() {
       () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ventana = VentanaNostrLocal(ClavesNostr.generar());
+    final ventana = VentanaNostrLocal(NostrKeys.generate());
     final lector = await rt.conectar();
     final cAutor = await rt.conectar();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;

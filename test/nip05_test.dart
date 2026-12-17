@@ -12,7 +12,7 @@
 /// relay solo valida la forma. NIP-11 declara 5 (no 65/66).
 import 'dart:convert';
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -22,9 +22,9 @@ void main() {
   test('NIP-05: identificador DNS en metadata kind 0', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final autor = ClavesNostr.generar();
-    final raiz = ClavesNostr.generar();
-    final otra = ClavesNostr.generar();
+    final autor = NostrKeys.generate();
+    final raiz = NostrKeys.generate();
+    final otra = NostrKeys.generate();
     final lector = await rt.conectar();
     final cAutor = await rt.conectar();
     final cRaiz = await rt.conectar();
@@ -40,7 +40,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    Event perfil(ClavesNostr quien, Object? nip05, int creado) =>
+    Event perfil(NostrKeys quien, Object? nip05, int creado) =>
         Event.create(quien,
             kind: 0,
             content: jsonEncode({'name': 'Ana', 'nip05': nip05}),
@@ -121,7 +121,7 @@ void main() {
     // El perfil válido sigue siendo el que se sirve.
     var r = await pedir(lector, 'perfil', {
       'kinds': [0],
-      'authors': [autor.publica],
+      'authors': [autor.publicKey],
     });
     expect(r.eventos.map((e) => e['id']), [valido.id]);
 
@@ -130,7 +130,7 @@ void main() {
     expect((await publicar(cAutor, retirado))[2], isTrue);
     r = await pedir(lector, 'perfil2', {
       'kinds': [0],
-      'authors': [autor.publica],
+      'authors': [autor.publicKey],
     });
     expect(r.eventos.map((e) => e['id']), [retirado.id]);
 

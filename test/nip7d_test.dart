@@ -10,7 +10,7 @@
 /// control / con elementos de más / sin valor. Un kind 1
 /// con title multilínea no lo toca este validador.
 /// NIP-11 declara 7D en extensiones (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -20,9 +20,9 @@ void main() {
   test('NIP-7D: hilos de foro kind 11', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final carla = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final carla = NostrKeys.generate();
     final lector = await rt.conectar();
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -74,26 +74,26 @@ void main() {
             tags: [
               ['title', 'Experiencias con el foro'],
               ['t', 'nostr'],
-              ['p', beto.publica],
+              ['p', beto.publicKey],
             ],
             createdAt: ahora + 2),
         cAna);
 
     // Respuesta de primer nivel: raíz = padre = el hilo.
-    List<List<String>> ambito(Event raiz, ClavesNostr autorRaiz,
-            {Event? padre, ClavesNostr? autorPadre}) =>
+    List<List<String>> ambito(Event raiz, NostrKeys autorRaiz,
+            {Event? padre, NostrKeys? autorPadre}) =>
         [
-          ['E', raiz.id, 'wss://relay.example', autorRaiz.publica],
+          ['E', raiz.id, 'wss://relay.example', autorRaiz.publicKey],
           ['K', '11'],
-          ['P', autorRaiz.publica],
+          ['P', autorRaiz.publicKey],
           [
             'e',
             (padre ?? raiz).id,
             'wss://relay.example',
-            (autorPadre ?? autorRaiz).publica
+            (autorPadre ?? autorRaiz).publicKey
           ],
           ['k', padre == null ? '11' : '1111'],
-          ['p', (autorPadre ?? autorRaiz).publica],
+          ['p', (autorPadre ?? autorRaiz).publicKey],
         ];
 
     final respuesta = await enVivo(

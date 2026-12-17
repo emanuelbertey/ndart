@@ -8,7 +8,7 @@
 /// duplicado, d con espacios, dos enlaces, r sin esquema,
 /// p/e/a rotos, hint no ws, emoji roto/repetido, expirado
 /// NIP-40); NIP-11 declara 38 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -18,8 +18,8 @@ void main() {
   test('NIP-38: estados general/music, reemplazo y limpieza', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -65,7 +65,7 @@ void main() {
     expect((await publicar(cAna, music))[2], isTrue);
     var r = await pedir(cLector, 'q1', {
       'kinds': [30315],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {general.id, music.id});
 
@@ -106,14 +106,14 @@ void main() {
         content: 'Con :wave: Ana',
         tags: [
           ['d', 'general'],
-          ['p', ana.publica, 'ws://127.0.0.1'],
+          ['p', ana.publicKey, 'ws://127.0.0.1'],
           ['emoji', 'wave', 'https://example.com/wave.png'],
         ],
         createdAt: ahora + 4);
     expect((await publicar(cBeto, deBeto))[2], isTrue);
     r = await pedir(cLector, 'q4', {
       'kinds': [30315],
-      '#p': [ana.publica]
+      '#p': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']), [deBeto.id]);
     r = await pedir(cLector, 'q5', {
@@ -146,7 +146,7 @@ void main() {
         [
           ['d', 'general'],
           ['r', 'https://example.com'],
-          ['p', ana.publica]
+          ['p', ana.publicKey]
         ],
         'hola'
       ),
@@ -186,7 +186,7 @@ void main() {
         'hint no ws',
         [
           ['d', 'general'],
-          ['p', ana.publica, 'https://example.com']
+          ['p', ana.publicKey, 'https://example.com']
         ],
         'hola'
       ),
@@ -233,7 +233,7 @@ void main() {
     // Lo válido sigue intacto tras los rechazos.
     r = await pedir(cLector, 'q6', {
       'kinds': [30315],
-      'authors': [ana.publica]
+      'authors': [ana.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {limpio.id, music.id});
 

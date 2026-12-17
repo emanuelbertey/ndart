@@ -11,7 +11,7 @@
 /// d, published_at/duration rotos, alt/content-warning
 /// duplicados, text-track/segment/p/origin rotos; NIP-11
 /// declara 71 (no 65/66).
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -21,9 +21,9 @@ void main() {
   test('NIP-71: video normal, corto y direccionable editable', () async {
     final rt = await levantar();
     addTearDown(rt.cerrar);
-    final ana = ClavesNostr.generar();
-    final beto = ClavesNostr.generar();
-    final carla = ClavesNostr.generar();
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final carla = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();
     final cBeto = await rt.conectar();
@@ -90,7 +90,7 @@ void main() {
           ['segment', '00:00:10.500', '00:00:29.223', 'Atardecer'],
           ['content-warning', 'ninguno, es de prueba'],
           ['origin', 'youtube', 'abc123', 'https://youtube.com/watch?v=abc123'],
-          ['p', carla.publica, 'wss://relay.example.com'],
+          ['p', carla.publicKey, 'wss://relay.example.com'],
           ['t', 'puerto'],
           ['r', 'https://example.com/puerto'],
         ],
@@ -117,7 +117,7 @@ void main() {
           ['d', 'puerto-2026'],
           ['title', titulo],
           ['t', 'puerto'],
-          ['p', ana.publica],
+          ['p', ana.publicKey],
           ...imetaVideo(url, '1920x1080'),
         ];
     final editable = Event.create(beto,
@@ -157,7 +157,7 @@ void main() {
     expect(r.eventos.map((e) => e['id']).toSet(), {normal.id, editado.id});
     r = await pedir(cLector, 'q3', {
       'kinds': [21, 34235],
-      '#p': [carla.publica]
+      '#p': [carla.publicKey]
     });
     expect(r.eventos.map((e) => e['id']).toSet(), {normal.id});
     print('direccionable reemplaza por d; filtros #d/#t/#p: OK');
@@ -300,14 +300,14 @@ void main() {
         'p repetido',
         21,
         [
-          ...con(['p', carla.publica]),
-          ['p', carla.publica]
+          ...con(['p', carla.publicKey]),
+          ['p', carla.publicKey]
         ]
       ),
       (
         'p hint roto',
         21,
-        con(['p', carla.publica, 'https://relay.example.com'])
+        con(['p', carla.publicKey, 'https://relay.example.com'])
       ),
       ('origin sin id', 21, con(['origin', 'youtube'])),
       (

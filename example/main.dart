@@ -46,7 +46,7 @@ Future<void> main() async {
   // generated on first run and stored in this file with
   // owner-only permissions; only the public key (npub)
   // is ever exposed, in the NIP-11 document.
-  final identity = IdentidadRelay.cargarOCrear('relay_identidad.key');
+  final identity = RelayIdentity.loadOrCreate('relay_identidad.key');
 
   // Open (or create) the SQLite database. All events live
   // here; the configuration decides the page-cache budget.

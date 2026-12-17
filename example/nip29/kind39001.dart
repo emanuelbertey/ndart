@@ -13,12 +13,12 @@
 //
 //   dart run example/nip29/kind39001.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
 void main() {
-  final relay = ClavesNostr.generar();
-  final admin = ClavesNostr.generar();
+  final relay = NostrKeys.generate();
+  final admin = NostrKeys.generate();
 
   // The relay publishes the admin list for group "club".
   final admins = Event.create(
@@ -27,7 +27,7 @@ void main() {
     content: '',
     tags: [
       ['d', 'club'],
-      ['p', admin.publica, 'admin'],
+      ['p', admin.publicKey, 'admin'],
     ],
   );
   print('group-admins kind: ${admins.kind}, '
@@ -36,6 +36,6 @@ void main() {
   // Each `p` tag names an admin pubkey and their role.
   for (final tag in admins.tags.where((t) => t.first == 'p')) {
     print('admin role: ${tag[2]}, '
-        'is the admin: ${tag[1] == admin.publica}');
+        'is the admin: ${tag[1] == admin.publicKey}');
   }
 }

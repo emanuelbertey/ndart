@@ -11,12 +11,12 @@
 //
 //   dart run example/nip35/kind2003.dart
 
-import 'package:ndart/claves.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/torrent.dart';
 
 void main() {
-  final keys = ClavesNostr.generar();
+  final keys = NostrKeys.generate();
   const infoHash = '0123456789abcdef0123456789abcdef01234567';
   final torrent = Event.create(
     keys,
