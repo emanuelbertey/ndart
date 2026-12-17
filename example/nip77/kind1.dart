@@ -15,8 +15,8 @@ import 'dart:typed_data';
 import 'package:ndart/hex.dart';
 import 'package:ndart/negentropy.dart';
 
-RegistroNegentropy nota(int createdAt, String idHex) =>
-    RegistroNegentropy.hex(createdAt, idHex);
+NegentropyRecord nota(int createdAt, String idHex) =>
+    NegentropyRecord.hex(createdAt, idHex);
 
 void main() {
   final a = Negentropy([
@@ -43,7 +43,7 @@ void main() {
     for (final id in r.need) {
       print('${turnoDeB ? 'B' : 'A'} needs: ${bytesToHex(id)}');
     }
-    mensaje = r.respuesta;
+    mensaje = r.reply;
     turnoDeB = !turnoDeB;
   }
   print('reconciled: A holds ${a.recordCount} notes, B holds ${b.recordCount}');

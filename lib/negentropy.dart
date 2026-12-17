@@ -1,30 +1,27 @@
-/// Núcleo del protocolo binario Negentropy V1 (NIP-77), sin transporte.
-///
-/// Mensaje = byte de versión 0x61 + rangos adyacentes que cubren todo
-/// el espacio; cada rango es [bound, modo, payload]:
-/// - bound: varint de timestamp codificado (0 = infinito; si no,
-///   1 + timestamp - timestamp del bound anterior) + varint con el
-///   largo del prefijo de id + prefijo. Un registro (ts, id) es menor
-///   que el bound si ts < bound.ts, o ts == bound.ts y el prefijo de
-///   id de ese largo es lexicográficamente menor que el del bound.
-/// - modo 0 Skip (sin payload), 1 Fingerprint (16 bytes),
-///   2 IdList (varint cantidad + ids de 32 bytes).
-/// Varint base128 MSB primero: bit alto en todos menos el último.
-/// Fingerprint: suma mód 2^256 de los ids como enteros little-endian,
-/// serializada en 32 bytes LE, concatenado el varint de la cantidad,
-/// sha256, primeros 16 bytes.
-///
-/// Una instancia de [Negentropy] es una sesión de reconciliación con
-/// un conjunto fijo de registros (ver [Negentropy.reiniciar] para
-/// reusarla). El espejo Python con la misma semántica y vectores está
-/// en banco/negentropy_proto.py.
-///
 /// Core of the Negentropy V1 binary protocol (NIP-77), with no
-/// transport. A message is the version byte 0x61 plus adjacent
-/// ranges covering the whole space; each range is a bound, a
-/// mode (0 Skip, 1 Fingerprint with 16 bytes, 2 IdList) and its
-/// payload. A [Negentropy] instance is one reconciliation
-/// session over a fixed set of records.
+/// transport.
+///
+/// A message is the version byte 0x61 plus adjacent ranges
+/// covering the whole space; each range is [bound, mode,
+/// payload]:
+/// - bound: an encoded timestamp varint (0 = infinity;
+///   otherwise 1 + timestamp - previous bound timestamp)
+///   plus a varint id-prefix length and the prefix. A record
+///   (ts, id) is below the bound when ts < bound.ts, or
+///   ts == bound.ts and its id prefix of that length is
+///   lexicographically below the bound's.
+/// - mode 0 Skip (no payload), 1 Fingerprint (16 bytes),
+///   2 IdList (count varint plus 32-byte ids).
+/// Varints are base-128, most significant group first: high
+/// bit set on every byte but the last. The fingerprint is
+/// the sum modulo 2^256 of the ids as little-endian integers,
+/// serialized in 32 little-endian bytes, followed by the
+/// count varint, SHA-256, first 16 bytes.
+///
+/// A [Negentropy] instance is one reconciliation session over
+/// a fixed set of records (see [Negentropy.reset] to reuse
+/// it). The Python mirror with the same semantics and test
+/// vectors is banco/negentropy_proto.py.
 library;
 
 import 'dart:typed_data';
@@ -33,35 +30,26 @@ import 'package:crypto/crypto.dart';
 
 import 'hex.dart';
 
-/// Versión del protocolo Negentropy que habla este núcleo.
-///
 /// The Negentropy protocol version this core speaks (0x61).
 const int versionNegentropy = 0x61;
 
-/// Rango con fingerprint distinto y a lo sumo esta cantidad de
-/// registros propios se responde con IdList en vez de partirlo.
-///
 /// A range whose fingerprint differs and that holds at most
 /// this many local records is answered with an IdList instead
 /// of being split further.
-const int umbralIdListNegentropy = 16;
+const int negentropyIdListThreshold = 16;
 
-/// Al partir un rango grande, hasta esta cantidad de subrangos.
-///
 /// When a large range is split, it becomes at most this many
 /// subranges, each with its own fingerprint.
-const int cubetasNegentropy = 16;
+const int negentropyBuckets = 16;
 
-const int _modoSkip = 0;
-const int _modoFingerprint = 1;
-const int _modoIdList = 2;
+const int _modeSkip = 0;
+const int _modeFingerprint = 1;
+const int _modeIdList = 2;
 const int _maxInt = 0x7fffffffffffffff;
 
-/// Un registro a reconciliar: timestamp (created_at) + id de 32 bytes.
-///
 /// One record to reconcile: a timestamp (created_at) plus a
 /// 32-byte event id.
-class RegistroNegentropy {
+class NegentropyRecord {
   /// Creation time of the event, in Unix seconds.
   final int timestamp;
 
@@ -69,118 +57,113 @@ class RegistroNegentropy {
   final Uint8List id;
 
   /// Creates a record from a [timestamp] and a 32-byte [id].
-  RegistroNegentropy(this.timestamp, this.id);
+  NegentropyRecord(this.timestamp, this.id);
 
-  /// Desde id en hex (64 caracteres), como se guarda en el almacén.
-  ///
   /// Builds a record from a 64-character hex id, as stored.
-  factory RegistroNegentropy.hex(int timestamp, String idHex) {
+  factory NegentropyRecord.hex(int timestamp, String idHex) {
     if (idHex.length != 64) {
       throw ArgumentError.value(idHex, 'idHex', 'debe tener 64 caracteres');
     }
-    return RegistroNegentropy(timestamp, hexToBytes(idHex));
+    return NegentropyRecord(timestamp, hexToBytes(idHex));
   }
 }
 
-/// Codifica [n] como varint base128 MSB primero.
-///
 /// Encodes [n] as a base-128 varint, most significant group
 /// first, with the high bit set on every byte but the last.
 /// Throws [ArgumentError] when [n] is negative.
-Uint8List codificarVarintNegentropy(int n) {
+Uint8List encodeVarintNegentropy(int n) {
   if (n < 0) throw ArgumentError.value(n, 'n', 'varint negativo');
-  final grupos = <int>[n & 0x7f];
-  var resto = n >> 7;
-  while (resto != 0) {
-    grupos.add(resto & 0x7f);
-    resto >>= 7;
+  final groups = <int>[n & 0x7f];
+  var rest = n >> 7;
+  while (rest != 0) {
+    groups.add(rest & 0x7f);
+    rest >>= 7;
   }
-  final out = Uint8List(grupos.length);
-  for (var i = 0; i < grupos.length; i++) {
-    final g = grupos[grupos.length - 1 - i];
-    out[i] = i < grupos.length - 1 ? g | 0x80 : g;
+  final out = Uint8List(groups.length);
+  for (var i = 0; i < groups.length; i++) {
+    final g = groups[groups.length - 1 - i];
+    out[i] = i < groups.length - 1 ? g | 0x80 : g;
   }
   return out;
 }
 
-/// Fingerprint Negentropy de un conjunto de ids (16 bytes).
-///
-/// La suma mód 2^256 va en 8 limbs de 32 bits con carry, no con
-/// BigInt: armar cada id con 32 shifts/or de BigInt y add en
-/// 256 bits costaba ~208 ms por NEG-MSG sobre el set máximo de
-/// 50.000 registros en el hilo principal (banco/
-/// bench_neg_huella.py), y el rate limit deja pasar 20/s: una
-/// sola conexión saturaba el relay repitiendo el mensaje inicial.
-/// Con limbs cada id son 8 sumas de enteros chicos y el resultado
-/// es idéntico (mismos vectores que el espejo Python): NEG-MSG
-/// 207,9 -> 11,1 ms de mediana en el mismo banco.
-///
 /// The 16-byte Negentropy fingerprint of a set of ids: the
 /// ids summed modulo 2^256 as little-endian integers, the sum
 /// serialized in 32 little-endian bytes followed by the count
 /// as a varint, hashed with SHA-256, first 16 bytes kept.
-Uint8List huellaNegentropy(Iterable<Uint8List> ids) {
-  final suma = Uint32List(8);
-  var cantidad = 0;
+///
+/// The modulo-2^256 sum runs in 8 32-bit limbs with carry,
+/// not BigInt: building each id with 32 BigInt shifts/ors
+/// and a 256-bit add cost ~208 ms per NEG-MSG over the
+/// maximum 50,000-record set on the main thread
+/// (banco/bench_neg_huella.py), and the rate limit allows
+/// 20/s, so one connection repeating the opening message
+/// saturated the relay. With limbs each id is 8 small-integer
+/// adds and the result is identical (same vectors as the
+/// Python mirror): NEG-MSG 207.9 -> 11.1 ms median in the
+/// same bench.
+Uint8List fingerprintNegentropy(Iterable<Uint8List> ids) {
+  final sum = Uint32List(8);
+  var count = 0;
   for (final id in ids) {
-    cantidad++;
+    count++;
     var carry = 0;
     for (var limb = 0; limb < 8; limb++) {
       final base = limb * 4;
       if (base >= id.length && carry == 0) break;
-      var palabra = 0;
+      var word = 0;
       for (var i = 3; i >= 0; i--) {
         final pos = base + i;
-        palabra = (palabra << 8) | (pos < id.length ? id[pos] : 0);
+        word = (word << 8) | (pos < id.length ? id[pos] : 0);
       }
-      final total = suma[limb] + palabra + carry;
-      suma[limb] = total & 0xffffffff;
+      final total = sum[limb] + word + carry;
+      sum[limb] = total & 0xffffffff;
       carry = total >> 32;
     }
   }
-  return _huellaDeSuma(suma, cantidad);
+  return _fingerprintOfSum(sum, count);
 }
 
-/// Serializa la suma mód 2^256 (8 limbs LE) + varint de la
-/// cantidad y devuelve los primeros 16 bytes del SHA-256.
-Uint8List _huellaDeSuma(Uint32List suma, int cantidad) {
-  final varint = codificarVarintNegentropy(cantidad);
-  final datos = Uint8List(32 + varint.length);
+/// Serializes the modulo-2^256 sum (8 little-endian limbs)
+/// plus the count varint and returns the first 16 bytes of
+/// the SHA-256.
+Uint8List _fingerprintOfSum(Uint32List sum, int count) {
+  final varint = encodeVarintNegentropy(count);
+  final data = Uint8List(32 + varint.length);
   for (var limb = 0; limb < 8; limb++) {
-    final valor = suma[limb];
-    datos[limb * 4] = valor & 0xff;
-    datos[limb * 4 + 1] = (valor >> 8) & 0xff;
-    datos[limb * 4 + 2] = (valor >> 16) & 0xff;
-    datos[limb * 4 + 3] = (valor >> 24) & 0xff;
+    final value = sum[limb];
+    data[limb * 4] = value & 0xff;
+    data[limb * 4 + 1] = (value >> 8) & 0xff;
+    data[limb * 4 + 2] = (value >> 16) & 0xff;
+    data[limb * 4 + 3] = (value >> 24) & 0xff;
   }
-  datos.setRange(32, datos.length, varint);
-  return Uint8List.fromList(sha256.convert(datos).bytes.sublist(0, 16));
+  data.setRange(32, data.length, varint);
+  return Uint8List.fromList(sha256.convert(data).bytes.sublist(0, 16));
 }
 
-/// Límite superior de un rango. [timestamp] null = infinito.
+/// Upper bound of a range. A null [timestamp] is infinity.
 class _Bound {
   final int? timestamp;
-  final Uint8List prefijo;
+  final Uint8List prefix;
 
-  _Bound(this.timestamp, [Uint8List? prefijo])
-      : prefijo = prefijo ?? Uint8List(0);
+  _Bound(this.timestamp, [Uint8List? prefix]) : prefix = prefix ?? Uint8List(0);
 
-  String get clave => '${timestamp ?? -1}:${bytesToHex(prefijo)}';
+  String get key => '${timestamp ?? -1}:${bytesToHex(prefix)}';
 
-  /// Orden entre bounds: infinito al final; ante igual timestamp,
-  /// prefijo lexicográfico (el más corto primero si es prefijo).
-  int comparar(_Bound otro) {
-    final a = timestamp, b = otro.timestamp;
+  /// Bound ordering: infinity last; at equal timestamps,
+  /// lexicographic prefix (shorter first when it is a prefix).
+  int compare(_Bound other) {
+    final a = timestamp, b = other.timestamp;
     if (a == null || b == null) {
-      if (a == b) return _compararBytes(prefijo, otro.prefijo);
+      if (a == b) return _compareBytes(prefix, other.prefix);
       return a == null ? 1 : -1;
     }
     if (a != b) return a.compareTo(b);
-    return _compararBytes(prefijo, otro.prefijo);
+    return _compareBytes(prefix, other.prefix);
   }
 }
 
-int _compararBytes(List<int> a, List<int> b) {
+int _compareBytes(List<int> a, List<int> b) {
   final n = a.length < b.length ? a.length : b.length;
   for (var i = 0; i < n; i++) {
     if (a[i] != b[i]) return a[i].compareTo(b[i]);
@@ -188,40 +171,40 @@ int _compararBytes(List<int> a, List<int> b) {
   return a.length.compareTo(b.length);
 }
 
-/// Clave de cubeta de un id de 32 bytes: sus primeros 8 bytes
-/// como entero. Solo agrupa candidatos; la igualdad se confirma
-/// siempre con [_compararBytes], así una colisión de clave
-/// (ids que comparten prefijo) no cambia la semántica.
-int _claveId(Uint8List id) {
-  var clave = 0;
+/// Bucket key of a 32-byte id: its first 8 bytes as an
+/// integer. It only groups candidates; equality is always
+/// confirmed with [_compareBytes], so a key collision (ids
+/// sharing a prefix) does not change the semantics.
+int _idKey(Uint8List id) {
+  var key = 0;
   for (var i = 7; i >= 0; i--) {
-    clave = (clave << 8) | id[i];
+    key = (key << 8) | id[i];
   }
-  return clave;
+  return key;
 }
 
-class _Lector {
+class _Reader {
   final Uint8List msg;
   int pos = 0;
-  _Lector(this.msg);
+  _Reader(this.msg);
 
-  int leerVarint() {
-    var valor = BigInt.zero;
+  int readVarint() {
+    var value = BigInt.zero;
     for (var i = 0; i < 10; i++) {
       if (pos >= msg.length) {
         throw const FormatException('mensaje truncado (varint)');
       }
       final b = msg[pos++];
-      valor = (valor << 7) | BigInt.from(b & 0x7f);
-      if (valor > BigInt.from(_maxInt)) {
+      value = (value << 7) | BigInt.from(b & 0x7f);
+      if (value > BigInt.from(_maxInt)) {
         throw const FormatException('varint demasiado grande');
       }
-      if ((b & 0x80) == 0) return valor.toInt();
+      if ((b & 0x80) == 0) return value.toInt();
     }
     throw const FormatException('varint demasiado largo');
   }
 
-  Uint8List leerBytes(int n, String que) {
+  Uint8List readBytes(int n, String que) {
     if (pos + n > msg.length) {
       throw FormatException('mensaje truncado ($que)');
     }
@@ -231,167 +214,139 @@ class _Lector {
   }
 }
 
-/// Sesión de reconciliación Negentropy V1 sobre un conjunto fijo.
-///
 /// A Negentropy V1 reconciliation session over a fixed set of
-/// records. Create one per session; see [reiniciar] to reuse
+/// records. Create one per session; see [reset] to reuse
 /// an instance with the same set.
 class Negentropy {
-  final List<RegistroNegentropy> _items;
+  final List<NegentropyRecord> _items;
 
-  /// Sumas prefijo de los ids: `_sumas[i]` es la suma mód 2^256
-  /// de los ids de `_items[0..i)` en 8 limbs de 32 bits, así la
-  /// huella de cualquier rango [desde, hasta) es una resta de
-  /// limbs + un SHA-256 chico, O(1) en el tamaño del rango. Sin
-  /// esto cada huella sumaba todos los ids del rango en el hilo
-  /// principal: repetir el NEG-MSG inicial sobre el set máximo
-  /// (50.000) costaba 11,6 ms por mensaje y variar el bound en
-  /// cada mensaje (~40.000 ids + partir en cubetas, que suma
-  /// todo otra vez) 9,1 ms, repetible 20 veces/s por conexión
-  /// (banco/bench_neg_huella.py); un cache por rango no alcanza
-  /// porque el bound variable nunca repite rango. Armar las
-  /// sumas cuesta una pasada O(n) al crear la sesión (lo que
-  /// antes costaba la primera huella, y el NEG-OPEN pagaba dos:
-  /// rango entero + cubetas) y 32 bytes por registro retenido,
-  /// acotado por el tope de registros por conexión
-  /// (limites.dart, maxRegistrosNegPorConexion).
+  /// Prefix sums of the ids: `_sums[i]` is the modulo-2^256
+  /// sum of the ids in `_items[0..i)` in 8 32-bit limbs, so
+  /// the fingerprint of any range [from, to) is a limb
+  /// subtraction plus a small SHA-256, O(1) in the range size.
+  /// Without this, each fingerprint summed every id in the
+  /// range on the main thread: repeating the opening NEG-MSG
+  /// over the maximum set (50,000) cost 11.6 ms per message,
+  /// and varying the bound each message (~40,000 ids plus
+  /// bucket splitting, which sums everything again) 9.1 ms,
+  /// repeatable 20 times/s per connection
+  /// (banco/bench_neg_huella.py); a per-range cache does not
+  /// help because a varying bound never repeats a range.
+  /// Building the sums costs one O(n) pass when the session
+  /// is created (what the first fingerprint used to cost, and
+  /// NEG-OPEN paid two: whole range plus buckets) and 32
+  /// bytes per retained record, bounded by the per-connection
+  /// record cap (limites.dart, maxRegistrosNegPorConexion).
   late final Uint32List _sumas;
 
-  static Uint32List _sumasPrefijo(List<RegistroNegentropy> items) {
-    final sumas = Uint32List((items.length + 1) * 8);
+  static Uint32List _prefixSums(List<NegentropyRecord> items) {
+    final sums = Uint32List((items.length + 1) * 8);
     for (var i = 0; i < items.length; i++) {
       final id = items[i].id;
-      final antes = i * 8, ahora = (i + 1) * 8;
+      final before = i * 8, now = (i + 1) * 8;
       var carry = 0;
       for (var limb = 0; limb < 8; limb++) {
         final base = limb * 4;
-        final palabra = id[base] |
+        final word = id[base] |
             (id[base + 1] << 8) |
             (id[base + 2] << 16) |
             (id[base + 3] << 24);
-        final total = sumas[antes + limb] + palabra + carry;
-        sumas[ahora + limb] = total & 0xffffffff;
+        final total = sums[before + limb] + word + carry;
+        sums[now + limb] = total & 0xffffffff;
         carry = total >> 32;
       }
     }
-    return sumas;
+    return sums;
   }
 
-  /// Huella del rango [_items] [desde, hasta) en O(1): resta de
-  /// sumas prefijo mód 2^256 (borrow entre limbs) + cantidad.
-  Uint8List _huellaRango(int desde, int hasta) {
-    final suma = Uint32List(8);
-    final a = desde * 8, b = hasta * 8;
+  /// Fingerprint of the [_items] range [from, to) in O(1):
+  /// prefix-sum subtraction modulo 2^256 (borrow between
+  /// limbs) plus the count.
+  Uint8List _rangeFingerprint(int from, int to) {
+    final sum = Uint32List(8);
+    final a = from * 8, b = to * 8;
     var borrow = 0;
     for (var limb = 0; limb < 8; limb++) {
-      final diferencia = _sumas[b + limb] - _sumas[a + limb] - borrow;
-      suma[limb] = diferencia & 0xffffffff;
-      borrow = diferencia < 0 ? 1 : 0;
+      final difference = _sumas[b + limb] - _sumas[a + limb] - borrow;
+      sum[limb] = difference & 0xffffffff;
+      borrow = difference < 0 ? 1 : 0;
     }
-    return _huellaDeSuma(suma, hasta - desde);
+    return _fingerprintOfSum(sum, to - from);
   }
 
-  /// Rangos (desde->hasta) ya enviados como IdList en esta sesión.
-  /// Si el par devuelve su IdList de ese rango, ya aprendió lo
-  /// nuestro: respondemos Skip y el rango se cierra (sin esto,
-  /// responder IdList siempre haría ping-pong infinito, y responder
-  /// Skip siempre dejaría al otro sin aprender have/need).
-  final Set<String> _idListEnviados = {};
+  /// Ranges (from->to) already sent as IdList in this session.
+  /// If the peer returns its IdList for that range, it has
+  /// already learned ours: we answer Skip and the range
+  /// closes (otherwise always answering IdList would ping-pong
+  /// forever, and always answering Skip would leave the peer
+  /// without learning have/need).
+  final Set<String> _sentIdLists = {};
 
-  /// Ordena por (timestamp asc, id asc) y descarta duplicados exactos.
-  ///
-  /// Sorts [registros] by timestamp, then id, and drops exact
+  /// Sorts [records] by timestamp, then id, and drops exact
   /// duplicates. Throws [ArgumentError] on a negative timestamp
   /// or an id that is not 32 bytes.
-  Negentropy(Iterable<RegistroNegentropy> registros)
-      : _items = _preparar(registros) {
-    _sumas = _sumasPrefijo(_items);
+  Negentropy(Iterable<NegentropyRecord> records) : _items = _prepare(records) {
+    _sumas = _prefixSums(_items);
   }
 
-  /// Registros retenidos por esta sesión (para el tope por
-  /// conexión de limites.dart, maxRegistrosNegPorConexion).
-  ///
   /// Records retained by this session, for the per-connection
   /// cap in limites.dart.
   int get recordCount => _items.length;
 
-  static int _compararRegistros(RegistroNegentropy a, RegistroNegentropy b) {
-    final porTs = a.timestamp.compareTo(b.timestamp);
-    return porTs != 0 ? porTs : _compararBytes(a.id, b.id);
+  static int _compareRecords(NegentropyRecord a, NegentropyRecord b) {
+    final byTs = a.timestamp.compareTo(b.timestamp);
+    return byTs != 0 ? byTs : _compareBytes(a.id, b.id);
   }
 
-  static List<RegistroNegentropy> _preparar(
-      Iterable<RegistroNegentropy> registros) {
-    final items = <RegistroNegentropy>[];
-    var ordenado = true;
-    for (final r in registros) {
+  static List<NegentropyRecord> _prepare(Iterable<NegentropyRecord> records) {
+    final items = <NegentropyRecord>[];
+    var sorted = true;
+    for (final r in records) {
       if (r.timestamp < 0) {
         throw ArgumentError.value(r.timestamp, 'timestamp', 'negativo');
       }
       if (r.id.length != 32) {
         throw ArgumentError.value(r.id.length, 'id', 'debe tener 32 bytes');
       }
-      final item = RegistroNegentropy(r.timestamp, Uint8List.fromList(r.id));
-      // El camino del relay ya viene ORDER BY created_at, id de
-      // SQLite: detectar eso al vuelo ahorra reordenar 50.000
-      // registros y el set de claves hex para deduplicar que
-      // había antes (NEG-OPEN máximo 601,1 -> 174,2 ms de
-      // mediana con banco/bench_neg_huella.py, junto con la
-      // huella en limbs y hexToBytes por nibbles). Si la entrada no
-      // viene ordenada se ordena igual que siempre.
-      if (ordenado &&
-          items.isNotEmpty &&
-          _compararRegistros(items.last, item) > 0) {
-        ordenado = false;
+      final item = NegentropyRecord(r.timestamp, Uint8List.fromList(r.id));
+      // The relay path already comes ORDER BY created_at, id
+      // from SQLite: detecting that on the fly saves
+      // re-sorting 50,000 records and the hex key set used to
+      // deduplicate before (maximum NEG-OPEN 601.1 -> 174.2 ms
+      // median with banco/bench_neg_huella.py, together with
+      // the limb fingerprint and nibble-wise hexToBytes).
+      // Unsorted input is still sorted as always.
+      if (sorted && items.isNotEmpty && _compareRecords(items.last, item) > 0) {
+        sorted = false;
       }
       items.add(item);
     }
-    if (!ordenado) items.sort(_compararRegistros);
-    // Duplicados exactos: ya ordenado, quedan adyacentes.
-    var escritura = 0;
-    for (var lectura = 0; lectura < items.length; lectura++) {
-      if (escritura > 0 &&
-          _compararRegistros(items[escritura - 1], items[lectura]) == 0) {
+    if (!sorted) items.sort(_compareRecords);
+    // Exact duplicates: once sorted, they sit adjacent.
+    var write = 0;
+    for (var read = 0; read < items.length; read++) {
+      if (write > 0 && _compareRecords(items[write - 1], items[read]) == 0) {
         continue;
       }
-      items[escritura++] = items[lectura];
+      items[write++] = items[read];
     }
-    items.length = escritura;
+    items.length = write;
     return items;
   }
 
-  /// Cantidad de registros del conjunto.
-  ///
   /// Number of records in the set.
-  int get cantidad => _items.length;
+  int get count => _items.length;
 
-  /// Olvida los IdList enviados; permite reusar la instancia en otra
-  /// sesión con el mismo conjunto. Normalmente se crea una por sesión.
-  ///
   /// Forgets the IdLists already sent, so the instance can be
   /// reused in another session with the same set. Normally one
   /// instance is created per session.
-  void reiniciar() => _idListEnviados.clear();
+  void reset() => _sentIdLists.clear();
 
-  /// Mensaje inicial: un solo rango hasta infinito con el fingerprint
-  /// de todo el conjunto.
-  ///
   /// The opening message: a single range up to infinity with
   /// the fingerprint of the whole set.
-  Uint8List initiate() => _mensaje(
-      [(_Bound(null), _modoFingerprint, _huellaRango(0, _items.length))]);
+  Uint8List initiate() => _message(
+      [(_Bound(null), _modeFingerprint, _rangeFingerprint(0, _items.length))]);
 
-  /// Procesa un mensaje del par.
-  ///
-  /// Devuelve la respuesta a enviar (null = nada más que decir, la
-  /// reconciliación terminó de este lado), los ids que tenemos y el
-  /// par no ([have], para subirle) y los que el par tiene y nosotros
-  /// no ([need], para pedirle), aprendidos en este mensaje.
-  ///
-  /// Versión distinta de 0x61: responde `[0x61]` sin have/need.
-  /// Mensaje truncado, modo inválido o bounds fuera de orden:
-  /// [FormatException].
-  ///
   /// Processes one message from the peer. Returns the reply to
   /// send (null when there is nothing more to say and
   /// reconciliation is done on this side), the ids we have
@@ -401,31 +356,31 @@ class Negentropy {
   /// 0x61 is answered with the single byte 0x61 and empty
   /// have/need. A truncated message, an invalid mode or
   /// out-of-order bounds throw [FormatException].
-  ({Uint8List? respuesta, List<Uint8List> have, List<Uint8List> need})
-      reconcile(List<int> mensaje) {
-    final msg = Uint8List.fromList(mensaje);
+  ({Uint8List? reply, List<Uint8List> have, List<Uint8List> need}) reconcile(
+      List<int> message) {
+    final msg = Uint8List.fromList(message);
     if (msg.isEmpty) {
       throw const FormatException('mensaje vacío');
     }
     if (msg[0] != versionNegentropy) {
       return (
-        respuesta: Uint8List.fromList([versionNegentropy]),
+        reply: Uint8List.fromList([versionNegentropy]),
         have: <Uint8List>[],
         need: <Uint8List>[]
       );
     }
     if (msg.length == 1) {
-      return (respuesta: null, have: <Uint8List>[], need: <Uint8List>[]);
+      return (reply: null, have: <Uint8List>[], need: <Uint8List>[]);
     }
 
-    // Parseo completo antes de responder: un mensaje inválido no
-    // deja la sesión a mitad de camino.
-    final rangosIn = <(_Bound, _Bound, int, Object?)>[];
-    final lector = _Lector(msg)..pos = 1;
+    // Full parse before replying: an invalid message does
+    // not leave the session half-way.
+    final rangesIn = <(_Bound, _Bound, int, Object?)>[];
+    final reader = _Reader(msg)..pos = 1;
     var prevBound = _Bound(0);
     var prevTs = 0;
-    while (lector.pos < msg.length) {
-      final delta = lector.leerVarint();
+    while (reader.pos < msg.length) {
+      final delta = reader.readVarint();
       final int? boundTs;
       if (delta == 0) {
         boundTs = null;
@@ -436,185 +391,183 @@ class Negentropy {
         boundTs = prevTs + delta - 1;
         prevTs = boundTs;
       }
-      final largoPrefijo = lector.leerVarint();
-      if (largoPrefijo > 32) {
+      final prefixLength = reader.readVarint();
+      if (prefixLength > 32) {
         throw const FormatException('prefijo de id demasiado largo');
       }
-      final bound = _Bound(boundTs, lector.leerBytes(largoPrefijo, 'prefijo'));
-      if (bound.comparar(prevBound) < 0) {
+      final bound = _Bound(boundTs, reader.readBytes(prefixLength, 'prefijo'));
+      if (bound.compare(prevBound) < 0) {
         throw const FormatException('bounds fuera de orden');
       }
-      final modo = lector.leerVarint();
-      final Object? payload = switch (modo) {
-        _modoSkip => null,
-        _modoFingerprint => lector.leerBytes(16, 'fingerprint'),
-        _modoIdList => _leerIdList(lector),
-        _ => throw FormatException('modo inválido: $modo'),
+      final mode = reader.readVarint();
+      final Object? payload = switch (mode) {
+        _modeSkip => null,
+        _modeFingerprint => reader.readBytes(16, 'fingerprint'),
+        _modeIdList => _readIdList(reader),
+        _ => throw FormatException('modo inválido: $mode'),
       };
-      rangosIn.add((prevBound, bound, modo, payload));
+      rangesIn.add((prevBound, bound, mode, payload));
       prevBound = bound;
-      if (boundTs == null && lector.pos < msg.length) {
+      if (boundTs == null && reader.pos < msg.length) {
         throw const FormatException('rangos después del bound infinito');
       }
     }
-    if (rangosIn.last.$2.timestamp != null) {
-      // NIP-77: sin bound infinito se agrega un Skip implícito.
-      rangosIn.add((prevBound, _Bound(null), _modoSkip, null));
+    if (rangesIn.last.$2.timestamp != null) {
+      // NIP-77: without an infinity bound, an implicit Skip
+      // is appended.
+      rangesIn.add((prevBound, _Bound(null), _modeSkip, null));
     }
 
-    final salida = <(_Bound, int, Uint8List)>[];
+    final output = <(_Bound, int, Uint8List)>[];
     final have = <Uint8List>[];
     final need = <Uint8List>[];
-    var todoSkip = true;
-    for (final (desdeBound, bound, modo, payload) in rangosIn) {
-      final desde = _lowerBound(desdeBound);
-      final hasta = _lowerBound(bound);
-      switch (modo) {
-        case _modoSkip:
-          salida.add((bound, _modoSkip, Uint8List(0)));
-        case _modoFingerprint:
-          todoSkip = false;
-          if (_compararBytes(
-                  _huellaRango(desde, hasta), payload as Uint8List) ==
+    var allSkip = true;
+    for (final (fromBound, bound, mode, payload) in rangesIn) {
+      final from = _lowerBound(fromBound);
+      final to = _lowerBound(bound);
+      switch (mode) {
+        case _modeSkip:
+          output.add((bound, _modeSkip, Uint8List(0)));
+        case _modeFingerprint:
+          allSkip = false;
+          if (_compareBytes(
+                  _rangeFingerprint(from, to), payload as Uint8List) ==
               0) {
-            salida.add((bound, _modoSkip, Uint8List(0)));
-          } else if (hasta - desde <= umbralIdListNegentropy) {
-            salida.add((bound, _modoIdList, _payloadIdList(desde, hasta)));
-            _idListEnviados.add('${desdeBound.clave}->${bound.clave}');
+            output.add((bound, _modeSkip, Uint8List(0)));
+          } else if (to - from <= negentropyIdListThreshold) {
+            output.add((bound, _modeIdList, _payloadIdList(from, to)));
+            _sentIdLists.add('${fromBound.key}->${bound.key}');
           } else {
-            _partir(desde, hasta, bound, salida);
+            _split(from, to, bound, output);
           }
-        case _modoIdList:
-          todoSkip = false;
-          final suyos = payload as List<Uint8List>;
-          // Sin hex y en una pasada: el rango puede cubrir los
-          // 50.000 registros propios con un IdList de un solo id
-          // ajeno, y armar los sets hex de ambos lados (cada id
-          // propio convertido dos veces) costaba 61,9 ms de
-          // mediana por NEG-MSG repetido en el hilo principal
-          // (banco/bench_neg_idlist.dart; por WS,
-          // banco/bench_neg_idlist.py), repetible 20 veces/s.
-          // Los suyos únicos (orden de primera aparición, como
-          // el need de siempre) van a cubetas por [_claveId] y
-          // los propios se prueban contra esas cubetas: have es
-          // el propio que no está, need el suyo que ningún
-          // propio marcó, y los sets son iguales si y solo si
-          // este rango no aportó ni have ni need. El mismo
-          // banco baja a 6,2-7,2 ms de mediana (casi todo,
-          // copiar los 50.000 ids de have que devuelve la API).
-          final unicos = <Uint8List>[];
-          final porClave = <int, List<int>>{};
-          for (final id in suyos) {
-            final cubeta = porClave.putIfAbsent(_claveId(id), () => []);
-            if (!cubeta.any((j) => _compararBytes(unicos[j], id) == 0)) {
-              cubeta.add(unicos.length);
-              unicos.add(id);
+        case _modeIdList:
+          allSkip = false;
+          final theirs = payload as List<Uint8List>;
+          // No hex, one pass: the range may cover all 50,000
+          // local records against an IdList with a single
+          // foreign id, and building both sides' hex sets
+          // (each local id converted twice) cost 61.9 ms
+          // median per repeated NEG-MSG on the main thread
+          // (banco/bench_neg_idlist.dart; over WS,
+          // banco/bench_neg_idlist.py), repeatable 20 times/s.
+          // Their unique ids (first-appearance order, as need
+          // always was) go into [_idKey] buckets and local ids
+          // are probed against them: have is a local id that is
+          // absent, need is theirs that no local id marked, and
+          // the sets are equal exactly when this range added
+          // neither have nor need. The same bench drops to
+          // 6.2-7.2 ms median (nearly all of it copying the
+          // 50,000 have ids the API returns).
+          final unique = <Uint8List>[];
+          final byKey = <int, List<int>>{};
+          for (final id in theirs) {
+            final bucket = byKey.putIfAbsent(_idKey(id), () => []);
+            if (!bucket.any((j) => _compareBytes(unique[j], id) == 0)) {
+              bucket.add(unique.length);
+              unique.add(id);
             }
           }
-          final marcados = List<bool>.filled(unicos.length, false);
-          final haveAntes = have.length;
-          final needAntes = need.length;
-          for (var i = desde; i < hasta; i++) {
+          final marked = List<bool>.filled(unique.length, false);
+          final haveBefore = have.length;
+          final needBefore = need.length;
+          for (var i = from; i < to; i++) {
             final id = _items[i].id;
-            var coincide = false;
-            final cubeta = porClave[_claveId(id)];
-            if (cubeta != null) {
-              for (final j in cubeta) {
-                if (_compararBytes(unicos[j], id) == 0) {
-                  marcados[j] = true;
-                  coincide = true;
+            var matches = false;
+            final bucket = byKey[_idKey(id)];
+            if (bucket != null) {
+              for (final j in bucket) {
+                if (_compareBytes(unique[j], id) == 0) {
+                  marked[j] = true;
+                  matches = true;
                   break;
                 }
               }
             }
-            if (!coincide) have.add(Uint8List.fromList(id));
+            if (!matches) have.add(Uint8List.fromList(id));
           }
-          for (var j = 0; j < unicos.length; j++) {
-            if (!marcados[j]) need.add(Uint8List.fromList(unicos[j]));
+          for (var j = 0; j < unique.length; j++) {
+            if (!marked[j]) need.add(Uint8List.fromList(unique[j]));
           }
-          final clave = '${desdeBound.clave}->${bound.clave}';
-          if (have.length == haveAntes && need.length == needAntes) {
-            salida.add((bound, _modoSkip, Uint8List(0)));
-          } else if (_idListEnviados.contains(clave)) {
-            // Ya le mandamos nuestro IdList de este rango: él ya
-            // aprendió; Skip cierra el rango.
-            salida.add((bound, _modoSkip, Uint8List(0)));
+          final key = '${fromBound.key}->${bound.key}';
+          if (have.length == haveBefore && need.length == needBefore) {
+            output.add((bound, _modeSkip, Uint8List(0)));
+          } else if (_sentIdLists.contains(key)) {
+            // We already sent our IdList for this range: the
+            // peer has learned it; Skip closes the range.
+            output.add((bound, _modeSkip, Uint8List(0)));
           } else {
-            salida.add((bound, _modoIdList, _payloadIdList(desde, hasta)));
-            _idListEnviados.add(clave);
+            output.add((bound, _modeIdList, _payloadIdList(from, to)));
+            _sentIdLists.add(key);
           }
       }
     }
-    // Si todo lo recibido fue Skip, no hay nada que contestar. Si
-    // hubo fingerprint/IdList, la respuesta (aunque sea todo Skip)
-    // es la que le avisa al par que esos rangos se resolvieron.
-    return (
-      respuesta: todoSkip ? null : _mensaje(salida),
-      have: have,
-      need: need
-    );
+    // If everything received was Skip, there is nothing to
+    // answer. If there was a fingerprint/IdList, the reply
+    // (even all Skip) tells the peer those ranges resolved.
+    return (reply: allSkip ? null : _message(output), have: have, need: need);
   }
 
-  List<Uint8List> _leerIdList(_Lector lector) {
-    final cantidad = lector.leerVarint();
-    if (cantidad > (lector.msg.length - lector.pos) ~/ 32) {
+  List<Uint8List> _readIdList(_Reader reader) {
+    final count = reader.readVarint();
+    if (count > (reader.msg.length - reader.pos) ~/ 32) {
       throw const FormatException('mensaje truncado (idlist)');
     }
-    return [for (var i = 0; i < cantidad; i++) lector.leerBytes(32, 'idlist')];
+    return [for (var i = 0; i < count; i++) reader.readBytes(32, 'idlist')];
   }
 
-  Uint8List _payloadIdList(int desde, int hasta) {
-    final out = BytesBuilder()..add(codificarVarintNegentropy(hasta - desde));
-    for (var i = desde; i < hasta; i++) {
+  Uint8List _payloadIdList(int from, int to) {
+    final out = BytesBuilder()..add(encodeVarintNegentropy(to - from));
+    for (var i = from; i < to; i++) {
       out.add(_items[i].id);
     }
     return out.toBytes();
   }
 
-  /// Parte [desde, hasta) en subrangos con fingerprint.
-  void _partir(int desde, int hasta, _Bound boundFinal,
-      List<(_Bound, int, Uint8List)> salida) {
-    final n = hasta - desde;
-    final porCubeta = (n + cubetasNegentropy - 1) ~/ cubetasNegentropy;
-    var i = desde;
-    while (i < hasta) {
-      final j = i + porCubeta > hasta ? hasta : i + porCubeta;
-      final bound = j == hasta ? boundFinal : _boundEntre(j);
-      salida.add((bound, _modoFingerprint, _huellaRango(i, j)));
+  /// Splits [from, to) into subranges with fingerprints.
+  void _split(int from, int to, _Bound finalBound,
+      List<(_Bound, int, Uint8List)> output) {
+    final n = to - from;
+    final perBucket = (n + negentropyBuckets - 1) ~/ negentropyBuckets;
+    var i = from;
+    while (i < to) {
+      final j = i + perBucket > to ? to : i + perBucket;
+      final bound = j == to ? finalBound : _boundBetween(j);
+      output.add((bound, _modeFingerprint, _rangeFingerprint(i, j)));
       i = j;
     }
   }
 
-  /// Bound mínimo que separa _items[indice - 1] de _items[indice].
-  _Bound _boundEntre(int indice) {
-    final prev = _items[indice - 1];
-    final actual = _items[indice];
-    if (actual.timestamp != prev.timestamp) return _Bound(actual.timestamp);
+  /// Smallest bound separating _items[index - 1] from
+  /// _items[index].
+  _Bound _boundBetween(int index) {
+    final prev = _items[index - 1];
+    final current = _items[index];
+    if (current.timestamp != prev.timestamp) return _Bound(current.timestamp);
     var i = 0;
-    while (actual.id[i] == prev.id[i]) {
+    while (current.id[i] == prev.id[i]) {
       i++;
     }
-    return _Bound(actual.timestamp, actual.id.sublist(0, i + 1));
+    return _Bound(current.timestamp, current.id.sublist(0, i + 1));
   }
 
-  /// Primer índice cuyo registro es >= [bound].
+  /// First index whose record is >= [bound].
   int _lowerBound(_Bound bound) {
     var lo = 0, hi = _items.length;
     while (lo < hi) {
       final mid = (lo + hi) ~/ 2;
       final r = _items[mid];
       final bts = bound.timestamp;
-      final bool menor;
+      final bool isLess;
       if (bts == null) {
-        menor = true;
+        isLess = true;
       } else if (r.timestamp != bts) {
-        menor = r.timestamp < bts;
+        isLess = r.timestamp < bts;
       } else {
-        menor = _compararBytes(
-                r.id.sublist(0, bound.prefijo.length), bound.prefijo) <
-            0;
+        isLess =
+            _compareBytes(r.id.sublist(0, bound.prefix.length), bound.prefix) <
+                0;
       }
-      if (menor) {
+      if (isLess) {
         lo = mid + 1;
       } else {
         hi = mid;
@@ -623,20 +576,20 @@ class Negentropy {
     return lo;
   }
 
-  Uint8List _mensaje(List<(_Bound, int, Uint8List)> rangos) {
+  Uint8List _message(List<(_Bound, int, Uint8List)> ranges) {
     final out = BytesBuilder()..addByte(versionNegentropy);
     var prevTs = 0;
-    for (final (bound, modo, payload) in rangos) {
+    for (final (bound, mode, payload) in ranges) {
       final ts = bound.timestamp;
       if (ts == null) {
-        out.add(codificarVarintNegentropy(0));
+        out.add(encodeVarintNegentropy(0));
       } else {
-        out.add(codificarVarintNegentropy(1 + ts - prevTs));
+        out.add(encodeVarintNegentropy(1 + ts - prevTs));
         prevTs = ts;
       }
-      out.add(codificarVarintNegentropy(bound.prefijo.length));
-      out.add(bound.prefijo);
-      out.add(codificarVarintNegentropy(modo));
+      out.add(encodeVarintNegentropy(bound.prefix.length));
+      out.add(bound.prefix);
+      out.add(encodeVarintNegentropy(mode));
       out.add(payload);
     }
     return out.toBytes();

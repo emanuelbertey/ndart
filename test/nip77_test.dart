@@ -29,7 +29,7 @@ void main() {
     ];
     final mios = [...enRelay.take(20), ...soloCliente];
     final neg = Negentropy(
-        [for (final e in mios) RegistroNegentropy.hex(e.createdAt, e.id)]);
+        [for (final e in mios) NegentropyRecord.hex(e.createdAt, e.id)]);
     cli.enviar([
       'NEG-OPEN',
       'sync1',
@@ -47,11 +47,11 @@ void main() {
       final r = neg.reconcile(hexToBytes(m[2] as String));
       have.addAll(r.have.map(bytesToHex));
       need.addAll(r.need.map(bytesToHex));
-      if (r.respuesta == null) break;
-      cli.enviar(['NEG-MSG', 'sync1', bytesToHex(r.respuesta!)]);
+      if (r.reply == null) break;
+      cli.enviar(['NEG-MSG', 'sync1', bytesToHex(r.reply!)]);
       // Respuesta todo-Skip = rangos resueltos: el relay no
       // contesta nada más, no hay que esperarlo.
-      if (Negentropy([]).reconcile(r.respuesta!).respuesta == null) break;
+      if (Negentropy([]).reconcile(r.reply!).reply == null) break;
     }
     expect(have, soloCliente.map((e) => e.id).toSet());
     expect(need, enRelay.skip(20).map((e) => e.id).toSet());

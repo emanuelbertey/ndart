@@ -19,9 +19,9 @@ import 'ayuda_relay.dart';
 
 void main() {
   final clavesAna = NostrKeys.generate();
-  final ana = FirmanteAndroidLocal(clavesAna, package: 'com.example.signer');
-  final beto = FirmanteAndroidLocal(NostrKeys.generate(),
-      package: 'com.example.signer');
+  final ana = LocalAndroidSigner(clavesAna, package: 'com.example.signer');
+  final beto =
+      LocalAndroidSigner(NostrKeys.generate(), package: 'com.example.signer');
 
   String eventoJson(int kind, String content) => jsonEncode({
         'created_at': 1700000000,
@@ -34,8 +34,8 @@ void main() {
 
   test('get_public_key, sign_event y nip44 entre firmantes', () {
     final permisos = [
-      PermisoNip55(MetodoNip55.signEvent, kind: 22242),
-      PermisoNip55(MetodoNip55.nip44Decrypt),
+      Nip55Permission(Nip55Method.signEvent, kind: 22242),
+      Nip55Permission(Nip55Method.nip44Decrypt),
     ];
     expect([
       for (final p in permisos) p.toJson()
@@ -43,20 +43,20 @@ void main() {
       {'type': 'sign_event', 'kind': 22242},
       {'type': 'nip44_decrypt'},
     ]);
-    expect(PermisoNip55.fromJson({'type': 'sign_event', 'kind': 22242}),
+    expect(Nip55Permission.fromJson({'type': 'sign_event', 'kind': 22242}),
         permisos.first);
-    expect(() => PermisoNip55(MetodoNip55.nip44Decrypt, kind: 1),
+    expect(() => Nip55Permission(Nip55Method.nip44Decrypt, kind: 1),
         throwsArgumentError);
 
-    final conexion = ana.atender(SolicitudNip55(
-        metodo: MetodoNip55.getPublicKey, permissions: permisos));
+    final conexion = ana.serve(
+        Nip55Request(method: Nip55Method.getPublicKey, permissions: permisos));
     expect(conexion.result, clavesAna.publicKey);
     expect(conexion.result, matches(RegExp(r'^[0-9a-f]{64}$')));
     expect(conexion.package, 'com.example.signer');
     expect(conexion.rejected, isFalse);
 
-    final firma = ana.atender(SolicitudNip55(
-      metodo: MetodoNip55.signEvent,
+    final firma = ana.serve(Nip55Request(
+      method: Nip55Method.signEvent,
       payload: eventoJson(1, 'firmado por el firmante'),
       currentUser: ana.userPubkey,
       id: 'pedido-1',
@@ -68,14 +68,14 @@ void main() {
     expect(firmado.sig, firma.result);
     expect(firmado.validate(), isNull);
 
-    final cifrado = ana.atender(SolicitudNip55(
-        metodo: MetodoNip55.nip44Encrypt,
+    final cifrado = ana.serve(Nip55Request(
+        method: Nip55Method.nip44Encrypt,
         payload: 'secreto del firmante',
         pubkey: beto.userPubkey,
         currentUser: ana.userPubkey));
     expect(cifrado.result, isNot(contains('secreto')));
-    final claro = beto.atender(SolicitudNip55(
-        metodo: MetodoNip55.nip44Decrypt,
+    final claro = beto.serve(Nip55Request(
+        method: Nip55Method.nip44Decrypt,
         payload: cifrado.result!,
         pubkey: ana.userPubkey,
         currentUser: beto.userPubkey));
@@ -84,8 +84,8 @@ void main() {
     // nip04 no se finge y el zap con anon tampoco; el zap
     // público sin anon vuelve tal cual.
     expect(
-        () => ana.atender(SolicitudNip55(
-            metodo: MetodoNip55.nip04Encrypt,
+        () => ana.serve(Nip55Request(
+            method: Nip55Method.nip04Encrypt,
             payload: 'x',
             pubkey: beto.userPubkey)),
         throwsUnsupportedError);
@@ -98,8 +98,8 @@ void main() {
     });
     expect(
         ana
-            .atender(SolicitudNip55(
-                metodo: MetodoNip55.decryptZapEvent, payload: zapPublico))
+            .serve(Nip55Request(
+                method: Nip55Method.decryptZapEvent, payload: zapPublico))
             .result,
         zapPublico);
     final zapAnon = jsonEncode({
@@ -110,24 +110,24 @@ void main() {
       'content': '',
     });
     expect(
-        () => ana.atender(SolicitudNip55(
-            metodo: MetodoNip55.decryptZapEvent, payload: zapAnon)),
+        () => ana.serve(Nip55Request(
+            method: Nip55Method.decryptZapEvent, payload: zapAnon)),
         throwsUnsupportedError);
   });
 
   test('rechazo, fallo y validación de la solicitud', () {
-    final pedido = SolicitudNip55(
-        metodo: MetodoNip55.signEvent,
+    final pedido = Nip55Request(
+        method: Nip55Method.signEvent,
         payload: eventoJson(1, 'no'),
         id: 'pedido-2');
-    final rechazado = ana.atender(pedido, aprobado: false);
+    final rechazado = ana.serve(pedido, approved: false);
     expect(rechazado.rejected, isTrue);
     expect(rechazado.result, isNull);
     // current_user ajeno: ese usuario no está en el firmante.
     expect(
         ana
-            .atender(SolicitudNip55(
-                metodo: MetodoNip55.signEvent,
+            .serve(Nip55Request(
+                method: Nip55Method.signEvent,
                 payload: eventoJson(1, 'ajeno'),
                 currentUser: beto.userPubkey))
             .rejected,
@@ -135,40 +135,39 @@ void main() {
 
     // Intent de vuelta: RESULT_OK + rejected es rechazo;
     // otro resultCode es fallo del firmante, no rechazo.
-    final desdeIntent = ResultadoNip55.desdeIntent(
-        ResultadoNip55.resultOk, rechazado.aExtras());
-    expect(desdeIntent.rejected, isTrue);
-    expect(desdeIntent.id, 'pedido-2');
-    expect(() => ResultadoNip55.desdeIntent(0, const {}), throwsStateError);
+    final fromIntent =
+        Nip55Result.fromIntent(Nip55Result.resultOk, rechazado.toExtras());
+    expect(fromIntent.rejected, isTrue);
+    expect(fromIntent.id, 'pedido-2');
+    expect(() => Nip55Result.fromIntent(0, const {}), throwsStateError);
 
     // Solicitudes fuera de la tabla de métodos no se atienden.
     expect(
-        () =>
-            SolicitudNip55(metodo: MetodoNip55.getPublicKey, payload: 'sobra'),
+        () => Nip55Request(method: Nip55Method.getPublicKey, payload: 'sobra'),
         throwsArgumentError);
     expect(
-        () => SolicitudNip55(
-            metodo: MetodoNip55.nip44Encrypt, payload: 'sin pubkey'),
+        () => Nip55Request(
+            method: Nip55Method.nip44Encrypt, payload: 'sin pubkey'),
         throwsArgumentError);
     expect(
-        () => SolicitudNip55(metodo: MetodoNip55.signEvent, payload: 'no-json'),
+        () => Nip55Request(method: Nip55Method.signEvent, payload: 'no-json'),
         throwsFormatException);
     expect(
-        () => SolicitudNip55(
-            metodo: MetodoNip55.signEvent,
+        () => Nip55Request(
+            method: Nip55Method.signEvent,
             payload: eventoJson(65536, 'kind fuera')),
         throwsArgumentError);
-    expect(() => MetodoNip55.desdeNombre('borrar_todo'), throwsFormatException);
+    expect(() => Nip55Method.fromName('borrar_todo'), throwsFormatException);
   });
 
   test('transportes: intent, content resolver, web y gzip', () {
-    final pedido = SolicitudNip55(
-      metodo: MetodoNip55.signEvent,
+    final pedido = Nip55Request(
+      method: Nip55Method.signEvent,
       payload: eventoJson(22242, ''),
       currentUser: ana.userPubkey,
       id: 'auth-1',
     );
-    final intent = intentNip55(pedido, package: 'com.example.signer');
+    final intent = nip55Intent(pedido, package: 'com.example.signer');
     expect(intent.uri, 'nostrsigner:${pedido.payload}');
     expect(intent.package, 'com.example.signer');
     expect(intent.extras, {
@@ -177,66 +176,64 @@ void main() {
       'current_user': ana.userPubkey,
     });
     // Sin package solo get_public_key (aún no se conoce).
-    expect(
-        intentNip55(SolicitudNip55(metodo: MetodoNip55.getPublicKey)).package,
+    expect(nip55Intent(Nip55Request(method: Nip55Method.getPublicKey)).package,
         isNull);
-    expect(() => intentNip55(pedido), throwsArgumentError);
+    expect(() => nip55Intent(pedido), throwsArgumentError);
 
-    final cr = contentResolverNip55(pedido, 'com.example.signer');
+    final cr = nip55ContentResolver(pedido, 'com.example.signer');
     expect(cr.uri, 'content://com.example.signer.SIGN_EVENT');
     expect(cr.selectionArgs, [pedido.payload, '', ana.userPubkey]);
 
     // Content Resolver: sin permiso recordado null (caer al
     // Intent); con permiso por kind responde solo ese kind;
     // con rechazo recordado columna rejected (no caer).
-    expect(ana.atenderContentResolver(pedido), isNull);
-    ana.permisosRecordados
-        .add(PermisoNip55(MetodoNip55.signEvent, kind: 22242));
-    final columnas = ana.atenderContentResolver(pedido)!;
+    expect(ana.serveContentResolver(pedido), isNull);
+    ana.rememberedPermissions
+        .add(Nip55Permission(Nip55Method.signEvent, kind: 22242));
+    final columnas = ana.serveContentResolver(pedido)!;
     expect(columnas['result'], matches(RegExp(r'^[0-9a-f]{128}$')));
     expect(columnas['event'], isNotNull);
-    final otroKind = SolicitudNip55(
-        metodo: MetodoNip55.signEvent,
+    final otroKind = Nip55Request(
+        method: Nip55Method.signEvent,
         payload: eventoJson(1, 'otro kind'),
         currentUser: ana.userPubkey);
-    expect(ana.atenderContentResolver(otroKind), isNull);
-    ana.rechazosRecordados.add(PermisoNip55(MetodoNip55.signEvent));
-    expect(ana.atenderContentResolver(otroKind), {'rejected': 'true'});
-    ana.rechazosRecordados.clear();
-    ana.permisosRecordados.clear();
+    expect(ana.serveContentResolver(otroKind), isNull);
+    ana.rememberedRejections.add(Nip55Permission(Nip55Method.signEvent));
+    expect(ana.serveContentResolver(otroKind), {'rejected': 'true'});
+    ana.rememberedRejections.clear();
+    ana.rememberedPermissions.clear();
 
     // Web: URL con callbackUrl de ejemplo.com y vuelta.
-    final url = urlWebNip55(
-      SolicitudNip55(
-          metodo: MetodoNip55.signEvent,
+    final url = nip55WebUrl(
+      Nip55Request(
+          method: Nip55Method.signEvent,
           payload: eventoJson(1, 'desde la web')),
       callbackUrl: 'https://example.com/?event=',
       returnType: 'signature',
     );
     expect(url, startsWith('nostrsigner:%7B'));
     expect(url, contains('type=sign_event'));
-    final vuelta = parsearUrlWebNip55(url);
-    expect(vuelta.solicitud.metodo, MetodoNip55.signEvent);
-    expect(vuelta.solicitud.kindEvento, 1);
+    final vuelta = parseNip55WebUrl(url);
+    expect(vuelta.request.method, Nip55Method.signEvent);
+    expect(vuelta.request.eventKind, 1);
     expect(vuelta.callbackUrl, 'https://example.com/?event=');
     expect(vuelta.returnType, 'signature');
     expect(vuelta.compressionType, 'none');
-    expect(() => parsearUrlWebNip55('https://example.com/'),
-        throwsFormatException);
+    expect(
+        () => parseNip55WebUrl('https://example.com/'), throwsFormatException);
 
     // gzip Signer1 ida y vuelta; sin prefijo no se acepta.
-    final comprimido = comprimirEventoNip55(pedido.payload);
+    final comprimido = compressNip55Event(pedido.payload);
     expect(comprimido, startsWith('Signer1'));
-    expect(descomprimirEventoNip55(comprimido), pedido.payload);
-    expect(
-        () => descomprimirEventoNip55(pedido.payload), throwsFormatException);
+    expect(decompressNip55Event(comprimido), pedido.payload);
+    expect(() => decompressNip55Event(pedido.payload), throwsFormatException);
 
     // results de varios sign_event en un solo extra.
-    final varios = codificarResultadosNip55([
-      ResultadoNip55(package: 'com.example.signer', result: 'aa', id: '1'),
-      ResultadoNip55(package: 'com.example.signer', result: 'bb', id: '2'),
+    final varios = encodeNip55Results([
+      Nip55Result(package: 'com.example.signer', result: 'aa', id: '1'),
+      Nip55Result(package: 'com.example.signer', result: 'bb', id: '2'),
     ]);
-    final leidos = decodificarResultadosNip55(varios);
+    final leidos = decodeNip55Results(varios);
     expect([for (final r in leidos) r.id], ['1', '2']);
     expect(leidos.first.result, 'aa');
   });
@@ -256,8 +253,8 @@ void main() {
     expect((await lector.siguiente())[0], 'EOSE');
 
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final firma = ana.atender(SolicitudNip55(
-      metodo: MetodoNip55.signEvent,
+    final firma = ana.serve(Nip55Request(
+      method: Nip55Method.signEvent,
       payload: jsonEncode({
         'created_at': ahora,
         'kind': 1,

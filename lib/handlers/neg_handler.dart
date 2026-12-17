@@ -45,8 +45,8 @@ void _respond(Sesion session, ConexionWs ws, String subId, Negentropy neg,
     String hexMessage) {
   try {
     final result = neg.reconcile(hexToBytes(hexMessage));
-    if (result.respuesta != null) {
-      session.enviar(ws, ['NEG-MSG', subId, bytesToHex(result.respuesta!)]);
+    if (result.reply != null) {
+      session.enviar(ws, ['NEG-MSG', subId, bytesToHex(result.reply!)]);
     }
   } on FormatException catch (e) {
     _err(session, ws, subId,
@@ -157,7 +157,7 @@ void handleNegOpen(Sesion session, ConexionWs ws, List<dynamic> message) {
     return;
   }
   final neg = Negentropy(
-      [for (final (ts, id) in records) RegistroNegentropy.hex(ts, id)]);
+      [for (final (ts, id) in records) NegentropyRecord.hex(ts, id)]);
   live[subId] = neg; // a repeated NEG-OPEN replaces the session
   _respond(session, ws, subId, neg, message[3] as String);
 }
