@@ -27,7 +27,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-61: info 10019, nutzap 9321 P2PK, cobro 7376', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final billetera = NostrKeys.generate(); // clave P2PK, no identidad

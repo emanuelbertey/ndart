@@ -18,7 +18,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-A4: mensajes públicos kind 24', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();
@@ -168,7 +168,7 @@ void main() {
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-A4'), reason: nombre);
-      print('  rechazo $name: ${ok[3]}');
+      print('  rechazo $nombre: ${ok[3]}');
     }
 
     // La prohibición del e es del 24, no de la nota.

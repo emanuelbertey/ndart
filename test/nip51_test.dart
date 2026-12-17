@@ -15,7 +15,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-51: listas estándar, sets y rechazos de forma', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();

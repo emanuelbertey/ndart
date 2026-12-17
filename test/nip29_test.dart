@@ -14,7 +14,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-29: grupo gestionado con membresía y roles', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate(); // admin
     final beto = NostrKeys.generate(); // miembro por invitación
     final carla = NostrKeys.generate(); // moderator

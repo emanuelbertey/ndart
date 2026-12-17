@@ -41,7 +41,7 @@ interval_seconds = 60
   test('auto_push=false: nada sale; true: 10002/30166/10166 '
       'firmados llegan a la semilla', () async {
     final semilla = await levantar();
-    addTearDown(semilla.cerrar);
+    addTearDown(semilla.close);
     const urlPropia = 'wss://relay.example.com';
 
     // Apagado: URL y semilla configuradas, pero no publica.
@@ -51,7 +51,7 @@ interval_seconds = 60
             autoPush: false,
             publicationRelays: [semilla.url],
             publicationIntervalSeconds: 1));
-    addTearDown(apagado.cerrar);
+    addTearDown(apagado.close);
     expect(apagado.relay.publicacion.activa, isFalse);
     expect(apagado.relay.publicacion.eventosPropios(), isEmpty);
     expect(await apagado.relay.publicacion.publicarAhora(), 0);
@@ -70,7 +70,7 @@ interval_seconds = 60
             autoPush: true,
             publicationRelays: [semilla.url],
             publicationIntervalSeconds: 3600));
-    addTearDown(encendido.cerrar);
+    addTearDown(encendido.close);
     expect(encendido.relay.publicacion.activa, isTrue);
     List<Map<String, dynamic>> eventos = const [];
     for (var i = 0; i < 50 && eventos.length < 3; i++) {
@@ -105,13 +105,13 @@ interval_seconds = 60
 
   test('auto_push=true sin URL propia: no publica', () async {
     final semilla = await levantar();
-    addTearDown(semilla.cerrar);
+    addTearDown(semilla.close);
     final sinUrl = await levantar(
         config: RelayConfig(
             autoPush: true,
             publicationRelays: [semilla.url],
             publicationIntervalSeconds: 1));
-    addTearDown(sinUrl.cerrar);
+    addTearDown(sinUrl.close);
     expect(sinUrl.relay.publicacion.activa, isFalse);
     expect(await sinUrl.relay.publicacion.publicarAhora(), 0);
   });

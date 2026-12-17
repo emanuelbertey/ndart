@@ -19,7 +19,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-26: firma delegada con tag delegation', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final delegante = NostrKeys.generate();
     final delegado = NostrKeys.generate();
     final otro = NostrKeys.generate();

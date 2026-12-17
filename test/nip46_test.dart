@@ -24,7 +24,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-46: firma remota 24133 solo al destinatario auth', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final cliente = NostrKeys.generate(); // clave descartable
     final firmante = NostrKeys.generate(); // bunker
     final espia = NostrKeys.generate();
@@ -280,7 +280,7 @@ void main() {
       final ok = await publicar(cCliente, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-46'), reason: nombre);
-      print('rechazo $name: ${ok[3]}');
+      print('rechazo $nombre: ${ok[3]}');
     }
     // El próximo 24133 que recibe el firmante es este ping
     // válido: ninguno de los rechazados se difundió.

@@ -18,7 +18,7 @@ import 'cliente_ws.dart';
 void main() {
   test('grupos ocultos: cache sigue a private/hidden y membresía', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate(); // admin y miembro
     final beto = NostrKeys.generate(); // autenticado no-miembro
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -134,7 +134,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('grupos_alt');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    addTearDown(almacen.cerrar);
+    addTearDown(almacen.close);
     String hex(int n) => n.toRadixString(16).padLeft(64, '0');
     for (var i = 0; i < 6; i++) {
       expect(

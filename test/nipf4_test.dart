@@ -21,7 +21,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-F4: podcast 10154, episodio 54, listas 10064/10054', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final podcast = NostrKeys.generate();
     final autora = NostrKeys.generate();
     final editor = NostrKeys.generate();

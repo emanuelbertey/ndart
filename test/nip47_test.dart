@@ -29,7 +29,7 @@ void main() {
   test('NIP-47: billetera 13194/23194/23195 solo al destinatario auth',
       () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final cliente = NostrKeys.generate(); // clave de conexión
     final servicio = NostrKeys.generate(); // wallet service
     final espia = NostrKeys.generate();
@@ -372,7 +372,7 @@ void main() {
       final ok = await publicar(kind == 23194 ? cCliente : cServicio, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-47'), reason: nombre);
-      print('rechazo $name: ${ok[3]}');
+      print('rechazo $nombre: ${ok[3]}');
     }
     // El info válido sigue siendo el último guardado y el
     // próximo pedido que recibe el servicio es este válido:

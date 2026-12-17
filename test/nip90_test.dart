@@ -28,7 +28,7 @@ String _payloadNip04() =>
 void main() {
   test('NIP-90: DVM pedido/feedback/resultado', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate(); // cliente
     final beto = NostrKeys.generate(); // proveedor
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -49,7 +49,7 @@ void main() {
     Future<void> publicaValido(
         dynamic cliente, Event ev, String nombre) async {
       final ok = await publicar(cliente, ev);
-      expect(ok[2], isTrue, reason: '$name: $ok');
+      expect(ok[2], isTrue, reason: '$nombre: $ok');
       final m = await cLector.siguiente();
       expect(m[0], 'EVENT', reason: nombre);
       expect(m[2]['id'], ev.id, reason: nombre);
@@ -449,7 +449,7 @@ void main() {
       final ok = await publicar(cBeto, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-90'), reason: nombre);
-      print('rechazo $name: ${ok[3]}');
+      print('rechazo $nombre: ${ok[3]}');
     }
 
     r = await pedir(cLector, 'q4', {

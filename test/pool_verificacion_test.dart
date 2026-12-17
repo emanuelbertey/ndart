@@ -34,7 +34,7 @@ Event _firmaMala(Event e) => Event(
 void main() {
   test('pool verifica en paralelo y rechaza firma mala', () async {
     final pool = PoolVerificacion(trabajadores: 3, colaMax: 64);
-    addTearDown(pool.cerrar);
+    addTearDown(pool.close);
     final claves = NostrKeys.generate();
     final eventos = [for (var i = 0; i < 30; i++) _nota(claves, 'n$i')];
     final resultados = await Future.wait([
@@ -51,7 +51,7 @@ void main() {
     // 1 trabajador y cola 0: el segundo trabajo simultáneo no
     // entra, se rechaza al instante en vez de acumularse.
     final pool = PoolVerificacion(trabajadores: 1, colaMax: 0);
-    addTearDown(pool.cerrar);
+    addTearDown(pool.close);
     final claves = NostrKeys.generate();
     final e = _nota(claves, 'uno');
     final primero = pool.verificar(e.pubkey, e.id, e.sig);

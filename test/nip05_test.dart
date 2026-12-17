@@ -21,7 +21,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-05: identificador DNS en metadata kind 0', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final autor = NostrKeys.generate();
     final raiz = NostrKeys.generate();
     final otra = NostrKeys.generate();

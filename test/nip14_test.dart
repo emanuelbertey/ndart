@@ -16,7 +16,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-14: asunto en notas de texto', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final autor = NostrKeys.generate();
     final otro = NostrKeys.generate();
     final lector = await rt.conectar();

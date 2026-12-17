@@ -52,29 +52,29 @@ void main() {
   final header = headerFor(admin, url, body);
   final pubkey = pubkeyNip98(
     header: header,
-    metodo: 'POST',
+    method: 'POST',
     urls: urls,
-    cuerpo: body,
-    ahora: now,
+    body: body,
+    now: now,
   );
   print('authorized pubkey: $pubkey');
   print('matches signer: ${pubkey == admin.publicKey}');
 
   final tampered = pubkeyNip98(
     header: header,
-    metodo: 'POST',
+    method: 'POST',
     urls: urls,
-    cuerpo: utf8.encode('{"method":"banpubkey","params":[]}'),
-    ahora: now,
+    body: utf8.encode('{"method":"banpubkey","params":[]}'),
+    now: now,
   );
   print('different body rejected: ${tampered == null}');
 
   final stale = pubkeyNip98(
     header: headerFor(admin, url, body, createdAt: now - 3600),
-    metodo: 'POST',
+    method: 'POST',
     urls: urls,
-    cuerpo: body,
-    ahora: now,
+    body: body,
+    now: now,
   );
   print('stale token rejected: ${stale == null}');
 }

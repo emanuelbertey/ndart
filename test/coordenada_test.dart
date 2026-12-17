@@ -32,7 +32,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('coordenada');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    addTearDown(almacen.cerrar);
+    addTearDown(almacen.close);
 
     List<String> ids() => [
           for (final e in almacen.query([

@@ -17,7 +17,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-58: definición, premio, perfil y set de insignias', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate(); // emisora
     final beto = NostrKeys.generate(); // premiado, exhibe
     final carla = NostrKeys.generate(); // premiada
@@ -298,7 +298,7 @@ void main() {
       final ev = Event.create(claves,
           kind: kind, content: '', tags: tags, createdAt: t++);
       final ok = await publicar(claves == ana ? cAna : cBeto, ev);
-      print('rechazo $name: $ok');
+      print('rechazo $nombre: $ok');
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-58'), reason: nombre);
     }

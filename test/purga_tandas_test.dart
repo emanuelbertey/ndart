@@ -16,7 +16,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_purga_tandas');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    addTearDown(almacen.cerrar);
+    addTearDown(almacen.close);
     final db = almacen.db;
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     // Siembra directa: guardar() rechaza lo ya vencido, y acá

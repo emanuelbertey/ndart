@@ -13,7 +13,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-10: hilo kind 1 root/reply, cita q, en vivo', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();

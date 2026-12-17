@@ -26,7 +26,7 @@ void main() {
   test('NIP-60: billetera 17375, token 7375, historial 7376, quote 7374',
       () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final cAna = await rt.conectar();

@@ -19,7 +19,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-66: 30166/10166 en vivo, reemplazo y rechazos', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final monitor = NostrKeys.generate();
     final otro = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;

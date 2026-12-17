@@ -91,7 +91,7 @@ void main() {
   test('NIP-57: receipt en vivo, splits, request rechazado, rechazos',
       () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate(); // remitente
     final beto = NostrKeys.generate(); // destinatario
     final carla = NostrKeys.generate();
@@ -456,8 +456,8 @@ void main() {
     ];
     for (final (nombre, evento) in rechazos) {
       final ok = await publicar(cServidor, evento);
-      expect(ok[2], isFalse, reason: '$name: $ok');
-      expect(ok[3], contains('NIP-57'), reason: '$name: $ok');
+      expect(ok[2], isFalse, reason: '$nombre: $ok');
+      expect(ok[3], contains('NIP-57'), reason: '$nombre: $ok');
     }
     print('${rechazos.length} receipts rechazados sin guardar');
 
@@ -508,8 +508,8 @@ void main() {
           tags: tags,
           createdAt: ahora + (reloj += 10));
       final ok = await publicar(cBeto, evento);
-      expect(ok[2], isFalse, reason: 'zap $name: $ok');
-      expect(ok[3], contains('NIP-57'), reason: 'zap $name: $ok');
+      expect(ok[2], isFalse, reason: 'zap $nombre: $ok');
+      expect(ok[3], contains('NIP-57'), reason: 'zap $nombre: $ok');
     }
     print('${splitsRotos.length} tags zap rechazados sin guardar');
 

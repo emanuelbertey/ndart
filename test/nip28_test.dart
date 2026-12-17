@@ -17,7 +17,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-28: canal 40/41, mensajes 42, ocultar 43, silenciar 44', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final caro = NostrKeys.generate();
@@ -233,7 +233,7 @@ void main() {
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-28'), reason: nombre);
-      print('rechazo $name: ${ok[3]}');
+      print('rechazo $nombre: ${ok[3]}');
     }
 
     // Lo válido sigue intacto tras los rechazos.

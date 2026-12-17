@@ -50,7 +50,7 @@ void main() {
   test('sin exigencia por defecto: no minado entra, NIP-11 declara 13',
       () async {
     final r = await levantar();
-    addTearDown(r.cerrar);
+    addTearDown(r.close);
     final c = await r.conectar();
     final ana = NostrKeys.generate();
     final nota = Event.create(ana, kind: 1, content: 'sin minar');
@@ -66,7 +66,7 @@ void main() {
 
   test('mínima 12: pow: a lo que no cumple, minado sí entra', () async {
     final r = await levantar(dificultadMinimaPow: 12);
-    addTearDown(r.cerrar);
+    addTearDown(r.close);
     final c = await r.conectar();
     final ana = NostrKeys.generate();
 

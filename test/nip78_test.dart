@@ -26,7 +26,7 @@ Future<List<dynamic>> contar(
 void main() {
   test('NIP-78: datos de app 78/30078 solo para su dueño', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;

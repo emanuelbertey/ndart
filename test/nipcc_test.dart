@@ -33,7 +33,7 @@ void main() {
       'NIP-CC: tesoro 37516, logs 7516/1111, prueba 7517, '
       'colección 37517', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final duenio = NostrKeys.generate();
     final buscadora = NostrKeys.generate();
     final otro = NostrKeys.generate();

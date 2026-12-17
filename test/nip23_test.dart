@@ -13,7 +13,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-23: artículo 30023 editable y borrador 30024', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;

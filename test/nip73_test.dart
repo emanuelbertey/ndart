@@ -25,7 +25,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-73: tipos de la tabla, filtros y rechazos', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -348,7 +348,7 @@ void main() {
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-73'), reason: nombre);
-      print('  rechazo $name: ${ok[3]}');
+      print('  rechazo $nombre: ${ok[3]}');
     }
     // Raíz I con K que no coincide (pasa NIP-22, cae en 73).
     final comentarioRoto = Event.create(ana,

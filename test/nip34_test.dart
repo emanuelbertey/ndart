@@ -17,7 +17,7 @@ import 'cliente_ws.dart';
 void main() {
   test('NIP-34: git (repo, patch, PR, issue, estados)', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate(); // mantenedora
     final beto = NostrKeys.generate(); // contribuidor
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -522,7 +522,7 @@ void main() {
       final ok = await publicar(cBeto, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-34'), reason: nombre);
-      print('rechazo $name: ${ok[3]}');
+      print('rechazo $nombre: ${ok[3]}');
     }
 
     r = await pedir(cLector, 'q6', {

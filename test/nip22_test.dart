@@ -16,7 +16,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-22: comentarios kind 1111 raíz/padre', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();

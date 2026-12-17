@@ -18,7 +18,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-52: calendario 31922/31923/31924 y RSVP 31925', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final caro = NostrKeys.generate();
@@ -353,7 +353,7 @@ void main() {
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-52'), reason: nombre);
-      print('rechazo $name: ${ok[3]}');
+      print('rechazo $nombre: ${ok[3]}');
     }
 
     // Lo válido sigue intacto tras los rechazos (el asado

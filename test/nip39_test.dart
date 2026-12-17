@@ -20,7 +20,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-39: reclamos, reemplazo, retiro y filtro #i', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -252,7 +252,7 @@ void main() {
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-39'), reason: nombre);
-      print('rechazo $name: ${ok[3]}');
+      print('rechazo $nombre: ${ok[3]}');
     }
     r = await pedir(cLector, 'q4', {
       'kinds': [10011],

@@ -22,7 +22,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-85: aserciones 30382-30385 y proveedores 10040', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final proveedor = NostrKeys.generate();
     final otroProveedor = NostrKeys.generate();
     final ana = NostrKeys.generate();
@@ -370,7 +370,7 @@ void main() {
       final ok = await publicar(cProv, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-85'), reason: nombre);
-      print('rechazo $name: ${ok[3]}');
+      print('rechazo $nombre: ${ok[3]}');
     }
 
     r = await pedir(cLector, 'q5', {

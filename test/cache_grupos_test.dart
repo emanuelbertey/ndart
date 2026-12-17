@@ -31,7 +31,7 @@ void main() {
     // bloquea el delete del temporal (errno 32). Los
     // addTearDown corren en orden inverso: este va despues
     // del delete registrado arriba y por eso corre antes.
-    addTearDown(almacen.cerrar);
+    addTearDown(almacen.close);
     final sesion =
         Sesion(almacen, trabajadoresVerificacion: 0, config: config);
     // Segunda sesión sobre el mismo almacén: comparte el cache

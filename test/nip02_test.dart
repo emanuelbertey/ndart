@@ -15,7 +15,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-02: publicar, suscribirse y dejar de seguir', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -125,7 +125,7 @@ void main() {
 
   test('NIP-02: forma inválida se rechaza y no se guarda', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final beto = NostrKeys.generate();
     final ana = NostrKeys.generate();
     final carla = NostrKeys.generate();

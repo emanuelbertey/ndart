@@ -35,7 +35,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('borrado_masivo');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    addTearDown(almacen.cerrar);
+    addTearDown(almacen.close);
 
     final propios = [for (var i = 0; i < 600; i++) ev('propio-$i')];
     for (final e in propios) {
@@ -88,7 +88,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('wrap_muchos_p');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    addTearDown(almacen.cerrar);
+    addTearDown(almacen.close);
 
     Event wrap(String nombre, String ultimo) =>
         ev(nombre, autor: 'descartable', kind: 1059, tags: [
@@ -118,7 +118,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('borrado_coords');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    addTearDown(almacen.cerrar);
+    addTearDown(almacen.close);
     final autor = hexDe('autor');
     String coord(int kind, String d) => '$kind:$autor:$d';
 

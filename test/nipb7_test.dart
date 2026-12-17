@@ -20,7 +20,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-B7: lista Blossom 10063 y recuperación por hash', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final autor = NostrKeys.generate();
     final otro = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -203,7 +203,7 @@ void main() {
       final ok = await publicar(cAutor, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-B7'), reason: nombre);
-      print('  rechazo $name: ${ok[3]}');
+      print('  rechazo $nombre: ${ok[3]}');
     }
 
     // Nada de lo rechazado pisó la lista válida.

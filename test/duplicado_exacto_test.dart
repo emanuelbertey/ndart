@@ -51,7 +51,7 @@ void main() {
 
   test('por WS: exacto duplicate, adulterado invalid', () async {
     final r = await levantar();
-    addTearDown(r.cerrar);
+    addTearDown(r.close);
     final c = await r.conectar();
     final claves = NostrKeys.generate();
     final nota = Event.create(claves, kind: 1, content: 'hola duplicado');

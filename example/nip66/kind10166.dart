@@ -34,7 +34,7 @@ Future<void> main() async {
     // publishing is a no-op that opens no connection.
     final apagada = PublicacionRelay(const RelayConfig(), identidad);
     print('off, self-events: ${apagada.eventosPropios().length}');
-    print('off, accepted OKs: ${await apagada.publicKeyrAhora()}');
+    print('off, accepted OKs: ${await apagada.publicarAhora()}');
 
     // On, with an own URL: the three self-events are
     // built and signed. Publishing them to the seed

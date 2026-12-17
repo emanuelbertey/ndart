@@ -243,7 +243,7 @@ void main() {
 
   test('por WebSocket: firmado por el firmante entra y se sirve', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final autor = await rt.conectar();
     final lector = await rt.conectar();
     lector.enviar([

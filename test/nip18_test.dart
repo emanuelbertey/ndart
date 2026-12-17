@@ -17,7 +17,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-18: reposts kind 6/16 y quote q', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;

@@ -28,7 +28,7 @@ void _okRechazado(List<dynamic> ok, String id, String prefijo) {
 void main() {
   test('NIP-20: OK aceptado, duplicado, inválido y mal formado', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final c = await rt.conectar();
 
@@ -108,7 +108,7 @@ void main() {
 
   test('NIP-20: sin PoW suficiente, false pow:', () async {
     final rt = await levantar(dificultadMinimaPow: 8);
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final c = await rt.conectar();
     // Primer dígito hex no cero => dificultad < 4 < 8, seguro.

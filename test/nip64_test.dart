@@ -71,7 +71,7 @@ const _baseLichess = '[Event "Hourly HyperBullet Arena"]\n'
 void main() {
   test('NIP-64: ajedrez kind 64 con PGN válido', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -125,7 +125,7 @@ void main() {
       final ev = Event.create(i.isEven ? ana : beto,
           kind: 64, content: pgn, tags: tags, createdAt: ahora + i);
       final ok = await publicar(i.isEven ? cAna : cBeto, ev);
-      expect(ok[2], isTrue, reason: '$name: $ok');
+      expect(ok[2], isTrue, reason: '$nombre: $ok');
       final m = await cLector.siguiente();
       expect(m[0], 'EVENT', reason: nombre);
       expect(m[2]['id'], ev.id, reason: nombre);
@@ -173,7 +173,7 @@ void main() {
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-64'), reason: nombre);
-      print('rechazo $name: ${ok[3]}');
+      print('rechazo $nombre: ${ok[3]}');
     }
 
     r = await pedir(cLector, 'q3', {

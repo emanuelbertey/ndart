@@ -15,7 +15,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-32: etiquetas kind 1985 y auto-reporte L/l', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate(); // autora etiquetada
     final beto = NostrKeys.generate(); // etiqueta
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -264,7 +264,7 @@ void main() {
       final ev = Event.create(beto,
           kind: kind, content: nombre, tags: tags, createdAt: t++);
       final ok = await publicar(cBeto, ev);
-      print('rechazo $name: $ok');
+      print('rechazo $nombre: $ok');
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-32'), reason: nombre);
     }

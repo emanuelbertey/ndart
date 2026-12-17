@@ -13,7 +13,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-25: reacciones kind 7 y externa kind 17', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();

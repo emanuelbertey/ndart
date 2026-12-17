@@ -14,7 +14,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-65: lista 10002 en vivo, reemplazo y rechazos', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final alice = NostrKeys.generate();
     final otro = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;

@@ -67,10 +67,10 @@ void main() {
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   final pubkey = pubkeyNip98(
     header: header,
-    metodo: 'POST',
+    method: 'POST',
     urls: urlsNip98('relay.example.com', '/', url),
-    cuerpo: body,
-    ahora: now,
+    body: body,
+    now: now,
   );
   print('authorized admin: ${pubkey == admin.publicKey}');
 }

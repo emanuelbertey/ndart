@@ -18,7 +18,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-30: emoji custom kind 0/1/1111/30030', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;

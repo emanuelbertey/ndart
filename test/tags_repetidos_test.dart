@@ -21,7 +21,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('tags_repetidos');
     addTearDown(() => dir.delete(recursive: true));
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    addTearDown(almacen.cerrar);
+    addTearDown(almacen.close);
 
     final tags = [
       for (var i = 0; i < 2000; i++) ['e', 'x'],

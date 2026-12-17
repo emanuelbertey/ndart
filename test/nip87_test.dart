@@ -29,7 +29,7 @@ void main() {
   test('NIP-87: anuncios 38172/38173, recomendaciones 38000 y filtros',
       () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final mintCashu = NostrKeys.generate();
     final federacion = NostrKeys.generate();
     final ana = NostrKeys.generate();
@@ -487,7 +487,7 @@ void main() {
       final ok = await publicar(cliente, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-87'), reason: nombre);
-      print('rechazo $name: ${ok[3]}');
+      print('rechazo $nombre: ${ok[3]}');
     }
     r = await pedir(cLector, 'q5', {
       'kinds': [38000, 38172, 38173]

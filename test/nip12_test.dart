@@ -16,7 +16,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-12: filtro #<letra> guardado, en vivo y COUNT', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;

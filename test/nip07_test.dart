@@ -100,7 +100,7 @@ void main() {
   test('NIP-07 por WebSocket: firmado por ventana, servido por relay',
       () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ventana = VentanaNostrLocal(NostrKeys.generate());
     final lector = await rt.conectar();
     final cAutor = await rt.conectar();

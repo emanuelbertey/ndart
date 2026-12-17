@@ -20,7 +20,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-15: mercado puesto/producto/subasta', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final comerciante = NostrKeys.generate();
     final cliente = NostrKeys.generate();
     final lector = await rt.conectar();

@@ -15,7 +15,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('índice por kind: entrega, reemplazo, close y rechazo', () async {
     final r = await levantar();
-    addTearDown(r.cerrar);
+    addTearDown(r.close);
     final oyente = await r.conectar();
     final pub = await r.conectar();
     final claves = NostrKeys.generate();

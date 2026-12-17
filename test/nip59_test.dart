@@ -246,7 +246,7 @@ void main() {
       final okI = await publicar(pub, evento);
       expect(okI[2], isFalse, reason: nombre);
       expect(okI[3], contains('NIP-59'), reason: nombre);
-      print('  rechazo $name: ${okI[3]}');
+      print('  rechazo $nombre: ${okI[3]}');
     }
     r = await pedir(cliAna, 'final', {
       'kinds': [1059, 21059]

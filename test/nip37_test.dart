@@ -29,7 +29,7 @@ Future<List<dynamic>> contar(
 void main() {
   test('NIP-37: borradores 31234/1234/10013 solo para su dueño', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -317,7 +317,7 @@ void main() {
       ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-37'), reason: nombre);
-      print('rechazo $name: ${ok[3]}');
+      print('rechazo $nombre: ${ok[3]}');
     }
 
     // Lo válido sigue: borrado + checkpoint + 10013 + vivo.

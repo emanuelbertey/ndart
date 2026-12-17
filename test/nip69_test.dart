@@ -16,7 +16,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-69: orden P2P 38383', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final lector = await rt.conectar();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -168,7 +168,7 @@ void main() {
       final ok = await publicar(cAna, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-69'), reason: nombre);
-      print('rechazo $name: ${ok[3]}');
+      print('rechazo $nombre: ${ok[3]}');
     }
 
     r = await pedir(lector, 'q3', {

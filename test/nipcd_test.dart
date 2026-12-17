@@ -27,7 +27,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-CD: definición 31992, instalados 10992, invocación', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final servicio = NostrKeys.generate();
     final usuaria = NostrKeys.generate();
     final molesto = NostrKeys.generate();

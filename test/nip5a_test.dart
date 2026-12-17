@@ -41,7 +41,7 @@ String agregado(List<List<String>> paths) {
 void main() {
   test('NIP-5A: manifiestos nsite 15128/35128 y snapshot 5128', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();
@@ -368,7 +368,7 @@ void main() {
       final ok = await publicar(conn, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-5A'), reason: nombre);
-      print('  rechazo $name: ${ok[3]}');
+      print('  rechazo $nombre: ${ok[3]}');
     }
 
     // Nada inválido quedó ni pisó la raíz válida.

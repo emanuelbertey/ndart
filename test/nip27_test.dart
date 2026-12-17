@@ -85,7 +85,7 @@ void main() {
 
   test('NIP-27 por WebSocket: mención, cita y texto libre', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final autor = NostrKeys.generate();
     final mencionado = NostrKeys.generate();
     final lector = await rt.conectar();

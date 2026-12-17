@@ -14,7 +14,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-56: reportes kind 1984 válidos e inválidos', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate(); // reportada
     final beto = NostrKeys.generate(); // reporta
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -181,7 +181,7 @@ void main() {
       final ev = Event.create(beto,
           kind: 1984, content: nombre, tags: tags, createdAt: t++);
       final ok = await publicar(cBeto, ev);
-      print('rechazo $name: $ok');
+      print('rechazo $nombre: $ok');
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-56'), reason: nombre);
     }

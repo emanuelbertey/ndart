@@ -92,7 +92,7 @@ String ots(String id, {List<int>? arbol, int version = 1, List<int>? digest}) {
 void main() {
   test('NIP-03: atestación OpenTimestamps kind 1040', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final lector = await rt.conectar();

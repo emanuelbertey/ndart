@@ -21,7 +21,7 @@ import 'ayuda_relay.dart';
 void main() {
   test('NIP-96: lista 10096 y helpers de servidor de archivos', () async {
     final rt = await levantar();
-    addTearDown(rt.cerrar);
+    addTearDown(rt.close);
     final autor = NostrKeys.generate();
     final otro = NostrKeys.generate();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -319,7 +319,7 @@ void main() {
       final ok = await publicar(cAutor, ev);
       expect(ok[2], isFalse, reason: nombre);
       expect(ok[3], contains('NIP-96'), reason: nombre);
-      print('  rechazo $name: ${ok[3]}');
+      print('  rechazo $nombre: ${ok[3]}');
     }
 
     pedido = await pedir(cLector, 'final', {
