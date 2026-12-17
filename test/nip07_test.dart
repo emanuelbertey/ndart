@@ -14,8 +14,8 @@ import 'ayuda_relay.dart';
 void main() {
   test('getPublicKey, signEvent y nip44 entre ventanas', () async {
     final clavesAna = NostrKeys.generate();
-    final VentanaNostr ana = VentanaNostrLocal(clavesAna);
-    final VentanaNostr beto = VentanaNostrLocal(NostrKeys.generate());
+    final NostrWindow ana = LocalNostrWindow(clavesAna);
+    final NostrWindow beto = LocalNostrWindow(NostrKeys.generate());
     final pubAna = await ana.getPublicKey();
     final pubBeto = await beto.getPublicKey();
     expect(pubAna, clavesAna.publicKey);
@@ -24,7 +24,7 @@ void main() {
     final tags = <List<String>>[
       ['t', 'nip07'],
     ];
-    final sinFirmar = EventoSinFirmar(
+    final sinFirmar = UnsignedEvent(
         createdAt: 1700000000, kind: 1, tags: tags, content: 'hola ventana');
     // Mutar la lista del llamador no cambia lo que se firma.
     tags[0][1] = 'tocado';
@@ -40,7 +40,7 @@ void main() {
 
     // Desde el objeto de la página: id/pubkey/sig extra se
     // ignoran, los pone el firmante.
-    final desdePagina = EventoSinFirmar.fromJson({
+    final desdePagina = UnsignedEvent.fromJson({
       'created_at': 1700000001,
       'kind': 1,
       'tags': [
@@ -55,7 +55,8 @@ void main() {
     expect(firmado2.pubkey, pubAna);
     expect(firmado2.id, isNot('00' * 32));
     expect(firmado2.validate(), isNull);
-    expect(desdePagina.toJson().keys, ['created_at', 'kind', 'tags', 'content']);
+    expect(
+        desdePagina.toJson().keys, ['created_at', 'kind', 'tags', 'content']);
 
     // nip44 opcional presente: ida y vuelta entre ventanas, y
     // un tercero no descifra lo cifrado para Beto.
@@ -63,18 +64,17 @@ void main() {
     final cifrado = await ana.nip44!.encrypt(pubBeto, 'secreto de ventana');
     expect(cifrado, isNot(contains('secreto')));
     expect(await beto.nip44!.decrypt(pubAna, cifrado), 'secreto de ventana');
-    final VentanaNostr espia = VentanaNostrLocal(NostrKeys.generate());
+    final NostrWindow espia = LocalNostrWindow(NostrKeys.generate());
     await expectLater(espia.nip44!.decrypt(pubAna, cifrado), throwsA(anything));
     // nip04 opcional ausente: null comprobable, no texto claro.
     expect(ana.nip04, isNull);
 
     // Entrada inválida: no se firma a medias.
-    expect(() => EventoSinFirmar(createdAt: -1, kind: 1, content: 'x'),
+    expect(() => UnsignedEvent(createdAt: -1, kind: 1, content: 'x'),
         throwsArgumentError);
-    expect(() => EventoSinFirmar(createdAt: 1, kind: 65536, content: 'x'),
+    expect(() => UnsignedEvent(createdAt: 1, kind: 65536, content: 'x'),
         throwsArgumentError);
-    expect(
-        () => EventoSinFirmar(createdAt: 1, kind: 1, tags: [[]], content: 'x'),
+    expect(() => UnsignedEvent(createdAt: 1, kind: 1, tags: [[]], content: 'x'),
         throwsArgumentError);
     for (final malo in [
       'no-objeto',
@@ -91,7 +91,7 @@ void main() {
       {'created_at': 1, 'kind': 1, 'tags': 't', 'content': 'x'},
       {'created_at': 1, 'kind': 1, 'tags': []},
     ]) {
-      expect(() => EventoSinFirmar.fromJson(malo), throwsFormatException,
+      expect(() => UnsignedEvent.fromJson(malo), throwsFormatException,
           reason: '$malo');
     }
     await expectLater(ana.nip44!.encrypt('no-es-hex', 'x'), throwsA(anything));
@@ -101,7 +101,7 @@ void main() {
       () async {
     final rt = await levantar();
     addTearDown(rt.close);
-    final ventana = VentanaNostrLocal(NostrKeys.generate());
+    final ventana = LocalNostrWindow(NostrKeys.generate());
     final lector = await rt.conectar();
     final cAutor = await rt.conectar();
     final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -115,7 +115,7 @@ void main() {
     ]);
     expect((await lector.siguiente())[0], 'EOSE');
 
-    final nota = await ventana.signEvent(EventoSinFirmar(
+    final nota = await ventana.signEvent(UnsignedEvent(
         createdAt: ahora,
         kind: 1,
         tags: [

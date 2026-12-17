@@ -45,7 +45,7 @@ import 'dart:io' show gzip;
 
 import 'keys.dart';
 import 'event.dart';
-import 'nip07.dart' show EventoSinFirmar;
+import 'nip07.dart' show UnsignedEvent;
 import 'nip44.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
@@ -196,7 +196,7 @@ class SolicitudNip55 {
       // El payload es el JSON del evento: debe parsear como
       // objeto; sign_event además con los campos firmables.
       final j = _jsonObjeto(payload, metodo.name);
-      if (metodo == MetodoNip55.signEvent) EventoSinFirmar.fromJson(j);
+      if (metodo == MetodoNip55.signEvent) UnsignedEvent.fromJson(j);
     }
   }
 
@@ -548,7 +548,7 @@ class FirmanteAndroidLocal {
       case MetodoNip55.getPublicKey:
         return ResultadoNip55(result: userPubkey, id: s.id, package: package);
       case MetodoNip55.signEvent:
-        final sinFirmar = EventoSinFirmar.fromJson(jsonDecode(s.payload));
+        final sinFirmar = UnsignedEvent.fromJson(jsonDecode(s.payload));
         final firmado = Event.create(
           _claves,
           kind: sinFirmar.kind,

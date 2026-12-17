@@ -7,7 +7,7 @@
 /// passes every check in this part.
 library;
 
-import '../archivos_http.dart';
+import '../http_files.dart';
 import '../content_warning.dart';
 import '../blossom.dart';
 import '../draft.dart';
@@ -71,7 +71,7 @@ String? invalidListsReason(Event event) {
   // NIP-96: HTTP file-server list 10096 (at least one base http(s)
   // server, no repeats or disguises). Deprecated in favor of B7; the
   // relay stores the list, it is not a file server.
-  final filesReason = motivoArchivosHttpInvalido(event);
+  final filesReason = invalidHttpFilesReason(event);
   if (filesReason != null) return filesReason;
   // NIP-65: relay list 10002 (unique r ws(s), optional read/write
   // marker). Always serve/validate; publish its own only with auto_push

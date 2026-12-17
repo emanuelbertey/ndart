@@ -8,7 +8,7 @@
 // server to learn where to upload and download.
 //
 // This example signs a kind 10096 event, checks it with
-// motivoArchivosHttpInvalido (the same validation ndart
+// invalidHttpFilesReason (the same validation ndart
 // runs), and builds the discovery URL of the first server.
 //
 // Run it from the package root:
@@ -17,7 +17,7 @@
 
 import 'dart:convert';
 
-import 'package:ndart/archivos_http.dart';
+import 'package:ndart/http_files.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
@@ -35,9 +35,9 @@ void main() {
   );
 
   print('event valid: ${lista.validate() == null}');
-  print('list valid: ${motivoArchivosHttpInvalido(lista) == null}');
-  print('servers: ${servidoresArchivosHttp(lista)}');
+  print('list valid: ${invalidHttpFilesReason(lista) == null}');
+  print('servers: ${httpFileServers(lista)}');
   print('discovery: '
-      '${urlWellKnownNip96(servidoresArchivosHttp(lista).first)}');
+      '${nip96WellKnownUrl(httpFileServers(lista).first)}');
   print(const JsonEncoder.withIndent('  ').convert(lista.toJson()));
 }

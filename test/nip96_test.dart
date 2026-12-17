@@ -11,7 +11,7 @@
 /// (barra final, mayúsculas) y tag con elementos de más.
 /// NIP-11 declara 96. El relay no es servidor de
 /// archivos (deprecado a favor de B7): solo la lista.
-import 'package:ndart/archivos_http.dart';
+import 'package:ndart/http_files.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
@@ -51,7 +51,7 @@ void main() {
     var m = await cLector.siguiente();
     expect(m[0], 'EVENT');
     expect(m[2]['id'], lista.id);
-    expect(servidoresArchivosHttp(lista),
+    expect(httpFileServers(lista),
         ['https://archivos.ejemplo.com', 'https://cdn.ejemplo.com']);
 
     // Edición: reemplaza (10096 es reemplazable); la vieja
@@ -98,10 +98,10 @@ void main() {
     print('96: lista 10096 en vivo, reemplaza y orden intacto');
 
     // Helpers: well-known y documento de la spec.
-    expect(urlWellKnownNip96('https://archivos.ejemplo.com/'),
+    expect(nip96WellKnownUrl('https://archivos.ejemplo.com/'),
         'https://archivos.ejemplo.com/.well-known/nostr/nip96.json');
-    expect(urlWellKnownNip96('wss://archivos.ejemplo.com'), isNull);
-    final servidor = servidorArchivosHttpDesdeJson({
+    expect(nip96WellKnownUrl('wss://archivos.ejemplo.com'), isNull);
+    final servidor = httpFileServerFromJson({
       'api_url': 'https://archivos.ejemplo.com/api',
       'download_url': 'https://cdn.ejemplo.com',
       'supported_nips': [96, 98],
@@ -116,35 +116,35 @@ void main() {
         }
       },
     })!;
-    expect(servidor.esDelegacion, isFalse);
+    expect(servidor.isDelegation, isFalse);
     expect(servidor.supportedNips, [96, 98]);
-    expect(servidor.maxBytesPlanGratis, 10485760);
-    expect(servidor.exigeNip98PlanGratis, isTrue);
+    expect(servidor.freePlanMaxBytes, 10485760);
+    expect(servidor.freePlanRequiresNip98, isTrue);
 
     const hash =
         '719171db19525d9d08dd69cb716a18158a249b7b3b3ec4bbdec5698dca104b7b';
     // Bajada por download_url, borrado/listado por api_url.
-    expect(urlDescargaNip96(servidor, hash, extension: 'png'),
+    expect(nip96DownloadUrl(servidor, hash, extension: 'png'),
         'https://cdn.ejemplo.com/$hash.png');
-    expect(urlBorradoNip96(servidor, hash),
+    expect(nip96DeletionUrl(servidor, hash),
         'https://archivos.ejemplo.com/api/$hash');
-    expect(urlListadoNip96(servidor, pagina: 2, cantidad: 20),
+    expect(nip96ListingUrl(servidor, page: 2, count: 20),
         'https://archivos.ejemplo.com/api?page=2&count=20');
-    expect(urlDescargaNip96(servidor, 'no-es-hash'), isNull);
-    expect(urlDescargaNip96(servidor, hash, extension: 'p ng'), isNull);
+    expect(nip96DownloadUrl(servidor, 'no-es-hash'), isNull);
+    expect(nip96DownloadUrl(servidor, hash, extension: 'p ng'), isNull);
 
     // Sin download_url (o vacío) se baja de api_url.
-    final simple = servidorArchivosHttpDesdeJson(
+    final simple = httpFileServerFromJson(
         {'api_url': 'https://a.ejemplo.com', 'download_url': ''})!;
-    expect(urlDescargaNip96(simple, hash), 'https://a.ejemplo.com/$hash');
+    expect(nip96DownloadUrl(simple, hash), 'https://a.ejemplo.com/$hash');
 
     // Delegación de relay: api_url vacío y nada más.
-    final delegacion = servidorArchivosHttpDesdeJson({
+    final delegacion = httpFileServerFromJson({
       'api_url': '',
       'delegated_to_url': 'https://archivos.ejemplo.com',
     })!;
-    expect(delegacion.esDelegacion, isTrue);
-    expect(urlDescargaNip96(delegacion, hash), isNull);
+    expect(delegacion.isDelegation, isTrue);
+    expect(nip96DownloadUrl(delegacion, hash), isNull);
     for (final malo in [
       {'download_url': 'https://cdn.ejemplo.com'}, // sin api_url
       {'api_url': 'wss://a.ejemplo.com'},
@@ -181,12 +181,12 @@ void main() {
         }
       },
     ]) {
-      expect(servidorArchivosHttpDesdeJson(malo), isNull, reason: '$malo');
+      expect(httpFileServerFromJson(malo), isNull, reason: '$malo');
     }
     print('96: well-known, delegación y URLs OK');
 
     // Respuesta de subida de la spec y sus rechazos.
-    final subida = respuestaSubidaNip96DesdeJson({
+    final subida = nip96UploadResponseFromJson({
       'status': 'success',
       'message': 'Upload successful.',
       'nip94_event': {
@@ -200,14 +200,14 @@ void main() {
         'content': '',
       },
     })!;
-    expect(subida.exito, isTrue);
-    expect(subida.hashOriginal, hash);
-    expect(subida.hashGuardado, hash);
+    expect(subida.success, isTrue);
+    expect(subida.originalHash, hash);
+    expect(subida.storedHash, hash);
     expect(subida.mime, 'image/png');
-    expect(subida.tamano, 123456);
+    expect(subida.size, 123456);
     final error =
-        respuestaSubidaNip96DesdeJson({'status': 'error', 'message': 'no'})!;
-    expect(error.exito, isFalse);
+        nip96UploadResponseFromJson({'status': 'error', 'message': 'no'})!;
+    expect(error.success, isFalse);
     for (final mala in [
       {'status': 'success', 'message': 'ok'}, // sin nip94_event
       {
@@ -242,7 +242,7 @@ void main() {
       },
       {'status': 'processing', 'message': '...'},
     ]) {
-      expect(respuestaSubidaNip96DesdeJson(mala), isNull, reason: '$mala');
+      expect(nip96UploadResponseFromJson(mala), isNull, reason: '$mala');
     }
     print('96: respuesta de subida OK');
 
