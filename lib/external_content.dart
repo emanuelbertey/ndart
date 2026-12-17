@@ -1,25 +1,3 @@
-/// NIP-73 identificadores de contenido externo, parte relay:
-/// un tag `i` referencia un objeto de afuera (URL, libro,
-/// podcast, lugar, transacción…) y un tag `k` declara su tipo,
-/// para consultar por `#i` exacto o por `#k` de tipo. En
-/// comentarios NIP-22 la raíz usa las mayúsculas `I`/`K` con
-/// los mismos valores. El relay valida la forma normalizada
-/// de la tabla de la spec y que cada `i` tenga su `k` (y que
-/// ningún `k` de tipo quede huérfano o no coincida), guarda,
-/// difunde y filtra por `#i`/`#k`/`#I`/`#K`.
-///
-/// No se toca el tag `i` de otros NIP: en kind 10011 es la
-/// identidad externa NIP-39, en kind 1063 el infohash
-/// NIP-94, en kind 2003 la referencia de catálogo NIP-35 y
-/// en kinds 5000-7000 la entrada de trabajo NIP-90
-/// (imdb:/tmdb:/tcat:…) y en kind 38383 el `k` es sell/buy de
-/// la orden P2P NIP-69, no un tipo. En destacados kind 9802 la spec NIP-84 usa la
-/// fuente `i` sin exigir `k`, así que ahí el `k` es opcional
-/// pero si viene tiene que coincidir. Un `k` numérico es el
-/// kind referenciado de otros NIP (25/18/22/89) y no es un
-/// tipo NIP-73. Tipos fuera de la tabla de la spec se
-/// rechazan, salvo blockchain, donde la cadena es libre.
-///
 /// NIP-73 external content identifiers, relay side: an `i`
 /// tag references an outside object (a URL, a book, a
 /// podcast, a place, a transaction…) and a `k` tag declares
@@ -47,7 +25,7 @@ library;
 
 import 'event.dart';
 
-final _numerico = RegExp(r'^(0|[1-9]\d*)$');
+final _numeric = RegExp(r'^(0|[1-9]\d*)$');
 final _isbn = RegExp(r'^isbn:(\d{9}[\dX]|\d{13})$');
 final _geo = RegExp(r'^geo:[0-9bcdefghjkmnpqrstuvwxyz]{1,12}$');
 final _osm = RegExp(r'^osm:(node|way|relation):[1-9]\d*$');
@@ -59,30 +37,27 @@ final _hashtag = RegExp(r'^#[a-z0-9_][a-z0-9_-]*$');
 final _podcast =
     RegExp(r'^podcast:(item:|publisher:)?guid:[A-Za-z0-9][A-Za-z0-9._-]*$');
 final _blockchain = RegExp(r'^([a-z][a-z0-9-]*):(?:\d+:)?(tx|address):(\S+)$');
-final _hexMinuscula = RegExp(r'^(0x)?[0-9a-f]+$');
-final _direccion = RegExp(r'^[A-Za-z0-9]+$');
+final _lowercaseHex = RegExp(r'^(0x)?[0-9a-f]+$');
+final _address = RegExp(r'^[A-Za-z0-9]+$');
 
-bool _urlWeb(String valor, {required bool normalizada}) {
-  final uri = Uri.tryParse(valor);
+bool _urlWeb(String value, {required bool normalized}) {
+  final uri = Uri.tryParse(value);
   if (uri == null ||
       (uri.scheme != 'http' && uri.scheme != 'https') ||
       uri.host.isEmpty ||
-      valor.contains(RegExp(r'\s'))) {
+      value.contains(RegExp(r'\s'))) {
     return false;
   }
-  if (!normalizada) return true;
-  // Normalizada: sin fragmento y esquema/host en minúscula,
-  // para que la misma página no se parta en dos #i.
+  if (!normalized) return true;
+  // Normalized: no fragment and lowercase scheme/host, so
+  // the same page does not split into two #i values.
   return uri.fragment.isEmpty &&
-      !valor.contains('#') &&
-      valor.startsWith('${uri.scheme}://${uri.host}');
+      !value.contains('#') &&
+      value.startsWith('${uri.scheme}://${uri.host}');
 }
 
-/// Tipo NIP-73 que declara el valor de un tag `i`, o null si
-/// no es un identificador de la tabla de la spec bien formado.
-///
 /// Returns the NIP-73 type that an `i` tag value declares,
-/// or null when [valor] is not a well-formed identifier
+/// or null when [value] is not a well-formed identifier
 /// from the spec table. The type is what the matching `k`
 /// tag must carry: `web` for a normalized http(s) URL (no
 /// fragment, lowercase scheme and host), `#` for a hashtag,
@@ -92,102 +67,101 @@ bool _urlWeb(String valor, {required bool normalizada}) {
 /// `&lt;chain>:tx` / `&lt;chain>:address` for blockchain
 /// transactions and addresses, where the chain name is
 /// free. Empty or space-padded values return null.
-String? externalContentType(String valor) {
-  if (valor.isEmpty || valor.trim() != valor) return null;
-  if (valor.startsWith('http://') || valor.startsWith('https://')) {
-    return _urlWeb(valor, normalizada: true) ? 'web' : null;
+String? externalContentType(String value) {
+  if (value.isEmpty || value.trim() != value) return null;
+  if (value.startsWith('http://') || value.startsWith('https://')) {
+    return _urlWeb(value, normalized: true) ? 'web' : null;
   }
-  if (_hashtag.hasMatch(valor)) return '#';
-  if (_isbn.hasMatch(valor)) return 'isbn';
-  if (_geo.hasMatch(valor)) return 'geo';
-  if (_osm.hasMatch(valor)) return 'osm';
-  if (_iso3166.hasMatch(valor)) return 'iso3166';
-  if (_isan.hasMatch(valor)) return 'isan';
-  if (_doi.hasMatch(valor) && valor == valor.toLowerCase()) return 'doi';
-  final podcast = _podcast.firstMatch(valor);
+  if (_hashtag.hasMatch(value)) return '#';
+  if (_isbn.hasMatch(value)) return 'isbn';
+  if (_geo.hasMatch(value)) return 'geo';
+  if (_osm.hasMatch(value)) return 'osm';
+  if (_iso3166.hasMatch(value)) return 'iso3166';
+  if (_isan.hasMatch(value)) return 'isan';
+  if (_doi.hasMatch(value) && value == value.toLowerCase()) return 'doi';
+  final podcast = _podcast.firstMatch(value);
   if (podcast != null) {
     return 'podcast:${podcast.group(1) ?? ''}guid';
   }
-  final cadena = _blockchain.firstMatch(valor);
-  if (cadena != null) {
-    final resto = cadena.group(3)!;
-    if (cadena.group(2) == 'tx') {
-      // txid en hex minúscula (con 0x en EVM, sin él en bitcoin).
-      return _hexMinuscula.hasMatch(resto) ? '${cadena.group(1)}:tx' : null;
+  final chain = _blockchain.firstMatch(value);
+  if (chain != null) {
+    final rest = chain.group(3)!;
+    if (chain.group(2) == 'tx') {
+      // Lowercase hex txid (with 0x on EVM, without on bitcoin).
+      return _lowercaseHex.hasMatch(rest) ? '${chain.group(1)}:tx' : null;
     }
-    // Dirección: base58/bech32/hex según cadena; si lleva 0x
-    // es hex y va en minúscula, como pide la spec para EVM.
-    final ok = resto.startsWith('0x')
-        ? _hexMinuscula.hasMatch(resto)
-        : _direccion.hasMatch(resto);
-    return ok ? '${cadena.group(1)}:address' : null;
+    // Address: base58/bech32/hex per chain; with 0x it is
+    // hex and goes lowercase, as the spec asks for EVM.
+    final ok = rest.startsWith('0x')
+        ? _lowercaseHex.hasMatch(rest)
+        : _address.hasMatch(rest);
+    return ok ? '${chain.group(1)}:address' : null;
   }
   return null;
 }
 
-/// Valida un par de letras (`i`/`k` o raíz `I`/`K` de NIP-22).
-String? _par(Event evento, String letraI, String letraK,
-    {required bool exigeK}) {
-  List<List<String>> tags(String nombre) => [
-        for (final t in evento.tags)
-          if (t.isNotEmpty && t[0] == nombre) t
+/// Validates one letter pair (`i`/`k`, or the NIP-22 root
+/// `I`/`K` pair).
+String? _pair(Event event, String letterI, String letterK,
+    {required bool requiresK}) {
+  List<List<String>> tags(String name) => [
+        for (final t in event.tags)
+          if (t.isNotEmpty && t[0] == name) t
       ];
-  String invalido(String detalle) => 'invalid: $detalle (NIP-73)';
+  String invalid(String detail) => 'invalid: $detail (NIP-73)';
 
-  final ies = tags(letraI);
-  final kas = tags(letraK);
-  final tipos = <String>{};
-  final vistos = <String>{};
-  for (final tag in ies) {
+  final iTags = tags(letterI);
+  final kTags = tags(letterK);
+  final types = <String>{};
+  final seen = <String>{};
+  for (final tag in iTags) {
     if (tag.length < 2 || tag.length > 3) {
-      return invalido('tag $letraI debe ser ["$letraI", <id>] con '
+      return invalid('tag $letterI debe ser ["$letterI", <id>] con '
           'hint http(s) opcional');
     }
-    final tipo = externalContentType(tag[1]);
-    if (tipo == null) {
-      return invalido('tag $letraI "${tag[1]}" no es un '
+    final type = externalContentType(tag[1]);
+    if (type == null) {
+      return invalid('tag $letterI "${tag[1]}" no es un '
           'identificador externo normalizado de la tabla NIP-73 '
           '(web/isbn/geo/osm/iso3166/isan/doi/#/podcast/blockchain)');
     }
-    if (tag.length == 3 && !_urlWeb(tag[2], normalizada: false)) {
-      return invalido('hint del tag $letraI debe ser URL http(s)');
+    if (tag.length == 3 && !_urlWeb(tag[2], normalized: false)) {
+      return invalid('hint del tag $letterI debe ser URL http(s)');
     }
-    if (!vistos.add(tag[1])) {
-      return invalido('tag $letraI repetido: ${tag[1]}');
+    if (!seen.add(tag[1])) {
+      return invalid('tag $letterI repetido: ${tag[1]}');
     }
-    tipos.add(tipo);
+    types.add(type);
   }
 
-  final declarados = <String>{};
-  for (final tag in kas) {
+  final declared = <String>{};
+  for (final tag in kTags) {
     if (tag.length != 2 || tag[1].isEmpty) {
-      return invalido('tag $letraK debe ser ["$letraK", <tipo>]');
+      return invalid('tag $letterK debe ser ["$letterK", <tipo>]');
     }
-    // k/K numérico: kind referenciado de otro NIP, no tipo 73.
-    if (_numerico.hasMatch(tag[1])) continue;
-    if (!declarados.add(tag[1])) {
-      return invalido('tag $letraK repetido: ${tag[1]}');
+    // Numeric k/K: referenced kind of another NIP, not a
+    // NIP-73 type.
+    if (_numeric.hasMatch(tag[1])) continue;
+    if (!declared.add(tag[1])) {
+      return invalid('tag $letterK repetido: ${tag[1]}');
     }
-    if (!tipos.contains(tag[1])) {
-      return invalido('tag $letraK "${tag[1]}" sin tag $letraI '
+    if (!types.contains(tag[1])) {
+      return invalid('tag $letterK "${tag[1]}" sin tag $letterI '
           'de ese tipo');
     }
   }
-  if (exigeK) {
-    for (final tipo in tipos) {
-      if (!declarados.contains(tipo)) {
-        return invalido('falta tag $letraK "$tipo" para el '
-            'identificador externo $letraI');
+  if (requiresK) {
+    for (final type in types) {
+      if (!declared.contains(type)) {
+        return invalid('falta tag $letterK "$type" para el '
+            'identificador externo $letterI');
       }
     }
   }
   return null;
 }
 
-/// null si el evento no trae `i`/`I` NIP-73 o está bien
-/// formado; motivo de rechazo si no.
-///
-/// Returns null when [evento] carries no NIP-73 `i`/`I`
+/// Returns null when [event] carries no NIP-73 `i`/`I`
 /// tags or is well formed; otherwise a rejection reason.
 /// Each `i` must be a normalized identifier from the spec
 /// table (see [externalContentType]) with an optional
@@ -201,33 +175,34 @@ String? _par(Event evento, String letraI, String letraK,
 /// range 5000-7000) are skipped, and in kind 9802
 /// highlights the `k` is optional but must match when
 /// present.
-String? invalidExternalContentReason(Event evento) {
-  // i con otro significado: identidad NIP-39 / infohash
-  // NIP-94 / catálogo NIP-35 / entrada DVM NIP-90 / id de
-  // app en release y asset NIP-82.
-  // 30385: el sujeto va en el d y el k es su tipo NIP-73,
-  // sin tag i compañero; lo valida assertions.dart (NIP-85).
-  if (evento.kind == 10011 ||
-      evento.kind == 1063 ||
-      evento.kind == 2003 ||
-      evento.kind == 30385 ||
-      evento.kind == 38383 ||
-      evento.kind == 30063 ||
-      evento.kind == 3063 ||
-      evento.kind == 30166 ||
-      (evento.kind >= 5000 && evento.kind <= 7000)) {
+String? invalidExternalContentReason(Event event) {
+  // `i` with another meaning: NIP-39 identity, NIP-94
+  // infohash, NIP-35 catalog, NIP-90 DVM input, app id in
+  // NIP-82 releases and assets.
+  // 30385: the subject goes in the `d` and the `k` is its
+  // NIP-73 type, with no companion `i` tag; assertions.dart
+  // (NIP-85) validates it.
+  if (event.kind == 10011 ||
+      event.kind == 1063 ||
+      event.kind == 2003 ||
+      event.kind == 30385 ||
+      event.kind == 38383 ||
+      event.kind == 30063 ||
+      event.kind == 3063 ||
+      event.kind == 30166 ||
+      (event.kind >= 5000 && event.kind <= 7000)) {
     return null;
   }
-  // Sin i/I/k/K no hay par que validar (ver Event.tagNames).
-  final nombres = evento.tagNames;
-  if (!nombres.contains('i') &&
-      !nombres.contains('I') &&
-      !nombres.contains('k') &&
-      !nombres.contains('K')) {
+  // No i/I/k/K, no pair to validate (see Event.tagNames).
+  final names = event.tagNames;
+  if (!names.contains('i') &&
+      !names.contains('I') &&
+      !names.contains('k') &&
+      !names.contains('K')) {
     return null;
   }
-  // NIP-84: fuente i sin k obligatorio en destacado 9802.
-  final minusculas = _par(evento, 'i', 'k', exigeK: evento.kind != 9802);
-  if (minusculas != null) return minusculas;
-  return _par(evento, 'I', 'K', exigeK: true);
+  // NIP-84: source `i` without a required `k` on 9802.
+  final lowercase = _pair(event, 'i', 'k', requiresK: event.kind != 9802);
+  if (lowercase != null) return lowercase;
+  return _pair(event, 'I', 'K', requiresK: true);
 }
