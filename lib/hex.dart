@@ -51,36 +51,33 @@ String bytesToHex(List<int> bytes) {
   return String.fromCharCodes(units);
 }
 
-/// Nibble per ASCII code unit; -1 if not a hex character.
-final _nibbles = () {
-  final table = Int8List(128)..fillRange(0, 128, -1);
-  for (var c = 0x30; c <= 0x39; c++) {
-    table[c] = c - 0x30; // 0-9
-  }
-  for (var c = 0x61; c <= 0x66; c++) {
-    table[c] = c - 0x61 + 10; // a-f
-  }
-  for (var c = 0x41; c <= 0x46; c++) {
-    table[c] = c - 0x41 + 10; // A-F
-  }
-  return table;
-}();
-
-/// Hex to bytes through a nibble table over codeUnitAt.
-/// An odd length drops the last character, as before.
-/// A non-hex character throws a [FormatException].
+/// Hex to bytes by arithmetic, no nibble table: for a
+/// validated hex character `c`, `(c & 0xf) + (c >> 6) * 9`
+/// is its nibble ('0'-'9' keep their low bits, 'a'-'f' and
+/// 'A'-'F' add 9). The table version paid two bounds checks
+/// and two table loads per byte; this measured ~0.23 ->
+/// ~0.15 us at 64 characters (id/pubkey) and ~0.44 ->
+/// ~0.30 us at 128 (sig), AOT, alternating rounds
+/// (.tmp/bench_hex_actual.dart). An odd length drops the last
+/// character, as before. A non-hex character throws a
+/// [FormatException] naming the first invalid one.
 Uint8List hexToBytes(String hex) {
   final out = Uint8List(hex.length ~/ 2);
   for (var i = 0; i < out.length; i++) {
     final high = hex.codeUnitAt(i * 2);
     final low = hex.codeUnitAt(i * 2 + 1);
-    final highNibble = high < 128 ? _nibbles[high] : -1;
-    final lowNibble = low < 128 ? _nibbles[low] : -1;
-    if (highNibble < 0 || lowNibble < 0) {
+    final highOk = (high >= 0x30 && high <= 0x39) ||
+        (high >= 0x61 && high <= 0x66) ||
+        (high >= 0x41 && high <= 0x46);
+    final lowOk = (low >= 0x30 && low <= 0x39) ||
+        (low >= 0x61 && low <= 0x66) ||
+        (low >= 0x41 && low <= 0x46);
+    if (!highOk || !lowOk) {
       throw FormatException('carácter hex inválido: '
-          '${String.fromCharCode(highNibble < 0 ? high : low)}');
+          '${String.fromCharCode(!highOk ? high : low)}');
     }
-    out[i] = (highNibble << 4) | lowNibble;
+    out[i] = (((high & 0xf) + (high >> 6) * 9) << 4) |
+        ((low & 0xf) + (low >> 6) * 9);
   }
   return out;
 }

@@ -66,4 +66,32 @@ void main() {
           .join(),
     );
   });
+
+  test('hexToBytes aritmético: todo carácter contra int.parse', () {
+    // La fórmula (c & 0xf) + (c >> 6) * 9 vale solo tras
+    // validar; se barre todo code unit hasta 300 en ambas
+    // posiciones contra la referencia con int.parse.
+    for (var c = 0; c < 300; c++) {
+      final ch = String.fromCharCode(c);
+      final valido = '0123456789abcdefABCDEF'.contains(ch);
+      for (final s in ['${ch}a', 'a$ch']) {
+        if (valido) {
+          expect(hexToBytes(s), [int.parse(s, radix: 16)], reason: s);
+        } else {
+          expect(() => hexToBytes(s), throwsFormatException, reason: s);
+        }
+      }
+    }
+    // El error nombra el primer carácter inválido, como antes.
+    expect(
+      () => hexToBytes('zg'),
+      throwsA(isA<FormatException>()
+          .having((e) => e.message, 'message', contains('z'))),
+    );
+    expect(
+      () => hexToBytes('0g'),
+      throwsA(isA<FormatException>()
+          .having((e) => e.message, 'message', contains('g'))),
+    );
+  });
 }
