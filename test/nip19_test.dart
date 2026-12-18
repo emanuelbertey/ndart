@@ -15,7 +15,7 @@ void main() {
     expect(
         decodeNip19(
                 'npub10elfcs4fr0l0r8af98jlmgdh9c8tcxjvz9qkw038js35mp4dma8qzvjptg')
-            .especial,
+            .special,
         '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e');
     expect(
         encodeNpub(
@@ -25,45 +25,44 @@ void main() {
         'nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5';
     const privada =
         '67dea2ed018072d675f5415ecfaed7d2597555e202d85b3d65ea4e58d2d92ffa';
-    expect(decodeNip19(nsec).especial, privada);
+    expect(decodeNip19(nsec).special, privada);
     expect(encodeNsec(privada), nsec);
 
     final perfil = decodeNip19(
         'nprofile1qqsrhuxx8l9ex335q7he0f09aej04zpazpl0ne2cgukyawd24mayt8gpp4mhxue69uhhytnc9e3k7mgpz4mhxue69uhkg6nzv9ejuumpv34kytnrdaksjlyr9p');
-    expect(perfil.tipo, 'nprofile');
-    expect(perfil.especial, pub);
+    expect(perfil.type, 'nprofile');
+    expect(perfil.special, pub);
     expect(perfil.relays, ['wss://r.x.com', 'wss://djbas.sadkb.com']);
     expect(
-        encodeNprofile(pub,
-            relays: ['wss://r.x.com', 'wss://djbas.sadkb.com']),
+        encodeNprofile(pub, relays: ['wss://r.x.com', 'wss://djbas.sadkb.com']),
         'nprofile1qqsrhuxx8l9ex335q7he0f09aej04zpazpl0ne2cgukyawd24mayt8gpp4mhxue69uhhytnc9e3k7mgpz4mhxue69uhkg6nzv9ejuumpv34kytnrdaksjlyr9p');
   });
 
   test('ida y vuelta: note, nevent, naddr, nrelay', () {
     final note = decodeNip19(encodeNote(pub));
-    expect(note.tipo, 'note');
-    expect(note.especial, pub);
+    expect(note.type, 'note');
+    expect(note.special, pub);
 
     final ev = decodeNip19(encodeNevent(pub,
         relays: ['wss://relay.example'], authorHex: pub, kind: 1));
-    expect(ev.tipo, 'nevent');
-    expect(ev.especial, pub);
+    expect(ev.type, 'nevent');
+    expect(ev.special, pub);
     expect(ev.relays, ['wss://relay.example']);
-    expect(ev.autor, pub);
+    expect(ev.author, pub);
     expect(ev.kind, 1);
 
     final addr = decodeNip19(
         encodeNaddr('mi-articulo', pub, 30023, relays: ['wss://r.x.com']));
-    expect(addr.tipo, 'naddr');
-    expect(addr.especial, 'mi-articulo');
-    expect(addr.autor, pub);
+    expect(addr.type, 'naddr');
+    expect(addr.special, 'mi-articulo');
+    expect(addr.author, pub);
     expect(addr.kind, 30023);
     // d vacío: evento reemplazable normal.
-    expect(decodeNip19(encodeNaddr('', pub, 0)).especial, '');
+    expect(decodeNip19(encodeNaddr('', pub, 0)).special, '');
 
     final relay = decodeNip19(encodeNrelay('wss://r.x.com'));
-    expect(relay.tipo, 'nrelay');
-    expect(relay.especial, 'wss://r.x.com');
+    expect(relay.type, 'nrelay');
+    expect(relay.special, 'wss://r.x.com');
   });
 
   test('TLV desconocido se ignora, mayúsculas totales valen', () {
@@ -71,14 +70,13 @@ void main() {
       0, 32, ...List.filled(32, 7),
       99, 3, 1, 2, 3, // tipo desconocido
     ]);
-    expect(decodeNip19(conExtra).especial, '07' * 32);
-    expect(decodeNip19(encodeNpub(pub).toUpperCase()).especial, pub);
+    expect(decodeNip19(conExtra).special, '07' * 32);
+    expect(decodeNip19(encodeNpub(pub).toUpperCase()).special, pub);
   });
 
   test('rechazos', () {
     // Checksum tocado.
-    expect(() => decodeNip19('${encodeNpub(pub)}q'),
-        throwsFormatException);
+    expect(() => decodeNip19('${encodeNpub(pub)}q'), throwsFormatException);
     // Mezcla de mayúsculas.
     expect(
         () => decodeNip19(
@@ -92,8 +90,7 @@ void main() {
     // TLV truncado y naddr sin author/kind.
     expect(() => decodeNip19(bech32Encode('nevent', [0, 32, 1, 2])),
         throwsFormatException);
-    expect(
-        () => decodeNip19(bech32Encode('naddr', [0, 1, 97])),
+    expect(() => decodeNip19(bech32Encode('naddr', [0, 1, 97])),
         throwsFormatException);
     // Codificar con hex malo o kind fuera de rango.
     expect(() => encodeNpub('xyz'), throwsFormatException);

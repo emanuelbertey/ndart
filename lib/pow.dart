@@ -1,10 +1,3 @@
-/// NIP-13: prueba de trabajo. La dificultad de un evento es la
-/// cantidad de bits cero iniciales de su id (hash NIP-01). Se
-/// mina variando el segundo valor del tag `nonce`; el tercero
-/// compromete la dificultad buscada, para que un spammer que
-/// minó barato y tuvo suerte no pase por minero de dificultad
-/// alta. El relay puede exigir una mínima; 0 = no exige nada.
-///
 /// NIP-13: proof of work. An event's difficulty is the number
 /// of leading zero bits in its id (the NIP-01 hash). Mining
 /// varies the second value of the `nonce` tag; the third value
@@ -17,9 +10,6 @@ import 'keys.dart';
 import 'event.dart';
 import 'hex.dart';
 
-/// Bits cero iniciales del id hex. Ejemplos de la spec:
-/// `000000000e9d...` -> 36, `002f...` -> 10.
-///
 /// Leading zero bits of the hex id. Examples from the spec:
 /// `000000000e9d...` is 36, `002f...` is 10. Counting stops
 /// at the first non-hex character, returning what was counted
@@ -32,7 +22,7 @@ int idDifficulty(String id) {
     if (nibble == 0) {
       total += 4;
     } else {
-      // Ceros antes del primer 1 dentro del nibble.
+      // Zeros before the first 1 inside the nibble.
       total += nibble >= 8
           ? 0
           : nibble >= 4
@@ -46,16 +36,12 @@ int idDifficulty(String id) {
   return total;
 }
 
-/// Dificultad comprometida en el tag `nonce` (tercer valor), o
-/// null si no hay tag o no compromete. -1 si compromete algo
-/// que no es un entero válido.
-///
 /// Difficulty committed in the `nonce` tag (its third value),
 /// or null when there is no such tag or it commits to nothing.
 /// Returns -1 when the committed value is not a valid integer
 /// in the range 0 to 256.
-int? committedDifficulty(Event evento) {
-  for (final t in evento.tags) {
+int? committedDifficulty(Event event) {
+  for (final t in event.tags) {
     if (t.isEmpty || t[0] != 'nonce') continue;
     if (t.length < 3) return null;
     final d = int.tryParse(t[2]);
@@ -64,76 +50,66 @@ int? committedDifficulty(Event evento) {
   return null;
 }
 
-/// null si el evento cumple la dificultad [minima]; motivo
-/// `pow: ...` si no. Con minima 0 no se exige nada (ni nonce).
-/// Con minima > 0 se exige: dificultad real >= minima, tag
-/// nonce con compromiso >= minima (anti-suerte) y dificultad
-/// real >= compromiso (cumplió lo que prometió minar).
-///
-/// Null when the event meets the [minima] difficulty; a
+/// Null when the event meets the [minimum] difficulty; a
 /// `pow: ...` rejection reason otherwise. A minimum of 0
 /// requires nothing (not even a nonce). Above 0 it requires:
-/// real difficulty at least [minima], a `nonce` tag committing
-/// to at least [minima] (anti-luck), and real difficulty at
+/// real difficulty at least [minimum], a `nonce` tag committing
+/// to at least [minimum] (anti-luck), and real difficulty at
 /// least the committed one (it mined what it promised).
-String? powReason(Event evento, int minima) {
-  if (minima <= 0) return null;
-  final real = idDifficulty(evento.id);
-  if (real < minima) {
-    return 'pow: difficulty $real is less than $minima';
+String? powReason(Event event, int minimum) {
+  if (minimum <= 0) return null;
+  final real = idDifficulty(event.id);
+  if (real < minimum) {
+    return 'pow: difficulty $real is less than $minimum';
   }
-  final comprometida = committedDifficulty(evento);
-  if (comprometida == null) {
+  final committed = committedDifficulty(event);
+  if (committed == null) {
     return 'pow: falta dificultad comprometida en tag nonce '
-        '(NIP-13), mínimo $minima';
+        '(NIP-13), mínimo $minimum';
   }
-  if (comprometida < 0) {
+  if (committed < 0) {
     return 'pow: dificultad comprometida inválida en tag nonce (NIP-13)';
   }
-  if (comprometida < minima) {
-    return 'pow: dificultad comprometida $comprometida es menor '
-        'que $minima';
+  if (committed < minimum) {
+    return 'pow: dificultad comprometida $committed es menor '
+        'que $minimum';
   }
-  if (real < comprometida) {
+  if (real < committed) {
     return 'pow: difficulty $real no alcanza la comprometida '
-        '$comprometida';
+        '$committed';
   }
   return null;
 }
 
-/// Mina un evento: varía el nonce hasta que el id tenga al
-/// menos [dificultad] bits cero iniciales y firma una sola vez
-/// al final. El tag queda `["nonce", "<n>", "<dificultad>"]`.
-///
 /// Mines an event: varies the nonce until the id has at least
-/// [dificultad] leading zero bits, signing only once at the
+/// [difficulty] leading zero bits, signing only once at the
 /// end. The resulting tag is `["nonce", "n", "difficulty"]`
 /// with the nonce value and the committed difficulty. Extra
 /// [tags] are kept before the nonce tag; [createdAt] defaults
 /// to the current time in seconds. Expected work doubles with
-/// each extra bit, so keep [dificultad] modest.
-Event minePow(NostrKeys claves,
+/// each extra bit, so keep [difficulty] modest.
+Event minePow(NostrKeys keys,
     {required int kind,
     required String content,
-    required int dificultad,
+    required int difficulty,
     List<List<String>> tags = const [],
     int? createdAt}) {
   final ts = createdAt ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
   for (var nonce = 0;; nonce++) {
-    final conNonce = [
+    final withNonce = [
       ...tags,
-      ['nonce', '$nonce', '$dificultad'],
+      ['nonce', '$nonce', '$difficulty'],
     ];
-    final id = Event.computeId(claves.publicKey, ts, kind, conNonce, content);
-    if (idDifficulty(id) >= dificultad) {
+    final id = Event.computeId(keys.publicKey, ts, kind, withNonce, content);
+    if (idDifficulty(id) >= difficulty) {
       return Event(
         id: id,
-        pubkey: claves.publicKey,
+        pubkey: keys.publicKey,
         createdAt: ts,
         kind: kind,
-        tags: conNonce,
+        tags: withNonce,
         content: content,
-        sig: claves.sign(hexToBytes(id)),
+        sig: keys.sign(hexToBytes(id)),
       );
     }
   }

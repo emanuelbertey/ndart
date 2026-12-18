@@ -109,24 +109,24 @@ List<List<String>> tagsForReferences(String text) {
 
   for (final ref in extractReferences(text)) {
     final e = ref.entity;
-    switch (e.tipo) {
+    switch (e.type) {
       case 'npub':
       case 'nprofile':
-        agregar(['p', e.especial]);
+        agregar(['p', e.special]);
       case 'note':
-        agregar(['q', e.especial]);
+        agregar(['q', e.special]);
       case 'nevent':
         agregar([
           'q',
-          e.especial,
-          if (e.relays.isNotEmpty || e.autor != null)
+          e.special,
+          if (e.relays.isNotEmpty || e.author != null)
             e.relays.isNotEmpty ? e.relays.first : '',
-          if (e.autor != null) e.autor!,
+          if (e.author != null) e.author!,
         ]);
       case 'naddr':
         agregar([
           'q',
-          '${e.kind}:${e.autor}:${e.especial}',
+          '${e.kind}:${e.author}:${e.special}',
           if (e.relays.isNotEmpty) e.relays.first,
         ]);
     }

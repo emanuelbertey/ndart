@@ -1,17 +1,3 @@
-/// NIP-98 Autorización HTTP: el cliente firma un evento efímero
-/// kind 27235 con `content` vacío y tags `u` (URL completa del
-/// pedido, query incluida), `method` (método HTTP en mayúsculas)
-/// y `payload` (SHA-256 hex del body, obligatorio si el body
-/// no está vacío); lo manda base64 en `Authorization: Nostr ...`.
-/// El servidor verifica firma, que `created_at` esté a ±60 s,
-/// y que `u`/`method`/`payload` sean exactamente los del pedido:
-/// un token firmado para otra URL, otro método u otro body no
-/// sirve acá (anti-replay entre pedidos distintos).
-///
-/// Acá se usa para autorizar el RPC NIP-86 (solo admins). El
-/// evento 27235 no se publica por WebSocket: difundirlo regalaría
-/// el token a cualquier suscripto dentro de su ventana de 60 s.
-///
 /// NIP-98 HTTP authorization: the client signs an ephemeral
 /// kind 27235 event with empty `content` and `u` (the full
 /// request URL, query included), `method` (the uppercase HTTP
@@ -38,28 +24,11 @@ import 'hex.dart';
 import 'limits.dart';
 import 'verify.dart';
 
-/// Ventana de validez del token, en segundos (spec NIP-98).
-///
 /// Token validity window, in seconds (NIP-98 spec): the
 /// event's `created_at` must be within this many seconds of
 /// the server clock, in either direction.
 const nip98WindowSeconds = 60;
 
-/// Valida el header `Authorization` NIP-98 de un pedido, todo
-/// menos la firma Schnorr: formato, id, ventana de tiempo y
-/// tags `u`/`method`/`payload` contra el pedido real.
-///
-/// [method] es el método HTTP real (p. ej. `POST`), [urls] las
-/// URLs aceptadas para el tag `u` (la del pedido y sus variantes
-/// ws/http del relay, con path y query), [body] los bytes
-/// exactos recibidos y [now] el reloj del servidor en segundos
-/// unix. Devuelve el evento candidato o null si algo no cierra;
-/// la firma la verifica el llamador (el RPC NIP-86 la manda al
-/// pool de isolates y chequea admin antes: una inundación de
-/// tokens basura no debe costar Schnorr en el hilo principal,
-/// banco/bench_rpc_firma.py). Quién está autorizado (admin,
-/// etc.) también lo decide el llamador.
-///
 /// Validates the NIP-98 `Authorization` header of a request,
 /// everything except the Schnorr signature: header format,
 /// event id, time window, and the `u`, `method` and `payload`
@@ -85,54 +54,48 @@ Event? nip98EventWithoutSignature({
   if (header == null || !header.startsWith('Nostr ')) return null;
   Event? e;
   try {
-    final texto = utf8.decode(base64Decode(header.substring(6)));
-    // Mismo tope de profundidad que el mensaje WS antes de
-    // decodificar (ver limits.dart, maxJsonDepth): el
-    // header no pasa por el rate limit de mensajes.
-    if (jsonTooDeep(texto)) return null;
-    e = Event.fromJson(jsonDecode(texto));
+    final text = utf8.decode(base64Decode(header.substring(6)));
+    // Same depth cap as a WS message, checked before
+    // decoding (see limits.dart, maxJsonDepth): the header
+    // does not go through the message rate limit.
+    if (jsonTooDeep(text)) return null;
+    e = Event.fromJson(jsonDecode(text));
   } catch (_) {
     return null;
   }
   if (e == null || e.kind != 27235 || e.content.isNotEmpty) return null;
-  // Mismo tope que el AUTH NIP-42 antes de hashear (ver
-  // limits.dart, maxAuthSize): el token legítimo trae 3 tags
-  // cortos y uno gigante cobraba el SHA-256 en el hilo principal.
   // Same cap as NIP-42 AUTH before hashing (see limits.dart,
   // maxAuthSize): a legitimate token carries 3 short tags,
   // and a giant one used to charge the SHA-256 to the main
   // isolate.
   if (authTooLarge(e.content, e.tags)) return null;
-  if (e.validateWithoutSignature() != null) return null; // formato + id
+  if (e.validateWithoutSignature() != null) return null; // shape + id
   if ((now - e.createdAt).abs() > nip98WindowSeconds) return null;
 
-  // Un solo tag de cada uno, con exactamente [nombre, valor]:
-  // con duplicados el firmante podría mostrar un valor y que el
-  // servidor lea otro.
   // Exactly one tag of each, shaped [name, value]: with
   // duplicates the signer could show one value while the
   // server reads another.
-  String? unico(String nombre) {
-    String? valor;
+  String? single(String name) {
+    String? value;
     for (final t in e!.tags) {
-      if (t.isEmpty || t[0] != nombre) continue;
-      if (valor != null || t.length != 2) return null;
-      valor = t[1];
+      if (t.isEmpty || t[0] != name) continue;
+      if (value != null || t.length != 2) return null;
+      value = t[1];
     }
-    return valor;
+    return value;
   }
 
-  bool duplicado(String nombre) =>
-      e!.tags.where((t) => t.isNotEmpty && t[0] == nombre).length > 1;
+  bool duplicated(String name) =>
+      e!.tags.where((t) => t.isNotEmpty && t[0] == name).length > 1;
 
-  final u = unico('u');
-  if (u == null || duplicado('u') || !urls.contains(u)) return null;
-  final metodoTag = unico('method');
-  if (metodoTag == null || duplicado('method') || metodoTag != method) {
+  final u = single('u');
+  if (u == null || duplicated('u') || !urls.contains(u)) return null;
+  final methodTag = single('method');
+  if (methodTag == null || duplicated('method') || methodTag != method) {
     return null;
   }
-  final payload = unico('payload');
-  if (duplicado('payload')) return null;
+  final payload = single('payload');
+  if (duplicated('payload')) return null;
   if (body.isNotEmpty && payload == null) return null;
   if (payload != null && payload != sha256.convert(body).toString()) {
     return null;
@@ -140,11 +103,6 @@ Event? nip98EventWithoutSignature({
   return e;
 }
 
-/// Como [nip98EventWithoutSignature] pero verificando también la firma
-/// Schnorr acá mismo, en el isolate que llama. Devuelve la
-/// pubkey firmante o null. Para el camino caliente del relay
-/// (RPC NIP-86) va la versión sin firma + pool de isolates.
-///
 /// Like [nip98EventWithoutSignature], but also verifying the Schnorr
 /// signature right here, on the calling isolate. Returns the
 /// signer's pubkey, or null when the header does not validate.
@@ -163,13 +121,6 @@ String? pubkeyNip98({
   return verifySignature(e.pubkey, hexToBytes(e.id), e.sig) ? e.pubkey : null;
 }
 
-/// URLs aceptadas en el tag `u` para un pedido que llegó a
-/// [host] con [pathQuery] (path + `?query` si vino): las variantes
-/// ws/wss/http/https del relay y la [publicUrl] si está
-/// configurada, todas con el mismo path y query del pedido. En la
-/// raíz también vale la base sin `/` final, que es como firman
-/// los clientes NIP-86 (`u` = URL del relay).
-///
 /// URLs accepted in the `u` tag for a request that arrived at
 /// [host] with [pathQuery] (the path plus `?query` when one
 /// was sent): the relay's ws/wss/http/https variants and
@@ -188,10 +139,10 @@ Set<String> urlsNip98(String host, String pathQuery, String? publicUrl) {
   };
   final urls = <String>{};
   for (final base in bases) {
-    final sinBarra =
+    final noSlash =
         base.endsWith('/') ? base.substring(0, base.length - 1) : base;
-    urls.add('$sinBarra$pathQuery');
-    if (pathQuery == '/') urls.add(sinBarra);
+    urls.add('$noSlash$pathQuery');
+    if (pathQuery == '/') urls.add(noSlash);
   }
   return urls;
 }

@@ -45,9 +45,9 @@ void main() {
   // the text and its decoded entity, so a client can
   // render a name or a preview in place of the URI.
   for (final ref in extractReferences(texto)) {
-    print('${ref.entity.tipo} at ${ref.start}..${ref.end}');
+    print('${ref.entity.type} at ${ref.start}..${ref.end}');
   }
-  print(replaceReferences(texto, (ref) => '@${ref.entity.tipo}'));
+  print(replaceReferences(texto, (ref) => '@${ref.entity.type}'));
 
   // What does not validate stays free text: a bare NIP-19
   // code without the `nostr:` prefix, or a broken URI,

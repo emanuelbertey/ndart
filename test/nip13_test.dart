@@ -1,4 +1,4 @@
-/// Test NIP-13: dificultad = bits cero iniciales del id
+/// Test NIP-13: difficulty = bits cero iniciales del id
 /// (ejemplos de la spec), minado con tag nonce y compromiso,
 /// relay sin exigencia por defecto (min_pow_difficulty 0) y
 /// relay con mínima 12 que rechaza con `pow:` lo no minado,
@@ -77,7 +77,7 @@ void main() {
       expect(ok[3], startsWith('pow:'), reason: '$ok');
     }
 
-    // Sin minar: dificultad casi seguro < 12; si por azar diera
+    // Sin minar: difficulty casi seguro < 12; si por azar diera
     // >= 12 igual cae por falta de compromiso. Ambos son pow:.
     await rechazado(
         Event.create(ana, kind: 1, content: 'sin minar'), 'sin minar');
@@ -95,7 +95,7 @@ void main() {
     expect(r.store.totalCount, 0);
 
     // Minado honesto a 12 con compromiso 12: entra y se guarda.
-    final minado = minePow(ana, kind: 1, content: 'minado', dificultad: 12);
+    final minado = minePow(ana, kind: 1, content: 'minado', difficulty: 12);
     print('minado id=${minado.id} dificultad=${idDifficulty(minado.id)} '
         'tags=${minado.tags}');
     expect(idDifficulty(minado.id), greaterThanOrEqualTo(12));

@@ -25,7 +25,7 @@ void main() {
     claves,
     kind: 1,
     content: 'mined note',
-    dificultad: 12,
+    difficulty: 12,
   );
   print('mined id: ${minado.id}');
   print('difficulty: ${idDifficulty(minado.id)}, '

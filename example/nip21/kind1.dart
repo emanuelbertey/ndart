@@ -42,8 +42,8 @@ void main() {
 
   // A reading client parses the URI back to the entity.
   final decoded = decodeNostrUri(mention);
-  print('URI type: ${decoded.tipo}');
-  print('URI key matches: ${decoded.especial == beto.publicKey}');
+  print('URI type: ${decoded.type}');
+  print('URI key matches: ${decoded.special == beto.publicKey}');
   print('URI relays: ${decoded.relays}');
   print('is a nostr URI: ${isNostrUri(mention)}');
   print('plain text is not: ${isNostrUri('hola')}');

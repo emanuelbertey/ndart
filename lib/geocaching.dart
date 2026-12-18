@@ -321,13 +321,13 @@ String? _foundLogReason(Event event) {
   } catch (_) {
     return null;
   }
-  if (target.tipo != 'naddr' ||
+  if (target.type != 'naddr' ||
       (target.kind != 37516 && target.kind != 37515) ||
-      target.autor == null ||
-      target.especial.isEmpty) {
+      target.author == null ||
+      target.special.isEmpty) {
     return null;
   }
-  return (finder, (target.kind!, target.autor!, target.especial));
+  return (finder, (target.kind!, target.author!, target.special));
 }
 
 String? _verificationReason(Event event) {

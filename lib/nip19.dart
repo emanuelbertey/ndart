@@ -1,9 +1,3 @@
-/// NIP-19: entidades bech32 para mostrar/compartir (npub, nsec,
-/// note, nprofile, nevent, naddr, nrelay). Es librería de cliente:
-/// en el protocolo van hex, nunca estas cadenas. Los compuestos
-/// llevan TLV (tipo 0 special, 1 relay, 2 author, 3 kind u32 BE);
-/// al decodificar, TLV desconocidos se ignoran (spec).
-///
 /// NIP-19: bech32 entities for display and sharing (`npub`,
 /// `nsec`, `note`, `nprofile`, `nevent`, `naddr`, `nrelay`).
 /// This is a client library: the protocol itself carries hex,
@@ -18,25 +12,21 @@ import 'dart:convert';
 import 'bech32.dart';
 import 'hex.dart';
 
-/// Entidad NIP-19 decodificada. [especial] es el hex de 32 bytes
-/// (npub/nsec/note/nprofile/nevent), el `d` (naddr) o la URL
-/// (nrelay).
-///
-/// A decoded NIP-19 entity. [especial] is the 32-byte hex value
+/// A decoded NIP-19 entity. [special] is the 32-byte hex value
 /// (`npub`/`nsec`/`note`/`nprofile`/`nevent`), the `d` tag value
 /// (`naddr`), or the URL (`nrelay`).
 class Nip19 {
   /// Creates a decoded entity; see the class docs for the fields.
-  const Nip19(this.tipo, this.especial,
-      {this.relays = const [], this.autor, this.kind});
+  const Nip19(this.type, this.special,
+      {this.relays = const [], this.author, this.kind});
 
   /// The bech32 prefix: `npub`, `nsec`, `note`, `nprofile`,
   /// `nevent`, `naddr`, or `nrelay`.
-  final String tipo;
+  final String type;
 
   /// The special payload: 32-byte hex, a `d` value, or a URL,
-  /// depending on [tipo].
-  final String especial;
+  /// depending on [type].
+  final String special;
 
   /// Relay hints from the TLV entries, in the order found;
   /// empty for the bare entities.
@@ -44,23 +34,23 @@ class Nip19 {
 
   /// Author public key as hex, when the entity carries one
   /// (`nevent`, `naddr`); otherwise `null`.
-  final String? autor;
+  final String? author;
 
   /// Event kind, when the entity carries one (`nevent`,
   /// `naddr`); otherwise `null`.
   final int? kind;
 }
 
-bool _esHex64(String s) => RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(s);
+bool _isHex64(String s) => RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(s);
 
-List<int> _hex64(String hex, String que) {
-  if (!_esHex64(hex)) {
-    throw FormatException('NIP-19: $que debe ser hex de 64');
+List<int> _hex64(String hex, String what) {
+  if (!_isHex64(hex)) {
+    throw FormatException('NIP-19: $what debe ser hex de 64');
   }
   return hexToBytes(hex.toLowerCase());
 }
 
-String _bare(String tipo, String hex) => bech32Encode(tipo, _hex64(hex, tipo));
+String _bare(String type, String hex) => bech32Encode(type, _hex64(hex, type));
 
 /// Encodes a public key (64 hex characters) as an `npub`.
 /// Throws [FormatException] if the hex is not 64 characters.
@@ -69,17 +59,17 @@ String encodeNpub(String publicKeyHex) => _bare('npub', publicKeyHex);
 /// Encodes a private key (64 hex characters) as an `nsec`.
 /// Throws [FormatException] if the hex is not 64 characters.
 /// Handle the result as a secret: anyone holding it owns the key.
-String encodeNsec(String privadaHex) => _bare('nsec', privadaHex);
+String encodeNsec(String privateKeyHex) => _bare('nsec', privateKeyHex);
 
 /// Encodes an event id (64 hex characters) as a `note`.
 /// Throws [FormatException] if the hex is not 64 characters.
 String encodeNote(String eventIdHex) => _bare('note', eventIdHex);
 
-List<int> _tlv(int tipo, List<int> valor) {
-  if (valor.length > 255) {
-    throw FormatException('NIP-19: TLV $tipo de más de 255 bytes');
+List<int> _tlv(int type, List<int> value) {
+  if (value.length > 255) {
+    throw FormatException('NIP-19: TLV $type de más de 255 bytes');
   }
-  return [tipo, valor.length, ...valor];
+  return [type, value.length, ...value];
 }
 
 List<int> _relaysTlv(List<String> relays) => [
@@ -131,88 +121,84 @@ String encodeNaddr(String d, String authorHex, int kind,
       ..._kindTlv(kind),
     ]);
 
-/// nrelay está deprecado en la spec; se soporta igual.
-///
 /// Encodes a relay URL as an `nrelay`. The spec deprecates this
 /// entity; it is supported anyway for compatibility.
 String encodeNrelay(String url) =>
     bech32Encode('nrelay', _tlv(0, ascii.encode(url)));
 
-/// Decodifica cualquier entidad NIP-19 o lanza FormatException.
-///
 /// Decodes any NIP-19 entity into a [Nip19], or throws
 /// [FormatException] if the string is not a valid entity: bad
 /// checksum, unknown prefix, wrong payload length, truncated or
 /// repeated TLV entries, or an `naddr` without author and kind.
 /// Unknown TLV types are ignored, as the spec requires.
-Nip19 decodeNip19(String texto) {
-  final (tipo, datos) = bech32Decode(texto.trim());
-  if (tipo == 'npub' || tipo == 'nsec' || tipo == 'note') {
-    if (datos.length != 32) {
-      throw FormatException('NIP-19: $tipo debe llevar 32 bytes');
+Nip19 decodeNip19(String text) {
+  final (type, data) = bech32Decode(text.trim());
+  if (type == 'npub' || type == 'nsec' || type == 'note') {
+    if (data.length != 32) {
+      throw FormatException('NIP-19: $type debe llevar 32 bytes');
     }
-    return Nip19(tipo, bytesToHex(datos));
+    return Nip19(type, bytesToHex(data));
   }
-  if (!{'nprofile', 'nevent', 'naddr', 'nrelay'}.contains(tipo)) {
-    throw FormatException('NIP-19: prefijo desconocido $tipo');
+  if (!{'nprofile', 'nevent', 'naddr', 'nrelay'}.contains(type)) {
+    throw FormatException('NIP-19: prefijo desconocido $type');
   }
-  List<int>? especial, autor;
+  List<int>? special, author;
   int? kind;
   final relays = <String>[];
   var i = 0;
-  while (i < datos.length) {
-    if (i + 2 > datos.length || i + 2 + datos[i + 1] > datos.length) {
+  while (i < data.length) {
+    if (i + 2 > data.length || i + 2 + data[i + 1] > data.length) {
       throw const FormatException('NIP-19: TLV truncado');
     }
-    final t = datos[i];
-    final valor = datos.sublist(i + 2, i + 2 + datos[i + 1]);
-    i += 2 + valor.length;
+    final t = data[i];
+    final value = data.sublist(i + 2, i + 2 + data[i + 1]);
+    i += 2 + value.length;
     switch (t) {
       case 0:
-        if (especial != null) {
+        if (special != null) {
           throw const FormatException('NIP-19: special repetido');
         }
-        especial = valor;
+        special = value;
       case 1:
-        relays.add(ascii.decode(valor));
+        relays.add(ascii.decode(value));
       case 2:
-        if (autor != null || valor.length != 32) {
+        if (author != null || value.length != 32) {
           throw const FormatException('NIP-19: author inválido');
         }
-        autor = valor;
+        author = value;
       case 3:
-        if (kind != null || valor.length != 4) {
+        if (kind != null || value.length != 4) {
           throw const FormatException('NIP-19: kind inválido');
         }
-        kind = (valor[0] << 24) | (valor[1] << 16) | (valor[2] << 8) | valor[3];
+        kind = (value[0] << 24) | (value[1] << 16) | (value[2] << 8) | value[3];
       default:
-        break; // TLV desconocido: se ignora, como manda la spec.
+        break; // Unknown TLV: ignored, as the spec requires.
     }
   }
-  if (especial == null) {
-    throw FormatException('NIP-19: $tipo sin special');
+  if (special == null) {
+    throw FormatException('NIP-19: $type sin special');
   }
-  switch (tipo) {
+  switch (type) {
     case 'nprofile':
-      if (especial.length != 32) {
+      if (special.length != 32) {
         throw const FormatException('NIP-19: nprofile sin pubkey de 32');
       }
-      return Nip19(tipo, bytesToHex(especial), relays: relays);
+      return Nip19(type, bytesToHex(special), relays: relays);
     case 'nevent':
-      if (especial.length != 32) {
+      if (special.length != 32) {
         throw const FormatException('NIP-19: nevent sin id de 32');
       }
-      return Nip19(tipo, bytesToHex(especial),
+      return Nip19(type, bytesToHex(special),
           relays: relays,
-          autor: autor == null ? null : bytesToHex(autor),
+          author: author == null ? null : bytesToHex(author),
           kind: kind);
     case 'naddr':
-      if (autor == null || kind == null) {
+      if (author == null || kind == null) {
         throw const FormatException('NIP-19: naddr exige author y kind');
       }
-      return Nip19(tipo, utf8.decode(especial),
-          relays: relays, autor: bytesToHex(autor), kind: kind);
+      return Nip19(type, utf8.decode(special),
+          relays: relays, author: bytesToHex(author), kind: kind);
     default: // nrelay
-      return Nip19(tipo, ascii.decode(especial), relays: relays);
+      return Nip19(type, ascii.decode(special), relays: relays);
   }
 }

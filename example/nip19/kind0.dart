@@ -39,10 +39,10 @@ void main() {
   // Decoding either form gives the key back; the nprofile
   // also returns the relay hints.
   final fromNpub = decodeNip19(npub);
-  print('npub type: ${fromNpub.tipo}');
-  print('npub key matches: ${fromNpub.especial == ana.publicKey}');
+  print('npub type: ${fromNpub.type}');
+  print('npub key matches: ${fromNpub.special == ana.publicKey}');
   final fromNprofile = decodeNip19(nprofile);
-  print('nprofile type: ${fromNprofile.tipo}');
-  print('nprofile key matches: ${fromNprofile.especial == ana.publicKey}');
+  print('nprofile type: ${fromNprofile.type}');
+  print('nprofile key matches: ${fromNprofile.special == ana.publicKey}');
   print('nprofile relays: ${fromNprofile.relays}');
 }

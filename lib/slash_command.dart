@@ -1,21 +1,3 @@
-/// NIP-CD comandos slash, parte relay + librería de
-/// ejecutor: un servicio publica su definición direccionable
-/// kind 31992 (`d`, `command` sin `/`, `title`,
-/// `description`, `arg` ordenados y alcances `s`), el
-/// usuario guarda los instalados en la lista NIP-51 kind
-/// 10992 (ítems `a` a definiciones 31992) y la invocación
-/// es texto plano al principio del `content` de cualquier
-/// evento, sin tags: el relay la guarda/difunde como
-/// cualquier evento y NO ejecuta nada (ejecutar es del
-/// servicio dueño de la definición; un cliente sin soporte
-/// manda el texto igual). Acá se valida la forma de
-/// 31992/10992 y, para el ejecutor, se parsea la invocación
-/// contra una definición (calificador `@nostr:npub…` o
-/// pelado, argumentos tipados, `text` consume el resto) y
-/// se comprueba el alcance (`kind:`/`relay:`/`author:`/
-/// `tag:` combinan como filtro: mismo tipo = alternativas,
-/// tipos distintos = todos, ausente = sin restricción).
-///
 /// NIP-CD slash commands, relay side plus executor
 /// library: a service publishes its addressable kind
 /// 31992 definition (`d`, `command` without `/`, `title`,
@@ -41,8 +23,8 @@ import 'event.dart';
 import 'nip19.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
-final _sinBlancos = RegExp(r'^\S+$');
-const _tiposArg = {
+final _noWhitespace = RegExp(r'^\S+$');
+const _argTypes = {
   'pubkey',
   'event',
   'address',
@@ -55,44 +37,41 @@ const _tiposArg = {
 };
 const _bool = {'true', 'false', 'yes', 'no', '1', '0', 't', 'f', 'y', 'n'};
 
-bool _urlWsValida(String valor) {
-  final uri = Uri.tryParse(valor);
+bool _isValidWsUrl(String value) {
+  final uri = Uri.tryParse(value);
   return uri != null &&
       (uri.scheme == 'ws' || uri.scheme == 'wss') &&
       uri.host.isNotEmpty &&
-      !valor.contains(RegExp(r'\s'));
+      !value.contains(RegExp(r'\s'));
 }
 
-/// Un alcance `s` bien formado: `kind:<0-65535>`,
-/// `relay:<ws(s)://…>`, `author:<hex64>`, `tag:<nombre>` o
-/// `tag:<nombre>:<valor>` (el valor puede llevar `:`).
-bool _alcanceValido(String valor) {
-  final corte = valor.indexOf(':');
-  if (corte <= 0) return false;
-  final tipo = valor.substring(0, corte);
-  final resto = valor.substring(corte + 1);
-  switch (tipo) {
+/// A well-formed `s` scope: `kind:<0-65535>`,
+/// `relay:<ws(s)://...>`, `author:<hex64>`, `tag:<name>` or
+/// `tag:<name>:<value>` (the value may contain `:`).
+bool _isValidScope(String value) {
+  final cut = value.indexOf(':');
+  if (cut <= 0) return false;
+  final type = value.substring(0, cut);
+  final rest = value.substring(cut + 1);
+  switch (type) {
     case 'kind':
-      final kind = int.tryParse(resto);
-      return kind != null && kind >= 0 && kind <= 65535 && resto == '$kind';
+      final kind = int.tryParse(rest);
+      return kind != null && kind >= 0 && kind <= 65535 && rest == '$kind';
     case 'relay':
-      return _urlWsValida(resto);
+      return _isValidWsUrl(rest);
     case 'author':
-      return _hex64.hasMatch(resto);
+      return _hex64.hasMatch(rest);
     case 'tag':
-      final corte2 = resto.indexOf(':');
-      final nombre = corte2 < 0 ? resto : resto.substring(0, corte2);
-      if (!_sinBlancos.hasMatch(nombre)) return false;
-      // Con valor: no vacío (tag:h: a secas no acota nada).
-      return corte2 < 0 || resto.substring(corte2 + 1).isNotEmpty;
+      final corte2 = rest.indexOf(':');
+      final name = corte2 < 0 ? rest : rest.substring(0, corte2);
+      if (!_noWhitespace.hasMatch(name)) return false;
+      // With a value: non-empty (a bare tag:h: bounds nothing).
+      return corte2 < 0 || rest.substring(corte2 + 1).isNotEmpty;
     default:
       return false;
   }
 }
 
-/// null si no es definición/lista NIP-CD o si está bien
-/// formada; motivo de rechazo si no.
-///
 /// Validates the shape of a NIP-CD definition (kind
 /// 31992) or installed-commands list (kind 10992).
 /// Returns `null` when the event is neither of those
@@ -107,142 +86,141 @@ bool _alcanceValido(String valor) {
 /// optional non-text argument, a single `text` argument
 /// last, options only for `enum`) and well-formed,
 /// non-repeated `s` scopes.
-String? invalidSlashCommandReason(Event evento) {
-  if (evento.kind != 31992 && evento.kind != 10992) return null;
-  List<List<String>> tags(String nombre) => [
-        for (final t in evento.tags)
-          if (t.isNotEmpty && t[0] == nombre) t
+String? invalidSlashCommandReason(Event event) {
+  if (event.kind != 31992 && event.kind != 10992) return null;
+  List<List<String>> tags(String name) => [
+        for (final t in event.tags)
+          if (t.isNotEmpty && t[0] == name) t
       ];
-  String invalido(String detalle) => 'invalid: $detalle (NIP-CD)';
+  String invalid(String detail) => 'invalid: $detail (NIP-CD)';
 
-  if (evento.kind == 10992) {
-    // Instalados: la forma de ítem `a` ya la valida NIP-51;
-    // acá se cierra lo propio de CD: cada `a` apunta a una
-    // definición 31992 con `d` no vacío, hint ws(s) opcional
-    // y sin repetir. Lista vacía = desinstalar todos.
-    final vistos = <String>{};
+  if (event.kind == 10992) {
+    // Installed commands: NIP-51 already validates the `a`
+    // item shape; here the CD-specific part is closed: each
+    // `a` points at a 31992 definition with a non-empty `d`,
+    // an optional ws(s) hint, and no repeats. An empty list
+    // uninstalls everything.
+    final seen = <String>{};
     for (final tag in tags('a')) {
       if (tag.length < 2 || tag.length > 3) {
-        return invalido('ítem a de 10992 debe ser '
+        return invalid('ítem a de 10992 debe ser '
             '[a, coordenada, relay?]');
       }
-      final partes = tag[1].split(':');
-      if (partes.length < 3 ||
-          partes[0] != '31992' ||
-          !_hex64.hasMatch(partes[1]) ||
-          partes.sublist(2).join(':').isEmpty) {
-        return invalido('ítem a de 10992 debe apuntar a '
+      final parts = tag[1].split(':');
+      if (parts.length < 3 ||
+          parts[0] != '31992' ||
+          !_hex64.hasMatch(parts[1]) ||
+          parts.sublist(2).join(':').isEmpty) {
+        return invalid('ítem a de 10992 debe apuntar a '
             '31992:<pubkey>:<d>');
       }
-      if (tag.length == 3 && !_urlWsValida(tag[2])) {
-        return invalido('hint de ítem a en 10992 debe ser '
+      if (tag.length == 3 && !_isValidWsUrl(tag[2])) {
+        return invalid('hint de ítem a en 10992 debe ser '
             'URL ws(s)');
       }
-      if (!vistos.add(tag[1])) {
-        return invalido('comando instalado repetido en 10992');
+      if (!seen.add(tag[1])) {
+        return invalid('comando instalado repetido en 10992');
       }
     }
     return null;
   }
 
-  // Definición 31992 direccionable: `d` único no vacío.
+  // Addressable 31992 definition: a single non-empty `d`.
   final ds = tags('d');
   if (ds.length != 1 || ds.single.length != 2 || ds.single[1].isEmpty) {
-    return invalido('definición 31992 exige un tag d no vacío');
+    return invalid('definición 31992 exige un tag d no vacío');
   }
-  for (final nombre in ['command', 'title', 'description']) {
-    final encontrados = tags(nombre);
-    if (encontrados.length != 1 ||
-        encontrados.single.length != 2 ||
-        encontrados.single[1].trim().isEmpty) {
-      return invalido('definición 31992 exige un tag $nombre no vacío');
+  for (final name in ['command', 'title', 'description']) {
+    final found = tags(name);
+    if (found.length != 1 ||
+        found.single.length != 2 ||
+        found.single[1].trim().isEmpty) {
+      return invalid('definición 31992 exige un tag $name no vacío');
     }
   }
-  // El disparador va sin `/` y sin blancos ni `@`: la
-  // invocación se corta en el primer blanco y en el `@`
-  // del calificador, así que con eso nunca matchearía.
-  final comando = tags('command').single[1];
-  if (comando.startsWith('/') || comando.contains(RegExp(r'[\s@]'))) {
-    return invalido('command de 31992 va sin / inicial, '
+  // The trigger has no `/`, whitespace or `@`: an
+  // invocation is cut at the first whitespace and at the
+  // qualifier `@`, so it would never match with those.
+  final command = tags('command').single[1];
+  if (command.startsWith('/') || command.contains(RegExp(r'[\s@]'))) {
+    return invalid('command de 31992 va sin / inicial, '
         'sin blancos ni @');
   }
 
-  // Argumentos posicionales: requeridos primero, a lo sumo
-  // un opcional que no sea texto y un solo `text`, último
-  // (consume el resto de la invocación).
-  final nombres = <String>{};
-  var vioOpcional = false;
-  var opcionalesNoTexto = 0;
+  // Positional arguments: required first, at most one
+  // optional non-text argument, and a single `text` last
+  // (it consumes the rest of the invocation).
+  final names = <String>{};
+  var sawOptional = false;
+  var optionalNonText = 0;
   final args = tags('arg');
   for (var i = 0; i < args.length; i++) {
     final tag = args[i];
     if (tag.length < 5) {
-      return invalido('arg de 31992 debe ser '
+      return invalid('arg de 31992 debe ser '
           '[arg, nombre, tipo, required|optional, etiqueta, '
           'opciones…]');
     }
-    final [_, nombre, tipo, exigencia, etiqueta, ..._] = tag;
-    if (!_sinBlancos.hasMatch(nombre) || !nombres.add(nombre)) {
-      return invalido('nombre de arg repetido o con blancos '
-          'en 31992: $nombre');
+    final [_, name, type, requirement, label, ..._] = tag;
+    if (!_noWhitespace.hasMatch(name) || !names.add(name)) {
+      return invalid('nombre de arg repetido o con blancos '
+          'en 31992: $name');
     }
-    if (!_tiposArg.contains(tipo)) {
-      return invalido('tipo de arg desconocido en 31992: $tipo');
+    if (!_argTypes.contains(type)) {
+      return invalid('tipo de arg desconocido en 31992: $type');
     }
-    if (exigencia != 'required' && exigencia != 'optional') {
-      return invalido('arg de 31992 debe ser required u '
-          'optional: $nombre');
+    if (requirement != 'required' && requirement != 'optional') {
+      return invalid('arg de 31992 debe ser required u '
+          'optional: $name');
     }
-    if (etiqueta.trim().isEmpty) {
-      return invalido('arg de 31992 sin etiqueta: $nombre');
+    if (label.trim().isEmpty) {
+      return invalid('arg de 31992 sin etiqueta: $name');
     }
-    final opciones = tag.sublist(5);
-    if (tipo == 'enum') {
-      if (opciones.isEmpty ||
-          opciones.any((o) => !_sinBlancos.hasMatch(o)) ||
-          opciones.toSet().length != opciones.length) {
-        return invalido('arg enum de 31992 exige opciones '
-            'sin blancos ni repetir: $nombre');
+    final options = tag.sublist(5);
+    if (type == 'enum') {
+      if (options.isEmpty ||
+          options.any((o) => !_noWhitespace.hasMatch(o)) ||
+          options.toSet().length != options.length) {
+        return invalid('arg enum de 31992 exige opciones '
+            'sin blancos ni repetir: $name');
       }
-    } else if (opciones.isNotEmpty) {
-      return invalido('solo un arg enum lleva opciones en '
-          '31992: $nombre');
+    } else if (options.isNotEmpty) {
+      return invalid('solo un arg enum lleva opciones en '
+          '31992: $name');
     }
-    if (tipo == 'text' && i != args.length - 1) {
-      return invalido('arg text de 31992 va último: $nombre');
+    if (type == 'text' && i != args.length - 1) {
+      return invalid('arg text de 31992 va último: $name');
     }
-    if (exigencia == 'optional') {
-      vioOpcional = true;
-      if (tipo != 'text' && ++opcionalesNoTexto > 1) {
-        return invalido('a lo sumo un arg opcional no-texto '
+    if (requirement == 'optional') {
+      sawOptional = true;
+      if (type != 'text' && ++optionalNonText > 1) {
+        return invalid('a lo sumo un arg opcional no-texto '
             'en 31992');
       }
-    } else if (vioOpcional) {
-      return invalido('arg required después de uno optional '
-          'en 31992: $nombre');
+    } else if (sawOptional) {
+      return invalid('arg required después de uno optional '
+          'en 31992: $name');
     }
   }
 
-  final alcances = <String>{};
+  final scopes = <String>{};
   for (final tag in tags('s')) {
-    if (tag.length != 2 || !_alcanceValido(tag[1])) {
-      return invalido('alcance s inválido en 31992: '
+    if (tag.length != 2 || !_isValidScope(tag[1])) {
+      return invalid('alcance s inválido en 31992: '
           '${tag.length > 1 ? tag[1] : ''}');
     }
-    if (!alcances.add(tag[1])) {
-      return invalido('alcance s repetido en 31992: ${tag[1]}');
+    if (!scopes.add(tag[1])) {
+      return invalid('alcance s repetido en 31992: ${tag[1]}');
     }
   }
   return null;
 }
 
-/// Un argumento declarado en una definición 31992.
-///
 /// One argument declared in a kind 31992 definition,
 /// mirroring a single `arg` tag: `[arg, name, type,
 /// required|optional, label, options...]`.
 class SlashArgument {
-  /// Creates an argument declaration; [opciones] is only
+  /// Creates an argument declaration; [options] is only
   /// used by `enum` arguments.
   const SlashArgument(this.name, this.type, this.required, this.label,
       [this.options = const []]);
@@ -266,17 +244,13 @@ class SlashArgument {
   final List<String> options;
 }
 
-/// Definición 31992 parseada, lista para matchear
-/// invocaciones. Se construye de un evento ya validado.
-///
 /// A parsed kind 31992 definition, ready to match
 /// invocations against. Build it from an event that
 /// already passed [invalidSlashCommandReason], with
 /// [SlashDefinition.fromEvent].
 class SlashDefinition {
   /// Creates a definition from its already-parsed parts.
-  const SlashDefinition(
-      this.author, this.command, this.arguments, this.scopes);
+  const SlashDefinition(this.author, this.command, this.arguments, this.scopes);
 
   /// Pubkey of the service that owns the command, as
   /// lowercase hex; the `@nostr:npub...` qualifier of an
@@ -295,35 +269,30 @@ class SlashDefinition {
   /// [slashScopeIncludes].
   final List<String> scopes;
 
-  /// Parses a validated kind 31992 [evento] into a
+  /// Parses a validated kind 31992 [event] into a
   /// definition: author from the event pubkey, trigger
   /// from the `command` tag, arguments from the `arg`
   /// tags in order and scopes from the `s` tags.
-  factory SlashDefinition.fromEvent(Event evento) {
-    String unico(String nombre) =>
-        evento.tags.firstWhere((t) => t.isNotEmpty && t[0] == nombre)[1];
+  factory SlashDefinition.fromEvent(Event event) {
+    String single(String name) =>
+        event.tags.firstWhere((t) => t.isNotEmpty && t[0] == name)[1];
     return SlashDefinition(
-      evento.pubkey,
-      unico('command'),
+      event.pubkey,
+      single('command'),
       [
-        for (final t in evento.tags)
+        for (final t in event.tags)
           if (t.isNotEmpty && t[0] == 'arg')
             SlashArgument(t[1], t[2], t[3] == 'required', t[4], t.sublist(5)),
       ],
       [
-        for (final t in evento.tags)
+        for (final t in event.tags)
           if (t.isNotEmpty && t[0] == 's') t[1],
       ],
     );
   }
 }
 
-/// ¿El alcance de la definición incluye a este evento?
-/// [relayUrl] es el relay donde escucha el ejecutor; si la
-/// definición acota por `relay:` y no se sabe cuál es, no
-/// incluye (el ejecutor solo escucha en esa URL).
-///
-/// Whether the definition's scope includes [evento].
+/// Whether the definition's scope includes [event].
 /// Scopes combine like a filter: values of the same type
 /// (and, for `tag:`, of the same tag name) are
 /// alternatives, while different types must all match;
@@ -332,31 +301,31 @@ class SlashDefinition {
 /// the definition is scoped by `relay:` and that URL is
 /// unknown, the event is not included, since the
 /// executor only listens at that URL.
-bool slashScopeIncludes(SlashDefinition definicion, Event evento,
+bool slashScopeIncludes(SlashDefinition definition, Event event,
     {String? relayUrl}) {
-  final porTipo = <String, List<String>>{};
-  for (final alcance in definicion.scopes) {
-    final corte = alcance.indexOf(':');
-    final tipo = alcance.substring(0, corte);
-    final resto = alcance.substring(corte + 1);
-    // Los tag: se agrupan por nombre de tag, no todos juntos.
-    final clave = tipo == 'tag' ? 'tag:${resto.split(':').first}' : tipo;
-    porTipo.putIfAbsent(clave, () => []).add(resto);
+  final byType = <String, List<String>>{};
+  for (final scope in definition.scopes) {
+    final cut = scope.indexOf(':');
+    final type = scope.substring(0, cut);
+    final rest = scope.substring(cut + 1);
+    // tag: scopes group by tag name, not all together.
+    final key = type == 'tag' ? 'tag:${rest.split(':').first}' : type;
+    byType.putIfAbsent(key, () => []).add(rest);
   }
-  for (final entrada in porTipo.entries) {
-    final valores = entrada.value;
-    final ok = switch (entrada.key) {
-      'kind' => valores.contains('${evento.kind}'),
-      'author' => valores.contains(evento.pubkey),
-      'relay' => relayUrl != null && valores.contains(relayUrl),
-      _ => valores.any((resto) {
-          final corte = resto.indexOf(':');
-          final nombre = corte < 0 ? resto : resto.substring(0, corte);
-          final valor = corte < 0 ? null : resto.substring(corte + 1);
-          return evento.tags.any((t) =>
+  for (final entry in byType.entries) {
+    final values = entry.value;
+    final ok = switch (entry.key) {
+      'kind' => values.contains('${event.kind}'),
+      'author' => values.contains(event.pubkey),
+      'relay' => relayUrl != null && values.contains(relayUrl),
+      _ => values.any((rest) {
+          final cut = rest.indexOf(':');
+          final name = cut < 0 ? rest : rest.substring(0, cut);
+          final value = cut < 0 ? null : rest.substring(cut + 1);
+          return event.tags.any((t) =>
               t.length >= 2 &&
-              t[0] == nombre &&
-              (valor == null ? t[1].isNotEmpty : t[1] == valor));
+              t[0] == name &&
+              (value == null ? t[1].isNotEmpty : t[1] == value));
         }),
     };
     if (!ok) return false;
@@ -364,38 +333,30 @@ bool slashScopeIncludes(SlashDefinition definicion, Event evento,
   return true;
 }
 
-bool _valorArgValido(SlashArgument arg, String valor) {
-  bool entidad(Set<String> tipos) {
-    final pelado = valor.startsWith('nostr:') ? valor.substring(6) : valor;
+bool _isValidArgValue(SlashArgument arg, String value) {
+  bool entity(Set<String> types) {
+    final bare = value.startsWith('nostr:') ? value.substring(6) : value;
     try {
-      return tipos.contains(decodeNip19(pelado).tipo);
+      return types.contains(decodeNip19(bare).type);
     } catch (_) {
       return false;
     }
   }
 
   return switch (arg.type) {
-    'pubkey' => _hex64.hasMatch(valor) || entidad({'npub', 'nprofile'}),
-    'event' => _hex64.hasMatch(valor) || entidad({'note', 'nevent'}),
-    'address' => entidad({'naddr'}),
-    'relay' => _urlWsValida(valor),
-    'number' => RegExp(r'^[0-9]+$').hasMatch(valor),
-    'bool' => _bool.contains(valor),
-    'enum' => arg.options.contains(valor),
-    _ => _sinBlancos.hasMatch(valor), // word
+    'pubkey' => _hex64.hasMatch(value) || entity({'npub', 'nprofile'}),
+    'event' => _hex64.hasMatch(value) || entity({'note', 'nevent'}),
+    'address' => entity({'naddr'}),
+    'relay' => _isValidWsUrl(value),
+    'number' => RegExp(r'^[0-9]+$').hasMatch(value),
+    'bool' => _bool.contains(value),
+    'enum' => arg.options.contains(value),
+    _ => _noWhitespace.hasMatch(value), // word
   };
 }
 
-/// Invocación parseada contra una definición: valores por
-/// nombre de argumento (el `text`, si vino, va en su
-/// nombre con el resto verbatim). Null si el content no es
-/// una invocación de esta definición: no empieza en el
-/// índice 0 con `/<comando>`, el calificador apunta a otro
-/// ejecutor, falta un requerido, un valor no es de su tipo
-/// o sobran tokens. Eso es texto común, no un error.
-///
-/// Parses [evento]'s content as an invocation of
-/// [definicion], returning the argument values keyed by
+/// Parses [event]'s content as an invocation of
+/// [definition], returning the argument values keyed by
 /// argument name (a `text` argument, when present, holds
 /// the rest of the content verbatim). Returns `null`
 /// when the content is not an invocation of this
@@ -408,59 +369,56 @@ bool _valorArgValido(SlashArgument arg, String valor) {
 /// `@npub...`, and typed values accept the NIP-19 forms
 /// for their type (`npub`/`nprofile`, `note`/`nevent`,
 /// `naddr`), with an optional `nostr:` prefix.
-Map<String, String>? slashInvocation(
-    SlashDefinition definicion, Event evento) {
-  final content = evento.content;
-  final prefijo = '/${definicion.command}';
-  if (!content.startsWith(prefijo)) return null;
-  var resto = content.substring(prefijo.length);
+Map<String, String>? slashInvocation(SlashDefinition definition, Event event) {
+  final content = event.content;
+  final prefix = '/${definition.command}';
+  if (!content.startsWith(prefix)) return null;
+  var rest = content.substring(prefix.length);
 
-  if (resto.startsWith('@')) {
-    // Calificador: @nostr:npub… o @npub… pelado; termina
-    // donde termina el alfabeto bech32.
-    var token = resto.substring(1);
+  if (rest.startsWith('@')) {
+    // Qualifier: @nostr:npub... or a bare @npub...; it ends
+    // where the bech32 alphabet ends.
+    var token = rest.substring(1);
     if (token.startsWith('nostr:')) token = token.substring(6);
-    final fin = token.indexOf(RegExp(r'[^a-z0-9]'));
-    final npub = fin < 0 ? token : token.substring(0, fin);
+    final end = token.indexOf(RegExp(r'[^a-z0-9]'));
+    final npub = end < 0 ? token : token.substring(0, end);
     try {
-      final entidad = decodeNip19(npub);
-      if (entidad.tipo != 'npub' || entidad.especial != definicion.author) {
+      final entity = decodeNip19(npub);
+      if (entity.type != 'npub' || entity.special != definition.author) {
         return null;
       }
     } catch (_) {
       return null;
     }
-    resto = resto.substring(resto.length - (token.length - npub.length));
+    rest = rest.substring(rest.length - (token.length - npub.length));
   }
-  if (resto.isNotEmpty && !resto.startsWith(RegExp(r'\s'))) {
-    return null; // /banana no invoca /ban
+  if (rest.isNotEmpty && !rest.startsWith(RegExp(r'\s'))) {
+    return null; // /banana does not invoke /ban
   }
-  resto = resto.replaceFirst(RegExp(r'^\s+'), '');
+  rest = rest.replaceFirst(RegExp(r'^\s+'), '');
 
-  final valores = <String, String>{};
-  for (final arg in definicion.arguments) {
+  final values = <String, String>{};
+  for (final arg in definition.arguments) {
     if (arg.type == 'text') {
-      if (resto.isEmpty) {
+      if (rest.isEmpty) {
         if (arg.required) return null;
       } else {
-        valores[arg.name] = resto;
+        values[arg.name] = rest;
       }
-      resto = '';
+      rest = '';
       break;
     }
-    if (resto.isEmpty) {
+    if (rest.isEmpty) {
       if (arg.required) return null;
       continue;
     }
-    final corte = resto.indexOf(RegExp(r'\s'));
-    final token = corte < 0 ? resto : resto.substring(0, corte);
-    if (!_valorArgValido(arg, token)) return null;
-    valores[arg.name] = token;
-    resto = corte < 0
-        ? ''
-        : resto.substring(corte).replaceFirst(RegExp(r'^\s+'), '');
+    final cut = rest.indexOf(RegExp(r'\s'));
+    final token = cut < 0 ? rest : rest.substring(0, cut);
+    if (!_isValidArgValue(arg, token)) return null;
+    values[arg.name] = token;
+    rest = cut < 0 ? '' : rest.substring(cut).replaceFirst(RegExp(r'^\s+'), '');
   }
-  // Tokens de más sin arg text que los consuma: no parsea.
-  if (resto.isNotEmpty) return null;
-  return valores;
+  // Extra tokens with no text arg to consume them: no parse.
+  if (rest.isNotEmpty) return null;
+  return values;
 }

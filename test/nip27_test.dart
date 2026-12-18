@@ -29,13 +29,13 @@ void main() {
         'nostr:nprofile1qqszclxx9f5haga8sfjjrulaxncvkfekj097t6f3pu65f86rvg49ehqj6f9dh';
     final refs = extractReferences(texto);
     expect(refs, hasLength(1));
-    expect(refs.single.entity.tipo, 'nprofile');
-    expect(refs.single.entity.especial,
+    expect(refs.single.entity.type, 'nprofile');
+    expect(refs.single.entity.special,
         '2c7cc62a697ea3a7826521f3fd34f0cb273693cbe5e9310f35449f43622a5cdc');
     expect(
         texto.substring(refs.single.start, refs.single.end), refs.single.uri);
     expect(tagsForReferences(texto), [
-      ['p', refs.single.entity.especial]
+      ['p', refs.single.entity.special]
     ]);
 
     // Puntuación y paréntesis pegados no entran en la URI; dos
@@ -47,16 +47,18 @@ void main() {
     ]);
     expect(
         replaceReferences(
-            conPuntos, (r) => '@${r.entity.especial.substring(0, 4)}'),
+            conPuntos, (r) => '@${r.entity.special.substring(0, 4)}'),
         'hola (@3bf0), y otra vez @3bf0.');
 
     // Citas: note pelado, nevent con relay+autor, naddr como
     // coordenada q, nrelay sin tag.
     final cita = 'mirá ${uriNote(otra)} y '
-        '${uriNevent(pub, relays: ['wss://r.x.com'], authorHex: otra, kind: 1)} '
+        '${uriNevent(pub, relays: [
+              'wss://r.x.com'
+            ], authorHex: otra, kind: 1)} '
         'y ${uriNaddr('mi-articulo', pub, 30023)} y '
         '${uriNostr(encodeNrelay('wss://r.x.com'))}';
-    expect(extractReferences(cita).map((r) => r.entity.tipo),
+    expect(extractReferences(cita).map((r) => r.entity.type),
         ['note', 'nevent', 'naddr', 'nrelay']);
     expect(tagsForReferences(cita), [
       ['q', otra],

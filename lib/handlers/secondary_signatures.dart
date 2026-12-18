@@ -38,13 +38,13 @@ List<Future<void>>? sendSecondarySignatures(
   // Delegation token (any kind): cheap shape check in
   // delegation.dart; the conditions against kind/created_at
   // are tested by the validator outside the cache, as always.
-  final token = tokenDelegacion(event);
-  if (token != null && cachedDelegationToken(token.clave) == null) {
+  final token = delegationToken(event);
+  if (token != null && cachedDelegationToken(token.key) == null) {
     final signature =
-        pool.verify(token.delegante, bytesToHex(token.resumen), token.token);
+        pool.verify(token.delegator, bytesToHex(token.digest), token.token);
     if (signature == null) return null;
     futures.add(signature.then((result) =>
-        cacheDelegationToken(token.clave, result == SignatureResult.valid)));
+        cacheDelegationToken(token.key, result == SignatureResult.valid)));
   }
 
   // Embedded event: a single place depending on the kind, the
