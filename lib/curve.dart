@@ -369,16 +369,26 @@ final _four = BigInt.from(4);
 final _eight = BigInt.from(8);
 
 /// Jacobian doubling for a = 0 (secp256k1), with as few
-/// reductions modulo [p] as possible: each `% p` is a
-/// division and they dominate the cost (256 doublings per
-/// multiplication). Inputs have x, y and z in [0, p).
+/// reductions modulo [p] as possible: they dominate the
+/// cost (128 doublings per GLV multiplication). Inputs
+/// have x, y and z in [0, p). The lazy reductions here and
+/// in [_addAffine] (terms left unreduced where the outer
+/// [_reduce] already covers them) measured, before/after
+/// in alternating AOT rounds of the signature bench,
+/// `verifySignature` ~961 to ~873 us and `multiply(e, P)`
+/// ~740 to ~698 us, same results.
 (BigInt, BigInt, BigInt) _double(BigInt x, BigInt y, BigInt z) {
   if (z == BigInt.zero || y == BigInt.zero) {
     return (BigInt.zero, BigInt.one, BigInt.zero);
   }
   final a = _reduce(x * x);
   final b = _reduce(y * y);
-  final c = _reduce(b * b);
+  // c stays unreduced: it only feeds y3 below, whose outer
+  // _reduce covers the whole expression (e * (d - x3) is in
+  // (-3p^2, 3p^2) and 8c in [0, 8p^2), so the difference is
+  // inside _reduce's |x| < 16p^2 domain). One reduction saved
+  // per doubling, 128 per GLV multiplication.
+  final c = b * b;
   var d = _reduce(x * b) * _four;
   if (d >= p) d -= p;
   if (d >= p) d -= p;
@@ -418,7 +428,10 @@ final _eight = BigInt.from(8);
   if (x3 < BigInt.zero) x3 += _three * p;
   if (x3 >= p) x3 -= p;
   if (x3 >= p) x3 -= p;
-  final y3 = _reduce(r * (v - x3) - BigInt.two * _reduce(y * j));
+  // No inner _reduce on y * j: r * (v - x3) is in
+  // (-2p^2, 2p^2) and 2yj in [0, 2p^2), so the outer
+  // _reduce's |x| < 16p^2 domain covers the difference.
+  final y3 = _reduce(r * (v - x3) - BigInt.two * y * j);
   var z3 = _reduce(z * h) * BigInt.two;
   if (z3 >= p) z3 -= p;
   return (x3, y3, z3);
@@ -451,7 +464,8 @@ final _eight = BigInt.from(8);
   if (x3 < BigInt.zero) x3 += _three * p;
   if (x3 >= p) x3 -= p;
   if (x3 >= p) x3 -= p;
-  final y3 = _reduce(r * (v - x3) - BigInt.two * _reduce(s1 * j));
+  // Same saved inner reduction as _addAffine.
+  final y3 = _reduce(r * (v - x3) - BigInt.two * s1 * j);
   var z3 = _reduce(_reduce(z1 * z2) * h) * BigInt.two;
   if (z3 >= p) z3 -= p;
   return (x3, y3, z3);
