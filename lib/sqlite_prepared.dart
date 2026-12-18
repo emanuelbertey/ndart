@@ -135,6 +135,12 @@ class PreparedStatements {
   /// Indexes the single-letter tags of an event into
   /// event_tags, deduplicated by name and value, through a
   /// multi-row INSERT prepared per useful-tag count.
+  /// Hashtag (`t`) values are indexed lowercased: NIP-24
+  /// asks clients for lowercase, but uppercase hashtags
+  /// are accepted (profile.dart) and `#t` filters
+  /// normalize the same way (filter.dart), so hashtag
+  /// search is case-insensitive. The stored event keeps
+  /// its signed tags untouched.
   void indexTags(String eventId, int createdAt, List<List<String>> tags) {
     // Deduplicated by (name, value): the event_tags primary
     // key already dropped repeats via INSERT OR IGNORE, but
@@ -148,9 +154,11 @@ class PreparedStatements {
     // event's 2,000 tags). The stored set is the same; only
     // paying for the discard stops.
     final seen = <(String, String)>{};
-    final useful = [
+    final useful = <(String, String)>[
       for (final t in tags)
-        if (t.length >= 2 && t[0].length == 1 && seen.add((t[0], t[1]))) t,
+        if (t.length >= 2 && t[0].length == 1)
+          if (seen.add((t[0], t[0] == 't' ? t[1].toLowerCase() : t[1])))
+            (t[0], t[0] == 't' ? t[1].toLowerCase() : t[1]),
     ];
     if (useful.isEmpty) return;
     var stmt = _tagInsertsByCount[useful.length];
@@ -165,7 +173,7 @@ class PreparedStatements {
       }
     }
     stmt.execute([
-      for (final t in useful) ...[eventId, t[0], t[1], createdAt]
+      for (final t in useful) ...[eventId, t.$1, t.$2, createdAt]
     ]);
   }
 

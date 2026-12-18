@@ -7,8 +7,10 @@
 /// guardar ni pisar el perfil válido: kind 0 no JSON / no
 /// objeto, campo texto no string, website/banner/picture no
 /// URL, bot no booleano, birthday no objeto / clave extra /
-/// mes 13 / 30 de febrero / año no entero, t con mayúscula /
-/// espacio / vacío, r no http(s). NIP-11 declara 24 (no 65/66).
+/// mes 13 / 30 de febrero / año no entero, t con espacio /
+/// vacío, r no http(s). Hashtag con mayúsculas entra y se
+/// busca por #t en cualquier capitalización (regresión
+/// auditoría nostr.watch 2026-12-17). NIP-11 declara 24 (no 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -127,14 +129,6 @@ void main() {
       ),
       ('birthday año no entero', 0, '{"birthday": {"year": 1990.5}}', []),
       (
-        't con mayúscula',
-        1,
-        'hola',
-        [
-          ['t', 'Nostr']
-        ]
-      ),
-      (
         't con espacio',
         1,
         'hola',
@@ -187,6 +181,26 @@ void main() {
       'kinds': [1]
     });
     expect(r.eventos.map((e) => e['id']), [nota.id]);
+
+    // 6) Hashtag con mayúsculas: entra (NIP-24 obliga al
+    // cliente, no a rechazar en el relay) y #t lo encuentra
+    // en minúscula y en mayúscula.
+    final notaMayus = Event.create(ana,
+        kind: 1,
+        content: 'hola #Bitcoin',
+        tags: [
+          ['t', 'Bitcoin']
+        ],
+        createdAt: ahora + 40);
+    expect((await publicar(cAna, notaMayus))[2], isTrue);
+    for (final valor in ['bitcoin', 'Bitcoin', 'BITCOIN']) {
+      r = await pedir(cLector, 'q-$valor', {
+        'kinds': [1],
+        '#t': [valor]
+      });
+      expect(r.eventos.map((e) => e['id']), [notaMayus.id],
+          reason: '#t $valor');
+    }
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

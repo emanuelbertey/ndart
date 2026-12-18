@@ -110,7 +110,17 @@ class Filter {
         tagFilters = {
           for (final entrada in raw.entries)
             if (entrada.key.startsWith('#') && entrada.key.length == 2)
-              entrada.key[1]: _lista(raw, entrada.key) ?? const [],
+              // Hashtags are indexed lowercased (NIP-24 asks
+              // clients for lowercase; relays accept any case
+              // and normalize), so `#t` values normalize too:
+              // `#t: [Bitcoin]` and `#t: [bitcoin]` match the
+              // same events, stored and live.
+              entrada.key[1]: entrada.key == '#t'
+                  ? (_lista(raw, entrada.key) ?? const [])
+                      .map((v) => v.toLowerCase())
+                      .toSet()
+                      .toList()
+                  : _lista(raw, entrada.key) ?? const [],
         } {
     _idsExactos = _exactos(ids);
     _idsPrefijos = _prefijos(ids);
@@ -267,7 +277,11 @@ class Filter {
       if (delEvento == null) {
         delEvento = {};
         for (final t in e.tags) {
-          if (t.length >= 2) delEvento.putIfAbsent(t[0], () => {}).add(t[1]);
+          if (t.length >= 2) {
+            delEvento
+                .putIfAbsent(t[0], () => {})
+                .add(t[0] == 't' ? t[1].toLowerCase() : t[1]);
+          }
         }
         _tagsPorLetra[e] = delEvento;
       }

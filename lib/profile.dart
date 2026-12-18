@@ -18,8 +18,15 @@
 /// would break valid profiles.
 ///
 /// Generic tags (when another NIP does not give them a
-/// different meaning): `t` is a hashtag that MUST be
-/// lowercase (no spaces, not empty) in any kind — except
+/// different meaning): `t` is a hashtag (no spaces, not
+/// empty) in any kind. NIP-24 says the value MUST be
+/// lowercase, but that binds the publishing client: a
+/// relay rejecting uppercase hashtags breaks interop
+/// with clients that do not lowercase (the nostr.watch
+/// auditor's fixtures, 2026-12-17), and it cannot rewrite
+/// a signed event. Uppercase is accepted and indexed
+/// lowercased (sqlite_prepared.dart, filter.dart), so
+/// `#t` search is case-insensitive. Except
 /// kind 2003, where NIP-35 defines `t` as a category and
 /// suggests uppercase `HD`/`UHD`, already validated in
 /// torrent.dart, kind 30382, where NIP-85 uses `t` as a
@@ -94,12 +101,9 @@ String? invalidProfileReason(Event event) {
         event.kind != 2003 &&
         event.kind != 30382 &&
         !isKindGit(event.kind)) {
-      if (t.length < 2 ||
-          t[1].isEmpty ||
-          t[1] != t[1].toLowerCase() ||
-          t[1].contains(_espacios)) {
-        return 'invalid: tag t debe ser hashtag en minúsculas, '
-            'sin espacios (NIP-24)';
+      if (t.length < 2 || t[1].isEmpty || t[1].contains(_espacios)) {
+        return 'invalid: tag t debe ser hashtag sin espacios '
+            '(NIP-24)';
       }
     }
     if (t[0] == 'r' &&

@@ -1,4 +1,6 @@
-/// NIP-67: EOSE con pista finish/more/auth; auth exige AUTH antes.
+/// NIP-67: EOSE con pista more/auth; completo va EOSE de 2
+/// elementos (sin finish, parsers estrictos NIP-01); auth
+/// exige AUTH antes.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
@@ -6,7 +8,7 @@ import 'package:test/test.dart';
 import 'ayuda_relay.dart';
 
 void main() {
-  test('NIP-67 finish y more', () async {
+  test('NIP-67 completo sin pista y more', () async {
     final t = await levantar();
     final yo = NostrKeys.generate();
     final cli = await t.conectar();
@@ -17,7 +19,8 @@ void main() {
       'kinds': [1]
     });
     expect(r.eventos, hasLength(3));
-    expect(r.eose[2], ['finish']);
+    expect(r.eose, hasLength(2),
+        reason: 'completo: EOSE NIP-01 de 2 elementos');
     r = await pedir(cli, 'b', {
       'kinds': [1],
       'limit': 2
@@ -86,7 +89,7 @@ void main() {
     ]);
     final m = await cli.siguiente();
     expect(m[0], 'EOSE');
-    expect(m[2], ['finish']);
+    expect(m, hasLength(2));
     await t.close();
   });
 
@@ -119,7 +122,7 @@ void main() {
     expect(m1[0], 'EVENT', reason: 'sin AUTH previo en REQ amplio');
     final m2 = await cli.siguiente();
     expect(m2[0], 'EOSE');
-    expect(m2[2], isNot(contains('auth')));
+    expect(m2.length < 3 || !(m2[2] as List).contains('auth'), isTrue);
     await t.close();
   });
 }

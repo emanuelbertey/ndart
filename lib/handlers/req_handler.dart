@@ -39,7 +39,9 @@ import '../session.dart';
 /// skip every other suite. Stored matches are streamed in batches
 /// with backpressure, abandoning the reply if the client
 /// closes or replaces the subscription midway, and EOSE
-/// carries the NIP-67 hints (`more`, `auth` or `finish`).
+/// carries the NIP-67 hints (`more` or `auth`) when there
+/// is something to warn about; a complete result sends
+/// the plain two-element EOSE.
 /// Asking for kind 28935 also yields one ephemeral NIP-43
 /// invite signed by the relay, bounded per connection and
 /// globally.
@@ -171,7 +173,14 @@ Future<void> handleReq(
               hideGroups: hidden.messages,
               hideGroupMetadata: hidden.metadata));
   if (needsAuth) hints.add('auth');
-  if (hints.isEmpty) hints.add('finish');
+  // No `finish` hint: NIP-67 makes the third element
+  // optional and its absence non-definitive, and strict
+  // parsers that only know NIP-01 reject a three-element
+  // EOSE as malformed (nostr.watch auditor, 2026-12-17).
+  // The complete case is the common one, so it sends the
+  // plain two-element EOSE every client parses; `more`
+  // and `auth` stay, because they warn about something
+  // the client would otherwise not know.
   // Batched sending with backpressure (output_queue.dart): a REQ
   // can return 10 filters x 1,000 events and queueing it all at
   // once would make a client that does read look like a slow
@@ -254,5 +263,5 @@ Future<void> handleReq(
     }
   }
   if (needsAuth) session.issueChallenge(ws);
-  session.send(ws, ['EOSE', subId, hints]);
+  session.send(ws, hints.isEmpty ? ['EOSE', subId] : ['EOSE', subId, hints]);
 }
