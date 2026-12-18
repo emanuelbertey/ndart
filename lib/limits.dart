@@ -69,25 +69,45 @@ const maxJsonDepth = 64;
 /// as the cap is passed, without reading the rest.
 bool jsonTooDeep(String text) {
   var depth = 0;
-  var inString = false;
-  var escaped = false;
-  for (var i = 0; i < text.length; i++) {
+  var i = 0;
+  final n = text.length;
+  while (i < n) {
     final c = text.codeUnitAt(i);
-    if (inString) {
-      if (escaped) {
-        escaped = false;
-      } else if (c == 0x5C) {
-        escaped = true;
-      } else if (c == 0x22) {
-        inString = false;
+    if (c == 0x22) {
+      // Skip the string body with the native indexOf instead
+      // of walking it code unit by code unit: most of a
+      // message is string (ids, sig, content), and the walk
+      // cost ~1.56 us on a typical EVENT and ~23.6 us at
+      // 10 KB, against ~0.76 and ~8.1 us this way, AOT,
+      // alternating rounds (.tmp/bench_jsondeep_lib.dart). A
+      // quote closes the string iff an even number of
+      // consecutive backslashes precedes it; an unterminated
+      // string swallows the rest, as the walk did.
+      final start = i + 1;
+      var j = start;
+      while (true) {
+        final q = text.indexOf('"', j);
+        if (q < 0) return false;
+        var backslashes = 0;
+        var k = q - 1;
+        while (k >= start && text.codeUnitAt(k) == 0x5C) {
+          backslashes++;
+          k--;
+        }
+        if (backslashes.isEven) {
+          i = q + 1;
+          break;
+        }
+        j = q + 1;
       }
-    } else if (c == 0x22) {
-      inString = true;
-    } else if (c == 0x5B || c == 0x7B) {
+      continue;
+    }
+    if (c == 0x5B || c == 0x7B) {
       if (++depth > maxJsonDepth) return true;
     } else if (c == 0x5D || c == 0x7D) {
       if (depth > 0) depth--;
     }
+    i++;
   }
   return false;
 }

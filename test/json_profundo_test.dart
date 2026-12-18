@@ -35,8 +35,7 @@ void main() {
         isFalse);
     expect(jsonTooDeep(r'["\"[[[[", {"a": "}]"}]'), isFalse);
     // Cierres de más no bajan de cero ni esconden profundidad.
-    expect(jsonTooDeep(']]]]' + anidado(maxJsonDepth + 1)),
-        isTrue);
+    expect(jsonTooDeep(']]]]' + anidado(maxJsonDepth + 1)), isTrue);
     // Mensajes Nostr reales: EVENT con tags y REQ con filtros.
     expect(
         jsonTooDeep(jsonEncode([
@@ -48,6 +47,57 @@ void main() {
           }
         ])),
         isFalse);
+  });
+
+  test('jsonTooDeep: mismo resultado que el escaneo carácter a carácter', () {
+    // Reference: the original walk, kept here so the indexOf
+    // string skip in limits.dart cannot drift from it.
+    bool referencia(String text) {
+      var depth = 0;
+      var inString = false;
+      var escaped = false;
+      for (var i = 0; i < text.length; i++) {
+        final c = text.codeUnitAt(i);
+        if (inString) {
+          if (escaped) {
+            escaped = false;
+          } else if (c == 0x5C) {
+            escaped = true;
+          } else if (c == 0x22) {
+            inString = false;
+          }
+        } else if (c == 0x22) {
+          inString = true;
+        } else if (c == 0x5B || c == 0x7B) {
+          if (++depth > maxJsonDepth) return true;
+        } else if (c == 0x5D || c == 0x7D) {
+          if (depth > 0) depth--;
+        }
+      }
+      return false;
+    }
+
+    // Deterministic pseudo-random strings over the alphabet
+    // that matters (brackets, quotes, backslashes).
+    var seed = 42;
+    int next(int m) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed % m;
+    }
+
+    const alpha = ['[', ']', '{', '}', '"', '\\', 'a', ':', ',', ' '];
+    for (var t = 0; t < 20000; t++) {
+      final s =
+          [for (var i = 0; i < next(90); i++) alpha[next(alpha.length)]].join();
+      expect(jsonTooDeep(s), referencia(s), reason: s);
+    }
+    // Backslash runs before the closing quote, both parities,
+    // and an unterminated string swallowing deep brackets.
+    for (var bs = 0; bs < 8; bs++) {
+      final s = '"${'\\' * bs}"${'[' * (maxJsonDepth + 1)}';
+      expect(jsonTooDeep(s), referencia(s), reason: '$bs barras');
+    }
+    expect(jsonTooDeep('"sin cerrar ${'[' * 100}'), isFalse);
   });
 
   test('boundedJsonDecode: mismo resultado y FormatException si profundo', () {
