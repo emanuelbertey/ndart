@@ -106,7 +106,10 @@ class RelayPublication {
       'software': config.software,
       'version': config.version,
       'supported_nips': supportedNips,
-      'supported_nip_extensions': supportedNipExtensions,
+      'supported_nip_extensions': [
+        ...supportedNipExtensions,
+        ...config.experimentalNips,
+      ],
     });
     return [
       Event.create(id.keys, kind: 10002, content: '', tags: [

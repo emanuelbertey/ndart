@@ -22,11 +22,21 @@ export 'database_encryption.dart'
         DatabaseEncryptionException,
         DatabaseKeyProvider,
         isPlaintextDatabaseFile;
-export 'passphrase_prompt.dart'
-    show databasePassphrase, databaseFileExists;
+export 'passphrase_prompt.dart' show databasePassphrase, databaseFileExists;
 export 'relay_config.dart' show RelayConfig;
 export 'identity.dart' show RelayIdentity;
 export 'supported_nips.dart' show supportedNips, supportedNipExtensions;
+export 'experimental.dart'
+    show knownExperimentalNips, normalizeExperimentalName;
+export 'pakrr.dart'
+    show
+        PakrrRejection,
+        PakrrStore,
+        PakrrTxtRecord,
+        buildPakrrDnsPacket,
+        pakrrKind,
+        pakrrWriteRelays,
+        parsePakrrTxtRecords;
 export 'relay.dart' show RelayNostr;
 export 'relay_config.dart' show parseToml;
 export 'config_path.dart' show resolveConfigPath;

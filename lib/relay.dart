@@ -15,6 +15,8 @@ import 'limits.dart';
 import 'relay_config.dart';
 import 'management_rpc.dart';
 import 'client_ip.dart';
+import 'pakrr.dart';
+import 'nip19.dart';
 import 'handlers/auth_handler.dart';
 import 'handlers/close_handler.dart';
 import 'handlers/count_handler.dart';
@@ -194,6 +196,15 @@ class RelayNostr {
       await handleRpc(session, request);
       return;
     }
+    // NIP-0A PAKRR gateway (experimental): PUT/GET /<npub>
+    // while nip-0a is enabled in relay.toml. With the flag
+    // off these paths fall through to the NIP-11 document
+    // and nothing pakrr is served or accepted.
+    if (session.config.experimentalEnabled('nip-0a') &&
+        !WebSocketTransformer.isUpgradeRequest(request) &&
+        await _pakrrGateway(request)) {
+      return;
+    }
     if (!WebSocketTransformer.isUpgradeRequest(request)) {
       request.response
         ..headers.contentType = ContentType.json
@@ -210,7 +221,16 @@ class RelayNostr {
           // libraries; 65/66 are always served and the relay's
           // own announcement only with auto_push = true).
           'supported_nips': supportedNips,
-          'supported_nip_extensions': supportedNipExtensions,
+          'supported_nip_extensions': [
+            ...supportedNipExtensions,
+            // Experimental NIPs declare only while enabled.
+            ...session.config.experimentalNips,
+          ],
+          if (session.config.experimentalNips.isNotEmpty)
+            'experimental_nips': [
+              for (final nip in session.config.experimentalNips)
+                'nip-${nip.toLowerCase()}',
+            ],
           'limitation': {
             'max_message_length': session.config.maxMessage,
             'max_subscriptions': session.config.maxSubscriptions,
@@ -306,6 +326,78 @@ class RelayNostr {
       onDone: () => session.forget(connection),
       onError: (_) => session.forget(connection),
     );
+  }
+
+  /// The PAKRR gateway endpoints. Returns false when the
+  /// path is not `/<npub>` so the caller serves NIP-11.
+  Future<bool> _pakrrGateway(HttpRequest request) async {
+    final segments = request.uri.pathSegments;
+    if (segments.length != 1 || !segments.single.startsWith('npub1')) {
+      return false;
+    }
+    final response = request.response
+      ..headers.set('Access-Control-Allow-Origin', '*')
+      ..headers.set('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS')
+      ..headers.set('Access-Control-Expose-Headers', 'Pakrr-Dht-Stored-Nodes');
+    String? pubkey;
+    try {
+      final decoded = decodeNip19(segments.single);
+      if (decoded.type == 'npub') pubkey = decoded.special;
+    } catch (_) {
+      pubkey = null;
+    }
+    if (pubkey == null) {
+      response.statusCode = 400;
+      await response.close();
+      return true;
+    }
+    switch (request.method) {
+      case 'OPTIONS':
+        response.statusCode = 204;
+        await response.close();
+      case 'GET':
+        final payload = session.pakrr.payloadFor(pubkey);
+        if (payload == null) {
+          response.statusCode = 404;
+          await response.close();
+          return true;
+        }
+        response
+          ..statusCode = 200
+          ..headers.contentType =
+              ContentType('application', 'pakrr.org/gateways#payload')
+          ..headers.set('Cache-Control', 'public, max-age=300')
+          ..add(payload);
+        await response.close();
+      case 'PUT':
+        final body = <int>[];
+        await for (final chunk in request) {
+          body.addAll(chunk);
+          if (body.length > pakrrMaxPayloadBytes) break;
+        }
+        if (body.length > pakrrMaxPayloadBytes) {
+          response.statusCode = 413;
+          await response.close();
+          return true;
+        }
+        final rejection = session.pakrr.putPayload(pubkey, body);
+        if (rejection == PakrrRejection.invalid) {
+          response.statusCode = 400;
+        } else if (rejection == PakrrRejection.older) {
+          response.statusCode = 409;
+        } else {
+          response.statusCode = 204;
+          // Stored locally only: this gateway does not join
+          // the nostrline DHT, so one node (this relay)
+          // acknowledged the packet.
+          response.headers.set('Pakrr-Dht-Stored-Nodes', '1');
+        }
+        await response.close();
+      default:
+        response.statusCode = 405;
+        await response.close();
+    }
+    return true;
   }
 
   void _onMessage(WsConnection ws, dynamic data) {

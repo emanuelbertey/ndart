@@ -12,6 +12,7 @@ library;
 import 'dart:io';
 
 import 'config_path.dart';
+import 'experimental.dart';
 
 /// The effective relay configuration. The cache defaults add
 /// up to about 464 MB (not counting the output queue, which
@@ -57,6 +58,7 @@ class RelayConfig {
     this.publicationIntervalSeconds = 3600,
     this.databaseEncryption = 'none',
     this.databaseKeyEnv = 'NDART_DB_KEY',
+    this.experimentalNips = const {},
   });
 
   // [server]
@@ -186,6 +188,21 @@ class RelayConfig {
   /// passphrase when [databaseEncryption] is 'chacha20'.
   final String databaseKeyEnv;
 
+  // [server] experimental
+  /// Experimental NIPs enabled by name from relay.toml
+  /// (`experimental = ["nip-0a"]` under `[server]`, or at
+  /// the top of the file), in canonical form (`0A`). Empty
+  /// by default: nothing experimental is served or
+  /// declared. See experimental.dart.
+  final Set<String> experimentalNips;
+
+  /// True when the experimental NIP [name] (any spelling:
+  /// `nip-0a`, `0A`) is enabled in relay.toml.
+  bool experimentalEnabled(String name) {
+    final canonical = normalizeExperimentalName(name);
+    return canonical != null && experimentalNips.contains(canonical);
+  }
+
   /// True when the database file must be opened encrypted.
   bool get databaseEncrypted => databaseEncryption == 'chacha20';
 
@@ -271,6 +288,7 @@ class RelayConfig {
     int? publicationIntervalSeconds,
     String? databaseEncryption,
     String? databaseKeyEnv,
+    Set<String>? experimentalNips,
   }) =>
       RelayConfig(
         name: name ?? this.name,
@@ -308,6 +326,7 @@ class RelayConfig {
             publicationIntervalSeconds ?? this.publicationIntervalSeconds,
         databaseEncryption: databaseEncryption ?? this.databaseEncryption,
         databaseKeyEnv: databaseKeyEnv ?? this.databaseKeyEnv,
+        experimentalNips: experimentalNips ?? this.experimentalNips,
       );
 
   /// The process configuration (file plus environment),
@@ -371,6 +390,7 @@ class RelayConfig {
         'icono_url': 'icon_url',
         'contacto': 'contact',
         'pow_minimo': 'min_pow',
+        'experimentales': 'experimental',
       },
       'cache': {
         'verificacion_mb': 'verification_mb',
@@ -397,6 +417,9 @@ class RelayConfig {
       'database': {
         'cifrado': 'encryption',
         'clave_entorno': 'key_env',
+      },
+      '': {
+        'experimentales': 'experimental',
       },
     };
     final salida = <String, Map<String, Object?>>{};
@@ -515,6 +538,29 @@ class RelayConfig {
       return c.databaseEncryption;
     }
 
+    Set<String> experimentales() {
+      // Under [server], or at the top of the file before any
+      // section; [server] wins when both are present.
+      final v = tabla['server']?['experimental'] ?? tabla['']?['experimental'];
+      if (v == null) return c.experimentalNips;
+      if (v is! List) {
+        avisos.add('experimental is invalid (list of strings, '
+            'e.g. experimental = ["nip-0a"]); ignoring it');
+        return c.experimentalNips;
+      }
+      final enabled = <String>{};
+      for (final raw in v) {
+        final canonical = raw is String ? normalizeExperimentalName(raw) : null;
+        if (canonical == null || !knownExperimentalNips.contains(canonical)) {
+          avisos.add('experimental "$raw" is unknown; ignoring it '
+              '(known: ${knownExperimentalNips.map((n) => 'nip-${n.toLowerCase()}').join(', ')})');
+        } else {
+          enabled.add(canonical);
+        }
+      }
+      return enabled;
+    }
+
     final adminsCrudos = tabla['server']?['admins'];
     c = c.copyWith(
       name: texto('server', 'name', c.name),
@@ -569,6 +615,7 @@ class RelayConfig {
           min: 1),
       databaseEncryption: cifradoBase(),
       databaseKeyEnv: texto('database', 'key_env', c.databaseKeyEnv),
+      experimentalNips: experimentales(),
     );
     const conocidas = {
       'server': {
@@ -581,8 +628,10 @@ class RelayConfig {
         'contact',
         'url',
         'admins',
-        'min_pow'
+        'min_pow',
+        'experimental'
       },
+      '': {'experimental'},
       'cache': {
         'verification_mb',
         'groups_mb',

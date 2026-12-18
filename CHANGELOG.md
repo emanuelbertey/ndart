@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Experimental NIPs behind a TOML switch, off by default:
+  `experimental = ["nip-0a"]` under `[server]` (Spanish
+  alias `experimentales`; names normalize, unknown names
+  warn and are ignored). An experimental NIP is served
+  and declared in NIP-11 only while listed. First one:
+  NIP-0A PAKRR records for write relays (draft,
+  nostr-protocol/nips PR #2582): kind 20007 signing
+  envelopes validated and stored, plus a local gateway
+  (`PUT`/`GET /<npub>`, newest signed packet per pubkey
+  in SQLite). The nostrline DHT itself is not joined.
+- Signature verification about 24% faster: GLV
+  endomorphism in the secp256k1 point multiplication.
+
 ## 0.0.3
 
 - All file, class, function and member names are now in

@@ -245,6 +245,12 @@ Notes:
   libraries included in the package: the relay stores and
   serves those events, but it never decrypts other people's
   messages and never sees private keys.
+- Experimental NIPs are off by default and enabled one by
+  one in `relay.toml` (`experimental = ["nip-0a"]` under
+  `[server]`); only then are they served and declared.
+  Today: NIP-0A PAKRR records for write relays (draft):
+  kind 20007 signed packets plus a local `PUT`/`GET
+  /<npub>` gateway. The nostrline DHT is not joined.
 - Any other kind is still accepted, stored and relayed as a
   generic signed event, following the regular / replaceable /
   ephemeral / addressable range rules.

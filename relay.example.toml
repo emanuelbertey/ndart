@@ -31,6 +31,14 @@ admins = []
 # Minimum NIP-13 proof-of-work difficulty required from every
 # EVENT (0 = not required).
 min_pow = 0
+# Experimental NIPs, off by default, enabled one by one by
+# name. Only listed NIPs are served and declared in NIP-11;
+# unknown names warn at startup and are ignored. Today:
+# "nip-0a" (PAKRR records for write relays, draft PR #2582:
+# kind 20007 signed packets plus a local PUT/GET /<npub>
+# gateway; no nostrline DHT). Empty = nothing experimental.
+experimental = []
+# experimental = ["nip-0a"]
 
 [cache]
 # Each cache has ITS OWN budget in MB with LRU eviction by

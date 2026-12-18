@@ -21,6 +21,7 @@ import 'limits.dart';
 import 'verification_pool.dart';
 import 'cache_lru.dart';
 import 'relay_config.dart';
+import 'pakrr.dart';
 
 /// A live subscription: connection, subId and its filters.
 /// This is the reference kept by the id/kind/author/tag
@@ -76,6 +77,13 @@ class Session {
 
   /// The SQLite event store behind this relay.
   final SqliteStore store;
+
+  PakrrStore? _pakrr;
+
+  /// The NIP-0A PAKRR packet store, created on first use
+  /// and only reachable while `nip-0a` is enabled in the
+  /// configuration (see pakrr.dart).
+  PakrrStore get pakrr => _pakrr ??= PakrrStore(store.db);
 
   /// The NIP-86/43/62 management state kept in SQLite.
   final Management management;

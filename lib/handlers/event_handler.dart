@@ -19,6 +19,7 @@ import '../group_moderation.dart';
 import '../group_validation.dart';
 import '../hex.dart';
 import '../limits.dart';
+import '../pakrr.dart';
 import '../verification_pool.dart';
 import '../session.dart';
 import '../vanish.dart';
@@ -346,6 +347,40 @@ void _process(Session session, WsConnection ws, Event event,
     g.addMember(event.pubkey);
     publishJoin(session, event.pubkey);
     session.send(ws, ['OK', event.id, true, 'info: bienvenido']);
+    return;
+  }
+  // NIP-0A (experimental): the kind 20007 PAKRR signing
+  // envelope is only accepted while nip-0a is enabled in
+  // relay.toml. It is validated and stored as a signed
+  // packet for the gateway, never as an event; with the
+  // flag off it is refused like any undeclared kind.
+  if (event.kind == pakrrKind) {
+    if (!session.config.experimentalEnabled('nip-0a')) {
+      session.send(ws, [
+        'OK',
+        event.id,
+        false,
+        'blocked: NIP-0A experimental no habilitado '
+            '(experimental = ["nip-0a"] en relay.toml)'
+      ]);
+      return;
+    }
+    final rejection = session.pakrr.putEvent(event);
+    if (rejection != null) {
+      session.send(ws, [
+        'OK',
+        event.id,
+        false,
+        rejection == PakrrRejection.older
+            ? 'duplicate: paquete PAKRR mas nuevo ya guardado'
+            : 'invalid: paquete PAKRR invalido (sin tags, '
+                'content base64 de un paquete DNS con '
+                'registros _write TXT ws/wss)'
+      ]);
+      return;
+    }
+    session.send(ws, ['OK', event.id, true, '']);
+    broadcastEvent(session, event);
     return;
   }
   // Ephemeral (20000-29999): broadcast but not stored.
