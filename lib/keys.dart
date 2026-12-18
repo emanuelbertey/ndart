@@ -17,18 +17,46 @@ import 'package:crypto/crypto.dart';
 import 'curve.dart';
 import 'hex.dart';
 
+/// Tag prefixes for [taggedHash]: the 64 bytes made of the
+/// tag hash repeated twice, per tag. The relay hashes with
+/// the same three BIP-340 tags for every signature, so
+/// recomputing the tag hash and spreading the parts into a
+/// growable list each time cost more than the hash itself.
+/// Bounded: past [_maxCachedPrefixes] distinct tags a prefix
+/// is recomputed on each call instead of stored, so callers
+/// passing arbitrary tags cannot grow this without limit.
+/// A cached prefix is never handed out; it is copied into
+/// the fresh buffer that gets hashed.
+final _taggedHashPrefixes = <String, Uint8List>{};
+const _maxCachedPrefixes = 32;
+
 /// BIP-340 tagged hash: SHA-256 of the tag hash repeated
 /// twice followed by [partes] concatenated. The tag (for
 /// example `BIP0340/challenge`) domain-separates each use,
 /// so a hash made for one purpose can never be replayed as
 /// another. Returns the 32 raw hash bytes.
 Uint8List taggedHash(String etiqueta, List<List<int>> partes) {
-  final tagHash = sha256.convert(utf8.encode(etiqueta)).bytes;
-  return Uint8List.fromList(sha256.convert([
-    ...tagHash,
-    ...tagHash,
-    for (final parte in partes) ...parte,
-  ]).bytes);
+  var prefix = _taggedHashPrefixes[etiqueta];
+  if (prefix == null) {
+    final tagHash = sha256.convert(utf8.encode(etiqueta)).bytes;
+    prefix = Uint8List(64)
+      ..setRange(0, 32, tagHash)
+      ..setRange(32, 64, tagHash);
+    if (_taggedHashPrefixes.length < _maxCachedPrefixes) {
+      _taggedHashPrefixes[etiqueta] = prefix;
+    }
+  }
+  var total = 64;
+  for (final part in partes) {
+    total += part.length;
+  }
+  final data = Uint8List(total)..setRange(0, 64, prefix);
+  var offset = 64;
+  for (final part in partes) {
+    data.setRange(offset, offset + part.length, part);
+    offset += part.length;
+  }
+  return Uint8List.fromList(sha256.convert(data).bytes);
 }
 
 /// A Nostr key pair: the private key and the x-only public

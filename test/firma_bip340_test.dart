@@ -1,6 +1,9 @@
 /// Firma Schnorr BIP-340 contra los vectores oficiales
 /// (bip-0340/test-vectors.csv, índices 0 y 1): derivación de
 /// pública, firma exacta con aux_rand fijo y verificación.
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/verify.dart';
@@ -40,6 +43,62 @@ void main() {
           '${firma.substring(0, 127)}${firma[127] == '0' ? '1' : '0'}';
       expect(
           verifySignature(publica, hexToBytes(mensaje), firmaTocada), isFalse);
+    }
+  });
+
+  test('taggedHash coincide con la referencia directa', () {
+    // Referencia: sha256(sha256(tag) || sha256(tag) || partes).
+    List<int> referencia(String tag, List<List<int>> partes) {
+      final tagHash = sha256.convert(utf8.encode(tag)).bytes;
+      return sha256.convert([
+        ...tagHash,
+        ...tagHash,
+        for (final parte in partes) ...parte,
+      ]).bytes;
+    }
+
+    final casos = <(String, List<List<int>>)>[
+      ('BIP0340/challenge', [List.filled(32, 7), List.filled(32, 9)]),
+      ('BIP0340/aux', [List.filled(32, 0)]),
+      ('BIP0340/nonce', []),
+      ('', [[]]),
+      (
+        'otra/etiqueta',
+        [
+          [1, 2, 3],
+          [],
+          [255, 0, 128]
+        ]
+      ),
+      // Valores fuera de byte: igual que la referencia.
+      (
+        'fuera-de-byte',
+        [
+          [256, -1, 511]
+        ]
+      ),
+    ];
+    for (final (tag, partes) in casos) {
+      // Dos veces: la segunda pega en el prefijo cacheado.
+      expect(taggedHash(tag, partes), referencia(tag, partes));
+      expect(taggedHash(tag, partes), referencia(tag, partes));
+    }
+    // Tocar el resultado no envenena la caché.
+    final tocado = taggedHash('BIP0340/challenge', [List.filled(32, 7)])
+      ..[0] ^= 0xff;
+    expect(
+        tocado, isNot(referencia('BIP0340/challenge', [List.filled(32, 7)])));
+    expect(taggedHash('BIP0340/challenge', [List.filled(32, 7)]),
+        referencia('BIP0340/challenge', [List.filled(32, 7)]));
+    // Más etiquetas distintas que el tope de caché: sigue exacto.
+    for (var i = 0; i < 40; i++) {
+      expect(
+          taggedHash('etiqueta-$i', [
+            [i]
+          ]),
+          referencia('etiqueta-$i', [
+            [i]
+          ]));
     }
   });
 }
