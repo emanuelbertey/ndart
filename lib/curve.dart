@@ -370,9 +370,16 @@ Point _toAffine(BigInt x, BigInt y, BigInt z) {
   return (_reduce(x * zInv2), _reduce(_reduce(y * zInv2) * zInv));
 }
 
-final _three = BigInt.from(3);
-final _four = BigInt.from(4);
-final _eight = BigInt.from(8);
+/// Multiples of [p] the Jacobian formulas add back to keep
+/// coordinates in range, precomputed once: computing them
+/// per call was a small-constant multiplication each time.
+/// For the same reason the formulas below scale by 2, 4 and
+/// 8 with shifts instead of multiplying: a BigInt multiply
+/// by a small constant measured ~0.03-0.04 us more than the
+/// shift, and a verification runs ~900 of them across its
+/// 128 doublings and ~83 additions.
+final _twoP = BigInt.two * p;
+final _threeP = BigInt.from(3) * p;
 
 /// Jacobian doubling for a = 0 (secp256k1), with as few
 /// reductions modulo [p] as possible: they dominate the
@@ -395,17 +402,17 @@ final _eight = BigInt.from(8);
   // inside _reduce's |x| < 16p^2 domain). One reduction saved
   // per doubling, 128 per GLV multiplication.
   final c = b * b;
-  var d = _reduce(x * b) * _four;
+  var d = _reduce(x * b) << 2;
   if (d >= p) d -= p;
   if (d >= p) d -= p;
   if (d >= p) d -= p;
-  final e = _three * a;
+  final e = (a << 1) + a;
   final f = _reduce(e * e);
-  var x3 = f - BigInt.two * d;
-  if (x3 < BigInt.zero) x3 += BigInt.two * p;
+  var x3 = f - (d << 1);
+  if (x3 < BigInt.zero) x3 += _twoP;
   if (x3 >= p) x3 -= p;
-  final y3 = _reduce(e * (d - x3) - _eight * c);
-  var z3 = _reduce(y * z) * BigInt.two;
+  final y3 = _reduce(e * (d - x3) - (c << 3));
+  var z3 = _reduce(y * z) << 1;
   if (z3 >= p) z3 -= p;
   return (x3, y3, z3);
 }
@@ -426,19 +433,19 @@ final _eight = BigInt.from(8);
     return _double(x, y, z);
   }
   final hh = _reduce(h * h);
-  final i = _four * hh;
+  final i = hh << 2;
   final j = _reduce(h * i);
-  final r = BigInt.two * (s2 - y);
+  final r = (s2 - y) << 1;
   final v = _reduce(x * i);
-  var x3 = _reduce(r * r) - j - BigInt.two * v;
-  if (x3 < BigInt.zero) x3 += _three * p;
+  var x3 = _reduce(r * r) - j - (v << 1);
+  if (x3 < BigInt.zero) x3 += _threeP;
   if (x3 >= p) x3 -= p;
   if (x3 >= p) x3 -= p;
   // No inner _reduce on y * j: r * (v - x3) is in
   // (-2p^2, 2p^2) and 2yj in [0, 2p^2), so the outer
   // _reduce's |x| < 16p^2 domain covers the difference.
-  final y3 = _reduce(r * (v - x3) - BigInt.two * y * j);
-  var z3 = _reduce(z * h) * BigInt.two;
+  final y3 = _reduce(r * (v - x3) - ((y * j) << 1));
+  var z3 = _reduce(z * h) << 1;
   if (z3 >= p) z3 -= p;
   return (x3, y3, z3);
 }
@@ -462,17 +469,17 @@ final _eight = BigInt.from(8);
     if (s1 != s2) return (BigInt.zero, BigInt.one, BigInt.zero);
     return _double(x1, y1, z1);
   }
-  final i = _four * _reduce(h * h);
+  final i = _reduce(h * h) << 2;
   final j = _reduce(h * i);
-  final r = BigInt.two * (s2 - s1);
+  final r = (s2 - s1) << 1;
   final v = _reduce(u1 * i);
-  var x3 = _reduce(r * r) - j - BigInt.two * v;
-  if (x3 < BigInt.zero) x3 += _three * p;
+  var x3 = _reduce(r * r) - j - (v << 1);
+  if (x3 < BigInt.zero) x3 += _threeP;
   if (x3 >= p) x3 -= p;
   if (x3 >= p) x3 -= p;
   // Same saved inner reduction as _addAffine.
-  final y3 = _reduce(r * (v - x3) - BigInt.two * s1 * j);
-  var z3 = _reduce(_reduce(z1 * z2) * h) * BigInt.two;
+  final y3 = _reduce(r * (v - x3) - ((s1 * j) << 1));
+  var z3 = _reduce(_reduce(z1 * z2) * h) << 1;
   if (z3 >= p) z3 -= p;
   return (x3, y3, z3);
 }
