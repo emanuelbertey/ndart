@@ -55,4 +55,15 @@ void main() {
     expect(hexToBytes(bytesToHex(todos)), todos);
     expect(bytesToHex(const []), '');
   });
+
+  test('bytesToHex enmascara a byte, como siempre', () {
+    // Fuera de 0..255 se conserva el byte bajo (tabla de
+    // pares indexada por b & 0xff).
+    expect(bytesToHex([256, 511, -1, -256]), '00ffff00');
+    expect(
+      bytesToHex([for (var i = 0; i < 256; i++) i]),
+      [for (var i = 0; i < 256; i++) i.toRadixString(16).padLeft(2, '0')]
+          .join(),
+    );
+  });
 }

@@ -21,14 +21,32 @@ bool isLowercaseHex(String s, int length) {
   return true;
 }
 
+/// Char-code pair per byte value: `_pairs[b * 2]` and
+/// `_pairs[b * 2 + 1]` are the two lowercase hex digits.
+final _pairs = () {
+  final table = Uint8List(512);
+  for (var b = 0; b < 256; b++) {
+    table[b * 2] = _digits.codeUnitAt(b >> 4);
+    table[b * 2 + 1] = _digits.codeUnitAt(b & 0xf);
+  }
+  return table;
+}();
+
 /// Bytes to lowercase hex, writing char codes directly
 /// instead of mapping each byte through toRadixString.
+/// The codes go in a [Uint8List], not a `Uint16List`:
+/// `String.fromCharCodes` over bytes builds a one-byte
+/// string, and with the pair table above that measured
+/// ~0.80 -> ~0.31 µs at 32 bytes and ~1.51 -> ~0.61 µs
+/// at 64 (the signature size), AOT, alternating rounds
+/// (.tmp/bench_bytestohex.dart). Values are masked to a
+/// byte, as before.
 String bytesToHex(List<int> bytes) {
-  final units = Uint16List(bytes.length * 2);
+  final units = Uint8List(bytes.length * 2);
   for (var i = 0; i < bytes.length; i++) {
-    final b = bytes[i] & 0xff;
-    units[i * 2] = _digits.codeUnitAt(b >> 4);
-    units[i * 2 + 1] = _digits.codeUnitAt(b & 0xf);
+    final b = (bytes[i] & 0xff) * 2;
+    units[i * 2] = _pairs[b];
+    units[i * 2 + 1] = _pairs[b + 1];
   }
   return String.fromCharCodes(units);
 }
