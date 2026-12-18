@@ -98,6 +98,45 @@ void main() {
     expect(multiply(e, punto2), multiply((e * d2) % n, generator));
   });
 
+  test('toBytes/toInt por bloques: largos y negativos', () {
+    // Reference byte-at-a-time conversions, the old behavior.
+    List<int> refBytes(BigInt v, int length) {
+      final out = List<int>.filled(length, 0);
+      var x = v;
+      for (var i = length - 1; i >= 0; i--) {
+        out[i] = (x & BigInt.from(0xff)).toInt();
+        x >>= 8;
+      }
+      return out;
+    }
+
+    final values = [
+      BigInt.zero,
+      BigInt.one,
+      -BigInt.one,
+      BigInt.from(-256),
+      n - BigInt.one,
+      p,
+      (BigInt.one << 300) + BigInt.from(12345),
+    ];
+    for (final v in values) {
+      for (var length = 0; length <= 40; length++) {
+        expect(toBytes(v, length), refBytes(v, length),
+            reason: 'v=$v length=$length');
+      }
+    }
+    for (var length = 0; length <= 40; length++) {
+      final bytes = toBytes(n - BigInt.one, length);
+      var expected = BigInt.zero;
+      for (final b in bytes) {
+        expected = (expected << 8) | BigInt.from(b);
+      }
+      expect(toInt(bytes), expected, reason: 'length=$length');
+      // A plain list takes the unblocked path, same result.
+      expect(toInt(bytes.toList()), expected, reason: 'length=$length');
+    }
+  });
+
   test('firmar y verificar sigue andando; firma tocada no', () {
     final claves = NostrKeys.fromPrivateKey('0' * 63 + '1');
     final mensaje = hexToBytes('ab' * 32);
