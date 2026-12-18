@@ -3,7 +3,7 @@
 /// data type of the relay; every other module builds on it.
 library;
 
-import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
@@ -223,12 +223,50 @@ class Event {
 
   /// Computes the event id for the given fields: SHA-256
   /// of [serialize], as lowercase hex.
+  ///
+  /// The serialization is written straight into a byte
+  /// buffer ([_ByteSerializer]) instead of building the
+  /// string and re-scanning it with `utf8.encode`: that
+  /// pair cost more than the hash itself on a typical
+  /// note. Measured AOT with alternating rounds
+  /// (.tmp/bench_computeid_lib.dart): a 3-tag note went
+  /// ~7.05 -> ~4.76 µs, no tags ~2.90 -> ~2.02 µs, 10 KB
+  /// ~166 -> ~130 µs, unicode ~3.26 -> ~2.16 µs and
+  /// escapes ~5.31 -> ~2.88 µs. The bytes are exactly
+  /// `utf8.encode(serialize(...))`, including the NIP-01
+  /// escapes, verbatim controls and U+FFFD for a lone
+  /// surrogate (test in test/nip01_test.dart).
   static String computeId(String pubkey, int createdAt, int kind,
-          List<List<String>> tags, String content) =>
-      sha256
-          .convert(
-              utf8.encode(serialize(pubkey, createdAt, kind, tags, content)))
-          .toString();
+      List<List<String>> tags, String content) {
+    var capacity = 96 + content.length;
+    for (final t in tags) {
+      for (final v in t) {
+        capacity += v.length + 4;
+      }
+    }
+    final s = _ByteSerializer(capacity);
+    s.ascii('[0,');
+    s.string(pubkey);
+    s.byte(0x2c); // ,
+    s.integer(createdAt);
+    s.byte(0x2c);
+    s.integer(kind);
+    s.ascii(',[');
+    for (var i = 0; i < tags.length; i++) {
+      if (i > 0) s.byte(0x2c);
+      s.byte(0x5b); // [
+      final t = tags[i];
+      for (var j = 0; j < t.length; j++) {
+        if (j > 0) s.byte(0x2c);
+        s.string(t[j]);
+      }
+      s.byte(0x5d); // ]
+    }
+    s.ascii('],');
+    s.string(content);
+    s.byte(0x5d);
+    return sha256.convert(s.bytes).toString();
+  }
 
   /// Builds a new event signed with [keys]: fills in the
   /// current time unless [createdAt] is given, computes
@@ -369,5 +407,132 @@ class Event {
       return 'invalid: firma Schnorr no verifica';
     }
     return null;
+  }
+}
+
+/// Growable byte buffer writing the NIP-01 serialization
+/// directly as UTF-8, for [Event.computeId]. [string]
+/// applies exactly the [Event.serialize] escaping (only
+/// \n \" \\ \r \t \b \f; other controls verbatim) and the
+/// `utf8.encode` encoding (a lone surrogate becomes
+/// U+FFFD), so the result is byte for byte
+/// `utf8.encode(Event.serialize(...))` without building
+/// the intermediate string.
+class _ByteSerializer {
+  _ByteSerializer(int capacity) : _out = Uint8List(capacity);
+
+  Uint8List _out;
+  int _p = 0;
+
+  /// The bytes written so far, as a view of the buffer.
+  Uint8List get bytes => Uint8List.sublistView(_out, 0, _p);
+
+  void _ensure(int extra) {
+    if (_p + extra <= _out.length) return;
+    var capacity = _out.length * 2;
+    while (capacity < _p + extra) {
+      capacity *= 2;
+    }
+    final grown = Uint8List(capacity);
+    grown.setRange(0, _p, _out);
+    _out = grown;
+  }
+
+  void byte(int b) {
+    _ensure(1);
+    _out[_p++] = b;
+  }
+
+  /// Writes [s] verbatim; the caller guarantees ASCII.
+  void ascii(String s) {
+    _ensure(s.length);
+    for (var i = 0; i < s.length; i++) {
+      _out[_p++] = s.codeUnitAt(i);
+    }
+  }
+
+  /// Writes [v] in decimal, as string interpolation would.
+  /// Digits come from the remainder so the most negative
+  /// int, whose negation overflows, also works.
+  void integer(int v) {
+    _ensure(20);
+    if (v < 0) _out[_p++] = 0x2d; // -
+    final start = _p;
+    var rest = v;
+    do {
+      var digit = rest.remainder(10);
+      if (digit < 0) digit = -digit;
+      _out[_p++] = 0x30 + digit;
+      rest ~/= 10;
+    } while (rest != 0);
+    // Digits were written least significant first.
+    for (var i = 0; i < (_p - start) ~/ 2; i++) {
+      final tmp = _out[start + i];
+      _out[start + i] = _out[_p - 1 - i];
+      _out[_p - 1 - i] = tmp;
+    }
+  }
+
+  /// Writes [s] quoted, NIP-01-escaped and UTF-8-encoded.
+  /// Capacity for the worst case (3 bytes per code unit:
+  /// a BMP character, or 2 for an escape) is ensured up
+  /// front, so the loop needs no bounds checks of its own.
+  void string(String s) {
+    _ensure(s.length * 3 + 2);
+    final out = _out;
+    var q = _p;
+    out[q++] = 0x22; // "
+    for (var i = 0; i < s.length; i++) {
+      final c = s.codeUnitAt(i);
+      if (c >= 0x20 && c < 0x80 && c != 0x22 && c != 0x5c) {
+        out[q++] = c;
+      } else if (c == 0x22 || c == 0x5c) {
+        out[q++] = 0x5c; // backslash
+        out[q++] = c;
+      } else if (c < 0x20) {
+        final escape = switch (c) {
+          0x0a => 0x6e, // n
+          0x0d => 0x72, // r
+          0x09 => 0x74, // t
+          0x08 => 0x62, // b
+          0x0c => 0x66, // f
+          _ => 0,
+        };
+        if (escape != 0) {
+          out[q++] = 0x5c;
+          out[q++] = escape;
+        } else {
+          out[q++] = c;
+        }
+      } else {
+        var cp = c;
+        if (c >= 0xd800 && c <= 0xdbff) {
+          final d = i + 1 < s.length ? s.codeUnitAt(i + 1) : 0;
+          if (d >= 0xdc00 && d <= 0xdfff) {
+            cp = 0x10000 + ((c & 0x3ff) << 10) + (d & 0x3ff);
+            i++;
+          } else {
+            cp = 0xfffd;
+          }
+        } else if (c >= 0xdc00 && c <= 0xdfff) {
+          cp = 0xfffd;
+        }
+        if (cp < 0x800) {
+          out[q++] = 0xc0 | (cp >> 6);
+          out[q++] = 0x80 | (cp & 0x3f);
+        } else if (cp < 0x10000) {
+          out[q++] = 0xe0 | (cp >> 12);
+          out[q++] = 0x80 | ((cp >> 6) & 0x3f);
+          out[q++] = 0x80 | (cp & 0x3f);
+        } else {
+          out[q++] = 0xf0 | (cp >> 18);
+          out[q++] = 0x80 | ((cp >> 12) & 0x3f);
+          out[q++] = 0x80 | ((cp >> 6) & 0x3f);
+          out[q++] = 0x80 | (cp & 0x3f);
+        }
+      }
+    }
+    out[q++] = 0x22;
+    _p = q;
   }
 }

@@ -2,8 +2,10 @@
 /// escapes de serialización, hex64 exacto en filtros, CLOSED al
 /// rechazar REQ, OK al rechazar EVENT, limit 0, listas vacías,
 /// reemplazo de suscripción y de reemplazables con empate.
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
@@ -72,6 +74,87 @@ void main() {
         '[${tags.map((t) => '[${t.map(esc).join(',')}]').join(',')}],'
         '${esc(contenido)}]';
     expect(Event.serialize('cd', 42, 1, tags, contenido), referencia);
+  });
+
+  test('computeId: bytes directos, igual que sha256(utf8(serialize))', () {
+    // computeId escribe la serialización directo en bytes
+    // (escapes NIP-01 y UTF-8 a mano); debe dar el mismo id
+    // que la referencia, también con controles verbatim,
+    // unicode, subrogados sueltos (utf8.encode los pasa a
+    // U+FFFD), enteros negativos y largos que hacen crecer
+    // el buffer.
+    String referencia(String pk, int ts, int kind, List<List<String>> tags,
+            String contenido) =>
+        sha256
+            .convert(
+                utf8.encode(Event.serialize(pk, ts, kind, tags, contenido)))
+            .toString();
+    final casos = <(String, int, int, List<List<String>>, String)>[
+      (
+        'a' * 64,
+        1700000000,
+        1,
+        [
+          ['e', 'b' * 64]
+        ],
+        'hola'
+      ),
+      ('', 0, 0, [], ''),
+      (
+        'pk',
+        -1,
+        -5,
+        [
+          ['']
+        ],
+        '\u0000\u0001\u001f\u007f'
+      ),
+      (
+        'a' * 64,
+        1700000000,
+        1,
+        [
+          ['t', 'ñ']
+        ],
+        'hola ñandú 🦙 é'
+      ),
+      ('a' * 64, 1700000000, 1, [], 'con "comillas" \\ y\nsalto\r\t\b\f'),
+      ('a' * 64, 1700000000, 1, [], 'suelto \ud800 fin'),
+      ('a' * 64, 1700000000, 1, [], 'suelto \udc00 fin'),
+      ('a' * 64, 1700000000, 1, [], '\ud800\ud800\udc00'),
+      ('a' * 64, -9223372036854775808, 65535, [], 'x'),
+      (
+        'p' * 500,
+        9999999999,
+        65535,
+        [
+          ['a' * 300, 'b' * 300]
+        ],
+        'y' * 300
+      ),
+      (
+        'a' * 64,
+        1700000000,
+        1,
+        [
+          ['t', '🦙' * 100]
+        ],
+        '🦙' * 200
+      ),
+      (
+        'a' * 64,
+        1700000000,
+        1,
+        [
+          ['e', 'b' * 64]
+        ],
+        'x' * 10240
+      ),
+    ];
+    for (final (pk, ts, kind, tags, contenido) in casos) {
+      expect(Event.computeId(pk, ts, kind, tags, contenido),
+          referencia(pk, ts, kind, tags, contenido));
+    }
   });
 
   test('fromJson: copia fiel, independiente y con forma inválida null', () {
