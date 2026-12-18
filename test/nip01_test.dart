@@ -38,6 +38,42 @@ void main() {
     expect(Event.serialize('ab', 1, 1, const [], ''), '[0,"ab",1,1,[],""]');
   });
 
+  test('serialización: muchos tags contra la referencia', () {
+    // La serialización arma todo en un StringBuffer; debe
+    // dar byte a byte lo mismo que la referencia campo a
+    // campo, con tags de varios valores, vacíos y escapes.
+    String esc(String s) {
+      var especial = false;
+      for (var i = 0; i < s.length; i++) {
+        final c = s.codeUnitAt(i);
+        if (c < 0x20 || c == 0x22 || c == 0x5C) especial = true;
+      }
+      if (!especial) return '"$s"';
+      final e = s
+          .replaceAll(r'\', r'\\')
+          .replaceAll('"', r'\"')
+          .replaceAll('\n', r'\n')
+          .replaceAll('\r', r'\r')
+          .replaceAll('\t', r'\t')
+          .replaceAll('\b', r'\b')
+          .replaceAll('\f', r'\f');
+      return '"$e"';
+    }
+
+    final tags = [
+      ['e', 'a' * 64, '', 'root'],
+      ['p', 'b' * 64],
+      ['t', 'con "comillas" y \\ barra'],
+      ['emoji', '🚀', 'https://ejemplo.com/x.png'],
+      ['vacio'],
+    ];
+    final contenido = 'línea1\nlínea2 "citada" \\ áéí';
+    final referencia = '[0,${esc('cd')},42,1,'
+        '[${tags.map((t) => '[${t.map(esc).join(',')}]').join(',')}],'
+        '${esc(contenido)}]';
+    expect(Event.serialize('cd', 42, 1, tags, contenido), referencia);
+  });
+
   test('conformidad WS NIP-01', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nip01');
     final relay = RelayNostr(SqliteStore.open('${dir.path}/relay.db'));

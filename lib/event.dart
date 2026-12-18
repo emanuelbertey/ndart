@@ -140,7 +140,15 @@ class Event {
   /// 100 KB content 1.46 ms per event in
   /// validateWithoutSignature; with this, 1.6 µs / 16 µs /
   /// 136 µs.
-  static String _escapar(String s) {
+  /// Writes [s] quoted and escaped into [b]. Writing
+  /// straight into the serialization buffer instead of
+  /// returning a quoted copy per field and joining the
+  /// pieces with `map`/`join` (an intermediate string per
+  /// tag value, per tag and for the whole tag list) took
+  /// a typical note's [serialize] from ~3.8 to ~2.7 µs
+  /// and [computeId] from ~8.7 to ~7.5 µs, measured AOT
+  /// with alternating rounds (.tmp/bench_ser2.dart).
+  static void _escaparEn(StringBuffer b, String s) {
     var especial = false;
     for (var i = 0; i < s.length; i++) {
       final c = s.codeUnitAt(i);
@@ -149,16 +157,20 @@ class Event {
         break;
       }
     }
-    if (!especial) return '"$s"';
-    final escapado = s
-        .replaceAll(r'\', r'\\')
-        .replaceAll('"', r'\"')
-        .replaceAll('\n', r'\n')
-        .replaceAll('\r', r'\r')
-        .replaceAll('\t', r'\t')
-        .replaceAll('\b', r'\b')
-        .replaceAll('\f', r'\f');
-    return '"$escapado"';
+    b.write('"');
+    if (!especial) {
+      b.write(s);
+    } else {
+      b.write(s
+          .replaceAll(r'\', r'\\')
+          .replaceAll('"', r'\"')
+          .replaceAll('\n', r'\n')
+          .replaceAll('\r', r'\r')
+          .replaceAll('\t', r'\t')
+          .replaceAll('\b', r'\b')
+          .replaceAll('\f', r'\f'));
+    }
+    b.write('"');
   }
 
   /// The exact NIP-01 serialization that gets hashed into
@@ -166,10 +178,23 @@ class Event {
   /// the minimal escaping NIP-01 mandates.
   static String serialize(String pubkey, int createdAt, int kind,
       List<List<String>> tags, String content) {
-    final tagsJson =
-        tags.map((t) => '[${t.map(_escapar).join(',')}]').join(',');
-    return '[0,${_escapar(pubkey)},$createdAt,$kind,'
-        '[$tagsJson],${_escapar(content)}]';
+    final b = StringBuffer('[0,');
+    _escaparEn(b, pubkey);
+    b.write(',$createdAt,$kind,[');
+    for (var i = 0; i < tags.length; i++) {
+      if (i > 0) b.write(',');
+      b.write('[');
+      final t = tags[i];
+      for (var j = 0; j < t.length; j++) {
+        if (j > 0) b.write(',');
+        _escaparEn(b, t[j]);
+      }
+      b.write(']');
+    }
+    b.write('],');
+    _escaparEn(b, content);
+    b.write(']');
+    return b.toString();
   }
 
   /// Computes the event id for the given fields: SHA-256
