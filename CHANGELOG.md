@@ -17,21 +17,34 @@
 - Events whose signature was already verified are
   recognized by the id+sig cache and no longer go back to
   the verification pool.
-
+- A broad or public-only REQ from an anonymous client is
+  now served silently, with no AUTH challenge and no
+  `auth` EOSE hint (the hint is optional in NIP-67).
+  Auditors such as nostr.watch read any AUTH challenge as
+  "this relay requires auth" and skipped their other
+  suites. The challenge and hint remain when private
+  kinds are requested explicitly, and private events are
+  still never served to anonymous clients.
 - Optional ChaCha20-Poly1305 encryption of the SQLite
   database at rest, through SQLite3MultipleCiphers (MIT;
   selected with the `sqlite3` hook `source: sqlite3mc` in
   pubspec.yaml, so the bundled SQLite build changes for
   everyone while plaintext databases keep working as
   before). Off by default: enable it with
-  `[database] encryption = "chacha20"` in relay.toml, the
-  passphrase coming from the environment variable named by
-  `key_env` (default `NDART_DB_KEY`), never from the TOML
-  file. Embedding apps use `SqliteStore.openEncrypted`
+  `[database] encryption = "chacha20"` in relay.toml. The
+  executable then asks for the passphrase on the console
+  at startup (twice for a new database, once to reopen),
+  or reads it from the environment variable named by
+  `key_env` (default `NDART_DB_KEY`) when that is set;
+  the passphrase is never stored in the TOML file or
+  logs. Embedding apps use `SqliteStore.openEncrypted`
   with a `DatabaseEncryption` key or key provider. An
-  existing plaintext database can be encrypted in place
-  (`--migrate-plaintext-database`); a wrong or missing
-  passphrase fails clearly and touches nothing.
+  existing plaintext database is detected and encrypted
+  in place on the first encrypted startup, preserving its
+  events (`--migrate-plaintext-database` remains
+  available); a wrong or missing passphrase fails clearly
+  and touches nothing. Measured cost: about 10% slower
+  saving events, no measurable loss on queries.
 
 ## 0.0.2
 
