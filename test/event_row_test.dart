@@ -13,6 +13,15 @@ List<List<String>> referencia(String s) => [
         [for (final v in t as List) v.toString()],
     ];
 
+// El dFromTags anterior: jsonDecode completo y primer tag d.
+String referenciaD(String s) {
+  for (final t in jsonDecode(s) as List) {
+    final tag = t as List;
+    if (tag.length >= 2 && tag[0] == 'd') return tag[1] as String;
+  }
+  return '';
+}
+
 void main() {
   test('decodeStoredTags idéntico a jsonDecode + toString', () {
     final casos = <List<List<String>>>[
@@ -74,6 +83,50 @@ void main() {
     ]) {
       expect(() => decodeStoredTags(s), throwsA(anything), reason: s);
       expect(() => referencia(s), throwsA(anything), reason: s);
+    }
+  });
+
+  test('dIdentifierFromStoredTags idéntico al jsonDecode anterior', () {
+    for (final s in [
+      '[]',
+      '[[]]',
+      '[[ ]]',
+      '[["d","mi-articulo"],["t","bitcoin"]]',
+      '[["t","bitcoin"],["d","tarde"]]',
+      '[["t","bitcoin"]]',
+      '[["d"]]',
+      '[["d",""]]',
+      '[["d","a"],["d","b"]]',
+      '[["dd","x"],["d","y"]]',
+      '[["d","x","extra"]]',
+      ' [["d" , "x"] , [ ]] ',
+      r'[["\u0064","escapado"]]',
+      r'[["d","ñ\ud83d\ude00"]]',
+      r'[["t","con \"comillas\""],["d","línea\nnueva"]]',
+      // Lo que no es array de strings cae al camino genérico:
+      // el d anterior a un tag raro igual se devuelve, y un
+      // valor d no-string lanza como antes.
+      '[[1,2]]',
+      '[[true,null]]',
+      '[["d","x"],[1]]',
+      '[[1],["d","x"]]',
+    ]) {
+      expect(dIdentifierFromStoredTags(s), referenciaD(s), reason: s);
+    }
+    for (final s in [
+      '[["d",5]]',
+      '[["d","x"],]',
+      r'[["d","a\x"]]',
+      r'[["t","a\x"],["d","x"]]',
+      r'[["d","x"],["t","a\x"]]',
+      '[["d","a\tb"]]',
+      '[]x',
+      '[["d","x"]',
+      'null',
+      '',
+    ]) {
+      expect(() => dIdentifierFromStoredTags(s), throwsA(anything), reason: s);
+      expect(() => referenciaD(s), throwsA(anything), reason: s);
     }
   });
 }

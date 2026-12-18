@@ -43,6 +43,135 @@ List<List<String>> decodeStoredTags(String text) =>
         [for (final v in t as List) v.toString()],
     ];
 
+/// The first `d` tag value in the stored `tags` column ('' when
+/// there is none): the same value as `Event.dIdentifier`
+/// without building the event.
+///
+/// The column is only ever written by `Event.tagsJson`, so
+/// this scans that array-of-string-arrays shape directly and
+/// materializes only the `d` value instead of `jsonDecode`
+/// building every tag list and string (AOT: a 3-tag addressable
+/// ~0.60 to ~0.16 us, 20 tags ~5.5 to ~2.4 us, per candidate
+/// row a replaceable save or a coordinate deletion confirms).
+/// The whole text is still validated as that shape — escapes
+/// and raw controls included — so anything else (numbers, a
+/// malformed tail after the `d`, invalid JSON) falls back to
+/// the generic decode and returns or throws exactly as before.
+String dIdentifierFromStoredTags(String text) {
+  final fast = _scanFirstD(text);
+  if (fast != null) return fast;
+  for (final t in jsonDecode(text) as List) {
+    final tag = t as List;
+    if (tag.length >= 2 && tag[0] == 'd') return tag[1] as String;
+  }
+  return '';
+}
+
+bool _isHexDigit(int h) =>
+    (h >= 0x30 && h <= 0x39) ||
+    (h >= 0x61 && h <= 0x66) ||
+    (h >= 0x41 && h <= 0x46);
+
+/// Scans [s] as a JSON array of arrays of strings and returns
+/// the second element of the first tag whose first element is
+/// `d` ('' when there is none), or null if [s] is anything
+/// else. Only that value is materialized; every other string
+/// is validated and skipped in place. The whitespace skip only
+/// runs when the current character could be whitespace: the
+/// stored column has none, and calling it at every boundary
+/// cost about a third of the scan (measured AOT).
+String? _scanFirstD(String s) {
+  final n = s.length;
+  int skipWs(int i) =>
+      i < n && s.codeUnitAt(i) <= 0x20 ? _skipWhitespace(s, i) : i;
+  var i = _skipWhitespace(s, 0);
+  if (i >= n || s.codeUnitAt(i) != 0x5B) return null;
+  i = skipWs(i + 1);
+  String? found;
+  if (i < n && s.codeUnitAt(i) == 0x5D) {
+    return skipWs(i + 1) == n ? '' : null;
+  }
+  while (true) {
+    if (i >= n || s.codeUnitAt(i) != 0x5B) return null;
+    i = skipWs(i + 1);
+    var index = 0;
+    var isD = false;
+    if (i < n && s.codeUnitAt(i) == 0x5D) {
+      i++;
+    } else {
+      while (true) {
+        if (i >= n || s.codeUnitAt(i) != 0x22) return null;
+        final start = i + 1;
+        var j = start;
+        var escapes = false;
+        while (j < n) {
+          final c = s.codeUnitAt(j);
+          if (c == 0x22) break;
+          if (c < 0x20) return null;
+          if (c == 0x5C) {
+            escapes = true;
+            if (j + 1 >= n) return null;
+            final e = s.codeUnitAt(j + 1);
+            if (e == 0x75) {
+              if (j + 5 >= n) return null;
+              for (var k = 2; k < 6; k++) {
+                if (!_isHexDigit(s.codeUnitAt(j + k))) return null;
+              }
+              j += 6;
+              continue;
+            }
+            if (e != 0x22 &&
+                e != 0x5C &&
+                e != 0x2F &&
+                e != 0x62 &&
+                e != 0x66 &&
+                e != 0x6E &&
+                e != 0x72 &&
+                e != 0x74) {
+              return null;
+            }
+            j += 2;
+            continue;
+          }
+          j++;
+        }
+        if (j >= n) return null;
+        if (index == 0) {
+          // `d` itself, or an escaped spelling of it.
+          isD = !escapes
+              ? j - start == 1 && s.codeUnitAt(start) == 0x64
+              : _decodeEscaped(s, start, j) == 'd';
+        } else if (index == 1 && isD && found == null) {
+          found = escapes ? _decodeEscaped(s, start, j) : s.substring(start, j);
+          if (found == null) return null;
+        }
+        index++;
+        i = skipWs(j + 1);
+        if (i < n && s.codeUnitAt(i) == 0x2C) {
+          i = skipWs(i + 1);
+          continue;
+        }
+        if (i < n && s.codeUnitAt(i) == 0x5D) {
+          i++;
+          break;
+        }
+        return null;
+      }
+    }
+    i = skipWs(i);
+    if (i < n && s.codeUnitAt(i) == 0x2C) {
+      i = skipWs(i + 1);
+      continue;
+    }
+    if (i < n && s.codeUnitAt(i) == 0x5D) {
+      i++;
+      break;
+    }
+    return null;
+  }
+  return skipWs(i) == n ? (found ?? '') : null;
+}
+
 int _skipWhitespace(String s, int i) {
   final n = s.length;
   while (i < n) {

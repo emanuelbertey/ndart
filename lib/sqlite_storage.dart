@@ -7,6 +7,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'sqlite_deletions.dart';
 import 'event.dart';
+import 'event_row.dart';
 import 'expiration.dart';
 import 'sqlite_prepared.dart';
 
@@ -57,7 +58,7 @@ class SqliteStorage {
             d: e.isAddressable ? e.dIdentifier : null);
         for (final f in rows) {
           if (e.isAddressable &&
-              dFromTags(f['tags'] as String) != e.dIdentifier) {
+              dIdentifierFromStoredTags(f['tags'] as String) != e.dIdentifier) {
             continue;
           }
           final otherId = f['id'] as String;

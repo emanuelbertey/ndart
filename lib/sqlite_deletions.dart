@@ -4,12 +4,11 @@
 /// the relay-facing entry points live on `SqliteStore`.
 library;
 
-import 'dart:convert';
-
 import 'package:sqlite3/sqlite3.dart';
 
 import 'deletion.dart';
 import 'event.dart';
+import 'event_row.dart';
 import 'sqlite_prepared.dart';
 
 /// The `?, ?, ...` placeholders for an `IN` list of [n] values.
@@ -23,17 +22,6 @@ Iterable<List<T>> sqlBatches<T>(List<T> values) sync* {
   for (var i = 0; i < values.length; i += 500) {
     yield values.sublist(i, i + 500 > values.length ? values.length : i + 500);
   }
-}
-
-/// The first `d` tag in stored tags JSON ('' when there is
-/// none): the same value as `Event.dIdentifier` without
-/// building the event.
-String dFromTags(String tagsJson) {
-  for (final t in jsonDecode(tagsJson) as List) {
-    final tag = t as List;
-    if (tag.length >= 2 && tag[0] == 'd') return tag[1] as String;
-  }
-  return '';
 }
 
 /// Deletion and tombstone operations over the events tables.
@@ -71,7 +59,7 @@ class SqliteDeletions {
   /// `created_at` up to [until]. Candidates come from the
   /// `event_tags(name, value)` index instead of loading every
   /// author+kind event; the result is an exact superset and
-  /// the caller confirms the first `d` tag with [dFromTags],
+  /// the caller confirms the first `d` tag with [dIdentifierFromStoredTags],
   /// so an event with several `d` tags is still identified by
   /// the first one. An empty [d] also covers events with no
   /// `d` tag, whose identifier is ''.
@@ -364,7 +352,8 @@ class SqliteDeletions {
             'WHERE e.pubkey = ? AND e.kind = ? AND e.created_at <= ?',
             [...batch, pubkey, kind, until]);
         for (final f in rows) {
-          if (dValues.contains(dFromTags(f['tags'] as String))) {
+          if (dValues
+              .contains(dIdentifierFromStoredTags(f['tags'] as String))) {
             ids.add(f['id'] as String);
           }
         }
