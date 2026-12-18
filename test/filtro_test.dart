@@ -209,6 +209,98 @@ void main() {
       expect(imposible.params, [123]);
     });
 
+    test('SQL: variantes exactas con search, tags y authors', () {
+      // filterToSql reusa los términos ya parseados por el
+      // filtro, cachea los placeholders por cantidad y arma
+      // las variantes agregando el sufijo LIKE repetido: la
+      // salida tiene que ser byte a byte la de antes.
+      const expiracion = '(events.expiration IS NULL OR '
+          'events.expiration >= ?)';
+      const like = "events.content LIKE ? ESCAPE '\\'";
+      final q = filterToSql(
+          Filter({
+            'authors': ['b' * 64],
+            'kinds': [1, 2],
+            'since': 5,
+            '#t': ['x', 'y'],
+            'search': 'Hola "mundo" %_',
+          }),
+          nowSeconds: 123);
+      expect(
+          q.where,
+          '$expiracion AND (pubkey IN (?)) AND kind IN (?, ?) AND '
+          'events.created_at >= ? AND id IN (SELECT event_id FROM '
+          'event_tags WHERE name = ? AND value IN (?, ?)) AND $like '
+          'AND $like AND $like');
+      expect(q.params, [
+        123,
+        'b' * 64,
+        1,
+        2,
+        5,
+        't',
+        'x',
+        'y',
+        '%hola%',
+        '%"mundo"%',
+        r'%\%\_%'
+      ]);
+      expect(q.whereWithoutSearch,
+          q.where.substring(0, q.where.length - ' AND $like'.length * 3));
+      expect(q.paramsWithoutSearch, q.params.sublist(0, 8));
+      expect(
+          q.whereWithoutTags,
+          '$expiracion AND (pubkey IN (?)) AND kind IN (?, ?) AND '
+          'events.created_at >= ? AND $like AND $like AND $like');
+      expect(q.paramsWithoutTags,
+          [123, 'b' * 64, 1, 2, 5, '%hola%', '%"mundo"%', r'%\%\_%']);
+      expect(
+          q.whereWithoutKinds,
+          '$expiracion AND (pubkey IN (?)) AND '
+          'events.created_at >= ? AND id IN (SELECT event_id FROM '
+          'event_tags WHERE name = ? AND value IN (?, ?)) AND $like '
+          'AND $like AND $like');
+      expect(q.paramsWithoutKinds,
+          [123, 'b' * 64, 5, 't', 'x', 'y', '%hola%', '%"mundo"%', r'%\%\_%']);
+      expect(q.terms, ['hola', '"mundo"', '%_']);
+      expect(q.relevanceParams, q.terms);
+      expect(q.matchFts, '"hola" AND """mundo"""');
+      expect(q.tagLetters.length, 1);
+      expect(q.tagLetters.single.$1, 't');
+      expect(q.tagLetters.single.$2, ['x', 'y']);
+      expect(q.kindBranches, [1, 2]);
+      expect(q.exactAuthors, isTrue);
+      const termino = '(length(events.content) - '
+          'length(replace(lower(events.content), ?, \'\')))';
+      expect(q.relevance, '$termino + $termino + $termino');
+      // Sin ids exactos no hay exactAuthors; prefijo vacío no
+      // agrega condición; tag vacío anula tagLetters.
+      expect(
+          filterToSql(
+                  Filter({
+                    'ids': ['a' * 64],
+                    'authors': ['b' * 64]
+                  }),
+                  nowSeconds: 1)
+              .exactAuthors,
+          isFalse);
+      final vacio = filterToSql(
+          Filter({
+            'ids': ['']
+          }),
+          nowSeconds: 1);
+      expect(vacio.where, expiracion);
+      expect(vacio.params, [1]);
+      final tagVacio = filterToSql(
+          Filter({
+            '#t': <String>[],
+            '#p': ['b' * 64]
+          }),
+          nowSeconds: 1);
+      expect(tagVacio.tagLetters, isEmpty);
+      expect(tagVacio.where, contains('AND 0 AND'));
+    });
+
     test('search sin importar mayúsculas, todos los términos', () {
       expect(Filter({'search': 'hola mundo'}).matches(evento()), isTrue);
       expect(Filter({'search': 'hola chau'}).matches(evento()), isFalse);

@@ -173,13 +173,28 @@ class SqlQuery {
 /// `IN` the same REQ drops to 11.98 ms, almost all of it
 /// parsing/validating the message
 /// (banco/bench_filtro_duplicados.py).
-void _prefixes(List<String> cond, List<Object?> params, String column,
+/// Adds the ids/authors condition to [cond]/[params] and
+/// returns whether [values] is non-empty and all exact
+/// hex64 (the `exactAuthors` signal of [SqlQuery]).
+bool _prefixes(List<String> cond, List<Object?> params, String column,
     List<String> values) {
   if (values.isEmpty) {
     cond.add('0');
-    return;
+    return false;
   }
-  if (values.contains('')) return; // empty prefix: matches everything
+  // The common case (REQ requires exact hex64, limits.dart)
+  // is one scan and a single IN, without building the exact
+  // sublist and the parts list the mixed case below needs.
+  var allExact = true;
+  for (final v in values) {
+    if (v.isEmpty) return false; // empty prefix: matches everything
+    if (v.length != 64) allExact = false;
+  }
+  if (allExact) {
+    cond.add('($column IN (${_placeholders(values.length)}))');
+    params.addAll(values);
+    return true;
+  }
   final exact = [
     for (final v in values)
       if (v.length == 64) v,
@@ -196,9 +211,25 @@ void _prefixes(List<String> cond, List<Object?> params, String column,
     params.addAll([range.$1, range.$2]);
   }
   cond.add(parts.isEmpty ? '0' : '(${parts.join(' OR ')})');
+  return false;
 }
 
-String _placeholders(int n) => List.filled(n, '?').join(', ');
+// The placeholder string depends only on the count, and
+// building it with List.filled(n, '?').join(', ') cost
+// ~6.5 µs at n=100 (a 100-author REQ paid it per query)
+// against ~0.02 µs cached. Counts past the cap are built
+// by repetition and not retained, so the cache stays
+// bounded by the cap itself.
+final _placeholderCache = <int, String>{};
+
+String _placeholders(int n) {
+  if (n == 1) return '?';
+  final cached = _placeholderCache[n];
+  if (cached != null) return cached;
+  final built = '${'?, ' * (n - 1)}?';
+  if (n <= 2048) _placeholderCache[n] = built;
+  return built;
+}
 
 /// Translates filter [f] into a [SqlQuery]: the full WHERE
 /// condition and the search/tag/kind variants described on
@@ -230,7 +261,8 @@ SqlQuery filterToSql(Filter f, {int? nowSeconds}) {
   ];
   final params = <Object?>[now];
   if (f.ids != null) _prefixes(cond, params, 'id', f.ids!);
-  if (f.authors != null) _prefixes(cond, params, 'pubkey', f.authors!);
+  final exactAuthors =
+      f.authors != null && _prefixes(cond, params, 'pubkey', f.authors!);
   // Snapshot before kinds: the condition without them, for
   // the branch query (see kindBranches). What follows
   // (since/until, tags, search) is added to both.
@@ -296,30 +328,54 @@ SqlQuery filterToSql(Filter f, {int? nowSeconds}) {
   // the content per scanned row. `events.content` is
   // qualified: with the JOIN to events_fts (which also has
   // content) the bare name would be ambiguous.
-  final terms = searchTerms(f.search);
+  // The filter already parsed its terms at construction;
+  // re-running searchTerms(f.search) here cost ~2 µs for a
+  // 3-term search on every query. Copy so the query does
+  // not alias the filter's list.
+  final terms = f.terms.isEmpty ? const <String>[] : List<String>.of(f.terms);
   // Snapshot before adding the LIKEs: the recent window
   // tests the terms in Dart over this condition alone.
-  final whereWithoutSearch = cond.isEmpty ? '1' : cond.join(' AND ');
+  // Every variant starts with the expiration condition, so
+  // none is empty and the LIKEs append as a repeated
+  // suffix instead of three more list joins of the same
+  // prefix; the resulting strings are identical.
+  final whereWithoutSearch = cond.join(' AND ');
+  // Without tag letters (or without kinds) the variant
+  // holds the same conditions as the full one at this
+  // point, so its string is the same object, not a re-join.
+  final baseWithoutTags =
+      f.tagFilters.isEmpty ? whereWithoutSearch : condWithoutTags.join(' AND ');
+  final baseWithoutKinds =
+      f.kinds == null ? whereWithoutSearch : condWithoutKinds.join(' AND ');
   final paramsWithoutSearch = List<Object?>.of(params);
-  final indexables = [
-    for (final t in terms)
-      if (t.runes.length >= 3) t,
-  ];
-  for (final t in terms) {
-    cond.add("events.content LIKE ? ESCAPE '\\'");
-    params.add(likePattern(t));
-    condWithoutTags.add("events.content LIKE ? ESCAPE '\\'");
-    paramsWithoutTags.add(likePattern(t));
-    condWithoutKinds.add("events.content LIKE ? ESCAPE '\\'");
-    paramsWithoutKinds.add(likePattern(t));
+  String? matchFts;
+  if (terms.isNotEmpty) {
+    final fts = StringBuffer();
+    for (final t in terms) {
+      final pattern = likePattern(t);
+      params.add(pattern);
+      paramsWithoutTags.add(pattern);
+      paramsWithoutKinds.add(pattern);
+      if (t.runes.length >= 3) {
+        if (fts.isNotEmpty) fts.write(' AND ');
+        fts.write('"');
+        fts.write(t.contains('"') ? t.replaceAll('"', '""') : t);
+        fts.write('"');
+      }
+    }
+    if (fts.isNotEmpty) matchFts = fts.toString();
   }
+  // No terms, no suffix: concatenating '' would still copy
+  // each variant string.
+  final likeSuffix = " AND events.content LIKE ? ESCAPE '\\'" * terms.length;
+  const relevanceTerm = '(length(events.content) - '
+      'length(replace(lower(events.content), ?, \'\')))';
   final relevance = terms.isEmpty
       ? null
-      : terms
-          .map((_) => '(length(events.content) - '
-              'length(replace(lower(events.content), ?, \'\')))')
-          .join(' + ');
-  return SqlQuery(cond.isEmpty ? '1' : cond.join(' AND '), params,
+      : relevanceTerm + ' + $relevanceTerm' * (terms.length - 1);
+  return SqlQuery(
+      terms.isEmpty ? whereWithoutSearch : whereWithoutSearch + likeSuffix,
+      params,
       relevance: relevance,
       relevanceParams: terms,
       terms: terms,
@@ -327,7 +383,7 @@ SqlQuery filterToSql(Filter f, {int? nowSeconds}) {
       paramsWithoutSearch: paramsWithoutSearch,
       tagLetters: tagLetters,
       whereWithoutTags:
-          condWithoutTags.isEmpty ? '1' : condWithoutTags.join(' AND '),
+          terms.isEmpty ? baseWithoutTags : baseWithoutTags + likeSuffix,
       paramsWithoutTags: paramsWithoutTags,
       kindBranches: f.kinds != null &&
               f.kinds!.length >= 2 &&
@@ -335,15 +391,8 @@ SqlQuery filterToSql(Filter f, {int? nowSeconds}) {
           ? f.kinds!
           : const [],
       whereWithoutKinds:
-          condWithoutKinds.isEmpty ? '1' : condWithoutKinds.join(' AND '),
+          terms.isEmpty ? baseWithoutKinds : baseWithoutKinds + likeSuffix,
       paramsWithoutKinds: paramsWithoutKinds,
-      exactAuthors: f.ids == null &&
-          f.authors != null &&
-          f.authors!.isNotEmpty &&
-          f.authors!.every((a) => a.length == 64),
-      matchFts: indexables.isEmpty
-          ? null
-          : indexables
-              .map((t) => '"${t.replaceAll('"', '""')}"')
-              .join(' AND '));
+      exactAuthors: f.ids == null && exactAuthors,
+      matchFts: matchFts);
 }
