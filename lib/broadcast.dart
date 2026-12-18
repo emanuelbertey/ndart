@@ -20,6 +20,67 @@ import 'dart:typed_data';
 
 import 'event.dart';
 
+/// `["EVENT","` as bytes, the fixed head of
+/// [subscriptionEventPrefix].
+const _eventPrefixHead = [
+  0x5b,
+  0x22,
+  0x45,
+  0x56,
+  0x45,
+  0x4e,
+  0x54,
+  0x22,
+  0x2c,
+  0x22
+];
+
+/// The `["EVENT",subId,` prefix bytes, byte for byte
+/// `utf8.encode('["EVENT",${jsonEncode(subId)},')`. Paid
+/// once per distinct subId in live broadcast and once per
+/// REQ (handlers/req_handler.dart). A plain printable-ASCII
+/// subId (the usual case: short names, UUIDs) is written
+/// straight into the byte buffer, skipping the interpolated
+/// string, `jsonEncode` and the `utf8.encode` re-scan;
+/// anything needing an escape or UTF-8 (quotes, backslash,
+/// controls, DEL, non-ASCII, lone surrogates) takes the
+/// original path, so the bytes never change. Measured AOT
+/// with alternating rounds (.tmp/bench_prefix1256_lib.dart):
+/// a short subId went ~0.51 -> ~0.10 µs and a UUID
+/// ~0.68 -> ~0.13 µs (test in test/broadcast_test.dart).
+Uint8List subscriptionEventPrefix(String subId) {
+  final out = Uint8List(subId.length + 12);
+  out.setRange(0, _eventPrefixHead.length, _eventPrefixHead);
+  for (var i = 0; i < subId.length; i++) {
+    final c = subId.codeUnitAt(i);
+    if (c < 0x20 || c >= 0x7f || c == 0x22 || c == 0x5c) {
+      return utf8.encode('["EVENT",${jsonEncode(subId)},');
+    }
+    out[10 + i] = c;
+  }
+  out[subId.length + 10] = 0x22; // "
+  out[subId.length + 11] = 0x2c; // ,
+  return out;
+}
+
+/// `prefix + eventBytes + ]` in one pre-sized allocation,
+/// instead of a `BytesBuilder(copy: false)` that then
+/// consolidates its parts into a second buffer on
+/// `takeBytes`. Paid per distinct subId in live broadcast
+/// and per stored event sent in a REQ reply. Measured AOT
+/// with alternating rounds (.tmp/bench_prefix1256_lib.dart),
+/// prefix and assembly together: a ~450 B note went
+/// ~0.75 -> ~0.18 µs, 2 KB ~0.85 -> ~0.29 µs and
+/// 10 KB ~1.52 -> ~0.90 µs. The bytes are identical; the
+/// result is a fresh list the caller owns.
+Uint8List assembleEventMessage(Uint8List prefix, Uint8List eventBytes) {
+  final out = Uint8List(prefix.length + eventBytes.length + 1);
+  out.setRange(0, prefix.length, prefix);
+  out.setRange(prefix.length, prefix.length + eventBytes.length, eventBytes);
+  out[out.length - 1] = 0x5d; // ]
+  return out;
+}
+
 /// Broadcast bytes for one event, one per subId, built only
 /// once and reused on every connection that receives it. Do
 /// not mutate the returned bytes: they are the same for every
@@ -45,11 +106,6 @@ class EventTexts {
         if (bytesJson == null) {
           bytesJson = _bytesJson = _event.toJsonBytes();
         }
-        final prefijo = utf8.encode('["EVENT",${jsonEncode(subId)},');
-        return (BytesBuilder(copy: false)
-              ..add(prefijo)
-              ..add(bytesJson)
-              ..addByte(0x5D)) // ']'
-            .takeBytes();
+        return assembleEventMessage(subscriptionEventPrefix(subId), bytesJson);
       });
 }

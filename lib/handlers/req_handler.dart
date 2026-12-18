@@ -7,12 +7,11 @@
 /// non-members.
 library;
 
-import 'dart:convert';
 import '../ws_connection.dart';
 import 'dart:math';
-import 'dart:typed_data';
 
 import '../access.dart';
+import '../broadcast.dart';
 import '../filter.dart';
 import '../hidden_groups.dart';
 import '../limits.dart';
@@ -136,7 +135,7 @@ Future<void> handleReq(
   // Byte prefix built once: events arrive as UTF-8 bytes from
   // SQLite (bytesByIds) and prefix+bytes+']' is assembled
   // without materializing or re-encoding each event's JSON.
-  final prefix = utf8.encode('["EVENT",${jsonEncode(subId)},');
+  final prefix = subscriptionEventPrefix(subId);
   // NIP-67 completeness hint: more if something stayed unsent
   // (own cap or limit), auth if there are hidden 1059s that
   // could be seen once authenticated, finish if everything was
@@ -207,13 +206,7 @@ Future<void> handleReq(
       final text = texts[ids[i]];
       if (text != null) {
         bytes += text.length;
-        session.sendBytes(
-            ws,
-            (BytesBuilder(copy: false)
-                  ..add(prefix)
-                  ..add(text)
-                  ..addByte(0x5D)) // ']'
-                .takeBytes());
+        session.sendBytes(ws, assembleEventMessage(prefix, text));
       }
     }
     from = to;

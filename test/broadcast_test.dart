@@ -89,6 +89,29 @@ void main() {
     }
   });
 
+  test('prefijo y armado idénticos a la referencia, subIds raros', () {
+    for (final sub in [
+      '',
+      'sub-1',
+      '550e8400-e29b-41d4-a716-000000000000',
+      'con "comillas" y \\ barra',
+      'salto\ntab\tctrl\u0001\u001f',
+      'del\u007f',
+      'áé-漢-🎉',
+      '\ud800 suelto',
+      'suelto \udfff',
+      'x' * 64,
+    ]) {
+      final prefijo = subscriptionEventPrefix(sub);
+      expect(prefijo, utf8.encode('["EVENT",${jsonEncode(sub)},'),
+          reason: sub.codeUnits.take(10).toString());
+      final eventoBytes = evento.toJsonBytes();
+      expect(assembleEventMessage(prefijo, eventoBytes),
+          utf8.encode(jsonEncode(['EVENT', sub, evento.toJson()])),
+          reason: sub.codeUnits.take(10).toString());
+    }
+  });
+
   test('mismo subId reusa los mismos bytes cacheados', () {
     final textos = EventTexts(evento);
     expect(identical(textos.bytesFor('x'), textos.bytesFor('x')), isTrue);
