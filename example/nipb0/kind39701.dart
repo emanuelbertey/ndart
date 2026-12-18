@@ -41,24 +41,18 @@ void main() {
 
   // The https scheme must not appear in `d`, so clients
   // can ask for the bookmark with one canonical `#d`.
-  final withScheme = Event.create(author,
-      kind: 39701,
-      content: '',
-      createdAt: now + 1,
-      tags: [
-        ['d', 'https://example.com/post'],
-      ]);
+  final withScheme =
+      Event.create(author, kind: 39701, content: '', createdAt: now + 1, tags: [
+    ['d', 'https://example.com/post'],
+  ]);
   print('https scheme rejected: ${invalidWebBookmarkReason(withScheme)}');
 
   // Topic tags must not repeat.
-  final repeatedTopic = Event.create(author,
-      kind: 39701,
-      content: '',
-      createdAt: now + 2,
-      tags: [
-        ['d', 'example.com/other'],
-        ['t', 'nostr'],
-        ['t', 'nostr'],
-      ]);
+  final repeatedTopic =
+      Event.create(author, kind: 39701, content: '', createdAt: now + 2, tags: [
+    ['d', 'example.com/other'],
+    ['t', 'nostr'],
+    ['t', 'nostr'],
+  ]);
   print('repeated t rejected: ${invalidWebBookmarkReason(repeatedTopic)}');
 }

@@ -10,9 +10,9 @@ import 'package:test/test.dart';
 
 void main() {
   test('vector oficial 12 palabras', () {
-    final clave = deriveNip06Key(
-        'leader monkey parrot ring guide accident before fence '
-        'cannon height naive bean');
+    final clave =
+        deriveNip06Key('leader monkey parrot ring guide accident before fence '
+            'cannon height naive bean');
     expect(clave.privateKey,
         '7f7ff03d123792d6ac594bfa67bf6d0c0ab55b6b1fdb6249303fe861f1ccba9a');
     expect(clave.publicKey,
@@ -43,7 +43,8 @@ void main() {
         'fence cannon height naive bean';
     final base = deriveNip06Key(frase);
     expect(deriveNip06Key(frase), base);
-    expect(deriveNip06Key(frase, account: 1).privateKey, isNot(base.privateKey));
+    expect(
+        deriveNip06Key(frase, account: 1).privateKey, isNot(base.privateKey));
     expect(deriveNip06Key(frase, passphrase: 'TREZOR').privateKey,
         isNot(base.privateKey));
     expect(() => deriveNip06Key(frase, account: -1), throwsArgumentError);
@@ -61,7 +62,8 @@ void main() {
             'accident before fence cannon height naive nostr'),
         throwsFormatException);
     // Cantidad que no es 12/15/18/21/24.
-    expect(() => mnemonicToEntropy('abandon ability able'), throwsFormatException);
+    expect(
+        () => mnemonicToEntropy('abandon ability able'), throwsFormatException);
     expect(() => mnemonicToEntropy(''), throwsFormatException);
   });
 

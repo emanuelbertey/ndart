@@ -38,7 +38,8 @@ void main() {
       ..remove('sig');
     final sello = Event.create(beto,
         kind: 13,
-        content: encryptForNip44(jsonEncode(rumor), beto.privateKey, ana.publicKey),
+        content:
+            encryptForNip44(jsonEncode(rumor), beto.privateKey, ana.publicKey),
         createdAt: ahora - 3600);
     Event envolver(int kind, int creado) {
       final efimera = NostrKeys.generate();
@@ -184,31 +185,22 @@ void main() {
       ),
       (
         'p roto',
-        Event.create(NostrKeys.generate(),
-            kind: 1059,
-            content: payload,
-            tags: [
-              ['p', 'xyz']
-            ])
+        Event.create(NostrKeys.generate(), kind: 1059, content: payload, tags: [
+          ['p', 'xyz']
+        ])
       ),
       (
         'p repetido',
-        Event.create(NostrKeys.generate(),
-            kind: 1059,
-            content: payload,
-            tags: [
-              ['p', ana.publicKey],
-              ['p', ana.publicKey]
-            ])
+        Event.create(NostrKeys.generate(), kind: 1059, content: payload, tags: [
+          ['p', ana.publicKey],
+          ['p', ana.publicKey]
+        ])
       ),
       (
         'hint roto',
-        Event.create(NostrKeys.generate(),
-            kind: 1059,
-            content: payload,
-            tags: [
-              ['p', ana.publicKey, 'https://relay.example.com']
-            ])
+        Event.create(NostrKeys.generate(), kind: 1059, content: payload, tags: [
+          ['p', ana.publicKey, 'https://relay.example.com']
+        ])
       ),
       (
         'content plano',

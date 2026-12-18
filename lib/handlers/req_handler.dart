@@ -101,13 +101,24 @@ Future<void> handleReq(
   // events (23194/23195/23196/23197) unauthenticated requires
   // AUTH first (recipient/owner only).
   const privateKinds = {
-    4, 1059, 21059, 78, 30078, 31234, 1234, 10013, 24133,
-    23194, 23195, 23196, 23197,
+    4,
+    1059,
+    21059,
+    78,
+    30078,
+    31234,
+    1234,
+    10013,
+    24133,
+    23194,
+    23195,
+    23196,
+    23197,
   };
   final asksPrivate =
       filters.any((f) => f.kinds?.any(privateKinds.contains) ?? false);
-  final asksPublic = filters.any((f) =>
-      f.kinds == null || f.kinds!.any((k) => !privateKinds.contains(k)));
+  final asksPublic = filters.any(
+      (f) => f.kinds == null || f.kinds!.any((k) => !privateKinds.contains(k)));
   if (asksPrivate &&
       !asksPublic &&
       (session.authenticated[ws]?.isEmpty ?? true)) {
@@ -169,8 +180,7 @@ Future<void> handleReq(
       explicitAuthInterest &&
       (asksPrivate ||
           session.store.hasAuthHidden(filters,
-              hideGroups: hidden.messages,
-              hideGroupMetadata: hidden.metadata));
+              hideGroups: hidden.messages, hideGroupMetadata: hidden.metadata));
   if (needsAuth) hints.add('auth');
   // No `finish` hint: NIP-67 makes the third element
   // optional and its absence non-definitive, and strict

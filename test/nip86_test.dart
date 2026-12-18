@@ -136,8 +136,7 @@ void main() {
     // blockip: 127.0.0.1 bloqueada -> HTTP 403 (al final, corta todo).
     await rpc('blockip', ['127.0.0.1', 'prueba'], quien: admin);
     final cliente = HttpClient();
-    final req =
-        await cliente.getUrl(Uri.parse('http://127.0.0.1:${t.port}/'));
+    final req = await cliente.getUrl(Uri.parse('http://127.0.0.1:${t.port}/'));
     final resp = await req.close();
     expect(resp.statusCode, 403);
     cliente.close();

@@ -1,6 +1,7 @@
 /// NIP-0A experimental (PAKRR): config TOML, declaración
 /// NIP-11 solo con el flag, kind 20007 y gateway PUT/GET.
 library;
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';

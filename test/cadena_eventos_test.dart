@@ -16,8 +16,7 @@ void main() {
   test('la cadena rechaza al llegar al tope y acepta al drenar', () async {
     final dir = await Directory.systemTemp.createTemp('relay_cadena');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final session =
-        Session(almacen, verificationWorkers: 0, eventChainCap: 3);
+    final session = Session(almacen, verificationWorkers: 0, eventChainCap: 3);
     final porton = Completer<void>();
     final orden = <int>[];
     // Tres trabajos: el primero bloquea la cadena, los otros
@@ -47,8 +46,7 @@ void main() {
   test('el duplicado solo ocupa la mitad; el nuevo entra igual', () async {
     final dir = await Directory.systemTemp.createTemp('relay_cadena_dup');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final session =
-        Session(almacen, verificationWorkers: 0, eventChainCap: 4);
+    final session = Session(almacen, verificationWorkers: 0, eventChainCap: 4);
     final porton = Completer<void>();
     // Dos duplicados llenan su mitad (tope 4 ~/ 2).
     expect(
@@ -69,10 +67,8 @@ void main() {
   test('un trabajo que revienta no deja el contador trabado', () async {
     final dir = await Directory.systemTemp.createTemp('relay_cadena_err');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final session =
-        Session(almacen, verificationWorkers: 0, eventChainCap: 1);
-    expect(
-        session.enqueueEvent(() async => throw StateError('boom')), isTrue);
+    final session = Session(almacen, verificationWorkers: 0, eventChainCap: 1);
+    expect(session.enqueueEvent(() async => throw StateError('boom')), isTrue);
     expect(session.enqueueEvent(() async {}), isFalse);
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(session.eventsInChain, 0);

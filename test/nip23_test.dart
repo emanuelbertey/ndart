@@ -128,9 +128,13 @@ void main() {
             ['t', ''],
           ],
           createdAt: ahora + 24),
-      Event.create(ana, kind: 30024, content: '   ', tags: [
-        ['d', 'vacio']
-      ], createdAt: ahora + 25),
+      Event.create(ana,
+          kind: 30024,
+          content: '   ',
+          tags: [
+            ['d', 'vacio']
+          ],
+          createdAt: ahora + 25),
     ];
     // published_at duplicado también es rechazo: el helper ya pone uno.
     for (final roto in rotos) {

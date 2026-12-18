@@ -68,8 +68,8 @@ void broadcastGroup(Session session, Event e) {
   // the gate is tested once per candidate connection.
   final pasaPorton = <WsConnection, bool>{};
   for (final sub in session.candidates(e)) {
-    final pasa = pasaPorton.putIfAbsent(
-        sub.ws, () => porton(session.authenticated[sub.ws] ?? const <String>{}));
+    final pasa = pasaPorton.putIfAbsent(sub.ws,
+        () => porton(session.authenticated[sub.ws] ?? const <String>{}));
     if (!pasa) continue;
     if (sub.filters.any((f) => f.matches(e))) {
       session.sendBytes(sub.ws, textos.bytesFor(sub.subId));

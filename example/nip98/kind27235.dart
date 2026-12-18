@@ -26,8 +26,7 @@ import 'package:ndart/http_authorization.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 
-String headerFor(NostrKeys keys, String url, List<int> body,
-    {int? createdAt}) {
+String headerFor(NostrKeys keys, String url, List<int> body, {int? createdAt}) {
   final token = Event.create(
     keys,
     kind: 27235,

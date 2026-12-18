@@ -23,7 +23,9 @@ void main() {
     Event ev(NostrKeys quien, int kind, String contenido,
             List<List<String>> tags) =>
         Event.create(quien,
-            kind: kind, content: contenido, tags: tags,
+            kind: kind,
+            content: contenido,
+            tags: tags,
             createdAt: ahora + (dt++));
     const grupo = 'mate-club';
     List<List<String>> h([List<List<String>> extra = const []]) => [
@@ -37,14 +39,18 @@ void main() {
     await autenticar(cAna, ana);
     await autenticar(cBeto, beto);
 
-    final crear = ev(ana, 9007, '', h([
-      ['name', 'Mate Club'],
-      ['about', 'grupo de prueba'],
-      ['private'],
-      ['restricted'],
-      ['closed'],
-      ['supported_kinds', '9', '1'],
-    ]));
+    final crear = ev(
+        ana,
+        9007,
+        '',
+        h([
+          ['name', 'Mate Club'],
+          ['about', 'grupo de prueba'],
+          ['private'],
+          ['restricted'],
+          ['closed'],
+          ['supported_kinds', '9', '1'],
+        ]));
     final okCrear = await publicar(cAna, crear);
     print('create-group: $okCrear');
     expect(okCrear[2], isTrue);
@@ -78,7 +84,14 @@ void main() {
 
     // Invitación de un solo uso; el código no se sirve por REQ.
     ok = await publicar(
-        cAna, ev(ana, 9009, '', h([['code', 'secreto-123']])));
+        cAna,
+        ev(
+            ana,
+            9009,
+            '',
+            h([
+              ['code', 'secreto-123']
+            ])));
     expect(ok[2], isTrue);
     r = await pedir(await rt.conectar(), 'invites', {
       'kinds': [9009],
@@ -86,12 +99,26 @@ void main() {
     });
     expect(r.eventos, isEmpty, reason: 'el código no se guarda en claro');
 
-    ok = await publicar(cBeto,
-        ev(beto, 9021, '', h([['code', 'secreto-123']])));
+    ok = await publicar(
+        cBeto,
+        ev(
+            beto,
+            9021,
+            '',
+            h([
+              ['code', 'secreto-123']
+            ])));
     print('join con invitación: $ok');
     expect(ok[2], isTrue);
-    ok = await publicar(cCarla,
-        ev(carla, 9021, '', h([['code', 'secreto-123']])));
+    ok = await publicar(
+        cCarla,
+        ev(
+            carla,
+            9021,
+            '',
+            h([
+              ['code', 'secreto-123']
+            ])));
     expect(ok[2], isFalse, reason: 'invitación ya usada');
 
     // Ana escucha el grupo en vivo (autenticada, miembro).
@@ -129,25 +156,61 @@ void main() {
     expect(vivo[2]['id'], chatBeto.id);
 
     // previous desconocido y kind no soportado: rechazados.
-    ok = await publicar(cBeto,
-        ev(beto, 9, 'con previous falso', h([['previous', 'deadbeef']])));
+    ok = await publicar(
+        cBeto,
+        ev(
+            beto,
+            9,
+            'con previous falso',
+            h([
+              ['previous', 'deadbeef']
+            ])));
     expect(ok[2], isFalse);
     expect(ok[3], contains('previous'));
-    ok = await publicar(cBeto, ev(beto, 7, '+', h([['e', chatBeto.id]])));
+    ok = await publicar(
+        cBeto,
+        ev(
+            beto,
+            7,
+            '+',
+            h([
+              ['e', chatBeto.id]
+            ])));
     expect(ok[2], isFalse);
     expect(ok[3], contains('supported_kinds'));
 
     // Carla entra como moderator por put-user de la admin; no
     // puede editar metadata, sí borrar el mensaje de Beto.
     ok = await publicar(
-        cAna, ev(ana, 9000, '', h([['p', carla.publicKey, 'moderator']])));
+        cAna,
+        ev(
+            ana,
+            9000,
+            '',
+            h([
+              ['p', carla.publicKey, 'moderator']
+            ])));
     expect(ok[2], isTrue);
-    ok = await publicar(cCarla,
-        ev(carla, 9002, '', h([['name', 'Hackeado']])));
+    ok = await publicar(
+        cCarla,
+        ev(
+            carla,
+            9002,
+            '',
+            h([
+              ['name', 'Hackeado']
+            ])));
     print('edit-metadata moderator: $ok');
     expect(ok[2], isFalse);
     ok = await publicar(
-        cCarla, ev(carla, 9005, 'spam', h([['e', chatBeto.id]])));
+        cCarla,
+        ev(
+            carla,
+            9005,
+            'spam',
+            h([
+              ['e', chatBeto.id]
+            ])));
     print('delete-event moderator: $ok');
     expect(ok[2], isTrue);
     r = await pedir(cBeto, 'tras-borrado', {
@@ -161,17 +224,28 @@ void main() {
     expect((await publicar(cAna, notaAna))[2], isTrue);
     ok = await publicar(
         cAna,
-        ev(ana, 9002, '', h([
-          ['name', 'Mate Club 2'],
-          ['about', 'grupo de prueba'],
-          ['private'],
-          ['restricted'],
-          ['closed'],
-          ['supported_kinds', '9', '1'],
-        ])));
+        ev(
+            ana,
+            9002,
+            '',
+            h([
+              ['name', 'Mate Club 2'],
+              ['about', 'grupo de prueba'],
+              ['private'],
+              ['restricted'],
+              ['closed'],
+              ['supported_kinds', '9', '1'],
+            ])));
     expect(ok[2], isTrue);
     ok = await publicar(
-        cAna, ev(ana, 9010, '', h([['e', notaAna.id]])));
+        cAna,
+        ev(
+            ana,
+            9010,
+            '',
+            h([
+              ['e', notaAna.id]
+            ])));
     expect(ok[2], isTrue);
     r = await pedir(await rt.conectar(), 'meta2', {
       'kinds': [39000, 39005],

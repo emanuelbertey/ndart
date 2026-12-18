@@ -23,7 +23,9 @@ void main() {
     expect(ok[3] as String, startsWith('restricted:'));
 
     // Pedir invitación 28935: claim firmado por el relay.
-    final inv = await pedir(cli, 'inv', {'kinds': [28935]});
+    final inv = await pedir(cli, 'inv', {
+      'kinds': [28935]
+    });
     expect(inv.eventos, hasLength(1));
     final eventoInv = inv.eventos.single;
     expect(eventoInv['pubkey'], t.identity.publicKey);
@@ -39,12 +41,16 @@ void main() {
     expect(ok[2], isTrue, reason: '$ok');
 
     // Alta 8000 y lista 13534 de self, con member yo.
-    var r = await pedir(cli, 'alta', {'kinds': [8000]});
+    var r = await pedir(cli, 'alta', {
+      'kinds': [8000]
+    });
     expect(r.eventos.single['pubkey'], t.identity.publicKey);
-    r = await pedir(cli, 'lista', {'kinds': [13534]});
+    r = await pedir(cli, 'lista', {
+      'kinds': [13534]
+    });
     final miembros = (r.eventos.single['tags'] as List).cast<List>();
-    expect(miembros.any((x) => x[0] == 'member' && x[1] == yo.publicKey),
-        isTrue);
+    expect(
+        miembros.any((x) => x[0] == 'member' && x[1] == yo.publicKey), isTrue);
 
     // Join de nuevo: duplicate OK.
     ok = await publicar(
@@ -63,9 +69,13 @@ void main() {
           ['-']
         ]));
     expect(ok[2], isTrue);
-    r = await pedir(cli, 'baja', {'kinds': [8001]});
+    r = await pedir(cli, 'baja', {
+      'kinds': [8001]
+    });
     expect(r.eventos, hasLength(1));
-    r = await pedir(cli, 'lista2', {'kinds': [13534]});
+    r = await pedir(cli, 'lista2', {
+      'kinds': [13534]
+    });
     final miembros2 = (r.eventos.single['tags'] as List).cast<List>();
     expect(miembros2.any((x) => x[0] == 'member' && x[1] == yo.publicKey),
         isFalse);

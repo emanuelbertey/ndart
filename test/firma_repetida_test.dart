@@ -23,8 +23,8 @@ String _basura(String semilla) =>
 Future<ClienteWs> _levantar() async {
   final dir = await Directory.systemTemp.createTemp('firma_repetida');
   final almacen = SqliteStore.open('${dir.path}/relay.db');
-  final relay = RelayNostr(almacen,
-      verificationWorkers: 2, verificationQueueCap: 64);
+  final relay =
+      RelayNostr(almacen, verificationWorkers: 2, verificationQueueCap: 64);
   await relay.listen(port: 0);
   addTearDown(() async {
     await relay.stop();
@@ -62,8 +62,7 @@ void main() {
     expect(Event.signatureInCache(malo.id, malo.sig), isFalse);
   });
 
-  test('mismo efímero válido repetido: OK siempre y cache sembrado',
-      () async {
+  test('mismo efímero válido repetido: OK siempre y cache sembrado', () async {
     final c = await _levantar();
     final autor = NostrKeys.generate();
     final efimero =

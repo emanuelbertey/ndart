@@ -419,7 +419,11 @@ void main() {
         [
           ['d', 'roto-latest2'],
           ['k', '1'],
-          ['latest', '35128:${app.publicKey}:sitio', 'https://relay.example.com']
+          [
+            'latest',
+            '35128:${app.publicKey}:sitio',
+            'https://relay.example.com'
+          ]
         ]
       ),
       (

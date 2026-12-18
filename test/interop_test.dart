@@ -13,7 +13,10 @@ void main() {
       createdAt: 1640839235,
       kind: 4,
       tags: const [
-        ['p', '13adc511de7e1cfcf1c6b7f6365fb5a03442d7bcacf565ea57fa7770912c023d'],
+        [
+          'p',
+          '13adc511de7e1cfcf1c6b7f6365fb5a03442d7bcacf565ea57fa7770912c023d'
+        ],
       ],
       content: 'uRuvYr585B80L6rSJiHocw==?iv=oh6LVqdsYYol3JfFnXTbPA==',
       sig:

@@ -23,11 +23,13 @@ void main() {
   final recipient = NostrKeys.generate();
 
   // The payload that would sit in the kind 1059 content.
-  final payload = encryptForNip44('hola', sender.privateKey, recipient.publicKey);
+  final payload =
+      encryptForNip44('hola', sender.privateKey, recipient.publicKey);
   print('payload: $payload');
   print('valid payload: ${isValidNip44Payload(payload)}');
 
   // Only the recipient (or the sender) can open it.
-  final opened = decryptFromNip44(payload, recipient.privateKey, sender.publicKey);
+  final opened =
+      decryptFromNip44(payload, recipient.privateKey, sender.publicKey);
   print('opened: $opened');
 }

@@ -259,7 +259,11 @@ void main() {
         'a hint roto',
         30818,
         'texto',
-        con(['a', '30818:${beto.publicKey}:bitcoin', 'https://relay.example.com'])
+        con([
+          'a',
+          '30818:${beto.publicKey}:bitcoin',
+          'https://relay.example.com'
+        ])
       ),
       ('e roto', 30818, 'texto', con(['e', 'xyz'])),
       (

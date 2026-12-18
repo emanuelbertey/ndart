@@ -51,11 +51,9 @@ void main() {
   print('draft valid: ${invalidClassifiedReason(draft) == null}');
 
   // A published listing without a title is rejected.
-  final noTitle = Event.create(ana,
-      kind: kindClassified,
-      content: 'No title here.',
-      tags: [
-        ['d', 'untitled'],
-      ]);
+  final noTitle =
+      Event.create(ana, kind: kindClassified, content: 'No title here.', tags: [
+    ['d', 'untitled'],
+  ]);
   print('no title rejected: ${invalidClassifiedReason(noTitle)}');
 }

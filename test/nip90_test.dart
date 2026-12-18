@@ -46,8 +46,7 @@ void main() {
     expect((await cLector.siguiente())[0], 'EOSE');
 
     final validos = <Event>[];
-    Future<void> publicaValido(
-        dynamic cliente, Event ev, String nombre) async {
+    Future<void> publicaValido(dynamic cliente, Event ev, String nombre) async {
       final ok = await publicar(cliente, ev);
       expect(ok[2], isTrue, reason: '$nombre: $ok');
       final m = await cLector.siguiente();

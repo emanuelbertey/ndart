@@ -6,8 +6,7 @@ import 'package:ndart/relay_config.dart';
 import 'package:ndart/sqlite_store.dart';
 import 'package:test/test.dart';
 
-RelayConfig encrypted() =>
-    const RelayConfig(databaseEncryption: 'chacha20');
+RelayConfig encrypted() => const RelayConfig(databaseEncryption: 'chacha20');
 
 void main() {
   group('databasePassphrase', () {
@@ -167,8 +166,7 @@ void main() {
         write: (_) {},
         setEcho: (_) {},
       )!;
-      return SqliteStore.openEncrypted(
-          path, DatabaseEncryption(passphrase),
+      return SqliteStore.openEncrypted(path, DatabaseEncryption(passphrase),
           config: config, migratePlaintextDatabase: migrate);
     }
 
@@ -188,8 +186,8 @@ void main() {
     test('wrong passphrase on encrypted database fails untouched', () {
       startup(['secreta', 'secreta']).close();
       final before = File(path).readAsBytesSync();
-      expect(() => startup(['mala']),
-          throwsA(isA<DatabaseEncryptionException>()));
+      expect(
+          () => startup(['mala']), throwsA(isA<DatabaseEncryptionException>()));
       expect(File(path).readAsBytesSync(), before);
     });
   });

@@ -73,8 +73,7 @@ void main() {
     expect(recibido[0], 'EVENT');
     expect(recibido[1], 'sub1');
     expect((recibido[2] as Map)['id'], evento.id);
-    expect((recibido[2] as Map)['content'],
-        'hola desde el primer test WS');
+    expect((recibido[2] as Map)['content'], 'hola desde el primer test WS');
     final eose = await cliente.siguiente();
     print('cierre de REQ: $eose');
     expect(eose, ['EOSE', 'sub1']); // completo: sin pista (0c7ef95)

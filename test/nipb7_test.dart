@@ -126,8 +126,8 @@ void main() {
           'no-es-url',
         ]),
         ['https://a.ejemplo.com/$hash']);
-    expect(
-        blossomAlternativeUrls('https://roto.ejemplo.com/x', const []), isEmpty);
+    expect(blossomAlternativeUrls('https://roto.ejemplo.com/x', const []),
+        isEmpty);
     print('B7: hash última aparición y URLs alternativas OK');
 
     final invalidos = <(String, List<List<String>>)>[

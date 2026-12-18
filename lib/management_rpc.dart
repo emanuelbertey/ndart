@@ -274,7 +274,8 @@ bool _kind(dynamic g, String type, List params, {String? removeFrom}) {
 }
 
 bool _banEvent(Session session, String id, String reason) {
-  _addToList(session.management, 'banevent', id, reason, removeFrom: 'allowevent');
+  _addToList(session.management, 'banevent', id, reason,
+      removeFrom: 'allowevent');
   session.store.db.execute('DELETE FROM event_tags WHERE event_id = ?', [id]);
   session.store.db.execute('DELETE FROM events WHERE id = ?', [id]);
   // If it was group moderation/metadata, the cached state

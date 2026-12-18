@@ -36,8 +36,7 @@ void handleCount(Session session, WsConnection ws, List<dynamic> message) {
   if (queryId.isEmpty ||
       queryId.length > 64 ||
       message.sublist(2).any((f) => f is! Map)) {
-    session
-        .send(ws, ['CLOSED', boundedEcho(queryId), 'error: COUNT inválido']);
+    session.send(ws, ['CLOSED', boundedEcho(queryId), 'error: COUNT inválido']);
     return;
   }
   final rawFilters = message.sublist(2);

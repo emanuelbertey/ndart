@@ -249,8 +249,8 @@ max_message = 65536
         await r.dir.delete(recursive: true);
       });
       final cliente = HttpClient();
-      final req = await cliente
-          .getUrl(Uri.parse('http://127.0.0.1:${r.relay.port}/'));
+      final req =
+          await cliente.getUrl(Uri.parse('http://127.0.0.1:${r.relay.port}/'));
       final resp = await req.close();
       final info = jsonDecode(await resp.transform(utf8.decoder).join())
           as Map<String, dynamic>;

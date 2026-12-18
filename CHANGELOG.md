@@ -14,6 +14,8 @@
   in SQLite). The nostrline DHT itself is not joined.
 - Signature verification about 24% faster: GLV
   endomorphism in the secp256k1 point multiplication.
+- Whole package formatted with `dart format` (the 0.0.3
+  publish lost pub.dev points over unformatted files).
 
 ## 0.0.3
 

@@ -62,7 +62,13 @@ void main() {
           ['relays', 'wss://relay.example.com', 'ws://127.0.0.1:7777'],
           ['pinned', 'a' * 64],
           ['p', ana.publicKey, '', 'Host'],
-          ['p', beto.publicKey, 'wss://relay.example.com', 'Speaker', 'b' * 128],
+          [
+            'p',
+            beto.publicKey,
+            'wss://relay.example.com',
+            'Speaker',
+            'b' * 128
+          ],
           ['p', carla.publicKey, '', 'Participant'],
         ],
         createdAt: ahora);

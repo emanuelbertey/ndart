@@ -81,7 +81,8 @@ void main() {
     final servida = r.eventos.firstWhere((e) => e['id'] == delegada.id);
     expect(servida['tags'], contains(equals(delegada.tags[0])));
 
-    final tokenBueno = delegationTag(delegante, delegado.publicKey, condiciones);
+    final tokenBueno =
+        delegationTag(delegante, delegado.publicKey, condiciones);
     final invalidos = <(String, List<List<String>>, int)>[
       // Token firmado para otro delegado, usado por este.
       (
@@ -115,14 +116,16 @@ void main() {
       (
         'created_at en la cota',
         [
-          delegationTag(delegante, delegado.publicKey, 'kind=1&created_at>$ahora')
+          delegationTag(
+              delegante, delegado.publicKey, 'kind=1&created_at>$ahora')
         ],
         ahora
       ),
       (
         'created_at vencido',
         [
-          delegationTag(delegante, delegado.publicKey, 'kind=1&created_at<$ahora')
+          delegationTag(
+              delegante, delegado.publicKey, 'kind=1&created_at<$ahora')
         ],
         ahora + 13
       ),

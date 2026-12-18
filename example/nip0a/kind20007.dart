@@ -32,8 +32,8 @@ void main() {
     'wss://relay.example.com/',
     'wss://otro.example.com/nostr',
   ]);
-  final envelope = Event.create(me,
-      kind: pakrrKind, content: base64Encode(dns));
+  final envelope =
+      Event.create(me, kind: pakrrKind, content: base64Encode(dns));
   print('envelope kind: ${envelope.kind}, tags: ${envelope.tags}');
   print('write relays: ${pakrrWriteRelays(dns)}');
 }

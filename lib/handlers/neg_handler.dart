@@ -26,8 +26,8 @@ const maxNegRecords = 50000;
 void _err(Session session, WsConnection ws, String subId, String reason,
     [int? maximum]) {
   session.negentropySessions[ws]?.remove(subId);
-  session.send(
-      ws, ['NEG-ERR', boundedEcho(subId), reason, if (maximum != null) maximum]);
+  session.send(ws,
+      ['NEG-ERR', boundedEcho(subId), reason, if (maximum != null) maximum]);
 }
 
 // Manual scan, no RegExp created per call: a NEG message can

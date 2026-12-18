@@ -51,8 +51,10 @@ void main() {
       expect(ok[2], isTrue, reason: 'AUTH $i: $ok');
     }
     // La siguiente clave nueva no entra.
-    cliente.enviar(
-        ['AUTH', auth(claves[maxAuthenticatedPerConnection], desafio).toJson()]);
+    cliente.enviar([
+      'AUTH',
+      auth(claves[maxAuthenticatedPerConnection], desafio).toJson()
+    ]);
     final ok = await cliente.siguiente();
     print('AUTH de más -> $ok');
     expect(ok[2], isFalse, reason: '$ok');

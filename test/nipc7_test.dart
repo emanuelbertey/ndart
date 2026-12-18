@@ -54,8 +54,7 @@ void main() {
     ]);
     expect((await beto.siguiente())[0], 'EOSE');
 
-    final hola = Event.create(clavesAna,
-        kind: 9, content: 'hola chat', tags: [
+    final hola = Event.create(clavesAna, kind: 9, content: 'hola chat', tags: [
       ['h', 'general']
     ]);
     expect((await publicar(ana, hola))[2], isTrue);
@@ -79,15 +78,15 @@ void main() {
     expect(mensajes.any((m) => m[0] == 'OK' && m[2] == true), isTrue,
         reason: '$mensajes');
     expect(
-        mensajes.any((m) =>
-            m[0] == 'EVENT' && (m[2] as Map)['id'] == respuesta.id),
+        mensajes
+            .any((m) => m[0] == 'EVENT' && (m[2] as Map)['id'] == respuesta.id),
         isTrue,
         reason: '$mensajes');
     print('respuesta q a ${hola.id.substring(0, 8)} aceptada y difundida');
 
     // Otro canal no se mezcla.
-    final otro = Event.create(clavesAna,
-        kind: 9, content: 'canal privado', tags: [
+    final otro =
+        Event.create(clavesAna, kind: 9, content: 'canal privado', tags: [
       ['h', 'privado']
     ]);
     expect((await publicar(ana, otro))[2], isTrue);
@@ -115,12 +114,10 @@ void main() {
     expect(okVacio[2], isFalse, reason: '$okVacio');
     print('kind 9 vacío -> $okVacio');
 
-    final qMalo = Event.create(clavesAna,
-        kind: 9,
-        content: 'respuesta rota',
-        tags: [
-          ['q', 'no-es-hex']
-        ]);
+    final qMalo =
+        Event.create(clavesAna, kind: 9, content: 'respuesta rota', tags: [
+      ['q', 'no-es-hex']
+    ]);
     final okQMalo = await publicar(ana, qMalo);
     expect(okQMalo[2], isFalse, reason: '$okQMalo');
     print('tag q mal formado -> $okQMalo');

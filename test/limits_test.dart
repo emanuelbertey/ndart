@@ -726,8 +726,7 @@ void main() {
 
     // NIP-11 declara el tope.
     final http = HttpClient();
-    final req =
-        await http.getUrl(Uri.parse('http://127.0.0.1:${relay.port}/'));
+    final req = await http.getUrl(Uri.parse('http://127.0.0.1:${relay.port}/'));
     final resp = await req.close();
     final info = await resp.transform(utf8.decoder).join();
     http.close();

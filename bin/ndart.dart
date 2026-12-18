@@ -70,8 +70,7 @@ Future<void> _run(List<String> args, {bool migratePlaintext = false}) async {
     confirmLabel: 'Repetí la contraseña de la base de datos: ',
   );
   final store = passphrase != null
-      ? SqliteStore.openEncrypted(
-          path, DatabaseEncryption(passphrase),
+      ? SqliteStore.openEncrypted(path, DatabaseEncryption(passphrase),
           config: config, migratePlaintextDatabase: migrate)
       : SqliteStore.open(path, config);
   final relay = RelayNostr(store,

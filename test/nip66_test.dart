@@ -37,10 +37,7 @@ void main() {
     Event descubrimiento(NostrKeys quien, List<List<String>> tags,
             {int ts = 0, String content = ''}) =>
         Event.create(quien,
-            kind: 30166,
-            content: content,
-            tags: tags,
-            createdAt: ahora + ts);
+            kind: 30166, content: content, tags: tags, createdAt: ahora + ts);
     List<List<String>> tagsSpec(String rtt) => [
           ['d', 'wss://some.ejemplo.com/'],
           ['n', 'clearnet'],
@@ -59,7 +56,10 @@ void main() {
         ];
 
     final valido = descubrimiento(monitor, tagsSpec('234'),
-        content: jsonEncode({'name': 'some', 'supported_nips': [1, 40]}));
+        content: jsonEncode({
+          'name': 'some',
+          'supported_nips': [1, 40]
+        }));
     expect((await publicar(c, valido))[2], isTrue);
     expect((await lector.siguiente())[2]['id'], valido.id);
 
@@ -89,47 +89,77 @@ void main() {
       'kinds': [30166],
       '#d': ['wss://some.ejemplo.com/'],
     });
-    expect(porD.eventos.map((e) => e['id']).toSet(),
-        {v2.id, deOtro.id});
+    expect(porD.eventos.map((e) => e['id']).toSet(), {v2.id, deOtro.id});
 
     final rechazos = <Event>[
-      descubrimiento(monitor, [
-        ['n', 'clearnet']
-      ], ts: 20),
-      descubrimiento(monitor, [
-        ['d', 'wss://a.ejemplo.com'],
-        ['d', 'wss://b.ejemplo.com'],
-      ], ts: 21),
-      descubrimiento(monitor, [
-        ['d', 'https://ejemplo.com']
-      ], ts: 22),
-      descubrimiento(monitor, [
-        ['d', 'wss://a.ejemplo.com'],
-        ['rtt-open', 'rapido'],
-      ], ts: 23),
-      descubrimiento(monitor, [
-        ['d', 'wss://a.ejemplo.com'],
-        ['n', 'marte'],
-      ], ts: 24),
-      descubrimiento(monitor, [
-        ['d', 'wss://a.ejemplo.com'],
-        ['N', 'sesenta'],
-      ], ts: 25),
-      descubrimiento(monitor, [
-        ['d', 'wss://a.ejemplo.com'],
-        ['R', '!gratis'],
-      ], ts: 26),
-      descubrimiento(monitor, [
-        ['d', 'wss://a.ejemplo.com'],
-        ['k', '99999'],
-      ], ts: 27),
-      descubrimiento(monitor, [
-        ['d', 'wss://a.ejemplo.com'],
-        ['g', 'con espacios'],
-      ], ts: 28),
-      descubrimiento(monitor, [
-        ['d', 'wss://a.ejemplo.com']
-      ], ts: 29, content: 'no json'),
+      descubrimiento(
+          monitor,
+          [
+            ['n', 'clearnet']
+          ],
+          ts: 20),
+      descubrimiento(
+          monitor,
+          [
+            ['d', 'wss://a.ejemplo.com'],
+            ['d', 'wss://b.ejemplo.com'],
+          ],
+          ts: 21),
+      descubrimiento(
+          monitor,
+          [
+            ['d', 'https://ejemplo.com']
+          ],
+          ts: 22),
+      descubrimiento(
+          monitor,
+          [
+            ['d', 'wss://a.ejemplo.com'],
+            ['rtt-open', 'rapido'],
+          ],
+          ts: 23),
+      descubrimiento(
+          monitor,
+          [
+            ['d', 'wss://a.ejemplo.com'],
+            ['n', 'marte'],
+          ],
+          ts: 24),
+      descubrimiento(
+          monitor,
+          [
+            ['d', 'wss://a.ejemplo.com'],
+            ['N', 'sesenta'],
+          ],
+          ts: 25),
+      descubrimiento(
+          monitor,
+          [
+            ['d', 'wss://a.ejemplo.com'],
+            ['R', '!gratis'],
+          ],
+          ts: 26),
+      descubrimiento(
+          monitor,
+          [
+            ['d', 'wss://a.ejemplo.com'],
+            ['k', '99999'],
+          ],
+          ts: 27),
+      descubrimiento(
+          monitor,
+          [
+            ['d', 'wss://a.ejemplo.com'],
+            ['g', 'con espacios'],
+          ],
+          ts: 28),
+      descubrimiento(
+          monitor,
+          [
+            ['d', 'wss://a.ejemplo.com']
+          ],
+          ts: 29,
+          content: 'no json'),
       anuncio([
         ['c', 'open']
       ], ts: 30),

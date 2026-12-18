@@ -127,7 +127,11 @@ void main() {
         tags: [
           ['30382:rank', proveedor.publicKey, 'wss://nip85.example.com'],
           ['30382:rank', otroProveedor.publicKey, 'wss://otro.example.com'],
-          ['30382:zap_amt_sent', proveedor.publicKey, 'wss://nip85.example.com'],
+          [
+            '30382:zap_amt_sent',
+            proveedor.publicKey,
+            'wss://nip85.example.com'
+          ],
           ['30385:rank', proveedor.publicKey, 'wss://nip85.example.com'],
         ],
         createdAt: ahora + 6);

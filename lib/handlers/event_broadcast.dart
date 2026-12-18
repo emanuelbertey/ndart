@@ -31,9 +31,8 @@ void broadcastEvent(Session session, Event evento) {
   // NIP-17/59: gift wrap recipients (stored 1059 and ephemeral
   // 21059), computed once per event (the list used to be rebuilt
   // for every connected client).
-  final destinatarios = isGiftWrap(evento.kind)
-      ? giftWrapRecipients(evento)
-      : const <String>[];
+  final destinatarios =
+      isGiftWrap(evento.kind) ? giftWrapRecipients(evento) : const <String>[];
   // NIP-46: recipient of the 24133, once per event.
   final destinatario46 =
       isRemoteSigning(evento.kind) ? remoteSigningRecipient(evento) : null;

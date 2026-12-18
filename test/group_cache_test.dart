@@ -36,8 +36,7 @@ void main() {
     // Second session on the same store: it shares the global
     // cache, it does not get one per connection.
     final other = Session(store, verificationWorkers: 0, config: config);
-    expect(
-        identical(other.globalGroupCache, session.globalGroupCache), isTrue);
+    expect(identical(other.globalGroupCache, session.globalGroupCache), isTrue);
     final admin = hexOf('admin');
     store.save(Event(
       id: hexOf('create-group'),

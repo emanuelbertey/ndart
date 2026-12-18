@@ -70,8 +70,7 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message) {
   // pinned the event on top of every REQ and poisoned its
   // author's replaceable event.
   if (event.createdAt >
-      DateTime.now().millisecondsSinceEpoch ~/ 1000 +
-          maxCreatedAtLeadSeconds) {
+      DateTime.now().millisecondsSinceEpoch ~/ 1000 + maxCreatedAtLeadSeconds) {
     session.send(ws, [
       'OK',
       boundedEcho(event.id),
@@ -268,8 +267,8 @@ void _process(Session session, WsConnection ws, Event event,
     return;
   }
   if (expiration.expired) {
-    session.send(
-        ws, ['OK', event.id, false, 'invalid: evento expirado (NIP-40)']);
+    session
+        .send(ws, ['OK', event.id, false, 'invalid: evento expirado (NIP-40)']);
     return;
   }
   // NIP-09: what its author deleted does not come back in.
@@ -388,8 +387,7 @@ void _process(Session session, WsConnection ws, Event event,
   if (isNew && event.kind >= 39000 && event.kind <= 39005) {
     invalidateGroupCache(session, event.dIdentifier);
   }
-  session
-      .send(ws, ['OK', event.id, true, isNew ? '' : 'duplicate: ya estaba']);
+  session.send(ws, ['OK', event.id, true, isNew ? '' : 'duplicate: ya estaba']);
   if (!isNew) return;
   broadcastEvent(session, event);
 }

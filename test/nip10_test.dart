@@ -118,8 +118,8 @@ void main() {
     lector.enviar(['CLOSE', 'hilo-completo']);
     print('hilo completo ids+#e: '
         '${hilo.map((e) => e['content']).toList()}');
-    expect(hilo.map((e) => e['id']).toSet(),
-        {raiz.id, respuesta.id, anidada.id});
+    expect(
+        hilo.map((e) => e['id']).toSet(), {raiz.id, respuesta.id, anidada.id});
 
     // Tags preservados tal cual: marcadores root/reply y p.
     final porId = {for (final e in hilo) e['id'] as String: e};

@@ -29,8 +29,7 @@ void main() {
     final menciones = extractLegacyMentions(texto, tags);
     expect(menciones.map((m) => (m.tagIndex, m.type, m.value)),
         [(0, 'p', pub), (2, 'e', otra), (0, 'p', pub)]);
-    expect(
-        texto.substring(menciones.first.start, menciones.first.end), '#[0]');
+    expect(texto.substring(menciones.first.start, menciones.first.end), '#[0]');
     expect(
         replaceLegacyMentions(
             texto, tags, (m) => '@${m.value.substring(0, 4)}'),

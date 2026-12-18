@@ -27,8 +27,7 @@ void main() {
         '3501454135014541350145413501453fefb02227e449e57cf4d3a3ce05378683');
     expect(r.logN, 16);
     expect(r.security, inInclusiveRange(0, 2));
-    expect(() => decryptPrivateKeyNip49(vector, 'otra'),
-        throwsFormatException);
+    expect(() => decryptPrivateKeyNip49(vector, 'otra'), throwsFormatException);
   });
 
   test('NFKC: ejemplo de la spec y casos de compatibilidad', () {
@@ -93,8 +92,8 @@ void main() {
     expect(() => decryptPrivateKeyNip49('nsec1qqqq', 'mate'),
         throwsFormatException);
     expect(
-        () => decryptPrivateKeyNip49(
-            conCarga([3, ...carga.sublist(1)]), 'mate'),
+        () =>
+            decryptPrivateKeyNip49(conCarga([3, ...carga.sublist(1)]), 'mate'),
         throwsFormatException);
     // logN=22 pediría 4 GiB: se rechaza antes de derivar.
     expect(

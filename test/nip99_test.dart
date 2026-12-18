@@ -52,7 +52,11 @@ void main() {
           ['status', status],
           ['g', '6gydj'],
           ['e', 'b' * 64, 'wss://relay.example.com'],
-          ['a', '30023:${beto.publicKey}:guia-bicis', 'wss://relay.example.com'],
+          [
+            'a',
+            '30023:${beto.publicKey}:guia-bicis',
+            'wss://relay.example.com'
+          ],
         ];
 
     final completo = Event.create(ana,
