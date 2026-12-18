@@ -1,6 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.0.3
+
+- All file, class, function and member names are now in
+  English, and the documentation in `lib/` and `bin/` is
+  English only (the Spanish blocks are gone). This is a
+  breaking rename for library users: there are no Spanish
+  aliases. Protocol strings, TOML keys and rejection
+  messages are unchanged.
+- Real client IP behind a local reverse proxy:
+  `X-Forwarded-For` is honored only when the connection
+  comes from loopback, so the per-IP connection cap
+  applies per visitor instead of being shared by everyone
+  behind the proxy (which made new connections fail with
+  429 once the shared cap filled).
+- Events whose signature was already verified are
+  recognized by the id+sig cache and no longer go back to
+  the verification pool.
 
 - Optional ChaCha20-Poly1305 encryption of the SQLite
   database at rest, through SQLite3MultipleCiphers (MIT;

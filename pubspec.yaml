@@ -1,6 +1,6 @@
 name: ndart
 description: A complete Nostr relay in Dart with SQLite storage. 86 NIPs declared, TOML configuration, per-cache memory budgets and anti-abuse limits.
-version: 0.0.2
+version: 0.0.3
 repository: https://github.com/emanuelbertey/ndart
 homepage: https://github.com/emanuelbertey/ndart
 environment:
