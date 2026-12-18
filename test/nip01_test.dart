@@ -74,6 +74,68 @@ void main() {
     expect(Event.serialize('cd', 42, 1, tags, contenido), referencia);
   });
 
+  test('fromJson: copia fiel, independiente y con forma inválida null', () {
+    // La copia de tags va a listas pre-dimensionadas; debe
+    // dar lo mismo que la referencia, no aliasar las listas
+    // de origen y seguir siendo mutable (growable).
+    final origen = <String, dynamic>{
+      'id': 'a' * 64,
+      'pubkey': 'b' * 64,
+      'created_at': 1700000000,
+      'kind': 1,
+      'tags': [
+        ['e', 'c' * 64, 'wss://relay.ejemplo.com', 'root'],
+        ['t', 'nostr'],
+        <String>[],
+      ],
+      'content': 'hola',
+      'sig': 'd' * 128,
+    };
+    final e = Event.fromJson(origen)!;
+    expect(e.id, 'a' * 64);
+    expect(e.pubkey, 'b' * 64);
+    expect(e.createdAt, 1700000000);
+    expect(e.kind, 1);
+    expect(e.content, 'hola');
+    expect(e.sig, 'd' * 128);
+    expect(e.tags, [
+      ['e', 'c' * 64, 'wss://relay.ejemplo.com', 'root'],
+      ['t', 'nostr'],
+      <String>[],
+    ]);
+    // Mutar el origen no toca el evento, y las copias crecen.
+    (origen['tags'] as List).add(['p', 'e' * 64]);
+    ((origen['tags'] as List)[0] as List).add('extra');
+    expect(e.tags.length, 3);
+    expect(e.tags[0].length, 4);
+    e.tags.add(['p', 'f' * 64]);
+    e.tags[0].add('extra');
+    expect(e.tags.length, 4);
+    expect(e.tags[0].length, 5);
+    // Sin tags y formas inválidas: null, sin lanzar.
+    final sinTags = Event.fromJson({...origen, 'tags': <dynamic>[]})!;
+    expect(sinTags.tags, isEmpty);
+    expect(Event.fromJson(null), isNull);
+    expect(Event.fromJson('texto'), isNull);
+    expect(Event.fromJson({...origen, 'tags': 'no'}), isNull);
+    expect(
+        Event.fromJson({
+          ...origen,
+          'tags': [
+            ['e', 42]
+          ]
+        }),
+        isNull);
+    expect(
+        Event.fromJson({
+          ...origen,
+          'tags': [42]
+        }),
+        isNull);
+    expect(Event.fromJson({...origen, 'created_at': 1.5}), isNull);
+    expect(Event.fromJson({...origen}..remove('sig')), isNull);
+  });
+
   test('conformidad WS NIP-01', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nip01');
     final relay = RelayNostr(SqliteStore.open('${dir.path}/relay.db'));
