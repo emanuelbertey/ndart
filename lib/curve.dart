@@ -310,10 +310,16 @@ final _generatorOddMultiples = _oddMultiples(generator);
 
 List<(BigInt, BigInt)> _oddMultiples((BigInt, BigInt) point) {
   final dos = _double(point.$1, point.$2, BigInt.one);
-  final dosAfin = _toAffine(dos.$1, dos.$2, dos.$3)!;
   final tres = _addAffine(dos.$1, dos.$2, dos.$3, point);
-  final cinco = _addAffine(tres.$1, tres.$2, tres.$3, dosAfin);
-  final siete = _addAffine(cinco.$1, cinco.$2, cinco.$3, dosAfin);
+  // 5P and 7P add the Jacobian 2P instead of its affine form:
+  // converting 2P alone cost a second modular inverse per
+  // table (measured ~20 us, on every verification), while the
+  // two general additions cost only a few reductions more
+  // than the mixed ones. One batch inversion remains.
+  final cinco =
+      _addJacobians(tres.$1, tres.$2, tres.$3, dos.$1, dos.$2, dos.$3);
+  final siete =
+      _addJacobians(cinco.$1, cinco.$2, cinco.$3, dos.$1, dos.$2, dos.$3);
   return [
     point,
     ..._toAffines([tres, cinco, siete])
