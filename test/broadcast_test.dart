@@ -32,6 +32,34 @@ void main() {
     }
   });
 
+  test('toJsonBytes idéntico a utf8.encode(jsonEncode(toJson()))', () {
+    // Controles sin escape corto (\u00XX), DEL, subrogados
+    // sueltos (\udXXX, como jsonEncode) y pares válidos.
+    for (final contenido in [
+      '',
+      '\u0001\u001f\u007f',
+      '\ud800 suelto',
+      'suelto \udfff',
+      '\ud800\udc00 par',
+      'x' * 5000,
+    ]) {
+      final e = Event(
+        id: 'a' * 64,
+        pubkey: 'b' * 64,
+        createdAt: -5,
+        kind: 1,
+        tags: [
+          ['t', contenido],
+          <String>[],
+        ],
+        content: contenido,
+        sig: '0' * 128,
+      );
+      expect(e.toJsonBytes(), utf8.encode(jsonEncode(e.toJson())),
+          reason: contenido.codeUnits.take(10).toString());
+    }
+  });
+
   test('mismo subId reusa los mismos bytes cacheados', () {
     final textos = EventTexts(evento);
     expect(identical(textos.bytesFor('x'), textos.bytesFor('x')), isTrue);

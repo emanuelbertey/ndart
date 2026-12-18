@@ -43,7 +43,7 @@ class EventTexts {
   Uint8List bytesFor(String subId) => _porSub.putIfAbsent(subId, () {
         var bytesJson = _bytesJson;
         if (bytesJson == null) {
-          bytesJson = _bytesJson = utf8.encode(jsonEncode(_event.toJson()));
+          bytesJson = _bytesJson = _event.toJsonBytes();
         }
         final prefijo = utf8.encode('["EVENT",${jsonEncode(subId)},');
         return (BytesBuilder(copy: false)

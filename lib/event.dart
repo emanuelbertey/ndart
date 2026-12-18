@@ -100,6 +100,55 @@ class Event {
         'sig': sig,
       };
 
+  /// The event as UTF-8 JSON bytes, byte for byte
+  /// `utf8.encode(jsonEncode(toJson()))`, written straight
+  /// into a byte buffer ([_ByteSerializer.jsonString])
+  /// instead of building the map, the JSON string and then
+  /// re-scanning it with `utf8.encode`. Live broadcast pays
+  /// this once per event with at least one matching
+  /// subscription (broadcast.dart). Measured AOT with
+  /// alternating rounds (.tmp/bench_broadcast_lib.dart):
+  /// first `bytesFor` for a 3-tag note went ~7.9 -> ~2.8 µs,
+  /// 10 KB ~71 -> ~34 µs, unicode ~6.0 -> ~2.3 µs and
+  /// escapes ~6.8 -> ~2.2 µs. The JSON escaping matches
+  /// `jsonEncode` exactly, including `\u00XX` for controls
+  /// without a short escape and `\udXXX` for a lone
+  /// surrogate (test in test/broadcast_test.dart).
+  Uint8List toJsonBytes() {
+    var capacity = 256 + content.length;
+    for (final t in tags) {
+      for (final v in t) {
+        capacity += v.length + 4;
+      }
+    }
+    final s = _ByteSerializer(capacity);
+    s.ascii('{"id":');
+    s.jsonString(id);
+    s.ascii(',"pubkey":');
+    s.jsonString(pubkey);
+    s.ascii(',"created_at":');
+    s.integer(createdAt);
+    s.ascii(',"kind":');
+    s.integer(kind);
+    s.ascii(',"tags":[');
+    for (var i = 0; i < tags.length; i++) {
+      if (i > 0) s.byte(0x2c); // ,
+      s.byte(0x5b); // [
+      final t = tags[i];
+      for (var j = 0; j < t.length; j++) {
+        if (j > 0) s.byte(0x2c);
+        s.jsonString(t[j]);
+      }
+      s.byte(0x5d); // ]
+    }
+    s.ascii('],"content":');
+    s.jsonString(content);
+    s.ascii(',"sig":');
+    s.jsonString(sig);
+    s.byte(0x7d); // }
+    return s.bytes;
+  }
+
   /// Parses an event from decoded JSON. Returns `null`
   /// instead of throwing when the shape is wrong; call
   /// [validate] afterwards to check id and signature.
@@ -534,5 +583,94 @@ class _ByteSerializer {
     }
     out[q++] = 0x22;
     _p = q;
+  }
+
+  static const _hexDigits = '0123456789abcdef';
+
+  /// Writes [s] quoted with the exact escaping of
+  /// `jsonEncode` and UTF-8-encoded, for
+  /// [Event.toJsonBytes]: like [string], but a control
+  /// without a short escape becomes `\u00XX` and a lone
+  /// surrogate `\udXXX` (both lowercase hex), where the
+  /// NIP-01 serialization keeps the control verbatim and
+  /// `utf8.encode` would turn the surrogate into U+FFFD.
+  /// Capacity for the worst case (6 bytes per code unit:
+  /// a `\uXXXX` escape) is ensured up front.
+  void jsonString(String s) {
+    _ensure(s.length * 6 + 2);
+    final out = _out;
+    var q = _p;
+    out[q++] = 0x22; // "
+    for (var i = 0; i < s.length; i++) {
+      final c = s.codeUnitAt(i);
+      if (c >= 0x20 && c < 0x80 && c != 0x22 && c != 0x5c) {
+        out[q++] = c;
+      } else if (c == 0x22 || c == 0x5c) {
+        out[q++] = 0x5c; // backslash
+        out[q++] = c;
+      } else if (c < 0x20) {
+        final escape = switch (c) {
+          0x0a => 0x6e, // n
+          0x0d => 0x72, // r
+          0x09 => 0x74, // t
+          0x08 => 0x62, // b
+          0x0c => 0x66, // f
+          _ => 0,
+        };
+        if (escape != 0) {
+          out[q++] = 0x5c;
+          out[q++] = escape;
+        } else {
+          out[q++] = 0x5c;
+          out[q++] = 0x75; // u
+          out[q++] = 0x30; // 0
+          out[q++] = 0x30;
+          out[q++] = _hexDigits.codeUnitAt(c >> 4);
+          out[q++] = _hexDigits.codeUnitAt(c & 0xf);
+        }
+      } else {
+        var cp = c;
+        if (c >= 0xd800 && c <= 0xdbff) {
+          final d = i + 1 < s.length ? s.codeUnitAt(i + 1) : 0;
+          if (d >= 0xdc00 && d <= 0xdfff) {
+            cp = 0x10000 + ((c & 0x3ff) << 10) + (d & 0x3ff);
+            i++;
+          } else {
+            q = _unicodeEscape(out, q, c);
+            continue;
+          }
+        } else if (c >= 0xdc00 && c <= 0xdfff) {
+          q = _unicodeEscape(out, q, c);
+          continue;
+        }
+        if (cp < 0x800) {
+          out[q++] = 0xc0 | (cp >> 6);
+          out[q++] = 0x80 | (cp & 0x3f);
+        } else if (cp < 0x10000) {
+          out[q++] = 0xe0 | (cp >> 12);
+          out[q++] = 0x80 | ((cp >> 6) & 0x3f);
+          out[q++] = 0x80 | (cp & 0x3f);
+        } else {
+          out[q++] = 0xf0 | (cp >> 18);
+          out[q++] = 0x80 | ((cp >> 12) & 0x3f);
+          out[q++] = 0x80 | ((cp >> 6) & 0x3f);
+          out[q++] = 0x80 | (cp & 0x3f);
+        }
+      }
+    }
+    out[q++] = 0x22;
+    _p = q;
+  }
+
+  /// Writes `\uXXXX` (lowercase hex) for code unit [c] at
+  /// [q] and returns the position after it.
+  static int _unicodeEscape(Uint8List out, int q, int c) {
+    out[q++] = 0x5c; // backslash
+    out[q++] = 0x75; // u
+    out[q++] = _hexDigits.codeUnitAt((c >> 12) & 0xf);
+    out[q++] = _hexDigits.codeUnitAt((c >> 8) & 0xf);
+    out[q++] = _hexDigits.codeUnitAt((c >> 4) & 0xf);
+    out[q++] = _hexDigits.codeUnitAt(c & 0xf);
+    return q;
   }
 }
