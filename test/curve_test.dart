@@ -63,6 +63,41 @@ void main() {
     expect(multiplyAndAdd(BigInt.zero, generator, BigInt.zero, sieteG), isNull);
   });
 
+  test('GLV: k·P coincide con la tabla del generador', () {
+    // P = d·G, así k·P tiene que ser (k·d mod n)·G, que sale
+    // por la tabla precomputada: un camino independiente del
+    // split GLV de _multiplyJacobian. Escalares grandes fijos
+    // (deterministas) y bordes donde una mitad puede dar cero
+    // o negativa.
+    final d = BigInt.parse('1234567890abcdef' * 4, radix: 16);
+    final punto = multiply(d, generator);
+    final escalares = [
+      BigInt.one,
+      BigInt.two,
+      BigInt.from(7),
+      n - BigInt.one,
+      n - BigInt.two,
+      n ~/ BigInt.two,
+      BigInt.parse('fedcba9876543210' * 4, radix: 16),
+      BigInt.parse('0123456789abcdef' * 4, radix: 16),
+      BigInt.parse('a5a5a5a5a5a5a5a5' * 4, radix: 16) % n,
+      (BigInt.one << 128) + BigInt.from(12345),
+      (BigInt.one << 255) - BigInt.from(6789),
+    ];
+    for (final k in escalares) {
+      expect(multiply(k, punto), multiply((k * d) % n, generator),
+          reason: 'k=${k.toRadixString(16)}');
+    }
+    // Otro punto y multiplyAndAdd s·G + e·P, como verificar.
+    final d2 = BigInt.parse('0f0e0d0c0b0a0908' * 4, radix: 16);
+    final punto2 = multiply(d2, generator);
+    final s = BigInt.parse('13579bdf02468ace' * 4, radix: 16);
+    final e = BigInt.parse('2468ace013579bdf' * 4, radix: 16);
+    expect(multiplyAndAdd(s, generator, e, punto2),
+        multiply((s + e * d2) % n, generator));
+    expect(multiply(e, punto2), multiply((e * d2) % n, generator));
+  });
+
   test('firmar y verificar sigue andando; firma tocada no', () {
     final claves = NostrKeys.fromPrivateKey('0' * 63 + '1');
     final mensaje = hexToBytes('ab' * 32);

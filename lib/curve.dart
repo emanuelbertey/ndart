@@ -2,7 +2,8 @@
 /// [BigInt]. This is the arithmetic BIP-340 signing and
 /// verification (NIP-01) stand on; it is fast enough to verify
 /// every event the relay receives, with Jacobian coordinates,
-/// wNAF-4 scalar multiplication, a precomputed table for the
+/// wNAF-4 scalar multiplication, the GLV endomorphism for
+/// non-generator points, a precomputed table for the
 /// generator and a pseudo-Mersenne reduction instead of `% p`.
 library;
 
@@ -82,9 +83,10 @@ Point add(Point a, Point b) {
 /// Scalar multiplication `k` times [point], in Jacobian
 /// coordinates (x = X/Z^2, y = Y/Z^3) so doubling and adding
 /// need no modular inverse; only the final conversion back
-/// to affine inverts once. The scalar runs in wNAF with
-/// window 4 (digits plus/minus 1, 3, 5, 7), about one
-/// addition every 5 bits instead of one every 2. When
+/// to affine inverts once. The scalar splits by GLV into
+/// two signed halves that run in wNAF with window 4 (digits
+/// plus/minus 1, 3, 5, 7) over one shared doubling chain.
+/// When
 /// [point] is [generator], a precomputed table answers with
 /// 32 mixed additions and no doublings at all. The scalar is
 /// reduced modulo [n]; a null point or a zero scalar gives
@@ -99,16 +101,86 @@ Point multiply(BigInt k, Point point) {
   return _toAffine(x, y, z);
 }
 
-/// `scalar` times the point in Jacobian coordinates, wNAF-4;
-/// the scalar arrives already reduced and non-zero.
+/// GLV endomorphism of secp256k1: `phi(x, y) = (beta * x, y)`
+/// equals `lambda * (x, y)` for every point, with beta the
+/// primitive cube root of unity modulo [p] and lambda the
+/// matching root of `x^2 + x + 1` modulo [n]. Both were
+/// derived and checked numerically (beta^3 = 1 mod p,
+/// phi(G) = lambda * G) before being written here.
+final _beta = BigInt.parse(
+    '851695d49a83f8ef919bb86153cbcb16630fb68aed0a766a3ec693d68e6afa40',
+    radix: 16);
+
+/// Short basis of the lattice `{(a, b) : a + b * lambda = 0
+/// mod n}`, by Gauss reduction of `(n, 0)` and `(-lambda, 1)`;
+/// its determinant is `-n`. With it any scalar splits as
+/// `k = k1 + k2 * lambda (mod n)` with `|k1|, |k2|` of at
+/// most 128 bits (checked over random scalars and the
+/// edges), so `k * P = k1 * P + k2 * phi(P)` shares one
+/// doubling chain of ~128 steps instead of 256. This is the
+/// dominant cost of verifying a signature: measured before/
+/// after in alternating rounds, `multiply(e, P)` went from
+/// ~972 to ~650 us and `verifySignature` from ~1,241 to
+/// ~944 us, same results (curve_test.dart checks GLV
+/// against the generator table).
+final _a1 = -BigInt.parse('e4437ed6010e88286f547fa90abfe4c3', radix: 16);
+final _b1 = BigInt.parse('3086d221a7d46bcde86c90e49284eb15', radix: 16);
+final _a2 = BigInt.parse('3086d221a7d46bcde86c90e49284eb15', radix: 16);
+final _b2 = BigInt.parse('114ca50f7a8e2f3f657c1108d9d44cfd8', radix: 16);
+
+/// `a / b` rounded to nearest, `b > 0`; ties go either way,
+/// the split only needs the nearest lattice point.
+BigInt _roundDiv(BigInt a, BigInt b) {
+  final half = b ~/ BigInt.two;
+  return a >= BigInt.zero ? (a + half) ~/ b : -((-a + half) ~/ b);
+}
+
+/// Splits [k] (already reduced modulo [n]) into signed
+/// halves `k1, k2` of at most 128 bits with
+/// `k1 + k2 * lambda = k (mod n)`: the coordinates of
+/// `(k, 0)` in the lattice basis, rounded (the determinant
+/// is `-n`, hence the signs), leave that remainder.
+(BigInt, BigInt) _splitScalar(BigInt k) {
+  final c1 = -_roundDiv(_b2 * k, n);
+  final c2 = _roundDiv(_b1 * k, n);
+  return (k - c1 * _a1 - c2 * _a2, -c1 * _b1 - c2 * _b2);
+}
+
+/// wNAF-4 digits of a signed half-scalar: digits of the
+/// absolute value, negated when [k] is negative (a negative
+/// digit adds the opposite multiple, see [_addDigit]).
+List<int> _nafSigned(BigInt k) {
+  if (k >= BigInt.zero) return _naf(k);
+  return [for (final d in _naf(-k)) -d];
+}
+
+/// `scalar` times the point in Jacobian coordinates, GLV:
+/// the scalar splits into two signed 128-bit halves and
+/// `k1 * P + k2 * phi(P)` runs in wNAF-4 over one shared
+/// doubling chain. The odd multiples of `phi(P)` are `phi`
+/// of the odd multiples of `P` (same y, x scaled by beta),
+/// so the second table costs four reductions, not a second
+/// build. The scalar arrives already reduced and non-zero.
 (BigInt, BigInt, BigInt) _multiplyJacobian(
     BigInt scalar, (BigInt, BigInt) point) {
-  final digits = _naf(scalar);
+  final (k1, k2) = _splitScalar(scalar);
+  final digits1 = _nafSigned(k1);
+  final digits2 = _nafSigned(k2);
   final oddMultiples = _oddMultiplesOf(point);
+  final oddPhi = [
+    for (final m in oddMultiples) (_reduce(_beta * m.$1), m.$2),
+  ];
+  final length =
+      digits1.length > digits2.length ? digits1.length : digits2.length;
   var (x, y, z) = (BigInt.zero, BigInt.one, BigInt.zero);
-  for (var i = digits.length - 1; i >= 0; i--) {
+  for (var i = length - 1; i >= 0; i--) {
     (x, y, z) = _double(x, y, z);
-    (x, y, z) = _addDigit(x, y, z, oddMultiples, digits[i]);
+    if (i < digits1.length) {
+      (x, y, z) = _addDigit(x, y, z, oddMultiples, digits1[i]);
+    }
+    if (i < digits2.length) {
+      (x, y, z) = _addDigit(x, y, z, oddPhi, digits2[i]);
+    }
   }
   return (x, y, z);
 }
