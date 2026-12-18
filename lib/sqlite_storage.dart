@@ -3,8 +3,6 @@
 /// in a single transaction.
 library;
 
-import 'dart:convert';
-
 import 'package:sqlite3/sqlite3.dart';
 
 import 'sqlite_deletions.dart';
@@ -78,7 +76,7 @@ class SqliteStorage {
         e.pubkey,
         e.createdAt,
         e.kind,
-        jsonEncode(e.tags),
+        e.tagsJson(),
         e.content,
         e.sig,
         expiration.timestamp,

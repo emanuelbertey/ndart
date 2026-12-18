@@ -3,6 +3,7 @@
 /// data type of the relay; every other module builds on it.
 library;
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -147,6 +148,41 @@ class Event {
     s.jsonString(sig);
     s.byte(0x7d); // }
     return s.bytes;
+  }
+
+  /// The tags as a JSON string, byte for byte
+  /// `jsonEncode(tags)`, written into a byte buffer
+  /// ([_ByteSerializer.jsonString]) and decoded back
+  /// instead of walking the nested lists with the generic
+  /// encoder. Storing an event pays this once per save
+  /// (sqlite_storage.dart). Measured AOT with alternating
+  /// rounds (.tmp/bench_tagsjson_lib.dart): a 3-tag note
+  /// went ~2.03 -> ~1.06 µs, 20 tags ~11.9 -> ~6.4 µs and
+  /// escapes ~2.03 -> ~0.68 µs; a StringBuffer version and
+  /// `String.fromCharCodes` were both slower. The escaping
+  /// matches `jsonEncode` exactly, lone surrogates
+  /// included (test in test/broadcast_test.dart).
+  String tagsJson() {
+    var capacity = 2;
+    for (final t in tags) {
+      for (final v in t) {
+        capacity += v.length + 4;
+      }
+    }
+    final s = _ByteSerializer(capacity);
+    s.byte(0x5b); // [
+    for (var i = 0; i < tags.length; i++) {
+      if (i > 0) s.byte(0x2c); // ,
+      s.byte(0x5b);
+      final t = tags[i];
+      for (var j = 0; j < t.length; j++) {
+        if (j > 0) s.byte(0x2c);
+        s.jsonString(t[j]);
+      }
+      s.byte(0x5d); // ]
+    }
+    s.byte(0x5d);
+    return utf8.decode(s.bytes);
   }
 
   /// Parses an event from decoded JSON. Returns `null`

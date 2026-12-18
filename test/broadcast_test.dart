@@ -60,6 +60,35 @@ void main() {
     }
   });
 
+  test('tagsJson idéntico a jsonEncode(tags)', () {
+    for (final tags in <List<List<String>>>[
+      [],
+      [
+        ['e', 'a' * 64, 'wss://relay.example.com', 'root'],
+        ['p', 'b' * 64],
+      ],
+      [
+        ['t', 'comillas " barra \\ salto\n tab\t'],
+        ['x', '\u0001\u001f\u007f'],
+        ['y', '\ud800 suelto y \udfff'],
+        ['z', '\ud800\udc00 par ñandú 漢字 🎉'],
+        <String>[],
+        ['largo', 'x' * 5000],
+      ],
+    ]) {
+      final e = Event(
+        id: 'a' * 64,
+        pubkey: 'b' * 64,
+        createdAt: 1700000000,
+        kind: 1,
+        tags: tags,
+        content: '',
+        sig: '0' * 128,
+      );
+      expect(e.tagsJson(), jsonEncode(tags));
+    }
+  });
+
   test('mismo subId reusa los mismos bytes cacheados', () {
     final textos = EventTexts(evento);
     expect(identical(textos.bytesFor('x'), textos.bytesFor('x')), isTrue);
