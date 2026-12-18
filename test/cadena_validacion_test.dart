@@ -93,11 +93,13 @@ void main() {
           ['i', 'isbn:9780765382030'],
         ])),
         isNotNull); // falta el k compañero
+    // Hashtag con mayúscula se acepta y se indexa en
+    // minúsculas (auditoría nostr.watch, 0c7ef95).
     expect(
         invalidProfileReason(_evento(1, [
           ['t', 'Mayúscula'],
         ])),
-        isNotNull);
+        isNull);
     expect(
         invalidProfileReason(_evento(1, [
           ['r', 'no-es-url'],

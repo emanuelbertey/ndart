@@ -77,7 +77,7 @@ void main() {
         'hola desde el primer test WS');
     final eose = await cliente.siguiente();
     print('cierre de REQ: $eose');
-    expect(eose, ['EOSE', 'sub1', ['finish']]); // NIP-67
+    expect(eose, ['EOSE', 'sub1']); // completo: sin pista (0c7ef95)
 
     await ws.close();
     await relay.stop();
@@ -101,7 +101,7 @@ void main() {
     print('tras reabrir SQLite: ${trasReabrir[0]} '
         '${(trasReabrir[2] as Map)['content']}');
     expect((trasReabrir[2] as Map)['id'], evento.id);
-    expect(await cliente2.siguiente(), ['EOSE', 'sub2', ['finish']]);
+    expect(await cliente2.siguiente(), ['EOSE', 'sub2']);
 
     await ws2.close();
     await relay.stop();

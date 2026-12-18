@@ -167,7 +167,7 @@ void main() {
     expect(r.eventos, isEmpty, reason: 'tercero auth no baja DM ajenos');
     r = await pedir(cCurioso, 'cur1', <String, dynamic>{});
     expect(r.eventos.map((e) => e['id']), [marcador.id]);
-    expect(r.eose[2], isNot(contains('auth')),
+    expect(r.eose, hasLength(2),
         reason: 'REQ amplio sin desafio ni pista auth (auditoria)');
     print('REQ guardado: solo autora/destinatario; EOSE auth');
 

@@ -1,4 +1,4 @@
-/// Pista `more`/`finish` de NIP-67 sin COUNT(*) por REQ: sale de
+/// Pista `more` de NIP-67 sin COUNT(*) por REQ: sale de
 /// pedir limite+1 filas por filtro (queryWithMore). El conteo
 /// exacto solo queda para el solape entre filtros y limit: 0,
 /// donde la fila extra no alcanza para decidir.
@@ -18,14 +18,15 @@ Future<({List<String> ids, List<dynamic> pista})> pedirVarios(
     if (m[0] == 'AUTH') continue;
     if (m[0] == 'EOSE') {
       c.enviar(['CLOSE', id]);
-      return (ids: ids, pista: m[2] as List<dynamic>);
+      // EOSE completo: 2 elementos, sin pista (0c7ef95).
+      return (ids: ids, pista: m.length > 2 ? m[2] as List<dynamic> : const []);
     }
     ids.add((m[2] as Map)['id'] as String);
   }
 }
 
 void main() {
-  test('more/finish por limite+1, solape y limit 0 exactos', () async {
+  test('more por limite+1, completo sin pista, solape y limit 0', () async {
     final t = await levantar();
     final yo = NostrKeys.generate();
     final cli = await t.conectar();
@@ -45,7 +46,7 @@ void main() {
     ]);
     expect(r.ids, hasLength(2));
     expect(r.pista, contains('more'));
-    // Todo entra: finish.
+    // Todo entra: EOSE completo, sin pista.
     r = await pedirVarios(cli, 'b', [
       {
         'kinds': [1],
@@ -53,9 +54,9 @@ void main() {
       }
     ]);
     expect(r.ids, hasLength(3));
-    expect(r.pista, ['finish']);
+    expect(r.pista, isEmpty);
     // Solape: el +1 del primer filtro (el más viejo) ya viene
-    // pedido por ids en el segundo; se mandó todo -> finish,
+    // pedido por ids en el segundo; se mandó todo -> sin pista,
     // no un more falso.
     r = await pedirVarios(cli, 'c', [
       {
@@ -67,7 +68,7 @@ void main() {
       },
     ]);
     expect(r.ids.toSet(), hasLength(3));
-    expect(r.pista, ['finish']);
+    expect(r.pista, isEmpty);
     // limit: 0 no manda nada pero hay guardados -> more.
     r = await pedirVarios(cli, 'd', [
       {

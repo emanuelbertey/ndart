@@ -113,11 +113,7 @@ void main() {
           'limit': 1
         }
       ]);
-      expect(await cliente.siguiente(), [
-        'EOSE',
-        'sub$i',
-        ['finish']
-      ]);
+      expect(await cliente.siguiente(), ['EOSE', 'sub$i']);
     }
     cliente.enviar([
       'REQ',
@@ -135,11 +131,7 @@ void main() {
         'limit': 1
       }
     ]);
-    expect(await cliente.siguiente(), [
-      'EOSE',
-      'sub0',
-      ['finish']
-    ]);
+    expect(await cliente.siguiente(), ['EOSE', 'sub0']);
 
     // Usuario normal sigue publicando.
     final normal = Event.create(claves, kind: 1, content: 'hola');
