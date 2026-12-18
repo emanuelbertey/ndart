@@ -317,6 +317,77 @@ void main() {
       expect(Filter.withoutDuplicates(const []), isEmpty);
     });
 
+    test('parseo en una pasada: mismos campos que la referencia', () {
+      // Referencia: el parseo anterior (map/toSet/toList por
+      // campo, #t deduplicado dos veces). El nuevo construye
+      // lista e índice juntos; los campos observables y el
+      // matches tienen que ser idénticos, también con
+      // valores no-string (toString), prefijos y largos
+      // repetidos más allá del umbral del set auxiliar,
+      // kinds/since double y #x en null.
+      List<String>? listaRef(Map<String, dynamic> raw, String clave) =>
+          (raw[clave] as List?)?.map((e) => e.toString()).toSet().toList();
+      Map<String, List<String>> tagsRef(Map<String, dynamic> raw) => {
+            for (final entrada in raw.entries)
+              if (entrada.key.startsWith('#') && entrada.key.length == 2)
+                entrada.key[1]: entrada.key == '#t'
+                    ? (listaRef(raw, entrada.key) ?? const [])
+                        .map((v) => v.toLowerCase())
+                        .toSet()
+                        .toList()
+                    : listaRef(raw, entrada.key) ?? const [],
+          };
+      final crudos = <Map<String, dynamic>>[
+        {},
+        {
+          'kinds': [1, 1.0, 7.9, 1],
+          'limit': 20.0,
+          'since': 100.5
+        },
+        {
+          'ids': ['a' * 64, 'aa', 'a' * 64, 'aa', 'c' * 65, 'c' * 65, 42, null],
+          'authors': [for (var i = 0; i < 40; i++) 'p${i % 25}'],
+        },
+        {
+          '#t': ['Bitcoin', 'bitcoin', 'BITCOIN', 'Nostr', 'nostr'],
+          '#p': null,
+          '#e': ['x', 'x', 7],
+          '#': ['ignorado'],
+          '#larga': ['ignorado'],
+          'desconocida': 'relleno',
+        },
+        {'search': 'Hola hola MUNDO include:spam  mundo'},
+        {'ids': <String>[], 'kinds': <int>[], '#t': <String>[]},
+      ];
+      for (final crudo in crudos) {
+        final f = Filter(crudo);
+        expect(f.ids, listaRef(crudo, 'ids'), reason: '$crudo');
+        expect(f.authors, listaRef(crudo, 'authors'), reason: '$crudo');
+        expect(
+            f.kinds,
+            (crudo['kinds'] as List?)
+                ?.map((k) => (k as num).toInt())
+                .toSet()
+                .toList(),
+            reason: '$crudo');
+        expect(f.since, (crudo['since'] as num?)?.toInt());
+        expect(f.limit, (crudo['limit'] as num?)?.toInt());
+        expect(f.tagFilters, tagsRef(crudo), reason: '$crudo');
+      }
+      // Malformados: tira en el mismo campo que antes (ids
+      // antes que kinds, kinds antes que #x).
+      expect(() => Filter({'ids': 'no-lista', 'kinds': 'no-lista'}),
+          throwsA(isA<TypeError>()));
+      expect(
+          () => Filter({
+                'kinds': ['uno'],
+                '#p': 'no-lista'
+              }),
+          throwsA(isA<TypeError>()));
+      expect(() => Filter({'since': 'ayer'}), throwsA(isA<TypeError>()));
+      expect(() => Filter({'search': 42}), throwsA(isA<TypeError>()));
+    });
+
     test('search con índice: contenido más corto que el término', () {
       final e = evento(content: 'ab');
       bool busca(String s) => Filter({'search': s}).matches(e);
