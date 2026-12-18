@@ -24,6 +24,7 @@ import 'handlers/event_handler.dart';
 import 'handlers/neg_handler.dart';
 import 'handlers/req_handler.dart';
 import 'session.dart';
+import 'console_stats.dart';
 
 /// The relay server: HTTP (NIP-11 information document
 /// and NIP-86 management RPC) plus WebSocket, dispatching
@@ -46,7 +47,12 @@ class RelayNostr {
   /// [config] when given; without [config] the process-wide
   /// configuration loaded from `relay.toml` is used.
   /// [pingInterval] and [idleHttp] tune the WebSocket ping
-  /// and the HTTP idle timeout.
+  /// and the HTTP idle timeout. Every [consoleStatsInterval]
+  /// (30 minutes by default; zero disables it) one console
+  /// line reports total events, events added since the
+  /// previous line and distinct connected IPs; lines go to
+  /// [consoleLog], standard output by default, and are
+  /// never exposed over HTTP or in NIP-11.
   RelayNostr(SqliteStore store,
       {this.identity,
       Set<String>? admins,
@@ -66,7 +72,9 @@ class RelayNostr {
       int negRecordsCap = maxNegRecordsPerConnection,
       int eventChainCap = maxEventChain,
       this.pingInterval = wsPingInterval,
-      this.idleHttp = httpIdleInterval})
+      this.idleHttp = httpIdleInterval,
+      Duration consoleStatsInterval = const Duration(minutes: 30),
+      void Function(String line)? consoleLog})
       : session = Session(store,
             identity: identity,
             admins: admins,
@@ -87,7 +95,13 @@ class RelayNostr {
             eventChainCap: eventChainCap),
         publication = RelayPublication(
             (config ?? RelayConfig.current).copyWith(publicUrl: publicUrl),
-            identity);
+            identity) {
+    consoleStats = ConsoleStats(
+        totalEvents: () => session.store.totalCount,
+        distinctConnectedIps: () => session.distinctConnectedIps,
+        interval: consoleStatsInterval,
+        log: consoleLog);
+  }
 
   /// Shared relay state: connected clients, subscriptions,
   /// limits, management state and the verification pool.
@@ -96,6 +110,11 @@ class RelayNostr {
   /// The relay's own NIP-65/66 announcements: off unless
   /// [publication] auto_push = true in relay.toml.
   final RelayPublication publication;
+
+  /// Periodic console statistics line (total events, new
+  /// events, distinct connected IPs), started by [listen]
+  /// and stopped by [stop]. Console only.
+  late final ConsoleStats consoleStats;
 
   /// WebSocket ping interval used to drop dead connections
   /// (see limits.dart).
@@ -136,6 +155,8 @@ class RelayNostr {
     // Own NIP-65/66 announcements: only if auto_push = true
     // in the TOML.
     publication.start();
+    // Console statistics line every consoleStatsInterval.
+    consoleStats.start();
   }
 
   /// Stops the relay: halts the self-announcement, closes
@@ -143,6 +164,7 @@ class RelayNostr {
   /// shuts the verification pool down cleanly.
   Future<void> stop() async {
     publication.stop();
+    consoleStats.stop();
     await Future.wait([
       for (final ws in session.clients.keys.toList())
         session.closeConnection(ws),

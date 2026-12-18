@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Console statistics line every 30 minutes: total stored
+  events, events added since the previous line and the
+  count of distinct connected IPs (never the addresses).
+  Console only, nothing in NIP-11; prints even with no
+  clients, and a failing count skips the line.
 - Experimental NIPs behind a TOML switch, off by default:
   `experimental = ["nip-0a"]` under `[server]` (Spanish
   alias `experimentales`; names normalize, unknown names

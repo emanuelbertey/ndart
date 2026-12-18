@@ -610,6 +610,11 @@ class Session {
   /// failed upgrade.
   final ips = <WsConnection, String>{};
   final _connectionsByIp = <String, int>{};
+
+  /// Distinct IPs among live connections right now, for
+  /// the periodic console statistics line. Counts only;
+  /// the addresses themselves are never printed.
+  int get distinctConnectedIps => ips.values.toSet().length;
   var _connections = 0;
 
   /// Reserves one connection slot for [ip]; false when the
