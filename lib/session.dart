@@ -799,15 +799,30 @@ class Session {
     // characters per element; a reason quoting a giant
     // tag or a malformed id does not inflate the output.
     // EVENT/EOSE/COUNT/AUTH/NEG-MSG are untouched: they
-    // carry already validated events or ids.
+    // carry already validated events or ids. The mapped
+    // copy is only built when some element actually
+    // exceeds the bound (the usual reply does not):
+    // boundedEcho returns shorter strings unchanged, so
+    // skipping the copy changes nothing on the wire.
     if (message.isNotEmpty &&
-        const {'OK', 'CLOSED', 'NOTICE', 'NEG-ERR'}.contains(message[0])) {
+        const {'OK', 'CLOSED', 'NOTICE', 'NEG-ERR'}.contains(message[0]) &&
+        message.any((e) => e is String && e.length > maxEchoControl)) {
       message = [
         for (final e in message)
           e is String ? boundedEcho(e, maxEchoControl) : e,
       ];
     }
-    sendText(ws, jsonEncode(message));
+    // Flat replies (OK/EOSE/NOTICE/CLOSED/AUTH/NEG-*) are
+    // encoded straight to UTF-8 bytes (jsonArrayBytes in
+    // event.dart) instead of jsonEncode plus the queue's
+    // utf8.encode re-scan; anything else (COUNT/EVENT
+    // maps) keeps the old path byte for byte.
+    final bytes = jsonArrayBytes(message);
+    if (bytes != null) {
+      sendBytes(ws, bytes);
+    } else {
+      sendText(ws, jsonEncode(message));
+    }
   }
 
   /// Sends a text message through the connection's bounded

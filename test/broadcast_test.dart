@@ -112,6 +112,50 @@ void main() {
     }
   });
 
+  test('jsonArrayBytes idéntico a utf8.encode(jsonEncode), o null', () {
+    // Las respuestas de control de Session.send: strings,
+    // bool, int, null y listas anidadas (hints de EOSE).
+    for (final mensaje in <List<dynamic>>[
+      ['OK', 'a' * 64, true, ''],
+      ['OK', 'a' * 64, false, 'invalid: ñandú 漢字 🎉 "x" \\ \n'],
+      ['EOSE', 'sub-1'],
+      [
+        'EOSE',
+        'sub-1',
+        ['more', 'auth']
+      ],
+      ['NOTICE', 'ctrl\u0001\u001f del\u007f'],
+      ['AUTH', '\ud800 suelto y \udfff'],
+      ['NEG-ERR', 'sub', 'error', 1000],
+      ['NEG-MSG', 'sub', 'cd' * 2048],
+      ['X', -5, 0, null, true, false, <dynamic>[]],
+      <dynamic>[],
+    ]) {
+      expect(jsonArrayBytes(mensaje), utf8.encode(jsonEncode(mensaje)),
+          reason: mensaje.firstOrNull.toString());
+    }
+    // Lo que no es plano devuelve null y Session.send cae al
+    // jsonEncode de antes: el mapa de COUNT/EVENT, un double
+    // y una lista demasiado anidada o cíclica.
+    expect(
+        jsonArrayBytes([
+          'COUNT',
+          'q1',
+          {'count': 42, 'approximate': false}
+        ]),
+        isNull);
+    expect(jsonArrayBytes(['EVENT', 'sub', evento.toJson()]), isNull);
+    expect(jsonArrayBytes(['X', 1.5]), isNull);
+    var anidada = <dynamic>['fondo'];
+    for (var i = 0; i < 20; i++) {
+      anidada = [anidada];
+    }
+    expect(jsonArrayBytes(anidada), isNull);
+    final ciclica = <dynamic>['OK'];
+    ciclica.add(ciclica);
+    expect(jsonArrayBytes(ciclica), isNull);
+  });
+
   test('mismo subId reusa los mismos bytes cacheados', () {
     final textos = EventTexts(evento);
     expect(identical(textos.bytesFor('x'), textos.bytesFor('x')), isTrue);

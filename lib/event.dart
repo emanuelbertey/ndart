@@ -495,6 +495,62 @@ class Event {
   }
 }
 
+/// The UTF-8 JSON bytes of a flat wire [message] (strings,
+/// bools, ints, null and nested lists of those: OK, EOSE,
+/// NOTICE, CLOSED, AUTH, NEG-MSG/ERR), byte for byte
+/// `utf8.encode(jsonEncode(message))`, written straight into
+/// a byte buffer instead of building the JSON string and
+/// re-scanning it with `utf8.encode`. Returns `null` when
+/// the message carries anything else (the map of COUNT or
+/// EVENT, a double, a deeply nested list), so the caller
+/// falls back to `jsonEncode` with exactly its old
+/// behavior, errors included. Session.send pays this once
+/// per control reply; measured AOT with alternating rounds
+/// (.tmp/bench_send1356_lib.dart): an OK went ~1.43 ->
+/// ~0.42 µs, EOSE ~0.64 -> ~0.15 µs, EOSE with hints
+/// ~0.96 -> ~0.20 µs and a 4 KB NEG-MSG ~26.3 ->
+/// ~11.5 µs. A capacity pre-scan over the elements was
+/// measured and
+/// discarded: it cost more than the fixed 160-byte buffer
+/// (which covers the usual control replies; longer ones
+/// grow it). The escaping matches `jsonEncode` exactly,
+/// lone surrogates included (test in
+/// test/broadcast_test.dart).
+Uint8List? jsonArrayBytes(List<dynamic> message) {
+  // COUNT and EVENT carry their map as the last element:
+  // bail out before writing anything, so the fallback does
+  // not pay for a half-written buffer.
+  if (message.isNotEmpty && message.last is Map) return null;
+  final s = _ByteSerializer(160);
+  return _writeJsonValue(s, message, 0) ? s.bytes : null;
+}
+
+/// Writes [value] as JSON into [s]; false when [value] is
+/// not a string, bool, int, null or a list of those within
+/// 16 levels (deeper or cyclic input falls back to
+/// `jsonEncode`, which reports it as before).
+bool _writeJsonValue(_ByteSerializer s, Object? value, int depth) {
+  if (value is String) {
+    s.jsonString(value);
+  } else if (value is bool) {
+    s.ascii(value ? 'true' : 'false');
+  } else if (value is int) {
+    s.integer(value);
+  } else if (value == null) {
+    s.ascii('null');
+  } else if (value is List && depth < 16) {
+    s.byte(0x5b); // [
+    for (var i = 0; i < value.length; i++) {
+      if (i > 0) s.byte(0x2c); // ,
+      if (!_writeJsonValue(s, value[i], depth + 1)) return false;
+    }
+    s.byte(0x5d); // ]
+  } else {
+    return false;
+  }
+  return true;
+}
+
 /// Growable byte buffer writing the NIP-01 serialization
 /// directly as UTF-8, for [Event.computeId]. [string]
 /// applies exactly the [Event.serialize] escaping (only
