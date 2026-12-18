@@ -409,6 +409,52 @@ void main() {
       expect(Filter.withoutDuplicates(const []), isEmpty);
     });
 
+    test('sameAs: exactos, prefijos y largos comparan como conjuntos', () {
+      // El camino rápido usa los sets de hex64 del parseo;
+      // con prefijos o valores >64 mezclados cae a la lista.
+      // En todos los casos el orden no importa y un valor
+      // distinto (o ausente vs vacío) es otro filtro.
+      final exacto = 'a' * 64;
+      final otroExacto = 'b' * 64;
+      final largo = 'c' * 65;
+      expect(
+          Filter({
+            'authors': [exacto, otroExacto]
+          }).sameAs(Filter({
+            'authors': [otroExacto, exacto]
+          })),
+          isTrue);
+      expect(
+          Filter({
+            'authors': [exacto, 'abcd', largo]
+          }).sameAs(Filter({
+            'authors': [largo, exacto, 'abcd']
+          })),
+          isTrue);
+      expect(
+          Filter({
+            'authors': [exacto, 'abcd']
+          }).sameAs(Filter({
+            'authors': [exacto, 'abce']
+          })),
+          isFalse);
+      expect(
+          Filter({
+            'ids': [largo]
+          }).sameAs(Filter({
+            'ids': ['c' * 64]
+          })),
+          isFalse);
+      expect(Filter({'authors': <String>[]}).sameAs(Filter({})), isFalse);
+      expect(
+          Filter({
+            'authors': ['abcd', 'efgh']
+          }).sameAs(Filter({
+            'authors': ['efgh', 'abcd']
+          })),
+          isTrue);
+    });
+
     test('parseo en una pasada: mismos campos que la referencia', () {
       // Referencia: el parseo anterior (map/toSet/toList por
       // campo, #t deduplicado dos veces). El nuevo construye
