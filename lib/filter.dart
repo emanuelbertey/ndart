@@ -185,6 +185,15 @@ class Filter {
   final Set<int>? _kindsSet;
   final Map<String, Set<String>> _tagsSet;
 
+  // The same tag sets as a list of (letter, values),
+  // built lazily on the first `matches` that reaches the
+  // tags: walking this list per event cost ~25% less
+  // than iterating the map's entries (measured AOT, 100
+  // filters on one event), but building it at parse time
+  // charged ~0.8 µs to every tag filter parsed, most of
+  // which only ever run a stored query.
+  List<(String, Set<String>)>? _tagsLista;
+
   // Single-pass parse (see the library doc): each field's
   // deduplicated list and its index are built together.
   // Fields are read in the same order as before, so a
@@ -385,12 +394,11 @@ class Filter {
       prefijos.any((prefijo) => valor.startsWith(prefijo));
 
   // Per-event cache (weak key: dies with the event): the
-  // search index and the tags by letter are built once and
+  // search index and the tag state are built once and
   // reused by every filter testing that event, instead of
   // re-lowercasing/re-scanning per subscription.
   static final _busqueda = Expando<_IndiceBusqueda>('busqueda');
-  static final _tagsPorLetra =
-      Expando<Map<String, Set<String>>>('tagsPorLetra');
+  static final _tagsPorLetra = Expando<_TagsEvento>('tagsPorLetra');
 
   /// Whether event [e] matches this filter: every present
   /// field must match (ids/authors by exact hex64 or prefix,
@@ -416,31 +424,116 @@ class Filter {
       }
     }
     if (_tagsSet.isNotEmpty) {
-      var delEvento = _tagsPorLetra[e];
-      if (delEvento == null) {
-        delEvento = {};
-        for (final t in e.tags) {
-          if (t.length >= 2) {
-            delEvento
-                .putIfAbsent(t[0], () => {})
-                .add(t[0] == 't' ? t[1].toLowerCase() : t[1]);
-          }
-        }
-        _tagsPorLetra[e] = delEvento;
+      final tagsLista = _tagsLista ??= [
+        for (final entrada in _tagsSet.entries) (entrada.key, entrada.value)
+      ];
+      // The first two tag consultations on an event scan
+      // its tags directly, letter by letter with early
+      // exit; only from the third on are the per-letter
+      // value sets built (just the letters asked for) and
+      // cached on the event. Building the whole
+      // tags-by-letter map up front charged every event
+      // for letters nobody asked about: measured AOT
+      // before/after (.tmp/bench_matches1756.dart, fresh
+      // event per round), one #p filter on a 100-tag
+      // event drops ~10.9 to ~1.6 µs and ten such filters
+      // ~12.4 to ~6.1; with 100 filters on the same event
+      // the cached sets still win (3-tag note ~19.5 to
+      // ~12.7 µs), so the cache stays, it is just built
+      // when it pays. Same semantics either way: a letter
+      // matches when some
+      // tag of that letter carries an accepted value
+      // (`t` lowercased on both sides), and a present but
+      // empty value list matches nothing.
+      final estado = _tagsPorLetra[e] ??= _TagsEvento();
+      var porLetra = estado.porLetra;
+      if (porLetra == null && ++estado.consultas >= 3) {
+        porLetra = estado.porLetra = <String, Set<String>>{};
       }
-      for (final tag in _tagsSet.entries) {
-        final valores = delEvento[tag.key];
-        // Intersect by walking the smaller set: the event
-        // can carry 2,000 tags of the same letter.
-        final hay = valores != null &&
-            (valores.length <= tag.value.length
-                ? valores.any(tag.value.contains)
-                : tag.value.any(valores.contains));
-        if (!hay) return false;
+      if (porLetra == null) {
+        for (final (letra, valores) in tagsLista) {
+          if (!_coincideTagDirecto(e.tags, letra, valores)) return false;
+        }
+      } else {
+        for (final (letra, valores) in tagsLista) {
+          if (valores.isEmpty) return false;
+          var delEvento = porLetra[letra];
+          if (delEvento == null) {
+            delEvento = _valoresDeLetra(e.tags, letra);
+            porLetra[letra] = delEvento;
+          }
+          if (!_seCruzan(delEvento, valores)) return false;
+        }
       }
     }
     return true;
   }
+
+  // Direct scan for one letter: some tag named [letra]
+  // carries a value in [valores] (`t` values lowercased,
+  // as at parse time). Empty [valores] matches nothing
+  // without scanning.
+  static bool _coincideTagDirecto(
+      List<List<String>> tags, String letra, Set<String> valores) {
+    if (valores.isEmpty) return false;
+    if (letra == 't') {
+      for (final t in tags) {
+        if (t.length >= 2 &&
+            t[0] == 't' &&
+            valores.contains(t[1].toLowerCase())) {
+          return true;
+        }
+      }
+    } else {
+      for (final t in tags) {
+        if (t.length >= 2 && t[0] == letra && valores.contains(t[1])) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // Every value the event carries for [letra] (`t`
+  // lowercased), for the cached path in [matches].
+  static Set<String> _valoresDeLetra(List<List<String>> tags, String letra) {
+    final valores = <String>{};
+    if (letra == 't') {
+      for (final t in tags) {
+        if (t.length >= 2 && t[0] == 't') valores.add(t[1].toLowerCase());
+      }
+    } else {
+      for (final t in tags) {
+        if (t.length >= 2 && t[0] == letra) valores.add(t[1]);
+      }
+    }
+    return valores;
+  }
+
+  // Whether the two sets share a value, walking the
+  // smaller one: the event can carry 2,000 tags of the
+  // same letter.
+  static bool _seCruzan(Set<String> delEvento, Set<String> valores) {
+    if (delEvento.length <= valores.length) {
+      for (final v in delEvento) {
+        if (valores.contains(v)) return true;
+      }
+    } else {
+      for (final v in valores) {
+        if (delEvento.contains(v)) return true;
+      }
+    }
+    return false;
+  }
+}
+
+/// Per-event tag state for [Filter.matches], cached on
+/// the event via Expando (weak key: dies with it): how
+/// many tag consultations it has served, and, from the
+/// third on, the value set of each letter asked for.
+class _TagsEvento {
+  int consultas = 0;
+  Map<String, Set<String>>? porLetra;
 }
 
 /// Per-event search index for live broadcast: the

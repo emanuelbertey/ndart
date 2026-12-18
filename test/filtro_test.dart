@@ -147,6 +147,88 @@ void main() {
       expect(Filter({'#p': <String>[]}).matches(e), isFalse);
     });
 
+    test('tags: mismo resultado escaneando o con conjuntos cacheados', () {
+      // Las dos primeras consultas de tags sobre un evento
+      // escanean directo y desde la tercera se cachean los
+      // conjuntos por letra; el resultado no puede cambiar
+      // al cruzar ese umbral, ni por letra pedida recién
+      // en el camino cacheado.
+      final e = evento(tags: [
+        ['p', 'c' * 64],
+        ['t', 'Bitcoin'],
+        ['e', 'd' * 64],
+        ['solo'],
+      ]);
+      final casos = <(Map<String, dynamic>, bool)>[
+        (
+          {
+            '#t': ['bitcoin']
+          },
+          true
+        ),
+        (
+          {
+            '#t': ['BITCOIN']
+          },
+          true
+        ),
+        (
+          {
+            '#t': ['otro']
+          },
+          false
+        ),
+        (
+          {
+            '#p': ['c' * 64]
+          },
+          true
+        ),
+        (
+          {
+            '#p': ['e' * 64]
+          },
+          false
+        ),
+        ({'#p': <String>[]}, false),
+        (
+          {
+            '#x': ['c' * 64]
+          },
+          false
+        ),
+        (
+          {
+            '#e': ['d' * 64],
+            '#t': ['bitcoin']
+          },
+          true
+        ),
+        (
+          {
+            '#e': ['d' * 64],
+            '#t': ['otro']
+          },
+          false
+        ),
+        (
+          {
+            '#s': ['solo']
+          },
+          false
+        ),
+      ];
+      // Dos vueltas sobre el mismo evento: la primera
+      // cruza el umbral en el camino, la segunda ya va
+      // toda por los conjuntos cacheados.
+      for (var vuelta = 0; vuelta < 2; vuelta++) {
+        for (final (raw, esperado) in casos) {
+          expect(Filter(raw).matches(e), esperado,
+              reason: 'vuelta $vuelta, $raw');
+        }
+      }
+    });
+
     test('valores duplicados se deduplican sin cambiar la semántica', () {
       final f = Filter({
         'ids': ['a' * 64, 'a' * 64, 'c' * 64, 'a' * 64],
