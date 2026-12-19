@@ -55,7 +55,7 @@ class GroupMembershipHandler {
       return;
     }
     ensureGroupInvites(session);
-    session.store.db.execute(
+    session.store.prepared.executePrepared(
         'INSERT OR IGNORE INTO nip29_invites (grupo, hash) '
         'VALUES (?, ?)',
         [_id, groupInviteHash(_id, code)]);
@@ -76,7 +76,7 @@ class GroupMembershipHandler {
     var withInvite = false;
     if (code != null && code.isNotEmpty) {
       ensureGroupInvites(session);
-      final rows = session.store.db.select(
+      final rows = session.store.prepared.selectPrepared(
           'SELECT usado FROM nip29_invites '
           'WHERE grupo = ? AND hash = ?',
           [_id, groupInviteHash(_id, code)]);
@@ -104,7 +104,7 @@ class GroupMembershipHandler {
       return;
     }
     if (withInvite) {
-      session.store.db.execute(
+      session.store.prepared.executePrepared(
           'UPDATE nip29_invites SET usado = 1 '
           'WHERE grupo = ? AND hash = ?',
           [_id, groupInviteHash(_id, code!)]);

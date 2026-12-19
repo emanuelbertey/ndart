@@ -23,10 +23,10 @@ import 'session.dart';
 /// The column names are part of the stored schema and stay as
 /// they are.
 void ensureGroupInvites(Session session) {
-  session.store.db.execute('''
+  session.store.prepared.executePrepared('''
     CREATE TABLE IF NOT EXISTS nip29_invites (
       grupo TEXT NOT NULL, hash TEXT NOT NULL, usado INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (grupo, hash))''');
+      PRIMARY KEY (grupo, hash))''', const []);
 }
 
 /// SHA-256 hash (hex) of the invite code bound to the group:

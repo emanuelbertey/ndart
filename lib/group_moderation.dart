@@ -254,8 +254,8 @@ class GroupModerationHandler {
       return;
     }
     final targetId = targets.single[1];
-    final rows = session.store.db
-        .select('SELECT * FROM events WHERE id = ?', [targetId]);
+    final rows = session.store.prepared
+        .selectPrepared('SELECT * FROM events WHERE id = ?', [targetId]);
     if (rows.isEmpty) {
       _ok(false, 'invalid: evento a borrar no existe acá (NIP-29)');
       return;
@@ -269,11 +269,13 @@ class GroupModerationHandler {
           '(NIP-29)');
       return;
     }
-    final db = session.store.db;
-    db.execute('INSERT OR IGNORE INTO borrados_id (id, pubkey) VALUES (?, ?)',
+    final prepared = session.store.prepared;
+    prepared.executePrepared(
+        'INSERT OR IGNORE INTO borrados_id (id, pubkey) VALUES (?, ?)',
         [targetId, target.pubkey]);
-    db.execute('DELETE FROM event_tags WHERE event_id = ?', [targetId]);
-    db.execute('DELETE FROM events WHERE id = ?', [targetId]);
+    prepared.executePrepared(
+        'DELETE FROM event_tags WHERE event_id = ?', [targetId]);
+    prepared.executePrepared('DELETE FROM events WHERE id = ?', [targetId]);
     _saveAndBroadcast(info: 'info: evento borrado del grupo');
   }
 
@@ -289,8 +291,8 @@ class GroupModerationHandler {
     }
     _ok(true, 'info: grupo $_id borrado');
     broadcastGroup(session, e);
-    final db = session.store.db;
-    final ids = db.select(
+    final prepared = session.store.prepared;
+    final ids = prepared.selectPrepared(
         'SELECT id FROM events WHERE id IN (SELECT event_id FROM '
         "event_tags WHERE name = 'h' AND value = ?) UNION "
         'SELECT id FROM events WHERE kind BETWEEN 39000 AND 39005 '
@@ -298,11 +300,13 @@ class GroupModerationHandler {
         "WHERE name = 'd' AND value = ?)",
         [_id, _id]);
     for (final f in ids) {
-      db.execute('DELETE FROM event_tags WHERE event_id = ?', [f['id']]);
-      db.execute('DELETE FROM events WHERE id = ?', [f['id']]);
+      prepared.executePrepared(
+          'DELETE FROM event_tags WHERE event_id = ?', [f['id']]);
+      prepared.executePrepared('DELETE FROM events WHERE id = ?', [f['id']]);
     }
     ensureGroupInvites(session);
-    db.execute('DELETE FROM nip29_invites WHERE grupo = ?', [_id]);
+    prepared
+        .executePrepared('DELETE FROM nip29_invites WHERE grupo = ?', [_id]);
     invalidateGroupCache(session, _id);
   }
 
