@@ -28,6 +28,7 @@ import 'package:ndart/channel.dart';
 import 'package:ndart/poll.dart';
 import 'package:ndart/badge.dart';
 import 'package:ndart/draft.dart';
+import 'package:ndart/calendar.dart';
 import 'dart:convert';
 import 'package:test/test.dart';
 
@@ -1307,5 +1308,153 @@ void main() {
             ],
             content: payload)),
         contains('sin tags públicos'));
+  });
+
+  test('calendario NIP-52: una pasada, fechas/tzid/geohash escaneados', () {
+    final hex2 = 'b' * 64;
+    // 31923 completo bien formado.
+    expect(
+        invalidCalendarReason(_evento(31923, [
+          ['d', 'ev1'],
+          ['title', 'Cumple'],
+          ['image', 'https://example.com/i.png'],
+          ['g', 'u4pruydqqvj'],
+          ['location', 'Casa'],
+          ['t', 'cumple'],
+          ['r', 'https://example.com/rsvp'],
+          ['p', hex2, 'wss://relay.example.com'],
+          ['a', '31924:$hex2:cal1', 'wss://relay.example.com'],
+          ['start', '1700000000'],
+          ['end', '1700086400'],
+          ['start_tzid', 'America/Montevideo'],
+          ['end_tzid', 'America/Montevideo'],
+          ['D', '19675'],
+          ['D', '19676'],
+        ])),
+        isNull);
+    // 31922: fecha real, bisiesto y end exclusivo.
+    expect(
+        invalidCalendarReason(_evento(31922, [
+          ['d', 'ev1'],
+          ['name', 'Viejo'],
+          ['start', '2024-02-29'],
+          ['end', '2024-03-01'],
+        ])),
+        isNull);
+    for (final bad in ['2023-02-29', '1900-02-29', '2026-13-01', '2026-1-1']) {
+      expect(
+          invalidCalendarReason(_evento(31922, [
+            ['d', 'ev1'],
+            ['title', 'T'],
+            ['start', bad],
+          ])),
+          contains('fecha ISO'),
+          reason: 'start="$bad"');
+    }
+    // Precedencia: d antes que title, image antes que g,
+    // location antes que t/r/p/a, a antes que start/D.
+    expect(
+        invalidCalendarReason(_evento(31922, [
+          ['title', ' '],
+        ])),
+        contains('exactamente un tag d'));
+    expect(
+        invalidCalendarReason(_evento(31922, [
+          ['d', 'ev1'],
+          ['title', 'T'],
+          ['g', 'aio'],
+          ['image', 'ftp://example.com/i.png'],
+          ['start', '2026-12-20'],
+        ])),
+        contains('tag image'));
+    expect(
+        invalidCalendarReason(_evento(31923, [
+          ['d', 'ev1'],
+          ['title', 'T'],
+          ['t', 'con espacio'],
+          ['location', ''],
+          ['start', '1700000000'],
+          ['D', '19675'],
+        ])),
+        contains('tag location'));
+    expect(
+        invalidCalendarReason(_evento(31923, [
+          ['d', 'ev1'],
+          ['title', 'T'],
+          ['a', '31922:$hex2:ev'],
+          ['start', 'no-es-unix'],
+        ])),
+        contains('tag a de kind 31923'));
+    // tzid, unix y D.
+    expect(
+        invalidCalendarReason(_evento(31923, [
+          ['d', 'ev1'],
+          ['title', 'T'],
+          ['start', '1700000000'],
+          ['start_tzid', 'America//Montevideo'],
+          ['D', '19675'],
+        ])),
+        contains('identificador IANA'));
+    expect(
+        invalidCalendarReason(_evento(31923, [
+          ['d', 'ev1'],
+          ['title', 'T'],
+          ['start', '1700000000'],
+          ['end', '1700086400'],
+          ['D', '19676'],
+        ])),
+        contains('no cubre el día de start'));
+    expect(
+        invalidCalendarReason(_evento(31923, [
+          ['d', 'ev1'],
+          ['title', 'T'],
+          ['start', '1700000000'],
+          ['D', '19675'],
+          ['D', '19675'],
+        ])),
+        contains('tag D repetido'));
+    // Coordenada con kind en formas que int.tryParse acepta.
+    expect(
+        invalidCalendarReason(_evento(31922, [
+          ['d', 'ev1'],
+          ['title', 'T'],
+          ['a', '+31924:$hex2:cal'],
+          ['start', '2026-12-20'],
+        ])),
+        isNull);
+    // 31924 colección y 31925 RSVP.
+    expect(
+        invalidCalendarReason(_evento(31924, [
+          ['d', 'cal1'],
+          ['title', 'Mi calendario'],
+          ['a', '31922:$hex2:ev1', 'wss://relay.example.com'],
+          ['a', '31923:$hex2:ev2'],
+        ])),
+        isNull);
+    expect(
+        invalidCalendarReason(_evento(31924, [
+          ['d', 'cal1'],
+          ['title', 'Mi calendario'],
+          ['a', '31924:$hex2:otra'],
+        ])),
+        contains('coordenada 31922/31923'));
+    expect(
+        invalidCalendarReason(_evento(31925, [
+          ['d', 'rsvp1'],
+          ['status', 'accepted'],
+          ['fb', 'busy'],
+          ['a', '31922:$hex2:ev1', 'wss://relay.example.com'],
+          ['e', _hex, 'wss://relay.example.com'],
+          ['p', hex2, 'wss://relay.example.com'],
+        ])),
+        isNull);
+    expect(
+        invalidCalendarReason(_evento(31925, [
+          ['d', 'rsvp1'],
+          ['status', 'accepted'],
+          ['a', '31922:$hex2:ev1'],
+          ['p', _hex],
+        ])),
+        contains('autor del evento'));
   });
 }
