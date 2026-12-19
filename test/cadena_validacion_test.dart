@@ -22,6 +22,7 @@ import 'package:ndart/repost.dart';
 import 'package:ndart/protected.dart';
 import 'package:ndart/zap.dart';
 import 'package:ndart/nip44.dart';
+import 'package:ndart/gift_wrap.dart';
 import 'dart:convert';
 import 'package:test/test.dart';
 
@@ -633,6 +634,87 @@ void main() {
           reason: 'trailing bits raw $rawLength');
       // Sin el pad tampoco es canónico.
       expect(isValidNip44Payload(p.substring(0, p.length - pad)), isFalse);
+    }
+  });
+
+  test('gift wrap 1059: hex64 y hint ws/wss sin RegExp/Uri', () {
+    final otro = 'c' * 64;
+    String payload(int rawLength) {
+      final raw = List<int>.filled(rawLength, 0);
+      raw[0] = 2;
+      return base64.encode(raw);
+    }
+
+    final content = payload(99);
+    // Wrap común: un destinatario con hint, otro sin hint.
+    expect(
+        invalidGiftWrapReason(_evento(
+            1059,
+            [
+              ['p', _hex, 'wss://relay.example.com'],
+              ['p', otro],
+            ],
+            content: content)),
+        isNull);
+    // Sello 13 sin tags pasa; con tags rechaza.
+    expect(invalidGiftWrapReason(_evento(13, [], content: content)), isNull);
+    expect(
+        invalidGiftWrapReason(_evento(
+            13,
+            [
+              ['p', _hex]
+            ],
+            content: content)),
+        contains('tags'));
+    // Pubkey no hex64, repetida y sin p.
+    expect(
+        invalidGiftWrapReason(_evento(
+            1059,
+            [
+              ['p', 'A' * 64]
+            ],
+            content: content)),
+        contains('hex64'));
+    expect(
+        invalidGiftWrapReason(_evento(
+            1059,
+            [
+              ['p', _hex],
+              ['p', _hex],
+            ],
+            content: content)),
+        contains('repetido'));
+    expect(invalidGiftWrapReason(_evento(1059, [], content: content)),
+        contains('sin tag p'));
+    // Hints fuera de la forma común caen a Uri.tryParse:
+    // mismo veredicto que antes (http y host vacío
+    // rechazan; mayúsculas y puerto >65535 acepta
+    // tryParse, como antes).
+    for (final hint in ['https://relay.example.com', 'wss://', '']) {
+      expect(
+          invalidGiftWrapReason(_evento(
+              1059,
+              [
+                ['p', _hex, hint]
+              ],
+              content: content)),
+          contains('relay hint'),
+          reason: hint);
+    }
+    for (final hint in [
+      'WSS://relay.example.com',
+      'wss://relay.example.com:99999',
+      'wss://relay example.com',
+    ]) {
+      expect(
+          invalidGiftWrapReason(_evento(
+              1059,
+              [
+                ['p', _hex, hint]
+              ],
+              content: content)),
+          isNull,
+          reason: hint);
     }
   });
 }

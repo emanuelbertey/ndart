@@ -15,89 +15,7 @@ library;
 import 'event.dart';
 import 'hex.dart';
 import 'limits.dart';
-
-/// Whether [text] is a ws/wss URL with a host. The common
-/// shape (lowercase scheme, plain host, optional digit
-/// port, printable ASCII path) is accepted by scanning:
-/// `Uri.tryParse` per `p` tag cost ~0.35 us and the hex64
-/// RegExp ~1.4 us, so a 100-follow list paid ~156 us here
-/// against ~19 us scanned, AOT, alternating rounds
-/// (.tmp/bench_contacts1628.dart, which also sweeps old
-/// against new over 40k hint/content shapes). Anything
-/// outside the common shape falls back to `Uri.tryParse`,
-/// so acceptance is unchanged.
-bool _isRelayUrl(String text) {
-  var i = 0;
-  if (text.startsWith('wss://')) {
-    i = 6;
-  } else if (text.startsWith('ws://')) {
-    i = 5;
-  } else {
-    return _isRelayUrlSlow(text);
-  }
-  final start = i;
-  var colonPos = -1;
-  var portDigits = 0;
-  for (; i < text.length; i++) {
-    final c = text.codeUnitAt(i);
-    if (c == 0x2f || c == 0x3f || c == 0x23) break; // / ? #
-    if (c == 0x3a) {
-      // :
-      if (colonPos != -1) return _isRelayUrlSlow(text);
-      colonPos = i;
-      continue;
-    }
-    if (colonPos != -1) {
-      if (c < 0x30 || c > 0x39) return _isRelayUrlSlow(text);
-      if (++portDigits > 5) return _isRelayUrlSlow(text);
-      continue;
-    }
-    final hostChar = (c >= 0x30 && c <= 0x39) ||
-        (c >= 0x41 && c <= 0x5a) ||
-        (c >= 0x61 && c <= 0x7a) ||
-        c == 0x2d || // -
-        c == 0x2e || // .
-        c == 0x5f; // _
-    if (!hostChar) return _isRelayUrlSlow(text);
-  }
-  final hostEnd = colonPos != -1 ? colonPos : i;
-  if (hostEnd == start) return _isRelayUrlSlow(text);
-  if (colonPos != -1) {
-    if (portDigits == 0) return _isRelayUrlSlow(text);
-    var port = 0;
-    for (var j = colonPos + 1; j < i; j++) {
-      port = port * 10 + (text.codeUnitAt(j) - 0x30);
-    }
-    if (port > 65535) return _isRelayUrlSlow(text);
-  }
-  for (var j = i; j < text.length; j++) {
-    final c = text.codeUnitAt(j);
-    if (c < 0x21 || c > 0x7e) return _isRelayUrlSlow(text);
-    if (c == 0x25 || // %
-        c == 0x5c || // backslash
-        c == 0x5e || // ^
-        c == 0x60 || // `
-        c == 0x7b || // {
-        c == 0x7d || // }
-        c == 0x7c || // |
-        c == 0x3c || // <
-        c == 0x3e || // >
-        c == 0x22 || // "
-        c == 0x5b || // [
-        c == 0x5d) {
-      // ]
-      return _isRelayUrlSlow(text);
-    }
-  }
-  return true;
-}
-
-bool _isRelayUrlSlow(String text) {
-  final uri = Uri.tryParse(text);
-  return uri != null &&
-      (uri.scheme == 'ws' || uri.scheme == 'wss') &&
-      uri.host.isNotEmpty;
-}
+import 'relay_url.dart';
 
 /// Whether [c] is whitespace `String.trim` removes (Unicode
 /// White_Space plus the BOM, same set comment.dart scans).
@@ -135,7 +53,7 @@ String? invalidContactsReason(Event event) {
     if (!seen.add(t[1])) {
       return 'invalid: pubkey repetida en lista de seguidos (NIP-02)';
     }
-    if (t.length >= 3 && t[2].isNotEmpty && !_isRelayUrl(t[2])) {
+    if (t.length >= 3 && t[2].isNotEmpty && !isValidRelayUrl(t[2])) {
       return 'invalid: relay hint de tag p no es URL ws/wss (NIP-02)';
     }
   }
@@ -170,7 +88,7 @@ String? invalidContactsReason(Event event) {
   for (final entry in decoded.entries) {
     final key = entry.key;
     final value = entry.value;
-    if (key is! String || !_isRelayUrl(key) || value is! Map) {
+    if (key is! String || !isValidRelayUrl(key) || value is! Map) {
       return 'invalid: content de kind 3 con relay o valor '
           'inválido (NIP-02)';
     }

@@ -30,7 +30,9 @@
 library;
 
 import 'event.dart';
+import 'hex.dart';
 import 'nip44.dart';
+import 'relay_url.dart';
 
 /// Gift wrap kinds the relay routes to a recipient.
 const kindsGiftWrap = {1059, 21059};
@@ -50,14 +52,14 @@ List<String> giftWrapRecipients(Event event) => [
         if (t.length >= 2 && t[0] == 'p') t[1],
     ];
 
-final _hex64 = RegExp(r'^[0-9a-f]{64}$');
-
-bool _isValidRelayUrl(String value) {
-  final uri = Uri.tryParse(value);
-  return uri != null &&
-      (uri.scheme == 'ws' || uri.scheme == 'wss') &&
-      uri.host.isNotEmpty;
-}
+// Recipient pubkeys are checked with the hand scan in
+// hex.dart and relay hints with the scan in relay_url.dart:
+// the hex64 RegExp plus Uri.tryParse per `p` tag made a
+// one-recipient wrap with hint cost ~2.16 us to validate
+// against ~0.55 us scanned, AOT, alternating rounds
+// (.tmp/bench_giftwrap1713.dart, which also sweeps old
+// against new over 61895 cases). Acceptance is unchanged:
+// hints outside the common shape fall back to Uri.tryParse.
 
 /// Null if the event is neither seal nor wrap, or if it is
 /// well formed; otherwise the rejection reason. For a seal
@@ -85,14 +87,14 @@ String? invalidGiftWrapReason(Event event) {
   final recipients = <String>{};
   for (final tag in event.tags) {
     if (tag.isEmpty || tag[0] != 'p') continue;
-    if (tag.length < 2 || tag.length > 3 || !_hex64.hasMatch(tag[1])) {
+    if (tag.length < 2 || tag.length > 3 || !isLowercaseHex(tag[1], 64)) {
       return invalid('tag p de gift wrap debe ser pubkey hex64 '
           'con relay hint opcional');
     }
     if (!recipients.add(tag[1])) {
       return invalid('destinatario p repetido en gift wrap');
     }
-    if (tag.length == 3 && !_isValidRelayUrl(tag[2])) {
+    if (tag.length == 3 && !isValidRelayUrl(tag[2])) {
       return invalid('relay hint de p en gift wrap no es ws(s)');
     }
   }
