@@ -67,6 +67,129 @@ String dIdentifierFromStoredTags(String text) {
   return '';
 }
 
+/// Whether the stored `tags` column [text] holds exactly
+/// [tags], compared in place without building the stored
+/// lists: the exact-duplicate check runs this on every
+/// re-published event, and `jsonDecode` building every tag
+/// list and string just to compare them cost ~0.94 us on a
+/// 3-tag note, ~6.5 us at 20 tags and ~60 us at 200, against
+/// ~0.49, ~4.1 and ~40 us for this scan (AOT, same binary,
+/// .tmp/bench_dup2356.dart; decoding through
+/// [decodeStoredTags] and comparing, and serializing with
+/// `Event.tagsJson` for a string equality, were both slower
+/// than this scan, and comparing value by value with a
+/// code-unit loop was slower than `startsWith`). The whole text is validated as an array
+/// of arrays of strings before answering, escapes and raw
+/// controls included, so a malformed tail after a differing
+/// value still falls back instead of answering early.
+/// Returns null when [text] is anything else — numbers,
+/// booleans, nulls, malformed JSON — and the caller runs
+/// the generic decode comparison, same result or same
+/// error as before.
+bool? storedTagsEqual(String text, List<List<String>> tags) {
+  final s = text;
+  final n = s.length;
+  int skipWs(int i) =>
+      i < n && s.codeUnitAt(i) <= 0x20 ? _skipWhitespace(s, i) : i;
+  var i = _skipWhitespace(s, 0);
+  if (i >= n || s.codeUnitAt(i) != 0x5B) return null;
+  i = skipWs(i + 1);
+  var equal = true;
+  var tagIndex = 0;
+  if (i < n && s.codeUnitAt(i) == 0x5D) {
+    return skipWs(i + 1) == n ? tags.isEmpty : null;
+  }
+  while (true) {
+    if (i >= n || s.codeUnitAt(i) != 0x5B) return null;
+    i = skipWs(i + 1);
+    final expected = tagIndex < tags.length ? tags[tagIndex] : null;
+    if (expected == null) equal = false;
+    var index = 0;
+    if (i < n && s.codeUnitAt(i) == 0x5D) {
+      i++;
+      if (expected != null && expected.isNotEmpty) equal = false;
+    } else {
+      while (true) {
+        if (i >= n || s.codeUnitAt(i) != 0x22) return null;
+        final start = i + 1;
+        var j = start;
+        var escapes = false;
+        while (j < n) {
+          final c = s.codeUnitAt(j);
+          if (c == 0x22) break;
+          if (c < 0x20) return null;
+          if (c == 0x5C) {
+            escapes = true;
+            if (j + 1 >= n) return null;
+            final e = s.codeUnitAt(j + 1);
+            if (e == 0x75) {
+              if (j + 5 >= n) return null;
+              for (var k = 2; k < 6; k++) {
+                if (!_isHexDigit(s.codeUnitAt(j + k))) return null;
+              }
+              j += 6;
+              continue;
+            }
+            if (e != 0x22 &&
+                e != 0x5C &&
+                e != 0x2F &&
+                e != 0x62 &&
+                e != 0x66 &&
+                e != 0x6E &&
+                e != 0x72 &&
+                e != 0x74) {
+              return null;
+            }
+            j += 2;
+            continue;
+          }
+          j++;
+        }
+        if (j >= n) return null;
+        if (equal) {
+          if (expected == null || index >= expected.length) {
+            equal = false;
+          } else if (!escapes) {
+            final want = expected[index];
+            if (j - start != want.length || !s.startsWith(want, start)) {
+              equal = false;
+            }
+          } else {
+            final decoded = _decodeEscaped(s, start, j);
+            if (decoded == null) return null;
+            if (decoded != expected[index]) equal = false;
+          }
+        }
+        index++;
+        i = skipWs(j + 1);
+        if (i < n && s.codeUnitAt(i) == 0x2C) {
+          i = skipWs(i + 1);
+          continue;
+        }
+        if (i < n && s.codeUnitAt(i) == 0x5D) {
+          i++;
+          break;
+        }
+        return null;
+      }
+      if (expected != null && index != expected.length) equal = false;
+    }
+    tagIndex++;
+    i = skipWs(i);
+    if (i < n && s.codeUnitAt(i) == 0x2C) {
+      i = skipWs(i + 1);
+      continue;
+    }
+    if (i < n && s.codeUnitAt(i) == 0x5D) {
+      i++;
+      break;
+    }
+    return null;
+  }
+  if (skipWs(i) != n) return null;
+  return equal && tagIndex == tags.length;
+}
+
 bool _isHexDigit(int h) =>
     (h >= 0x30 && h <= 0x39) ||
     (h >= 0x61 && h <= 0x66) ||

@@ -129,4 +129,118 @@ void main() {
       expect(() => referenciaD(s), throwsA(anything), reason: s);
     }
   });
+
+  test('storedTagsEqual igual que la comparación con jsonDecode', () {
+    // La comparación anterior de isExactDuplicate.
+    bool referenciaIgual(String s, List<List<String>> tags) {
+      final guardados = jsonDecode(s) as List;
+      if (guardados.length != tags.length) return false;
+      for (var i = 0; i < guardados.length; i++) {
+        final a = guardados[i] as List;
+        final b = tags[i];
+        if (a.length != b.length) return false;
+        for (var j = 0; j < a.length; j++) {
+          if (a[j] != b[j]) return false;
+        }
+      }
+      return true;
+    }
+
+    final nota = [
+      ['e', 'a' * 64],
+      ['p', 'b' * 64],
+      ['t', 'bitcoin'],
+    ];
+    // (columna guardada, tags del evento entrante)
+    final casos = <(String, List<List<String>>)>[
+      ('[]', []),
+      ('[]', nota),
+      (jsonEncode(nota), nota),
+      (jsonEncode(nota), []),
+      (
+        jsonEncode(nota),
+        [
+          ['e', 'a' * 64],
+          ['p', 'b' * 64],
+          ['t', 'nostr'],
+        ]
+      ),
+      (
+        jsonEncode(nota),
+        [
+          ['e', 'a' * 64],
+          ['p', 'b' * 64],
+        ]
+      ),
+      (
+        jsonEncode(nota),
+        [
+          ...nota,
+          ['t', 'extra'],
+        ]
+      ),
+      ('[[]]', [[]]),
+      (
+        '[["e"]]',
+        [
+          ['e', 'x']
+        ]
+      ),
+      (
+        '[["e","x","y"]]',
+        [
+          ['e', 'x']
+        ]
+      ),
+      // Escapes: el valor escapado compara contra el crudo.
+      (
+        r'[["t","con \"comillas\" y \\ barra"],["alt","línea\nnueva"]]',
+        [
+          ['t', 'con "comillas" y \\ barra'],
+          ['alt', 'línea\nnueva'],
+        ]
+      ),
+      (
+        r'[["\u0064","x"]]',
+        [
+          ['d', 'x']
+        ]
+      ),
+      (
+        r'[["d","ñ\ud83d\ude00"]]',
+        [
+          ['d', 'ñ😀']
+        ]
+      ),
+      (
+        ' [[ "e" , "x" ] , [ ]] ',
+        [
+          ['e', 'x'],
+          []
+        ]
+      ),
+    ];
+    for (final (s, tags) in casos) {
+      expect(storedTagsEqual(s, tags), referenciaIgual(s, tags), reason: s);
+    }
+    // Lo que no es array de arrays de strings devuelve null y
+    // el llamador cae a la comparación genérica: un número
+    // guardado nunca iguala al string entrante, y una cola
+    // malformada tras un valor distinto no se responde antes
+    // de validarla.
+    for (final s in [
+      '[[1,2]]',
+      '[[true,null]]',
+      '[["e","x"],[1]]',
+      '[["e","distinto"],]',
+      r'[["e","a\x"]]',
+      '[["e","a\tb"]]',
+      '[]x',
+      '[["e","x"]',
+      'null',
+      '',
+    ]) {
+      expect(storedTagsEqual(s, nota), isNull, reason: s);
+    }
+  });
 }

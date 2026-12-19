@@ -25,6 +25,7 @@ import 'sqlite_counts.dart';
 import 'database_encryption.dart';
 import 'sqlite_schema.dart';
 import 'event.dart';
+import 'event_row.dart';
 import 'filter.dart';
 import 'sqlite_storage.dart';
 import 'sqlite_gates.dart';
@@ -104,6 +105,13 @@ class SqliteStore {
         f['content'] != e.content) {
       return false;
     }
+    // In-place scan of the stored column first (event_row.dart):
+    // jsonDecode built every stored tag list and string just to
+    // compare them, on every re-published event. Anything that
+    // is not an array of string arrays falls through to the
+    // generic comparison below, unchanged.
+    final scanned = storedTagsEqual(f['tags'] as String, e.tags);
+    if (scanned != null) return scanned;
     final guardados = jsonDecode(f['tags'] as String) as List;
     if (guardados.length != e.tags.length) return false;
     for (var i = 0; i < guardados.length; i++) {
