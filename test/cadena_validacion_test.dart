@@ -16,6 +16,7 @@ import 'package:ndart/app_handler.dart';
 import 'package:ndart/zap_target.dart';
 import 'package:ndart/profile.dart';
 import 'package:ndart/comment.dart';
+import 'package:ndart/contacts.dart';
 import 'package:ndart/repost.dart';
 import 'package:ndart/protected.dart';
 import 'package:ndart/zap.dart';
@@ -382,5 +383,89 @@ void main() {
           ['p', otro],
         ])),
         contains('no es el autor de la coordenada'));
+  });
+
+  test('contactos kind 3: hex64 y hint ws/wss sin RegExp/Uri', () {
+    final otro = 'c' * 64;
+    // Lista común: hints con puerto/path, petname, content vacío.
+    expect(
+        invalidContactsReason(_evento(
+            3,
+            [
+              ['p', _hex, 'wss://relay.example.com', 'amigo'],
+              ['p', otro, 'ws://localhost:7777/path?x=1'],
+            ],
+            content: '')),
+        isNull);
+    // Content en blanco con espacios Unicode pasa sin copiar.
+    expect(
+        invalidContactsReason(_evento(
+            3,
+            [
+              ['p', _hex]
+            ],
+            content: ' \u00a0\ufeff')),
+        isNull);
+    // Content legacy con bordes NBSP/BOM: trim como antes.
+    expect(
+        invalidContactsReason(_evento(
+            3,
+            [
+              ['p', _hex]
+            ],
+            content: '\u00a0{"wss://relay.example.com":{"read":true}}\u00a0')),
+        isNull);
+    // Pubkey no hex64 y repetida.
+    expect(
+        invalidContactsReason(_evento(
+            3,
+            [
+              ['p', 'A' * 64]
+            ],
+            content: '')),
+        contains('no es pubkey'));
+    expect(
+        invalidContactsReason(_evento(
+            3,
+            [
+              ['p', _hex],
+              ['p', _hex],
+            ],
+            content: '')),
+        contains('repetida'));
+    // Hints que el camino rápido no acepta de una caen a
+    // Uri.tryParse: mismo veredicto que antes (host vacío y
+    // esquema http rechazan; mayúsculas, puerto >65535 y
+    // espacio en el host los acepta tryParse, como antes).
+    for (final hint in [
+      'wss://',
+      'ws://:7777',
+      'https://relay.example.com',
+    ]) {
+      expect(
+          invalidContactsReason(_evento(
+              3,
+              [
+                ['p', _hex, hint]
+              ],
+              content: '')),
+          contains('relay hint'),
+          reason: hint);
+    }
+    for (final hint in [
+      'WSS://relay.example.com',
+      'wss://relay.example.com:99999',
+      'wss://relay example.com',
+    ]) {
+      expect(
+          invalidContactsReason(_evento(
+              3,
+              [
+                ['p', _hex, hint]
+              ],
+              content: '')),
+          isNull,
+          reason: hint);
+    }
   });
 }
