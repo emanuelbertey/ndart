@@ -89,7 +89,8 @@ bool passesEventGates(Session session, WsConnection ws, Event event) {
   // this connection is authenticated (NIP-42) as the
   // author. Otherwise, AUTH challenge and auth-required
   // OK, as in the NIP's example flow.
-  if (isProtected(event) &&
+  if (session.config.privateEvents &&
+      isProtected(event) &&
       !(session.authenticated[ws]?.contains(event.pubkey) ?? false)) {
     session.issueChallenge(ws);
     session.send(ws, [
@@ -104,7 +105,8 @@ bool passesEventGates(Session session, WsConnection ws, Event event) {
   // NIP-78: app data 78/30078 is only published by its
   // authenticated owner (NIP-42); without that, AUTH
   // challenge and auth-required OK, and nothing is stored.
-  if (isDataApp(event.kind) &&
+  if (session.config.privateEvents &&
+      isDataApp(event.kind) &&
       !(session.authenticated[ws]?.contains(event.pubkey) ?? false)) {
     session.issueChallenge(ws);
     session.send(ws, [
@@ -120,7 +122,8 @@ bool passesEventGates(Session session, WsConnection ws, Event event) {
   // 10013 are only published by their authenticated author
   // (NIP-42), like app data; without that, AUTH challenge
   // and nothing is stored.
-  if (isDraft(event.kind) &&
+  if (session.config.privateEvents &&
+      isDraft(event.kind) &&
       !(session.authenticated[ws]?.contains(event.pubkey) ?? false)) {
     session.issueChallenge(ws);
     session.send(ws, [

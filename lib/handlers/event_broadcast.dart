@@ -61,6 +61,10 @@ void broadcastEvent(Session session, Event evento) {
   final pasaPortones = <WsConnection, bool>{};
   bool pasa(WsConnection ws) => pasaPortones.putIfAbsent(ws, () {
         final aut = session.authenticated[ws] ?? const <String>{};
+        // [server] private = false (--dev): live private
+        // events go to every matching subscription, no
+        // AUTH gate (the NIP-29 group gate still applies).
+        if (!session.config.privateEvents) return porton(aut);
         // NIP-17/59: live gift wrap (1059 and the ephemeral 21059)
         // only goes to its recipient authenticated on that
         // connection.

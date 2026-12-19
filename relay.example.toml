@@ -39,6 +39,18 @@ min_pow = 0
 # gateway; no nostrline DHT). Empty = nothing experimental.
 experimental = []
 # experimental = ["nip-0a"]
+# Private events gate. private = true (the default):
+# private kinds (DMs, gift wraps, app data, drafts,
+# remote signing, wallet) are served, counted and
+# broadcast only to their authenticated (NIP-42)
+# owner/recipient, and app data/drafts/protected events
+# are accepted only from their authenticated author.
+# private = false: private kinds behave like public
+# ones, served and accepted without AUTH, like relays
+# that do not gate them. For development and fair
+# benchmarking only (the --dev flag forces it); anyone
+# can then read who receives private events and when.
+private = true
 
 [cache]
 # Each cache has ITS OWN budget in MB with LRU eviction by

@@ -272,6 +272,13 @@ Notes:
   Today: NIP-0A PAKRR records for write relays (draft):
   kind 20007 signed packets plus a local `PUT`/`GET
   /<npub>` gateway. The nostrline DHT is not joined.
+- Private kinds are gated by AUTH by default
+  (`private = true` under `[server]` in `relay.toml`):
+  served only to their authenticated owner/recipient.
+  `private = false`, or running the executable with
+  `--dev`, serves and accepts them without AUTH like
+  relays that do not gate them; that is for development
+  and fair benchmarking, not for a public relay.
 - Any other kind is still accepted, stored and relayed as a
   generic signed event, following the regular / replaceable /
   ephemeral / addressable range rules.

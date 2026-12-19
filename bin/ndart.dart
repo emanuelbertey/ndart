@@ -10,7 +10,7 @@ import 'package:ndart/config_path.dart';
 import 'package:ndart/cli.dart';
 import 'package:ndart/console.dart';
 
-/// Usage: ndart [port] [sqlite_path] [identity_path]
+/// Usage: ndart [--dev] [port] [sqlite_path] [identity_path]
 ///        ndart ban/unban NPUB [sqlite_path] [reason...]
 ///        ndart list [sqlite_path]
 ///        ndart help
@@ -37,14 +37,16 @@ Future<void> main(List<String> args) async {
   ];
   try {
     await _run(positional,
-        migratePlaintext: args.contains('--migrate-plaintext-database'));
+        migratePlaintext: args.contains('--migrate-plaintext-database'),
+        dev: args.contains('--dev'));
   } catch (e) {
     stderr.writeln('error: $e');
     exitCode = 1;
   }
 }
 
-Future<void> _run(List<String> args, {bool migratePlaintext = false}) async {
+Future<void> _run(List<String> args,
+    {bool migratePlaintext = false, bool dev = false}) async {
   final port = args.isNotEmpty ? int.parse(args[0]) : 7777;
   final path = args.length > 1 ? args[1] : 'relay.db';
   final identityPath = args.length > 2 ? args[2] : 'relay_identidad.key';
@@ -63,6 +65,11 @@ Future<void> _run(List<String> args, {bool migratePlaintext = false}) async {
   for (final warning in warnings) {
     stderr.writeln('aviso: $warning');
   }
+  // --dev forces [server] private = false whatever the
+  // TOML says: private kinds are served and accepted
+  // without AUTH, for development and fair benchmarking
+  // against relays that do not gate them.
+  if (dev) config = config.copyWith(privateEvents: false);
   final publicUrl = config.effectivePublicUrl(port);
   if (publicUrl != null) config = config.copyWith(publicUrl: publicUrl);
   // [database] encryption = "chacha20": the passphrase
@@ -141,6 +148,11 @@ Future<void> _run(List<String> args, {bool migratePlaintext = false}) async {
       '${config.autoPush ? 'ENCENDIDA (auto_push=true) hacia '
           '${config.publicationRelays.join(', ')}' : 'apagada '
           '(auto_push=false)'}');
+  if (!config.privateEvents) {
+    stdout.writeln('AVISO: private=false${dev ? ' (--dev)' : ''}: '
+        'los eventos privados se sirven y aceptan SIN AUTH; '
+        'solo para desarrollo/pruebas, no para un relay público');
+  }
   stdout.writeln('Ctrl+C para detener.');
   // Interactive console on stdin (help, ip_list, nip_list,
   // stats, npub_stats, ban_list, ban, unban): session data

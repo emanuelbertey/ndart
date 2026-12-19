@@ -62,6 +62,7 @@ class RelayConfig {
     this.databaseEncryption = 'none',
     this.databaseKeyEnv = 'NDART_DB_KEY',
     this.experimentalNips = const {},
+    this.privateEvents = true,
     this.bannedPubkeys = const {},
     this.bannedEvents = const {},
     this.disallowedKinds = const {},
@@ -209,6 +210,22 @@ class RelayConfig {
     return canonical != null && experimentalNips.contains(canonical);
   }
 
+  // [server] private
+  /// Private-events switch (`private` under `[server]`,
+  /// Spanish alias `privado`). True (default): private
+  /// kinds (DMs, gift wraps, app data, drafts, remote
+  /// signing, wallet) are served, counted, reconciled and
+  /// broadcast only to their authenticated (NIP-42)
+  /// owner/recipient, and app data/drafts/protected
+  /// events are accepted only from their authenticated
+  /// author. False: private kinds behave like public
+  /// ones, served and accepted without AUTH, like relays
+  /// that do not gate them. That is for development and
+  /// fair benchmarking (`ndart --dev` forces it); a
+  /// public relay should keep it true, because anyone
+  /// can then read who receives private events and when.
+  final bool privateEvents;
+
   // [moderation]
   /// Pubkeys (hex) banned from relay.toml: the inline
   /// `banned_pubkeys` list joined with the `banlist` text
@@ -312,6 +329,7 @@ class RelayConfig {
     String? databaseEncryption,
     String? databaseKeyEnv,
     Set<String>? experimentalNips,
+    bool? privateEvents,
     Set<String>? bannedPubkeys,
     Set<String>? bannedEvents,
     Set<int>? disallowedKinds,
@@ -353,6 +371,7 @@ class RelayConfig {
         databaseEncryption: databaseEncryption ?? this.databaseEncryption,
         databaseKeyEnv: databaseKeyEnv ?? this.databaseKeyEnv,
         experimentalNips: experimentalNips ?? this.experimentalNips,
+        privateEvents: privateEvents ?? this.privateEvents,
         bannedPubkeys: bannedPubkeys ?? this.bannedPubkeys,
         bannedEvents: bannedEvents ?? this.bannedEvents,
         disallowedKinds: disallowedKinds ?? this.disallowedKinds,
@@ -424,6 +443,7 @@ class RelayConfig {
         'contacto': 'contact',
         'pow_minimo': 'min_pow',
         'experimentales': 'experimental',
+        'privado': 'private',
       },
       'cache': {
         'verificacion_mb': 'verification_mb',
@@ -718,6 +738,7 @@ class RelayConfig {
       databaseEncryption: cifradoBase(),
       databaseKeyEnv: texto('database', 'key_env', c.databaseKeyEnv),
       experimentalNips: experimentales(),
+      privateEvents: booleano('server', 'private', c.privateEvents),
       bannedPubkeys: {
         ...moderationIds('banned_pubkeys', 'npub'),
         ...banlistIds(),
@@ -737,7 +758,8 @@ class RelayConfig {
         'url',
         'admins',
         'min_pow',
-        'experimental'
+        'experimental',
+        'private'
       },
       '': {'experimental'},
       'cache': {

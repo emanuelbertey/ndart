@@ -87,7 +87,8 @@ void handleNegOpen(Session session, WsConnection ws, List<dynamic> message) {
   // people's ids; once authenticated, the SQL gate keeps only
   // the ones owned by or addressed to that user (the ephemeral
   // 24133 is never stored: it reconciles nothing).
-  if ((requestsGiftWrap(filter.kinds) ||
+  if (session.config.privateEvents &&
+      (requestsGiftWrap(filter.kinds) ||
           requestsDataApp(filter.kinds) ||
           requestsDraft(filter.kinds) ||
           requestsRemoteSigning(filter.kinds) ||

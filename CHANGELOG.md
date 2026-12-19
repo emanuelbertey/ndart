@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Private-events switch for development and fair
+  benchmarking: `[server] private = true` (the default)
+  keeps private kinds (DMs, gift wraps, app data,
+  drafts, remote signing, wallet) behind NIP-42 AUTH as
+  before; `private = false` (Spanish alias `privado`)
+  serves, counts, reconciles, broadcasts and accepts
+  them without AUTH, like relays that do not gate them.
+  The executable flag `--dev` forces `private = false`
+  whatever the TOML says and prints a startup warning.
+  A public relay should keep it true.
+
 - Banlist text file from relay.toml: `banlist = "banlist.txt"`
   under `[moderation]` (or `[policy]`, Spanish key alias
   `lista_baneados`) reads one banned pubkey per line (npub

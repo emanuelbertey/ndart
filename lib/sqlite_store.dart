@@ -44,7 +44,7 @@ class SqliteStore {
   SqliteStore(this._db, [RelayConfig? config])
       : config = config ?? RelayConfig.current,
         _prepared = PreparedStatements(_db, config ?? RelayConfig.current) {
-    _gates = SqliteGates(_prepared);
+    _gates = SqliteGates(_prepared, privateEvents: this.config.privateEvents);
     _deletions = SqliteDeletions(_prepared);
     _storage = SqliteStorage(_db, _prepared, _deletions);
     _queries = SqliteQueries(_prepared, _gates, SearchWindow(_prepared),

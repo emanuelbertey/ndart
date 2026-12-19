@@ -68,7 +68,8 @@ void handleCount(Session session, WsConnection ws, List<dynamic> message) {
   // private events other people have; once authenticated, the
   // SQL gate only counts the ones owned by or addressed to that
   // user (the ephemeral 24133 is never stored: it counts 0).
-  if (filters.any((f) =>
+  if (session.config.privateEvents &&
+      filters.any((f) =>
           requestsGiftWrap(f.kinds) ||
           requestsDataApp(f.kinds) ||
           requestsDraft(f.kinds) ||

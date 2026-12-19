@@ -115,7 +115,9 @@ Future<void> handleReq(
     23196,
     23197,
   };
-  final asksPrivate =
+  // [server] private = false (--dev): private kinds are
+  // served without AUTH, like public ones.
+  final asksPrivate = session.config.privateEvents &&
       filters.any((f) => f.kinds?.any(privateKinds.contains) ?? false);
   final asksPublic = filters.any(
       (f) => f.kinds == null || f.kinds!.any((k) => !privateKinds.contains(k)));

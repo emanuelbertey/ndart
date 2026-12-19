@@ -49,7 +49,7 @@ Future<RelayTest> levantar(
     int pendingClaimsCap = 1000,
     RelayConfig? config}) async {
   final dir = await Directory.systemTemp.createTemp('relay_test');
-  final almacen = SqliteStore.open('${dir.path}/relay.db');
+  final almacen = SqliteStore.open('${dir.path}/relay.db', config);
   final identidad = RelayIdentity.loadOrCreate('${dir.path}/id.key');
   final relay = RelayNostr(almacen,
       identity: identidad,

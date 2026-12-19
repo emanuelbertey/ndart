@@ -44,9 +44,14 @@ class SqliteGates {
   /// materialized): a 1-out/1-in difference ~15.3 -> ~10.0 us,
   /// a 400-id INSERT batch ~358 -> ~234 us and a 400-id
   /// DELETE batch ~353 -> ~229 us. Same SQL, same rows.
-  SqliteGates(this._prepared);
+  SqliteGates(this._prepared, {this.privateEvents = true});
 
   final PreparedStatements _prepared;
+
+  /// [server] private switch: false opens the private
+  /// gate entirely (development/benchmark mode, see
+  /// RelayConfig.privateEvents).
+  final bool privateEvents;
 
   /// Private-events condition: everything passes except kind 4
   /// (NIP-04, only the authenticated author or `p`-tag
@@ -55,6 +60,7 @@ class SqliteGates {
   /// 31234/1234/10013 (NIP-37), only their authenticated owner,
   /// that is, the event pubkey among the authenticated ones.
   (String, List<Object?>) privateGate(Set<String> authenticated) {
+    if (!privateEvents) return ('1', const []);
     if (authenticated.isEmpty) {
       return ('kind NOT IN (4, 1059, 78, 30078, 31234, 1234, 10013)', const []);
     }
