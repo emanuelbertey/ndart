@@ -3,9 +3,8 @@
 /// hidden ids materialized by difference.
 library;
 
-import 'package:sqlite3/sqlite3.dart';
-
 import 'sql_query.dart';
+import 'sqlite_prepared.dart';
 
 /// WHERE clause joining several queries with OR, each with its
 /// FTS prefilter inside the parentheses (sql_query.dart,
@@ -36,10 +35,18 @@ import 'sql_query.dart';
 /// for private/hidden NIP-29 groups. Each gate returns a WHERE
 /// fragment plus its parameters, ready to AND into a query.
 class SqliteGates {
-  /// Creates the gates over the relay database connection.
-  SqliteGates(this._db);
+  /// Creates the gates over the store's prepared-statement
+  /// cache: materializing the hidden ids ran its CREATE,
+  /// batched INSERT and batched DELETE unprepared, re-parsing
+  /// the SQL on every REQ whose hidden set differed from the
+  /// previous one. Measured AOT, same binary, alternating
+  /// rounds (.tmp/bench_gates0256.dart, 5,000 ids
+  /// materialized): a 1-out/1-in difference ~15.3 -> ~10.0 us,
+  /// a 400-id INSERT batch ~358 -> ~234 us and a 400-id
+  /// DELETE batch ~353 -> ~229 us. Same SQL, same rows.
+  SqliteGates(this._prepared);
 
-  final Database _db;
+  final PreparedStatements _prepared;
 
   /// Private-events condition: everything passes except kind 4
   /// (NIP-04, only the authenticated author or `p`-tag
@@ -102,16 +109,18 @@ class SqliteGates {
     if (same(_tmpMessages, messages) && same(_tmpMetadata, metadata)) {
       return;
     }
-    _db.execute('CREATE TEMP TABLE IF NOT EXISTS hidden_groups_tmp '
+    _prepared.executePrepared(
+        'CREATE TEMP TABLE IF NOT EXISTS hidden_groups_tmp '
         '(id TEXT NOT NULL, type INTEGER NOT NULL, '
-        'PRIMARY KEY (id, type))');
+        'PRIMARY KEY (id, type))',
+        const []);
     void load(Iterable<String> ids, int type) {
       final list = ids.toList();
       // Batches of 400: 800 parameters per statement, far from the cap.
       for (var i = 0; i < list.length; i += 400) {
         final batch =
             list.sublist(i, i + 400 > list.length ? list.length : i + 400);
-        _db.execute(
+        _prepared.executePrepared(
             'INSERT OR IGNORE INTO hidden_groups_tmp (id, type) VALUES '
             '${List.filled(batch.length, '(?, ?)').join(', ')}',
             [
@@ -125,7 +134,7 @@ class SqliteGates {
       for (var i = 0; i < list.length; i += 400) {
         final batch =
             list.sublist(i, i + 400 > list.length ? list.length : i + 400);
-        _db.execute(
+        _prepared.executePrepared(
             'DELETE FROM hidden_groups_tmp WHERE type = ? AND id IN '
             '(${List.filled(batch.length, '?').join(', ')})',
             [type, ...batch]);
@@ -135,7 +144,7 @@ class SqliteGates {
     final beforeMessages = _tmpMessages;
     final beforeMetadata = _tmpMetadata;
     if (beforeMessages == null || beforeMetadata == null) {
-      _db.execute('DELETE FROM hidden_groups_tmp');
+      _prepared.executePrepared('DELETE FROM hidden_groups_tmp', const []);
       load(messages, 0);
       load(metadata, 1);
     } else {
@@ -170,7 +179,7 @@ class SqliteGates {
           messages.length +
           metadata.length;
       if (changes * 2 > total) {
-        _db.execute('DELETE FROM hidden_groups_tmp');
+        _prepared.executePrepared('DELETE FROM hidden_groups_tmp', const []);
         load(messages, 0);
         load(metadata, 1);
       } else {

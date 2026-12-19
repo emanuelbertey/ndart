@@ -43,8 +43,8 @@ import 'search_window.dart';
 class SqliteStore {
   SqliteStore(this._db, [RelayConfig? config])
       : config = config ?? RelayConfig.current,
-        _prepared = PreparedStatements(_db, config ?? RelayConfig.current),
-        _gates = SqliteGates(_db) {
+        _prepared = PreparedStatements(_db, config ?? RelayConfig.current) {
+    _gates = SqliteGates(_prepared);
     _deletions = SqliteDeletions(_prepared);
     _storage = SqliteStorage(_db, _prepared, _deletions);
     _queries = SqliteQueries(_prepared, _gates, SearchWindow(_prepared),
@@ -58,7 +58,7 @@ class SqliteStore {
   /// scales the statement/count caches and SQLite cache_size.
   final RelayConfig config;
   final PreparedStatements _prepared;
-  final SqliteGates _gates;
+  late final SqliteGates _gates;
   late final SqliteDeletions _deletions;
   late final SqliteStorage _storage;
   late final SqliteQueries _queries;
