@@ -108,10 +108,7 @@ class PreparedStatements {
     estimateBytes: (sql, _) => sql.length + 1024,
   );
 
-  /// Runs [sql] with [params] through the prepared-SELECT
-  /// cache, preparing and caching it on first sight and
-  /// closing any statement the cache evicts.
-  ResultSet selectPrepared(String sql, List<Object?> params) {
+  PreparedStatement _cached(String sql) {
     var stmt = _preparedSelects[sql];
     if (stmt == null) {
       stmt = _db.prepare(sql, persistent: true);
@@ -119,8 +116,28 @@ class PreparedStatements {
         evicted.close();
       }
     }
-    return stmt.select(params);
+    return stmt;
   }
+
+  /// Runs [sql] with [params] through the prepared-SELECT
+  /// cache, preparing and caching it on first sight and
+  /// closing any statement the cache evicts.
+  ResultSet selectPrepared(String sql, List<Object?> params) =>
+      _cached(sql).select(params);
+
+  /// Executes [sql] with [params] through the same cache as
+  /// [selectPrepared]: the deletion path's batched DELETE and
+  /// tombstone INSERT shapes repeat across kind 5 requests,
+  /// and `_db.execute` re-parsed them every time. Measured
+  /// AOT, same binary, alternating rounds
+  /// (.tmp/bench_delprep2256.dart, in-memory DB, 5,050
+  /// events): existing-ids IN(10) ~39 -> ~32 us, IN(500)
+  /// ~1,388 -> ~948 us, tombstones 10 ~25 -> ~14 us and
+  /// 500 ~1,164 -> ~934 us, deleteEvents 10 ~186 -> ~146 us,
+  /// coordinate d IN(10) ~194 -> ~149 us, vanish select
+  /// ~19 -> ~4.7 us. Same SQL, same rows, same transaction.
+  void executePrepared(String sql, List<Object?> params) =>
+      _cached(sql).execute(params);
 
   // Tag INSERT prepared per useful-tag count: the shape
   // repeats across events (2-5 typical tags) and building

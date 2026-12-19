@@ -26,15 +26,14 @@ Iterable<List<T>> sqlBatches<T>(List<T> values) sync* {
 
 /// Deletion and tombstone operations over the events tables.
 ///
-/// One instance wraps the open [Database] plus the relay's
-/// prepared statements; `SqliteStore` owns it and forwards
-/// its public deletion methods here.
+/// One instance wraps the relay's prepared statements (every
+/// statement here goes through their cache, so a repeated
+/// kind 5 does not re-parse its batched SQL); `SqliteStore`
+/// owns it and forwards its public deletion methods here.
 class SqliteDeletions {
-  /// Creates the helper over an open database and the shared
-  /// prepared statements.
-  SqliteDeletions(this._db, this._prepared);
+  /// Creates the helper over the shared prepared statements.
+  SqliteDeletions(this._prepared);
 
-  final Database _db;
   final PreparedStatements _prepared;
 
   /// Deletes many events with two DELETEs per batch instead of
@@ -44,10 +43,10 @@ class SqliteDeletions {
   /// same SQL. The FTS trigger still runs per deleted row.
   void deleteEvents(List<String> ids) {
     for (final batch in sqlBatches(ids)) {
-      _db.execute(
+      _prepared.executePrepared(
           'DELETE FROM event_tags WHERE event_id IN (${sqlPlaceholders(batch.length)})',
           batch);
-      _db.execute(
+      _prepared.executePrepared(
           'DELETE FROM events WHERE id IN (${sqlPlaceholders(batch.length)})',
           batch);
     }
@@ -67,7 +66,7 @@ class SqliteDeletions {
       {String? d, int? until}) {
     final untilCondition = until == null ? '' : ' AND e.created_at <= ?';
     final untilParams = until == null ? const <Object?>[] : [until];
-    // Through the prepared-SELECT cache, not _db.select:
+    // Through the prepared-SELECT cache, not an unprepared select:
     // this runs on every replaceable/addressable save and
     // re-parsing the SQL cost most of it. Measured with
     // .tmp/bench_coord2156.dart (in-memory DB, 2,100 events,
@@ -141,14 +140,15 @@ class SqliteDeletions {
         'AND expiration < ? LIMIT 1',
         [now]);
     if (anyExpired.isEmpty) return 0;
-    _db.execute(
+    _prepared.executePrepared(
         'DELETE FROM event_tags WHERE event_id IN (SELECT id FROM events '
         'WHERE expiration IS NOT NULL AND expiration < ?)',
         [now]);
-    _db.execute(
+    _prepared.executePrepared(
         'DELETE FROM events WHERE expiration IS NOT NULL AND expiration < ?',
         [now]);
-    return _db.select('SELECT changes() AS c').first['c'] as int;
+    return _prepared
+        .selectPrepared('SELECT changes() AS c', const []).first['c'] as int;
   }
 
   /// NIP-09: true when the author already asked to delete this
@@ -234,7 +234,7 @@ class SqliteDeletions {
     final ids = deletion.ids.toSet().toList();
     final existing = <String, (String, int)>{};
     for (final batch in sqlBatches(ids)) {
-      for (final f in _db.select(
+      for (final f in _prepared.selectPrepared(
           'SELECT id, pubkey, kind FROM events '
           'WHERE id IN (${sqlPlaceholders(batch.length)})',
           batch)) {
@@ -254,7 +254,7 @@ class SqliteDeletions {
     }
     final wrapsForMe = <String>{};
     for (final batch in sqlBatches(foreignWraps)) {
-      for (final f in _db.select(
+      for (final f in _prepared.selectPrepared(
           'SELECT event_id FROM event_tags WHERE name = ? AND value = ? '
           'AND event_id IN (${sqlPlaceholders(batch.length)})',
           ['p', e.pubkey, ...batch])) {
@@ -272,7 +272,7 @@ class SqliteDeletions {
     _prepared.begin.execute();
     try {
       for (final batch in sqlBatches(ids)) {
-        _db.execute(
+        _prepared.executePrepared(
             'INSERT OR IGNORE INTO borrados_id (id, pubkey) VALUES '
             '${List.filled(batch.length, '(?, ?)').join(', ')}',
             [
@@ -288,7 +288,7 @@ class SqliteDeletions {
             entry.key,
       };
       for (final batch in sqlBatches(deletion.coordinates)) {
-        _db.execute(
+        _prepared.executePrepared(
             'INSERT INTO borrados_coord (kind, pubkey, d, hasta) VALUES '
             '${List.filled(batch.length, '(?, ?, ?, ?)').join(', ')} '
             'ON CONFLICT(kind, pubkey, d) DO UPDATE SET '
@@ -352,7 +352,7 @@ class SqliteDeletions {
       final (kind, pubkey) = entry.key;
       final dValues = entry.value;
       for (final batch in sqlBatches(dValues.toList())) {
-        final rows = _db.select(
+        final rows = _prepared.selectPrepared(
             'SELECT e.id, e.tags FROM events e '
             'JOIN event_tags t ON t.event_id = e.id '
             "AND t.name = 'd' AND t.value IN (${sqlPlaceholders(batch.length)}) "
@@ -366,7 +366,7 @@ class SqliteDeletions {
         }
       }
       if (dValues.contains('')) {
-        final rows = _db.select(
+        final rows = _prepared.selectPrepared(
             'SELECT e.id FROM events e '
             'WHERE e.pubkey = ? AND e.kind = ? AND e.created_at <= ? '
             'AND NOT EXISTS (SELECT 1 FROM event_tags t '
@@ -384,7 +384,7 @@ class SqliteDeletions {
   /// plus the gift wraps (kind 1059) that `p`-tag them, in one
   /// transaction. Returns how many events were removed.
   int applyVanish(String pubkey, int until) {
-    final ids = _db.select(
+    final ids = _prepared.selectPrepared(
         'SELECT id FROM events WHERE pubkey = ? AND created_at <= ? '
         'UNION SELECT e.id FROM events e JOIN event_tags t '
         'ON t.event_id = e.id WHERE e.kind = 1059 AND t.name = ? '
