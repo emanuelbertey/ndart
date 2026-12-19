@@ -16,6 +16,7 @@
 library;
 
 import 'event.dart';
+import 'hex.dart';
 import 'limits.dart';
 
 /// Known NIP-51 kinds mapped to the item tag names they
@@ -86,18 +87,129 @@ const _itemTags = {
   'url',
 };
 
-final _hex64 = RegExp(r'^[0-9a-f]{64}$');
-final _shortcode = RegExp(r'^[A-Za-z0-9_+-]+$');
+/// Whether [c] is whitespace `String.trim` removes (Unicode
+/// White_Space plus the BOM, same set comment.dart scans).
+bool _isTrimSpace(int c) =>
+    c == 0x20 ||
+    (c >= 0x09 && c <= 0x0d) ||
+    c == 0x85 ||
+    c == 0xa0 ||
+    c == 0x1680 ||
+    (c >= 0x2000 && c <= 0x200a) ||
+    c == 0x2028 ||
+    c == 0x2029 ||
+    c == 0x202f ||
+    c == 0x205f ||
+    c == 0x3000 ||
+    c == 0xfeff;
 
+/// Whether [value] is empty after `trim`, scanned without
+/// copying it.
+bool _isBlank(String value) {
+  for (var i = 0; i < value.length; i++) {
+    if (!_isTrimSpace(value.codeUnitAt(i))) return false;
+  }
+  return true;
+}
+
+/// Whether [value] is a `kind:pubkey:d` coordinate (the `d`
+/// may contain ':' and may be empty on replaceables),
+/// scanned in place. The hex64 RegExp this replaces cost
+/// ~1.4 us per item, so a 100-item mute or follow list paid
+/// ~160 us in this module against ~18 us scanned, AOT,
+/// alternating rounds (.tmp/bench_lists1643.dart, which also
+/// sweeps old against new over 151k cases). A kind part that
+/// is not plain digits (`+30023`, `0x7537`, spaces) keeps
+/// the old `int.tryParse` verdict.
 bool _isCoordinate(String value) {
   final i1 = value.indexOf(':');
   if (i1 <= 0) return false;
   final i2 = value.indexOf(':', i1 + 1);
   if (i2 < 0) return false;
-  final kind = int.tryParse(value.substring(0, i1));
-  if (kind == null || kind < 0 || kind > 65535) return false;
-  // The `d` may contain ':' and may be empty on replaceables.
-  return _hex64.hasMatch(value.substring(i1 + 1, i2));
+  var kind = 0;
+  var over = false;
+  for (var i = 0; i < i1; i++) {
+    final c = value.codeUnitAt(i);
+    if (c < 0x30 || c > 0x39) {
+      final parsed = int.tryParse(value.substring(0, i1));
+      if (parsed == null || parsed < 0 || parsed > 65535) return false;
+      return isLowercaseHex(value.substring(i1 + 1, i2), 64);
+    }
+    if (!over) {
+      kind = kind * 10 + (c - 0x30);
+      if (kind > 65535) over = true;
+    }
+  }
+  if (over || i2 - i1 != 65) return false;
+  for (var i = i1 + 1; i < i2; i++) {
+    final c = value.codeUnitAt(i);
+    if (!((c >= 0x30 && c <= 0x39) || (c >= 0x61 && c <= 0x66))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// Whether [value] is a hashtag item: the old check was
+/// `trim().isNotEmpty && !contains(RegExp(r'\s'))`, building
+/// a fresh RegExp per `t` tag. The trim set minus the `\s`
+/// set is only U+0085, so a value with no `\s` is blank
+/// exactly when every character is U+0085.
+bool _isHashtag(String value) {
+  var allNel = true;
+  for (var i = 0; i < value.length; i++) {
+    final c = value.codeUnitAt(i);
+    if (c != 0x85) allNel = false;
+    if (c <= 0x20) {
+      if (c == 0x20 || (c >= 0x09 && c <= 0x0d)) return false;
+    } else if (c == 0xa0 ||
+        c == 0x1680 ||
+        (c >= 0x2000 && c <= 0x200a) ||
+        c == 0x2028 ||
+        c == 0x2029 ||
+        c == 0x202f ||
+        c == 0x205f ||
+        c == 0x3000 ||
+        c == 0xfeff) {
+      return false;
+    }
+  }
+  return !allNel;
+}
+
+/// Whether [value] is a lowercase, non-blank `word` item:
+/// the old check copied it with `toLowerCase()` and
+/// `trim()`. ASCII is scanned; anything beyond falls back
+/// to the old comparison, so Unicode casing verdicts
+/// (ß, İ, ﬀ) are unchanged.
+bool _isLowercaseWord(String value) {
+  var anyNonBlank = false;
+  for (var i = 0; i < value.length; i++) {
+    final c = value.codeUnitAt(i);
+    if (c > 0x7f) {
+      return value == value.toLowerCase() && !_isBlank(value);
+    }
+    if (c >= 0x41 && c <= 0x5a) return false;
+    if (!_isTrimSpace(c)) anyNonBlank = true;
+  }
+  return anyNonBlank;
+}
+
+/// Whether [value] is an emoji shortcode
+/// (`^[A-Za-z0-9_+-]+$`, the RegExp this replaces).
+bool _isShortcode(String value) {
+  if (value.isEmpty) return false;
+  for (var i = 0; i < value.length; i++) {
+    final c = value.codeUnitAt(i);
+    final ok = (c >= 0x30 && c <= 0x39) ||
+        (c >= 0x41 && c <= 0x5a) ||
+        (c >= 0x61 && c <= 0x7a) ||
+        c == 0x5f || // _
+        c == 0x2b || // +
+        c == 0x2d; // -
+    if (!ok) return false;
+  }
+  return true;
 }
 
 String? _itemReason(List<String> tag) {
@@ -109,7 +221,7 @@ String? _itemReason(List<String> tag) {
   switch (name) {
     case 'p':
     case 'e':
-      if (!_hex64.hasMatch(value)) {
+      if (!isLowercaseHex(value, 64)) {
         return 'invalid: ítem $name no es hex de 64 en lista NIP-51';
       }
     case 'a':
@@ -118,12 +230,12 @@ String? _itemReason(List<String> tag) {
             'en lista NIP-51';
       }
     case 't':
-      if (value.trim().isEmpty || value.contains(RegExp(r'\s'))) {
+      if (!_isHashtag(value)) {
         return 'invalid: ítem t no es hashtag en lista NIP-51';
       }
     case 'word':
       // The spec asks for the word in lowercase.
-      if (value != value.toLowerCase() || value.trim().isEmpty) {
+      if (!_isLowercaseWord(value)) {
         return 'invalid: ítem word debe ir en minúsculas en lista '
             'NIP-51';
       }
@@ -140,7 +252,7 @@ String? _itemReason(List<String> tag) {
       }
     case 'emoji':
       // ["emoji", shortcode, url] (NIP-30).
-      if (!_shortcode.hasMatch(value) ||
+      if (!_isShortcode(value) ||
           tag.length < 3 ||
           !(tag[2].startsWith('https://') || tag[2].startsWith('http://'))) {
         return 'invalid: ítem emoji sin shortcode/URL en lista NIP-51';
@@ -163,8 +275,19 @@ String? invalidListReason(Event event) {
 
   // Private items: encrypted in content. A plain-text JSON
   // array/object is the unencrypted private list: not stored.
-  final content = event.content.trim();
-  if (content.startsWith('[') || content.startsWith('{')) {
+  // The first non-blank character decides, scanned instead of
+  // copying the content with trim(); only edge whitespace
+  // pays the trim copy the JSON decoder would not accept
+  // itself (NBSP, BOM).
+  final raw = event.content;
+  var first = 0;
+  while (first < raw.length && _isTrimSpace(raw.codeUnitAt(first))) {
+    first++;
+  }
+  if (first < raw.length && (raw[first] == '[' || raw[first] == '{')) {
+    final content = first > 0 || _isTrimSpace(raw.codeUnitAt(raw.length - 1))
+        ? raw.trim()
+        : raw;
     try {
       boundedJsonDecode(content);
       return 'invalid: ítems privados NIP-51 en texto plano, '
@@ -175,51 +298,86 @@ String? invalidListReason(Event event) {
     }
   }
 
-  List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
-
-  if (event.isAddressable) {
-    // Set: the `d` is its editable identity, exactly one.
-    final ds = tags('d');
-    if (ds.length != 1 || ds.single.length < 2 || ds.single[1].isEmpty) {
-      return 'invalid: set NIP-51 kind ${event.kind} exige '
-          'exactamente un tag d no vacío';
+  if (!event.isAddressable) {
+    for (final tag in event.tags) {
+      if (tag.isEmpty || !_itemTags.contains(tag[0])) continue;
+      if (!expected.contains(tag[0])) {
+        return 'invalid: ítem ${tag[0]} no va en lista NIP-51 '
+            'kind ${event.kind}';
+      }
+      final reason = _itemReason(tag);
+      if (reason != null) return reason;
     }
-    if (event.kind == 30007) {
-      final mutedKind = int.tryParse(ds.single[1]);
-      if (mutedKind == null || mutedKind < 0 || mutedKind > 65535) {
-        return 'invalid: en kind mute set 30007 NIP-51 el tag d '
-            'debe ser el kind silenciado';
-      }
-    }
-    // Optional set metadata, no duplicates, none empty.
-    for (final name in ['title', 'image', 'description']) {
-      final found = tags(name);
-      if (found.length > 1) {
-        return 'invalid: tag $name duplicado en set NIP-51';
-      }
-      if (found.isEmpty) continue;
-      final tag = found.single;
-      if (tag.length < 2 || tag[1].trim().isEmpty) {
-        return 'invalid: tag $name vacío en set NIP-51';
-      }
-      if (name == 'image' &&
-          !(tag[1].startsWith('https://') || tag[1].startsWith('http://'))) {
-        return 'invalid: tag image de set NIP-51 no es URL http(s)';
-      }
-    }
+    return null;
   }
 
+  // Set: one pass collects the `d` and the optional metadata
+  // (counts and first tag each) plus the first item error,
+  // judged afterwards in the old precedence: `d`, muted kind,
+  // title, image, description, items. This replaces four
+  // full tag scans building a list per name.
+  var dCount = 0;
+  List<String>? dTag;
+  var titleCount = 0, imageCount = 0, descriptionCount = 0;
+  List<String>? titleTag, imageTag, descriptionTag;
+  String? itemError;
   for (final tag in event.tags) {
-    if (tag.isEmpty || !_itemTags.contains(tag[0])) continue;
-    if (!expected.contains(tag[0])) {
-      return 'invalid: ítem ${tag[0]} no va en lista NIP-51 '
-          'kind ${event.kind}';
+    if (tag.isEmpty) continue;
+    final name = tag[0];
+    switch (name) {
+      case 'd':
+        dCount++;
+        dTag ??= tag;
+      case 'title':
+        titleCount++;
+        titleTag ??= tag;
+      case 'image':
+        imageCount++;
+        imageTag ??= tag;
+      case 'description':
+        descriptionCount++;
+        descriptionTag ??= tag;
+      default:
+        if (itemError == null && _itemTags.contains(name)) {
+          if (!expected.contains(name)) {
+            itemError = 'invalid: ítem $name no va en lista NIP-51 '
+                'kind ${event.kind}';
+          } else {
+            itemError = _itemReason(tag);
+          }
+        }
     }
-    final reason = _itemReason(tag);
-    if (reason != null) return reason;
   }
-  return null;
+  // The `d` is the set's editable identity, exactly one.
+  if (dCount != 1 || dTag!.length < 2 || dTag[1].isEmpty) {
+    return 'invalid: set NIP-51 kind ${event.kind} exige '
+        'exactamente un tag d no vacío';
+  }
+  if (event.kind == 30007) {
+    final mutedKind = int.tryParse(dTag[1]);
+    if (mutedKind == null || mutedKind < 0 || mutedKind > 65535) {
+      return 'invalid: en kind mute set 30007 NIP-51 el tag d '
+          'debe ser el kind silenciado';
+    }
+  }
+  // Optional set metadata, no duplicates, none empty.
+  final meta = [
+    ('title', titleCount, titleTag),
+    ('image', imageCount, imageTag),
+    ('description', descriptionCount, descriptionTag),
+  ];
+  for (final (name, count, tag) in meta) {
+    if (count > 1) {
+      return 'invalid: tag $name duplicado en set NIP-51';
+    }
+    if (count == 0) continue;
+    if (tag!.length < 2 || _isBlank(tag[1])) {
+      return 'invalid: tag $name vacío en set NIP-51';
+    }
+    if (name == 'image' &&
+        !(tag[1].startsWith('https://') || tag[1].startsWith('http://'))) {
+      return 'invalid: tag image de set NIP-51 no es URL http(s)';
+    }
+  }
+  return itemError;
 }

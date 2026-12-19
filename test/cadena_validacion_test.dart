@@ -17,6 +17,7 @@ import 'package:ndart/zap_target.dart';
 import 'package:ndart/profile.dart';
 import 'package:ndart/comment.dart';
 import 'package:ndart/contacts.dart';
+import 'package:ndart/lists.dart';
 import 'package:ndart/repost.dart';
 import 'package:ndart/protected.dart';
 import 'package:ndart/zap.dart';
@@ -467,5 +468,136 @@ void main() {
           isNull,
           reason: hint);
     }
+  });
+
+  test('listas NIP-51: ítems sin RegExp y sets en una pasada', () {
+    final otro = 'c' * 64;
+    // Mute común: p/e hex64, t sin espacios, word en minúsculas.
+    expect(
+        invalidListReason(_evento(
+            10000,
+            [
+              ['p', _hex],
+              ['e', otro],
+              ['t', 'tema'],
+              ['word', 'spam'],
+            ],
+            content: '')),
+        isNull);
+    // p no hex64 (mayúsculas incluidas) y t con espacio/NEL.
+    expect(
+        invalidListReason(_evento(
+            10000,
+            [
+              ['p', 'A' * 64]
+            ],
+            content: '')),
+        contains('no es hex de 64'));
+    for (final t in ['con espacio', '\u0085', '\u00a0']) {
+      expect(
+          invalidListReason(_evento(
+              10000,
+              [
+                ['t', t]
+              ],
+              content: '')),
+          contains('no es hashtag'),
+          reason: t.codeUnits.toString());
+    }
+    // word: mayúscula ASCII y Unicode rechazan como antes.
+    for (final w in ['Spam', 'Ábc', ' ', '\u0085']) {
+      expect(
+          invalidListReason(_evento(
+              10000,
+              [
+                ['word', w]
+              ],
+              content: '')),
+          contains('minúsculas'),
+          reason: w);
+    }
+    // Coordenada a: formas que int.tryParse aceptaba siguen
+    // pasando (+30023), kind >65535 y pubkey rota rechazan.
+    expect(
+        invalidListReason(_evento(
+            10003,
+            [
+              ['a', '30023:$_hex:articulo'],
+              ['a', '+30023:$otro:'],
+            ],
+            content: '')),
+        isNull);
+    for (final a in ['65536:$_hex:d', '30023:${'A' * 64}:d', '30023:$_hex']) {
+      expect(
+          invalidListReason(_evento(
+              10003,
+              [
+                ['a', a]
+              ],
+              content: '')),
+          contains('no es coordenada'),
+          reason: a);
+    }
+    // Set: precedencia d > title duplicado > ítem, como antes.
+    expect(
+        invalidListReason(_evento(
+            30000,
+            [
+              ['p', 'zz'],
+              ['title', 'T'],
+              ['title', 'U'],
+            ],
+            content: '')),
+        contains('exactamente un tag d'));
+    expect(
+        invalidListReason(_evento(
+            30000,
+            [
+              ['d', 'amigos'],
+              ['p', 'zz'],
+              ['title', 'T'],
+              ['title', 'U'],
+            ],
+            content: '')),
+        contains('title duplicado'));
+    expect(
+        invalidListReason(_evento(
+            30000,
+            [
+              ['d', 'amigos'],
+              ['title', 'Amigos'],
+              ['p', _hex],
+              ['e', otro],
+            ],
+            content: '')),
+        contains('ítem e no va'));
+    // Ítems privados en texto plano, con bordes NBSP/BOM.
+    expect(
+        invalidListReason(_evento(
+            10000,
+            [
+              ['p', _hex]
+            ],
+            content: '\u00a0[["p","x"]]\ufeff')),
+        contains('texto plano'));
+    // Emoji set: shortcode escaneado, punto rechaza.
+    expect(
+        invalidListReason(_evento(
+            30030,
+            [
+              ['d', 'emojis'],
+              ['emoji', 'gato_feliz+1', 'https://x.example/g.png'],
+            ],
+            content: '')),
+        isNull);
+    expect(
+        invalidListReason(_evento(
+            30030,
+            [
+              ['d', 'emojis'],
+              ['emoji', 'gato.feliz', 'https://x.example/g.png'],
+            ],
+            content: '')),
+        contains('emoji sin shortcode'));
   });
 }
