@@ -83,7 +83,7 @@ class Session {
   /// The NIP-0A PAKRR packet store, created on first use
   /// and only reachable while `nip-0a` is enabled in the
   /// configuration (see pakrr.dart).
-  PakrrStore get pakrr => _pakrr ??= PakrrStore(store.db);
+  PakrrStore get pakrr => _pakrr ??= PakrrStore(store.db, store.prepared);
 
   /// The NIP-86/43/62 management state kept in SQLite.
   final Management management;

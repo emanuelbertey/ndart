@@ -26,6 +26,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'event.dart';
 import 'hex.dart';
+import 'sqlite_prepared.dart';
 import 'verify.dart';
 
 /// The signing-envelope kind of a PAKRR packet.
@@ -200,8 +201,11 @@ enum PakrrRejection { invalid, older }
 /// kind 20007 envelope signature and the `_write` records
 /// before anything is kept.
 class PakrrStore {
-  /// Creates the store over [db], creating its table.
-  PakrrStore(this._db) {
+  /// Creates the store over [db], creating its table;
+  /// per-request statements go through [prepared] (the
+  /// store's prepared-statement cache) instead of
+  /// re-parsing their SQL on every gateway GET/PUT.
+  PakrrStore(this._db, this._prepared) {
     _db.execute('CREATE TABLE IF NOT EXISTS pakrr_packets ('
         'pubkey TEXT PRIMARY KEY, '
         'timestamp_us INTEGER NOT NULL, '
@@ -209,11 +213,12 @@ class PakrrStore {
   }
 
   final Database _db;
+  final PreparedStatements _prepared;
 
   /// The newest gateway payload stored for [pubkeyHex]
   /// (signature + timestamp + DNS packet), or null.
   Uint8List? payloadFor(String pubkeyHex) {
-    final rows = _db.select(
+    final rows = _prepared.selectPrepared(
         'SELECT payload FROM pakrr_packets WHERE pubkey = ?', [pubkeyHex]);
     if (rows.isEmpty) return null;
     return rows.first['payload'] as Uint8List;
@@ -287,19 +292,19 @@ class PakrrStore {
         !_signatureVerifies(pubkeyHex, sig, timestampUs, dns)) {
       return PakrrRejection.invalid;
     }
-    final rows = _db.select(
+    final rows = _prepared.selectPrepared(
         'SELECT timestamp_us FROM pakrr_packets WHERE pubkey = ?', [pubkeyHex]);
     if (rows.isNotEmpty && (rows.first['timestamp_us'] as int) >= timestampUs) {
       return PakrrRejection.older;
     }
-    _db.execute(
+    _prepared.executePrepared(
         'INSERT OR REPLACE INTO pakrr_packets '
         '(pubkey, timestamp_us, payload) VALUES (?, ?, ?)',
         [pubkeyHex, timestampUs, Uint8List.fromList(payload)]);
-    final count =
-        _db.select('SELECT COUNT(*) AS n FROM pakrr_packets').first['n'] as int;
+    final count = _prepared.selectPrepared(
+        'SELECT COUNT(*) AS n FROM pakrr_packets', const []).first['n'] as int;
     if (count > pakrrMaxPackets) {
-      _db.execute(
+      _prepared.executePrepared(
           'DELETE FROM pakrr_packets WHERE pubkey IN '
           '(SELECT pubkey FROM pakrr_packets '
           'ORDER BY timestamp_us ASC LIMIT ?)',
