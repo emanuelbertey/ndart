@@ -11,10 +11,82 @@
 library;
 
 import 'event.dart';
+import 'hex.dart';
 
-final _hex64 = RegExp(r'^[0-9a-f]{64}$');
-final _shortcode = RegExp(r'^:([A-Za-z0-9_-]+):$');
-final _coordinate = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
+/// Whether [value] is a non-empty shortcode name
+/// (`[A-Za-z0-9_-]+`, the RegExp this replaces).
+bool _isShortcodeName(String value) {
+  if (value.isEmpty) return false;
+  for (var i = 0; i < value.length; i++) {
+    final c = value.codeUnitAt(i);
+    final ok = (c >= 0x30 && c <= 0x39) || // 0-9
+        (c >= 0x41 && c <= 0x5a) || // A-Z
+        (c >= 0x61 && c <= 0x7a) || // a-z
+        c == 0x5f || // _
+        c == 0x2d; // -
+    if (!ok) return false;
+  }
+  return true;
+}
+
+/// The shortcode of a `:name:` content, or null when the
+/// content is not exactly that (the anchored RegExp this
+/// replaces; the name charset excludes `:`, so the first
+/// and last characters decide).
+String? _shortcodeOf(String content) {
+  if (content.length < 3 ||
+      content.codeUnitAt(0) != 0x3a ||
+      content.codeUnitAt(content.length - 1) != 0x3a) {
+    return null;
+  }
+  final name = content.substring(1, content.length - 1);
+  return _isShortcodeName(name) ? name : null;
+}
+
+/// Whether [value] is a `kind:pubkey:d` coordinate
+/// (`^(\d+):([0-9a-f]{64}):(.*)$` with dotAll, the RegExp
+/// this replaces: ASCII digits, lowercase hex64, then a
+/// `d` that may be empty and hold anything).
+bool _isCoordinate(String value) {
+  var i = 0;
+  while (i < value.length) {
+    final c = value.codeUnitAt(i);
+    if (c < 0x30 || c > 0x39) break;
+    i++;
+  }
+  // digits, ':', hex64, ':' must all fit.
+  if (i == 0 || i + 66 > value.length) return false;
+  if (value.codeUnitAt(i) != 0x3a) return false;
+  for (var j = i + 1; j < i + 65; j++) {
+    final c = value.codeUnitAt(j);
+    if (!((c >= 0x30 && c <= 0x39) || (c >= 0x61 && c <= 0x66))) {
+      return false;
+    }
+  }
+  return value.codeUnitAt(i + 65) == 0x3a;
+}
+
+/// Whether a kind 7 `k` tag value is a non-negative
+/// numeric kind: `int.tryParse(value) != null` and not
+/// starting with `-`, as before. The common all-digits
+/// value (at most 10 digits, so it cannot overflow) is
+/// decided by scanning; anything else (`+1`, `0x10`,
+/// surrounding spaces, a huge number) falls back to
+/// `int.tryParse`, so the accepted set is unchanged.
+bool _isNumericKind(String value) {
+  if (value.isNotEmpty && value.length <= 10) {
+    var digits = true;
+    for (var i = 0; i < value.length; i++) {
+      final c = value.codeUnitAt(i);
+      if (c < 0x30 || c > 0x39) {
+        digits = false;
+        break;
+      }
+    }
+    if (digits) return true;
+  }
+  return int.tryParse(value) != null && !value.startsWith('-');
+}
 
 /// Returns `null` when [event] is not a reaction or is
 /// well formed, and the rejection reason otherwise.
@@ -28,29 +100,87 @@ final _coordinate = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
 /// tags. On either kind, a `:shortcode:` content needs
 /// exactly one matching `emoji` tag with an http(s) URL,
 /// and every `emoji` tag must be well formed.
+///
+/// One pass over the tags collects every category's first
+/// failure and the reasons are then reported in the same
+/// precedence as before (emoji, shortcode, then kind 17's
+/// k/i or kind 7's e/p/a/k). This used to filter the tag
+/// list once per category and check hex64, the coordinate
+/// and the shortcode with RegExps: a typical kind 7
+/// (e+p+k, `+`) cost ~3.79 us and one with a coordinate
+/// and a custom emoji ~8.45 us, against ~0.31 and ~0.67
+/// us for this scan, AOT, alternating rounds
+/// (.tmp/bench_reaction1456.dart, which also sweeps
+/// 1,156 old-vs-new cases). Reactions are among the most
+/// common events a relay receives.
 String? invalidReactionReason(Event event) {
   if (event.kind != 7 && event.kind != 17) return null;
-  List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+
+  var emojiCount = 0;
+  String? emojiName;
+  var emojiBad = false;
+  var hasE = false;
+  String? eReason;
+  var pBad = false;
+  var aBad = false;
+  var kBad = false;
+  var hasK = false;
+  var k17Bad = false;
+  var hasI = false;
+  var iBad = false;
+
+  for (final t in event.tags) {
+    if (t.isEmpty) continue;
+    switch (t[0]) {
+      case 'emoji':
+        emojiCount++;
+        if (emojiCount == 1 && t.length >= 2) emojiName = t[1];
+        if (t.length < 3 ||
+            !_isShortcodeName(t[1]) ||
+            !(t[2].startsWith('https://') || t[2].startsWith('http://'))) {
+          emojiBad = true;
+        }
+      case 'e':
+        hasE = true;
+        if (eReason == null) {
+          if (t.length < 2 || !isLowercaseHex(t[1], 64)) {
+            eReason = 'invalid: tag e de reacción no es id '
+                'hex64 (NIP-25)';
+          } else if (t.length >= 4 &&
+              t[3].isNotEmpty &&
+              !isLowercaseHex(t[3], 64)) {
+            eReason = 'invalid: pubkey hint del tag e no es '
+                'hex64 (NIP-25)';
+          }
+        }
+      case 'p':
+        if (t.length < 2 || !isLowercaseHex(t[1], 64)) pBad = true;
+      case 'a':
+        if (t.length < 2 || !_isCoordinate(t[1])) aBad = true;
+      case 'k':
+        hasK = true;
+        if (t.length < 2 || t[1].isEmpty) {
+          k17Bad = true;
+          kBad = true;
+        } else if (!_isNumericKind(t[1])) {
+          kBad = true;
+        }
+      case 'i':
+        hasI = true;
+        if (t.length < 2 || t[1].isEmpty) iBad = true;
+    }
+  }
 
   // Custom emoji: :shortcode: content requires exactly one
   // emoji tag with that shortcode and an http(s) URL; a
   // stray emoji tag must be well formed too.
-  final emojis = tags('emoji');
-  for (final t in emojis) {
-    if (t.length < 3 ||
-        !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(t[1]) ||
-        !(t[2].startsWith('https://') || t[2].startsWith('http://'))) {
-      return 'invalid: tag emoji debe ser '
-          '["emoji", <shortcode>, <url http(s)>] (NIP-25/30)';
-    }
+  if (emojiBad) {
+    return 'invalid: tag emoji debe ser '
+        '["emoji", <shortcode>, <url http(s)>] (NIP-25/30)';
   }
-  final short = _shortcode.firstMatch(event.content);
-  if (short != null &&
-      (emojis.length != 1 || emojis.single[1] != short.group(1))) {
-    return 'invalid: reacción :${short.group(1)}: sin su único '
+  final short = _shortcodeOf(event.content);
+  if (short != null && (emojiCount != 1 || emojiName != short)) {
+    return 'invalid: reacción :$short: sin su único '
         'tag emoji (NIP-25/30)';
   }
 
@@ -58,12 +188,11 @@ String? invalidReactionReason(Event event) {
     // External content: k is the type (web, podcast:guid,
     // ...), i the external identifier; both are required
     // and non-empty.
-    final ks = tags('k');
-    final ies = tags('i');
-    if (ks.isEmpty || ks.any((t) => t.length < 2 || t[1].isEmpty)) {
-      return 'invalid: reacción externa sin tag k de tipo (NIP-25)';
+    if (!hasK || k17Bad) {
+      return 'invalid: reacción externa sin tag k de tipo '
+          '(NIP-25)';
     }
-    if (ies.isEmpty || ies.any((t) => t.length < 2 || t[1].isEmpty)) {
+    if (!hasI || iBad) {
       return 'invalid: reacción externa sin tag i (NIP-25/73)';
     }
     return null;
@@ -72,33 +201,21 @@ String? invalidReactionReason(Event event) {
   // Kind 7: e is required (a MUST in the spec) and hex64;
   // a pubkey hint (fourth element), when present, is hex64
   // too.
-  final es = tags('e');
-  if (es.isEmpty) {
+  if (!hasE) {
     return 'invalid: reacción kind 7 sin tag e (NIP-25)';
   }
-  for (final t in es) {
-    if (t.length < 2 || !_hex64.hasMatch(t[1])) {
-      return 'invalid: tag e de reacción no es id hex64 (NIP-25)';
-    }
-    if (t.length >= 4 && t[3].isNotEmpty && !_hex64.hasMatch(t[3])) {
-      return 'invalid: pubkey hint del tag e no es hex64 (NIP-25)';
-    }
+  if (eReason != null) return eReason;
+  if (pBad) {
+    return 'invalid: tag p de reacción no es pubkey hex64 '
+        '(NIP-25)';
   }
-  for (final t in tags('p')) {
-    if (t.length < 2 || !_hex64.hasMatch(t[1])) {
-      return 'invalid: tag p de reacción no es pubkey hex64 (NIP-25)';
-    }
+  if (aBad) {
+    return 'invalid: tag a de reacción no es coordenada '
+        'kind:pubkey:d (NIP-25)';
   }
-  for (final t in tags('a')) {
-    if (t.length < 2 || !_coordinate.hasMatch(t[1])) {
-      return 'invalid: tag a de reacción no es coordenada '
-          'kind:pubkey:d (NIP-25)';
-    }
-  }
-  for (final t in tags('k')) {
-    if (t.length < 2 || int.tryParse(t[1]) == null || t[1].startsWith('-')) {
-      return 'invalid: tag k de reacción no es kind numérico (NIP-25)';
-    }
+  if (kBad) {
+    return 'invalid: tag k de reacción no es kind numérico '
+        '(NIP-25)';
   }
   return null;
 }
