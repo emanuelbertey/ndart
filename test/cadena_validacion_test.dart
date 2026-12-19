@@ -30,6 +30,7 @@ import 'package:ndart/badge.dart';
 import 'package:ndart/draft.dart';
 import 'package:ndart/calendar.dart';
 import 'package:ndart/wallet.dart';
+import 'package:ndart/remote_signing.dart';
 import 'dart:convert';
 import 'package:test/test.dart';
 
@@ -1546,5 +1547,82 @@ void main() {
             ],
             content: nonCanonical)),
         contains('sin payload nip04 válido'));
+  });
+
+  test('remote signing NIP-46: hint escaneado, whitespace igual', () {
+    final hex2 = 'b' * 64;
+    final raw = List<int>.filled(99, 0);
+    raw[0] = 2;
+    final payload = base64.encode(raw);
+    // Hint común y con puerto/path pasan; mayúsculas y host
+    // entre corchetes caen al camino Uri de siempre.
+    for (final hint in [
+      'wss://relay.example.com',
+      'ws://relay.example.com:7777/nostr',
+      'WSS://Relay.Example.COM/Path',
+      'wss://[::1]:7777',
+      // Puerto >65535: Uri.tryParse lo aceptaba y sigue
+      // aceptado por el fallback, igual que antes.
+      'wss://relay.example.com:65536',
+    ]) {
+      expect(
+          invalidRemoteSigningReason(_evento(
+              24133,
+              [
+                ['p', hex2, hint]
+              ],
+              content: payload)),
+          isNull,
+          reason: hint);
+    }
+    // Whitespace en cualquier parte sigue rechazado (la
+    // prohibición es propia de este validador, no del
+    // escáner compartido), igual que esquema no ws(s).
+    for (final hint in [
+      'wss://relay.example.com/a b',
+      'wss://relay.example.com/a\tb',
+      'wss://relay.example.com/\u00a0',
+      ' https://relay.example.com',
+      'https://relay.example.com',
+      'wss://',
+    ]) {
+      expect(
+          invalidRemoteSigningReason(_evento(
+              24133,
+              [
+                ['p', hex2, hint]
+              ],
+              content: payload)),
+          contains('relay hint de p'),
+          reason: hint);
+    }
+    // Sin hint, con tags de ruteo, pasa; p al propio autor y
+    // tag ajeno siguen rechazados con el mismo motivo.
+    expect(
+        invalidRemoteSigningReason(_evento(
+            24133,
+            [
+              ['expiration', '1899999999'],
+              ['p', hex2],
+            ],
+            content: payload)),
+        isNull);
+    expect(
+        invalidRemoteSigningReason(_evento(
+            24133,
+            [
+              ['p', _hex]
+            ],
+            content: payload)),
+        contains('propio autor'));
+    expect(
+        invalidRemoteSigningReason(_evento(
+            24133,
+            [
+              ['t', 'x'],
+              ['p', hex2],
+            ],
+            content: payload)),
+        contains('solo va el'));
   });
 }

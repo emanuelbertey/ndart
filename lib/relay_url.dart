@@ -3,7 +3,8 @@
 /// (contacts kind 3, gift wrap 1059/21059, direct message
 /// kind 4, channel kinds 41-44, poll kinds 1068/1018, badge
 /// kinds 8/10008/30008, draft checkpoint kind 1234,
-/// calendar kinds 31922-31925, wallet kinds 23194-23197).
+/// calendar kinds 31922-31925, wallet kinds 23194-23197,
+/// remote signing kind 24133).
 library;
 
 /// Whether [text] is a ws/wss URL with a host. The common

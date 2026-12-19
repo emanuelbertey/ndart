@@ -34,6 +34,7 @@ library;
 import 'event.dart';
 import 'hex.dart';
 import 'nip44.dart';
+import 'relay_url.dart';
 
 /// NIP-46 remote-signing request/response kind.
 const kindRemoteSigning = 24133;
@@ -56,13 +57,35 @@ String? remoteSigningRecipient(Event event) {
   return null;
 }
 
-bool _isValidRelayUrl(String value) {
-  final uri = Uri.tryParse(value);
-  return uri != null &&
-      (uri.scheme == 'ws' || uri.scheme == 'wss') &&
-      uri.host.isNotEmpty &&
-      !value.contains(RegExp(r'\s'));
+/// Whether [value] contains whitespace, with exactly the
+/// character set of the RegExp `\s` this replaces (the
+/// ECMAScript set, as in wallet.dart).
+bool _hasWhitespace(String value) {
+  for (var i = 0; i < value.length; i++) {
+    final c = value.codeUnitAt(i);
+    if (c <= 0x20) {
+      if (c == 0x20 || (c >= 0x09 && c <= 0x0d)) return true;
+    } else if (c == 0xa0 ||
+        c == 0x1680 ||
+        (c >= 0x2000 && c <= 0x200a) ||
+        c == 0x2028 ||
+        c == 0x2029 ||
+        c == 0x202f ||
+        c == 0x205f ||
+        c == 0x3000 ||
+        c == 0xfeff) {
+      return true;
+    }
+  }
+  return false;
 }
+
+/// Relay hint: ws/wss URL with a host and no whitespace
+/// anywhere (the whitespace ban is this validator's own;
+/// the shared scan alone would let `Uri.tryParse` accept a
+/// space in the path, as contacts and gift wrap do).
+bool _isValidRelayUrl(String value) =>
+    !_hasWhitespace(value) && isValidRelayUrl(value);
 
 /// Generic routing tags that may accompany the `p` tag.
 const _routingTags = {'expiration', 'nonce', '-'};
