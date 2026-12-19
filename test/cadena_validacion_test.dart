@@ -23,6 +23,7 @@ import 'package:ndart/protected.dart';
 import 'package:ndart/zap.dart';
 import 'package:ndart/nip44.dart';
 import 'package:ndart/gift_wrap.dart';
+import 'package:ndart/direct_message.dart';
 import 'dart:convert';
 import 'package:test/test.dart';
 
@@ -709,6 +710,90 @@ void main() {
       expect(
           invalidGiftWrapReason(_evento(
               1059,
+              [
+                ['p', _hex, hint]
+              ],
+              content: content)),
+          isNull,
+          reason: hint);
+    }
+  });
+
+  test('DM kind 4: payload NIP-04 escaneado, hint sin whitespace', () {
+    String b64(int n, [int fill = 0]) =>
+        base64.encode(List<int>.filled(n, fill));
+    final iv = b64(16, 7);
+    final content = '${b64(32, 5)}?iv=$iv';
+    // Común: p con hint y e con hint.
+    expect(
+        invalidDirectMessageReason(_evento(
+            4,
+            [
+              ['p', _hex, 'wss://relay.example.com'],
+              ['e', 'c' * 64, 'ws://localhost:7777'],
+            ],
+            content: content)),
+        isNull);
+    // Mínimo: cifrado de un bloque AES.
+    expect(
+        invalidDirectMessageReason(_evento(
+            4,
+            [
+              ['p', _hex]
+            ],
+            content: '${b64(16)}?iv=$iv')),
+        isNull);
+    // Payloads rotos: sin separador, segundo separador,
+    // cifrado no múltiplo de 16, iv de otro largo, sin pad,
+    // bits que el pad descarta en no-cero, carácter fuera
+    // del alfabeto.
+    for (final bad in [
+      b64(32),
+      '${b64(32)}?iv=$iv?iv=$iv',
+      '${b64(24)}?iv=$iv',
+      '${b64(32)}?iv=${b64(15)}',
+      '${b64(32)}?iv=${iv.replaceAll('=', '')}',
+      '${b64(32)}?iv=${iv.replaceRange(21, 22, 'B')}',
+      '${b64(32).replaceRange(3, 4, '-')}?iv=$iv',
+      '${b64(32)}?iv=$iv ',
+    ]) {
+      expect(
+          invalidDirectMessageReason(_evento(
+              4,
+              [
+                ['p', _hex]
+              ],
+              content: bad)),
+          contains('payload'),
+          reason: bad);
+    }
+    // Hint con whitespace rechaza (en gift wrap el espacio
+    // en el host lo acepta Uri.tryParse; en NIP-04 no).
+    for (final hint in [
+      'wss://relay example.com',
+      'wss://relay.example.com/a b',
+      'wss://relay.example.com/a\u00a0b',
+      'https://relay.example.com',
+    ]) {
+      expect(
+          invalidDirectMessageReason(_evento(
+              4,
+              [
+                ['p', _hex, hint]
+              ],
+              content: content)),
+          contains('relay hint'),
+          reason: hint);
+    }
+    // Hint fuera de la forma común sin whitespace cae a
+    // Uri.tryParse: mismo veredicto que antes.
+    for (final hint in [
+      'WSS://relay.example.com',
+      'wss://relay.example.com:99999',
+    ]) {
+      expect(
+          invalidDirectMessageReason(_evento(
+              4,
               [
                 ['p', _hex, hint]
               ],
