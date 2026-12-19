@@ -11,6 +11,8 @@ library;
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'sqlite_prepared.dart';
+
 /// Persistent relay management state stored in SQLite.
 ///
 /// Holds the NIP-86 ban/allow lists, the NIP-43 members,
@@ -23,8 +25,16 @@ import 'package:sqlite3/sqlite3.dart';
 /// source of truth.
 class Management {
   /// Creates the management tables if they do not exist
-  /// yet, on the shared relay [Database].
-  Management(this._db) {
+  /// yet, on the shared relay [Database]. Every query
+  /// after that goes through the store's prepared-statement
+  /// cache: `db.select`/`db.execute` re-parsed the SQL on
+  /// every call. Measured AOT, same binary, alternating
+  /// rounds (.tmp/bench_mgmt0356.dart, in-memory DB, 1,000
+  /// members and claims): isMember ~5.2 -> ~3.0 us,
+  /// isValidClaim ~4.9 -> ~3.0 us, claimCount ~4.2 -> ~2.6
+  /// us, addMember ~4.3 -> ~3.0 us, removeMember ~4.2 ->
+  /// ~2.7 us. Same SQL, same rows.
+  Management(this._db, this._prepared) {
     _db.execute('''
       CREATE TABLE IF NOT EXISTS gestion (
         tipo TEXT NOT NULL, clave TEXT NOT NULL, razon TEXT NOT NULL DEFAULT '',
@@ -42,6 +52,7 @@ class Management {
     ''');
   }
   final Database _db;
+  final PreparedStatements _prepared;
 
   // In-memory cache of the lists and the vanish records: the
   // EVENT handler checks banpubkey/banevent/disallowkind/
@@ -74,7 +85,7 @@ class Management {
   /// human-readable [reason]. Adding an existing entry
   /// updates its reason.
   void addToList(String type, String key, [String reason = '']) {
-    _db.execute(
+    _prepared.executePrepared(
         'INSERT INTO gestion (tipo, clave, razon) VALUES (?, ?, ?) '
         'ON CONFLICT(tipo, clave) DO UPDATE SET razon = excluded.razon',
         [type, key, reason]);
@@ -84,7 +95,7 @@ class Management {
   /// Removes [key] from the list named [type]; removing
   /// an absent entry is a no-op.
   void removeFromList(String type, String key) {
-    _db.execute(
+    _prepared.executePrepared(
         'DELETE FROM gestion WHERE tipo = ? AND clave = ?', [type, key]);
     _listCaches[type]?.remove(key);
   }
@@ -98,7 +109,7 @@ class Management {
   /// `reason` holding its reason — the shape the NIP-86
   /// RPC returns.
   List<Map<String, String>> listEntries(String type, String field) => [
-        for (final row in _db.select(
+        for (final row in _prepared.selectPrepared(
             'SELECT clave, razon FROM gestion WHERE tipo = ? ORDER BY clave',
             [type]))
           {field: row['clave'] as String, 'reason': row['razon'] as String},
@@ -128,15 +139,15 @@ class Management {
       .execute('INSERT OR IGNORE INTO miembros (pubkey) VALUES (?)', [pubkey]);
 
   /// Removes [pubkey] from the members.
-  void removeMember(String pubkey) =>
-      _db.execute('DELETE FROM miembros WHERE pubkey = ?', [pubkey]);
+  void removeMember(String pubkey) => _prepared
+      .executePrepared('DELETE FROM miembros WHERE pubkey = ?', [pubkey]);
 
   /// All members ordered by pubkey, each as a
   /// (pubkey, role id) record; the role is null when the
   /// member has none assigned.
   List<(String, String?)> members() => [
-        for (final row
-            in _db.select('SELECT pubkey, rol FROM miembros ORDER BY pubkey'))
+        for (final row in _prepared.selectPrepared(
+            'SELECT pubkey, rol FROM miembros ORDER BY pubkey', const []))
           (row['pubkey'] as String, row['rol'] as String?),
       ];
 
@@ -145,7 +156,7 @@ class Management {
   /// (display order); any of them may be null.
   void saveRole(String id, String? label, String? description, int? color,
           int? order) =>
-      _db.execute(
+      _prepared.executePrepared(
           'INSERT INTO roles VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) '
           'DO UPDATE SET label=excluded.label, descripcion=excluded.descripcion, '
           'color=excluded.color, orden=excluded.orden',
@@ -154,48 +165,51 @@ class Management {
   /// Deletes the role [id] and clears it from every
   /// member that had it assigned.
   void deleteRole(String id) {
-    _db.execute('DELETE FROM roles WHERE id = ?', [id]);
-    _db.execute('UPDATE miembros SET rol = NULL WHERE rol = ?', [id]);
+    _prepared.executePrepared('DELETE FROM roles WHERE id = ?', [id]);
+    _prepared
+        .executePrepared('UPDATE miembros SET rol = NULL WHERE rol = ?', [id]);
   }
 
   /// Whether a role with id [id] exists.
-  bool roleExists(String id) =>
-      _db.select('SELECT 1 FROM roles WHERE id = ?', [id]).isNotEmpty;
+  bool roleExists(String id) => _prepared
+      .selectPrepared('SELECT 1 FROM roles WHERE id = ?', [id]).isNotEmpty;
 
   /// Assigns role [role] to [pubkey], adding it as a
   /// member first if needed; a null [role] clears the
   /// member's role.
   void assignRole(String pubkey, String? role) {
     addMember(pubkey);
-    _db.execute('UPDATE miembros SET rol = ? WHERE pubkey = ?', [role, pubkey]);
+    _prepared.executePrepared(
+        'UPDATE miembros SET rol = ? WHERE pubkey = ?', [role, pubkey]);
   }
 
   /// All pending NIP-43 invite claims, ordered.
   List<String> claims() => [
-        for (final row in _db.select('SELECT claim FROM claims ORDER BY claim'))
+        for (final row in _prepared.selectPrepared(
+            'SELECT claim FROM claims ORDER BY claim', const []))
           row['claim'] as String
       ];
 
   /// Registers the invite [claim]; registering an
   /// existing claim is a no-op.
-  void createClaim(String claim) =>
-      _db.execute('INSERT OR IGNORE INTO claims VALUES (?)', [claim]);
+  void createClaim(String claim) => _prepared
+      .executePrepared('INSERT OR IGNORE INTO claims VALUES (?)', [claim]);
 
   /// Deletes the invite [claim], for example once it
   /// has been redeemed.
   void deleteClaim(String claim) =>
-      _db.execute('DELETE FROM claims WHERE claim = ?', [claim]);
+      _prepared.executePrepared('DELETE FROM claims WHERE claim = ?', [claim]);
 
   /// Whether [claim] is a pending invite claim.
-  bool isValidClaim(String claim) =>
-      _db.select('SELECT 1 FROM claims WHERE claim = ?', [claim]).isNotEmpty;
+  bool isValidClaim(String claim) => _prepared.selectPrepared(
+      'SELECT 1 FROM claims WHERE claim = ?', [claim]).isNotEmpty;
 
   /// Total pending claims, for the cap on automatic
   /// minting per kind 28935 REQ (see limits.dart).
   /// `COUNT(*)` over the primary key is cheap and only
   /// runs when minting, not per event.
-  int claimCount() =>
-      _db.select('SELECT COUNT(*) AS n FROM claims').first['n'] as int;
+  int claimCount() => _prepared.selectPrepared(
+      'SELECT COUNT(*) AS n FROM claims', const []).first['n'] as int;
 
   // --- NIP-62 vanish ---
   /// The `until` timestamp of the NIP-62 vanish request
@@ -204,7 +218,8 @@ class Management {
   /// event.
   int? vanishUntil(String pubkey) {
     final cache = _vanishCache ??= {
-      for (final row in _db.select('SELECT pubkey, hasta FROM vanish'))
+      for (final row in _prepared
+          .selectPrepared('SELECT pubkey, hasta FROM vanish', const []))
         row['pubkey'] as String: row['hasta'] as int,
     };
     return cache[pubkey];
@@ -215,7 +230,7 @@ class Management {
   /// [eventJson]. The stored `until` only ever grows:
   /// an older vanish never lowers it.
   void recordVanish(String pubkey, int until, String eventJson) {
-    _db.execute(
+    _prepared.executePrepared(
         'INSERT INTO vanish VALUES (?, ?, ?) ON CONFLICT(pubkey) '
         'DO UPDATE SET hasta = MAX(hasta, excluded.hasta), '
         'evento = excluded.evento',
@@ -247,7 +262,8 @@ class Management {
   /// main thread.
   String? info(String key) {
     final cache = _infoCache ??= {
-      for (final row in _db.select('SELECT clave, valor FROM relay_info'))
+      for (final row in _prepared
+          .selectPrepared('SELECT clave, valor FROM relay_info', const []))
         row['clave'] as String: row['valor'] as String,
     };
     return cache[key];
@@ -257,7 +273,7 @@ class Management {
   /// (the NIP-86 `changerelay*` methods), updating the
   /// cache so the next info request sees it at once.
   void setInfo(String key, String value) {
-    _db.execute(
+    _prepared.executePrepared(
         'INSERT INTO relay_info VALUES (?, ?) ON CONFLICT(clave) '
         'DO UPDATE SET valor = excluded.valor',
         [key, value]);

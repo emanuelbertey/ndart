@@ -13,7 +13,7 @@ void main() {
   test('list and vanish cache coherent with writes', () async {
     final dir = await Directory.systemTemp.createTemp('relay_management');
     final store = SqliteStore.open('${dir.path}/relay.db');
-    final g = Management(store.db);
+    final g = Management(store.db, store.prepared);
     final pubkey = 'a' * 64;
 
     expect(g.has('banpubkey', pubkey), isFalse);
@@ -50,7 +50,7 @@ void main() {
     g.setInfo('name', 'otro-nombre');
     expect(g.info('name'), 'otro-nombre');
 
-    final g2 = Management(store.db);
+    final g2 = Management(store.db, store.prepared);
     expect(g2.info('name'), 'otro-nombre');
     expect(g2.has('banpubkey', 'b' * 64), isTrue);
     expect(g2.vanishUntil('b' * 64), 300);
