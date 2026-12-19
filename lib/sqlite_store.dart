@@ -277,6 +277,22 @@ class SqliteStore {
           hideGroups: hideGroups,
           hideGroupMetadata: hideGroupMetadata);
 
+  /// Like [queryTextsWithMore], but ids and JSON bytes
+  /// together in one query (see sqlite_queries.dart for
+  /// when the handler may take it).
+  ({List<({String id, Uint8List bytes})> events, bool? hasMore})
+      queryBytesWithMore(List<Filter> filters,
+              {Set<String> authenticated = const {},
+              Set<String> hideGroups = const {},
+              Set<String> hideGroupMetadata = const {}}) =>
+          _queries.queryBytesWithMore(filters,
+              authenticated: authenticated,
+              hideGroups: hideGroups,
+              hideGroupMetadata: hideGroupMetadata);
+
+  /// Which of [ids] still exist and have not expired.
+  Set<String> liveIds(List<String> ids) => _queries.liveIds(ids);
+
   /// Like [queryTextsWithMore], but only ids.
   ({List<String> ids, bool? hasMore}) queryIdsWithMore(List<Filter> filters,
           {Set<String> authenticated = const {},

@@ -9,6 +9,7 @@ library;
 
 import '../ws_connection.dart';
 import 'dart:math';
+import 'dart:typed_data';
 
 import '../access.dart';
 import '../broadcast.dart';
@@ -136,137 +137,228 @@ Future<void> handleReq(
   final authenticated = session.authenticated[ws] ?? const <String>{};
   // NIP-29: a private/hidden group is not served to non-members.
   final hidden = hiddenGroups(session, authenticated);
-  // Ids + size first (queryIdsWithMore): the JSON texts built
-  // by SQLite are fetched in batches when sending; the whole
-  // result is never materialized (a REQ with limit=1000 of
-  // 90 KB events retained ~90 MB while the client was not
-  // reading, see banco/bench_req_memoria.py).
-  final (:ids, hasMore: hasMore) = session.store.queryIdsWithMore(filters,
-      authenticated: authenticated,
-      hideGroups: hidden.messages,
-      hideGroupMetadata: hidden.metadata);
-  // Byte prefix built once: events arrive as UTF-8 bytes from
-  // SQLite (bytesByIds) and prefix+bytes+']' is assembled
-  // without materializing or re-encoding each event's JSON.
-  final prefix = subscriptionEventPrefix(subId);
-  // NIP-67 completeness hint: more if something stayed unsent
-  // (own cap or limit), auth if there are hidden 1059s that
-  // could be seen once authenticated, finish if everything was
-  // sent. queryIdsWithMore knows from the limit+1 row without
-  // counting every match; the exact COUNT(*) only runs when
-  // hasMore is null (overlap between filters or limit: 0).
-  final hints = <String>[];
-  if (hasMore ??
-      session.store.count(filters,
-              authenticated: authenticated,
-              hideGroups: hidden.messages,
-              hideGroupMetadata: hidden.metadata) >
-          ids.length) {
-    hints.add('more');
+  // Two ways to fetch the stored matches. When the total
+  // limit bounds the worst case (limit x max message within
+  // the connection's output queue budget, counting other
+  // single-query replies in flight on it), ids and JSON
+  // bytes come in ONE query (queryBytesWithMore): the
+  // ids-then-bytes path paid a second indexed fetch per
+  // batch, ~769 us against ~441 for latest_100 in process
+  // (.tmp/bench_marcas.dart). Larger results keep ids first
+  // (queryIdsWithMore) and fetch the JSON texts in batches
+  // when sending; the whole result is never materialized
+  // (a REQ with limit=1000 of 90 KB events retained ~90 MB
+  // while the client was not reading, see
+  // banco/bench_req_memoria.py).
+  final totalLimit = filters.fold(0, (sum, f) {
+    final limit = f.limit;
+    return sum +
+        (limit == null || limit > session.config.maxLimit
+            ? session.config.maxLimit
+            : limit < 0
+                ? 0
+                : limit);
+  });
+  final byteBudget = totalLimit * session.config.maxMessage;
+  final inFlight = session.reqBytesInFlight[ws] ?? 0;
+  final singleQuery = totalLimit > 0 &&
+      byteBudget <= session.outputQueueCap &&
+      inFlight + byteBudget <= session.outputQueueCap;
+  if (singleQuery) {
+    session.reqBytesInFlight[ws] = inFlight + byteBudget;
   }
-  // Only on explicit private interest (below): a broad or
-  // public-only REQ does not even pay the existence check,
-  // and it is a LIMIT 1 existence check, not collecting
-  // recipients and recounting (see hasAuthHidden: ~134
-  // ms/REQ with 20,000 wraps).
-  // The `auth` hint (and its AUTH challenge) only goes to a
-  // client that explicitly asked for private kinds or for a
-  // specific group (#h): a broad anonymous REQ gets its
-  // public part with no unsolicited challenge. NIP-67 makes
-  // the hint optional and its absence non-definitive, while
-  // an AUTH message on a public REQ is read by auditors
-  // (nostr.watch) as an auth-required relay.
-  final explicitAuthInterest =
-      asksPrivate || filters.any((f) => f.tagFilters.containsKey('h'));
-  final needsAuth = authenticated.isEmpty &&
-      explicitAuthInterest &&
-      (asksPrivate ||
-          session.store.hasAuthHidden(filters,
-              hideGroups: hidden.messages, hideGroupMetadata: hidden.metadata));
-  if (needsAuth) hints.add('auth');
-  // No `finish` hint: NIP-67 makes the third element
-  // optional and its absence non-definitive, and strict
-  // parsers that only know NIP-01 reject a three-element
-  // EOSE as malformed (nostr.watch auditor, 2026-12-17).
-  // The complete case is the common one, so it sends the
-  // plain two-element EOSE every client parses; `more`
-  // and `auth` stay, because they warn about something
-  // the client would otherwise not know.
-  // Batched sending with backpressure (output_queue.dart): a REQ
-  // can return 10 filters x 1,000 events and queueing it all at
-  // once would make a client that does read look like a slow
-  // consumer. Each batch is fetched from SQLite, sent, and the
-  // queue is awaited to drain before fetching the next: what is
-  // retained is one batch + the bounded queue, not the whole
-  // result. The batch targets cap/8 bytes and adapts to the
-  // previous batch's real bytes (without asking for the size in
-  // the id query, which broke the index-only scan): it starts
-  // with as many ids as fit the batch even if all were maximum
-  // events — with a small queue cap, starting at 32 saturated
-  // and cut off the honest client (test/limits_test.dart,
-  // large REQ). If the client closes or replaces the
-  // subscription meanwhile, the reply is abandoned.
-  bool stillLive() => identical(session.clients[ws]?[subId], filters);
-  final batchTarget = session.outputQueueCap ~/ 8;
-  var from = 0;
-  var count = (batchTarget ~/ session.config.maxMessage).clamp(1, 32);
-  while (from < ids.length) {
-    final to = from + count > ids.length ? ids.length : from + count;
-    final texts = session.store.bytesByIds(ids.sublist(from, to));
-    var bytes = 0;
-    for (var i = from; i < to; i++) {
-      final text = texts[ids[i]];
-      if (text != null) {
-        bytes += text.length;
-        session.sendBytes(ws, assembleEventMessage(prefix, text));
+  try {
+    final List<String> ids;
+    final bool? hasMore;
+    // Prefetched (id, bytes) pairs on the single-query path,
+    // nulled as they are sent so a slow client only pins
+    // the unsent tail; null on the batched path.
+    List<({String id, Uint8List bytes})?>? prefetched;
+    if (singleQuery) {
+      final r = session.store.queryBytesWithMore(filters,
+          authenticated: authenticated,
+          hideGroups: hidden.messages,
+          hideGroupMetadata: hidden.metadata);
+      prefetched = [for (final e in r.events) e];
+      ids = [for (final e in r.events) e.id];
+      hasMore = r.hasMore;
+    } else {
+      final r = session.store.queryIdsWithMore(filters,
+          authenticated: authenticated,
+          hideGroups: hidden.messages,
+          hideGroupMetadata: hidden.metadata);
+      ids = r.ids;
+      hasMore = r.hasMore;
+    }
+    // Byte prefix built once: events arrive as UTF-8 bytes from
+    // SQLite (bytesByIds) and prefix+bytes+']' is assembled
+    // without materializing or re-encoding each event's JSON.
+    final prefix = subscriptionEventPrefix(subId);
+    // NIP-67 completeness hint: more if something stayed unsent
+    // (own cap or limit), auth if there are hidden 1059s that
+    // could be seen once authenticated, finish if everything was
+    // sent. queryIdsWithMore knows from the limit+1 row without
+    // counting every match; the exact COUNT(*) only runs when
+    // hasMore is null (overlap between filters or limit: 0).
+    final hints = <String>[];
+    if (hasMore ??
+        session.store.count(filters,
+                authenticated: authenticated,
+                hideGroups: hidden.messages,
+                hideGroupMetadata: hidden.metadata) >
+            ids.length) {
+      hints.add('more');
+    }
+    // Only on explicit private interest (below): a broad or
+    // public-only REQ does not even pay the existence check,
+    // and it is a LIMIT 1 existence check, not collecting
+    // recipients and recounting (see hasAuthHidden: ~134
+    // ms/REQ with 20,000 wraps).
+    // The `auth` hint (and its AUTH challenge) only goes to a
+    // client that explicitly asked for private kinds or for a
+    // specific group (#h): a broad anonymous REQ gets its
+    // public part with no unsolicited challenge. NIP-67 makes
+    // the hint optional and its absence non-definitive, while
+    // an AUTH message on a public REQ is read by auditors
+    // (nostr.watch) as an auth-required relay.
+    final explicitAuthInterest =
+        asksPrivate || filters.any((f) => f.tagFilters.containsKey('h'));
+    final needsAuth = authenticated.isEmpty &&
+        explicitAuthInterest &&
+        (asksPrivate ||
+            session.store.hasAuthHidden(filters,
+                hideGroups: hidden.messages,
+                hideGroupMetadata: hidden.metadata));
+    if (needsAuth) hints.add('auth');
+    // No `finish` hint: NIP-67 makes the third element
+    // optional and its absence non-definitive, and strict
+    // parsers that only know NIP-01 reject a three-element
+    // EOSE as malformed (nostr.watch auditor, 2026-12-17).
+    // The complete case is the common one, so it sends the
+    // plain two-element EOSE every client parses; `more`
+    // and `auth` stay, because they warn about something
+    // the client would otherwise not know.
+    // Batched sending with backpressure (output_queue.dart): a REQ
+    // can return 10 filters x 1,000 events and queueing it all at
+    // once would make a client that does read look like a slow
+    // consumer. Each batch is fetched from SQLite, sent, and the
+    // queue is awaited to drain before fetching the next: what is
+    // retained is one batch + the bounded queue, not the whole
+    // result. The batch targets cap/8 bytes and adapts to the
+    // previous batch's real bytes (without asking for the size in
+    // the id query, which broke the index-only scan): it starts
+    // with as many ids as fit the batch even if all were maximum
+    // events — with a small queue cap, starting at 32 saturated
+    // and cut off the honest client (test/limits_test.dart,
+    // large REQ). If the client closes or replaces the
+    // subscription meanwhile, the reply is abandoned.
+    bool stillLive() => identical(session.clients[ws]?[subId], filters);
+    final batchTarget = session.outputQueueCap ~/ 8;
+    if (prefetched != null) {
+      // Single-query reply: send in batchTarget-sized chunks
+      // with the same drain waits; after a wait, revalidate
+      // the unsent tail so an event deleted or expired while
+      // the client was slow is dropped, exactly as the
+      // batched path drops it by fetching late.
+      var from = 0;
+      while (from < prefetched.length) {
+        var bytes = 0;
+        while (from < prefetched.length && bytes < batchTarget) {
+          final entry = prefetched[from];
+          prefetched[from] = null;
+          from++;
+          if (entry != null) {
+            bytes += entry.bytes.length;
+            session.sendBytes(ws, assembleEventMessage(prefix, entry.bytes));
+          }
+        }
+        if (from < prefetched.length) {
+          await session.waitForDrain(ws);
+          if (!stillLive()) return;
+          final live = session.store.liveIds([
+            for (var i = from; i < prefetched.length; i++)
+              if (prefetched[i] != null) prefetched[i]!.id,
+          ]);
+          for (var i = from; i < prefetched.length; i++) {
+            final entry = prefetched[i];
+            if (entry != null && !live.contains(entry.id)) {
+              prefetched[i] = null;
+            }
+          }
+        }
+      }
+    } else {
+      var from = 0;
+      var count = (batchTarget ~/ session.config.maxMessage).clamp(1, 32);
+      while (from < ids.length) {
+        final to = from + count > ids.length ? ids.length : from + count;
+        final texts = session.store.bytesByIds(ids.sublist(from, to));
+        var bytes = 0;
+        for (var i = from; i < to; i++) {
+          final text = texts[ids[i]];
+          if (text != null) {
+            bytes += text.length;
+            session.sendBytes(ws, assembleEventMessage(prefix, text));
+          }
+        }
+        from = to;
+        if (bytes > 0) {
+          count = (count * batchTarget ~/ bytes).clamp(1, 1000);
+        }
+        if (from < ids.length) {
+          await session.waitForDrain(ws);
+          if (!stillLive()) return;
+        }
       }
     }
-    from = to;
-    if (bytes > 0) {
-      count = (count * batchTarget ~/ bytes).clamp(1, 1000);
-    }
-    if (from < ids.length) {
-      await session.waitForDrain(ws);
-      if (!stillLive()) return;
-    }
-  }
-  if (!stillLive()) return;
-  // NIP-43: asking for 28935 generates an ephemeral invite
-  // signed by the relay, only for whoever asked. Bounded (see
-  // limits.dart): one live per connection — repeating the REQ
-  // reuses the same event, with no new claims row or signature
-  // — and a global ceiling of pending claims; without an
-  // identity the claim is not created (before, the orphan row
-  // stayed with no invite).
-  if (filters.any((f) => f.kinds?.contains(28935) ?? false)) {
-    final previous = session.invites[ws];
-    final previousClaim = previous?.tags
-        .where((t) => t.length >= 2 && t[0] == 'claim')
-        .map((t) => t[1])
-        .firstOrNull;
-    if (previous != null &&
-        previousClaim != null &&
-        session.management.isValidClaim(previousClaim)) {
-      session.send(ws, ['EVENT', subId, previous.toJson()]);
-    } else if (session.identity != null &&
-        session.management.claimCount() < session.pendingClaimsCap) {
-      final rnd = Random.secure();
-      final claim = List.generate(
-          16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
-      session.management.createClaim(claim);
-      final inv = invite(session, claim);
-      if (inv != null) {
-        session.invites[ws] = inv;
-        session.send(ws, ['EVENT', subId, inv.toJson()]);
+    if (!stillLive()) return;
+    // NIP-43: asking for 28935 generates an ephemeral invite
+    // signed by the relay, only for whoever asked. Bounded (see
+    // limits.dart): one live per connection — repeating the REQ
+    // reuses the same event, with no new claims row or signature
+    // — and a global ceiling of pending claims; without an
+    // identity the claim is not created (before, the orphan row
+    // stayed with no invite).
+    if (filters.any((f) => f.kinds?.contains(28935) ?? false)) {
+      final previous = session.invites[ws];
+      final previousClaim = previous?.tags
+          .where((t) => t.length >= 2 && t[0] == 'claim')
+          .map((t) => t[1])
+          .firstOrNull;
+      if (previous != null &&
+          previousClaim != null &&
+          session.management.isValidClaim(previousClaim)) {
+        session.send(ws, ['EVENT', subId, previous.toJson()]);
+      } else if (session.identity != null &&
+          session.management.claimCount() < session.pendingClaimsCap) {
+        final rnd = Random.secure();
+        final claim = List.generate(
+                16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'))
+            .join();
+        session.management.createClaim(claim);
+        final inv = invite(session, claim);
+        if (inv != null) {
+          session.invites[ws] = inv;
+          session.send(ws, ['EVENT', subId, inv.toJson()]);
+        }
+      } else if (session.identity != null) {
+        session.send(ws, [
+          'NOTICE',
+          'rate-limited: demasiadas invitaciones pendientes '
+              '(máximo ${session.pendingClaimsCap})'
+        ]);
       }
-    } else if (session.identity != null) {
-      session.send(ws, [
-        'NOTICE',
-        'rate-limited: demasiadas invitaciones pendientes '
-            '(máximo ${session.pendingClaimsCap})'
-      ]);
+    }
+    if (needsAuth) session.issueChallenge(ws);
+    session.send(ws, hints.isEmpty ? ['EOSE', subId] : ['EOSE', subId, hints]);
+  } finally {
+    if (singleQuery) {
+      final left = (session.reqBytesInFlight[ws] ?? byteBudget) - byteBudget;
+      if (left <= 0) {
+        session.reqBytesInFlight.remove(ws);
+      } else {
+        session.reqBytesInFlight[ws] = left;
+      }
     }
   }
-  if (needsAuth) session.issueChallenge(ws);
-  session.send(ws, hints.isEmpty ? ['EOSE', subId] : ['EOSE', subId, hints]);
 }

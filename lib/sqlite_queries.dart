@@ -19,6 +19,21 @@ import 'sqlite_prepared.dart';
 import 'driver_tag.dart';
 import 'search_window.dart';
 
+/// The event JSON assembled by SQLite, by concatenation
+/// instead of `json_object`: the stored tags text already is
+/// `jsonEncode(tags)` (event.dart tagsJson), so it embeds
+/// as-is, `json_quote` escapes the content exactly like
+/// `json_object` did, and id/pubkey/sig are hex, safe
+/// unescaped. Same parsed JSON, byte for byte on ordinary
+/// events; measured over 100 events of ~886 B: 354 against
+/// 454 µs in the IN-by-ids fetch and 222 against 313 µs in
+/// the single ordered query (.tmp/diag_bytes2.dart).
+const _eventJson = '\'{"id":"\' || events.id || \'","pubkey":"\' || '
+    'events.pubkey || \'","created_at":\' || events.created_at || '
+    '\',"kind":\' || events.kind || \',"tags":\' || events.tags || '
+    '\',"content":\' || json_quote(events.content) || '
+    '\',"sig":"\' || events.sig || \'"}\'';
+
 /// Runs filtered event queries against the SQLite store.
 ///
 /// Each filter becomes one indexed SELECT with its own limit;
@@ -88,8 +103,8 @@ class SqliteQueries {
           hideGroupMetadata: hideGroupMetadata);
 
   /// Like [queryWithMore] but returns each event's JSON
-  /// already assembled by SQLite (`json_object` plus
-  /// `json(tags)`: tags are stored as JSON text and embedded
+  /// already assembled by SQLite (concatenation, see
+  /// [_eventJson]: tags are stored as JSON text and embedded
   /// without parsing). The REQ handler sends it as is,
   /// skipping the decode/rebuild/encode round trip per row.
   ({List<String> texts, bool? hasMore}) queryTextsWithMore(List<Filter> filters,
@@ -97,11 +112,7 @@ class SqliteQueries {
       Set<String> hideGroups = const {},
       Set<String> hideGroupMetadata = const {}}) {
     final r = _queryWithMore<(String, int, String)>(filters,
-        columns: "events.id, events.created_at, "
-            "json_object('id', events.id, "
-            "'pubkey', events.pubkey, 'created_at', events.created_at, "
-            "'kind', events.kind, 'tags', json(events.tags), "
-            "'content', events.content, 'sig', events.sig) AS text",
+        columns: 'events.id, events.created_at, $_eventJson AS text',
         fromRow: (f) =>
             (f['id'] as String, f['created_at'] as int, f['text'] as String),
         idOf: (e) => e.$1,
@@ -110,6 +121,57 @@ class SqliteQueries {
         hideGroups: hideGroups,
         hideGroupMetadata: hideGroupMetadata);
     return (texts: [for (final e in r.events) e.$3], hasMore: r.hasMore);
+  }
+
+  /// Like [queryTextsWithMore] but each event's JSON as
+  /// UTF-8 bytes (`CAST(... AS BLOB)`), paired with its id,
+  /// in one single query: ids and bytes together instead of
+  /// [queryIdsWithMore] plus [bytesByIds] batches. The REQ
+  /// handler takes this path only when the total limit
+  /// bounds the retained bytes (limit x max message within
+  /// the output queue budget); larger results keep the
+  /// batched ids-then-bytes path so a slow client never
+  /// pins the whole result in memory. The id rides along
+  /// so the handler can revalidate what is left unsent
+  /// after waiting for the queue to drain (an event deleted
+  /// or expired meanwhile is dropped, as in the batched
+  /// path). Same gates, order and `more` hint as
+  /// [queryWithMore].
+  ({List<({String id, Uint8List bytes})> events, bool? hasMore})
+      queryBytesWithMore(List<Filter> filters,
+          {Set<String> authenticated = const {},
+          Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) {
+    final r = _queryWithMore<(String, int, Uint8List)>(filters,
+        columns:
+            'events.id, events.created_at, CAST($_eventJson AS BLOB) AS text',
+        fromRow: (f) =>
+            (f['id'] as String, f['created_at'] as int, f['text'] as Uint8List),
+        idOf: (e) => e.$1,
+        dateOf: (e) => e.$2,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata);
+    return (
+      events: [for (final e in r.events) (id: e.$1, bytes: e.$3)],
+      hasMore: r.hasMore
+    );
+  }
+
+  /// Which of [ids] still exist and have not expired
+  /// (NIP-40): the REQ handler revalidates the unsent tail
+  /// of a single-query reply after a drain wait, matching
+  /// what the batched path gets for free by fetching each
+  /// batch late.
+  Set<String> liveIds(List<String> ids) {
+    if (ids.isEmpty) return const {};
+    final placeholders = List.filled(ids.length, '?').join(', ');
+    final rows = _prepared.selectPrepared(
+        'SELECT events.id AS id FROM events '
+        'WHERE events.id IN ($placeholders) '
+        'AND (events.expiration IS NULL OR events.expiration >= ?)',
+        [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);
+    return {for (final f in rows) f['id'] as String};
   }
 
   /// Like [queryTextsWithMore] but only the ids, in the
@@ -134,8 +196,8 @@ class SqliteQueries {
     return (ids: [for (final e in r.events) e.$1], hasMore: r.hasMore);
   }
 
-  /// JSON text of each event in [ids] (the same `json_object`
-  /// as [queryTextsWithMore]), keyed by id: the handler
+  /// JSON text of each event in [ids] (the same assembled
+  /// JSON as [queryTextsWithMore]), keyed by id: the handler
   /// asks for one batch at a time and sends in the order of
   /// [queryIdsWithMore]. An id deleted — or expired
   /// (NIP-40) — between the query and the batch simply does
@@ -157,13 +219,9 @@ class SqliteQueries {
   Map<String, T> _jsonByIds<T>(List<String> ids, {required bool blob}) {
     if (ids.isEmpty) return const {};
     final placeholders = List.filled(ids.length, '?').join(', ');
-    const eventJson = "json_object('id', events.id, "
-        "'pubkey', events.pubkey, 'created_at', events.created_at, "
-        "'kind', events.kind, 'tags', json(events.tags), "
-        "'content', events.content, 'sig', events.sig)";
     final rows = _prepared.selectPrepared(
         'SELECT events.id AS id, '
-        '${blob ? 'CAST($eventJson AS BLOB)' : eventJson} AS text '
+        '${blob ? 'CAST($_eventJson AS BLOB)' : _eventJson} AS text '
         'FROM events WHERE events.id IN ($placeholders) '
         'AND (events.expiration IS NULL OR events.expiration >= ?)',
         [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);

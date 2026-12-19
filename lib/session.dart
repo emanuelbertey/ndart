@@ -587,6 +587,16 @@ class Session {
   /// (backpressure).
   final outputQueues = <WsConnection, OutputQueue>{};
 
+  /// Worst-case bytes reserved by single-query REQ replies
+  /// in flight per connection (req_handler.dart): the
+  /// handler fetches ids+bytes in one query only while the
+  /// sum of reservations stays within [outputQueueCap], so
+  /// concurrent REQs on one connection cannot pin more
+  /// than the queue budget in fetched-but-unsent events.
+  /// Entries are removed when the reservation returns to
+  /// zero.
+  final reqBytesInFlight = <WsConnection, int>{};
+
   /// Registers a freshly upgraded connection: empty
   /// subscriptions, its IP for the quota and a bounded
   /// outbound pump. A saturated queue (a client that does
