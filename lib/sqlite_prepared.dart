@@ -153,28 +153,65 @@ class PreparedStatements {
     // 3.8 ms (what remains is serializing and storing the
     // event's 2,000 tags). The stored set is the same; only
     // paying for the discard stops.
-    final seen = <(String, String)>{};
-    final useful = <(String, String)>[
-      for (final t in tags)
-        if (t.length >= 2 && t[0].length == 1)
-          if (seen.add((t[0], t[0] == 't' ? t[1].toLowerCase() : t[1])))
-            (t[0], t[0] == 't' ? t[1].toLowerCase() : t[1]),
-    ];
-    if (useful.isEmpty) return;
-    var stmt = _tagInsertsByCount[useful.length];
+    //
+    // The bound parameters are built directly, deduplicating
+    // against them: hashing a (name, value) record into a set
+    // and then flattening a separate useful list cost more
+    // than the scan for the usual tag counts, and `t` values
+    // were lowercased twice. Past 24 useful tags the scan
+    // would turn quadratic on distinct values, so a set
+    // takes over there. Measured AOT with alternating rounds
+    // (.tmp/bench_indextags2056.dart, preparation only, no
+    // SQL): 3 tags ~0.42 -> ~0.24 µs, 20 tags ~3.7 -> ~2.3 µs,
+    // 100 duplicates ~6.7 -> ~3.6 µs, 100 distinct ~18.2 ->
+    // ~16.5 µs and 500 distinct ~84 -> ~69 µs. The rows
+    // inserted, their order and the lowercasing are exactly
+    // as before (test/tags_repetidos_test.dart).
+    final params = <Object?>[];
+    Set<(String, String)>? seen;
+    for (final t in tags) {
+      if (t.length < 2 || t[0].length != 1) continue;
+      final name = t[0];
+      final value = name == 't' ? t[1].toLowerCase() : t[1];
+      final set = seen;
+      if (set != null) {
+        if (!set.add((name, value))) continue;
+      } else {
+        var duplicate = false;
+        for (var i = 1; i < params.length; i += 4) {
+          if (params[i] == name && params[i + 1] == value) {
+            duplicate = true;
+            break;
+          }
+        }
+        if (duplicate) continue;
+        if (params.length >= 24 * 4) {
+          seen = <(String, String)>{
+            for (var i = 1; i < params.length; i += 4)
+              (params[i] as String, params[i + 1] as String),
+            (name, value),
+          };
+        }
+      }
+      params.add(eventId);
+      params.add(name);
+      params.add(value);
+      params.add(createdAt);
+    }
+    if (params.isEmpty) return;
+    final count = params.length ~/ 4;
+    var stmt = _tagInsertsByCount[count];
     if (stmt == null) {
       stmt = _db.prepare(
           'INSERT OR IGNORE INTO event_tags '
           '(event_id, name, value, created_at) VALUES '
-          '${List.filled(useful.length, '(?, ?, ?, ?)').join(', ')}',
+          '${List.filled(count, '(?, ?, ?, ?)').join(', ')}',
           persistent: true);
-      for (final (_, evicted) in _tagInsertsByCount.save(useful.length, stmt)) {
+      for (final (_, evicted) in _tagInsertsByCount.save(count, stmt)) {
         evicted.close();
       }
     }
-    stmt.execute([
-      for (final t in useful) ...[eventId, t.$1, t.$2, createdAt]
-    ]);
+    stmt.execute(params);
   }
 
   /// Deletes an event and its indexed tags by [id], through

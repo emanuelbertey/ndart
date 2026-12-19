@@ -58,4 +58,49 @@ void main() {
     expect(servidos, hasLength(1));
     expect(servidos.single.tags, hasLength(tags.length));
   });
+
+  test('mas de 24 utiles: duplicados a ambos lados del umbral', () async {
+    final dir = await Directory.systemTemp.createTemp('tags_umbral');
+    addTearDown(() => dir.delete(recursive: true));
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(almacen.close);
+
+    // 30 valores distintos cruzan el umbral donde la
+    // deduplicacion pasa de escaneo a set; los repetidos de
+    // despues (incluido el `t` con otra capitalizacion, que
+    // se indexa en minusculas) no agregan filas, y los tags
+    // de nombre largo o sin valor no se indexan.
+    final tags = [
+      for (var i = 0; i < 30; i++) ['e', 'v$i'],
+      ['e', 'v0'],
+      ['e', 'v29'],
+      ['t', 'Bitcoin'],
+      ['t', 'BITCOIN'],
+      ['p', 'v0'],
+      ['alt', 'texto'],
+      ['relay', 'wss://ejemplo.com'],
+      ['q'],
+    ];
+    final evento = Event(
+      id: hexDe('umbral'),
+      pubkey: hexDe('autor'),
+      createdAt: 1700000000,
+      kind: 1,
+      tags: tags,
+      content: 'nota que cruza el umbral',
+      sig: hexDe('sig') + hexDe('sig2'),
+    );
+    expect(almacen.save(evento), isTrue);
+
+    final filas = almacen.db
+        .select('SELECT name, value FROM event_tags ORDER BY name, value');
+    expect(
+      [for (final f in filas) '${f['name']}=${f['value']}'],
+      [
+        for (var i = 0; i < 30; i++) 'e=v$i',
+        'p=v0',
+        't=bitcoin',
+      ]..sort(),
+    );
+  });
 }
