@@ -26,6 +26,7 @@ import 'package:ndart/gift_wrap.dart';
 import 'package:ndart/direct_message.dart';
 import 'package:ndart/channel.dart';
 import 'package:ndart/poll.dart';
+import 'package:ndart/badge.dart';
 import 'dart:convert';
 import 'package:test/test.dart';
 
@@ -1039,5 +1040,127 @@ void main() {
             ],
             content: '')),
         contains('sin tag response'));
+  });
+
+  test('insignias NIP-58: tags sin listas, urls e ids escaneados', () {
+    final coord = '30009:$_hex:gold';
+    // Definición completa bien formada.
+    expect(
+        invalidBadgeReason(_evento(30009, [
+          ['d', 'gold'],
+          ['name', 'Gold'],
+          ['description', 'Brilla'],
+          ['image', 'https://example.com/badge.png', '1024x1024'],
+          ['thumb', 'https://example.com/thumb.png', '256x256'],
+        ])),
+        isNull);
+    // Image gana contra thumb aunque el thumb venga antes.
+    expect(
+        invalidBadgeReason(_evento(30009, [
+          ['thumb', 'mal'],
+          ['image', 'https://example.com/i.png'],
+          ['d', 'gold'],
+        ])),
+        contains('tag thumb'));
+    expect(
+        invalidBadgeReason(_evento(30009, [
+          ['thumb', 'https://example.com/t.png', '0x10'],
+          ['image', 'mal'],
+          ['d', 'gold'],
+        ])),
+        contains('tag image'));
+    // Duplicado de image gana contra la URL rota.
+    expect(
+        invalidBadgeReason(_evento(30009, [
+          ['d', 'gold'],
+          ['image', 'mal'],
+          ['image', 'https://example.com/i.png'],
+        ])),
+        contains('image duplicado'));
+    // Name en blanco (incluido whitespace Unicode) y duplicado.
+    expect(
+        invalidBadgeReason(_evento(30009, [
+          ['d', 'gold'],
+          ['name', '\u00a0'],
+        ])),
+        contains('name vacío'));
+    expect(
+        invalidBadgeReason(_evento(30009, [
+          ['d', 'gold'],
+          ['description', ''],
+          ['name', 'x'],
+          ['name', 'y'],
+        ])),
+        contains('name duplicado'));
+    // Dimensiones con cero inicial no pasan; sin dimensiones sí.
+    expect(
+        invalidBadgeReason(_evento(30009, [
+          ['d', 'gold'],
+          ['image', 'https://example.com/i.png', '01x10'],
+        ])),
+        contains('dimensiones'));
+    expect(
+        invalidBadgeReason(_evento(30009, [
+          ['d', 'gold'],
+          ['image', 'https://example.com/i.png', ''],
+        ])),
+        isNull);
+    // Premio: emisor propio, p con hint; otro emisor no.
+    expect(
+        invalidBadgeReason(_evento(8, [
+          ['a', coord, 'wss://relay.example.com'],
+          ['p', 'b' * 64, 'wss://relay.example.com'],
+        ])),
+        isNull);
+    expect(
+        invalidBadgeReason(_evento(8, [
+          ['a', '30009:${'b' * 64}:gold'],
+          ['p', 'b' * 64],
+        ])),
+        contains('solo lo firma el emisor'));
+    expect(
+        invalidBadgeReason(_evento(8, [
+          ['a', coord],
+          ['p', 'b' * 64, 'https://relay.example.com'],
+        ])),
+        contains('relay hint del tag p'));
+    expect(
+        invalidBadgeReason(_evento(8, [
+          ['a', coord],
+          ['p', 'B' * 64],
+        ])),
+        contains('no es pubkey hex64'));
+    // Perfil: pares a+e, set entero solo en 10008, huérfanos no.
+    expect(
+        invalidBadgeReason(_evento(10008, [
+          ['a', coord, 'wss://relay.example.com'],
+          ['e', 'b' * 64, 'wss://relay.example.com'],
+          ['a', '30008:$_hex:set1'],
+        ])),
+        isNull);
+    expect(
+        invalidBadgeReason(_evento(30008, [
+          ['a', '30008:$_hex:set1'],
+        ])),
+        contains('no es coordenada 30009'));
+    expect(
+        invalidBadgeReason(_evento(10008, [
+          ['a', coord],
+          ['a', '30008:$_hex:set1'],
+        ])),
+        contains('sin su e de premio'));
+    expect(
+        invalidBadgeReason(_evento(10008, [
+          ['e', 'b' * 64],
+        ])),
+        contains('sin su a de definición'));
+    expect(
+        invalidBadgeReason(_evento(10008, [
+          ['a', coord],
+          ['e', 'b' * 64],
+          ['a', '30009:$_hex:silver'],
+          ['e', 'b' * 64],
+        ])),
+        contains('premio e repetido'));
   });
 }
