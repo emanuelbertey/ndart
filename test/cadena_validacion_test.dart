@@ -24,6 +24,7 @@ import 'package:ndart/zap.dart';
 import 'package:ndart/nip44.dart';
 import 'package:ndart/gift_wrap.dart';
 import 'package:ndart/direct_message.dart';
+import 'package:ndart/channel.dart';
 import 'dart:convert';
 import 'package:test/test.dart';
 
@@ -801,5 +802,103 @@ void main() {
           isNull,
           reason: hint);
     }
+  });
+
+  test('canal 40-44: tags sin listas, hex64 y hint escaneados', () {
+    const hint = 'wss://relay.example.com';
+    // 42 completo: root + reply + p, todos con hint.
+    expect(
+        invalidChannelReason(_evento(42, [
+          ['e', _hex, hint, 'root'],
+          ['e', 'c' * 64, hint, 'reply'],
+          ['p', 'd' * 64, hint],
+        ])),
+        isNull);
+    // 41/43/44 bien formados.
+    expect(
+        invalidChannelReason(_evento(
+            41,
+            [
+              ['e', _hex, hint]
+            ],
+            content: '{"name":"general"}')),
+        isNull);
+    expect(
+        invalidChannelReason(_evento(
+            43,
+            [
+              ['e', _hex, hint]
+            ],
+            content: '')),
+        isNull);
+    expect(
+        invalidChannelReason(_evento(
+            44,
+            [
+              ['p', _hex, hint]
+            ],
+            content: '{"reason":"spam"}')),
+        isNull);
+    // Precedencia: estructura antes que hex (dos root con
+    // id roto sigue siendo error de estructura), hex antes
+    // que reply==canal, reply==canal antes que p roto.
+    expect(
+        invalidChannelReason(_evento(42, [
+          ['e', 'zz', hint, 'root'],
+          ['e', _hex, hint, 'root'],
+        ])),
+        contains('root'));
+    expect(
+        invalidChannelReason(_evento(42, [
+          ['e', _hex, hint, 'root'],
+          ['e', _hex, hint, 'reply'],
+          ['p', 'zz', hint],
+        ])),
+        contains('no puede ser el canal'));
+    // Hex en mayúsculas y hint https rechazan; hint fuera
+    // de la forma común cae a Uri.tryParse como antes.
+    expect(
+        invalidChannelReason(_evento(42, [
+          ['e', 'A' * 64, hint, 'root']
+        ])),
+        contains('hex64'));
+    expect(
+        invalidChannelReason(_evento(42, [
+          ['e', _hex, 'https://relay.example.com', 'root']
+        ])),
+        contains('relay hint'));
+    expect(
+        invalidChannelReason(_evento(42, [
+          ['e', _hex, 'WSS://relay.example.com', 'root']
+        ])),
+        isNull);
+    // Content solo whitespace (incluido U+00A0/U+2003, del
+    // conjunto de trim) rechaza en 42 y pasa como sin
+    // reason en 43.
+    expect(
+        invalidChannelReason(_evento(
+            42,
+            [
+              ['e', _hex, '', 'root']
+            ],
+            content: '\u00a0\u2003')),
+        contains('sin content'));
+    expect(
+        invalidChannelReason(_evento(
+            43,
+            [
+              ['e', _hex, hint]
+            ],
+            content: '\u00a0\u2003')),
+        isNull);
+    // Dos p en 44 y cero e en 43 rechazan.
+    expect(
+        invalidChannelReason(_evento(44, [
+          ['p', _hex, hint],
+          ['p', 'c' * 64, hint],
+        ])),
+        contains('exactamente un tag p'));
+    expect(invalidChannelReason(_evento(43, [])),
+        contains('exactamente un tag e'));
   });
 }

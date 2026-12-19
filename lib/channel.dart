@@ -19,25 +19,42 @@
 library;
 
 import 'event.dart';
+import 'hex.dart';
 import 'limits.dart';
+import 'relay_url.dart';
 
-final _hex64 = RegExp(r'^[0-9a-f]{64}$');
-
-bool _isValidRelayUrl(String value) {
-  final uri = Uri.tryParse(value);
-  return uri != null &&
-      (uri.scheme == 'ws' || uri.scheme == 'wss') &&
-      uri.host.isNotEmpty;
+/// Whether [value] is empty after `trim`, scanned without
+/// copying it. The character set is exactly Dart's `trim`
+/// set, swept against `trim().isEmpty` over the whole BMP
+/// (.tmp/bench_channel1743.dart). Scanning stops at the
+/// first non-whitespace character, so ordinary content
+/// costs one look.
+bool _isBlank(String value) {
+  for (var i = 0; i < value.length; i++) {
+    final c = value.codeUnitAt(i);
+    final space = c == 0x20 ||
+        (c >= 0x09 && c <= 0x0d) ||
+        c == 0x85 ||
+        c == 0xa0 ||
+        c == 0x1680 ||
+        (c >= 0x2000 && c <= 0x200a) ||
+        c == 0x2028 ||
+        c == 0x2029 ||
+        c == 0x202f ||
+        c == 0x205f ||
+        c == 0x3000 ||
+        c == 0xfeff;
+    if (!space) return false;
+  }
+  return true;
 }
 
-List<List<String>> _tags(Event event, String name) => [
-      for (final t in event.tags)
-        if (t.isNotEmpty && t[0] == name) t
-    ];
-
 /// Relay hint of an e/p tag (position 3): empty or ws(s).
+/// The shared [isValidRelayUrl] scan accepts the common
+/// shape in place and falls back to `Uri.tryParse`
+/// outside it, so acceptance is unchanged.
 bool _isValidHint(List<String> tag) =>
-    tag.length < 3 || tag[2].isEmpty || _isValidRelayUrl(tag[2]);
+    tag.length < 3 || tag[2].isEmpty || isValidRelayUrl(tag[2]);
 
 /// Channel JSON object content (40/41): non-empty `name`,
 /// `about`/`picture` strings when present, picture http(s)
@@ -56,7 +73,7 @@ String? _metadataReason(Event event) {
         'ser un objeto JSON (NIP-28)';
   }
   final name = decoded['name'];
-  if (name is! String || name.trim().isEmpty) {
+  if (name is! String || _isBlank(name)) {
     return 'invalid: canal kind ${event.kind} sin name no '
         'vacío en el JSON (NIP-28)';
   }
@@ -85,7 +102,7 @@ String? _metadataReason(Event event) {
 /// Content of 43/44: empty or a JSON object with a string
 /// `reason`.
 String? _reasonContentReason(Event event) {
-  if (event.content.trim().isEmpty) return null;
+  if (_isBlank(event.content)) return null;
   Object? decoded;
   try {
     decoded = boundedJsonDecode(event.content);
@@ -106,15 +123,27 @@ String? _reasonContentReason(Event event) {
 }
 
 /// Exactly one hex64 `e` tag with a valid hint (41 and 43).
+/// The tag list is walked in place counting matches and
+/// remembering the first, instead of building a fresh list
+/// per lookup, and the id is scanned with [isLowercaseHex]
+/// instead of a hex64 RegExp: a kind 43 with one hinted
+/// `e` measured ~1.76 -> ~0.20 us, AOT, alternating rounds
+/// (.tmp/bench_channel1743.dart, which also sweeps old
+/// against new over 193,996 cases with the same reasons).
 String? _singleEReason(Event event, String target) {
-  final eTags = _tags(event, 'e');
-  if (eTags.length != 1 ||
-      eTags.single.length < 2 ||
-      !_hex64.hasMatch(eTags.single[1])) {
+  var count = 0;
+  List<String>? single;
+  for (final t in event.tags) {
+    if (t.isNotEmpty && t[0] == 'e') {
+      count++;
+      single ??= t;
+    }
+  }
+  if (count != 1 || single!.length < 2 || !isLowercaseHex(single[1], 64)) {
     return 'invalid: kind ${event.kind} exige exactamente un '
         'tag e con el id hex64 $target (NIP-28)';
   }
-  if (!_isValidHint(eTags.single)) {
+  if (!_isValidHint(single)) {
     return 'invalid: relay hint del tag e kind ${event.kind} '
         'no es ws(s) (NIP-28)';
   }
@@ -123,29 +152,44 @@ String? _singleEReason(Event event, String target) {
 
 /// Kind 42 message: non-empty content, one `root` `e` to
 /// the channel, at most one `reply` `e` to another message,
-/// hex64 `p` tags.
+/// hex64 `p` tags. Counts and the root/reply tags are
+/// collected walking the tag list in place (the old code
+/// built four lists: `e` tags, roots, replies, `p` tags)
+/// and ids are scanned instead of RegExp-matched, keeping
+/// the same rejection precedence: structure first, then
+/// each `e` id/hint in tag order, then reply-is-channel,
+/// then the `p` tags. Root+reply+one `p`, all hinted,
+/// measured ~5.58 -> ~0.76 us and root plus ten hinted
+/// `p` tags ~19.7 -> ~2.2 us, AOT, alternating rounds
+/// (.tmp/bench_channel1743.dart).
 String? _messageReason(Event event) {
-  if (event.content.trim().isEmpty) {
+  if (_isBlank(event.content)) {
     return 'invalid: mensaje de canal kind 42 sin content '
         '(NIP-28)';
   }
-  final eTags = _tags(event, 'e');
-  final roots = [
-    for (final t in eTags)
-      if (t.length >= 4 && t[3] == 'root') t
-  ];
-  final replies = [
-    for (final t in eTags)
-      if (t.length >= 4 && t[3] == 'reply') t
-  ];
-  if (roots.length != 1 ||
-      replies.length > 1 ||
-      eTags.length != roots.length + replies.length) {
+  var eCount = 0;
+  var rootCount = 0;
+  var replyCount = 0;
+  List<String>? root;
+  List<String>? reply;
+  for (final t in event.tags) {
+    if (t.isEmpty || t[0] != 'e') continue;
+    eCount++;
+    if (t.length >= 4 && t[3] == 'root') {
+      rootCount++;
+      root ??= t;
+    } else if (t.length >= 4 && t[3] == 'reply') {
+      replyCount++;
+      reply ??= t;
+    }
+  }
+  if (rootCount != 1 || replyCount > 1 || eCount != rootCount + replyCount) {
     return 'invalid: mensaje kind 42 exige un tag e root al '
         'canal y a lo sumo un e reply (NIP-28)';
   }
-  for (final t in eTags) {
-    if (t.length < 2 || !_hex64.hasMatch(t[1])) {
+  for (final t in event.tags) {
+    if (t.isEmpty || t[0] != 'e') continue;
+    if (t.length < 2 || !isLowercaseHex(t[1], 64)) {
       return 'invalid: tag e del mensaje kind 42 no es id '
           'hex64 (NIP-28)';
     }
@@ -154,12 +198,13 @@ String? _messageReason(Event event) {
           'ws(s) (NIP-28)';
     }
   }
-  if (replies.isNotEmpty && replies.single[1] == roots.single[1]) {
+  if (reply != null && reply[1] == root![1]) {
     return 'invalid: el e reply del mensaje kind 42 no puede '
         'ser el canal (NIP-28)';
   }
-  for (final t in _tags(event, 'p')) {
-    if (t.length < 2 || !_hex64.hasMatch(t[1]) || !_isValidHint(t)) {
+  for (final t in event.tags) {
+    if (t.isEmpty || t[0] != 'p') continue;
+    if (t.length < 2 || !isLowercaseHex(t[1], 64) || !_isValidHint(t)) {
       return 'invalid: tag p del mensaje kind 42 no es pubkey '
           'hex64 con hint ws(s) (NIP-28)';
     }
@@ -184,11 +229,18 @@ String? invalidChannelReason(Event event) {
       return _singleEReason(event, 'del mensaje a ocultar') ??
           _reasonContentReason(event);
     case 44:
-      final pTags = _tags(event, 'p');
-      if (pTags.length != 1 ||
-          pTags.single.length < 2 ||
-          !_hex64.hasMatch(pTags.single[1]) ||
-          !_isValidHint(pTags.single)) {
+      var count = 0;
+      List<String>? single;
+      for (final t in event.tags) {
+        if (t.isNotEmpty && t[0] == 'p') {
+          count++;
+          single ??= t;
+        }
+      }
+      if (count != 1 ||
+          single!.length < 2 ||
+          !isLowercaseHex(single[1], 64) ||
+          !_isValidHint(single)) {
         return 'invalid: kind 44 exige exactamente un tag p con '
             'la pubkey hex64 a silenciar (NIP-28)';
       }

@@ -1,7 +1,7 @@
 /// Whether a string is a ws/wss relay URL with a host,
 /// shared by the validators that check relay hints
 /// (contacts kind 3, gift wrap 1059/21059, direct message
-/// kind 4).
+/// kind 4, channel kinds 41-44).
 library;
 
 /// Whether [text] is a ws/wss URL with a host. The common
