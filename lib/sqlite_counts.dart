@@ -369,8 +369,12 @@ class SqliteCounts {
   /// before counting (limits.dart, expiredPurgeBatch).
   int get totalCount {
     _purgeExpired(null, expiredPurgeBatch);
+    // Unary `+` as in sql_query.dart: same count, but the
+    // scan stays on the covering expiration index instead
+    // of the MULTI-INDEX OR (~865 -> ~495 us over 13,000
+    // events, .tmp/diag_or.dart).
     return _prepared.selectPrepared(
-        'SELECT COUNT(*) AS c FROM events WHERE expiration IS NULL '
+        'SELECT COUNT(*) AS c FROM events WHERE +expiration IS NULL '
         'OR expiration >= ?',
         [DateTime.now().millisecondsSinceEpoch ~/ 1000]).first['c'] as int;
   }

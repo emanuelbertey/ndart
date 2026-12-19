@@ -296,7 +296,10 @@ void main() {
       // filtro, cachea los placeholders por cantidad y arma
       // las variantes agregando el sufijo LIKE repetido: la
       // salida tiene que ser byte a byte la de antes.
-      const expiracion = '(events.expiration IS NULL OR '
+      // Unary `+`: same condition, but that term is not
+      // indexable, so no MULTI-INDEX OR over expiration
+      // (sql_query.dart, test/expiration_plan_test.dart).
+      const expiracion = '(+events.expiration IS NULL OR '
           'events.expiration >= ?)';
       const like = "events.content LIKE ? ESCAPE '\\'";
       final q = filterToSql(

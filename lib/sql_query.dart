@@ -256,8 +256,19 @@ SqlQuery filterToSql(Filter f, {int? nowSeconds}) {
   // (see above). `events.expiration` is qualified: the tag
   // query JOINs event_tags and the bare name would be
   // ambiguous if that table gained a same-named column.
+  // The unary `+` is a no-op on the value but keeps that
+  // term from being indexable, so SQLite cannot pick the
+  // MULTI-INDEX OR over idx_events_expiration: with a
+  // small LIMIT on a broad filter (no kinds/authors/tags)
+  // it materialized every row and sorted with a temp
+  // B-tree instead of walking idx_events_created and
+  // stopping at the limit — latest_1 over 13,000 events
+  // cost ~5,990 us in process against ~20 with the `+`,
+  // same rows either way (.tmp/bench_marcas.dart,
+  // .tmp/diag_or.dart; kind/author/tag/count shapes were
+  // unchanged within noise).
   final cond = <String>[
-    '(events.expiration IS NULL OR events.expiration >= ?)'
+    '(+events.expiration IS NULL OR events.expiration >= ?)'
   ];
   final params = <Object?>[now];
   if (f.ids != null) _prefixes(cond, params, 'id', f.ids!);
