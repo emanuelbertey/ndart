@@ -179,6 +179,48 @@ void main() {
         1893456000);
   });
 
+  test('hashtag: todo espacio de \\s rechaza, el resto pasa', () {
+    // El conjunto exacto del RegExp \s que el escaneo manual
+    // reemplaza (profile.dart): cada uno dentro del hashtag
+    // rechaza; caracteres parecidos que no son \s pasan.
+    const espacios = [
+      0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0xa0, 0x1680, //
+      0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006,
+      0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f,
+      0x205f, 0x3000, 0xfeff,
+    ];
+    for (final c in espacios) {
+      final tag = 'a${String.fromCharCode(c)}b';
+      expect(
+          invalidProfileReason(_evento(1, [
+            ['t', tag]
+          ])),
+          isNotNull,
+          reason: 'U+${c.toRadixString(16)}');
+    }
+    for (final c in [0x00ad, 0x180e, 0x200b, 0x200c, 0x2060]) {
+      final tag = 'a${String.fromCharCode(c)}b';
+      expect(
+          invalidProfileReason(_evento(1, [
+            ['t', tag]
+          ])),
+          isNull,
+          reason: 'U+${c.toRadixString(16)}');
+    }
+    // Las excepciones de kind siguen: 2003 t es categoría
+    // libre y 30315 r es cualquier URI.
+    expect(
+        invalidProfileReason(_evento(2003, [
+          ['t', 'con espacio']
+        ])),
+        isNull);
+    expect(
+        invalidProfileReason(_evento(30315, [
+          ['r', 'spotify:track:abc']
+        ])),
+        isNull);
+  });
+
   test('el kind propio se valida entero sin el tag especial', () {
     // 9041 sin amount/relays, 1985 sin l, 31989 sin d: la
     // guarda por tag no los deja pasar.

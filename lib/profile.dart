@@ -51,10 +51,37 @@ import 'event.dart';
 import 'git.dart';
 import 'limits.dart';
 
-/// Compiled once: building the RegExp for every `t` tag
-/// cost more than the rest of the validation chain for a
-/// typical note (banco/bench_cadena_validacion.dart).
-final _espacios = RegExp(r'\s');
+/// Whether [value] contains whitespace, with exactly the
+/// character set of the RegExp `\s` this replaces (the
+/// ECMAScript set: tab..CR, space, NBSP, Ogham space,
+/// U+2000..U+200A, line/paragraph separator, narrow NBSP,
+/// medium mathematical space, ideographic space and the
+/// BOM). The compiled RegExp was still the most expensive
+/// check on a typical note: `contains` on it cost ~0.5 us
+/// for a short hashtag and ~9.3 us for a 100-character one,
+/// against ~0.03 and ~0.3 us for this scan, AOT, alternating
+/// rounds (.tmp/bench_profile1356.dart, which also sweeps
+/// the whole BMP against the RegExp). Every `t` tag of
+/// every event pays this.
+bool _hasWhitespace(String value) {
+  for (var i = 0; i < value.length; i++) {
+    final c = value.codeUnitAt(i);
+    if (c <= 0x20) {
+      if (c == 0x20 || (c >= 0x09 && c <= 0x0d)) return true;
+    } else if (c == 0xa0 ||
+        c == 0x1680 ||
+        (c >= 0x2000 && c <= 0x200a) ||
+        c == 0x2028 ||
+        c == 0x2029 ||
+        c == 0x202f ||
+        c == 0x205f ||
+        c == 0x3000 ||
+        c == 0xfeff) {
+      return true;
+    }
+  }
+  return false;
+}
 
 const _camposTexto = {
   'name',
@@ -89,30 +116,31 @@ String? invalidProfileReason(Event event) {
   if (event.kind == 0) {
     final motivo = _motivoKind0(event);
     if (motivo != null) return motivo;
-  } else if (!event.hasTag('t') && !event.hasTag('r')) {
+  }
+  if (!event.hasTag('t') && !event.hasTag('r')) {
     return null;
   }
+  // The kind exceptions are decided once, not per tag (the
+  // git-kind set lookup included): 30382's t is the common
+  // topic of the NIP-85 assertion (free-form string,
+  // already validated in assertions.dart), and the other
+  // exceptions are listed in the library documentation.
+  final git = isKindGit(event.kind);
+  final tApplies = event.kind != 2003 && event.kind != 30382 && !git;
+  final rApplies = event.kind != 10002 &&
+      event.kind != 10067 &&
+      event.kind != 37516 &&
+      event.kind != 30315 &&
+      event.kind != 9802 &&
+      !git;
   for (final t in event.tags) {
     if (t.isEmpty) continue;
-    // 30382: t is the common topic of the NIP-85 assertion
-    // (free-form string), already validated in
-    // assertions.dart.
-    if (t[0] == 't' &&
-        event.kind != 2003 &&
-        event.kind != 30382 &&
-        !isKindGit(event.kind)) {
-      if (t.length < 2 || t[1].isEmpty || t[1].contains(_espacios)) {
+    if (tApplies && t[0] == 't') {
+      if (t.length < 2 || t[1].isEmpty || _hasWhitespace(t[1])) {
         return 'invalid: tag t debe ser hashtag sin espacios '
             '(NIP-24)';
       }
-    }
-    if (t[0] == 'r' &&
-        event.kind != 10002 &&
-        event.kind != 10067 &&
-        event.kind != 37516 &&
-        event.kind != 30315 &&
-        event.kind != 9802 &&
-        !isKindGit(event.kind)) {
+    } else if (rApplies && t[0] == 'r') {
       if (t.length < 2 || !_urlWebValida(t[1])) {
         return 'invalid: tag r debe ser URL web http(s) '
             '(NIP-24)';
