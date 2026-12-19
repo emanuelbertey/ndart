@@ -1,9 +1,9 @@
 /// Per-connection output queue with real backpressure:
-/// messages are queued here already as UTF-8 bytes and an
-/// `async*` pump hands them to the connection
+/// messages are queued here already as UTF-8 bytes and a
+/// pump loop hands them to the connection
 /// (ws_connection.dart), which waits for the socket to drain
 /// every 256 KiB without flushing, so it stops pulling from
-/// the generator when the client is not reading. That way
+/// the queue when the client is not reading. That way
 /// what is queued but undelivered can be counted and bounded;
 /// writing straight to the socket without waiting for drain
 /// would pile up without limit (see limits.dart,
@@ -54,24 +54,42 @@ class OutputQueue {
   /// Starts the pump toward [ws]. The future is kept so callers
   /// can wait for what is queued to go out before closing.
   void pump(WsConnection ws) {
-    _pump = ws.addStream(_stream());
+    _pump = _run(ws);
   }
 
   /// Completes when the pump started by [pump] finishes
   /// (already complete if the pump never started).
   Future<void> get pumpDone => _pump ?? Future<void>.value();
 
-  Stream<Uint8List> _stream() async* {
-    while (!_closed) {
-      if (_queue.isEmpty) {
-        _hasData = Completer<void>();
-        await _hasData!.future;
-        continue;
+  /// Hands queued payloads to [ws] in order until the queue
+  /// closes or the connection does. A direct loop instead of
+  /// an `async*` generator feeding an `await for`: that pair
+  /// paid about 0.4 us of microtask hops per outgoing
+  /// message against about 0.04 us here, AOT, burst of
+  /// 100,000 messages, median of 7 rounds
+  /// (.tmp/bench_pump1156.dart). Same accounting (bytes leave
+  /// [_bytes] when handed to the socket), same flush points
+  /// (WsConnection.writeTextFrame) and same ending: a final
+  /// flush only when the connection is still open.
+  Future<void> _run(WsConnection ws) async {
+    try {
+      while (!_closed) {
+        if (_queue.isEmpty) {
+          _hasData = Completer<void>();
+          await _hasData!.future;
+          continue;
+        }
+        final bytes = _queue.removeFirst();
+        _bytes -= bytes.length;
+        _notifyDrain();
+        if (ws.closed) break;
+        final flush = ws.writeTextFrame(bytes);
+        if (flush != null) await flush;
       }
-      final bytes = _queue.removeFirst();
-      _bytes -= bytes.length;
-      _notifyDrain();
-      yield bytes;
+      if (!ws.closed) await ws.flushSocket();
+    } catch (_) {
+      // Socket cut mid-pump: the end is signalled on messages
+      // and the queue was already dropped when forgotten.
     }
   }
 
@@ -112,7 +130,7 @@ class OutputQueue {
     }
   }
 
-  /// Drops what is queued and ends the stream. What was already
+  /// Drops what is queued and ends the pump. What was already
   /// handed to the socket (bounded by the pump flush) stays
   /// until the client drains it or the ping cuts it off.
   void close() {

@@ -35,9 +35,9 @@ import 'limits.dart'
 const _guid = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 /// Bytes written without flushing before waiting for drain in
-/// [WsConnection.addStream]: bounds what the socket buffer can
-/// pile up above the output queue (output_queue.dart) without
-/// paying a flush per message.
+/// [WsConnection.writeTextFrame]: bounds what the socket
+/// buffer can pile up above the output queue
+/// (output_queue.dart) without paying a flush per message.
 const _flushThreshold = 256 * 1024;
 
 /// Live input chunks before merging them into one (see the
@@ -189,31 +189,41 @@ class WsConnection {
     }
   }
 
-  /// Output-queue pump: writes each payload (already UTF-8
-  /// bytes, output_queue.dart) as one frame and waits for drain
-  /// every [_flushThreshold] bytes, so the socket buffer does
-  /// not pile up above the bounded queue (with `add` and no
-  /// flush, dart:io accumulates without limit; see
-  /// output_queue.dart). Ends when the stream ends or the
-  /// connection closes.
-  Future<void> addStream(Stream<Uint8List> stream) async {
-    var unflushed = 0;
-    try {
-      await for (final bytes in stream) {
-        if (_closed) break;
-        _writeFrame(0x1, bytes);
-        unflushed += bytes.length;
-        if (unflushed >= _flushThreshold) {
-          unflushed = 0;
-          await _socket.flush();
-        }
-      }
-      if (!_closed) await _socket.flush();
-    } catch (_) {
-      // Socket cut mid-pump: the end is signalled on messages
-      // and the queue was already dropped when forgotten.
+  /// Whether closing has started (see [_closed]).
+  bool get closed => _closed;
+
+  /// Bytes handed to the socket since the last flush the
+  /// output-queue pump waited on (see [writeTextFrame]).
+  var _unflushed = 0;
+
+  /// Writes [bytes] (already UTF-8, output_queue.dart) as one
+  /// text frame for the output-queue pump. Returns the flush
+  /// future to wait on when [_flushThreshold] bytes have piled
+  /// up without draining, so the socket buffer does not grow
+  /// above the bounded queue (with `add` and no flush, dart:io
+  /// accumulates without limit; see output_queue.dart), or
+  /// null when the pump may keep writing right away. The pump
+  /// used to hand the payloads over through an `async*`
+  /// generator and an `await for`, which cost about 0.4 us of
+  /// microtask hops per outgoing message (every REQ event,
+  /// every broadcast copy, every OK) against about 0.04 us
+  /// for the direct loop, AOT, burst of 100,000 messages,
+  /// median of 7 rounds (.tmp/bench_pump1156.dart). Same
+  /// frames, same order, same flush points.
+  Future<void>? writeTextFrame(Uint8List bytes) {
+    _writeFrame(0x1, bytes);
+    _unflushed += bytes.length;
+    if (_unflushed >= _flushThreshold) {
+      _unflushed = 0;
+      return _socket.flush();
     }
+    return null;
   }
+
+  /// Flushes the socket; the output-queue pump calls it when
+  /// it ends with the connection still open, as the old
+  /// stream pump did.
+  Future<void> flushSocket() => _socket.flush();
 
   /// Orderly close: sends the close frame with [code] and
   /// [reason], waits for it to go out (capped, so a slow
