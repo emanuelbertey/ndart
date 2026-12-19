@@ -7,8 +7,13 @@ import 'package:ndart/relay_config.dart';
 import 'package:ndart/identity.dart';
 import 'package:ndart/relay.dart';
 import 'package:ndart/config_path.dart';
+import 'package:ndart/cli.dart';
+import 'package:ndart/console.dart';
 
 /// Usage: ndart [port] [sqlite_path] [identity_path]
+///        ndart ban/unban NPUB [sqlite_path] [reason...]
+///        ndart list [sqlite_path]
+///        ndart help
 ///
 /// Everything adjustable lives in relay.toml (RELAY_CONFIG,
 /// ./relay.toml, next to the executable or in its parent
@@ -19,6 +24,13 @@ import 'package:ndart/config_path.dart';
 /// put your own TLS proxy in front and declare the public
 /// address in [server] url.
 Future<void> main(List<String> args) async {
+  // Moderation commands run and exit without listening;
+  // anything else (no args, a port, ...) starts the relay
+  // exactly as before. See cli.dart.
+  if (args.isNotEmpty && cliCommands.contains(args.first)) {
+    exitCode = runCli(args);
+    return;
+  }
   final positional = [
     for (final a in args)
       if (!a.startsWith('--')) a,
@@ -130,7 +142,16 @@ Future<void> _run(List<String> args, {bool migratePlaintext = false}) async {
           '${config.publicationRelays.join(', ')}' : 'apagada '
           '(auto_push=false)'}');
   stdout.writeln('Ctrl+C para detener.');
+  // Interactive console on stdin (help, ip_list, nip_list,
+  // stats, npub_stats, ban_list, ban, unban): session data
+  // in memory only. Only with a real terminal, so piped
+  // runs and services behave exactly as before.
+  final console = stdin.hasTerminal ? attachRelayConsole(relay.session) : null;
+  if (console != null) {
+    stdout.writeln('consola: escribí help para ver los comandos');
+  }
   await ProcessSignal.sigint.watch().first;
+  await console?.cancel();
   await relay.stop();
   store.close();
 }

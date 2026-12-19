@@ -231,6 +231,10 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message) {
 /// the state/time gates and the group module still run.
 void _process(Session session, WsConnection ws, Event event,
     {bool exactDuplicate = false}) {
+  // Session statistics: verified events received, counted
+  // before the gates so a banned author's traffic still
+  // shows in npub_stats (that is who the operator bans).
+  session.stats.noteEvent(event.pubkey, event.kind);
   if (!passesEventGates(session, ws, event)) return;
   final g = session.management;
   if (!exactDuplicate) {

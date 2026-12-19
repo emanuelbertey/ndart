@@ -22,6 +22,7 @@ import 'verification_pool.dart';
 import 'cache_lru.dart';
 import 'relay_config.dart';
 import 'pakrr.dart';
+import 'session_stats.dart';
 
 /// A live subscription: connection, subId and its filters.
 /// This is the reference kept by the id/kind/author/tag
@@ -73,7 +74,24 @@ class Session {
         globalGroupCache = groupCacheFor(store, config ?? RelayConfig.current),
         management = Management(store.db, store.prepared),
         verificationPool = VerificationPool(
-            workers: verificationWorkers, queueCap: verificationQueueCap);
+            workers: verificationWorkers, queueCap: verificationQueueCap) {
+    // [moderation] in relay.toml: seed the NIP-86 lists at
+    // startup. Insert-if-absent, so restarts never duplicate
+    // and a reason set through the RPC survives. Removing a
+    // line from relay.toml does NOT unban by itself (the
+    // entry persists in SQLite): unban through the CLI or
+    // the NIP-86 RPC, and drop the line so it is not
+    // re-added on the next start.
+    for (final pubkey in this.config.bannedPubkeys) {
+      management.addToListIfAbsent('banpubkey', pubkey, 'relay.toml');
+    }
+    for (final id in this.config.bannedEvents) {
+      management.addToListIfAbsent('banevent', id, 'relay.toml');
+    }
+    for (final kind in this.config.disallowedKinds) {
+      management.addToListIfAbsent('disallowkind', '$kind', 'relay.toml');
+    }
+  }
 
   /// The SQLite event store behind this relay.
   final SqliteStore store;
@@ -87,6 +105,11 @@ class Session {
 
   /// The NIP-86/43/62 management state kept in SQLite.
   final Management management;
+
+  /// In-memory statistics of this session (IPs, kinds and
+  /// authors seen, periodic records): console only, never
+  /// written to disk. See session_stats.dart.
+  final SessionStats stats = SessionStats();
 
   /// The effective configuration (relay.toml plus
   /// environment): NIP-11 identity, per-cache MB budgets
@@ -569,6 +592,7 @@ class Session {
   /// outbound pump. A saturated queue (a client that does
   /// not read) drops that connection and cools its IP down.
   void register(WsConnection ws, String ip) {
+    stats.noteConnect(ip);
     clients[ws] = {};
     ips[ws] = ip;
     late final OutputQueue queue;

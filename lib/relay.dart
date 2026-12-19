@@ -48,11 +48,13 @@ class RelayNostr {
   /// configuration loaded from `relay.toml` is used.
   /// [pingInterval] and [idleHttp] tune the WebSocket ping
   /// and the HTTP idle timeout. Every [consoleStatsInterval]
-  /// (30 minutes by default; zero disables it) one console
-  /// line reports total events, events added since the
-  /// previous line and distinct connected IPs; lines go to
-  /// [consoleLog], standard output by default, and are
-  /// never exposed over HTTP or in NIP-11.
+  /// (30 minutes by default; zero disables it) one record
+  /// of total events, events added since the previous
+  /// record and distinct connected IPs is kept in the
+  /// in-memory session statistics, readable with the
+  /// console `stats` command. Nothing is printed, nothing
+  /// is written to disk, and it is never exposed over
+  /// HTTP or in NIP-11.
   RelayNostr(SqliteStore store,
       {this.identity,
       Set<String>? admins,
@@ -73,8 +75,7 @@ class RelayNostr {
       int eventChainCap = maxEventChain,
       this.pingInterval = wsPingInterval,
       this.idleHttp = httpIdleInterval,
-      Duration consoleStatsInterval = const Duration(minutes: 30),
-      void Function(String line)? consoleLog})
+      Duration consoleStatsInterval = const Duration(minutes: 30)})
       : session = Session(store,
             identity: identity,
             admins: admins,
@@ -97,10 +98,11 @@ class RelayNostr {
             (config ?? RelayConfig.current).copyWith(publicUrl: publicUrl),
             identity) {
     consoleStats = ConsoleStats(
+        stats: session.stats,
         totalEvents: () => session.store.totalCount,
         distinctConnectedIps: () => session.distinctConnectedIps,
-        interval: consoleStatsInterval,
-        log: consoleLog);
+        connections: () => session.clients.length,
+        interval: consoleStatsInterval);
   }
 
   /// Shared relay state: connected clients, subscriptions,
@@ -111,9 +113,9 @@ class RelayNostr {
   /// [publication] auto_push = true in relay.toml.
   final RelayPublication publication;
 
-  /// Periodic console statistics line (total events, new
-  /// events, distinct connected IPs), started by [listen]
-  /// and stopped by [stop]. Console only.
+  /// Periodic session statistics recorder (total events,
+  /// new events, distinct connected IPs, in memory only),
+  /// started by [listen] and stopped by [stop].
   late final ConsoleStats consoleStats;
 
   /// WebSocket ping interval used to drop dead connections
@@ -155,7 +157,8 @@ class RelayNostr {
     // Own NIP-65/66 announcements: only if auto_push = true
     // in the TOML.
     publication.start();
-    // Console statistics line every consoleStatsInterval.
+    // Session statistics record every consoleStatsInterval
+    // (in memory only, nothing printed).
     consoleStats.start();
   }
 

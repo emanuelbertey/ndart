@@ -107,3 +107,16 @@ interval_seconds = 3600
 # longer once, to derive the key.
 encryption = "none"
 key_env = "NDART_DB_KEY"
+
+[moderation]
+# Bans seeded at startup into the NIP-86 lists. Pubkeys
+# accept npub or hex, events accept note or hex; invalid
+# entries warn at startup and are ignored, never a crash.
+# Removing a line here does NOT unban by itself: the entry
+# persists in SQLite. Unban with `ndart unban <npub>` (or
+# the NIP-86 RPC) and drop the line so it is not re-added
+# on the next start. `ndart list` shows the current lists.
+banned_pubkeys = []
+# banned_pubkeys = ["npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqzqujme"]
+banned_events = []
+disallowed_kinds = []

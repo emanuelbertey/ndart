@@ -128,6 +128,17 @@ Sections:
 - `[database]` — optional at-rest encryption of the SQLite
   file (see below).
 - `[publication]` — optional NIP-65/66 self-announcement.
+- `[moderation]` — banned pubkeys (npub or hex), banned
+  events (note or hex) and disallowed kinds, seeded into
+  the NIP-86 lists at startup. The same lists are managed
+  from the command line on the relay database:
+  `ndart ban|unban <npub|hex> [db] [reason]`, `ndart list
+  [db]`, `ndart help` (no command starts the relay).
+  While it runs, the console on stdin (`help`, `ip_list`,
+  `nip_list`, `stats [n]`, `npub_stats`, `ban_list`,
+  `ban <id|npub>`, `unban <id|npub>`) shows the live
+  session in memory; the 30-minute statistics records
+  are kept in memory only, never printed or saved.
   `auto_push = false` (the default) means the relay publishes
   nothing outside. With `true`, it signs its relay list
   (kind 10002), self-monitoring (30166) and announcement

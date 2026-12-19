@@ -38,5 +38,7 @@ export 'pakrr.dart'
         pakrrWriteRelays,
         parsePakrrTxtRecords;
 export 'relay.dart' show RelayNostr;
+export 'console.dart' show RelayConsole, attachRelayConsole, consoleHelp;
+export 'session_stats.dart' show SessionStats, StatsRecord;
 export 'relay_config.dart' show parseToml;
 export 'config_path.dart' show resolveConfigPath;

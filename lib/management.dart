@@ -97,6 +97,19 @@ class Management {
     _listCaches[type]?.add(key);
   }
 
+  /// Adds [key] to the list named [type] only when absent,
+  /// keeping any existing entry (and its reason) untouched.
+  /// Used for the relay.toml moderation lists at startup:
+  /// restarting never duplicates an entry nor overwrites a
+  /// reason set through the NIP-86 RPC.
+  void addToListIfAbsent(String type, String key, [String reason = '']) {
+    _prepared.executePrepared(
+        'INSERT OR IGNORE INTO gestion (tipo, clave, razon) '
+        'VALUES (?, ?, ?)',
+        [type, key, reason]);
+    _listCaches[type]?.add(key);
+  }
+
   /// Removes [key] from the list named [type]; removing
   /// an absent entry is a no-op.
   void removeFromList(String type, String key) {

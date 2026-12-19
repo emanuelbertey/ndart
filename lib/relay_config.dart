@@ -13,6 +13,7 @@ import 'dart:io';
 
 import 'config_path.dart';
 import 'experimental.dart';
+import 'nip19.dart';
 
 /// The effective relay configuration. The cache defaults add
 /// up to about 464 MB (not counting the output queue, which
@@ -59,6 +60,9 @@ class RelayConfig {
     this.databaseEncryption = 'none',
     this.databaseKeyEnv = 'NDART_DB_KEY',
     this.experimentalNips = const {},
+    this.bannedPubkeys = const {},
+    this.bannedEvents = const {},
+    this.disallowedKinds = const {},
   });
 
   // [server]
@@ -203,6 +207,21 @@ class RelayConfig {
     return canonical != null && experimentalNips.contains(canonical);
   }
 
+  // [moderation]
+  /// Pubkeys (hex) banned from relay.toml: loaded into the
+  /// NIP-86 banpubkey list at startup (see session.dart).
+  /// Entries may be written as npub or hex in the file.
+  final Set<String> bannedPubkeys;
+
+  /// Event ids (hex) banned from relay.toml, loaded into
+  /// the NIP-86 banevent list at startup. Entries may be
+  /// written as note or hex in the file.
+  final Set<String> bannedEvents;
+
+  /// Event kinds disallowed from relay.toml, loaded into
+  /// the NIP-86 disallowkind list at startup.
+  final Set<int> disallowedKinds;
+
   /// True when the database file must be opened encrypted.
   bool get databaseEncrypted => databaseEncryption == 'chacha20';
 
@@ -289,6 +308,9 @@ class RelayConfig {
     String? databaseEncryption,
     String? databaseKeyEnv,
     Set<String>? experimentalNips,
+    Set<String>? bannedPubkeys,
+    Set<String>? bannedEvents,
+    Set<int>? disallowedKinds,
   }) =>
       RelayConfig(
         name: name ?? this.name,
@@ -327,6 +349,9 @@ class RelayConfig {
         databaseEncryption: databaseEncryption ?? this.databaseEncryption,
         databaseKeyEnv: databaseKeyEnv ?? this.databaseKeyEnv,
         experimentalNips: experimentalNips ?? this.experimentalNips,
+        bannedPubkeys: bannedPubkeys ?? this.bannedPubkeys,
+        bannedEvents: bannedEvents ?? this.bannedEvents,
+        disallowedKinds: disallowedKinds ?? this.disallowedKinds,
       );
 
   /// The process configuration (file plus environment),
@@ -382,6 +407,7 @@ class RelayConfig {
       'limites': 'limits',
       'publicacion': 'publication',
       'base_de_datos': 'database',
+      'moderacion': 'moderation',
     };
     const claves = {
       'server': {
@@ -417,6 +443,12 @@ class RelayConfig {
       'database': {
         'cifrado': 'encryption',
         'clave_entorno': 'key_env',
+      },
+      'moderation': {
+        'pubkeys_baneadas': 'banned_pubkeys',
+        'baneados': 'banned_pubkeys',
+        'eventos_baneados': 'banned_events',
+        'kinds_no_permitidos': 'disallowed_kinds',
       },
       '': {
         'experimentales': 'experimental',
@@ -561,6 +593,49 @@ class RelayConfig {
       return enabled;
     }
 
+    Set<String> moderationIds(String clave, String bech32Type) {
+      final v = tabla['moderation']?[clave];
+      if (v == null) return const {};
+      if (v is! List) {
+        avisos.add('[moderation] $clave is invalid (list of '
+            '$bech32Type or hex strings); ignoring it');
+        return const {};
+      }
+      final ids = <String>{};
+      for (final raw in v) {
+        final hex =
+            raw is String ? normalizeModerationId(raw, bech32Type) : null;
+        if (hex == null) {
+          avisos.add('[moderation] $clave entry "$raw" is not a valid '
+              '$bech32Type or 64-char hex; ignoring it');
+        } else {
+          ids.add(hex);
+        }
+      }
+      return ids;
+    }
+
+    Set<int> moderationKinds() {
+      final v = tabla['moderation']?['disallowed_kinds'];
+      if (v == null) return const {};
+      if (v is! List) {
+        avisos.add('[moderation] disallowed_kinds is invalid '
+            '(list of integers); ignoring it');
+        return const {};
+      }
+      final kinds = <int>{};
+      for (final raw in v) {
+        final kind = raw is int ? raw : int.tryParse('$raw');
+        if (kind == null || kind < 0 || kind > 100000) {
+          avisos.add('[moderation] disallowed_kinds entry "$raw" is '
+              'not a valid kind; ignoring it');
+        } else {
+          kinds.add(kind);
+        }
+      }
+      return kinds;
+    }
+
     final adminsCrudos = tabla['server']?['admins'];
     c = c.copyWith(
       name: texto('server', 'name', c.name),
@@ -616,6 +691,9 @@ class RelayConfig {
       databaseEncryption: cifradoBase(),
       databaseKeyEnv: texto('database', 'key_env', c.databaseKeyEnv),
       experimentalNips: experimentales(),
+      bannedPubkeys: moderationIds('banned_pubkeys', 'npub'),
+      bannedEvents: moderationIds('banned_events', 'note'),
+      disallowedKinds: moderationKinds(),
     );
     const conocidas = {
       'server': {
@@ -656,6 +734,7 @@ class RelayConfig {
       },
       'publication': {'auto_push', 'relays', 'interval_seconds'},
       'database': {'encryption', 'key_env'},
+      'moderation': {'banned_pubkeys', 'banned_events', 'disallowed_kinds'},
     };
     // Sections owned by an embedding layer (xlbit's [cli]
     // and [red]) are not the engine's business: ignore them
@@ -806,10 +885,29 @@ Object? _valorToml(String crudo, int linea) {
         if (parte.trim().isNotEmpty)
           switch (_valorToml(parte.trim(), linea)) {
             final String s => s,
+            final int n => n,
             _ => throw FormatException(
-                'línea $linea: la lista solo admite strings'),
+                'línea $linea: la lista solo admite strings y enteros'),
           },
     ];
   }
   throw FormatException('línea $linea: valor no soportado: $crudo');
+}
+
+/// Normalizes a moderation entry to lowercase 64-char hex:
+/// accepts hex as-is, or a bech32 entity of [bech32Type]
+/// (`npub` for pubkeys, `note` for event ids). Returns null
+/// for anything else (wrong prefix, bad checksum, garbage),
+/// so callers can warn and skip it instead of crashing.
+String? normalizeModerationId(String raw, String bech32Type) {
+  final text = raw.trim();
+  if (RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(text)) {
+    return text.toLowerCase();
+  }
+  try {
+    final decoded = decodeNip19(text);
+    return decoded.type == bech32Type ? decoded.special : null;
+  } on FormatException {
+    return null;
+  }
 }

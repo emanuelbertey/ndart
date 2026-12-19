@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Moderation from relay.toml and the command line:
+  `[moderation]` with `banned_pubkeys` (npub or hex),
+  `banned_events` (note or hex) and `disallowed_kinds`
+  seeds the NIP-86 lists at startup (Spanish aliases
+  `[moderacion]`, `baneados`, ...; invalid entries warn
+  and are ignored). New CLI commands on the same SQLite
+  database: `ndart ban|unban <npub|hex> [db] [reason]`,
+  `ndart list [db]`, `ndart help`; no command still
+  starts the relay as before. While the relay runs, an
+  interactive console on stdin (`help`, `ip_list`,
+  `nip_list`, `stats [n]`, `npub_stats`, `ban_list`,
+  `ban <id|npub>`, `unban <id|npub>`) shows the live
+  session; the 30-minute statistics are no longer
+  printed automatically, they are recorded in memory
+  only and read with `stats`.
+
 - Console statistics line every 30 minutes: total stored
   events, events added since the previous line and the
   count of distinct connected IPs (never the addresses).
