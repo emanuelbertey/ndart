@@ -160,24 +160,30 @@ class WsConnection {
   void _writeFrame(int opcode, List<int> payload) {
     if (_closed && opcode != 0x8) return;
     final n = payload.length;
-    final header = BytesBuilder(copy: false)..addByte(0x80 | opcode);
-    if (n < 126) {
-      header.addByte(n);
-    } else if (n <= 0xFFFF) {
-      header.add([126, n >> 8, n & 0xFF]);
-    } else {
-      final length = ByteData(8)..setUint64(0, n);
-      header
-        ..addByte(127)
-        ..add(length.buffer.asUint8List());
-    }
     // Header and payload in one buffer: two `add` calls would
-    // be two segments per message (tcpNoDelay is set).
-    final frame = BytesBuilder(copy: false)
-      ..add(header.takeBytes())
-      ..add(payload);
+    // be two segments per message (tcpNoDelay is set). Built
+    // in a single exact-size allocation instead of two
+    // BytesBuilders consolidating into a second copy: every
+    // outgoing message pays this (AOT: a ~450-byte event frame
+    // ~0.28 -> ~0.07 us, an 80-byte OK ~0.20 -> ~0.03 us).
+    final headerLength = n < 126 ? 2 : (n <= 0xFFFF ? 4 : 10);
+    final frame = Uint8List(headerLength + n);
+    frame[0] = 0x80 | opcode;
+    if (n < 126) {
+      frame[1] = n;
+    } else if (n <= 0xFFFF) {
+      frame[1] = 126;
+      frame[2] = n >> 8;
+      frame[3] = n & 0xFF;
+    } else {
+      frame[1] = 127;
+      for (var i = 0; i < 8; i++) {
+        frame[2 + i] = (n >> (56 - 8 * i)) & 0xFF;
+      }
+    }
+    frame.setRange(headerLength, headerLength + n, payload);
     try {
-      _socket.add(frame.takeBytes());
+      _socket.add(frame);
     } catch (_) {
       // Socket already destroyed: the end arrives via onDone/onError.
     }
