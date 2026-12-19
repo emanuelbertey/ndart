@@ -5,6 +5,7 @@ library;
 import 'package:sqlite3/sqlite3.dart';
 
 import 'cache_lru.dart';
+import 'event_row.dart';
 import 'relay_config.dart';
 
 /// Prepared statements and bounded caches owned by the store.
@@ -60,11 +61,27 @@ class PreparedStatements {
       _stmtRollback ??= _db.prepare('ROLLBACK', persistent: true);
 
   /// Prepared INSERT of one row into the events table, with
-  /// eight bound parameters.
+  /// fifteen bound parameters: the eight columns plus the
+  /// seven the `raw` expression repeats. `raw` is the event
+  /// JSON pre-serialized once here, by the same SQL
+  /// concatenation that used to run per REQ query
+  /// ([storedEventJsonSql], over a one-row SELECT so the
+  /// expression can name the columns), so replies read the
+  /// stored bytes instead of assembling them every time.
+  /// The trade is disk: the JSON duplicates tags/content/sig
+  /// (roughly doubling the events table) for the reply
+  /// pipeline measured in the marcas bench: latest_100
+  /// ~456 -> ~343 µs, latest_500 ~3,468 -> ~2,850 µs and
+  /// tag ~521 -> ~413 µs in process, at ~2% slower bulk
+  /// ingest (the assembly moves from every reply to the
+  /// single insert).
   PreparedStatement get insert => _stmtInsert ??= _db.prepare(
       'INSERT INTO events '
-      '(id, pubkey, created_at, kind, tags, content, sig, expiration) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      '(id, pubkey, created_at, kind, tags, content, sig, expiration, raw) '
+      'SELECT ?, ?, ?, ?, ?, ?, ?, ?, '
+      'CAST($storedEventJsonSql AS BLOB) '
+      'FROM (SELECT ? AS id, ? AS pubkey, ? AS created_at, ? AS kind, '
+      '? AS tags, ? AS content, ? AS sig) AS events',
       persistent: true);
 
   /// Prepared existence check of an event id.

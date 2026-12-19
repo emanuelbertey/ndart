@@ -7,6 +7,22 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'event.dart';
 
+/// The event JSON assembled by SQLite, by concatenation
+/// instead of `json_object`: the stored tags text already is
+/// `jsonEncode(tags)` (event.dart tagsJson), so it embeds
+/// as-is, `json_quote` escapes the content exactly like
+/// `json_object` did, and id/pubkey/sig are hex, safe
+/// unescaped. This is the expression that fills the `raw`
+/// column at insert and backfill time (sqlite_prepared.dart,
+/// sqlite_schema.dart) and the fallback for rows whose `raw`
+/// is still NULL (sqlite_queries.dart), so every path serves
+/// byte-identical JSON.
+const storedEventJsonSql = '\'{"id":"\' || events.id || \'","pubkey":"\' || '
+    'events.pubkey || \'","created_at":\' || events.created_at || '
+    '\',"kind":\' || events.kind || \',"tags":\' || events.tags || '
+    '\',"content":\' || json_quote(events.content) || '
+    '\',"sig":"\' || events.sig || \'"}\'';
+
 /// Builds an [Event] from a row of the `events` table.
 ///
 /// The row must carry the `id`, `pubkey`, `created_at`, `kind`,

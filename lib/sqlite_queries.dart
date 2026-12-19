@@ -19,20 +19,20 @@ import 'sqlite_prepared.dart';
 import 'driver_tag.dart';
 import 'search_window.dart';
 
-/// The event JSON assembled by SQLite, by concatenation
-/// instead of `json_object`: the stored tags text already is
-/// `jsonEncode(tags)` (event.dart tagsJson), so it embeds
-/// as-is, `json_quote` escapes the content exactly like
-/// `json_object` did, and id/pubkey/sig are hex, safe
-/// unescaped. Same parsed JSON, byte for byte on ordinary
-/// events; measured over 100 events of ~886 B: 354 against
-/// 454 µs in the IN-by-ids fetch and 222 against 313 µs in
-/// the single ordered query (.tmp/diag_bytes2.dart).
-const _eventJson = '\'{"id":"\' || events.id || \'","pubkey":"\' || '
-    'events.pubkey || \'","created_at":\' || events.created_at || '
-    '\',"kind":\' || events.kind || \',"tags":\' || events.tags || '
-    '\',"content":\' || json_quote(events.content) || '
-    '\',"sig":"\' || events.sig || \'"}\'';
+/// The stored pre-serialized event JSON (`raw` column,
+/// filled at insert: sqlite_prepared.dart), with the
+/// concatenation expression as fallback for rows an older
+/// binary wrote after the backfill, so a NULL `raw` never
+/// changes what is served. CASE short-circuits: with `raw`
+/// present the concatenation is not evaluated. Measured
+/// over 100 events of ~886 B, raw against concatenation:
+/// ~120 against ~222 µs in the single ordered query and
+/// ~253 against ~354 µs in the IN-by-ids fetch
+/// (.tmp/diag_bytes2.dart).
+const _eventJson = 'CASE WHEN events.raw IS NOT NULL '
+    'THEN CAST(events.raw AS TEXT) ELSE $storedEventJsonSql END';
+const _eventBytes = 'CASE WHEN events.raw IS NOT NULL '
+    'THEN events.raw ELSE CAST($storedEventJsonSql AS BLOB) END';
 
 /// Runs filtered event queries against the SQLite store.
 ///
@@ -94,7 +94,8 @@ class SqliteQueries {
           Set<String> hideGroups = const {},
           Set<String> hideGroupMetadata = const {}}) =>
       _queryWithMore(filters,
-          columns: 'events.*',
+          columns: 'events.id, events.pubkey, events.created_at, '
+              'events.kind, events.tags, events.content, events.sig',
           fromRow: eventFromRow,
           idOf: (e) => e.id,
           dateOf: (e) => e.createdAt,
@@ -103,10 +104,9 @@ class SqliteQueries {
           hideGroupMetadata: hideGroupMetadata);
 
   /// Like [queryWithMore] but returns each event's JSON
-  /// already assembled by SQLite (concatenation, see
-  /// [_eventJson]: tags are stored as JSON text and embedded
-  /// without parsing). The REQ handler sends it as is,
-  /// skipping the decode/rebuild/encode round trip per row.
+  /// pre-serialized in the `raw` column (see [_eventJson]).
+  /// The REQ handler sends it as is, skipping the
+  /// decode/rebuild/encode round trip per row.
   ({List<String> texts, bool? hasMore}) queryTextsWithMore(List<Filter> filters,
       {Set<String> authenticated = const {},
       Set<String> hideGroups = const {},
@@ -143,8 +143,7 @@ class SqliteQueries {
           Set<String> hideGroups = const {},
           Set<String> hideGroupMetadata = const {}}) {
     final r = _queryWithMore<(String, int, Uint8List)>(filters,
-        columns:
-            'events.id, events.created_at, CAST($_eventJson AS BLOB) AS text',
+        columns: 'events.id, events.created_at, $_eventBytes AS text',
         fromRow: (f) =>
             (f['id'] as String, f['created_at'] as int, f['text'] as Uint8List),
         idOf: (e) => e.$1,
@@ -205,8 +204,8 @@ class SqliteQueries {
   Map<String, String> textsByIds(List<String> ids) =>
       _jsonByIds(ids, blob: false);
 
-  /// Like [textsByIds] but each event's JSON as UTF-8 bytes
-  /// already built by SQLite (`CAST(... AS BLOB)`): this is
+  /// Like [textsByIds] but each event's JSON as the stored
+  /// UTF-8 bytes of the `raw` column: this is
   /// the REQ handler path, which sends bytes. With text, every
   /// event paid three passes on the main thread — materialize
   /// the String out of SQLite, concatenate it with the
@@ -221,7 +220,7 @@ class SqliteQueries {
     final placeholders = List.filled(ids.length, '?').join(', ');
     final rows = _prepared.selectPrepared(
         'SELECT events.id AS id, '
-        '${blob ? 'CAST($_eventJson AS BLOB)' : _eventJson} AS text '
+        '${blob ? _eventBytes : _eventJson} AS text '
         'FROM events WHERE events.id IN ($placeholders) '
         'AND (events.expiration IS NULL OR events.expiration >= ?)',
         [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);

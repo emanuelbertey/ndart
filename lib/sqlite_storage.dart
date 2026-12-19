@@ -72,15 +72,24 @@ class SqliteStorage {
           _prepared.deleteEvent(otherId);
         }
       }
+      final tagsJson = e.tagsJson();
       _prepared.insert.execute([
         e.id,
         e.pubkey,
         e.createdAt,
         e.kind,
-        e.tagsJson(),
+        tagsJson,
         e.content,
         e.sig,
         expiration.timestamp,
+        // Repeated for the raw expression (sqlite_prepared.dart).
+        e.id,
+        e.pubkey,
+        e.createdAt,
+        e.kind,
+        tagsJson,
+        e.content,
+        e.sig,
       ]);
       _prepared.indexTags(e.id, e.createdAt, e.tags);
       _prepared.commit.execute();

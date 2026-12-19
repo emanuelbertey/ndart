@@ -29,7 +29,8 @@ void createEventTables(Database db) {
     tags TEXT NOT NULL,
     content TEXT NOT NULL,
     sig TEXT NOT NULL,
-    expiration INTEGER
+    expiration INTEGER,
+    raw BLOB
   );
   CREATE INDEX IF NOT EXISTS idx_events_pubkey_created
     ON events(pubkey, created_at DESC, id ASC);
@@ -72,6 +73,15 @@ void createEventTables(Database db) {
   // column: it is added here (before migrateTags, which
   // indexes with the date) and backfilling old rows is
   // migrateTagDates.
+  // raw: the event JSON pre-serialized at insert
+  // (sqlite_prepared.dart), so a REQ reply reads the bytes
+  // instead of assembling them per query. On an old database
+  // the column is added here; backfilling old rows is
+  // [SqliteSchema.migrateRaw].
+  final eventColumns = db.select('PRAGMA table_info(events)');
+  if (!eventColumns.any((f) => f['name'] == 'raw')) {
+    db.execute('ALTER TABLE events ADD COLUMN raw BLOB');
+  }
   final columns = db.select('PRAGMA table_info(event_tags)');
   if (!columns.any((f) => f['name'] == 'created_at')) {
     db.execute('ALTER TABLE event_tags '
@@ -229,5 +239,24 @@ class SqliteSchema {
         ON events(created_at DESC, id ASC, expiration);
     ''');
     _db.execute('PRAGMA user_version = 4');
+  }
+
+  /// Backfills the `raw` column (pre-serialized event JSON)
+  /// on databases from before it existed, once
+  /// (`user_version` 5). One UPDATE in SQL with the same
+  /// concatenation expression the insert uses
+  /// ([storedEventJsonSql]), so backfilled bytes are
+  /// identical to freshly inserted ones; only NULL rows are
+  /// touched, and if the process dies mid-way the single
+  /// statement rolls back and the version has not risen, so
+  /// the next open repeats it. Rows an older binary inserts
+  /// afterwards keep `raw` NULL and queries fall back to
+  /// assembling them (sqlite_queries.dart).
+  void migrateRaw() {
+    final version = _db.select('PRAGMA user_version').first.values.first as int;
+    if (version >= 5) return;
+    _db.execute('UPDATE events SET raw = '
+        'CAST($storedEventJsonSql AS BLOB) WHERE raw IS NULL');
+    _db.execute('PRAGMA user_version = 5');
   }
 }
