@@ -27,6 +27,7 @@ import 'package:ndart/direct_message.dart';
 import 'package:ndart/channel.dart';
 import 'package:ndart/poll.dart';
 import 'package:ndart/badge.dart';
+import 'package:ndart/draft.dart';
 import 'dart:convert';
 import 'package:test/test.dart';
 
@@ -1162,5 +1163,149 @@ void main() {
           ['e', 'b' * 64],
         ])),
         contains('premio e repetido'));
+  });
+
+  test('borradores NIP-37: tags sin listas, k y coordenada escaneados', () {
+    final payload = 'Ag${'A' * 130}'; // NIP-44 v2 mínimo válido
+    // 31234: d único + k requerido; content vacío = borrado.
+    expect(
+        invalidDraftReason(_evento(
+            31234,
+            [
+              ['d', 'borrador-1'],
+              ['k', '1'],
+            ],
+            content: '')),
+        isNull);
+    expect(
+        invalidDraftReason(_evento(
+            31234,
+            [
+              ['d', 'borrador-1'],
+              ['k', '1'],
+            ],
+            content: payload)),
+        isNull);
+    expect(
+        invalidDraftReason(_evento(
+            31234,
+            [
+              ['k', '1'],
+            ],
+            content: '')),
+        contains('exactamente un tag d'));
+    expect(
+        invalidDraftReason(_evento(
+            31234,
+            [
+              ['d', 'x'],
+              ['d', 'y'],
+              ['k', '1'],
+            ],
+            content: '')),
+        contains('exactamente un tag d'));
+    expect(
+        invalidDraftReason(_evento(
+            31234,
+            [
+              ['d', 'x'],
+            ],
+            content: '')),
+        contains('sin tag k'));
+    // k: canónico 0..65535, nunca 31234, sin repetir.
+    for (final bad in ['01', '31234', '65536', '-1', ' 1', '']) {
+      expect(
+          invalidDraftReason(_evento(
+              31234,
+              [
+                ['d', 'x'],
+                ['k', bad],
+              ],
+              content: '')),
+          contains('no es un kind válido'),
+          reason: 'k="$bad"');
+    }
+    expect(
+        invalidDraftReason(_evento(
+            31234,
+            [
+              ['d', 'x'],
+              ['k', '1'],
+              ['k', '2'],
+              ['k', '1'],
+            ],
+            content: '')),
+        contains('tag k repetido'));
+    expect(
+        invalidDraftReason(_evento(
+            31234,
+            [
+              ['d', 'x'],
+              ['k', '0'],
+              ['k', '65535'],
+            ],
+            content: 'texto plano')),
+        contains('sin payload NIP-44'));
+    // 1234: a al 31234 propio, hint ws(s) opcional, k opcional.
+    expect(
+        invalidDraftReason(_evento(
+            1234,
+            [
+              ['a', '31234:$_hex:borrador-1', 'wss://relay.example.com'],
+              ['k', '1'],
+            ],
+            content: payload)),
+        isNull);
+    expect(
+        invalidDraftReason(_evento(
+            1234,
+            [
+              ['a', '31234:${'b' * 64}:borrador-1'],
+            ],
+            content: payload)),
+        contains('borrador ajeno'));
+    expect(
+        invalidDraftReason(_evento(
+            1234,
+            [
+              ['a', '31234:$_hex:'],
+            ],
+            content: payload)),
+        contains('debe ser "31234:<pubkey>:<d>"'));
+    // Coordenada cortísima: motivo de rechazo, no excepción.
+    expect(
+        invalidDraftReason(_evento(
+            1234,
+            [
+              ['a', 'x'],
+            ],
+            content: payload)),
+        contains('debe ser "31234:<pubkey>:<d>"'));
+    expect(
+        invalidDraftReason(_evento(
+            1234,
+            [
+              ['a', '31234:$_hex:d1', 'https://relay.example.com'],
+            ],
+            content: payload)),
+        contains('hint de relay'));
+    // 10013: solo -, nonce, expiration públicos.
+    expect(
+        invalidDraftReason(_evento(
+            10013,
+            [
+              ['nonce', 'abc'],
+              ['expiration', '1799999999'],
+            ],
+            content: payload)),
+        isNull);
+    expect(
+        invalidDraftReason(_evento(
+            10013,
+            [
+              ['relay', 'wss://relay.example.com'],
+            ],
+            content: payload)),
+        contains('sin tags públicos'));
   });
 }

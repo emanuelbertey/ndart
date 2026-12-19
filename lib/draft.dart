@@ -45,6 +45,7 @@ library;
 
 import 'event.dart';
 import 'nip44.dart';
+import 'relay_url.dart';
 
 /// The private NIP-37 kinds: draft (31234), checkpoint
 /// (1234), and private relay list (10013).
@@ -59,36 +60,82 @@ bool isDraft(int kind) => kindsDraft.contains(kind);
 /// rejected, the SQL gate just hides the drafts.
 bool requestsDraft(Iterable<int>? kinds) => kinds != null && kinds.any(isDraft);
 
-final _hex64 = RegExp(r'^[0-9a-f]{64}$');
-final _canonicalKind = RegExp(r'^(0|[1-9]\d*)$');
+/// The value of a draft `k` tag, or -1 if it is not a
+/// canonical integer from 0 to 65535 (the
+/// `^(0|[1-9]\d*)$` RegExp plus `int.parse` this replaces;
+/// `\d` is ASCII-only in Dart RegExps). At 19+ digits the
+/// old `int.parse` could overflow, and it still runs there
+/// so the same FormatException propagates.
+int _draftKindValue(String value) {
+  if (value.isEmpty) return -1;
+  final first = value.codeUnitAt(0);
+  if (first == 0x30) return value.length == 1 ? 0 : -1; // "0"
+  if (first < 0x31 || first > 0x39) return -1;
+  var result = first - 0x30;
+  for (var i = 1; i < value.length; i++) {
+    final c = value.codeUnitAt(i);
+    if (c < 0x30 || c > 0x39) return -1;
+    if (result <= 65535) result = result * 10 + (c - 0x30);
+  }
+  if (result > 65535) {
+    if (value.length >= 19) int.parse(value);
+    return -1;
+  }
+  return result;
+}
 
 /// Draft `k` tags: canonical integers from 0 to 65535,
 /// without repeats and never 31234 (the draft is of
 /// *another* kind). Returns a rejection reason if any is
-/// malformed, or if [required] and there is none.
+/// malformed, or if [required] and there is none. The tag
+/// list is walked in place instead of building the `k`
+/// sublist first, and repeats are tracked by value (the
+/// common single `k` allocates no set): a 31234 with ten
+/// `k` tags paid ~5.8 us of validation against ~2.0 us,
+/// AOT, alternating rounds (.tmp/bench_draft1828.dart,
+/// which also sweeps old against new over 61,482 cases).
 String? _kTagsReason(Event event, {required bool required}) {
-  final ks = [
-    for (final t in event.tags)
-      if (t.isNotEmpty && t[0] == 'k') t,
-  ];
-  if (required && ks.isEmpty) {
+  var count = 0;
+  var first = -1;
+  Set<int>? seen;
+  for (final t in event.tags) {
+    if (t.isEmpty || t[0] != 'k') continue;
+    count++;
+    final value = t.length == 2 ? _draftKindValue(t[1]) : -1;
+    if (value < 0 || value == 31234) {
+      return 'invalid: tag k "${t.length > 1 ? t[1] : ''}" no es '
+          'un kind válido de borrador (NIP-37)';
+    }
+    if (seen != null) {
+      if (!seen.add(value)) {
+        return 'invalid: tag k repetido en borrador (NIP-37)';
+      }
+    } else if (first < 0) {
+      first = value;
+    } else if (value == first) {
+      return 'invalid: tag k repetido en borrador (NIP-37)';
+    } else {
+      seen = {first, value};
+    }
+  }
+  if (required && count == 0) {
     return 'invalid: borrador kind 31234 sin tag k con el kind '
         'del evento borrador (NIP-37)';
   }
-  final seen = <String>{};
-  for (final k in ks) {
-    if (k.length != 2 ||
-        !_canonicalKind.hasMatch(k[1]) ||
-        int.parse(k[1]) > 65535 ||
-        k[1] == '31234') {
-      return 'invalid: tag k "${k.length > 1 ? k[1] : ''}" no es '
-          'un kind válido de borrador (NIP-37)';
-    }
-    if (!seen.add(k[1])) {
-      return 'invalid: tag k repetido en borrador (NIP-37)';
+  return null;
+}
+
+/// Whether the 64 characters of [s] starting at [start]
+/// are lowercase hex (the `^[0-9a-f]{64}$` RegExp this
+/// replaces, without cutting the substring out first).
+bool _isHex64At(String s, int start) {
+  for (var i = start; i < start + 64; i++) {
+    final c = s.codeUnitAt(i);
+    if (!((c >= 0x30 && c <= 0x39) || (c >= 0x61 && c <= 0x66))) {
+      return false;
     }
   }
-  return null;
+  return true;
 }
 
 /// Validates the shape of a NIP-37 event. Returns `null` if
@@ -102,11 +149,15 @@ String? invalidDraftReason(Event event) {
   String invalid(String detail) => 'invalid: $detail (NIP-37)';
   switch (event.kind) {
     case 31234:
-      final ds = [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == 'd') t,
-      ];
-      if (ds.length != 1 || ds.single.length != 2 || ds.single[1].isEmpty) {
+      var dCount = 0;
+      List<String>? d;
+      for (final t in event.tags) {
+        if (t.isNotEmpty && t[0] == 'd') {
+          dCount++;
+          d ??= t;
+        }
+      }
+      if (dCount != 1 || d!.length != 2 || d[1].isEmpty) {
         return invalid('borrador kind 31234 exige exactamente '
             'un tag d no vacío que lo identifique');
       }
@@ -120,37 +171,41 @@ String? invalidDraftReason(Event event) {
       }
       return null;
     case 1234:
-      final as = [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == 'a') t,
-      ];
-      if (as.length != 1 || as.single.length < 2 || as.single.length > 3) {
+      var aCount = 0;
+      List<String>? a;
+      for (final t in event.tags) {
+        if (t.isNotEmpty && t[0] == 'a') {
+          aCount++;
+          a ??= t;
+        }
+      }
+      if (aCount != 1 || a!.length < 2 || a.length > 3) {
         return invalid('checkpoint kind 1234 exige exactamente '
             'un tag a a su borrador 31234');
       }
-      final coordinate = as.single[1];
-      final cut = coordinate.indexOf(':', 6);
-      if (!coordinate.startsWith('31234:') ||
-          cut < 0 ||
-          !_hex64.hasMatch(coordinate.substring(6, cut)) ||
-          coordinate.substring(cut + 1).isEmpty) {
+      // "31234:" + 64 hex + ":" + a non-empty d, scanned in
+      // place: the old version cut substrings out and ran a
+      // hex64 RegExp over one of them (and threw RangeError
+      // on a coordinate shorter than 6 characters, where
+      // this returns the rejection reason; the event was
+      // rejected either way). A checkpoint with hint and
+      // `k` paid ~5.3 us of validation against ~0.64 us.
+      final coordinate = a[1];
+      if (coordinate.length < 72 ||
+          !coordinate.startsWith('31234:') ||
+          coordinate.codeUnitAt(70) != 0x3a || // :
+          !_isHex64At(coordinate, 6)) {
         return invalid('tag a de checkpoint debe ser '
             '"31234:<pubkey>:<d>" del borrador padre');
       }
-      if (coordinate.substring(6, cut) != event.pubkey) {
+      if (event.pubkey.length != 64 ||
+          !coordinate.startsWith(event.pubkey, 6)) {
         return invalid('checkpoint kind 1234 de borrador ajeno: '
             'la coordenada a debe ser del propio autor');
       }
-      if (as.single.length == 3) {
-        final hint = as.single[2];
-        final uri = Uri.tryParse(hint);
-        if (hint.isNotEmpty &&
-            (uri == null ||
-                (uri.scheme != 'ws' && uri.scheme != 'wss') ||
-                uri.host.isEmpty)) {
-          return invalid('hint de relay del tag a de checkpoint '
-              'no es URL ws(s)');
-        }
+      if (a.length == 3 && a[2].isNotEmpty && !isValidRelayUrl(a[2])) {
+        return invalid('hint de relay del tag a de checkpoint '
+            'no es URL ws(s)');
       }
       final reasonK = _kTagsReason(event, required: false);
       if (reasonK != null) return reasonK;
@@ -162,10 +217,11 @@ String? invalidDraftReason(Event event) {
     case 10013:
       for (final t in event.tags) {
         if (t.isEmpty) continue;
-        if (!const {'-', 'nonce', 'expiration'}.contains(t[0])) {
+        final name = t[0];
+        if (name != '-' && name != 'nonce' && name != 'expiration') {
           return invalid('kind 10013 sin tags públicos: la lista '
               'de relays privados va cifrada en content, un tag '
-              '"${t[0]}" la filtraría');
+              '"$name" la filtraría');
         }
       }
       if (!isValidNip44Payload(event.content)) {

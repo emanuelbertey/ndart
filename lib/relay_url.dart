@@ -2,7 +2,7 @@
 /// shared by the validators that check relay hints
 /// (contacts kind 3, gift wrap 1059/21059, direct message
 /// kind 4, channel kinds 41-44, poll kinds 1068/1018, badge
-/// kinds 8/10008/30008).
+/// kinds 8/10008/30008, draft checkpoint kind 1234).
 library;
 
 /// Whether [text] is a ws/wss URL with a host. The common
