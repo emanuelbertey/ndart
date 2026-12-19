@@ -1,6 +1,7 @@
 /// Interactive console of a running relay: the operator
-/// types commands on stdin (`help`, `ip_list`, `nip_list`,
-/// `stats`, `npub_stats`, `ban_list`, `ban`, `unban`) and
+/// types commands on stdin (`help`, `clear`, `ip_list`,
+/// `nip_list`, `stats`, `npub_stats`, `ban_list`, `ban`,
+/// `unban`) and
 /// reads the in-memory session statistics and the NIP-86
 /// ban list. Session data lives only in memory; bans go
 /// to the same SQLite management lists the relay checks
@@ -20,6 +21,7 @@ import 'session_stats.dart';
 const consoleHelp = '''
 Console commands (this session, in memory):
   help              show this help
+  clear             clear the console screen
   ip_list           IPs seen this session: connections now,
                     times connected, first/last seen
   nip_list          event kinds seen this session, with
@@ -66,6 +68,10 @@ class RelayConsole {
     switch (command) {
       case 'help':
         _out(consoleHelp);
+      case 'clear':
+        // ANSI clear screen + cursor home; Windows
+        // Terminal and modern conhost handle VT escapes.
+        _out('\x1B[2J\x1B[H');
       case 'ip_list':
         _ipList();
       case 'nip_list':

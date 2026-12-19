@@ -56,6 +56,7 @@ void main() {
   test('help lists every command', () {
     final out = run('help');
     for (final command in [
+      'clear',
       'ip_list',
       'nip_list',
       'stats',
@@ -66,6 +67,11 @@ void main() {
     ]) {
       expect(out, contains(command));
     }
+  });
+
+  test('clear emits the ANSI clear-screen escape', () {
+    expect(run('clear'), '\x1B[2J\x1B[H');
+    expect(run('cls'), contains('unknown command'));
   });
 
   test('ip_list shows session IPs and connection counts', () {
