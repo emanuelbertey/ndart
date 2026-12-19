@@ -33,7 +33,12 @@ class Management {
   /// members and claims): isMember ~5.2 -> ~3.0 us,
   /// isValidClaim ~4.9 -> ~3.0 us, claimCount ~4.2 -> ~2.6
   /// us, addMember ~4.3 -> ~3.0 us, removeMember ~4.2 ->
-  /// ~2.7 us. Same SQL, same rows.
+  /// ~2.7 us. Same SQL, same rows. isMember, addMember and
+  /// the lazy list load still ran unprepared after that
+  /// pass; routing them through the cache too measured
+  /// (.tmp/bench_mgmt0556.dart, same setup): isMember hit
+  /// ~6.9 -> ~4.3 us, absent ~6.3 -> ~3.8 us, addMember
+  /// ~6.0 -> ~4.0 us, 1,000-row list load ~544 -> ~520 us.
   Management(this._db, this._prepared) {
     _db.execute('''
       CREATE TABLE IF NOT EXISTS gestion (
@@ -73,8 +78,8 @@ class Management {
   Set<String> _list(String type) => _listCaches.putIfAbsent(
       type,
       () => {
-            for (final row in _db
-                .select('SELECT clave FROM gestion WHERE tipo = ?', [type]))
+            for (final row in _prepared.selectPrepared(
+                'SELECT clave FROM gestion WHERE tipo = ?', [type]))
               row['clave'] as String,
           });
 
@@ -130,13 +135,13 @@ class Management {
 
   // --- NIP-43 members / roles / claims ---
   /// Whether [pubkey] is a NIP-43 relay member.
-  bool isMember(String pubkey) => _db
-      .select('SELECT 1 FROM miembros WHERE pubkey = ?', [pubkey]).isNotEmpty;
+  bool isMember(String pubkey) => _prepared.selectPrepared(
+      'SELECT 1 FROM miembros WHERE pubkey = ?', [pubkey]).isNotEmpty;
 
   /// Adds [pubkey] as a member; adding an existing
   /// member is a no-op and keeps its role.
-  void addMember(String pubkey) => _db
-      .execute('INSERT OR IGNORE INTO miembros (pubkey) VALUES (?)', [pubkey]);
+  void addMember(String pubkey) => _prepared.executePrepared(
+      'INSERT OR IGNORE INTO miembros (pubkey) VALUES (?)', [pubkey]);
 
   /// Removes [pubkey] from the members.
   void removeMember(String pubkey) => _prepared
