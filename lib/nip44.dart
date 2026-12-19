@@ -124,23 +124,65 @@ bool _isPaddedLength(int length) {
   return length % chunk == 0;
 }
 
+/// Value of a base64 character, or -1 outside the alphabet.
+int _base64Value(int c) {
+  if (c >= 0x41 && c <= 0x5a) return c - 0x41; // A-Z
+  if (c >= 0x61 && c <= 0x7a) return c - 0x61 + 26; // a-z
+  if (c >= 0x30 && c <= 0x39) return c - 0x30 + 52; // 0-9
+  if (c == 0x2b) return 62; // +
+  if (c == 0x2f) return 63; // /
+  return -1;
+}
+
 /// Shape check for a NIP-44 v2 payload without decrypting it
 /// (for the relay, which holds no keys): canonical base64,
 /// version byte 2, 32-byte nonce, ciphertext with a possible
 /// padded length (2-byte prefix, or 6 bytes from 65536) and a
 /// 32-byte MAC. It does not prove the MAC verifies or that an
 /// event sits inside: only whoever decrypts knows that.
+///
+/// The base64 is scanned in place instead of decoded and
+/// re-encoded for comparison: every gift wrap, seal, draft
+/// and remote-signing event paid a full decode plus encode
+/// of its whole content (~5.2 us for a 772-char payload,
+/// ~18.7 us for 2820 chars, against ~1.5 and ~5.4 us
+/// scanned, AOT; .tmp/bench_nip44_1707.dart, which also
+/// sweeps old against new over 44,752 cases). Canonical
+/// means exactly what `base64.encode` writes: length a
+/// multiple of 4, alphabet characters only, at most two
+/// trailing `=` and the bits padding discards equal to zero.
 bool isValidNip44Payload(String payload) {
-  if (payload.length < 132 || payload.startsWith('#')) return false;
-  final Uint8List raw;
-  try {
-    raw = base64.decode(payload);
-  } on FormatException {
+  final length = payload.length;
+  if (length < 132 || payload.codeUnitAt(0) == 0x23) return false;
+  if (length & 3 != 0) return false;
+  // Version byte 2: first sextet 0 ('A'), second 32..47
+  // ('g'..'v'), since raw[0] = (v0 << 2) | (v1 >> 4).
+  if (payload.codeUnitAt(0) != 0x41) return false;
+  final second = payload.codeUnitAt(1);
+  if (second < 0x67 || second > 0x76) return false;
+  var pad = 0;
+  if (payload.codeUnitAt(length - 1) == 0x3d) {
+    pad = payload.codeUnitAt(length - 2) == 0x3d ? 2 : 1;
+  }
+  final dataEnd = length - pad;
+  for (var i = 0; i < dataEnd; i++) {
+    final c = payload.codeUnitAt(i);
+    final ok = (c >= 0x41 && c <= 0x5a) ||
+        (c >= 0x61 && c <= 0x7a) ||
+        (c >= 0x30 && c <= 0x39) ||
+        c == 0x2b ||
+        c == 0x2f;
+    if (!ok) return false;
+  }
+  if (pad == 1 && _base64Value(payload.codeUnitAt(length - 2)) & 3 != 0) {
     return false;
   }
-  if (base64.encode(raw) != payload) return false;
-  if (raw.length < 99 || raw[0] != 2) return false;
-  final ciphertext = raw.length - 65; // version + nonce + MAC
+  if (pad == 2 && _base64Value(payload.codeUnitAt(length - 3)) & 15 != 0) {
+    return false;
+  }
+  final rawLength = (length >> 2) * 3 - pad;
+  if (rawLength < 99) return false;
+  final ciphertext = rawLength - 65; // version + nonce + MAC
   return _isPaddedLength(ciphertext - 2) ||
       (ciphertext >= 65542 && _isPaddedLength(ciphertext - 6));
 }

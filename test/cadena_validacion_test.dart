@@ -21,6 +21,8 @@ import 'package:ndart/lists.dart';
 import 'package:ndart/repost.dart';
 import 'package:ndart/protected.dart';
 import 'package:ndart/zap.dart';
+import 'package:ndart/nip44.dart';
+import 'dart:convert';
 import 'package:test/test.dart';
 
 final _hex = 'a' * 64;
@@ -599,5 +601,38 @@ void main() {
             ],
             content: '')),
         contains('emoji sin shortcode'));
+  });
+
+  test('payload NIP-44 escaneado: canónico pasa, resto no', () {
+    String payload(int rawLength, {int version = 2}) {
+      final raw = List<int>.filled(rawLength, 0);
+      raw[0] = version;
+      return base64.encode(raw);
+    }
+
+    // Sin pad (99), pad 1 (131) y pad 2 (163): largos de
+    // relleno válidos 32, 64 y 96.
+    for (final rawLength in [99, 131, 163]) {
+      expect(isValidNip44Payload(payload(rawLength)), isTrue,
+          reason: 'raw $rawLength');
+    }
+    final ok = payload(99);
+    expect(isValidNip44Payload(payload(99, version: 3)), isFalse);
+    expect(isValidNip44Payload('#${ok.substring(1)}'), isFalse);
+    expect(isValidNip44Payload(ok.replaceRange(10, 11, ' ')), isFalse);
+    expect(isValidNip44Payload(ok.replaceRange(10, 11, '-')), isFalse);
+    expect(isValidNip44Payload(ok.substring(0, ok.length - 1)), isFalse);
+    expect(isValidNip44Payload('${ok}='), isFalse);
+    // Bits que el pad descarta en no-cero: no canónico.
+    for (final rawLength in [131, 163]) {
+      final p = payload(rawLength);
+      final pad = p.endsWith('==') ? 2 : 1;
+      final pos = p.length - pad - 1;
+      expect(p[pos], 'A');
+      expect(isValidNip44Payload(p.replaceRange(pos, pos + 1, 'B')), isFalse,
+          reason: 'trailing bits raw $rawLength');
+      // Sin el pad tampoco es canónico.
+      expect(isValidNip44Payload(p.substring(0, p.length - pad)), isFalse);
+    }
   });
 }
