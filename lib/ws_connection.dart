@@ -456,8 +456,32 @@ class WsConnection {
       final m1 = headerByte(maskPos + 1);
       final m2 = headerByte(maskPos + 2);
       final m3 = headerByte(maskPos + 3);
-      _advance(headerLength);
-      final payload = _consume(length);
+      // When the whole payload sits in the first chunk at an
+      // 8-aligned start (the usual case: a frame over 125 bytes
+      // has an 8-byte header and arrives in one socket chunk),
+      // it is unmasked in place through a view instead of
+      // copied out first (AOT copy+unmask -> view+unmask:
+      // ~450 bytes ~0.16 -> ~0.13 us, 2 KiB ~0.54 -> ~0.41 us,
+      // 10 KiB ~2.4 -> ~1.6 us). Unaligned starts keep the
+      // copy: unmasking a view byte by byte measured slower
+      // than copying to an aligned list. Only a frame that
+      // finishes its message (or a control frame) takes the
+      // view, so no fragment retained in _parts keeps a whole
+      // socket chunk alive; the payload region is consumed
+      // either way and never re-read, and later frames in the
+      // same chunk unmask only their own region.
+      final payloadStart = _offset + headerLength;
+      final Uint8List payload;
+      if ((fin || isControl) &&
+          payloadStart + length <= chunk.length &&
+          (chunk.offsetInBytes + payloadStart) % 8 == 0) {
+        payload =
+            Uint8List.sublistView(chunk, payloadStart, payloadStart + length);
+        _advance(headerLength + length);
+      } else {
+        _advance(headerLength);
+        payload = _consume(length);
+      }
       _unmask(payload, m0, m1, m2, m3);
       _onFrame(fin, opcode, payload);
     }
@@ -472,8 +496,10 @@ class WsConnection {
   /// rejected. The mask repeats every 4 bytes, so the 64-bit
   /// word is the same pattern twice; the word's byte order
   /// follows the host and the tail (under 8 bytes) goes byte by
-  /// byte. [payload] comes from [_consume], a fresh list at
-  /// offset 0; if it were unaligned, this falls back to bytes.
+  /// byte. [payload] comes from [_consume] (a fresh list at
+  /// offset 0) or is an 8-aligned view into the socket chunk
+  /// (see [_process]); if it were unaligned, this falls back
+  /// to bytes.
   void _unmask(Uint8List payload, int m0, int m1, int m2, int m3) {
     var i = 0;
     if (payload.offsetInBytes % 8 == 0 && payload.length >= 8) {
