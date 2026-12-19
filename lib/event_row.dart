@@ -374,28 +374,33 @@ String? _decodeEscaped(String s, int start, int end) {
 }
 
 /// Parses `text` as a JSON array of arrays of strings, or
-/// returns null if it is anything else.
+/// returns null if it is anything else. The whitespace skip
+/// only runs when the current character could be whitespace:
+/// the stored column has none, and calling it at every
+/// boundary cost about a fifth of the decode (measured AOT,
+/// .tmp/bench_decode0656.dart, alternating rounds: 3 tags
+/// ~1.40 to ~1.10 us, 20 tags ~8.88 to ~7.03 us and 200
+/// ~84.4 to ~78.5 us per stored event a REQ returns), the
+/// same guard the two scans above already use.
 List<List<String>>? _decodeStringArrays(String s) {
   final n = s.length;
+  int skipWs(int i) =>
+      i < n && s.codeUnitAt(i) <= 0x20 ? _skipWhitespace(s, i) : i;
   var i = _skipWhitespace(s, 0);
   if (i >= n || s.codeUnitAt(i) != 0x5B) return null;
-  i++;
+  i = skipWs(i + 1);
   final out = <List<String>>[];
-  i = _skipWhitespace(s, i);
   if (i < n && s.codeUnitAt(i) == 0x5D) {
-    return _skipWhitespace(s, i + 1) == n ? out : null;
+    return skipWs(i + 1) == n ? out : null;
   }
   while (true) {
-    i = _skipWhitespace(s, i);
     if (i >= n || s.codeUnitAt(i) != 0x5B) return null;
-    i++;
+    i = skipWs(i + 1);
     final tag = <String>[];
-    i = _skipWhitespace(s, i);
     if (i < n && s.codeUnitAt(i) == 0x5D) {
       i++;
     } else {
       while (true) {
-        i = _skipWhitespace(s, i);
         if (i >= n || s.codeUnitAt(i) != 0x22) return null;
         final start = i + 1;
         // Scan for the closing quote, noting escapes and
@@ -425,9 +430,9 @@ List<List<String>>? _decodeStringArrays(String s) {
           value = v;
         }
         tag.add(value);
-        i = _skipWhitespace(s, j + 1);
+        i = skipWs(j + 1);
         if (i < n && s.codeUnitAt(i) == 0x2C) {
-          i++;
+          i = skipWs(i + 1);
           continue;
         }
         if (i < n && s.codeUnitAt(i) == 0x5D) {
@@ -438,9 +443,9 @@ List<List<String>>? _decodeStringArrays(String s) {
       }
     }
     out.add(tag);
-    i = _skipWhitespace(s, i);
+    i = skipWs(i);
     if (i < n && s.codeUnitAt(i) == 0x2C) {
-      i++;
+      i = skipWs(i + 1);
       continue;
     }
     if (i < n && s.codeUnitAt(i) == 0x5D) {
@@ -449,5 +454,5 @@ List<List<String>>? _decodeStringArrays(String s) {
     }
     return null;
   }
-  return _skipWhitespace(s, i) == n ? out : null;
+  return skipWs(i) == n ? out : null;
 }
