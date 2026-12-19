@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Banlist text file from relay.toml: `banlist = "banlist.txt"`
+  under `[moderation]` (or `[policy]`, Spanish key alias
+  `lista_baneados`) reads one banned pubkey per line (npub
+  or hex, `#` comments, blank lines ignored), joined with
+  the inline `banned_pubkeys` and seeded into the NIP-86
+  list at startup. Relative paths resolve against the
+  folder holding relay.toml; read once at startup, no
+  hot-reload; missing file or invalid lines warn and are
+  ignored.
+
 - Moderation from relay.toml and the command line:
   `[moderation]` with `banned_pubkeys` (npub or hex),
   `banned_events` (note or hex) and `disallowed_kinds`

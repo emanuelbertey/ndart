@@ -130,7 +130,17 @@ Sections:
 - `[publication]` — optional NIP-65/66 self-announcement.
 - `[moderation]` — banned pubkeys (npub or hex), banned
   events (note or hex) and disallowed kinds, seeded into
-  the NIP-86 lists at startup. The same lists are managed
+  the NIP-86 lists at startup. Banned pubkeys can also
+  live in a text file declared with
+  `banlist = "banlist.txt"` (the `[policy]` section name
+  works too): one npub or hex key per line, `#` comments
+  and blank lines ignored, joined with the inline
+  `banned_pubkeys`. A relative path resolves against the
+  folder holding `relay.toml`. It is read once at startup
+  (no hot-reload), a missing file or invalid line warns
+  and is ignored, and removing a line later does not
+  unban by itself — the entry persists in the database;
+  unban from the console or CLI. The same lists are managed
   from the command line on the relay database:
   `ndart ban|unban <npub|hex> [db] [reason]`, `ndart list
   [db]`, `ndart help` (no command starts the relay).

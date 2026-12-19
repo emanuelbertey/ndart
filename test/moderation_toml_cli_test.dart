@@ -18,6 +18,8 @@ const _hexA =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _hexB =
     'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+const _hexC =
+    'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 
 void main() {
   group('[moderation] relay.toml', () {
@@ -67,6 +69,84 @@ disallowed_kinds = [-1, "nope", 7]
       expect(c.disallowedKinds, {7});
       expect(avisos.length, 5);
       expect(avisos.every((a) => a.contains('[moderation]')), isTrue);
+    });
+
+    test('banlist txt: npub, hex, comments, blanks, union, dupes', () async {
+      await File('${dir.path}/banlist.txt').writeAsString('''
+# spammers
+${encodeNpub(_hexA)}
+
+${_hexB.toUpperCase()}   # trailing comment
+$_hexA
+   # indented comment
+''');
+      // Relative path: resolved next to relay.toml (the temp
+      // dir), not the process working directory.
+      final (c, avisos) = await load('''
+[moderation]
+banned_pubkeys = ["$_hexC", "$_hexA"]
+banlist = "banlist.txt"
+''');
+      expect(avisos, isEmpty);
+      expect(c.bannedPubkeys, {_hexA, _hexB, _hexC});
+    });
+
+    test('[policy] banlist spelling and spanish key alias', () async {
+      await File('${dir.path}/baneados.txt')
+          .writeAsString('${encodeNpub(_hexA)}\n$_hexB\n');
+      var (c, avisos) = await load('''
+[policy]
+banlist = "baneados.txt"
+''');
+      expect(avisos, isEmpty);
+      expect(c.bannedPubkeys, {_hexA, _hexB});
+
+      (c, avisos) = await load('''
+[moderacion]
+lista_baneados = "baneados.txt"
+''');
+      expect(avisos, isEmpty);
+      expect(c.bannedPubkeys, {_hexA, _hexB});
+    });
+
+    test('banlist invalid lines warn with line number, valid kept', () async {
+      await File('${dir.path}/banlist.txt').writeAsString('''
+$_hexA
+npub1invalid
+${encodeNote(_hexB)} # a note is not a pubkey
+xyz
+''');
+      final (c, avisos) = await load('''
+[moderation]
+banlist = "banlist.txt"
+''');
+      expect(c.bannedPubkeys, {_hexA});
+      expect(avisos.length, 3);
+      expect(avisos[0], contains('line 2'));
+      expect(avisos[1], contains('line 3'));
+      expect(avisos[2], contains('line 4'));
+      expect(avisos.every((a) => a.contains('banlist.txt')), isTrue);
+    });
+
+    test('missing banlist file warns, relay config still loads', () async {
+      final (c, avisos) = await load('''
+[moderation]
+banned_pubkeys = ["$_hexA"]
+banlist = "no-such-file.txt"
+''');
+      expect(c.bannedPubkeys, {_hexA});
+      expect(avisos.length, 1);
+      expect(avisos.single, contains('no-such-file.txt'));
+    });
+
+    test('banlist with wrong type warns and is ignored', () async {
+      final (c, avisos) = await load('''
+[moderation]
+banlist = 42
+''');
+      expect(c.bannedPubkeys, isEmpty);
+      expect(avisos.length, 1);
+      expect(avisos.single, contains('[moderation] banlist'));
     });
 
     test('startup seeds management once, restart no duplicate', () async {

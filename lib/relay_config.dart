@@ -11,9 +11,11 @@ library;
 
 import 'dart:io';
 
+import 'banlist.dart';
 import 'config_path.dart';
 import 'experimental.dart';
-import 'nip19.dart';
+
+export 'banlist.dart' show normalizeModerationId;
 
 /// The effective relay configuration. The cache defaults add
 /// up to about 464 MB (not counting the output queue, which
@@ -208,8 +210,10 @@ class RelayConfig {
   }
 
   // [moderation]
-  /// Pubkeys (hex) banned from relay.toml: loaded into the
-  /// NIP-86 banpubkey list at startup (see session.dart).
+  /// Pubkeys (hex) banned from relay.toml: the inline
+  /// `banned_pubkeys` list joined with the `banlist` text
+  /// file when declared (see banlist.dart), loaded into
+  /// the NIP-86 banpubkey list at startup (session.dart).
   /// Entries may be written as npub or hex in the file.
   final Set<String> bannedPubkeys;
 
@@ -384,7 +388,8 @@ class RelayConfig {
     if (archivo.existsSync()) {
       try {
         final tabla = parseToml(archivo.readAsStringSync());
-        config = _desdeTabla(_normalizarTabla(tabla), avisos);
+        config = _desdeTabla(_normalizarTabla(tabla), avisos,
+            baseDir: archivo.parent.path);
       } on FormatException catch (e) {
         avisos.add('$camino is invalid (${e.message}); using defaults');
       } catch (e) {
@@ -408,6 +413,8 @@ class RelayConfig {
       'publicacion': 'publication',
       'base_de_datos': 'database',
       'moderacion': 'moderation',
+      // Magnitude Relay spelling: [policy] banlist = "...".
+      'policy': 'moderation',
     };
     const claves = {
       'server': {
@@ -449,6 +456,7 @@ class RelayConfig {
         'baneados': 'banned_pubkeys',
         'eventos_baneados': 'banned_events',
         'kinds_no_permitidos': 'disallowed_kinds',
+        'lista_baneados': 'banlist',
       },
       '': {
         'experimentales': 'experimental',
@@ -476,7 +484,8 @@ class RelayConfig {
   }
 
   static RelayConfig _desdeTabla(
-      Map<String, Map<String, Object?>> tabla, List<String> avisos) {
+      Map<String, Map<String, Object?>> tabla, List<String> avisos,
+      {required String baseDir}) {
     var c = const RelayConfig();
     int entero(String seccion, String clave, int actual,
         {int min = 0, int? max}) {
@@ -636,6 +645,24 @@ class RelayConfig {
       return kinds;
     }
 
+    Set<String> banlistIds() {
+      final v = tabla['moderation']?['banlist'];
+      if (v == null) return const {};
+      if (v is! String || v.trim().isEmpty) {
+        avisos.add('[moderation] banlist is invalid (path to a '
+            'text file, one npub or hex per line); ignoring it');
+        return const {};
+      }
+      final declared = v.trim();
+      // A relative path resolves against the folder holding
+      // relay.toml, not the working directory: the file the
+      // operator sees next to the config is the one read.
+      final path = File(declared).isAbsolute
+          ? declared
+          : '$baseDir${Platform.pathSeparator}$declared';
+      return loadBanlistFile(path, avisos);
+    }
+
     final adminsCrudos = tabla['server']?['admins'];
     c = c.copyWith(
       name: texto('server', 'name', c.name),
@@ -691,7 +718,10 @@ class RelayConfig {
       databaseEncryption: cifradoBase(),
       databaseKeyEnv: texto('database', 'key_env', c.databaseKeyEnv),
       experimentalNips: experimentales(),
-      bannedPubkeys: moderationIds('banned_pubkeys', 'npub'),
+      bannedPubkeys: {
+        ...moderationIds('banned_pubkeys', 'npub'),
+        ...banlistIds(),
+      },
       bannedEvents: moderationIds('banned_events', 'note'),
       disallowedKinds: moderationKinds(),
     );
@@ -734,7 +764,12 @@ class RelayConfig {
       },
       'publication': {'auto_push', 'relays', 'interval_seconds'},
       'database': {'encryption', 'key_env'},
-      'moderation': {'banned_pubkeys', 'banned_events', 'disallowed_kinds'},
+      'moderation': {
+        'banned_pubkeys',
+        'banned_events',
+        'disallowed_kinds',
+        'banlist'
+      },
     };
     // Sections owned by an embedding layer (xlbit's [cli]
     // and [red]) are not the engine's business: ignore them
@@ -892,22 +927,4 @@ Object? _valorToml(String crudo, int linea) {
     ];
   }
   throw FormatException('línea $linea: valor no soportado: $crudo');
-}
-
-/// Normalizes a moderation entry to lowercase 64-char hex:
-/// accepts hex as-is, or a bech32 entity of [bech32Type]
-/// (`npub` for pubkeys, `note` for event ids). Returns null
-/// for anything else (wrong prefix, bad checksum, garbage),
-/// so callers can warn and skip it instead of crashing.
-String? normalizeModerationId(String raw, String bech32Type) {
-  final text = raw.trim();
-  if (RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(text)) {
-    return text.toLowerCase();
-  }
-  try {
-    final decoded = decodeNip19(text);
-    return decoded.type == bech32Type ? decoded.special : null;
-  } on FormatException {
-    return null;
-  }
 }

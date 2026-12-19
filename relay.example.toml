@@ -118,5 +118,14 @@ key_env = "NDART_DB_KEY"
 # on the next start. `ndart list` shows the current lists.
 banned_pubkeys = []
 # banned_pubkeys = ["npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqzqujme"]
+# Or keep the banned pubkeys in a text file: one npub or hex
+# key per line, # comments and blank lines ignored, joined
+# with banned_pubkeys above. A relative path resolves
+# against the folder holding this relay.toml. Read once at
+# startup (no hot-reload); a missing file or invalid line
+# warns and is ignored. Removing a line later does NOT
+# unban by itself (see above). The [policy] section name
+# works as an alias: [policy] banlist = "...".
+# banlist = "banlist.txt"
 banned_events = []
 disallowed_kinds = []
