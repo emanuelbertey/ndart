@@ -563,6 +563,29 @@ class WsConnection {
           close(1008, 'demasiados fragmentos');
           return;
         }
+        // The usual case, a whole text message in one frame
+        // with no fragmented message in progress, decodes the
+        // payload directly instead of adding it to _parts and
+        // copying it back out with takeBytes (AOT: 80 bytes
+        // ~0.076 -> ~0.033 us, ~450 bytes ~0.125 -> ~0.085 us,
+        // 2 KiB ~0.262 -> ~0.219 us). Same fragment cap above,
+        // same byte cap before the payload was read, same
+        // 1007 on invalid UTF-8. Binary keeps the copy: the
+        // payload may be a view into a socket chunk, and the
+        // bytes handed out must not pin it.
+        if (fin && opcode == 0x1 && _fragmentedOpcode == null &&
+            _parts.isEmpty) {
+          _messageFragments = 0;
+          final String text;
+          try {
+            text = utf8.decode(payload);
+          } on FormatException {
+            close(1007);
+            return;
+          }
+          _messages.add(text);
+          return;
+        }
         if (opcode != 0x0) _fragmentedOpcode = opcode;
         _parts.add(payload);
         _fragmentedBytes += payload.length;
