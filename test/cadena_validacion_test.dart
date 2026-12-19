@@ -15,6 +15,7 @@ import 'package:ndart/imeta.dart';
 import 'package:ndart/app_handler.dart';
 import 'package:ndart/zap_target.dart';
 import 'package:ndart/profile.dart';
+import 'package:ndart/repost.dart';
 import 'package:ndart/protected.dart';
 import 'package:ndart/zap.dart';
 import 'package:test/test.dart';
@@ -233,5 +234,80 @@ void main() {
     expect(invalidAppHandlerReason(_evento(31989, [])), isNotNull);
     expect(invalidZapReason(_evento(9735, [], content: '')), isNotNull);
     expect(invalidProfileReason(_evento(0, [], content: 'no json')), isNotNull);
+  });
+
+  test('repost: una pasada, misma precedencia y formas de k', () {
+    final otro = 'c' * 64;
+    // Bien formado: kind 6 y kind 16 con a antes que k/p.
+    expect(
+        invalidRepostReason(_evento(
+            6,
+            [
+              ['e', _hex, 'wss://relay.example'],
+              ['p', otro],
+              ['k', '1'],
+            ],
+            content: '')),
+        isNull);
+    expect(
+        invalidRepostReason(_evento(
+            16,
+            [
+              ['a', '30023:$otro:articulo'],
+              ['e', _hex],
+              ['k', '30023'],
+              ['p', otro],
+            ],
+            content: '')),
+        isNull);
+    // q manda sobre e, e sobre p, aunque vengan después.
+    expect(
+        invalidRepostReason(_evento(
+            6,
+            [
+              ['e', 'zz'],
+              ['q', 'zz'],
+            ],
+            content: '')),
+        contains('tag q'));
+    expect(
+        invalidRepostReason(_evento(
+            6,
+            [
+              ['p', 'zz'],
+              ['e', 'zz'],
+            ],
+            content: '')),
+        contains('tag e'));
+    // k acepta lo mismo que int.tryParse: +1 es 1, 0x10 es 16.
+    expect(
+        invalidRepostReason(_evento(
+            6,
+            [
+              ['e', _hex],
+              ['k', '+1'],
+            ],
+            content: '')),
+        isNull);
+    expect(
+        invalidRepostReason(_evento(
+            6,
+            [
+              ['e', _hex],
+              ['k', '0x10'],
+            ],
+            content: '')),
+        contains('k=16'));
+    // q coordenada en una nota común pasa; q roto rechaza.
+    expect(
+        invalidRepostReason(_evento(1, [
+          ['q', '30023:$otro:articulo', 'wss://relay.example', otro],
+        ])),
+        isNull);
+    expect(
+        invalidRepostReason(_evento(1, [
+          ['q', '30023:$otro'],
+        ])),
+        contains('tag q'));
   });
 }
