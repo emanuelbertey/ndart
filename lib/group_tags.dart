@@ -7,9 +7,8 @@
 /// the `events` table.
 library;
 
-import 'dart:convert';
-
 import 'event.dart';
+import 'event_row.dart';
 
 /// Every tag named [name] in [e], in the order they appear
 /// in the event. Empty tags are skipped; a matching tag is
@@ -40,18 +39,21 @@ String? groupTagValue(Event e, String name) {
 /// table, reading the `id`, `pubkey`, `created_at`, `kind`,
 /// `tags` (JSON text), `content` and `sig` columns. Tag
 /// values are stringified, so a row stored by another writer
-/// still yields the usual list-of-strings shape. The event
-/// is not re-validated here; callers that need that check
-/// [Event.validate] themselves.
+/// still yields the usual list-of-strings shape: the decode
+/// goes through [decodeStoredTags], whose generic fallback
+/// is exactly that stringifying decode, while the stored
+/// array-of-string-arrays shape is scanned directly instead
+/// of `jsonDecode` building every list and string (measured
+/// AOT, .tmp/bench_group0756.dart, 200 moderation rows:
+/// ~261 to ~170 us for the row-to-event pass of a group
+/// rebuild). The event is not re-validated here; callers
+/// that need that check [Event.validate] themselves.
 Event groupEventFromRow(dynamic row) => Event(
       id: row['id'] as String,
       pubkey: row['pubkey'] as String,
       createdAt: row['created_at'] as int,
       kind: row['kind'] as int,
-      tags: [
-        for (final t in jsonDecode(row['tags'] as String) as List)
-          [for (final v in t as List) v.toString()],
-      ],
+      tags: decodeStoredTags(row['tags'] as String),
       content: row['content'] as String,
       sig: row['sig'] as String,
     );

@@ -47,13 +47,21 @@ GroupState? groupState(Session session, String id) {
 ///    list with its `e`/`a` tags. Kind 9005 (delete-event)
 ///    is part of the sequence but changes no group state.
 GroupState? rebuildGroup(Session session, String id) {
-  final db = session.store.db;
+  // Both selects go through the prepared-statement cache:
+  // `db.select` re-parsed their SQL on every cache-miss
+  // rebuild (measured AOT, .tmp/bench_group0756.dart,
+  // in-memory DB with 5,200 events: the metas select
+  // ~29 to ~18 us, the 200-row moderation select ~620 to
+  // ~590 us, and with the direct tags decode in
+  // groupEventFromRow the whole rebuild ~970 to ~820 us).
+  // Same SQL, same rows.
+  final prepared = session.store.prepared;
   final state = GroupState(id);
   // Migration/fork: relay-signed 39000 metadata with no local
   // moderation sequence still defines the group.
   final identity = session.identity;
   if (identity != null) {
-    final metas = db.select(
+    final metas = prepared.selectPrepared(
         'SELECT * FROM events WHERE kind IN (39000, 39001, 39002) '
         'AND pubkey = ? AND id IN (SELECT event_id FROM event_tags '
         "WHERE name = 'd' AND value = ?) ORDER BY kind",
@@ -77,7 +85,7 @@ GroupState? rebuildGroup(Session session, String id) {
       }
     }
   }
-  final rows = db.select(
+  final rows = prepared.selectPrepared(
       'SELECT * FROM events WHERE kind IN '
       '(9000, 9001, 9002, 9005, 9007, 9010) AND id IN '
       '(SELECT event_id FROM event_tags WHERE name = ? AND value = ?) '
