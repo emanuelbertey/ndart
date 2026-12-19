@@ -15,6 +15,7 @@ import 'package:ndart/imeta.dart';
 import 'package:ndart/app_handler.dart';
 import 'package:ndart/zap_target.dart';
 import 'package:ndart/profile.dart';
+import 'package:ndart/comment.dart';
 import 'package:ndart/repost.dart';
 import 'package:ndart/protected.dart';
 import 'package:ndart/zap.dart';
@@ -309,5 +310,77 @@ void main() {
           ['q', '30023:$otro'],
         ])),
         contains('tag q'));
+  });
+
+  test('comentario 1111: una pasada, misma precedencia', () {
+    final otro = 'c' * 64;
+    List<List<String>> top() => [
+          ['E', _hex, 'wss://relay.example', otro],
+          ['K', '30023'],
+          ['P', otro],
+          ['e', _hex, 'wss://relay.example', otro],
+          ['k', '30023'],
+          ['p', otro],
+        ];
+    // Bien formados: top-level E/e, coordenada A/a y externo I/i.
+    expect(invalidCommentReason(_evento(1111, top())), isNull);
+    expect(
+        invalidCommentReason(_evento(1111, [
+          ['A', '30023:$otro:articulo'],
+          ['K', '30023'],
+          ['P', otro],
+          ['a', '30023:$otro:articulo'],
+          ['k', '30023'],
+          ['p', otro],
+        ])),
+        isNull);
+    expect(
+        invalidCommentReason(_evento(1111, [
+          ['I', 'https://example.com/nota'],
+          ['K', 'web'],
+          ['i', 'https://example.com/nota'],
+          ['k', 'web'],
+        ])),
+        isNull);
+    // Contenido en blanco (espacios Unicode incluidos) manda.
+    expect(invalidCommentReason(_evento(1111, top(), content: ' \u2003\t')),
+        contains('sin contenido'));
+    expect(
+        invalidCommentReason(_evento(1111, top(), content: '\u200b')), isNull);
+    // La raíz se juzga entera antes que el padre, vengan como
+    // vengan los tags: P roto gana a un padre sin ámbito.
+    expect(
+        invalidCommentReason(_evento(1111, [
+          ['P', 'zz'],
+          ['E', _hex],
+          ['K', '30023'],
+        ])),
+        contains('tag P'));
+    // Ámbito duplicado cuenta aunque uno sea válido.
+    expect(
+        invalidCommentReason(_evento(1111, [
+          ['A', '30023:$otro:articulo'],
+          ...top(),
+        ])),
+        contains('exactamente un ámbito raíz'));
+    // K numérico sin ceros a la izquierda y hasta 65535.
+    for (final k in ['01', '65536', '99999', '+1', '1 ']) {
+      final tags = top();
+      tags[1] = ['K', k];
+      expect(invalidCommentReason(_evento(1111, tags)),
+          contains('no es kind numérico'),
+          reason: 'K=$k');
+    }
+    // Coordenada: el autor sale de la coordenada misma.
+    expect(
+        invalidCommentReason(_evento(1111, [
+          ['A', '30023:$_hex:articulo'],
+          ['K', '30023'],
+          ['P', otro],
+          ['a', '30023:$_hex:articulo'],
+          ['k', '30023'],
+          ['p', otro],
+        ])),
+        contains('no es el autor de la coordenada'));
   });
 }

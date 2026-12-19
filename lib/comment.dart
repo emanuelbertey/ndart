@@ -21,11 +21,72 @@
 library;
 
 import 'event.dart';
+import 'hex.dart';
 
-final _hex64 = RegExp(r'^[0-9a-f]{64}$');
-final _coordinate = RegExp(r'^(\d+):([0-9a-f]{64}):(.*)$', dotAll: true);
-final _numericKind = RegExp(r'^(0|[1-9]\d*)$');
-final _externalType = RegExp(r'^[A-Za-z0-9][A-Za-z0-9:._/-]*$');
+/// Whether [value] is all whitespace, with exactly the set
+/// `String.trim` removes (Unicode White_Space plus the BOM),
+/// swept over the whole BMP against `trim` in the bench.
+/// Scanning stops at the first non-whitespace character, so
+/// ordinary content costs one look instead of the trimmed
+/// copy `content.trim().isEmpty` used to allocate.
+bool _isBlank(String value) {
+  for (var i = 0; i < value.length; i++) {
+    final c = value.codeUnitAt(i);
+    final space = c == 0x20 ||
+        (c >= 0x09 && c <= 0x0d) ||
+        c == 0x85 ||
+        c == 0xa0 ||
+        c == 0x1680 ||
+        (c >= 0x2000 && c <= 0x200a) ||
+        c == 0x2028 ||
+        c == 0x2029 ||
+        c == 0x202f ||
+        c == 0x205f ||
+        c == 0x3000 ||
+        c == 0xfeff;
+    if (!space) return false;
+  }
+  return true;
+}
+
+/// Whether [value] is a numeric kind with no leading zero
+/// (`^(0|[1-9]\d*)$`, the RegExp this replaces; `\d` is
+/// ASCII-only in Dart RegExps).
+bool _isNumericKind(String value) {
+  if (value.isEmpty) return false;
+  final first = value.codeUnitAt(0);
+  if (first == 0x30) return value.length == 1; // "0"
+  if (first < 0x31 || first > 0x39) return false;
+  for (var i = 1; i < value.length; i++) {
+    final c = value.codeUnitAt(i);
+    if (c < 0x30 || c > 0x39) return false;
+  }
+  return true;
+}
+
+/// Whether [value] is a NIP-73 external type
+/// (`^[A-Za-z0-9][A-Za-z0-9:._/-]*$`, the RegExp this
+/// replaces).
+bool _isExternalType(String value) {
+  if (value.isEmpty) return false;
+  for (var i = 0; i < value.length; i++) {
+    final c = value.codeUnitAt(i);
+    final alnum = (c >= 0x30 && c <= 0x39) ||
+        (c >= 0x41 && c <= 0x5a) ||
+        (c >= 0x61 && c <= 0x7a);
+    if (alnum) continue;
+    if (i == 0) return false;
+    if (c != 0x3a && // :
+        c != 0x2e && // .
+        c != 0x5f && // _
+        c != 0x2f && // /
+        c != 0x2d) {
+      // -
+      return false;
+    }
+  }
+  return true;
+}
 
 /// A validated scope (root or parent), used to cross-check both.
 class _Scope {
@@ -35,35 +96,61 @@ class _Scope {
   final String kind; // the K or k value
 
   /// Same object as another scope, ignoring letter case.
-  bool isSameObject(_Scope other) =>
-      letter.toLowerCase() == other.letter.toLowerCase() &&
-      value == other.value &&
-      kind == other.kind;
+  bool isSameObject(_Scope other) {
+    int lower(String s) {
+      final c = s.codeUnitAt(0);
+      return c >= 0x41 && c <= 0x5a ? c + 0x20 : c;
+    }
+
+    return lower(letter) == lower(other.letter) &&
+        value == other.value &&
+        kind == other.kind;
+  }
 }
 
-/// Validates one level (root when [isRoot], parent otherwise).
-/// Returns the scope, or the rejection reason in the record.
-({_Scope? scope, String? reason}) _level(Event event, {required bool isRoot}) {
-  final letters = isRoot ? const ['E', 'A', 'I'] : const ['e', 'a', 'i'];
+/// What one pass over the tags collected for one level (root
+/// or parent): the scope and kind tags with their counts
+/// (only the first is kept; more than one is a rejection
+/// whatever they carry) and the author pubkeys, with a flag
+/// for a malformed author tag. The old version filtered the
+/// whole tag list once per letter per level (ten passes with
+/// ten fresh lists) and checked hex64, the coordinate, the
+/// numeric kind and the external type with RegExps; a
+/// top-level comment paid ~12 us for that, against ~1 us for
+/// this single pass with hand scans, AOT, alternating rounds
+/// (.tmp/bench_comment1614.dart, which also sweeps old vs
+/// new over tens of thousands of cases). Rejection
+/// precedence and reasons are unchanged: collection has no
+/// observable effect, and the root is still judged in full
+/// before the parent.
+class _Level {
+  int scopeCount = 0;
+  List<String>? scope;
+  int kindCount = 0;
+  List<String>? kindTag;
+  List<String>? authors;
+  bool authorBad = false;
+}
+
+/// Validates one level (root when [isRoot], parent otherwise)
+/// from what the single pass collected. Returns the scope, or
+/// the rejection reason in the record.
+({_Scope? scope, String? reason}) _judge(_Level level, {required bool isRoot}) {
+  final letters = isRoot ? 'E/A/I' : 'e/a/i';
   final kindLetter = isRoot ? 'K' : 'k';
   final authorLetter = isRoot ? 'P' : 'p';
   final name = isRoot ? 'raíz' : 'padre';
   final ofTheName = isRoot ? 'de la raíz' : 'del padre';
-  List<List<String>> tags(String n) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == n) t
-      ];
 
-  final scopes = [for (final l in letters) ...tags(l)];
-  if (scopes.length != 1) {
+  if (level.scopeCount != 1) {
     return (
       scope: null,
       reason: 'invalid: comentario kind 1111 debe tener exactamente '
-          'un ámbito $name (${letters.join('/')}), tiene '
-          '${scopes.length} (NIP-22)'
+          'un ámbito $name ($letters), tiene '
+          '${level.scopeCount} (NIP-22)'
     );
   }
-  final scope = scopes.single;
+  final scope = level.scope!;
   final letter = scope[0];
   if (scope.length < 2 || scope[1].isEmpty) {
     return (
@@ -73,33 +160,29 @@ class _Scope {
   }
   final value = scope[1];
 
-  final kinds = tags(kindLetter);
-  if (kinds.length != 1 || kinds.single.length < 2) {
+  if (level.kindCount != 1 || level.kindTag!.length < 2) {
     return (
       scope: null,
       reason: 'invalid: comentario kind 1111 debe tener exactamente '
           'un tag $kindLetter con el kind/tipo $ofTheName (NIP-22)'
     );
   }
-  final kind = kinds.single[1];
+  final kind = level.kindTag![1];
 
-  final authors = tags(authorLetter);
-  for (final t in authors) {
-    if (t.length < 2 || !_hex64.hasMatch(t[1])) {
-      return (
-        scope: null,
-        reason: 'invalid: tag $authorLetter de comentario no es '
-            'pubkey hex64 (NIP-22)'
-      );
-    }
+  if (level.authorBad) {
+    return (
+      scope: null,
+      reason: 'invalid: tag $authorLetter de comentario no es '
+          'pubkey hex64 (NIP-22)'
+    );
   }
-  final authorPubkeys = [for (final t in authors) t[1]];
+  final authorPubkeys = level.authors ?? const <String>[];
 
-  if (letter.toLowerCase() == 'i') {
+  if (letter == 'I' || letter == 'i') {
     // External scope (NIP-73): K/k is the type (web,
     // podcast:guid...), not a numeric kind; there is no Nostr
     // author to point at.
-    if (_numericKind.hasMatch(kind) || !_externalType.hasMatch(kind)) {
+    if (_isNumericKind(kind) || !_isExternalType(kind)) {
       return (
         scope: null,
         reason: 'invalid: tag $kindLetter de comentario externo debe '
@@ -110,7 +193,14 @@ class _Scope {
   }
 
   // Nostr scope (event or coordinate): numeric K/k, never kind 1.
-  if (!_numericKind.hasMatch(kind) || int.parse(kind) > 65535) {
+  // No leading zeros, so more than five digits is over 65535
+  // without parsing; at 19+ digits the old int.parse could
+  // overflow, and it still runs there so the same
+  // FormatException propagates.
+  if (!_isNumericKind(kind) ||
+      kind.length > 5 ||
+      (kind.length == 5 && kind.compareTo('65535') > 0)) {
+    if (kind.length >= 19 && _isNumericKind(kind)) int.parse(kind);
     return (
       scope: null,
       reason: 'invalid: tag $kindLetter de comentario no es kind '
@@ -132,8 +222,8 @@ class _Scope {
     );
   }
 
-  if (letter.toLowerCase() == 'e') {
-    if (!_hex64.hasMatch(value)) {
+  if (letter == 'E' || letter == 'e') {
+    if (!isLowercaseHex(value, 64)) {
       return (
         scope: null,
         reason: 'invalid: tag $letter de comentario no es id '
@@ -143,7 +233,7 @@ class _Scope {
     // Pubkey hint (4th element): when present it is the author
     // and must be among the declared P/p tags.
     if (scope.length >= 4 && scope[3].isNotEmpty) {
-      if (!_hex64.hasMatch(scope[3])) {
+      if (!isLowercaseHex(scope[3], 64)) {
         return (
           scope: null,
           reason: 'invalid: pubkey hint del tag $letter no es '
@@ -159,22 +249,49 @@ class _Scope {
       }
     }
   } else {
-    final coord = _coordinate.firstMatch(value);
-    if (coord == null) {
+    // Coordinate kind:pubkey:d, scanned in place
+    // (`^(\d+):([0-9a-f]{64}):(.*)$` with dotAll, the RegExp
+    // this replaces: the d part is the rest, colons and
+    // newlines included, possibly empty).
+    var i = 0;
+    while (i < value.length) {
+      final c = value.codeUnitAt(i);
+      if (c < 0x30 || c > 0x39) break;
+      i++;
+    }
+    var wellFormed = i > 0 && i + 66 <= value.length && value[i] == ':';
+    if (wellFormed) {
+      for (var j = i + 1; j < i + 65; j++) {
+        final c = value.codeUnitAt(j);
+        if (!((c >= 0x30 && c <= 0x39) || (c >= 0x61 && c <= 0x66))) {
+          wellFormed = false;
+          break;
+        }
+      }
+      if (wellFormed && value[i + 65] != ':') wellFormed = false;
+    }
+    if (!wellFormed) {
       return (
         scope: null,
         reason: 'invalid: tag $letter de comentario no es coordenada '
             'kind:pubkey:d (NIP-22)'
       );
     }
-    if (coord.group(1) != kind) {
+    if (kind.length != i || !value.startsWith(kind)) {
       return (
         scope: null,
         reason: 'invalid: tag $kindLetter "$kind" no coincide con '
             'el kind de la coordenada $letter (NIP-22)'
       );
     }
-    if (!authorPubkeys.contains(coord.group(2))) {
+    var authorMatches = false;
+    for (final author in authorPubkeys) {
+      if (value.startsWith(author, i + 1)) {
+        authorMatches = true;
+        break;
+      }
+    }
+    if (!authorMatches) {
       return (
         scope: null,
         reason: 'invalid: tag $authorLetter no es el autor de la '
@@ -194,19 +311,54 @@ class _Scope {
 /// (`k` = 1111), and the root is never a kind 1 note.
 String? invalidCommentReason(Event event) {
   if (event.kind != 1111) return null;
-  if (event.content.trim().isEmpty) {
+  if (_isBlank(event.content)) {
     return 'invalid: comentario kind 1111 sin contenido (NIP-22)';
   }
-  final root = _level(event, isRoot: true);
-  if (root.reason != null) return root.reason;
-  final parent = _level(event, isRoot: false);
-  if (parent.reason != null) return parent.reason;
+  final root = _Level();
+  final parent = _Level();
+  for (final t in event.tags) {
+    if (t.isEmpty) continue;
+    switch (t[0]) {
+      case 'E':
+      case 'A':
+      case 'I':
+        root.scopeCount++;
+        root.scope ??= t;
+      case 'e':
+      case 'a':
+      case 'i':
+        parent.scopeCount++;
+        parent.scope ??= t;
+      case 'K':
+        root.kindCount++;
+        root.kindTag ??= t;
+      case 'k':
+        parent.kindCount++;
+        parent.kindTag ??= t;
+      case 'P':
+        if (t.length < 2 || !isLowercaseHex(t[1], 64)) {
+          root.authorBad = true;
+        } else {
+          (root.authors ??= []).add(t[1]);
+        }
+      case 'p':
+        if (t.length < 2 || !isLowercaseHex(t[1], 64)) {
+          parent.authorBad = true;
+        } else {
+          (parent.authors ??= []).add(t[1]);
+        }
+    }
+  }
+  final rootJudged = _judge(root, isRoot: true);
+  if (rootJudged.reason != null) return rootJudged.reason;
+  final parentJudged = _judge(parent, isRoot: false);
+  if (parentJudged.reason != null) return parentJudged.reason;
 
   // Root/parent consistency: either top level (parent = root)
   // or the parent is another comment. A different parent that is
   // not kind 1111 would hang the thread off two objects at once.
-  if (!root.scope!.isSameObject(parent.scope!) &&
-      parent.scope!.kind != '1111') {
+  if (!rootJudged.scope!.isSameObject(parentJudged.scope!) &&
+      parentJudged.scope!.kind != '1111') {
     return 'invalid: comentario kind 1111 con padre distinto de la '
         'raíz que no es otro comentario k=1111 (NIP-22)';
   }
