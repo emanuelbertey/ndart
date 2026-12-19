@@ -67,8 +67,15 @@ class SqliteDeletions {
       {String? d, int? until}) {
     final untilCondition = until == null ? '' : ' AND e.created_at <= ?';
     final untilParams = until == null ? const <Object?>[] : [until];
+    // Through the prepared-SELECT cache, not _db.select:
+    // this runs on every replaceable/addressable save and
+    // re-parsing the SQL cost most of it. Measured with
+    // .tmp/bench_coord2156.dart (in-memory DB, 2,100 events,
+    // alternating rounds, median): addressable ~20.9 ->
+    // ~3.7 us, replaceable ~28.3 -> ~19.8 us, empty d (two
+    // queries) ~71.6 -> ~39.4 us. Same SQL, same rows.
     if (d == null) {
-      return _db.select(
+      return _prepared.selectPrepared(
           'SELECT e.id, e.created_at, e.tags FROM events e '
           'WHERE e.pubkey = ? AND e.kind = ?$untilCondition',
           [pubkey, kind, ...untilParams]);
@@ -78,7 +85,7 @@ class SqliteDeletions {
     // materialized every d tag (10.9 ms/query measured with
     // EXPLAIN on the bench); the JOIN enters through the tag
     // index and touches only candidates (0.019 ms).
-    final withD = _db.select(
+    final withD = _prepared.selectPrepared(
         'SELECT e.id, e.created_at, e.tags FROM events e '
         'JOIN event_tags t ON t.event_id = e.id '
         "AND t.name = 'd' AND t.value = ? "
@@ -88,7 +95,7 @@ class SqliteDeletions {
     // Empty d: also events with no d tag (identifier '').
     return [
       ...withD,
-      ..._db.select(
+      ..._prepared.selectPrepared(
           'SELECT e.id, e.created_at, e.tags FROM events e '
           'WHERE e.pubkey = ? AND e.kind = ?$untilCondition AND NOT EXISTS '
           "(SELECT 1 FROM event_tags t WHERE t.event_id = e.id "
