@@ -29,6 +29,7 @@ import 'package:ndart/poll.dart';
 import 'package:ndart/badge.dart';
 import 'package:ndart/draft.dart';
 import 'package:ndart/calendar.dart';
+import 'package:ndart/wallet.dart';
 import 'dart:convert';
 import 'package:test/test.dart';
 
@@ -1456,5 +1457,94 @@ void main() {
           ['p', _hex],
         ])),
         contains('autor del evento'));
+  });
+
+  test('wallet NIP-47 escaneado: tokens, hints y payload igual', () {
+    final hex2 = 'b' * 64;
+    final hex3 = '0123456789abcdef' * 4;
+    String nip04(int bytes) => '${base64.encode(List<int>.filled(bytes, 7))}'
+        '?iv=${base64.encode(List<int>.filled(16, 3))}';
+    // Info completo válido; repetidos antes que forma, y
+    // espaciado antes que repetidos (precedencia original).
+    expect(
+        invalidWalletReason(_evento(
+            13194,
+            [
+              ['encryption', 'nip44_v2 nip04'],
+              ['extensions', '02 03'],
+              ['alt', 'wallet'],
+            ],
+            content: 'pay_invoice get_balance')),
+        isNull);
+    expect(
+        invalidWalletReason(
+            _evento(13194, const [], content: 'pay_invoice  pay_invoice')),
+        contains('separados por un espacio'));
+    expect(invalidWalletReason(_evento(13194, const [], content: 'Bad Bad')),
+        contains('tokens repetidos'));
+    expect(
+        invalidWalletReason(_evento(
+            13194,
+            [
+              ['encryption', 'nip44']
+            ],
+            content: 'pay_invoice')),
+        contains('esquema de cifrado desconocido'));
+    expect(
+        invalidWalletReason(_evento(
+            13194,
+            [
+              ['extensions', '2']
+            ],
+            content: 'pay_invoice')),
+        contains('token inválido: 2'));
+    // Más de 32 tokens: repetido al final igual se caza.
+    final many = [for (var i = 0; i < 40; i++) 'tok$i'].join(' ');
+    expect(
+        invalidWalletReason(_evento(13194, const [], content: many)), isNull);
+    expect(invalidWalletReason(_evento(13194, const [], content: '$many tok0')),
+        contains('tokens repetidos'));
+    // Pedido NIP-04 con hint válido; hint con espacio en el
+    // path sigue rechazado (la prohibición de whitespace es
+    // propia de NIP-47, no del escáner compartido).
+    expect(
+        invalidWalletReason(_evento(
+            23194,
+            [
+              ['p', hex2, 'wss://relay.example.com'],
+              ['encryption', 'nip04'],
+            ],
+            content: nip04(128))),
+        isNull);
+    expect(
+        invalidWalletReason(_evento(
+            23194,
+            [
+              ['p', hex2, 'wss://relay.example.com/a b'],
+            ],
+            content: nip04(128))),
+        contains('relay hint de p'));
+    // Respuesta sin esquema: NIP-04 canónico pasa, con bits
+    // de relleno no canónicos no.
+    expect(
+        invalidWalletReason(_evento(
+            23195,
+            [
+              ['p', hex2],
+              ['e', hex3, 'wss://relay.example.com', hex2],
+            ],
+            content: nip04(128))),
+        isNull);
+    final nonCanonical = '${base64.encode(List<int>.filled(31, 7))}B'
+        '?iv=${base64.encode(List<int>.filled(16, 3))}';
+    expect(
+        invalidWalletReason(_evento(
+            23195,
+            [
+              ['p', hex2],
+              ['e', hex3],
+            ],
+            content: nonCanonical)),
+        contains('sin payload nip04 válido'));
   });
 }

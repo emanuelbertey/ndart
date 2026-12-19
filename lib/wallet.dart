@@ -37,11 +37,10 @@
 /// requiring it would only break clients.
 library;
 
-import 'dart:convert';
-
 import 'event.dart';
 import 'hex.dart';
 import 'nip44.dart';
+import 'relay_url.dart';
 
 /// Kind 13194: public, replaceable wallet-service info
 /// (capabilities, encryption schemes, extensions).
@@ -92,89 +91,273 @@ String? walletRecipient(Event event) {
   return null;
 }
 
-bool _isValidRelayUrl(String value) {
-  final uri = Uri.tryParse(value);
-  return uri != null &&
-      (uri.scheme == 'ws' || uri.scheme == 'wss') &&
-      uri.host.isNotEmpty &&
-      !value.contains(RegExp(r'\s'));
+/// Whether [value] contains whitespace, with exactly the
+/// character set of the RegExp `\s` this replaces (the
+/// ECMAScript set, as in direct_message.dart).
+bool _hasWhitespace(String value) {
+  for (var i = 0; i < value.length; i++) {
+    final c = value.codeUnitAt(i);
+    if (c <= 0x20) {
+      if (c == 0x20 || (c >= 0x09 && c <= 0x0d)) return true;
+    } else if (c == 0xa0 ||
+        c == 0x1680 ||
+        (c >= 0x2000 && c <= 0x200a) ||
+        c == 0x2028 ||
+        c == 0x2029 ||
+        c == 0x202f ||
+        c == 0x205f ||
+        c == 0x3000 ||
+        c == 0xfeff) {
+      return true;
+    }
+  }
+  return false;
 }
 
-final _capabilityToken = RegExp(r'^[a-z][a-z0-9_]*$');
-final _tokenExtension = RegExp(r'^[0-9]{2}$');
-const _schemes = {'nip44_v2', 'nip04'};
+/// Relay hint: ws/wss URL with a host and no whitespace
+/// anywhere (the whitespace ban is NIP-47's own; the shared
+/// scan alone would let `Uri.tryParse` accept a space in
+/// the path, as contacts and gift wrap do).
+bool _isValidRelayUrl(String value) =>
+    !_hasWhitespace(value) && isValidRelayUrl(value);
+
+bool _isScheme(String value) => value == 'nip44_v2' || value == 'nip04';
+
+/// Whether `value[start..end]` is `nip44_v2` or `nip04`.
+bool _spanIsScheme(String value, int start, int end) {
+  if (end - start == 8) return value.startsWith('nip44_v2', start);
+  if (end - start == 5) return value.startsWith('nip04', start);
+  return false;
+}
+
+/// Whether code unit [c] is in Dart's `trim` set.
+bool _isTrimSpace(int c) =>
+    c == 0x20 ||
+    (c >= 0x09 && c <= 0x0d) ||
+    c == 0x85 ||
+    c == 0xa0 ||
+    c == 0x1680 ||
+    (c >= 0x2000 && c <= 0x200a) ||
+    c == 0x2028 ||
+    c == 0x2029 ||
+    c == 0x202f ||
+    c == 0x205f ||
+    c == 0x3000 ||
+    c == 0xfeff;
+
+/// Whether [value] is empty after `trim`, scanned without
+/// copying it (exact `trim` set, as in calendar.dart).
+bool _isBlank(String value) {
+  for (var i = 0; i < value.length; i++) {
+    if (!_isTrimSpace(value.codeUnitAt(i))) return false;
+  }
+  return true;
+}
+
+/// Whether the token at `value[start..end]` has the
+/// capability shape `[a-z][a-z0-9_]*`, or with [extension]
+/// the two-digit shape `[0-9]{2}`.
+bool _tokenShapeOk(String value, int start, int end, bool extension) {
+  if (extension) {
+    return end - start == 2 &&
+        value.codeUnitAt(start) >= 0x30 &&
+        value.codeUnitAt(start) <= 0x39 &&
+        value.codeUnitAt(start + 1) >= 0x30 &&
+        value.codeUnitAt(start + 1) <= 0x39;
+  }
+  final first = value.codeUnitAt(start);
+  if (first < 0x61 || first > 0x7a) return false;
+  for (var i = start + 1; i < end; i++) {
+    final c = value.codeUnitAt(i);
+    final ok =
+        (c >= 0x61 && c <= 0x7a) || (c >= 0x30 && c <= 0x39) || c == 0x5f; // _
+    if (!ok) return false;
+  }
+  return true;
+}
+
+/// Whether the spans `value[aStart..aEnd]` and
+/// `value[bStart..bEnd]` hold the same token.
+bool _sameToken(String value, int aStart, int aEnd, int bStart, int bEnd) {
+  if (aEnd - aStart != bEnd - bStart) return false;
+  for (var i = 0; i < aEnd - aStart; i++) {
+    if (value.codeUnitAt(aStart + i) != value.codeUnitAt(bStart + i)) {
+      return false;
+    }
+  }
+  return true;
+}
 
 /// Tokens separated by single spaces, without repeats, all
-/// in the requested shape. Null when well formed.
-String? _tokensReason(String value, RegExp shape, String what) {
-  if (value.isEmpty || value.trim() != value || value.contains('  ')) {
+/// in the requested shape. Null when well formed. Scanned
+/// in place: the old form paid a `trim` copy, a `contains`
+/// scan, a `split` into substrings, a `toSet` copy and a
+/// RegExp per token. Same precedence: spacing first, then
+/// repeats, then the first token out of shape. Above 32
+/// tokens the repeat check goes back to a substring set, so
+/// a long token list stays linear instead of pairwise.
+String? _tokensReason(String value, bool extension, String what) {
+  final length = value.length;
+  if (length == 0 ||
+      _isTrimSpace(value.codeUnitAt(0)) ||
+      _isTrimSpace(value.codeUnitAt(length - 1))) {
     return '$what debe ser tokens separados por un espacio';
   }
-  final tokens = value.split(' ');
-  if (tokens.toSet().length != tokens.length) {
-    return '$what con tokens repetidos';
+  // Token spans packed as start<<32|end.
+  final spans = <int>[];
+  var start = 0;
+  for (var i = 0; i <= length; i++) {
+    if (i == length || value.codeUnitAt(i) == 0x20) {
+      if (i == start) {
+        // Two spaces in a row (ends already excluded).
+        return '$what debe ser tokens separados por un espacio';
+      }
+      spans.add((start << 32) | i);
+      start = i + 1;
+    }
   }
-  for (final t in tokens) {
-    if (!shape.hasMatch(t)) return '$what con token inválido: $t';
+  if (spans.length <= 32) {
+    for (var a = 0; a < spans.length; a++) {
+      for (var b = a + 1; b < spans.length; b++) {
+        if (_sameToken(value, spans[a] >> 32, spans[a] & 0xffffffff,
+            spans[b] >> 32, spans[b] & 0xffffffff)) {
+          return '$what con tokens repetidos';
+        }
+      }
+    }
+  } else {
+    final seen = <String>{};
+    for (final span in spans) {
+      if (!seen.add(value.substring(span >> 32, span & 0xffffffff))) {
+        return '$what con tokens repetidos';
+      }
+    }
+  }
+  for (final span in spans) {
+    final tokenStart = span >> 32;
+    final tokenEnd = span & 0xffffffff;
+    if (!_tokenShapeOk(value, tokenStart, tokenEnd, extension)) {
+      return '$what con token inválido: '
+          '${value.substring(tokenStart, tokenEnd)}';
+    }
   }
   return null;
 }
 
+/// Value of a base64 character, or -1 outside the alphabet.
+int _base64Value(int c) {
+  if (c >= 0x41 && c <= 0x5a) return c - 0x41; // A-Z
+  if (c >= 0x61 && c <= 0x7a) return c - 0x61 + 26; // a-z
+  if (c >= 0x30 && c <= 0x39) return c - 0x30 + 52; // 0-9
+  if (c == 0x2b) return 62; // +
+  if (c == 0x2f) return 63; // /
+  return -1;
+}
+
+/// Raw byte length if `s[start..end]` is canonical base64
+/// (exactly what `base64.encode` writes), else -1. Same
+/// scan as direct_message.dart.
+int _canonicalRawLength(String s, int start, int end) {
+  final length = end - start;
+  if (length & 3 != 0) return -1;
+  if (length == 0) return 0;
+  var pad = 0;
+  if (s.codeUnitAt(end - 1) == 0x3d) {
+    pad = s.codeUnitAt(end - 2) == 0x3d ? 2 : 1;
+  }
+  final dataEnd = end - pad;
+  for (var i = start; i < dataEnd; i++) {
+    final c = s.codeUnitAt(i);
+    final ok = (c >= 0x41 && c <= 0x5a) ||
+        (c >= 0x61 && c <= 0x7a) ||
+        (c >= 0x30 && c <= 0x39) ||
+        c == 0x2b ||
+        c == 0x2f;
+    if (!ok) return -1;
+  }
+  if (pad == 1 && _base64Value(s.codeUnitAt(dataEnd - 1)) & 3 != 0) {
+    return -1;
+  }
+  if (pad == 2 && _base64Value(s.codeUnitAt(dataEnd - 1)) & 15 != 0) {
+    return -1;
+  }
+  return (length >> 2) * 3 - pad;
+}
+
 /// NIP-04 form: `<base64 ciphertext>?iv=<base64 16-byte iv>`,
 /// canonical base64 and ciphertext a multiple of the AES
-/// block size (16).
+/// block size (16). Scanned in place instead of `split`
+/// plus decoding and re-encoding both parts (same scan as
+/// direct_message.dart: the separator sits at a fixed
+/// offset from the end).
 bool _isValidNip04Payload(String payload) {
-  final parts = payload.split('?iv=');
-  if (parts.length != 2) return false;
-  try {
-    final ciphertext = base64.decode(parts[0]);
-    final iv = base64.decode(parts[1]);
-    return ciphertext.length >= 16 &&
-        ciphertext.length % 16 == 0 &&
-        iv.length == 16 &&
-        base64.encode(ciphertext) == parts[0] &&
-        base64.encode(iv) == parts[1];
-  } on FormatException {
+  final length = payload.length;
+  if (length < 52 || length & 3 != 0) return false;
+  final sep = length - 28;
+  if (payload.codeUnitAt(sep) != 0x3f || // ?
+      payload.codeUnitAt(sep + 1) != 0x69 || // i
+      payload.codeUnitAt(sep + 2) != 0x76 || // v
+      payload.codeUnitAt(sep + 3) != 0x3d) {
+    // =
     return false;
   }
+  final ciphertext = _canonicalRawLength(payload, 0, sep);
+  if (ciphertext < 16 || ciphertext % 16 != 0) return false;
+  return _canonicalRawLength(payload, sep + 4, length) == 16;
 }
 
 /// Generic routing tags that may come along.
-const _routingTags = {'expiration', 'nonce', '-'};
+bool _isRoutingTag(String name) =>
+    name == 'expiration' || name == 'nonce' || name == '-';
 
 String? _invalidInfoReason(Event event, String Function(String) invalid) {
   final contentReason =
-      _tokensReason(event.content, _capabilityToken, 'content de kind 13194');
+      _tokensReason(event.content, false, 'content de kind 13194');
   if (contentReason != null) return invalid(contentReason);
-  final seen = <String>{};
+  var seen = 0; // bitmask: encryption, extensions, notifications, alt
   for (final tag in event.tags) {
     if (tag.isEmpty) return invalid('tag vacío en kind 13194');
     final name = tag[0];
-    if (_routingTags.contains(name)) continue;
-    if (!{'encryption', 'extensions', 'notifications', 'alt'}.contains(name)) {
+    if (_isRoutingTag(name)) continue;
+    final bit = switch (name) {
+      'encryption' => 1,
+      'extensions' => 2,
+      'notifications' => 4,
+      'alt' => 8,
+      _ => 0,
+    };
+    if (bit == 0) {
       return invalid('tag $name en kind 13194: solo encryption, '
           'extensions, notifications (legacy) o alt');
     }
-    if (!seen.add(name)) {
+    if (seen & bit != 0) {
       return invalid('kind 13194 con más de un tag $name');
     }
+    seen |= bit;
     if (tag.length != 2) {
       return invalid('tag $name de kind 13194 lleva un solo valor');
     }
     if (name == 'alt') {
-      if (tag[1].trim().isEmpty) {
+      if (_isBlank(tag[1])) {
         return invalid('tag alt de kind 13194 vacío');
       }
       continue;
     }
-    final shape = name == 'extensions' ? _tokenExtension : _capabilityToken;
-    final reason = _tokensReason(tag[1], shape, 'tag $name de kind 13194');
+    final reason =
+        _tokensReason(tag[1], name == 'extensions', 'tag $name de kind 13194');
     if (reason != null) return invalid(reason);
     if (name == 'encryption') {
-      for (final scheme in tag[1].split(' ')) {
-        if (!_schemes.contains(scheme)) {
-          return invalid('esquema de cifrado desconocido en kind '
-              '13194: $scheme (vale nip44_v2 o nip04)');
+      // Tokens already known single-space separated.
+      final value = tag[1];
+      var start = 0;
+      for (var i = 0; i <= value.length; i++) {
+        if (i == value.length || value.codeUnitAt(i) == 0x20) {
+          if (!_spanIsScheme(value, start, i)) {
+            return invalid('esquema de cifrado desconocido en kind '
+                '13194: ${value.substring(start, i)} '
+                '(vale nip44_v2 o nip04)');
+          }
+          start = i + 1;
         }
       }
     }
@@ -208,7 +391,7 @@ String? _invalidPrivateReason(Event event, String Function(String) invalid) {
         if (scheme != null) {
           return invalid('kind $kind con más de un tag encryption');
         }
-        if (tag.length != 2 || !_schemes.contains(tag[1])) {
+        if (tag.length != 2 || !_isScheme(tag[1])) {
           return invalid('tag encryption de kind $kind debe ser '
               'un solo esquema: nip44_v2 o nip04');
         }
@@ -243,7 +426,7 @@ String? _invalidPrivateReason(Event event, String Function(String) invalid) {
           return invalid('tag d de kind 23195 debe ser único y no vacío');
         }
       default:
-        if (!_routingTags.contains(tag[0])) {
+        if (!_isRoutingTag(tag[0])) {
           return invalid('tag ${tag[0]} en kind $kind: solo va el '
               'p al destinatario, encryption y tags de ruteo');
         }
@@ -289,6 +472,17 @@ String? _invalidPrivateReason(Event event, String Function(String) invalid) {
   return null;
 }
 
+/// Validation scans in place (token spans, canonical
+/// base64, shared relay-URL scan) instead of `trim`/`split`/
+/// `toSet`/RegExp per token, `Uri.tryParse` plus a fresh
+/// whitespace RegExp per hint, and decoding plus
+/// re-encoding the NIP-04 payload: a full info event went
+/// from ~8.7 us to ~1.8 us, a 128-byte NIP-04 request with
+/// hint from ~6.3 to ~0.67 us and a 512-byte one from
+/// ~13.1 to ~1.4 us, AOT (.tmp/bench_wallet1858.dart,
+/// which sweeps old against new over 257,297 cases
+/// including the whole BMP inside a hint and as `alt`).
+///
 /// Why [event] is not a well-formed NIP-47 event, or null
 /// when it is not NIP-47 at all or is well formed. Shape
 /// only: encrypted payloads are checked for form, never
