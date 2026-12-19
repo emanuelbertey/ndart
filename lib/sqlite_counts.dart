@@ -5,8 +5,6 @@ library;
 
 import 'dart:convert';
 
-import 'package:sqlite3/sqlite3.dart';
-
 import 'cache_lru.dart';
 import 'sql_query.dart';
 import 'filter.dart';
@@ -23,10 +21,10 @@ import 'driver_tag.dart';
 /// private kinds are only visible to their authenticated
 /// owners and private NIP-29 groups stay hidden.
 class SqliteCounts {
-  /// Creates the counter over the shared database, prepared
-  /// statements and privacy gates; [config] defaults to the
-  /// relay-wide configuration.
-  SqliteCounts(this._db, this._prepared, this._gates, this._purgeExpired,
+  /// Creates the counter over the prepared statements and
+  /// privacy gates; [config] defaults to the relay-wide
+  /// configuration.
+  SqliteCounts(this._prepared, this._gates, this._purgeExpired,
       [RelayConfig? config])
       : config = config ?? RelayConfig.current;
 
@@ -41,7 +39,6 @@ class SqliteCounts {
     estimateBytes: (key, _) => key.length + 64,
   );
 
-  final Database _db;
   final PreparedStatements _prepared;
   final SqliteGates _gates;
   final int Function([int?, int?]) _purgeExpired;
@@ -372,7 +369,7 @@ class SqliteCounts {
   /// before counting (limits.dart, expiredPurgeBatch).
   int get totalCount {
     _purgeExpired(null, expiredPurgeBatch);
-    return _db.select(
+    return _prepared.selectPrepared(
         'SELECT COUNT(*) AS c FROM events WHERE expiration IS NULL '
         'OR expiration >= ?',
         [DateTime.now().millisecondsSinceEpoch ~/ 1000]).first['c'] as int;

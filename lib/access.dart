@@ -30,7 +30,7 @@ Event? _signed(Session session, int kind, List<List<String>> tags) {
   // Replaceable/addressable in the same second: without a
   // growing created_at the id tiebreak could keep the old list.
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-  final rows = session.store.db.select(
+  final rows = session.store.prepared.selectPrepared(
       'SELECT MAX(created_at) AS m FROM events '
       'WHERE pubkey = ? AND kind = ?',
       [identity.publicKey, kind]);

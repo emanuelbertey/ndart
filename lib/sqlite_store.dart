@@ -49,8 +49,7 @@ class SqliteStore {
     _storage = SqliteStorage(_db, _prepared, _deletions);
     _queries = SqliteQueries(_prepared, _gates, SearchWindow(_prepared),
         _deletions.purgeExpired, config);
-    _counts =
-        SqliteCounts(_db, _prepared, _gates, _deletions.purgeExpired, config);
+    _counts = SqliteCounts(_prepared, _gates, _deletions.purgeExpired, config);
   }
 
   final Database _db;
@@ -128,6 +127,16 @@ class SqliteStore {
   /// Direct database access for management code
   /// (NIP-43/62/86 tables live in the same database).
   Database get db => _db;
+
+  /// The prepared-statement cache, for callers outside the
+  /// store whose SQL shapes repeat (group/access lookups):
+  /// `db.select` re-parses the SQL on every call. Measured
+  /// AOT, same binary, alternating rounds
+  /// (.tmp/bench_groupprep0056.dart, in-memory DB, 5,100
+  /// events): MAX(created_at) ~8.9 -> ~3.6 us, previous
+  /// prefix ~6.4 -> ~3.0 us and the two hidden-group id
+  /// selects ~121 -> ~105 us. Same SQL, same rows.
+  PreparedStatements get prepared => _prepared;
 
   /// Opens (creating it if needed) the SQLite database at
   /// [path], applies the speed pragmas, creates

@@ -44,7 +44,7 @@ void publishGroupState(Session session, GroupState state,
     // created_at grows per kind: within the same second, the
     // addressable tie-break by id could keep the old list.
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final rows = session.store.db.select(
+    final rows = session.store.prepared.selectPrepared(
         'SELECT MAX(created_at) AS m FROM events '
         'WHERE pubkey = ? AND kind = ?',
         [identity.publicKey, kind]);

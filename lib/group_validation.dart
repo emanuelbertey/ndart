@@ -55,7 +55,7 @@ String? invalidGroupPreviousReason(Session session, Event e) {
         return 'invalid: referencia previous no es prefijo hex de '
             '8 caracteres (NIP-29)';
       }
-      final rows = session.store.db.select(
+      final rows = session.store.prepared.selectPrepared(
           'SELECT 1 FROM events WHERE id >= ? AND id < ? LIMIT 1',
           [ref, '${ref}g']);
       if (rows.isEmpty) {
