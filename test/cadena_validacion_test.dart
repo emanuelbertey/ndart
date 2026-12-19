@@ -25,6 +25,7 @@ import 'package:ndart/nip44.dart';
 import 'package:ndart/gift_wrap.dart';
 import 'package:ndart/direct_message.dart';
 import 'package:ndart/channel.dart';
+import 'package:ndart/poll.dart';
 import 'dart:convert';
 import 'package:test/test.dart';
 
@@ -900,5 +901,143 @@ void main() {
         contains('exactamente un tag p'));
     expect(invalidChannelReason(_evento(43, [])),
         contains('exactamente un tag e'));
+  });
+
+  test('poll 1068/1018: precedencias y escaneos sin RegExp', () {
+    const hint = 'wss://relay.example.com';
+    // Encuesta válida completa y mínima.
+    expect(
+        invalidPollReason(_evento(1068, [
+          ['option', 'a', 'Sí'],
+          ['option', 'b2', 'No'],
+          ['relay', hint],
+          ['polltype', 'multiplechoice'],
+          ['endsAt', '1700000100'],
+        ])),
+        isNull);
+    expect(
+        invalidPollReason(_evento(1068, [
+          ['option', 'a', 'Sí'],
+          ['option', 'b', 'No'],
+        ])),
+        isNull);
+    // Precedencia: menos de dos options gana contra una
+    // option rota; options gana contra relay roto aunque
+    // el relay venga primero; endsAt duplicado gana
+    // contra el primer endsAt roto.
+    expect(
+        invalidPollReason(_evento(1068, [
+          ['option', 'a-b', 'Sí'],
+        ])),
+        contains('al menos dos'));
+    expect(
+        invalidPollReason(_evento(1068, [
+          ['relay', 'https://relay.example.com'],
+          ['option', 'a', 'Sí'],
+          ['option', 'a', 'Otra'],
+        ])),
+        contains('repetido'));
+    expect(
+        invalidPollReason(_evento(1068, [
+          ['option', 'a', 'Sí'],
+          ['option', 'b', 'No'],
+          ['endsAt', 'ayer'],
+          ['endsAt', '1700000100'],
+        ])),
+        contains('más de un tag endsAt'));
+    // Id de opción con guión/unicode/salto rechaza; relay
+    // fuera de la forma común cae a Uri.tryParse como
+    // antes (mayúsculas en el esquema pasa, https no).
+    expect(
+        invalidPollReason(_evento(1068, [
+          ['option', 'á', 'Sí'],
+          ['option', 'b', 'No'],
+        ])),
+        contains('alfanumérico'));
+    expect(
+        invalidPollReason(_evento(1068, [
+          ['option', 'a', 'Sí'],
+          ['option', 'b', 'No'],
+          ['relay', 'WSS://relay.example.com'],
+        ])),
+        isNull);
+    // Pregunta solo whitespace (U+00A0/U+2003, del
+    // conjunto de trim) rechaza.
+    expect(
+        invalidPollReason(_evento(
+            1068,
+            [
+              ['option', 'a', 'Sí'],
+              ['option', 'b', 'No'],
+            ],
+            content: '\u00a0\u2003')),
+        contains('sin pregunta'));
+    // Respuesta válida con hint, sin hint y con varias
+    // response; e duplicado, hex en mayúsculas, hint
+    // https y response rota rechazan.
+    expect(
+        invalidPollReason(_evento(
+            1018,
+            [
+              ['e', _hex, hint],
+              ['response', 'a'],
+            ],
+            content: '')),
+        isNull);
+    expect(
+        invalidPollReason(_evento(
+            1018,
+            [
+              ['response', 'a'],
+              ['response', 'b'],
+              ['e', _hex],
+            ],
+            content: '')),
+        isNull);
+    expect(
+        invalidPollReason(_evento(
+            1018,
+            [
+              ['e', _hex],
+              ['e', _hex],
+              ['response', 'a'],
+            ],
+            content: '')),
+        contains('exactamente un tag e'));
+    expect(
+        invalidPollReason(_evento(
+            1018,
+            [
+              ['e', 'A' * 64],
+              ['response', 'a'],
+            ],
+            content: '')),
+        contains('exactamente un tag e'));
+    expect(
+        invalidPollReason(_evento(
+            1018,
+            [
+              ['e', _hex, 'https://relay.example.com'],
+              ['response', 'a'],
+            ],
+            content: '')),
+        contains('relay hint'));
+    expect(
+        invalidPollReason(_evento(
+            1018,
+            [
+              ['e', _hex],
+              ['response', 'a-b'],
+            ],
+            content: '')),
+        contains('alfanumérico'));
+    expect(
+        invalidPollReason(_evento(
+            1018,
+            [
+              ['e', _hex],
+            ],
+            content: '')),
+        contains('sin tag response'));
   });
 }
