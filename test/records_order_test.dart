@@ -106,4 +106,59 @@ void main() {
     expect(store.records(notes(), limit: 1000), withShort);
     expect(store.records(notes(), limit: 600), withShort.sublist(0, 600));
   });
+
+  test('concat records: radix, monotonic and negative-date paths', () async {
+    final dir = await Directory.systemTemp.createTemp('records_concat');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+    // 3,000 notes over 30 authors, dates shuffled with
+    // 10-way ties: over the radix threshold and neither
+    // ascending nor descending in any index walk, so the
+    // equal-date groups must come out ordered by id.
+    final expected = <(int, String)>[];
+    for (var i = 0; i < 3000; i++) {
+      final at = now - 100000 + (i * 7919 % 300) * 10;
+      final name = 'big-$i';
+      store.save(ev(name, 'big-author-${i % 30}', 1, at));
+      expected.add((at, hexOf(name)));
+    }
+    expected.sort((a, b) {
+      final byDate = a.$1.compareTo(b.$1);
+      return byDate != 0 ? byDate : a.$2.compareTo(b.$2);
+    });
+    final authors = [for (var a = 0; a < 30; a++) hexOf('big-author-$a')];
+    expect(
+        store.records(
+            Filter({
+              'authors': authors,
+              'kinds': [1]
+            }),
+            limit: 10000),
+        expected);
+    // No authors: the kind walk is newest first, the
+    // monotonic path, same exact list.
+    expect(
+        store.records(
+            Filter({
+              'kinds': [1]
+            }),
+            limit: 10000),
+        expected);
+
+    // A negative created_at (only reachable by saving
+    // without event validation) does not scan as a plain
+    // date: the ordered query answers, still exact.
+    store.save(ev('negative', 'big-author-0', 1, -5));
+    final withNegative = [(-5, hexOf('negative')), ...expected];
+    expect(
+        store.records(
+            Filter({
+              'kinds': [1]
+            }),
+            limit: 10000),
+        withNegative);
+  });
 }

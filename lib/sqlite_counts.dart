@@ -13,6 +13,7 @@ import 'sqlite_gates.dart';
 import 'relay_config.dart';
 import 'sqlite_prepared.dart';
 import 'driver_tag.dart';
+import 'records_concat.dart';
 
 /// Exact counts and existence checks over the stored events:
 /// NIP-45 COUNT, the NIP-67 `auth` hint and the
@@ -635,18 +636,16 @@ class SqliteCounts {
         // Over the cap (count > limit) falls through to
         // the ordered query, which picks the oldest limit.
         if (count <= limit) {
-          final dates = (row.columnAt(1) as String).split(',');
-          if (dates.length == count) {
-            final records = <(int, String)>[
-              for (var i = 0; i < count; i++)
-                (int.parse(dates[i]), ids.substring(i * 64, i * 64 + 64)),
-            ];
-            records.sort((a, b) {
-              final byDate = a.$1.compareTo(b.$1);
-              return byDate != 0 ? byDate : a.$2.compareTo(b.$2);
-            });
-            return records;
-          }
+          // Scan the dates once and sort by index (or not
+          // at all when the walk came back monotonic, the
+          // usual newest-first case) instead of splitting
+          // and int.parse-ing one string per date and
+          // sorting tuples (records_concat.dart). A set
+          // whose dates do not scan as plain non-negative
+          // integers falls through to the ordered query.
+          final records =
+              recordsFromConcat(ids, row.columnAt(1) as String, count);
+          if (records != null) return records;
         }
       } else {
         // Ids that are not 64 chars cannot be sliced out of
