@@ -559,18 +559,68 @@ class SqliteCounts {
     final from = byRest == null
         ? _countFrom([filter], [sqlQuery], gate, null)
         : 'events';
+    final base = 'SELECT created_at, id FROM $from '
+        'WHERE (${byRest?.$1 ?? where}) AND $gate AND $groupGate';
+    final baseParams = [
+      ...(byRest?.$2 ?? whereParams),
+      ...params,
+      ...groupGateParams,
+    ];
+    // A large limit is the negentropy sync that fits under
+    // the cap: the matching set is returned whole, so fetch
+    // it unordered and sort in Dart instead of paying
+    // SQLite's sorter over rows the index walk already
+    // visited (the walk is by author or kind, never in
+    // created_at order across the whole set). Fetching
+    // limit + 1 proves the set fits: at most limit rows
+    // back means nothing was cut and the Dart sort is the
+    // exact oldest-first order; one row more means the
+    // oldest limit are needed, which only the ordered
+    // query can pick, so it redoes the reply and the
+    // unordered rows are discarded -- at most limit + 1
+    // rows, bounded, while the ordered scan it precedes
+    // already walks every matching row however many there
+    // are. A bounded count first was measured and lost:
+    // it walks the set twice, which small and absent sets
+    // pay in full. Small limits keep the ordered query
+    // alone: the cut is the point there and the discarded
+    // fetch would be pure overhead (.tmp/bench_records2
+    // .dart, 19,000 kind-1 + 1,000 kind-7 events, AOT
+    // binaries alternated, sink identical: records for
+    // 100 sparse authors kinds[1] ~11,146-11,290 ->
+    // ~6,327-6,593 us/query at limit 10,001 and
+    // ~9,350-9,662 -> ~6,185-6,198 at limit 50,001,
+    // kinds[1,6,7] ~10,273-11,367 -> ~6,888-7,504, no
+    // authors kinds[1] whole set ~17,614-18,331 ->
+    // ~16,255-16,370; the accepted over-cap corner, no
+    // authors kinds[1] limit 10,001 over 19,000 matching,
+    // ~8,676 -> ~14,724-15,019, bounded by the discarded
+    // limit + 1 rows; rare kinds, absent authors and the
+    // small-limit cut unchanged).
+    if (limit > 512) {
+      final statement = _prepared.statementFor('$base LIMIT ?');
+      final records = <(int, String)>[];
+      try {
+        final cursor = statement.selectCursor([...baseParams, limit + 1]);
+        while (cursor.moveNext()) {
+          final row = cursor.current;
+          records.add((row.columnAt(0) as int, row.columnAt(1) as String));
+        }
+      } finally {
+        statement.reset();
+      }
+      if (records.length <= limit) {
+        records.sort((a, b) {
+          final byDate = a.$1.compareTo(b.$1);
+          return byDate != 0 ? byDate : a.$2.compareTo(b.$2);
+        });
+        return records;
+      }
+    }
     return [
       for (final f in _prepared.selectPrepared(
-          'SELECT created_at, id FROM $from '
-          'WHERE (${byRest?.$1 ?? where}) '
-          'AND $gate AND $groupGate ORDER BY created_at ASC, id ASC '
-          'LIMIT ?',
-          [
-            ...(byRest?.$2 ?? whereParams),
-            ...params,
-            ...groupGateParams,
-            limit
-          ]))
+          '$base ORDER BY created_at ASC, id ASC LIMIT ?',
+          [...baseParams, limit]))
         (f.columnAt(0) as int, f.columnAt(1) as String),
     ];
   }

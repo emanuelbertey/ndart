@@ -212,6 +212,15 @@ class PreparedStatements {
   ResultSet selectPrepared(String sql, List<Object?> params) =>
       _cached(sql).select(params);
 
+  /// The cached prepared statement for [sql], for stepping
+  /// a cursor row by row instead of materializing a whole
+  /// [ResultSet] (records for negentropy). The caller
+  /// resets it before returning, stepped or not, so no
+  /// cursor holds a read snapshot into the next query;
+  /// access is synchronous in one isolate, so the cursor
+  /// never interleaves with another use of the statement.
+  PreparedStatement statementFor(String sql) => _cached(sql);
+
   // Bounded rarity counts (driver_tag.dart) by hash of
   // (SQL, params), each tagged with the database
   // generation it was counted under: a tag query's rest
