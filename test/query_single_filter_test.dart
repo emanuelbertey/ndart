@@ -373,4 +373,196 @@ void main() {
     expect([for (final e in wide.events) e.id], expectedIds);
     expect(wide.hasMore, isFalse);
   });
+
+  // Overlapping tag values (sqlite_queries.dart): when a
+  // peek of the second value's newest events shows many
+  // also carry the first, later branches exclude events
+  // carrying an earlier value instead of stepping their
+  // duplicate heads, walking a capped candidate list; if
+  // the cap could hide a row behind the merged tail the
+  // plain merge redoes the reply. Every shape below must
+  // answer exactly the brute-force order.
+  test('tag overlap exclusion: cut, cap redo, gate, expiration', () async {
+    final dir = await Directory.systemTemp.createTemp('tag_overlap');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final author = hexOf('author-overlap');
+    final other = hexOf('other-overlap');
+    var n = 0;
+    Event ev(int kind, int createdAt, List<List<String>> tags,
+            {String? pubkey}) =>
+        Event(
+          id: hexOf('overlap-${n++}'),
+          pubkey: pubkey ?? author,
+          createdAt: createdAt,
+          kind: kind,
+          tags: tags,
+          content: 'overlap event',
+          sig: hexOf('sig-overlap-$n') + hexOf('sig2-overlap-$n'),
+        );
+    final expires = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
+    final events = <Event>[
+      // Newest beta events also carry alpha, so the peek
+      // picks the excluding branches; they are kind 7, so
+      // a kinds[1] reply walks past all of them -- more
+      // than the candidate cap at limit 10 -- before the
+      // beta-only kind-1 events, which are newer than
+      // every alpha kind-1 event: the cap hides them
+      // behind the merged tail and the plain merge must
+      // redo the reply.
+      for (var i = 0; i < 30; i++)
+        ev(7, 1700001000 - i, [
+          ['t', 'alpha'],
+          ['t', 'beta'],
+        ]),
+      for (var i = 0; i < 15; i++)
+        ev(1, 1700000900 - i, [
+          ['t', 'beta'],
+          if (i == 0) ['expiration', '$expires'],
+        ]),
+      for (var i = 0; i < 15; i++)
+        ev(1, 1700000800 - i, [
+          ['t', 'alpha'],
+          ['t', 'gamma'],
+        ]),
+      // Half-overlap dense band: even events carry both
+      // values, odd ones beta alone, ties included.
+      for (var i = 0; i < 40; i++)
+        ev(
+            1,
+            1700000700 - (i ~/ 2),
+            [
+              if (i.isEven) ['t', 'alpha'],
+              ['t', 'beta'],
+              ['t', 'gamma'],
+            ],
+            pubkey: i % 3 == 0 ? other : author),
+      // Private DM carrying both values: gated inside
+      // the excluding branch too.
+      ev(4, 1700000600, [
+        ['t', 'alpha'],
+        ['t', 'beta'],
+        ['p', author],
+      ]),
+    ];
+    for (final e in events) {
+      expect(store.save(e), isTrue);
+    }
+    List<String> brute(bool Function(Event) keep, int limit) {
+      final kept = events.where(keep).toList()
+        ..sort((x, y) {
+          final c = y.createdAt.compareTo(x.createdAt);
+          return c != 0 ? c : x.id.compareTo(y.id);
+        });
+      return [for (final e in kept.take(limit)) e.id];
+    }
+
+    bool hasTag(Event e, String v) =>
+        e.tags.any((t) => t.length > 1 && t[0] == 't' && t[1] == v);
+    // Cap redo: beta-only kind-1 events ahead of alpha's.
+    final redo = store.queryBytesWithMore([
+      Filter({
+        'kinds': [1],
+        '#t': ['alpha', 'beta'],
+        'limit': 10
+      })
+    ]);
+    expect(
+        [for (final e in redo.events) e.id],
+        brute((e) => e.kind == 1 && (hasTag(e, 'alpha') || hasTag(e, 'beta')),
+            10));
+    expect(redo.hasMore, isTrue);
+    // Tracked expiration from an excluding-branch winner.
+    final cold = store.queryBytesCold([
+      Filter({
+        'kinds': [1],
+        '#t': ['alpha', 'beta'],
+        'limit': 10
+      })
+    ], knownGeneration: (
+      0,
+      0
+    ));
+    expect(cold.minExpiration, expires);
+    // Dense half-overlap, cut inside the band, three
+    // values, and authors plus tags.
+    for (final limit in [5, 25, 100]) {
+      final r = store.queryBytesWithMore([
+        Filter({
+          'kinds': [1],
+          '#t': ['alpha', 'beta'],
+          'limit': limit,
+          'until': 1700000700,
+        })
+      ]);
+      expect(
+          [for (final e in r.events) e.id],
+          brute(
+              (e) =>
+                  e.kind == 1 &&
+                  e.createdAt <= 1700000700 &&
+                  (hasTag(e, 'alpha') || hasTag(e, 'beta')),
+              limit));
+    }
+    final triple = store.queryBytesWithMore([
+      Filter({
+        'kinds': [1],
+        '#t': ['alpha', 'beta', 'gamma'],
+        'limit': 30,
+        'until': 1700000700,
+      })
+    ]);
+    expect(
+        [for (final e in triple.events) e.id],
+        brute(
+            (e) =>
+                e.kind == 1 &&
+                e.createdAt <= 1700000700 &&
+                (hasTag(e, 'alpha') || hasTag(e, 'beta') || hasTag(e, 'gamma')),
+            30));
+    final authored = store.queryBytesWithMore([
+      Filter({
+        'kinds': [1],
+        'authors': [author],
+        '#t': ['alpha', 'beta'],
+        'limit': 30,
+        'until': 1700000700,
+      })
+    ]);
+    expect(
+        [for (final e in authored.events) e.id],
+        brute(
+            (e) =>
+                e.kind == 1 &&
+                e.pubkey == author &&
+                e.createdAt <= 1700000700 &&
+                (hasTag(e, 'alpha') || hasTag(e, 'beta')),
+            30));
+    // The DM stays gated for anonymous and third parties,
+    // and reaches its author through the same branches.
+    for (final auth in [
+      <String>{},
+      {other}
+    ]) {
+      final gated = store.queryBytesWithMore([
+        Filter({
+          '#t': ['alpha', 'beta'],
+          'limit': 100,
+          'until': 1700000600,
+        })
+      ], authenticated: auth);
+      expect([for (final e in gated.events) e.id], isEmpty);
+    }
+    final own = store.queryBytesWithMore([
+      Filter({
+        '#t': ['alpha', 'beta'],
+        'limit': 100,
+        'until': 1700000600,
+      })
+    ], authenticated: {
+      author
+    });
+    expect([for (final e in own.events) e.id], [events.last.id]);
+  });
 }

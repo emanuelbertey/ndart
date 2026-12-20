@@ -1163,15 +1163,137 @@ class SqliteQueries {
           byBranches &&
           tagValues.length > 1 &&
           tagValues.length <= _maxMergeBranches;
+      // Overlapping tag values: an event carrying two of
+      // them steps as a head in both branches, so the
+      // losing copy pays the events join and the whole
+      // payload assembly only to be deduped away (half the
+      // events carrying both values, limit 100: ~390 us
+      // against ~263 disjoint, .tmp/bench_tagexcl.dart).
+      // Slim branches plus a payload refetch, a CASE stub
+      // and a per-winner primary-key fetch were all
+      // measured and lost (.tmp/bench_tagvariants.dart);
+      // what wins is assigning each event to the first
+      // value it carries: later branches exclude events
+      // carrying an earlier value (NOT EXISTS on the
+      // event_tags primary key), so no duplicate head is
+      // ever stepped. The exclusion probe costs ~0.9 us
+      // per candidate, which loses when the values are
+      // disjoint, so a peek decides: how many of the
+      // second value's newest eight events also carry the
+      // first, counted once and cached
+      // under the database generation like the rarity
+      // counts, so a repeated feed pays a hash lookup, not
+      // the peek. Two or more of eight is past the
+      // break-even overlap (~20%: probe per candidate
+      // against join plus payload per duplicate). The
+      // peek ignores since/until and the rest of the
+      // filter -- a heuristic only, both merges answer
+      // the same rows. Without a known generation (the
+      // reader pool) the plain merge runs, as before.
+      // Each excluding branch walks at most twice
+      // limit+1 candidates of its value before the
+      // exclusion and the rest of the filter, so a value
+      // whose events nearly all carry an earlier one
+      // cannot scan its whole range; if that cap could
+      // hide a row behind the merged tail, _mergeBranches
+      // says so and the plain merge redoes the reply.
+      // Only the single-letter shape excludes: another
+      // letter's probe references event_tags, which the
+      // capped candidate walk replaces.
+      List<Row>? mergeTagBranches({required bool exclude}) {
+        final plainSql = 'SELECT $cols, event_tags.created_at AS _merge_date '
+            'FROM $from '
+            'WHERE $where AND $gate AND $groupGate '
+            'ORDER BY $order LIMIT ?';
+        if (!exclude) {
+          return _mergeBranches(
+            [for (final _ in tagValues) plainSql],
+            [for (final value in tagValues) branchParams(value)],
+            limit: limit,
+            idOfRow: flat?.extraIdOf ?? (f) => f.columnAt(0) as String,
+            dedup: true,
+          );
+        }
+        final cap = 2 * (limit + 1);
+        final bounds = '${filter.since == null ? '' : ' AND created_at >= ?'}'
+            '${filter.until == null ? '' : ' AND created_at <= ?'}';
+        final boundParams = [
+          if (filter.since != null) filter.since,
+          if (filter.until != null) filter.until,
+        ];
+        return _mergeBranches(
+          [
+            plainSql,
+            for (var i = 1; i < tagValues.length; i++)
+              'SELECT $cols, cand.created_at AS _merge_date '
+                  'FROM (SELECT event_id, created_at FROM event_tags '
+                  'WHERE name = ? AND value = ?$bounds '
+                  'ORDER BY created_at DESC, event_id ASC LIMIT ?) cand '
+                  'CROSS JOIN events ON events.id = cand.event_id '
+                  'WHERE ${sqlQuery.whereWithoutTags} '
+                  'AND $gate AND $groupGate '
+                  'AND NOT EXISTS (SELECT 1 FROM event_tags excl '
+                  'WHERE excl.event_id = cand.event_id '
+                  'AND excl.name = ? AND excl.value IN '
+                  '(${List.filled(i, '?').join(', ')})) '
+                  'ORDER BY cand.created_at DESC, cand.event_id ASC '
+                  'LIMIT ?',
+          ],
+          [
+            branchParams(tagValues.first),
+            for (var i = 1; i < tagValues.length; i++)
+              [
+                driver!.$1,
+                tagValues[i],
+                ...boundParams,
+                cap,
+                ...sqlQuery.paramsWithoutTags,
+                ...gateParams,
+                ...groupGateParams,
+                driver.$1,
+                ...tagValues.sublist(0, i),
+                limit + 1,
+              ],
+          ],
+          limit: limit,
+          idOfRow: flat?.extraIdOf ?? (f) => f.columnAt(0) as String,
+          dedup: true,
+          // The last candidate each capped branch may have
+          // scanned: beyond it, an excluded branch could
+          // still hold a row the cap hid.
+          capBoundaries: [
+            null,
+            for (var i = 1; i < tagValues.length; i++)
+              (
+                'SELECT created_at, event_id FROM event_tags '
+                    'WHERE name = ? AND value = ?$bounds '
+                    'ORDER BY created_at DESC, event_id ASC '
+                    'LIMIT 1 OFFSET ?',
+                [driver!.$1, tagValues[i], ...boundParams, cap - 1],
+              ),
+          ],
+        );
+      }
+
+      final excludeOverlap = mergeTags &&
+          others!.joins.isEmpty &&
+          others.where == '1' &&
+          knownGeneration != null &&
+          _prepared.tagValueOverlap(driver.$1, tagValues[0], tagValues[1],
+                  generation: knownGeneration) >=
+              2;
       final List<Row> rows = mergeKinds
           ? _mergeBranches(
-              'SELECT $cols, events.created_at AS _merge_date '
-              'FROM events '
-              'WHERE ${sqlQuery.whereWithoutKinds} '
-              'AND kind = ? '
-              'AND $gate AND $groupGate '
-              'ORDER BY created_at DESC, id ASC '
-              'LIMIT ?',
+              [
+                for (final _ in sqlQuery.kindBranches)
+                  'SELECT $cols, events.created_at AS _merge_date '
+                      'FROM events '
+                      'WHERE ${sqlQuery.whereWithoutKinds} '
+                      'AND kind = ? '
+                      'AND $gate AND $groupGate '
+                      'ORDER BY created_at DESC, id ASC '
+                      'LIMIT ?'
+              ],
               [
                 for (final kind in sqlQuery.kindBranches)
                   [
@@ -1185,18 +1307,10 @@ class SqliteQueries {
               limit: limit,
               idOfRow: flat?.extraIdOf ?? (f) => f.columnAt(0) as String,
               dedup: false,
-            )
+            )!
           : mergeTags
-              ? _mergeBranches(
-                  'SELECT $cols, event_tags.created_at AS _merge_date '
-                  'FROM $from '
-                  'WHERE $where AND $gate AND $groupGate '
-                  'ORDER BY $order LIMIT ?',
-                  [for (final value in tagValues) branchParams(value)],
-                  limit: limit,
-                  idOfRow: flat?.extraIdOf ?? (f) => f.columnAt(0) as String,
-                  dedup: true,
-                )
+              ? mergeTagBranches(exclude: excludeOverlap) ??
+                  mergeTagBranches(exclude: false)!
               : (sqlQuery.terms.isEmpty
                       ? null
                       : _window.searchWindowRows(
@@ -1388,12 +1502,44 @@ class SqliteQueries {
   // statement is reset before returning, stepped or not,
   // so no cursor holds a read snapshot into the next
   // query. Returns at most limit+1 rows, the extra one
-  // behind the caller's `more` hint.
-  List<Row> _mergeBranches(String sql, List<List<Object?>> branchParams,
+  // behind the caller's `more` hint. Branches may carry
+  // different SQL (the excluding tag branches above);
+  // equal shapes still get one statement per slot.
+  // [capBoundaries] holds, per branch, a probe for the
+  // last candidate a capped branch may have scanned:
+  // when that candidate exists and ranks ahead of the
+  // merged tail (or the merge never filled), a row the
+  // cap hid could belong in the reply, so null comes
+  // back and the caller redoes the merge uncapped.
+  // A boundary at or behind the tail hides nothing:
+  // every unscanned candidate ranks behind it too.
+  List<Row>? _mergeBranches(List<String> sqls, List<List<Object?>> branchParams,
       {required int limit,
       required String Function(Row) idOfRow,
-      required bool dedup}) {
-    final statements = _prepared.branchStatements(sql, branchParams.length);
+      required bool dedup,
+      List<(String, List<Object?>)?> capBoundaries = const []}) {
+    // One statement per slot; equal shapes share the
+    // cached list, looked up once per distinct SQL --
+    // hashing the long branch SQL per slot cost the
+    // disjoint tag feed several us a query. Equal
+    // shapes arrive consecutive (kind branches, the
+    // plain tag branches); the excluding branches each
+    // carry their own SQL.
+    final statements = <PreparedStatement>[];
+    String? lastSql;
+    var lastList = const <PreparedStatement>[];
+    var slot = 0;
+    for (final sql in sqls) {
+      if (sql != lastSql) {
+        lastSql = sql;
+        slot = 0;
+        lastList = _prepared.branchStatements(sql, 1);
+      }
+      if (slot >= lastList.length) {
+        lastList = _prepared.branchStatements(sql, slot + 1);
+      }
+      statements.add(lastList[slot++]);
+    }
     try {
       final cursors = [
         for (var i = 0; i < branchParams.length; i++)
@@ -1417,8 +1563,13 @@ class SqliteQueries {
       }
 
       final heads = [for (var i = 0; i < cursors.length; i++) head(i)];
+      final stepped = capBoundaries.isEmpty
+          ? const <int>[]
+          : [for (final h in heads) h == null ? 0 : 1];
       final rows = <Row>[];
       String? lastId;
+      var tailDate = 0;
+      var tailId = '';
       while (rows.length <= limit) {
         var best = -1;
         for (var i = 0; i < heads.length; i++) {
@@ -1436,9 +1587,32 @@ class SqliteQueries {
         if (best < 0) break;
         final taken = heads[best]!;
         heads[best] = head(best);
+        if (heads[best] != null && stepped.isNotEmpty) stepped[best]++;
         if (!dedup || taken.$2 != lastId) {
           lastId = taken.$2;
+          tailDate = taken.$1;
+          tailId = taken.$2;
           rows.add(taken.$3);
+        }
+      }
+      for (var i = 0; i < capBoundaries.length; i++) {
+        final boundary = capBoundaries[i];
+        if (boundary == null) continue;
+        // A pending head ranks behind the merged tail and
+        // ahead of every unscanned candidate, and a branch
+        // that stepped limit+1 rows already contributed
+        // that many unique rows ahead of anything beyond
+        // the cap: only an exhausted short branch can hide
+        // a row, so only it pays the boundary probe.
+        if (heads[i] != null || stepped[i] > limit) continue;
+        final found = _prepared.selectPrepared(boundary.$1, boundary.$2).rows;
+        if (found.isEmpty) continue;
+        final date = found.first[0] as int;
+        final id = found.first[1] as String;
+        if (rows.length <= limit ||
+            tailDate < date ||
+            (tailDate == date && tailId.compareTo(id) > 0)) {
+          return null;
         }
       }
       return rows;

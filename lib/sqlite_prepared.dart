@@ -249,6 +249,44 @@ class PreparedStatements {
     return count;
   }
 
+  // Tag-value overlap peeks (sqlite_queries.dart) by
+  // (letter, first value, second value), tagged with the
+  // generation counted under like the bounded counts
+  // above: how many of the second value's newest eight
+  // events also carry the first, which decides whether
+  // the tag branch merge excludes duplicate heads or
+  // steps them. A heuristic only -- both merges answer
+  // the same rows -- so a stale peek under a generation
+  // a write already passed can never match a later
+  // lookup, exactly as with the counts. Its own cache
+  // keyed by the three short strings instead of
+  // boundedCount's hash of the whole SQL text: the
+  // disjoint feed that gains nothing from the peek paid
+  // ~5 us a query for that hash (.tmp/bench_tagoverlap
+  // .dart, before/after AOT binaries alternated).
+  // Bounded by entry count, cleared whole when full.
+  final _tagOverlaps = <(String, String, String), ((int, int), int)>{};
+
+  /// Of the newest eight events carrying tag [second]
+  /// under [name], how many also carry [first], cached
+  /// under [generation].
+  int tagValueOverlap(String name, String first, String second,
+      {required (int, int) generation}) {
+    final key = (name, first, second);
+    final hit = _tagOverlaps[key];
+    if (hit != null && hit.$1 == generation) return hit.$2;
+    final count = selectPrepared(
+        'SELECT count(*) AS c FROM (SELECT event_id '
+        'FROM event_tags WHERE name = ? AND value = ? '
+        'ORDER BY created_at DESC, event_id ASC LIMIT 8) a '
+        'JOIN event_tags b ON b.event_id = a.event_id '
+        'AND b.name = ? AND b.value = ?',
+        [name, second, name, first]).first.columnAt(0) as int;
+    if (_tagOverlaps.length >= 128) _tagOverlaps.clear();
+    _tagOverlaps[key] = (generation, count);
+    return count;
+  }
+
   /// Executes [sql] with [params] through the same cache as
   /// [selectPrepared]: the deletion path's batched DELETE and
   /// tombstone INSERT shapes repeat across kind 5 requests,
