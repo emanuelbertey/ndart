@@ -154,4 +154,78 @@ void main() {
     expect(store.liveIds(const []), isEmpty);
     store.close();
   });
+
+  // The by-ids batch fetch selects only the payload and
+  // reads the map key back out of the assembled JSON, and
+  // caches the statement text per batch length: keys must
+  // stay exact across batch sizes and shapes, including a
+  // stored id of another length (written directly,
+  // bypassing validation), and expired/missing ids stay
+  // absent.
+  test('bytesByIds/textsByIds keys exact across batch sizes', () async {
+    final dir = await Directory.systemTemp.createTemp('req_bytes_ids');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final author = hexFrom('autor-bytes-ids');
+    final ids = <String>[];
+    for (var i = 0; i < 40; i++) {
+      final id = hexFrom('bytes-ids-$i');
+      ids.add(id);
+      store.save(Event(
+        id: id,
+        pubkey: author,
+        createdAt: 1700000000 + i,
+        kind: 1,
+        tags: const [],
+        content: 'nota $i',
+        sig: hexFrom('sig-ids-$i') + hexFrom('sig2-ids-$i'),
+      ));
+    }
+    const oddId = 'id-corto-directo';
+    store.db.execute(
+        'INSERT INTO events (id, pubkey, created_at, kind, tags, '
+        'content, sig, expiration) VALUES (?, ?, ?, 1, ?, ?, ?, NULL)',
+        [oddId, author, 1700001000, '[]', 'directa', hexFrom('sig-odd')]);
+    final expiredId = hexFrom('bytes-ids-vencida');
+    store.db.execute(
+        'INSERT INTO events (id, pubkey, created_at, kind, tags, '
+        'content, sig, expiration) VALUES (?, ?, ?, 1, ?, ?, ?, ?)',
+        [
+          expiredId,
+          author,
+          1700001001,
+          '[]',
+          'vencida',
+          hexFrom('sig-exp'),
+          DateTime.now().millisecondsSinceEpoch ~/ 1000 - 10,
+        ]);
+
+    for (final batch in [
+      [ids[0]],
+      ids.sublist(0, 7),
+      [...ids, oddId, expiredId, hexFrom('nunca-ids')],
+      [oddId],
+      ids.sublist(0, 7),
+    ]) {
+      final expected = {
+        for (final id in batch)
+          if (id != expiredId && ids.contains(id) || id == oddId) id,
+      };
+      final bytes = store.bytesByIds(batch);
+      expect(bytes.keys.toSet(), expected, reason: 'batch ${batch.length}');
+      for (final entry in bytes.entries) {
+        expect(jsonDecode(utf8.decode(entry.value))['id'], entry.key);
+      }
+      final texts = store.textsByIds(batch);
+      expect(texts.keys.toSet(), expected, reason: 'batch ${batch.length}');
+      for (final entry in texts.entries) {
+        expect(jsonDecode(entry.value)['id'], entry.key);
+        expect(utf8.encode(entry.value), bytes[entry.key]);
+      }
+      expect(store.liveIds(batch), expected, reason: 'batch ${batch.length}');
+    }
+    expect(store.bytesByIds(const []), isEmpty);
+    expect(store.textsByIds(const []), isEmpty);
+    store.close();
+  });
 }

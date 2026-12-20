@@ -60,6 +60,16 @@ String _idFromEventBytes(Uint8List bytes) {
   return String.fromCharCodes(bytes, 7, end);
 }
 
+/// Same id extraction for the assembled JSON text, which
+/// starts `{"id":"<id>",...` exactly like the bytes.
+String _idFromEventText(String text) {
+  if (text.length > 72 && text.codeUnitAt(71) == 0x22) {
+    return text.substring(7, 71);
+  }
+  final end = text.indexOf('"', 7);
+  return text.substring(7, end < 0 ? text.length : end);
+}
+
 /// Runs filtered event queries against the SQLite store.
 ///
 /// Each filter becomes one indexed SELECT with its own limit;
@@ -83,6 +93,28 @@ class SqliteQueries {
   final RelayConfig config;
 
   final PreparedStatements _prepared;
+
+  // SQL text of the by-ids batch fetches (liveIds,
+  // textsByIds, bytesByIds) by batch length: the shape
+  // depends only on how many placeholders the IN list
+  // carries, and rebuilding the placeholder join plus the
+  // interpolated statement cost ~17 us at 250 ids and
+  // ~34 at 500 of an ~860/~2,180 us fetch, before the
+  // prepared-statement cache even hashed the result
+  // (.tmp/bench_tail2.dart, 2,000 events). Keyed by
+  // (shape, length), cleared whole when full; batch
+  // lengths above the handler's 1,000 cap are not cached.
+  final _byIdsSql = <(int, int), String>{};
+
+  String _byIdsStatement(int shape, int count, String Function(String) build) {
+    if (count > 1000) return build(List.filled(count, '?').join(', '));
+    final key = (shape, count);
+    final cached = _byIdsSql[key];
+    if (cached != null) return cached;
+    if (_byIdsSql.length >= 64) _byIdsSql.clear();
+    return _byIdsSql[key] = build(List.filled(count, '?').join(', '));
+  }
+
   final SqliteGates _gates;
   final SearchWindow _window;
   final int Function([int?, int?, int?]) _purgeExpired;
@@ -666,11 +698,13 @@ class SqliteQueries {
   /// batch late.
   Set<String> liveIds(List<String> ids) {
     if (ids.isEmpty) return const {};
-    final placeholders = List.filled(ids.length, '?').join(', ');
     final rows = _prepared.selectPrepared(
-        'SELECT events.id AS id FROM events '
-        'WHERE events.id IN ($placeholders) '
-        'AND (events.expiration IS NULL OR events.expiration >= ?)',
+        _byIdsStatement(
+            0,
+            ids.length,
+            (placeholders) => 'SELECT events.id AS id FROM events '
+                'WHERE events.id IN ($placeholders) '
+                'AND (events.expiration IS NULL OR events.expiration >= ?)'),
         [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);
     return {for (final f in rows) f.columnAt(0) as String};
   }
@@ -717,16 +751,39 @@ class SqliteQueries {
   Map<String, Uint8List> bytesByIds(List<String> ids) =>
       _jsonByIds(ids, blob: true);
 
+  // Only the payload column is selected: the map key is
+  // read back out of the assembled JSON (see
+  // _idFromEventBytes), the same slim shape the cold
+  // query uses. Selecting events.id beside the payload
+  // materialized a 64-char TEXT per row through the FFI
+  // for a value the payload already carries: raw select
+  // at 250 ids ~983 us with the id column against ~903
+  // payload-only (.tmp/bench_tail2.dart, 2,000 events).
   Map<String, T> _jsonByIds<T>(List<String> ids, {required bool blob}) {
     if (ids.isEmpty) return const {};
-    final placeholders = List.filled(ids.length, '?').join(', ');
     final rows = _prepared.selectPrepared(
-        'SELECT events.id AS id, '
-        '${blob ? _eventBytes : _eventJson} AS text '
-        'FROM events WHERE events.id IN ($placeholders) '
-        'AND (events.expiration IS NULL OR events.expiration >= ?)',
+        _byIdsStatement(
+            blob ? 1 : 2,
+            ids.length,
+            (placeholders) =>
+                'SELECT ${blob ? _eventBytes : _eventJson} AS text '
+                'FROM events WHERE events.id IN ($placeholders) '
+                'AND (events.expiration IS NULL OR events.expiration >= ?)'),
         [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);
-    return {for (final f in rows) f.columnAt(0) as String: f.columnAt(1) as T};
+    if (blob) {
+      final result = <String, T>{};
+      for (final f in rows) {
+        final bytes = f.columnAt(0) as Uint8List;
+        result[_idFromEventBytes(bytes)] = bytes as T;
+      }
+      return result;
+    }
+    final result = <String, T>{};
+    for (final f in rows) {
+      final text = f.columnAt(0) as String;
+      result[_idFromEventText(text)] = text as T;
+    }
+    return result;
   }
 
   // minExpiration is the earliest NIP-40 expiration among
