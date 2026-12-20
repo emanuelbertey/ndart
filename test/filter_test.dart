@@ -84,6 +84,26 @@ void main() {
           isFalse);
     });
 
+    test('parse-time sets: exact values only, deduplicated', () {
+      final f = Filter({
+        'ids': ['a' * 64, 'a' * 64, 'aaa', 'c' * 65],
+        'authors': ['b' * 64, 'bb'],
+        'kinds': [7, 1, 7],
+      });
+      expect(f.exactIds, {'a' * 64});
+      expect(f.exactAuthors, {'b' * 64});
+      expect(f.kindsSet, {7, 1});
+      final bare = Filter({});
+      expect(bare.exactIds, isNull);
+      expect(bare.exactAuthors, isNull);
+      expect(bare.kindsSet, isNull);
+      // Present but empty stays an empty set, not null:
+      // the query paths tell absent from empty by it.
+      final empty = Filter({'ids': <String>[], 'kinds': <int>[]});
+      expect(empty.exactIds, isEmpty);
+      expect(empty.kindsSet, isEmpty);
+    });
+
     test('mix of exact and prefixes among 1,000 values', () {
       final many = [
         for (var i = 0; i < 999; i++) i.toRadixString(16).padLeft(64, '0'),

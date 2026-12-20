@@ -185,6 +185,29 @@ class Filter {
   final Set<int>? _kindsSet;
   final Map<String, Set<String>> _tagsSet;
 
+  /// The 64-character [ids] values as the set built at
+  /// parse time, or null when [ids] is absent. Shared
+  /// with the parse index: never mutate it. A query path
+  /// that already proved every id hex64 (the picked ids
+  /// in sqlite_queries.dart) reads the deduplicated ids
+  /// from here instead of building the same set again
+  /// (~59 us at 1,000 ids, .tmp/diag_walk3.dart).
+  Set<String>? get exactIds => _exactIds;
+
+  /// The 64-character [authors] values as the set built
+  /// at parse time, or null when [authors] is absent.
+  /// Shared with the parse index: never mutate it. The
+  /// author date walk (sqlite_queries.dart), which only
+  /// runs when every author is hex64, tests membership
+  /// against this set instead of rebuilding it per query
+  /// (~59 us at 1,000 authors, same bench).
+  Set<String>? get exactAuthors => _exactAuthors;
+
+  /// The [kinds] as the set built at parse time, or null
+  /// when [kinds] is absent. Shared with the parse
+  /// index: never mutate it.
+  Set<int>? get kindsSet => _kindsSet;
+
   // The same tag sets as a list of (letter, values),
   // built lazily on the first `matches` that reaches the
   // tags: walking this list per event cost ~25% less

@@ -996,8 +996,12 @@ class SqliteQueries {
           filter.ids!.length <= 1000 &&
           limit < filter.ids!.length &&
           filter.ids!.every(_isHex64);
+      // idsPicked proved every id hex64, so the parse-time
+      // exact set is exactly the deduplicated ids: listing
+      // it replaces rebuilding the set (~59 us at 1,000
+      // ids, .tmp/diag_walk3.dart).
       final wantIds =
-          idsPicked ? filter.ids!.toSet().toList() : const <String>[];
+          idsPicked ? filter.exactIds!.toList() : const <String>[];
       // Many exact authors pick through json_each too,
       // like the ids above: the picked inner query's
       // `pubkey IN (?, ...)` binds every author through
@@ -1679,8 +1683,13 @@ class SqliteQueries {
       required int limit,
       required String cols,
       required int now}) {
-    final authors = filter.authors!.toSet();
-    final kinds = filter.kinds?.toSet();
+    // The caller proved every author hex64 (authorsPicked),
+    // so the parse-time exact set is exactly the author
+    // set; rebuilding it cost ~59 us at 1,000 authors
+    // (.tmp/diag_walk3.dart), paid even when the probe
+    // below declines and the picked path redoes the reply.
+    final authors = filter.exactAuthors!;
+    final kinds = filter.kindsSet;
     final single = kinds != null && kinds.length == 1;
     final index = single ? 'idx_events_kind_created' : 'idx_events_created';
     final conditions = [
