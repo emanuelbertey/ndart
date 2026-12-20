@@ -78,40 +78,17 @@ class SqliteCounts {
     // anyway (sql_query.dart).
     _purgeExpired(null, expiredPurgeBatch);
     if (filters.isEmpty) return 0;
-    final queries = [for (final f in filters) filterToSql(f)];
-    final (orWhere, params) = orWhereOfQueries(queries);
-    // The gate ANDs outside the OR of filters, so it can
-    // narrow by the union of kinds only when every filter
-    // names its kinds (sqlite_gates.dart, privateGate).
-    final (gate, gateParams) = _gates.privateGate(authenticated,
-        kinds: filters.every((f) => f.kinds != null)
-            ? [for (final f in filters) ...f.kinds!]
-            : null);
-    final (groupGate, groupGateParams) =
-        _gates.groupsGate(hideGroups, hideGroupMetadata);
-    // The key is the already translated query (where +
-    // params + gates): two filters that translate the same
-    // count the same, and the hidden groups go explicitly
-    // because they travel through the temporary table, not
-    // through params.
-    // The hidden sets enter as memoized tokens, not a
-    // fresh sort of every hidden id per count (see
-    // gateSetToken in sqlite_gates.dart); a set of at most
-    // one id stays inline, a shape no token can collide
-    // with in the JSON encoding.
-    Object hiddenKey(Set<String> xs) =>
-        xs.length <= 1 ? xs.toList() : gateSetToken(xs);
-    final key = jsonEncode([
-      orWhere,
-      params,
-      gate,
-      gateParams,
-      groupGate,
-      hiddenKey(hideGroups),
-      hiddenKey(hideGroupMetadata),
-    ]);
+    final k = _countKey(filters,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata);
+    final queries = k.queries;
+    final gate = k.gate;
+    final gateParams = k.gateParams;
+    final groupGate = k.groupGate;
+    final groupGateParams = k.groupGateParams;
     final (changes, version) = _prepared.generation();
-    final cached = _countsCache[key];
+    final cached = _countsCache[k.key];
     if (cached != null && cached.$1 == changes && cached.$2 == version) {
       return cached.$3;
     }
@@ -147,8 +124,89 @@ class SqliteCounts {
                   ...groupGateParams,
                 ],
               ]).first['c'] as int;
-    _countsCache.save(key, (changes, version, countValue));
+    _countsCache.save(k.key, (changes, version, countValue));
     return countValue;
+  }
+
+  /// The count cache's answer for [filters] when it
+  /// holds one still valid under the database
+  /// generation, else null: the reader-pool dispatch
+  /// (session.dart) checks this first, so a repeat count
+  /// is served here and only a miss -- the scan -- can
+  /// move to a reader. The purge runs first exactly as
+  /// in [count]: an expired batch deleted here moves
+  /// total_changes, so a cached count that included
+  /// just-expired events can never match afterwards.
+  int? cachedCount(List<Filter> filters,
+      {Set<String> authenticated = const {},
+      Set<String> hideGroups = const {},
+      Set<String> hideGroupMetadata = const {}}) {
+    _purgeExpired(null, expiredPurgeBatch);
+    if (filters.isEmpty) return 0;
+    final k = _countKey(filters,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata);
+    final (changes, version) = _prepared.generation();
+    final cached = _countsCache[k.key];
+    if (cached != null && cached.$1 == changes && cached.$2 == version) {
+      return cached.$3;
+    }
+    return null;
+  }
+
+  // The translated query, its gates and the cache key
+  // over them, shared by [count] and [cachedCount] so
+  // both name the same entry. The key is the already
+  // translated query (where + params + gates): two
+  // filters that translate the same count the same, and
+  // the hidden groups go explicitly because they travel
+  // through the temporary table, not through params.
+  // The hidden sets enter as memoized tokens, not a
+  // fresh sort of every hidden id per count (see
+  // gateSetToken in sqlite_gates.dart); a set of at most
+  // one id stays inline, a shape no token can collide
+  // with in the JSON encoding.
+  ({
+    String key,
+    List<SqlQuery> queries,
+    String gate,
+    List<Object?> gateParams,
+    String groupGate,
+    List<Object?> groupGateParams
+  }) _countKey(List<Filter> filters,
+      {required Set<String> authenticated,
+      required Set<String> hideGroups,
+      required Set<String> hideGroupMetadata}) {
+    final queries = [for (final f in filters) filterToSql(f)];
+    final (orWhere, params) = orWhereOfQueries(queries);
+    // The gate ANDs outside the OR of filters, so it can
+    // narrow by the union of kinds only when every filter
+    // names its kinds (sqlite_gates.dart, privateGate).
+    final (gate, gateParams) = _gates.privateGate(authenticated,
+        kinds: filters.every((f) => f.kinds != null)
+            ? [for (final f in filters) ...f.kinds!]
+            : null);
+    final (groupGate, groupGateParams) =
+        _gates.groupsGate(hideGroups, hideGroupMetadata);
+    Object hiddenKey(Set<String> xs) =>
+        xs.length <= 1 ? xs.toList() : gateSetToken(xs);
+    return (
+      key: jsonEncode([
+        orWhere,
+        params,
+        gate,
+        gateParams,
+        groupGate,
+        hiddenKey(hideGroups),
+        hiddenKey(hideGroupMetadata),
+      ]),
+      queries: queries,
+      gate: gate,
+      gateParams: gateParams,
+      groupGate: groupGate,
+      groupGateParams: groupGateParams,
+    );
   }
 
   /// OR condition over several filters for [count] and the

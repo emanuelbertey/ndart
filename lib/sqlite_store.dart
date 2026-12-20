@@ -453,6 +453,18 @@ class SqliteStore {
           hideGroups: hideGroups,
           hideGroupMetadata: hideGroupMetadata);
 
+  /// The count cache's still-valid answer for [filters],
+  /// or null on a miss (see sqlite_counts.dart): checked
+  /// before a count is dispatched to a reader isolate.
+  int? cachedCount(List<Filter> filters,
+          {Set<String> authenticated = const {},
+          Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) =>
+      _counts.cachedCount(filters,
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata);
+
   /// NIP-67 `auth` hint: is anything matching
   /// [filters] hidden because the client is not authenticated?
   bool hasAuthHidden(List<Filter> filters,

@@ -27,7 +27,8 @@ import '../session.dart';
 /// exact count and `approximate: false`. Rejections go out as
 /// `NOTICE` (when there is no usable query id) or as `CLOSED`
 /// with the bounded query id.
-void handleCount(Session session, WsConnection ws, List<dynamic> message) {
+Future<void> handleCount(
+    Session session, WsConnection ws, List<dynamic> message) async {
   if (message.length < 3 || message[1] is! String) {
     session.send(ws, ['NOTICE', 'error: COUNT sin query id o filtros']);
     return;
@@ -87,19 +88,20 @@ void handleCount(Session session, WsConnection ws, List<dynamic> message) {
     ]);
     return;
   }
+  // A count-cache miss under contention scans on a
+  // reader isolate instead of serializing here
+  // (session.reqCount); a hit and every fallback answer
+  // on this isolate exactly as before.
+  final authenticated = session.authenticated[ws] ?? const <String>{};
+  final hidden = hiddenGroups(session, authenticated);
+  final count = await session.reqCount(filters,
+      asker: ws,
+      authenticated: authenticated,
+      hideGroups: hidden.messages,
+      hideGroupMetadata: hidden.metadata);
   session.send(ws, [
     'COUNT',
     boundedEcho(queryId),
-    {
-      'count': () {
-        final authenticated = session.authenticated[ws] ?? const <String>{};
-        final hidden = hiddenGroups(session, authenticated);
-        return session.store.count(filters,
-            authenticated: authenticated,
-            hideGroups: hidden.messages,
-            hideGroupMetadata: hidden.metadata);
-      }(),
-      'approximate': false
-    },
+    {'count': count, 'approximate': false},
   ]);
 }

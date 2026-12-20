@@ -33,12 +33,22 @@
 /// ~385 us/query. A hot-cache hit and a small reply
 /// never pay any of this (below).
 ///
+/// The trimmed tail of a reply moves too, once it is
+/// fetched late in batches by id (bytesByIds), as do
+/// the liveIds revalidation of an unsent tail after a
+/// drain wait and an exact count the main isolate's
+/// count cache missed: each is an IN-list probe per id
+/// or a scan that otherwise serializes behind every
+/// other connection on the main isolate.
+///
 /// What does NOT move: the hot result cache (checked on
-/// the main isolate first, a hit never dispatches), small
-/// replies (the caller keeps total limits under
-/// [readerDispatchMinLimit] on the main isolate, where a
-/// latest_1/miss costs less than the isolate round trip),
-/// the expired-event purge (readers filter expiration in
+/// the main isolate first, a hit never dispatches), the
+/// count cache (checked first likewise), small replies
+/// and small tail batches (the caller keeps total limits
+/// under [readerDispatchMinLimit] and tail batches under
+/// the same floor on the main isolate, where the work
+/// costs less than the isolate round trip), the
+/// expired-event purge (readers filter expiration in
 /// SQL like everyone; the physical purge keeps running
 /// on main-isolate queries and counts), and every write.
 /// A reader reply is stored in the hot cache only if the
@@ -69,6 +79,7 @@ import 'relay_config.dart';
 import 'search_window.dart';
 import 'sqlite_gates.dart';
 import 'sqlite_prepared.dart';
+import 'sqlite_counts.dart';
 import 'sqlite_queries.dart';
 import 'sqlite_store.dart';
 
@@ -91,10 +102,15 @@ typedef ReaderReply = ({
 });
 
 class _Job {
-  _Job(this.id, this.payload);
+  _Job(this.id, this.kind, this.payload);
   final int id;
+
+  /// Which read this job runs ('query', 'bytes', 'live'
+  /// or 'count'): the reply shape differs per kind, so
+  /// the unpacking on this side keys off it.
+  final String kind;
   final List<Object?> payload;
-  final completer = Completer<ReaderReply?>();
+  final completer = Completer<Object?>();
 }
 
 class _Worker {
@@ -196,18 +212,79 @@ class ReaderPool {
       {Set<String> authenticated = const {},
       Set<String> hideGroups = const {},
       Set<String> hideGroupMetadata = const {},
-      bool trackExpiration = true}) {
-    if (!active || _inFlight >= workers + queueCap) {
-      return Future.value(null);
-    }
-    _inFlight++;
-    final job = _Job(++_sequence, [
+      bool trackExpiration = true}) async {
+    final reply = await _submit('query', [
       [for (final f in filters) _filterMap(f)],
       authenticated.toList(),
       hideGroups.toList(),
       hideGroupMetadata.toList(),
       trackExpiration,
     ]);
+    return reply as ReaderReply?;
+  }
+
+  /// The trimmed tail of a REQ reply, fetched late in
+  /// batches by id (sqlite_queries.dart, bytesByIds):
+  /// the same IN-list probe and JSON assembly as the
+  /// main isolate, on a reader, so several slow clients
+  /// draining at once do not serialize their tail
+  /// batches -- each one an IN probe per id plus a
+  /// payload assembly, ~905 us for 250 ids in process
+  /// -- behind each other and behind EVENT handling.
+  /// Null on any pool fallback, exactly as [queryBytes]:
+  /// the caller fetches on the main isolate instead.
+  /// An id deleted or expired meanwhile simply does not
+  /// come back, as on the main isolate: the expiration
+  /// filter is in the SQL either way.
+  Future<Map<String, Uint8List>?> bytesByIds(List<String> ids) async {
+    final reply = await _submit('bytes', [ids]);
+    return reply as Map<String, Uint8List>?;
+  }
+
+  /// Which of [ids] still exist and have not expired
+  /// (sqlite_queries.dart, liveIds): the revalidation
+  /// of a prefetched reply's unsent tail after a drain
+  /// wait. The probe is one primary-key lookup per id
+  /// (~564 us for 250 ids in process), so under several
+  /// draining clients it moves to a reader like
+  /// [bytesByIds]. Null on any pool fallback.
+  Future<Set<String>?> liveIds(List<String> ids) async {
+    final reply = await _submit('live', [ids]);
+    return reply as Set<String>?;
+  }
+
+  /// An exact NIP-45 count (sqlite_counts.dart) on a
+  /// reader: the same gates and expiration filter, no
+  /// purge (read-only connection; expired rows are
+  /// filtered in SQL and the physical purge keeps
+  /// running on the main isolate) and no count cache
+  /// here -- the caller checks the main isolate's cache
+  /// first and only dispatches a miss, so a repeat count
+  /// never pays a recount. Null on any pool fallback.
+  Future<int?> count(List<Filter> filters,
+      {Set<String> authenticated = const {},
+      Set<String> hideGroups = const {},
+      Set<String> hideGroupMetadata = const {}}) async {
+    final reply = await _submit('count', [
+      [for (final f in filters) _filterMap(f)],
+      authenticated.toList(),
+      hideGroups.toList(),
+      hideGroupMetadata.toList(),
+    ]);
+    return reply as int?;
+  }
+
+  // One job to the pool, or null when it cannot take
+  // work (see [active], full queue, dead reader, query
+  // error): every caller then runs the same read on the
+  // main isolate, so no reply is ever rejected or
+  // answered differently because of the pool.
+  Future<Object?> _submit(String kind, List<Object?> payload) {
+    if (!active || _inFlight >= workers + queueCap) {
+      return Future.value(null);
+    }
+    _inFlight++;
+    final job = _Job(++_sequence, kind, payload);
     _queue.add(job);
     _startLazily();
     _dispatch();
@@ -292,7 +369,7 @@ class ReaderPool {
       final job = t.current;
       t.current = null;
       if (job != null && job.id == m[0]) {
-        _complete(job, _unpack(m));
+        _complete(job, _unpack(job.kind, m));
       }
       _dispatch();
     });
@@ -330,30 +407,59 @@ class ReaderPool {
     }
   }
 
-  // [jobId, hasMoreCode, minExpiration, ids, lengths,
-  // transferableBytes] from the reader, or [jobId, null] when
-  // the query failed there: null here means the caller
-  // re-runs it on the main isolate, where a real SQL
-  // error surfaces exactly as it did before the pool.
-  ReaderReply? _unpack(List<dynamic> m) {
-    if (m.length < 6) return null;
-    final ids = (m[3] as List).cast<String>();
-    final lengths = (m[4] as List).cast<int>();
-    final packed = (m[5] as TransferableTypedData).materialize().asUint8List();
-    final events = <({String id, Uint8List bytes})>[];
-    var offset = 0;
-    for (var i = 0; i < ids.length; i++) {
-      events.add((
-        id: ids[i],
-        bytes: Uint8List.sublistView(packed, offset, offset + lengths[i]),
-      ));
-      offset += lengths[i];
+  // Replies from the reader, per job kind; a short
+  // reply ([jobId, null]) means the read failed there
+  // and null here makes the caller re-run it on the
+  // main isolate, where a real SQL error surfaces
+  // exactly as it did before the pool.
+  // 'query': [jobId, hasMoreCode, minExpiration, ids,
+  // lengths, transferableBytes]; 'bytes': [jobId, ids,
+  // lengths, transferableBytes]; 'live': [jobId, ids];
+  // 'count': [jobId, count].
+  Object? _unpack(String kind, List<dynamic> m) {
+    switch (kind) {
+      case 'query':
+        if (m.length < 6) return null;
+        final ids = (m[3] as List).cast<String>();
+        final lengths = (m[4] as List).cast<int>();
+        final packed =
+            (m[5] as TransferableTypedData).materialize().asUint8List();
+        final events = <({String id, Uint8List bytes})>[];
+        var offset = 0;
+        for (var i = 0; i < ids.length; i++) {
+          events.add((
+            id: ids[i],
+            bytes: Uint8List.sublistView(packed, offset, offset + lengths[i]),
+          ));
+          offset += lengths[i];
+        }
+        return (
+          events: events,
+          hasMore: switch (m[1] as int) { 1 => true, 0 => false, _ => null },
+          minExpiration: m[2] as int?,
+        );
+      case 'bytes':
+        if (m.length < 4) return null;
+        final ids = (m[1] as List).cast<String>();
+        final lengths = (m[2] as List).cast<int>();
+        final packed =
+            (m[3] as TransferableTypedData).materialize().asUint8List();
+        final byId = <String, Uint8List>{};
+        var offset = 0;
+        for (var i = 0; i < ids.length; i++) {
+          byId[ids[i]] =
+              Uint8List.sublistView(packed, offset, offset + lengths[i]);
+          offset += lengths[i];
+        }
+        return byId;
+      case 'live':
+        if (m.length < 2) return null;
+        return (m[1] as List).cast<String>().toSet();
+      case 'count':
+        if (m.length < 2) return null;
+        return m[1] as int;
     }
-    return (
-      events: events,
-      hasMore: switch (m[1] as int) { 1 => true, 0 => false, _ => null },
-      minExpiration: m[2] as int?,
-    );
+    return null;
   }
 
   /// A reader died (error or unexpected exit): its
@@ -383,11 +489,11 @@ class ReaderPool {
       if (!t.isFree) continue;
       final job = _queue.removeFirst();
       t.current = job;
-      t.port!.send([job.id, ...job.payload]);
+      t.port!.send([job.id, job.kind, ...job.payload]);
     }
   }
 
-  void _complete(_Job job, ReaderReply? reply) {
+  void _complete(_Job job, Object? reply) {
     _inFlight--;
     if (!job.completer.isCompleted) {
       job.completer.complete(reply);
@@ -459,8 +565,11 @@ void _reader(List<Object?> args) {
     privateEvents: args[3] as bool,
     preparedCacheMb: args[4] as int,
     // No hot cache in readers: the main isolate owns it
-    // and checks it before dispatching.
+    // and checks it before dispatching. No count cache
+    // either: the caller checks the main isolate's
+    // before dispatching a count miss.
     queriesCacheMb: 0,
+    countsCacheMb: 0,
   );
   final prepared = PreparedStatements(db, config);
   final queries = SqliteQueries(
@@ -473,31 +582,69 @@ void _reader(List<Object?> args) {
     ([int? now, int? limit, int? knownTotalChanges]) => 0,
     config,
   );
+  final counts = SqliteCounts(
+    prepared,
+    SqliteGates(prepared, privateEvents: config.privateEvents),
+    // Read-only connection: no purge here, as above.
+    ([int? now, int? limit]) => 0,
+    config,
+  );
   final port = ReceivePort();
   mainPort.send(port.sendPort);
   port.listen((message) {
     final m = message as List;
     try {
-      final r = queries.queryBytesCold(
-        [
-          for (final f in m[1] as List)
-            Filter((f as Map).cast<String, dynamic>()),
-        ],
-        authenticated: (m[2] as List).cast<String>().toSet(),
-        hideGroups: (m[3] as List).cast<String>().toSet(),
-        hideGroupMetadata: (m[4] as List).cast<String>().toSet(),
-        trackExpiration: m[5] as bool,
-      );
-      mainPort.send([
-        m[0],
-        switch (r.hasMore) { true => 1, false => 0, null => -1 },
-        r.minExpiration,
-        [for (final e in r.events) e.id],
-        [for (final e in r.events) e.bytes.length],
-        TransferableTypedData.fromList([for (final e in r.events) e.bytes]),
-      ]);
+      switch (m[1] as String) {
+        case 'query':
+          final r = queries.queryBytesCold(
+            [
+              for (final f in m[2] as List)
+                Filter((f as Map).cast<String, dynamic>()),
+            ],
+            authenticated: (m[3] as List).cast<String>().toSet(),
+            hideGroups: (m[4] as List).cast<String>().toSet(),
+            hideGroupMetadata: (m[5] as List).cast<String>().toSet(),
+            trackExpiration: m[6] as bool,
+          );
+          mainPort.send([
+            m[0],
+            switch (r.hasMore) { true => 1, false => 0, null => -1 },
+            r.minExpiration,
+            [for (final e in r.events) e.id],
+            [for (final e in r.events) e.bytes.length],
+            TransferableTypedData.fromList([for (final e in r.events) e.bytes]),
+          ]);
+        case 'bytes':
+          final byId = queries.bytesByIds((m[2] as List).cast<String>());
+          mainPort.send([
+            m[0],
+            byId.keys.toList(),
+            [for (final b in byId.values) b.length],
+            TransferableTypedData.fromList(byId.values.toList()),
+          ]);
+        case 'live':
+          mainPort.send([
+            m[0],
+            queries.liveIds((m[2] as List).cast<String>()).toList(),
+          ]);
+        case 'count':
+          mainPort.send([
+            m[0],
+            counts.count(
+              [
+                for (final f in m[2] as List)
+                  Filter((f as Map).cast<String, dynamic>()),
+              ],
+              authenticated: (m[3] as List).cast<String>().toSet(),
+              hideGroups: (m[4] as List).cast<String>().toSet(),
+              hideGroupMetadata: (m[5] as List).cast<String>().toSet(),
+            ),
+          ]);
+        default:
+          mainPort.send([m[0], null]);
+      }
     } catch (_) {
-      // The caller re-runs the query on the main isolate,
+      // The caller re-runs the read on the main isolate,
       // where a real error surfaces as before the pool.
       mainPort.send([m[0], null]);
     }

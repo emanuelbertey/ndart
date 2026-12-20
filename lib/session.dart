@@ -275,6 +275,74 @@ class Session {
     return (events: cold.events, hasMore: cold.hasMore);
   }
 
+  /// One late batch of a REQ reply's trimmed tail,
+  /// fetched by id (handlers/req_handler.dart): a batch
+  /// of at least [readerDispatchMinLimit] ids goes to a
+  /// reader isolate when the pool can take it and
+  /// [_worthDispatch] says the round trip pays, so
+  /// several slow clients draining at once run their
+  /// IN-list probes and JSON assembly in parallel
+  /// instead of serializing on this isolate. A small
+  /// batch, a lone asker and every pool fallback fetch
+  /// here exactly as before. An id deleted or expired
+  /// meanwhile simply does not come back, either way.
+  Future<Map<String, Uint8List>> reqBytesByIds(List<String> ids,
+      {Object? asker}) async {
+    if (ids.length >= readerDispatchMinLimit && _worthDispatch(asker)) {
+      final reply = await readerPool.bytesByIds(ids);
+      if (reply != null) return reply;
+    }
+    return store.bytesByIds(ids);
+  }
+
+  /// Which of [ids] still exist and have not expired:
+  /// the revalidation of a prefetched reply's unsent
+  /// tail after a drain wait, dispatched to a reader
+  /// under the same floor and contention signal as
+  /// [reqBytesByIds], with the same main-isolate
+  /// fallback.
+  Future<Set<String>> reqLiveIds(List<String> ids, {Object? asker}) async {
+    if (ids.length >= readerDispatchMinLimit && _worthDispatch(asker)) {
+      final reply = await readerPool.liveIds(ids);
+      if (reply != null) return reply;
+    }
+    return store.liveIds(ids);
+  }
+
+  /// One exact count (the COUNT verb and the REQ `more`
+  /// hint's fallback): the main isolate's count cache
+  /// answers first and a hit never dispatches; a miss
+  /// goes to a reader when [_worthDispatch] says the
+  /// round trip pays, so concurrent cold counts scan in
+  /// parallel instead of serializing here, and every
+  /// pool fallback counts here exactly as before. The
+  /// reader's answer is not stored in the count cache:
+  /// its generation could already be behind a write
+  /// that landed while it ran, and the next count
+  /// re-checks the cache here either way.
+  Future<int> reqCount(List<Filter> filters,
+      {Object? asker,
+      Set<String> authenticated = const {},
+      Set<String> hideGroups = const {},
+      Set<String> hideGroupMetadata = const {}}) async {
+    final cached = store.cachedCount(filters,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata);
+    if (cached != null) return cached;
+    if (_worthDispatch(asker)) {
+      final reply = await readerPool.count(filters,
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata);
+      if (reply != null) return reply;
+    }
+    return store.count(filters,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata);
+  }
+
   /// Chain of verified EVENT jobs in arrival order:
   /// signatures verify in parallel, but storing,
   /// broadcasting and answering OK happen in the order

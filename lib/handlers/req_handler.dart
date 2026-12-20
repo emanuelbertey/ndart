@@ -262,14 +262,22 @@ Future<void> handleReq(
     // counting every match; the exact COUNT(*) only runs when
     // hasMore is null (overlap between filters or limit: 0).
     final hints = <String>[];
+    // The exact count only runs when hasMore is null; a
+    // cache miss under contention scans on a reader
+    // isolate instead of serializing here
+    // (session.reqCount).
     if (hasMore ??
-        session.store.count(filters,
+        await session.reqCount(filters,
+                asker: ws,
                 authenticated: authenticated,
                 hideGroups: hidden.messages,
                 hideGroupMetadata: hidden.metadata) >
             totalEvents) {
       hints.add('more');
     }
+    // The count may have awaited: a replaced or closed
+    // subscription must not be answered under the new one.
+    if (!identical(session.clients[ws]?[subId], filters)) return;
     // Only on explicit private interest (below): a broad or
     // public-only REQ does not even pay the existence check,
     // and it is a LIMIT 1 existence check, not collecting
@@ -325,7 +333,12 @@ Future<void> handleReq(
       while (from < batchIds.length) {
         final to =
             from + count > batchIds.length ? batchIds.length : from + count;
-        final texts = session.store.bytesByIds(batchIds.sublist(from, to));
+        // A large batch under contention is fetched on a
+        // reader isolate (session.reqBytesByIds); the
+        // subscription may have died while it ran.
+        final texts =
+            await session.reqBytesByIds(batchIds.sublist(from, to), asker: ws);
+        if (!stillLive()) return false;
         var bytes = 0;
         for (var i = from; i < to; i++) {
           final text = texts[batchIds[i]];
@@ -371,10 +384,11 @@ Future<void> handleReq(
         if (from < prefetched.length) {
           await session.waitForDrain(ws);
           if (!stillLive()) return;
-          final live = session.store.liveIds([
+          final live = await session.reqLiveIds([
             for (var i = from; i < prefetched.length; i++)
               if (!(dropped?.contains(i) ?? false)) prefetched[i].id,
-          ]);
+          ], asker: ws);
+          if (!stillLive()) return;
           for (var i = from; i < prefetched.length; i++) {
             if (!live.contains(prefetched[i].id)) {
               (dropped ??= <int>{}).add(i);
