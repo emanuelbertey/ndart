@@ -31,24 +31,31 @@ const tagCountCap = 8193;
 /// counted: it is the driver, as before this file existed.
 
 (String, List<String>)? drivingLetter(
-    PreparedStatements prepared, List<(String, List<String>)> letters) {
+    PreparedStatements prepared, List<(String, List<String>)> letters,
+    {(int, int)? generation}) {
   final candidates = [
     for (final letter in letters)
       if (letter.$2.length <= maxTagBranchValues) letter,
   ];
   if (candidates.isEmpty) return null;
   if (letters.length == 1) return candidates.single;
+  // One generation read for every letter's count, and
+  // each count cached under it (sqlite_prepared.dart,
+  // boundedCount): the walks repeat on every cold query
+  // with several letters while nothing was written.
+  final gen = generation ?? prepared.generation();
   (String, List<String>)? best;
   var bestCount = tagCountCap;
   for (final letter in candidates) {
     // Count only up to bestCount: reaching the cap means
     // it is no rarer than the best known, total unneeded.
-    final count = prepared.selectPrepared(
+    final count = prepared.boundedCount(
         'SELECT count(*) AS c FROM (SELECT 1 FROM event_tags '
         'WHERE name = ? AND value IN '
         '(${List.filled(letter.$2.length, '?').join(', ')}) '
         'LIMIT $bestCount)',
-        [letter.$1, ...letter.$2]).first['c'] as int;
+        [letter.$1, ...letter.$2],
+        generation: gen);
     if (best == null || count < bestCount) {
       best = letter;
       bestCount = count;
@@ -144,17 +151,32 @@ const restCountCap = 1024;
 /// side, it keeps driving.
 
 bool restRarerThanTag(PreparedStatements prepared, Filter filter,
-    (String, List<String>) driver, String gate, List<Object?> gateParams) {
+    (String, List<String>) driver, String gate, List<Object?> gateParams,
+    {(int, int)? generation}) {
+  // The estimate walks up to restCountCap + 1 index
+  // entries per dimension (~55 us for kinds[1] at the
+  // cap, 2,000 events in process,
+  // .tmp/bench_tagdiag.dart) on every cold tag query,
+  // although it only depends on the database state and
+  // the kinds/authors/gate: each count is cached under
+  // the database generation (sqlite_prepared.dart,
+  // boundedCount), read once here when the caller does
+  // not hold it from its hot-cache lookup. Any write
+  // recounts; the choice it feeds is a heuristic either
+  // way, both paths return the same rows.
+  // Lazy: an ids-only rest needs no count at all.
+  late final gen = generation ?? prepared.generation();
   int? estimated;
   void consider(int count) {
     if (estimated == null || count < estimated!) estimated = count;
   }
 
   int boundedCount(String condition, List<Object?> params) =>
-      prepared.selectPrepared(
+      prepared.boundedCount(
           'SELECT count(*) AS c FROM (SELECT 1 FROM events '
           'WHERE $condition AND $gate LIMIT ${restCountCap + 1})',
-          [...params, ...gateParams]).first['c'] as int;
+          [...params, ...gateParams],
+          generation: gen);
   if (filter.ids != null) consider(filter.ids!.length);
   if (filter.kinds != null && filter.kinds!.isNotEmpty) {
     consider(boundedCount(
@@ -169,11 +191,12 @@ bool restRarerThanTag(PreparedStatements prepared, Filter filter,
         'pubkey IN (${List.filled(authors.length, '?').join(', ')})', authors));
   }
   if (estimated == null || estimated! > restCountCap) return false;
-  final tagCount = prepared.selectPrepared(
+  final tagCount = prepared.boundedCount(
       'SELECT count(*) AS c FROM (SELECT 1 FROM event_tags '
       'WHERE name = ? AND value IN '
       '(${List.filled(driver.$2.length, '?').join(', ')}) '
       'LIMIT ${estimated! + 1})',
-      [driver.$1, ...driver.$2]).first['c'] as int;
+      [driver.$1, ...driver.$2],
+      generation: gen);
   return tagCount > estimated!;
 }

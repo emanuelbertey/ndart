@@ -267,7 +267,7 @@ class Session {
         authenticated: authenticated,
         hideGroups: hideGroups,
         hideGroupMetadata: hideGroupMetadata,
-        knownTotalChanges: awaited ? null : lookup.generation.$1,
+        knownGeneration: awaited ? null : lookup.generation,
         trackExpiration: lookup.admit);
     store.queryBytesCacheStore(lookup.key, lookup.generation, cold.events,
         cold.hasMore, cold.minExpiration,

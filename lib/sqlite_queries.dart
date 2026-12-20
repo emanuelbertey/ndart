@@ -424,7 +424,7 @@ class SqliteQueries {
         authenticated: authenticated,
         hideGroups: hideGroups,
         hideGroupMetadata: hideGroupMetadata,
-        knownTotalChanges: lookup.generation.$1,
+        knownGeneration: lookup.generation,
         trackExpiration: lookup.admit);
     queryBytesCacheStore(
         lookup.key, lookup.generation, r.events, r.hasMore, r.minExpiration,
@@ -531,7 +531,7 @@ class SqliteQueries {
       {Set<String> authenticated = const {},
       Set<String> hideGroups = const {},
       Set<String> hideGroupMetadata = const {},
-      int? knownTotalChanges,
+      (int, int)? knownGeneration,
       bool trackExpiration = true}) {
     final single =
         filters.length == 1 && searchTerms(filters.single.search).isEmpty;
@@ -570,7 +570,7 @@ class SqliteQueries {
           authenticated: authenticated,
           hideGroups: hideGroups,
           hideGroupMetadata: hideGroupMetadata,
-          knownTotalChanges: knownTotalChanges);
+          knownGeneration: knownGeneration);
       return (
         events: r.events,
         hasMore: r.hasMore,
@@ -611,7 +611,7 @@ class SqliteQueries {
         authenticated: authenticated,
         hideGroups: hideGroups,
         hideGroupMetadata: hideGroupMetadata,
-        knownTotalChanges: knownTotalChanges);
+        knownGeneration: knownGeneration);
     final events = [for (final e in r.events) (id: e.$1, bytes: e.$3)];
     return (events: events, hasMore: r.hasMore, minExpiration: r.minExpiration);
   }
@@ -759,14 +759,16 @@ class SqliteQueries {
       Set<String> authenticated = const {},
       Set<String> hideGroups = const {},
       Set<String> hideGroupMetadata = const {},
-      int? knownTotalChanges}) {
+      (int, int)? knownGeneration}) {
     // NIP-40: one purge batch per query; whatever expired
     // remains is still not served, the WHERE filters
     // expiration (sql_query.dart, limits.dart
-    // expiredPurgeBatch). [knownTotalChanges] is the
-    // lookup's total_changes, read with no write since
-    // (sqlite_deletions.dart).
-    _purgeExpired(null, expiredPurgeBatch, knownTotalChanges);
+    // expiredPurgeBatch). [knownGeneration] is the
+    // lookup's database generation, read with no write
+    // since: its total_changes serves the purge
+    // (sqlite_deletions.dart) and the whole pair keys
+    // the rarity counts below (driver_tag.dart).
+    _purgeExpired(null, expiredPurgeBatch, knownGeneration?.$1);
     // One filter without search: every SQL path below
     // returns each event once (kind branches are
     // disjoint, tag branches dedup in the merge or the
@@ -852,7 +854,8 @@ class SqliteQueries {
       // letters per branch would pass SQLite's variable
       // limit) leave the usual `IN` for oversized filters.
       final driver = sqlQuery.terms.isEmpty && sqlQuery.tagLetters.isNotEmpty
-          ? drivingLetter(_prepared, sqlQuery.tagLetters)
+          ? drivingLetter(_prepared, sqlQuery.tagLetters,
+              generation: knownGeneration)
           : null;
       final tagValues = driver?.$2 ?? const <String>[];
       final others = driver == null
@@ -876,7 +879,8 @@ class SqliteQueries {
       // is probed by primary key, sorting only the
       // candidates (restCountCap at most).
       final byRest = byBranches &&
-          restRarerThanTag(_prepared, filter, driver, gate, gateParams);
+          restRarerThanTag(_prepared, filter, driver, gate, gateParams,
+              generation: knownGeneration);
       // Without tags or search, several kinds go by
       // branches just like tag values (sql_query.dart,
       // kindBranches): each branch walks (kind, created_at

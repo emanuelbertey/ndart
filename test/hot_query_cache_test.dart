@@ -307,7 +307,7 @@ void main() {
     final lookup = store.queryBytesCacheLookup([filter]);
     expect(lookup.hit, isNull);
     final cold =
-        store.queryBytesCold([filter], knownTotalChanges: lookup.generation.$1);
+        store.queryBytesCold([filter], knownGeneration: lookup.generation);
     store.save(ev('after', createdAt: 1700000002));
     store.queryBytesCacheStore(lookup.key, lookup.generation, cold.events,
         cold.hasMore, cold.minExpiration);

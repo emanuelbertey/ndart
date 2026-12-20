@@ -209,6 +209,43 @@ class PreparedStatements {
   ResultSet selectPrepared(String sql, List<Object?> params) =>
       _cached(sql).select(params);
 
+  // Bounded rarity counts (driver_tag.dart) by hash of
+  // (SQL, params), each tagged with the database
+  // generation it was counted under: a tag query's rest
+  // estimate walks up to restCountCap + 1 index entries
+  // (~55 us for kinds[1] at the 1025 cap, 2,000 events in
+  // process, .tmp/bench_tagdiag.dart) and it runs on
+  // every cold tag query, varied until or not, while the
+  // estimate only depends on the database state and the
+  // filter's kinds/authors/gate. Any write moves the
+  // generation (see [generation]) and the next count
+  // recounts; a write landing between the generation
+  // read and the count stores the fresh count under the
+  // old generation, which no later lookup can match, as
+  // with the hot cache. The key is a hash, not the
+  // parameters themselves (an authors list can hold
+  // hundreds of pubkeys): a collision serves another
+  // filter's estimate, which only picks the other query
+  // path -- both paths return the same rows, the count
+  // is a heuristic, never a result. Bounded by entry
+  // count, cleared whole when full.
+  final _boundedCounts = <int, ((int, int), int)>{};
+
+  /// First column of the first row of [sql] (a bounded
+  /// `count(*)`), cached under the database [generation]
+  /// -- read here when the caller does not already hold
+  /// it from its hot-cache lookup.
+  int boundedCount(String sql, List<Object?> params, {(int, int)? generation}) {
+    final gen = generation ?? this.generation();
+    final key = Object.hash(sql, Object.hashAll(params));
+    final hit = _boundedCounts[key];
+    if (hit != null && hit.$1 == gen) return hit.$2;
+    final count = selectPrepared(sql, params).first.columnAt(0) as int;
+    if (_boundedCounts.length >= 128) _boundedCounts.clear();
+    _boundedCounts[key] = (gen, count);
+    return count;
+  }
+
   /// Executes [sql] with [params] through the same cache as
   /// [selectPrepared]: the deletion path's batched DELETE and
   /// tombstone INSERT shapes repeat across kind 5 requests,

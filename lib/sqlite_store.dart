@@ -397,13 +397,13 @@ class SqliteStore {
           {Set<String> authenticated = const {},
           Set<String> hideGroups = const {},
           Set<String> hideGroupMetadata = const {},
-          int? knownTotalChanges,
+          (int, int)? knownGeneration,
           bool trackExpiration = true}) =>
       _queries.queryBytesCold(filters,
           authenticated: authenticated,
           hideGroups: hideGroups,
           hideGroupMetadata: hideGroupMetadata,
-          knownTotalChanges: knownTotalChanges,
+          knownGeneration: knownGeneration,
           trackExpiration: trackExpiration);
 
   /// Stores a cold reply in the hot cache under the
