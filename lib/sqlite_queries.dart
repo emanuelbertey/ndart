@@ -1249,8 +1249,12 @@ class SqliteQueries {
   // tie-break id from the row (the id column, or the
   // assembled bytes on the slim shape). With [dedup] an
   // id already merged is skipped without counting toward
-  // the cut, as the wrapper's GROUP BY id did; kind
-  // branches are disjoint and skip the set. Every
+  // the cut, as the wrapper's GROUP BY id did; the copies
+  // of one event share its merge date (event_tags stores
+  // the event's created_at) and id, so they land adjacent
+  // in the merged order and comparing against the last
+  // merged id replaces a set of every id seen. Kind
+  // branches are disjoint and skip the check. Every
   // statement is reset before returning, stepped or not,
   // so no cursor holds a read snapshot into the next
   // query. Returns at most limit+1 rows, the extra one
@@ -1268,21 +1272,23 @@ class SqliteQueries {
       // Head of each branch: (merge date, id, row), null
       // once the branch is exhausted. The date is the
       // last column; columnNames is reliable after the
-      // first step, which is also when a head exists.
+      // first step, which is also when a head exists, and
+      // every branch shares the shape, so its index is
+      // read once instead of per row.
+      var dateColumn = -1;
       (int, String, Row)? head(int i) {
         final cursor = cursors[i];
         if (!cursor.moveNext()) return null;
         final row = cursor.current;
-        return (
-          row.columnAt(cursor.columnNames.length - 1) as int,
-          idOfRow(row),
-          row
-        );
+        if (dateColumn < 0) {
+          dateColumn = cursor.columnNames.length - 1;
+        }
+        return (row.columnAt(dateColumn) as int, idOfRow(row), row);
       }
 
       final heads = [for (var i = 0; i < cursors.length; i++) head(i)];
       final rows = <Row>[];
-      final seen = dedup ? <String>{} : null;
+      String? lastId;
       while (rows.length <= limit) {
         var best = -1;
         for (var i = 0; i < heads.length; i++) {
@@ -1300,7 +1306,8 @@ class SqliteQueries {
         if (best < 0) break;
         final taken = heads[best]!;
         heads[best] = head(best);
-        if (seen == null || seen.add(taken.$2)) {
+        if (!dedup || taken.$2 != lastId) {
+          lastId = taken.$2;
           rows.add(taken.$3);
         }
       }

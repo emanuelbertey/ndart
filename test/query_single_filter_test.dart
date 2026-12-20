@@ -282,10 +282,16 @@ void main() {
       ['t', 'beta'],
     ];
     final events = [
-      ev('a', 1, 1700000100, both),
+      ev('a', 1, 1700000100, [
+        ...both,
+        ['t', 'gamma']
+      ]),
       ev('b', 6, 1700000100, both),
       ev('c', 7, 1700000100, both),
-      ev('d', 6, 1700000090, both),
+      ev('d', 6, 1700000090, [
+        ...both,
+        ['t', 'gamma']
+      ]),
       ev('e', 7, 1700000080, both),
       ev('f', 1, 1700000070, both),
       ev('g', 7, 1700000060, both),
@@ -343,6 +349,18 @@ void main() {
     ]);
     expect([for (final e in taggedCut.events) e.id], expectedIds.sublist(0, 6));
     expect(taggedCut.hasMore, isTrue);
+    // Three values, some events carrying all three: the
+    // copies share merge date and id, land adjacent in
+    // the merged order and dedup against the last merged
+    // id alone, ties included.
+    final triple = store.queryBytesWithMore([
+      Filter({
+        '#t': ['alpha', 'beta', 'gamma'],
+        'limit': 6
+      })
+    ]);
+    expect([for (final e in triple.events) e.id], expectedIds.sublist(0, 6));
+    expect(triple.hasMore, isTrue);
 
     // Over the merge cap (17 kinds) the picked wrapper
     // answers the same rows in the same order.
