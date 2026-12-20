@@ -104,7 +104,23 @@ class RelayEndpoint {
     }
   }
 
+  /// Entry point from the HttpServer listener, which
+  /// discards the returned future: any error escaping here
+  /// (a client cutting mid-response is the common one:
+  /// broken pipe on response.close) would be unhandled and
+  /// kill the isolate. A dead client costs only its
+  /// request; the response close is best-effort.
   Future<void> handle(HttpRequest request) async {
+    try {
+      await _handle(request);
+    } catch (_) {
+      try {
+        await request.response.close();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _handle(HttpRequest request) async {
     // NIP-86: a blocked IP gets in neither over HTTP nor WS.
     // Behind a local Caddy the TCP IP is always 127.0.0.1 and
     // the per-IP limits would be shared by every visitor:
@@ -290,8 +306,10 @@ class RelayEndpoint {
           maxMessageBytes: session.config.maxMessage * 3,
           pingInterval: pingInterval);
     } catch (_) {
+      // Handshake failed (client cut): release and drop
+      // the request, never propagate into the listener.
       _release(connectionIp);
-      rethrow;
+      return;
     }
     if (ws == null) {
       _release(connectionIp);

@@ -112,7 +112,9 @@ Future<void> handleRpc(Session session, HttpRequest req) async {
       ..statusCode = status
       ..headers.contentType = ContentType.json
       ..write(jsonEncode({'result': result, 'error': error}));
-    req.response.close();
+    // Client may already be gone: a broken-pipe close
+    // must not surface as an unhandled error.
+    req.response.close().ignore();
   }
 
   // Body cap BEFORE authenticating (the NIP-98 payload is

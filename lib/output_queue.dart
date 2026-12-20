@@ -96,8 +96,10 @@ class OutputQueue {
       }
       if (!ws.closed) await ws.flushSocket();
     } catch (_) {
-      // Socket cut mid-pump: the end is signalled on messages
-      // and the queue was already dropped when forgotten.
+      // Socket cut mid-pump (flush broken pipe): end this
+      // connection now so its slot and subscriptions are
+      // freed; nobody else is affected.
+      ws.destroy();
     }
   }
 

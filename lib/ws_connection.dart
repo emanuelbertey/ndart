@@ -65,6 +65,15 @@ class WsConnection {
     socket.setOption(SocketOption.tcpNoDelay, true);
     _subscription =
         socket.listen(_onData, onDone: _onEnd, onError: (Object _) => _onEnd());
+    // Write errors (broken pipe, reset by peer) do not throw
+    // from add(): dart:io delivers them asynchronously on
+    // socket.done, and with nobody listening that future
+    // completes with an unhandled error that kills the
+    // isolate — a subscriber vanishing mid-broadcast took
+    // the whole relay down (2026-12-20 Magnitude fanout).
+    // Listening here turns it into this connection ending,
+    // nothing more.
+    socket.done.then((_) {}, onError: (Object _) => _onEnd());
     // Periodic ping: with no pong within the interval the
     // socket is destroyed and the slot freed (see limits.dart,
     // wsPingInterval). A live client answers pong at protocol
@@ -160,29 +169,37 @@ class WsConnection {
   /// or subprotocol is negotiated, as before with dart:io.
   static Future<WsConnection?> accept(HttpRequest request,
       {required int maxMessageBytes, required Duration pingInterval}) async {
-    final key = request.headers.value('sec-websocket-key');
-    if (key == null || key.isEmpty) {
-      request.response.statusCode = 400;
-      await request.response.close();
+    // A client that cuts during the handshake makes every
+    // step below fail with a socket error: that is a dead
+    // connection (null), never an exception escaping into
+    // the endpoint, where it would be unhandled.
+    try {
+      final key = request.headers.value('sec-websocket-key');
+      if (key == null || key.isEmpty) {
+        request.response.statusCode = 400;
+        await request.response.close();
+        return null;
+      }
+      if (request.headers.value('sec-websocket-version') != '13') {
+        request.response
+          ..statusCode = 426
+          ..headers.set('sec-websocket-version', '13');
+        await request.response.close();
+        return null;
+      }
+      final acceptValue =
+          base64Encode(sha1.convert(utf8.encode('$key$_guid')).bytes);
+      final socket = await request.response.detachSocket(writeHeaders: false);
+      socket.write('HTTP/1.1 101 Switching Protocols\r\n'
+          'Upgrade: websocket\r\n'
+          'Connection: Upgrade\r\n'
+          'Sec-WebSocket-Accept: $acceptValue\r\n'
+          '\r\n');
+      return WsConnection._(socket,
+          maxMessageBytes: maxMessageBytes, pingInterval: pingInterval);
+    } catch (_) {
       return null;
     }
-    if (request.headers.value('sec-websocket-version') != '13') {
-      request.response
-        ..statusCode = 426
-        ..headers.set('sec-websocket-version', '13');
-      await request.response.close();
-      return null;
-    }
-    final acceptValue =
-        base64Encode(sha1.convert(utf8.encode('$key$_guid')).bytes);
-    final socket = await request.response.detachSocket(writeHeaders: false);
-    socket.write('HTTP/1.1 101 Switching Protocols\r\n'
-        'Upgrade: websocket\r\n'
-        'Connection: Upgrade\r\n'
-        'Sec-WebSocket-Accept: $acceptValue\r\n'
-        '\r\n');
-    return WsConnection._(socket,
-        maxMessageBytes: maxMessageBytes, pingInterval: pingInterval);
   }
 
   // --- Output -------------------------------------------------

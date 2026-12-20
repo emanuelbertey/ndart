@@ -236,7 +236,8 @@ class RelayNostr {
     }
     await session.verificationPool.start();
     await session.readerPool.start();
-    _server!.listen((request) => endpoint.handle(request));
+    _server!
+        .listen((request) => endpoint.handle(request), onError: (Object _) {});
     // Own NIP-65/66 announcements: only if auto_push = true
     // in the TOML.
     publication.start();

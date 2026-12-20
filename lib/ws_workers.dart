@@ -158,7 +158,8 @@ class WsWorkers {
     try {
       _internal = await HttpServer.bind('127.0.0.1', 0);
       _internal!.idleTimeout = idleHttp;
-      _internal!.listen((request) => endpoint.handle(request));
+      _internal!.listen((request) => endpoint.handle(request),
+          onError: (Object _) {});
       _mainPort.listen(_onWorkerMessage);
       for (var i = 1; i < listeners; i++) {
         _workers.add(_WorkerHandle());
@@ -757,7 +758,8 @@ void _wsWorker(List<Object?> args) {
         internalPort = message[2] as int;
         server = await HttpServer.bind(host, port, shared: true);
         server!.idleTimeout = Duration(milliseconds: idleMs);
-        server!.listen((request) => endpoint.handle(request));
+        server!.listen((request) => endpoint.handle(request),
+            onError: (Object _) {});
         statusPort.send('ready');
       case 'challenge':
         final ws = byId[message[1] as String];

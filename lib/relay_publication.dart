@@ -200,7 +200,11 @@ class RelayPublication {
       _onWarn('[publication] could not publish 65/66 to '
           '$seed: $e');
     } finally {
-      await ws?.close();
+      try {
+        await ws?.close();
+      } catch (_) {
+        // Seed cut the connection: nothing left to close.
+      }
     }
     return accepted;
   }
