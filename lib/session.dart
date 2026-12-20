@@ -587,12 +587,13 @@ class Session {
   /// (backpressure).
   final outputQueues = <WsConnection, OutputQueue>{};
 
-  /// Worst-case bytes reserved by single-query REQ replies
-  /// in flight per connection (req_handler.dart): the
-  /// handler fetches ids+bytes in one query only while the
-  /// sum of reservations stays within [outputQueueCap], so
-  /// concurrent REQs on one connection cannot pin more
-  /// than the queue budget in fetched-but-unsent events.
+  /// Retained bytes reserved by single-query REQ replies
+  /// in flight per connection (req_handler.dart): each
+  /// reply trims its prefetched bytes to the queue budget
+  /// left by the reservations already here, so concurrent
+  /// REQs on one connection cannot pin more than
+  /// [outputQueueCap] in fetched-but-unsent events (the
+  /// trimmed tail is fetched in batches by id instead).
   /// Entries are removed when the reservation returns to
   /// zero.
   final reqBytesInFlight = <WsConnection, int>{};

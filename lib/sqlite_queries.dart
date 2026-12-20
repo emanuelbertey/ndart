@@ -131,10 +131,13 @@ class SqliteQueries {
   /// in one single query: ids and bytes together instead of
   /// [queryIdsWithMore] plus [bytesByIds] batches. The REQ
   /// handler takes this path only when the total limit
-  /// bounds the retained bytes (limit x max message within
-  /// the output queue budget); larger results keep the
-  /// batched ids-then-bytes path so a slow client never
-  /// pins the whole result in memory. The id rides along
+  /// bounds the transient materialization (limit x max
+  /// message within four times the output queue budget),
+  /// trimming what it retains to the free queue budget
+  /// and fetching any trimmed tail in batches by id;
+  /// larger results keep the batched ids-then-bytes path
+  /// so a slow client never pins the whole result in
+  /// memory. The id rides along
   /// so the handler can revalidate what is left unsent
   /// after waiting for the queue to drain (an event deleted
   /// or expired meanwhile is dropped, as in the batched

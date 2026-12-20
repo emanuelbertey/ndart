@@ -139,15 +139,23 @@ Future<void> handleReq(
   final hidden = hiddenGroups(session, authenticated);
   // Two ways to fetch the stored matches. When the total
   // limit bounds the worst case (limit x max message within
-  // the connection's output queue budget, counting other
-  // single-query replies in flight on it), ids and JSON
-  // bytes come in ONE query (queryBytesWithMore): the
-  // ids-then-bytes path paid a second indexed fetch per
-  // batch, ~769 us against ~441 for latest_100 in process
-  // (.tmp/bench_marcas.dart). Larger results keep ids first
+  // four times the connection's output queue budget), ids
+  // and JSON bytes come in ONE query (queryBytesWithMore):
+  // the ids-then-bytes path paid a second indexed fetch per
+  // batch, ~769 us against ~441 for latest_100 and ~2,472
+  // against ~1,124 for latest_500 in process
+  // (.tmp/bench_marcas.dart). The four-times bound caps the
+  // transient materialization of that one synchronous
+  // query (64 MiB with the defaults, covering limit=500);
+  // what stays RETAINED while a slow client drains is
+  // trimmed right after the query to the queue budget left
+  // by other single-query replies in flight on the
+  // connection, and the trimmed tail keeps only its ids,
+  // fetched in batches when sending exactly as the large
+  // path does. Larger results keep ids first
   // (queryIdsWithMore) and fetch the JSON texts in batches
-  // when sending; the whole result is never materialized
-  // (a REQ with limit=1000 of 90 KB events retained ~90 MB
+  // when sending; the whole result is never retained (a
+  // REQ with limit=1000 of 90 KB events retained ~90 MB
   // while the client was not reading, see
   // banco/bench_req_memoria.py).
   final totalLimit = filters.fold(0, (sum, f) {
@@ -161,27 +169,49 @@ Future<void> handleReq(
   });
   final byteBudget = totalLimit * session.config.maxMessage;
   final inFlight = session.reqBytesInFlight[ws] ?? 0;
+  final retainedCap = session.outputQueueCap - inFlight;
   final singleQuery = totalLimit > 0 &&
-      byteBudget <= session.outputQueueCap &&
-      inFlight + byteBudget <= session.outputQueueCap;
+      retainedCap > 0 &&
+      byteBudget <= 4 * session.outputQueueCap;
+  // Bytes this reply may keep fetched-but-unsent: the
+  // worst case when it fits the free budget, else the
+  // whole free budget (the prefetched tail past it is
+  // trimmed to ids below).
+  final reserved =
+      singleQuery ? (byteBudget < retainedCap ? byteBudget : retainedCap) : 0;
   if (singleQuery) {
-    session.reqBytesInFlight[ws] = inFlight + byteBudget;
+    session.reqBytesInFlight[ws] = inFlight + reserved;
   }
   try {
     final List<String> ids;
     final bool? hasMore;
     // Prefetched (id, bytes) pairs on the single-query path,
     // nulled as they are sent so a slow client only pins
-    // the unsent tail; null on the batched path.
+    // the unsent tail; null on the batched path. When the
+    // real bytes pass the retained budget, only the prefix
+    // that fits stays prefetched and the tail from
+    // trimmedFrom on is fetched in batches by id, like
+    // the large path (so it is also revalidated late:
+    // deleted or expired meanwhile, it drops).
     List<({String id, Uint8List bytes})?>? prefetched;
+    var trimmedFrom = 0;
     if (singleQuery) {
       final r = session.store.queryBytesWithMore(filters,
           authenticated: authenticated,
           hideGroups: hidden.messages,
           hideGroupMetadata: hidden.metadata);
-      prefetched = [for (final e in r.events) e];
       ids = [for (final e in r.events) e.id];
       hasMore = r.hasMore;
+      var keptBytes = 0;
+      trimmedFrom = r.events.length;
+      for (var i = 0; i < r.events.length; i++) {
+        keptBytes += r.events[i].bytes.length;
+        if (keptBytes > reserved) {
+          trimmedFrom = i;
+          break;
+        }
+      }
+      prefetched = [for (var i = 0; i < trimmedFrom; i++) r.events[i]];
     } else {
       final r = session.store.queryIdsWithMore(filters,
           authenticated: authenticated,
@@ -254,6 +284,35 @@ Future<void> handleReq(
     // subscription meanwhile, the reply is abandoned.
     bool stillLive() => identical(session.clients[ws]?[subId], filters);
     final batchTarget = session.outputQueueCap ~/ 8;
+    // Batched tail by id, from [from] on: the whole reply
+    // on the large path, only the trimmed suffix on the
+    // single-query path. False when the subscription died
+    // during a drain wait and the reply is abandoned.
+    Future<bool> sendBatched(int from) async {
+      var count = (batchTarget ~/ session.config.maxMessage).clamp(1, 32);
+      while (from < ids.length) {
+        final to = from + count > ids.length ? ids.length : from + count;
+        final texts = session.store.bytesByIds(ids.sublist(from, to));
+        var bytes = 0;
+        for (var i = from; i < to; i++) {
+          final text = texts[ids[i]];
+          if (text != null) {
+            bytes += text.length;
+            session.sendBytes(ws, assembleEventMessage(prefix, text));
+          }
+        }
+        from = to;
+        if (bytes > 0) {
+          count = (count * batchTarget ~/ bytes).clamp(1, 1000);
+        }
+        if (from < ids.length) {
+          await session.waitForDrain(ws);
+          if (!stillLive()) return false;
+        }
+      }
+      return true;
+    }
+
     if (prefetched != null) {
       // Single-query reply: send in batchTarget-sized chunks
       // with the same drain waits; after a wait, revalidate
@@ -287,29 +346,13 @@ Future<void> handleReq(
           }
         }
       }
-    } else {
-      var from = 0;
-      var count = (batchTarget ~/ session.config.maxMessage).clamp(1, 32);
-      while (from < ids.length) {
-        final to = from + count > ids.length ? ids.length : from + count;
-        final texts = session.store.bytesByIds(ids.sublist(from, to));
-        var bytes = 0;
-        for (var i = from; i < to; i++) {
-          final text = texts[ids[i]];
-          if (text != null) {
-            bytes += text.length;
-            session.sendBytes(ws, assembleEventMessage(prefix, text));
-          }
-        }
-        from = to;
-        if (bytes > 0) {
-          count = (count * batchTarget ~/ bytes).clamp(1, 1000);
-        }
-        if (from < ids.length) {
-          await session.waitForDrain(ws);
-          if (!stillLive()) return;
-        }
+      // Trimmed suffix (real bytes past the retained
+      // budget): fetched late in batches, as above.
+      if (trimmedFrom < ids.length && !await sendBatched(trimmedFrom)) {
+        return;
       }
+    } else if (!await sendBatched(0)) {
+      return;
     }
     if (!stillLive()) return;
     // NIP-43: asking for 28935 generates an ephemeral invite
@@ -353,7 +396,7 @@ Future<void> handleReq(
     session.send(ws, hints.isEmpty ? ['EOSE', subId] : ['EOSE', subId, hints]);
   } finally {
     if (singleQuery) {
-      final left = (session.reqBytesInFlight[ws] ?? byteBudget) - byteBudget;
+      final left = (session.reqBytesInFlight[ws] ?? reserved) - reserved;
       if (left <= 0) {
         session.reqBytesInFlight.remove(ws);
       } else {

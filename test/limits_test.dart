@@ -485,6 +485,57 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  test('REQ en una consulta con cola recortada llega completo y en orden',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('relay_req_recorte');
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
+    // 10 eventos de 90 KB con cola de 512 KiB: el peor caso
+    // (limit x maxMessage = 1,25 MiB) entra en 4x la cola,
+    // así que ids+bytes vienen en una sola consulta, pero
+    // lo retenido se recorta a la cola (5 eventos) y la
+    // cola restante se trae por tandas: el cliente que lee
+    // recibe los 10 en orden, sin cortarse, y la reserva
+    // se libera para el REQ siguiente en la misma conexión.
+    for (var i = 0; i < 10; i++) {
+      almacen.save(Event(
+        id: i.toRadixString(16).padLeft(64, '0'),
+        pubkey: 'a' * 64,
+        createdAt: 1700000000 + i,
+        kind: 1,
+        tags: const [],
+        content: '$i' + 'x' * 90000,
+        sig: 'b' * 128,
+      ));
+    }
+    final relay = RelayNostr(almacen, outputQueueCap: 512 * 1024);
+    await relay.listen(port: 0);
+    final cliente =
+        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
+    for (var vuelta = 0; vuelta < 2; vuelta++) {
+      cliente.enviar([
+        'REQ',
+        'recorte$vuelta',
+        {
+          'kinds': [1],
+          'limit': 10
+        }
+      ]);
+      final ids = <String>[];
+      while (true) {
+        final m = await cliente.siguiente();
+        if (m[0] == 'EOSE') break;
+        expect(m[0], 'EVENT');
+        ids.add((m[2] as Map)['id'] as String);
+      }
+      expect(ids,
+          [for (var i = 9; i >= 0; i--) i.toRadixString(16).padLeft(64, '0')]);
+    }
+    await cliente.ws.close();
+    await relay.stop();
+    almacen.close();
+    await dir.delete(recursive: true);
+  });
+
   test('registros negentropy acota con limite (tope+1)', () async {
     final dir = await Directory.systemTemp.createTemp('relay_limites_neg');
     final almacen = SqliteStore.open('${dir.path}/relay.db');
