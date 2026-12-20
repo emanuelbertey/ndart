@@ -42,7 +42,8 @@ import 'search_window.dart';
 /// [config] defaults to the current relay configuration.
 /// Most callers should use [SqliteStore.open] instead.
 class SqliteStore {
-  SqliteStore(this._db, [RelayConfig? config])
+  SqliteStore(this._db,
+      [RelayConfig? config, this.databasePath, this.databaseEncrypted = false])
       : config = config ?? RelayConfig.current,
         _prepared = PreparedStatements(_db, config ?? RelayConfig.current) {
     _gates = SqliteGates(_prepared, privateEvents: this.config.privateEvents);
@@ -54,6 +55,20 @@ class SqliteStore {
   }
 
   final Database _db;
+
+  /// File this store was opened from, or null when built
+  /// over an already open [Database] (tests, in-memory).
+  /// The reader isolate pool (reader_pool.dart) opens its
+  /// own read-only connections to this path; without a
+  /// path it stays off and queries run on the main
+  /// isolate, as before.
+  final String? databasePath;
+
+  /// True when the file is encrypted at rest. Reader
+  /// isolates would each need the passphrase, which is
+  /// deliberately not copied into them, so an encrypted
+  /// database keeps its queries on the main isolate.
+  final bool databaseEncrypted;
 
   /// RAM budget (RELAY_RAM_MB) of this store: it
   /// scales the statement/count caches and SQLite cache_size.
@@ -201,7 +216,7 @@ class SqliteStore {
     }
     applySpeedPragmas(db, config);
     createEventTables(db);
-    final store = SqliteStore(db, config);
+    final store = SqliteStore(db, config, path, encryption != null);
     final schema =
         SqliteSchema(db, store._prepared, store._deletions.purgeExpired);
     // Order by user_version: tags is 1 and expiration is 2;
@@ -296,6 +311,51 @@ class SqliteStore {
               authenticated: authenticated,
               hideGroups: hideGroups,
               hideGroupMetadata: hideGroupMetadata);
+
+  /// Hot-cache lookup split from [queryBytesWithMore]
+  /// (sqlite_queries.dart): the REQ path checks the cache
+  /// on the main isolate and only dispatches a miss to a
+  /// reader isolate.
+  ({
+    String key,
+    (int, int) generation,
+    ({List<({String id, Uint8List bytes})> events, bool? hasMore})? hit
+  }) queryBytesCacheLookup(List<Filter> filters,
+          {Set<String> authenticated = const {},
+          Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) =>
+      _queries.queryBytesCacheLookup(filters,
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata);
+
+  /// The cold half of [queryBytesWithMore] without the
+  /// hot cache (sqlite_queries.dart), for callers that
+  /// already did the lookup.
+  ({
+    List<({String id, Uint8List bytes})> events,
+    bool? hasMore,
+    int? minExpiration
+  }) queryBytesCold(List<Filter> filters,
+          {Set<String> authenticated = const {},
+          Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) =>
+      _queries.queryBytesCold(filters,
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata);
+
+  /// Stores a cold reply in the hot cache if the database
+  /// generation from the lookup is still current
+  /// (sqlite_queries.dart).
+  void queryBytesCacheStore(
+          String key,
+          (int, int) generation,
+          List<({String id, Uint8List bytes})> events,
+          bool? hasMore,
+          int? minExpiration) =>
+      _queries.queryBytesCacheStore(
+          key, generation, events, hasMore, minExpiration);
 
   /// Which of [ids] still exist and have not expired.
   Set<String> liveIds(List<String> ids) => _queries.liveIds(ids);

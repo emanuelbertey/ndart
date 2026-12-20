@@ -141,6 +141,8 @@ Future<void> _run(List<String> args,
   stdout.writeln('verificación Schnorr: '
       '${relay.session.verificationPool.workers} isolates, '
       'cola máxima ${relay.session.verificationPool.queueCap}');
+  stdout.writeln('consultas REQ: '
+      '${relay.session.readerPool.active ? '${relay.session.readerPool.workers} isolates lectores (solo lectura), cola máxima ${relay.session.readerPool.queueCap}' : 'isolate principal'}');
   // Only the public key; the private one is never printed.
   stdout.writeln('identidad del relay: ${identity.publicKey}');
   stdout.writeln('npub: ${identity.npub}');

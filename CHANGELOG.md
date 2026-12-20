@@ -11,6 +11,23 @@
   the next start is normal. A failed VACUUM leaves the
   flag true for a retry; an unwritable TOML only warns.
 
+- Reader isolate pool for REQ queries: a cold reply with
+  a total limit of 32 or more runs on a reader isolate
+  with its own read-only SQLite connection (WAL admits
+  many readers; the single writer stays on the main
+  isolate), so concurrent connections assemble their
+  JSON in parallel instead of serializing behind each
+  other. The hot reply cache is still checked first on
+  the main isolate, small replies stay there, and every
+  fallback (in-memory or encrypted database, full queue,
+  dead reader) answers on the main isolate exactly as
+  before. The sqlite_mb page-cache budget is now split
+  across the main and reader connections. Measured cold
+  with 8 connections asking at once: latest_100
+  ~380 -> ~320, latest_500 ~1,900 -> ~1,390 and tag
+  ~465 -> ~385 us/query; a single connection pays the
+  isolate round trip instead (latest_100 ~360 -> ~430).
+
 - The pre-serialized `raw` event JSON column is now
   opt-in: `[database] raw = false` is the default (no
   extra copy stored, replies assemble the JSON per

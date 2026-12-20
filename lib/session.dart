@@ -19,6 +19,7 @@ import 'identity.dart';
 import 'filter.dart';
 import 'limits.dart';
 import 'verification_pool.dart';
+import 'reader_pool.dart';
 import 'cache_lru.dart';
 import 'relay_config.dart';
 import 'pakrr.dart';
@@ -51,6 +52,8 @@ class Session {
       int? connectionsCap,
       int? verificationWorkers,
       int verificationQueueCap = maxVerificationQueue,
+      int? readerWorkers,
+      int readerQueueCap = maxReaderQueue,
       RelayConfig? config,
       int? outputQueueCap,
       this.httpBurst = httpBurstPerIp,
@@ -74,7 +77,9 @@ class Session {
         globalGroupCache = groupCacheFor(store, config ?? RelayConfig.current),
         management = Management(store.db, store.prepared),
         verificationPool = VerificationPool(
-            workers: verificationWorkers, queueCap: verificationQueueCap) {
+            workers: verificationWorkers, queueCap: verificationQueueCap),
+        readerPool = ReaderPool(store,
+            workers: readerWorkers, queueCap: readerQueueCap) {
     // [moderation] in relay.toml: seed the NIP-86 lists at
     // startup. Insert-if-absent, so restarts never duplicate
     // and a reason set through the RPC survives. Removing a
@@ -119,6 +124,62 @@ class Session {
   /// Isolate pool verifying Schnorr signatures in parallel;
   /// the main thread serves WebSocket, SQLite and broadcast.
   final VerificationPool verificationPool;
+
+  /// Isolate pool running cold REQ read queries in
+  /// parallel on read-only connections (reader_pool.dart);
+  /// the writer, the hot cache and small replies stay on
+  /// the main isolate.
+  final ReaderPool readerPool;
+
+  /// One single-query REQ reply (ids and JSON bytes with
+  /// the `more` hint, as `SqliteStore.queryBytesWithMore`):
+  /// the hot cache is checked here first and a hit never
+  /// leaves the main isolate; a cold reply with a total
+  /// limit of at least [readerDispatchMinLimit] goes to a
+  /// reader isolate when the pool can take it, so several
+  /// connections asking at once run their SQLite and JSON
+  /// assembly in parallel instead of serializing behind
+  /// each other and behind WebSocket/EVENT handling.
+  /// Small replies and every pool fallback (no file,
+  /// encrypted database, full queue, dead reader) run on
+  /// the main isolate exactly as before. Either way the
+  /// reply is offered to the hot cache, which stores it
+  /// only if no write landed while it was computed.
+  Future<({List<({String id, Uint8List bytes})> events, bool? hasMore})>
+      reqQueryBytes(List<Filter> filters,
+          {required int totalLimit,
+          Set<String> authenticated = const {},
+          Set<String> hideGroups = const {},
+          Set<String> hideGroupMetadata = const {}}) async {
+    final lookup = store.queryBytesCacheLookup(filters,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata);
+    final hit = lookup.hit;
+    if (hit != null) return hit;
+    if (totalLimit >= readerDispatchMinLimit) {
+      final reply = await readerPool.queryBytes(filters,
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata);
+      if (reply != null) {
+        store.queryBytesCacheStore(lookup.key, lookup.generation, reply.events,
+            reply.hasMore, reply.minExpiration);
+        return (events: reply.events, hasMore: reply.hasMore);
+      }
+    }
+    // Main isolate, as before the pool: the same cold
+    // query (with its expired purge) the synchronous
+    // path always ran, offered to the cache under the
+    // generation captured at lookup.
+    final cold = store.queryBytesCold(filters,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata);
+    store.queryBytesCacheStore(lookup.key, lookup.generation, cold.events,
+        cold.hasMore, cold.minExpiration);
+    return (events: cold.events, hasMore: cold.hasMore);
+  }
 
   /// Chain of verified EVENT jobs in arrival order:
   /// signatures verify in parallel, but storing,

@@ -326,6 +326,15 @@ const maxTags = 2000;
 /// Configurable via RELAY_COLA_VERIFICACION.
 const maxVerificationQueue = 512;
 
+/// Maximum REQ read queries waiting for a free reader
+/// isolate (reader_pool.dart). With the queue full the
+/// query runs on the main isolate instead, as before the
+/// pool: backpressure without rejecting the REQ. 32
+/// waiting latest_500 replies are already ~2 s of reader
+/// work at the marcas bench pace; more would only grow
+/// latency and the filters retained per job.
+const maxReaderQueue = 32;
+
 /// Maximum jobs in the session's EVENT processing chain
 /// (Session.enqueueEvent), waiting plus in flight. The normal
 /// path already enters bounded by the pool

@@ -196,7 +196,13 @@ Future<void> handleReq(
     List<({String id, Uint8List bytes})?>? prefetched;
     var trimmedFrom = 0;
     if (singleQuery) {
-      final r = session.store.queryBytesWithMore(filters,
+      // Hot-cache hit or small reply: main isolate. Cold
+      // larger reply: a reader isolate when the pool can
+      // take it, so concurrent REQs assemble their JSON
+      // in parallel instead of serializing here
+      // (reader_pool.dart, session.reqQueryBytes).
+      final r = await session.reqQueryBytes(filters,
+          totalLimit: totalLimit,
           authenticated: authenticated,
           hideGroups: hidden.messages,
           hideGroupMetadata: hidden.metadata);
@@ -212,6 +218,10 @@ Future<void> handleReq(
         }
       }
       prefetched = [for (var i = 0; i < trimmedFrom; i++) r.events[i]];
+      // The reader query awaited: the client may have
+      // closed or replaced this subscription meanwhile,
+      // and its reply must not be sent under the new one.
+      if (!identical(session.clients[ws]?[subId], filters)) return;
     } else {
       final r = session.store.queryIdsWithMore(filters,
           authenticated: authenticated,

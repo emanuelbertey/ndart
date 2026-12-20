@@ -5,6 +5,10 @@ A complete Nostr relay written in Dart, with SQLite storage.
 - One small Dart file per event type / responsibility.
 - Filtering runs in indexed SQL, not by scanning in Dart.
 - Signature verification runs on a pool of isolates.
+- Cold REQ read queries run on a pool of reader isolates,
+  each with its own read-only SQLite connection (WAL);
+  the writer and the hot reply cache stay on the main
+  isolate.
 - Everything adjustable lives in one `relay.toml` file.
 - The relay generates its own identity keypair on first start
   (`relay_identidad.key`, owner-only permissions). Only the

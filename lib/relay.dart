@@ -40,7 +40,7 @@ class RelayNostr {
   /// used by NIP-62/86/98; [minPowDifficulty] is the
   /// minimum NIP-13 proof-of-work difficulty required from
   /// each EVENT. The remaining caps ([connectionsPerIpCap],
-  /// [connectionsCap], [verificationWorkers],
+  /// [connectionsCap], [verificationWorkers], [readerWorkers],
   /// [verificationQueueCap], [outputQueueCap], the HTTP and
   /// upgrade rate limits, [pendingClaimsCap],
   /// [negRecordsCap] and [eventChainCap]) override
@@ -63,6 +63,7 @@ class RelayNostr {
       int? connectionsPerIpCap,
       int? connectionsCap,
       int? verificationWorkers,
+      int? readerWorkers,
       int verificationQueueCap = maxVerificationQueue,
       RelayConfig? config,
       int? outputQueueCap,
@@ -84,6 +85,7 @@ class RelayNostr {
             connectionsPerIpCap: connectionsPerIpCap,
             connectionsCap: connectionsCap,
             verificationWorkers: verificationWorkers,
+            readerWorkers: readerWorkers,
             verificationQueueCap: verificationQueueCap,
             config: config,
             outputQueueCap: outputQueueCap,
@@ -145,10 +147,12 @@ class RelayNostr {
   /// the NIP-65/66 self-announcement only starts when
   /// auto_push is enabled in the configuration.
   Future<void> listen({int port = 7777, String host = '127.0.0.1'}) async {
-    // Verification pool ready (isolates up and warmed) before
-    // accepting clients; if it cannot start, the pool falls
-    // back to local verification and listening proceeds anyway.
+    // Verification and reader pools ready (isolates up,
+    // databases open) before accepting clients; if either
+    // cannot start it falls back to the main isolate and
+    // listening proceeds anyway.
     await session.verificationPool.start();
+    await session.readerPool.start();
     _server = await HttpServer.bind(host, port);
     // Slowloris: without this, dart:io leaves a half-open
     // connection for up to 2 x 120 s (see limits.dart).
@@ -174,8 +178,9 @@ class RelayNostr {
     ]);
     await _server?.close(force: true);
     // Clean pool shutdown: waits for in-flight work and kills
-    // the verification isolates.
+    // the verification and reader isolates.
     await session.verificationPool.close();
+    await session.readerPool.close();
   }
 
   Future<void> _onRequest(HttpRequest request) async {

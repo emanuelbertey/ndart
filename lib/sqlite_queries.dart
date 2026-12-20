@@ -201,6 +201,37 @@ class SqliteQueries {
           {Set<String> authenticated = const {},
           Set<String> hideGroups = const {},
           Set<String> hideGroupMetadata = const {}}) {
+    final lookup = queryBytesCacheLookup(filters,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata);
+    final hit = lookup.hit;
+    if (hit != null) return hit;
+    final r = queryBytesCold(filters,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata);
+    queryBytesCacheStore(
+        lookup.key, lookup.generation, r.events, r.hasMore, r.minExpiration);
+    return (events: r.events, hasMore: r.hasMore);
+  }
+
+  /// Hot-cache lookup for [queryBytesWithMore], split out
+  /// so the REQ path can check the cache on the main
+  /// isolate before dispatching a cold query to a reader
+  /// isolate (reader_pool.dart): a hit never leaves the
+  /// main isolate. On a miss it returns the cache [key]
+  /// and the database [generation] at lookup time, to hand
+  /// back to [queryBytesCacheStore] with the computed
+  /// reply.
+  ({
+    String key,
+    (int, int) generation,
+    ({List<({String id, Uint8List bytes})> events, bool? hasMore})? hit
+  }) queryBytesCacheLookup(List<Filter> filters,
+      {Set<String> authenticated = const {},
+      Set<String> hideGroups = const {},
+      Set<String> hideGroupMetadata = const {}}) {
     // Materialize the hidden-groups table before reading
     // the generation: applying a changed set writes to it,
     // and that write must not invalidate the entry this
@@ -228,11 +259,11 @@ class SqliteQueries {
       hideGroups.toList()..sort(),
       hideGroupMetadata.toList()..sort(),
     ]);
-    final (changes, version) = _generation();
+    final generation = _generation();
     final cached = _hotCache[key];
     if (cached != null &&
-        cached.changes == changes &&
-        cached.version == version &&
+        cached.changes == generation.$1 &&
+        cached.version == generation.$2 &&
         (cached.minExpiration == null ||
             DateTime.now().millisecondsSinceEpoch ~/ 1000 <=
                 cached.minExpiration!)) {
@@ -242,8 +273,32 @@ class SqliteQueries {
       // the reply is byte-identical to a fresh query;
       // expired-row cleanup still runs on every uncached
       // query and count.
-      return (events: List.of(cached.events), hasMore: cached.hasMore);
+      return (
+        key: key,
+        generation: generation,
+        hit: (events: List.of(cached.events), hasMore: cached.hasMore)
+      );
     }
+    return (key: key, generation: generation, hit: null);
+  }
+
+  /// The cold half of [queryBytesWithMore]: runs the SQL
+  /// and returns the reply plus the earliest expiration
+  /// among the served and extra rows, without touching
+  /// the hot cache. This is what a reader isolate runs on
+  /// its own read-only connection (reader_pool.dart),
+  /// where its purge callback is a no-op: expired events
+  /// are filtered in SQL either way, and the physical
+  /// purge keeps running on the main isolate's queries
+  /// and counts.
+  ({
+    List<({String id, Uint8List bytes})> events,
+    bool? hasMore,
+    int? minExpiration
+  }) queryBytesCold(List<Filter> filters,
+      {Set<String> authenticated = const {},
+      Set<String> hideGroups = const {},
+      Set<String> hideGroupMetadata = const {}}) {
     final r = _queryWithMore<(String, int, Uint8List)>(filters,
         columns: 'events.id, events.created_at, $_eventBytes AS text, '
             'events.expiration',
@@ -259,26 +314,41 @@ class SqliteQueries {
         hideGroups: hideGroups,
         hideGroupMetadata: hideGroupMetadata);
     final events = [for (final e in r.events) (id: e.$1, bytes: e.$3)];
+    return (events: events, hasMore: r.hasMore, minExpiration: r.minExpiration);
+  }
+
+  /// Stores a cold reply in the hot cache under [key],
+  /// but only if the database [generation] captured at
+  /// lookup time is still current: a reply computed on a
+  /// reader isolate while a write landed on the main one
+  /// must never be cached as if it postdated the write
+  /// (the reply itself is still served; it is the state
+  /// at some instant during the REQ, like any concurrent
+  /// read). A synchronous cold query whose expired purge
+  /// wrote likewise skips the store once; the next query
+  /// caches. Replies over an eighth of the budget are
+  /// not stored, as before.
+  void queryBytesCacheStore(
+      String key,
+      (int, int) generation,
+      List<({String id, Uint8List bytes})> events,
+      bool? hasMore,
+      int? minExpiration) {
     var bytesTotal = 0;
     for (final e in events) {
       bytesTotal += e.bytes.length;
     }
-    if (bytesTotal <= config.queryCacheBytes ~/ 8) {
-      // Generation re-read after the query: the expired
-      // purge inside it may have written, and everything
-      // here is synchronous, so this is the exact state
-      // the reply was computed from.
-      final (afterChanges, afterVersion) = _generation();
-      _hotCache.save(key, (
-        changes: afterChanges,
-        version: afterVersion,
-        minExpiration: r.minExpiration,
-        hasMore: r.hasMore,
-        events: events,
-        bytesTotal: bytesTotal,
-      ));
-    }
-    return (events: List.of(events), hasMore: r.hasMore);
+    if (bytesTotal > config.queryCacheBytes ~/ 8) return;
+    final now = _generation();
+    if (now != generation) return;
+    _hotCache.save(key, (
+      changes: generation.$1,
+      version: generation.$2,
+      minExpiration: minExpiration,
+      hasMore: hasMore,
+      events: List.of(events),
+      bytesTotal: bytesTotal,
+    ));
   }
 
   /// Which of [ids] still exist and have not expired

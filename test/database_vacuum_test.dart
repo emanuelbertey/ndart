@@ -87,6 +87,13 @@ void main() {
   });
 
   test('TOML no escribible: avisa y el relay abre igual', () async {
+    // Root ignores the 444 mode below and rewrites the
+    // file anyway, so the premise cannot be set up.
+    final uid = Process.runSync('id', ['-u']).stdout.toString().trim();
+    if (uid == '0') {
+      markTestSkipped('running as root: chmod 444 does not block writes');
+      return;
+    }
     final dir = await Directory.systemTemp.createTemp('vacuum_ro');
     addTearDown(() async {
       await Process.run('chmod', ['-R', 'u+w', dir.path]);
