@@ -1,11 +1,11 @@
-/// Test NIP-59 por WebSocket: gift wrap real (rumor sin firmar
-/// -> sello 13 -> wrap 1059, NIP-44 en las dos capas) que la
-/// destinataria autenticada recibe y abre; efímero 21059 solo
-/// en vivo a su destinataria y nunca guardado; pedir/contar
-/// 21059 sin auth = auth-required; el sello 13 no se publica
-/// suelto; la destinataria borra el wrap con kind 5 y no
-/// resucita, un tercero no puede. Rechazos de forma sin
-/// guardar. NIP-11 declara 59 (no 65/66).
+/// NIP-59 test over WebSocket: real gift wrap (unsigned rumor
+/// -> seal 13 -> wrap 1059, NIP-44 in both layers) that the
+/// authenticated recipient receives and opens; ephemeral 21059 only
+/// live to its recipient and never stored; asking/counting
+/// 21059 without auth = auth-required; seal 13 is not published
+/// loose; the recipient deletes the wrap with kind 5 and it does not
+/// resurrect, a third party cannot. Shape rejections without
+/// storing. NIP-11 declares 59 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -13,134 +13,134 @@ import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-59: gift wrap 1059/21059, sello 13 y borrado', () async {
-    final t = await levantar();
-    final ana = NostrKeys.generate(); // destinataria
-    final beto = NostrKeys.generate(); // remitente / tercero
-    final pub = await t.conectar();
-    final cliAna = await t.conectar();
-    final cliBeto = await t.conectar();
-    final anon = await t.conectar();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  test('NIP-59: gift wrap 1059/21059, seal 13 and deletion', () async {
+    final t = await start();
+    final ana = NostrKeys.generate(); // recipient
+    final beto = NostrKeys.generate(); // sender / third party
+    final pub = await t.connect();
+    final cliAna = await t.connect();
+    final cliBeto = await t.connect();
+    final anon = await t.connect();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    // Capas reales: rumor kind 14 sin sig, sello 13 firmado por
-    // Beto cifrado para Ana, wrap 1059 de clave descartable.
+    // Real layers: kind 14 rumor without sig, seal 13 signed by
+    // Beto encrypted for Ana, wrap 1059 from disposable key.
     final rumor = Event.create(beto,
         kind: 14,
         content: 'hola ana, soy beto',
-        createdAt: ahora,
+        createdAt: now,
         tags: [
           ['p', ana.publicKey]
         ]).toJson()
       ..remove('sig');
-    final sello = Event.create(beto,
+    final seal = Event.create(beto,
         kind: 13,
         content:
             encryptForNip44(jsonEncode(rumor), beto.privateKey, ana.publicKey),
-        createdAt: ahora - 3600);
-    Event envolver(int kind, int creado) {
-      final efimera = NostrKeys.generate();
-      return Event.create(efimera,
+        createdAt: now - 3600);
+    Event makeWrap(int kind, int created) {
+      final ephemeralKey = NostrKeys.generate();
+      return Event.create(ephemeralKey,
           kind: kind,
           content: encryptForNip44(
-              jsonEncode(sello.toJson()), efimera.privateKey, ana.publicKey),
-          createdAt: creado,
+              jsonEncode(seal.toJson()), ephemeralKey.privateKey, ana.publicKey),
+          createdAt: created,
           tags: [
             ['p', ana.publicKey]
           ]);
     }
 
-    final wrap = envolver(1059, ahora - 7200);
-    expect((await publicar(pub, wrap))[2], isTrue);
+    final wrap = makeWrap(1059, now - 7200);
+    expect((await publish(pub, wrap))[2], isTrue);
 
-    await autenticar(cliAna, ana);
-    await autenticar(cliBeto, beto);
+    await authenticate(cliAna, ana);
+    await authenticate(cliBeto, beto);
 
-    // Ana lo pide y abre las dos capas hasta el rumor.
-    var r = await pedir(cliAna, 'w', {
+    // Ana asks for it and opens both layers down to the rumor.
+    var r = await reqUntilEose(cliAna, 'w', {
       'kinds': [1059]
     });
-    expect(r.eventos.map((e) => e['id']), [wrap.id]);
-    final selloAbierto = jsonDecode(decryptFromNip44(
-        r.eventos.single['content'] as String, ana.privateKey, wrap.pubkey));
-    expect(selloAbierto['kind'], 13);
-    expect(selloAbierto['tags'], isEmpty);
-    final rumorAbierto = jsonDecode(decryptFromNip44(
-        selloAbierto['content'] as String,
+    expect(r.events.map((e) => e['id']), [wrap.id]);
+    final sealOpen = jsonDecode(decryptFromNip44(
+        r.events.single['content'] as String, ana.privateKey, wrap.pubkey));
+    expect(sealOpen['kind'], 13);
+    expect(sealOpen['tags'], isEmpty);
+    final rumorOpen = jsonDecode(decryptFromNip44(
+        sealOpen['content'] as String,
         ana.privateKey,
-        selloAbierto['pubkey'] as String));
-    expect(rumorAbierto['kind'], 14);
-    expect(rumorAbierto['content'], 'hola ana, soy beto');
-    expect(rumorAbierto.containsKey('sig'), isFalse);
-    print('wrap 1059 abierto: rumor 14 sin sig de Beto para Ana');
+        sealOpen['pubkey'] as String));
+    expect(rumorOpen['kind'], 14);
+    expect(rumorOpen['content'], 'hola ana, soy beto');
+    expect(rumorOpen.containsKey('sig'), isFalse);
+    print('wrap 1059 opened: rumor 14 without sig from Beto to Ana');
 
-    // Beto autenticado no es destinatario: no lo ve.
-    r = await pedir(cliBeto, 'w', {
+    // Authenticated Beto is not recipient: does not see it.
+    r = await reqUntilEose(cliBeto, 'w', {
       'kinds': [1059]
     });
-    expect(r.eventos, isEmpty);
+    expect(r.events, isEmpty);
 
-    // Efímero 21059: pedir/contar sin auth exige AUTH.
-    r = await pedir(anon, 'e', {
+    // Ephemeral 21059: asking/counting without auth requires AUTH.
+    r = await reqUntilEose(anon, 'e', {
       'kinds': [21059]
     });
     expect(r.eose[0], 'CLOSED');
     expect(r.eose[2], contains('auth-required'));
-    anon.enviar([
+    anon.send([
       'COUNT',
       'ce',
       {
         'kinds': [21059]
       }
     ]);
-    var m = await anon.siguiente();
-    if (m[0] == 'AUTH') m = await anon.siguiente();
+    var m = await anon.next();
+    if (m[0] == 'AUTH') m = await anon.next();
     expect(m[0], 'CLOSED');
     expect(m[2], contains('auth-required'));
 
-    // En vivo solo a Ana; Beto suscripto no recibe nada y el
-    // 21059 no queda guardado para pedirlo después.
-    cliAna.enviar([
+    // Live only to Ana; subscribed Beto receives nothing and the
+    // 21059 is not stored to ask for it later.
+    cliAna.send([
       'REQ',
       'vivo-ana',
       {
         'kinds': [21059]
       }
     ]);
-    expect((await cliAna.siguiente())[0], 'EOSE');
-    cliBeto.enviar([
+    expect((await cliAna.next())[0], 'EOSE');
+    cliBeto.send([
       'REQ',
       'vivo-beto',
       {
         'kinds': [21059]
       }
     ]);
-    expect((await cliBeto.siguiente())[0], 'EOSE');
-    final efimero = envolver(21059, ahora - 60);
-    expect((await publicar(pub, efimero))[2], isTrue);
-    m = await cliAna.siguiente();
+    expect((await cliBeto.next())[0], 'EOSE');
+    final ephemeral = makeWrap(21059, now - 60);
+    expect((await publish(pub, ephemeral))[2], isTrue);
+    m = await cliAna.next();
     expect(m[0], 'EVENT');
-    expect((m[2] as Map)['id'], efimero.id);
-    r = await pedir(cliBeto, 'nada', {
+    expect((m[2] as Map)['id'], ephemeral.id);
+    r = await reqUntilEose(cliBeto, 'nada', {
       'kinds': [1]
     });
-    expect(r.eventos, isEmpty); // ni el 21059 en vivo le llegó
-    cliAna.enviar(['CLOSE', 'vivo-ana']);
-    cliBeto.enviar(['CLOSE', 'vivo-beto']);
-    r = await pedir(cliAna, 'despues', {
+    expect(r.events, isEmpty); // not even the live 21059 reached him
+    cliAna.send(['CLOSE', 'vivo-ana']);
+    cliBeto.send(['CLOSE', 'vivo-beto']);
+    r = await reqUntilEose(cliAna, 'despues', {
       'kinds': [21059]
     });
-    expect(r.eventos, isEmpty);
-    print('21059 en vivo solo a Ana y no guardado');
+    expect(r.events, isEmpty);
+    print('21059 live only to Ana and not stored');
 
-    // Deletion: un tercero no borra el wrap de Ana; Ana sí, y
-    // republicarlo no lo resucita.
-    final wrap2 = envolver(1059, ahora - 7000);
-    expect((await publicar(pub, wrap2))[2], isTrue);
-    var ok = await publicar(
+    // Deletion: a third party does not delete Ana wrap; Ana does, and
+    // re-publishing it does not resurrect it.
+    final wrap2 = makeWrap(1059, now - 7000);
+    expect((await publish(pub, wrap2))[2], isTrue);
+    var ok = await publish(
         cliBeto,
         Event.create(beto, kind: 5, content: '', tags: [
           ['e', wrap2.id],
@@ -148,37 +148,37 @@ void main() {
         ]));
     expect(ok[2], isFalse);
     expect(ok[3], contains('NIP-09'));
-    r = await pedir(cliAna, 'sigue', {
+    r = await reqUntilEose(cliAna, 'sigue', {
       'kinds': [1059]
     });
-    expect(r.eventos.map((e) => e['id']), contains(wrap2.id));
-    ok = await publicar(
+    expect(r.events.map((e) => e['id']), contains(wrap2.id));
+    ok = await publish(
         cliAna,
         Event.create(ana, kind: 5, content: '', tags: [
           ['e', wrap2.id],
           ['k', '1059']
         ]));
     expect(ok[2], isTrue);
-    r = await pedir(cliAna, 'borrado', {
+    r = await reqUntilEose(cliAna, 'borrado', {
       'kinds': [1059]
     });
-    expect(r.eventos.map((e) => e['id']), [wrap.id]);
-    ok = await publicar(pub, wrap2);
+    expect(r.events.map((e) => e['id']), [wrap.id]);
+    ok = await publish(pub, wrap2);
     expect(ok[2], isFalse);
-    print('Ana borró su wrap con kind 5 y no resucita');
+    print('Ana deleted her wrap with kind 5 and it does not resurrect');
 
-    // Rechazos de forma: ninguno se guarda.
+    // Shape rejections: none is stored.
     final payload = wrap.content;
     final version1 = base64.encode([1, ...List.filled(98, 0)]);
-    final rellenoRoto = base64.encode([2, ...List.filled(99, 0)]);
-    final invalidos = <(String, Event)>[
+    final fillerBroken = base64.encode([2, ...List.filled(99, 0)]);
+    final invalid = <(String, Event)>[
       (
         'sello con tags',
         Event.create(beto, kind: 13, content: payload, tags: [
           ['p', ana.publicKey]
         ])
       ),
-      ('sello suelto', sello),
+      ('sello suelto', seal),
       (
         'wrap sin p',
         Event.create(NostrKeys.generate(), kind: 1059, content: payload)
@@ -224,7 +224,7 @@ void main() {
         'relleno imposible',
         Event.create(NostrKeys.generate(),
             kind: 1059,
-            content: rellenoRoto,
+            content: fillerBroken,
             tags: [
               ['p', ana.publicKey]
             ])
@@ -234,16 +234,16 @@ void main() {
         Event.create(NostrKeys.generate(), kind: 21059, content: payload)
       ),
     ];
-    for (final (nombre, evento) in invalidos) {
-      final okI = await publicar(pub, evento);
-      expect(okI[2], isFalse, reason: nombre);
-      expect(okI[3], contains('NIP-59'), reason: nombre);
-      print('  rechazo $nombre: ${okI[3]}');
+    for (final (name, event) in invalid) {
+      final okI = await publish(pub, event);
+      expect(okI[2], isFalse, reason: name);
+      expect(okI[3], contains('NIP-59'), reason: name);
+      print('  rejection $name: ${okI[3]}');
     }
-    r = await pedir(cliAna, 'final', {
+    r = await reqUntilEose(cliAna, 'final', {
       'kinds': [1059, 21059]
     });
-    expect(r.eventos.map((e) => e['id']), [wrap.id]);
+    expect(r.events.map((e) => e['id']), [wrap.id]);
 
     final nips = (await t.info11())['supported_nips'] as List;
     print('supported_nips: $nips');

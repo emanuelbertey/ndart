@@ -31,14 +31,14 @@ class Management {
   /// after that goes through the store's prepared-statement
   /// cache: `db.select`/`db.execute` re-parsed the SQL on
   /// every call. Measured AOT, same binary, alternating
-  /// rounds (.tmp/bench_mgmt0356.dart, in-memory DB, 1,000
+  /// rounds (external bench, in-memory DB, 1,000
   /// members and claims): isMember ~5.2 -> ~3.0 us,
   /// isValidClaim ~4.9 -> ~3.0 us, claimCount ~4.2 -> ~2.6
   /// us, addMember ~4.3 -> ~3.0 us, removeMember ~4.2 ->
   /// ~2.7 us. Same SQL, same rows. isMember, addMember and
   /// the lazy list load still ran unprepared after that
   /// pass; routing them through the cache too measured
-  /// (.tmp/bench_mgmt0556.dart, same setup): isMember hit
+  /// (external bench, same setup): isMember hit
   /// ~6.9 -> ~4.3 us, absent ~6.3 -> ~3.8 us, addMember
   /// ~6.0 -> ~4.0 us, 1,000-row list load ~544 -> ~520 us.
   Management(this._db, this._prepared, [RelayConfig? config])
@@ -108,7 +108,7 @@ class Management {
   // allowpubkey and vanishUntil on EVERY event, on the main
   // thread, and each _db.select prepares the statement again
   // (~8 µs): 5 checks = ~42 µs/EVENT measured with
-  // banco/bench_gestion.dart, ~18 % of the total cost of a
+  // an external bench, ~18 % of the total cost of a
   // duplicate (234 µs). The lists only change through the
   // NIP-86 RPC (addToList/removeFromList right here), so the
   // cache loads lazily per type and updates on every write;
@@ -203,7 +203,7 @@ class Management {
   /// this used to be a `LIMIT 1` existence query per
   /// event, which had already cut the OK time from
   /// 164.9 ms to 2.79 ms with the 50,000-entry allowlist
-  /// of banco/bench_allowlist.py, versus loading the
+  /// of an external bench, versus loading the
   /// whole list on every EVENT.
   bool hasAny(String type) => _list(type).isNotEmpty;
 
@@ -327,7 +327,7 @@ class Management {
   // HTTP with no auth or rate limit on the main thread, and
   // each GET ran 4 unprepared SELECTs (name, description,
   // icon x2, ~8 µs of SQL parsing each) competing with the
-  // WS REQs — measured with banco/bench_nip11_http.py:
+  // WS REQs — measured with an external bench:
   // flooding GETs took an honest REQ's median from ~0.4 to
   // ~6 ms. The info only changes through setInfo (NIP-86
   // RPC), which updates the cache; a seeded database loads

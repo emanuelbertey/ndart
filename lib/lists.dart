@@ -117,7 +117,7 @@ bool _isBlank(String value) {
 /// scanned in place. The hex64 RegExp this replaces cost
 /// ~1.4 us per item, so a 100-item mute or follow list paid
 /// ~160 us in this module against ~18 us scanned, AOT,
-/// alternating rounds (.tmp/bench_lists1643.dart, which also
+/// alternating rounds (external bench, which also
 /// sweeps old against new over 151k cases). A kind part that
 /// is not plain digits (`+30023`, `0x7537`, spaces) keeps
 /// the old `int.tryParse` verdict.

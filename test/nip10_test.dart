@@ -1,164 +1,164 @@
-/// Test NIP-10 notas e hilos por WebSocket: raíz kind 1,
-/// respuesta directa con `e` marcado root + `p` del autor,
-/// respuesta anidada con `e` root/reply y `p` de los involucrados,
-/// cita con tag `q`. REQ con ids+#e trae el hilo completo,
-/// REQ authors/kinds y `#q` filtran, y la anidada llega en vivo
-/// por una suscripción `#e` abierta. NIP-11 declara 10.
+/// NIP-10 notes and threads test over WebSocket: kind 1 root,
+/// direct reply with `e` marked root + author `p`,
+/// nested reply with `e` root/reply and `p` of those involved,
+/// quote with `q` tag. REQ with ids+#e brings the whole thread,
+/// REQ authors/kinds and `#q` filter, and the nested one arrives live
+/// through an open `#e` subscription. NIP-11 declares 10.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-10: hilo kind 1 root/reply, cita q, en vivo', () async {
-    final rt = await levantar();
+  test('NIP-10: kind 1 thread root/reply, q quote, live', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cCarla = await rt.conectar();
-    final lector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cCarla = await rt.connect();
+    final reader = await rt.connect();
 
-    // Raíz: kind 1 sin tags e.
-    final raiz = Event.create(ana,
-        kind: 1, content: 'hilo: mate amargo o dulce?', createdAt: ahora);
-    expect((await publicar(cAna, raiz))[2], isTrue);
+    // Root: kind 1 without e tags.
+    final root = Event.create(ana,
+        kind: 1, content: 'hilo: mate amargo o dulce?', createdAt: now);
+    expect((await publish(cAna, root))[2], isTrue);
 
-    // Respuesta directa a la raíz: un solo e marcado root (spec
-    // NIP-10) con pubkey del autor referenciado, p de Ana.
-    final respuesta = Event.create(beto,
+    // Direct reply to the root: a single e marked root (NIP-10
+    // spec) with referenced author pubkey, Ana's p.
+    final response = Event.create(beto,
         kind: 1,
         content: 'amargo, obvio',
         tags: [
-          ['e', raiz.id, '', 'root', ana.publicKey],
+          ['e', root.id, '', 'root', ana.publicKey],
           ['p', ana.publicKey],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, respuesta))[2], isTrue);
+        createdAt: now + 1);
+    expect((await publish(cBeto, response))[2], isTrue);
 
-    // Lector se suscribe al hilo por #e: historial + queda viva.
-    lector.enviar([
+    // Reader subscribes to the thread by #e: history + stays alive.
+    reader.send([
       'REQ',
       'hilo',
       {
         'kinds': [1],
-        '#e': [raiz.id]
+        '#e': [root.id]
       }
     ]);
-    final historial = <Map<String, dynamic>>[];
+    final history = <Map<String, dynamic>>[];
     while (true) {
-      final m = await lector.siguiente();
+      final m = await reader.next();
       if (m[0] == 'EOSE') break;
       expect(m[0], 'EVENT');
       expect(m[1], 'hilo');
-      historial.add((m[2] as Map).cast<String, dynamic>());
+      history.add((m[2] as Map).cast<String, dynamic>());
     }
-    expect(historial.map((e) => e['id']), [respuesta.id]);
-    print('historial #e antes de anidar: '
-        '${historial.map((e) => e['content']).toList()}');
+    expect(history.map((e) => e['id']), [response.id]);
+    print('#e history before nesting: '
+        '${history.map((e) => e['content']).toList()}');
 
-    // Respuesta anidada de Carla a Beto: e root + e reply, p de
-    // Ana y Beto (involucrados del hilo).
-    final anidada = Event.create(carla,
+    // Carla's nested reply to Beto: e root + e reply, p of
+    // Ana and Beto (thread participants).
+    final nested = Event.create(carla,
         kind: 1,
         content: 'amargo y con yuyos',
         tags: [
-          ['e', raiz.id, '', 'root', ana.publicKey],
-          ['e', respuesta.id, '', 'reply', beto.publicKey],
+          ['e', root.id, '', 'root', ana.publicKey],
+          ['e', response.id, '', 'reply', beto.publicKey],
           ['p', ana.publicKey],
           ['p', beto.publicKey],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cCarla, anidada))[2], isTrue);
+        createdAt: now + 2);
+    expect((await publish(cCarla, nested))[2], isTrue);
 
-    // En vivo por la suscripción #e abierta.
-    final vivo = await lector.siguiente();
-    print('en vivo por #e: ${vivo[0]} ${vivo[1]} ${vivo[2]['content']}');
-    expect(vivo[0], 'EVENT');
-    expect(vivo[1], 'hilo');
-    expect(vivo[2]['id'], anidada.id);
-    lector.enviar(['CLOSE', 'hilo']);
+    // Live through the open #e subscription.
+    final live = await reader.next();
+    print('live by #e: ${live[0]} ${live[1]} ${live[2]['content']}');
+    expect(live[0], 'EVENT');
+    expect(live[1], 'hilo');
+    expect(live[2]['id'], nested.id);
+    reader.send(['CLOSE', 'hilo']);
 
-    // Cita q: Ana cita la respuesta de Beto, p de Beto.
-    final cita = Event.create(ana,
+    // q quote: Ana quotes Beto's reply, Beto's p.
+    final quote = Event.create(ana,
         kind: 1,
         content: 'esto: nostr:nevent1ejemplo',
         tags: [
-          ['q', respuesta.id, '', beto.publicKey],
+          ['q', response.id, '', beto.publicKey],
           ['p', beto.publicKey],
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cAna, cita))[2], isTrue);
+        createdAt: now + 3);
+    expect((await publish(cAna, quote))[2], isTrue);
 
-    // Hilo completo: ids de la raíz OR #e de la raíz (la raíz no
-    // lleva tag e; así lo pide un cliente NIP-10).
-    lector.enviar([
+    // Whole thread: root ids OR root #e (the root carries
+    // no e tag; that is how a NIP-10 client asks).
+    reader.send([
       'REQ',
       'hilo-completo',
       {
-        'ids': [raiz.id]
+        'ids': [root.id]
       },
       {
         'kinds': [1],
-        '#e': [raiz.id]
+        '#e': [root.id]
       }
     ]);
-    final hilo = <Map<String, dynamic>>[];
+    final thread = <Map<String, dynamic>>[];
     while (true) {
-      final m = await lector.siguiente();
+      final m = await reader.next();
       if (m[0] == 'EOSE') break;
       expect(m[0], 'EVENT');
       expect(m[1], 'hilo-completo');
-      hilo.add((m[2] as Map).cast<String, dynamic>());
+      thread.add((m[2] as Map).cast<String, dynamic>());
     }
-    lector.enviar(['CLOSE', 'hilo-completo']);
-    print('hilo completo ids+#e: '
-        '${hilo.map((e) => e['content']).toList()}');
+    reader.send(['CLOSE', 'hilo-completo']);
+    print('whole thread ids+#e: '
+        '${thread.map((e) => e['content']).toList()}');
     expect(
-        hilo.map((e) => e['id']).toSet(), {raiz.id, respuesta.id, anidada.id});
+        thread.map((e) => e['id']).toSet(), {root.id, response.id, nested.id});
 
-    // Tags preservados tal cual: marcadores root/reply y p.
-    final porId = {for (final e in hilo) e['id'] as String: e};
-    expect(porId[respuesta.id]!['tags'], [
-      ['e', raiz.id, '', 'root', ana.publicKey],
+    // Tags preserved as is: root/reply markers and p.
+    final byId = {for (final e in thread) e['id'] as String: e};
+    expect(byId[response.id]!['tags'], [
+      ['e', root.id, '', 'root', ana.publicKey],
       ['p', ana.publicKey],
     ]);
-    expect(porId[anidada.id]!['tags'], [
-      ['e', raiz.id, '', 'root', ana.publicKey],
-      ['e', respuesta.id, '', 'reply', beto.publicKey],
+    expect(byId[nested.id]!['tags'], [
+      ['e', root.id, '', 'root', ana.publicKey],
+      ['e', response.id, '', 'reply', beto.publicKey],
       ['p', ana.publicKey],
       ['p', beto.publicKey],
     ]);
 
-    // REQ authors/kinds: solo las notas de Beto.
-    var r = await pedir(lector, 'q-beto', {
+    // REQ authors/kinds: only Beto's notes.
+    var r = await reqUntilEose(reader, 'q-beto', {
       'authors': [beto.publicKey],
       'kinds': [1]
     });
-    expect(r.eventos.map((e) => e['id']), [respuesta.id]);
+    expect(r.events.map((e) => e['id']), [response.id]);
 
-    // REQ #q: quién citó la respuesta de Beto.
-    r = await pedir(lector, 'q-cita', {
+    // REQ #q: who quoted Beto's reply.
+    r = await reqUntilEose(reader, 'q-cita', {
       'kinds': [1],
-      '#q': [respuesta.id]
+      '#q': [response.id]
     });
-    print('cita #q: ${r.eventos.map((e) => e['content']).toList()}');
-    expect(r.eventos.map((e) => e['id']), [cita.id]);
-    expect(r.eventos.single['tags'], [
-      ['q', respuesta.id, '', beto.publicKey],
+    print('quote #q: ${r.events.map((e) => e['content']).toList()}');
+    expect(r.events.map((e) => e['id']), [quote.id]);
+    expect(r.events.single['tags'], [
+      ['q', response.id, '', beto.publicKey],
       ['p', beto.publicKey],
     ]);
 
-    // REQ #p: notas que involucran a Beto (anidada + cita).
-    r = await pedir(lector, 'q-p', {
+    // REQ #p: notes involving Beto (nested + quote).
+    r = await reqUntilEose(reader, 'q-p', {
       'kinds': [1],
       '#p': [beto.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {anidada.id, cita.id});
+    expect(r.events.map((e) => e['id']).toSet(), {nested.id, quote.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

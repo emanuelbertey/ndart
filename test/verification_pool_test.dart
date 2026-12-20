@@ -16,8 +16,8 @@ import 'package:ndart/verification_pool.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
-import 'cliente_ws.dart';
+import 'relay_helper.dart';
+import 'ws_client.dart';
 
 Event _note(NostrKeys keys, String text, {int? created}) =>
     Event.create(keys, kind: 1, content: text, createdAt: created);
@@ -90,7 +90,7 @@ void main() {
       await dir.delete(recursive: true);
     });
     final c =
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
+        WsClient(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
     final keys = NostrKeys.generate();
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
@@ -119,28 +119,28 @@ void main() {
       profileV2,
       deletion
     ]) {
-      c.enviar(['EVENT', e.toJson()]);
+      c.send(['EVENT', e.toJson()]);
     }
-    final oks = [for (var i = 0; i < 6; i++) await c.siguiente()];
+    final oks = [for (var i = 0; i < 6; i++) await c.next()];
     // OKs in arrival order, each with its own result.
     expect(oks.map((o) => o[2]), [true, true, false, true, true, true]);
     expect(oks[1][3], contains('duplicate'));
     expect(oks[2][3], contains('firma Schnorr'));
 
     // Final state: note deleted, profile v2.
-    final notes = await pedir(c, 'notes', {
+    final notes = await reqUntilEose(c, 'notes', {
       'kinds': [1]
     });
-    expect(notes.eventos, isEmpty);
-    final profile = await pedir(c, 'profile', {
+    expect(notes.events, isEmpty);
+    final profile = await reqUntilEose(c, 'profile', {
       'kinds': [0]
     });
-    expect(profile.eventos.single['content'], '{"name":"v2"}');
+    expect(profile.events.single['content'], '{"name":"v2"}');
     await c.ws.close();
   });
 
   test('relay with pool disabled still verifies', () async {
-    final dir = await Directory.systemTemp.createTemp('relay_sin_pool');
+    final dir = await Directory.systemTemp.createTemp('relay_no_pool');
     final storage = SqliteStore.open('${dir.path}/relay.db');
     final relay = RelayNostr(storage, wsWorkers: 1, verificationWorkers: 0);
     await relay.listen(port: 0);
@@ -150,10 +150,10 @@ void main() {
       await dir.delete(recursive: true);
     });
     final c =
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
+        WsClient(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
     final keys = NostrKeys.generate();
-    expect((await publicar(c, _note(keys, 'sin pool')))[2], isTrue);
-    expect((await publicar(c, _badSig(_note(keys, 'mala'))))[2], isFalse);
+    expect((await publish(c, _note(keys, 'sin pool')))[2], isTrue);
+    expect((await publish(c, _badSig(_note(keys, 'mala'))))[2], isFalse);
     await c.ws.close();
   });
 
@@ -172,10 +172,10 @@ void main() {
       await dir.delete(recursive: true);
     });
     final c =
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
+        WsClient(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
     final keys = NostrKeys.generate();
     final note = _note(keys, 'ya guardada');
-    expect((await publicar(c, note))[2], isTrue);
+    expect((await publish(c, note))[2], isTrue);
     expect(storage.alreadyStoredWithSignature(note.id, note.sig), isTrue);
     expect(storage.alreadyStoredWithSignature(note.id, '00' * 64), isFalse);
 
@@ -183,17 +183,17 @@ void main() {
     // exact duplicate. The duplicate needs no signature — it
     // already verified when stored — so it joins the chain
     // and answers duplicate in order, no rate-limited.
-    c.enviar(['EVENT', _note(keys, 'nueva').toJson()]);
-    c.enviar(['EVENT', note.toJson()]);
-    final okNew = await c.siguiente();
-    final okDup = await c.siguiente();
+    c.send(['EVENT', _note(keys, 'nueva').toJson()]);
+    c.send(['EVENT', note.toJson()]);
+    final okNew = await c.next();
+    final okDup = await c.next();
     expect(okNew[2], isTrue);
     expect(okDup[2], isTrue);
     expect(okDup[3], contains('duplicate'));
 
     // The same id with another signature does not take the
     // shortcut: it is verified and rejected.
-    final okBad = await publicar(c, _badSig(note));
+    final okBad = await publish(c, _badSig(note));
     expect(okBad[2], isFalse);
     expect(okBad[3], contains('firma Schnorr'));
     await c.ws.close();

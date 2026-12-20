@@ -1,33 +1,33 @@
-/// Test NIP-71 video por WebSocket: Ana publica un kind 21
-/// completo (dos variantes imeta + HLS con el MIME del ejemplo
-/// de la spec + pista de audio con `l … ov` y waveform,
-/// text-track, segment, origin, participante p, t/r,
-/// content-warning; llega en vivo), Beto un corto 22 mínimo y
-/// un direccionable 34235 que después edita con el mismo `d`
-/// (reemplaza, se consulta por `#d`/`#t`/`#p`), y un 34236
-/// mínimo. Rechazos sin guardar: sin/duplicado title, sin
-/// imeta, imeta sin m o m de imagen, solo audio, waveform en
-/// video, pista l rota, direccionable sin d / d vacío / doble
-/// d, published_at/duration rotos, alt/content-warning
-/// duplicados, text-track/segment/p/origin rotos; NIP-11
-/// declara 71 (no 65/66).
+/// NIP-71 video test over WebSocket: Ana publishes a complete
+/// kind 21 (two imeta variants + HLS with the spec example MIME
+/// + audio track with `l … ov` and waveform,
+/// text-track, segment, origin, participant p, t/r,
+/// content-warning; arrives live), Beto a minimal short 22 and
+/// an addressable 34235 he later edits with the same `d`
+/// (replaces, queried by `#d`/`#t`/`#p`), and a minimal 34236.
+/// Rejections without storing: without/duplicate title, without
+/// imeta, imeta without m or image m, audio only, waveform in
+/// video, broken l track, addressable without d / empty d / double
+/// d, broken published_at/duration, duplicate alt/content-warning,
+/// broken text-track/segment/p/origin; NIP-11
+/// declares 71 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-71: video normal, corto y direccionable editable', () async {
-    final rt = await levantar();
+  test('NIP-71: normal, short and editable addressable video', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
     List<List<String>> imetaVideo(String url, String dim) => [
           [
@@ -44,22 +44,22 @@ void main() {
           ]
         ];
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'videos',
       {
         'kinds': [21, 22, 34235, 34236]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // 1) Normal completo, con pista de audio y HLS.
+    // 1) Complete normal, with audio track and HLS.
     final normal = Event.create(ana,
         kind: 21,
         content: 'El puerto en video',
         tags: [
           ['title', 'Puerto al atardecer'],
-          ['published_at', '$ahora'],
+          ['published_at', '$now'],
           ['alt', 'Barcos amarrados al atardecer'],
           ['duration', '29.223'],
           ...imetaVideo('https://example.com/puerto-1080.mp4', '1920x1080'),
@@ -94,28 +94,28 @@ void main() {
           ['t', 'puerto'],
           ['r', 'https://example.com/puerto'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, normal))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], normal.id);
-    print('en vivo video 21: ${vivo[2]['content']}');
-    cLector.enviar(['CLOSE', 'videos']);
+        createdAt: now);
+    expect((await publish(cAna, normal))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], normal.id);
+    print('live video 21: ${live[2]['content']}');
+    cReader.send(['CLOSE', 'videos']);
 
-    // 2) Corto mínimo y direccionables; el 34235 se edita.
-    final corto = Event.create(beto,
+    // 2) Minimal short and addressables; the 34235 is edited.
+    final short = Event.create(beto,
         kind: 22,
         content: '',
         tags: [
           ['title', 'Ola'],
           ...imetaVideo('https://example.com/ola.mp4', '720x1280'),
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, corto))[2], isTrue);
+        createdAt: now + 1);
+    expect((await publish(cBeto, short))[2], isTrue);
 
-    List<List<String>> tagsDireccionable(String titulo, String url) => [
+    List<List<String>> tagsAddressable(String title, String url) => [
           ['d', 'puerto-2026'],
-          ['title', titulo],
+          ['title', title],
           ['t', 'puerto'],
           ['p', ana.publicKey],
           ...imetaVideo(url, '1920x1080'),
@@ -123,18 +123,18 @@ void main() {
     final editable = Event.create(beto,
         kind: 34235,
         content: 'primera versión',
-        tags: tagsDireccionable('Puerto', 'https://example.com/puerto-v1.mp4'),
-        createdAt: ahora + 2);
-    expect((await publicar(cBeto, editable))[2], isTrue);
-    final editado = Event.create(beto,
+        tags: tagsAddressable('Puerto', 'https://example.com/puerto-v1.mp4'),
+        createdAt: now + 2);
+    expect((await publish(cBeto, editable))[2], isTrue);
+    final edited = Event.create(beto,
         kind: 34235,
         content: 'versión corregida',
-        tags: tagsDireccionable(
+        tags: tagsAddressable(
             'Puerto corregido', 'https://example.com/puerto-v2.mp4'),
-        createdAt: ahora + 3);
-    expect((await publicar(cBeto, editado))[2], isTrue);
+        createdAt: now + 3);
+    expect((await publish(cBeto, edited))[2], isTrue);
 
-    final cortoDireccionable = Event.create(ana,
+    final shortAddressable = Event.create(ana,
         kind: 34236,
         content: 'corto editable',
         tags: [
@@ -142,27 +142,27 @@ void main() {
           ['title', 'Ola editable'],
           ...imetaVideo('https://example.com/ola-1.mp4', '720x1280'),
         ],
-        createdAt: ahora + 4);
-    expect((await publicar(cAna, cortoDireccionable))[2], isTrue);
+        createdAt: now + 4);
+    expect((await publish(cAna, shortAddressable))[2], isTrue);
 
-    var r = await pedir(cLector, 'q1', {
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [34235],
       '#d': ['puerto-2026']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {editado.id});
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(), {edited.id});
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [21, 34235],
       '#t': ['puerto']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {normal.id, editado.id});
-    r = await pedir(cLector, 'q3', {
+    expect(r.events.map((e) => e['id']).toSet(), {normal.id, edited.id});
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [21, 34235],
       '#p': [carla.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {normal.id});
-    print('direccionable reemplaza por d; filtros #d/#t/#p: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {normal.id});
+    print('addressable replaces by d; #d/#t/#p filters: OK');
 
-    // 3) Rechazos: forma inválida no se guarda.
+    // 3) Rejections: invalid shape is not stored.
     List<List<String>> base() => [
           ['title', 'Video'],
           [
@@ -172,40 +172,40 @@ void main() {
             'x ${'1' * 64}',
           ],
         ];
-    List<List<String>> sin(String nombre) => [
+    List<List<String>> withoutTag(String name) => [
           for (final t in base())
-            if (t[0] != nombre) t
+            if (t[0] != name) t
         ];
-    List<List<String>> con(List<String> tag) => [...base(), tag];
-    List<List<String>> imetaCon(List<String> imeta) => [
+    List<List<String>> withTag(List<String> tag) => [...base(), tag];
+    List<List<String>> imetaWith(List<String> imeta) => [
           ['title', 'Video'],
           imeta,
         ];
 
-    final invalidos = <(String, int, List<List<String>>)>[
-      ('sin title', 21, sin('title')),
-      ('title vacío', 21, con(['title', '  '])..removeAt(0)),
-      ('title duplicado', 21, con(['title', 'Otro'])),
-      ('sin imeta', 21, sin('imeta')),
+    final invalid = <(String, int, List<List<String>>)>[
+      ('without title', 21, withoutTag('title')),
+      ('title empty', 21, withTag(['title', '  '])..removeAt(0)),
+      ('title duplicado', 21, withTag(['title', 'Otro'])),
+      ('without imeta', 21, withoutTag('imeta')),
       (
         'imeta sin m',
         21,
-        imetaCon(['imeta', 'url https://example.com/x.mp4', 'x ${'1' * 64}'])
+        imetaWith(['imeta', 'url https://example.com/x.mp4', 'x ${'1' * 64}'])
       ),
       (
         'm de imagen',
         21,
-        imetaCon(['imeta', 'url https://example.com/x.jpg', 'm image/jpeg'])
+        imetaWith(['imeta', 'url https://example.com/x.jpg', 'm image/jpeg'])
       ),
       (
         'solo audio',
         22,
-        imetaCon(['imeta', 'url https://example.com/x.mp3', 'm audio/mp3'])
+        imetaWith(['imeta', 'url https://example.com/x.mp3', 'm audio/mp3'])
       ),
       (
         'waveform en video',
         21,
-        imetaCon([
+        imetaWith([
           'imeta',
           'url https://example.com/x.mp4',
           'm video/mp4',
@@ -225,8 +225,8 @@ void main() {
           ]
         ]
       ),
-      ('direccionable sin d', 34235, base()),
-      ('d vacío', 34236, con(['d', ''])),
+      ('addressable without d', 34235, base()),
+      ('d empty', 34236, withTag(['d', ''])),
       (
         'doble d',
         34235,
@@ -236,21 +236,21 @@ void main() {
           ...base()
         ]
       ),
-      ('published_at roto', 21, con(['published_at', 'ayer'])),
+      ('published_at broken', 21, withTag(['published_at', 'ayer'])),
       (
         'published_at duplicado',
         21,
         [
-          ...con(['published_at', '$ahora']),
-          ['published_at', '$ahora']
+          ...withTag(['published_at', '$now']),
+          ['published_at', '$now']
         ]
       ),
-      ('duration negativa', 21, con(['duration', '-3'])),
+      ('duration negativa', 21, withTag(['duration', '-3'])),
       (
         'alt duplicado',
         21,
         [
-          ...con(['alt', 'uno']),
+          ...withTag(['alt', 'uno']),
           ['alt', 'dos']
         ]
       ),
@@ -258,36 +258,36 @@ void main() {
         'content-warning duplicado',
         21,
         [
-          ...con(['content-warning', 'a']),
+          ...withTag(['content-warning', 'a']),
           ['content-warning', 'b']
         ]
       ),
       (
         'text-track tipo roto',
         21,
-        con(['text-track', 'https://example.com/x.vtt', 'karaoke'])
+        withTag(['text-track', 'https://example.com/x.vtt', 'karaoke'])
       ),
       (
         'text-track idioma roto',
         21,
-        con(['text-track', 'https://example.com/x.vtt', 'captions', 'ES!'])
+        withTag(['text-track', 'https://example.com/x.vtt', 'captions', 'ES!'])
       ),
-      ('text-track vacío', 21, con(['text-track', ''])),
+      ('text-track empty', 21, withTag(['text-track', ''])),
       (
         'segment fin antes que inicio',
         21,
-        con(['segment', '00:00:10.000', '00:00:05.000', 'Mal'])
+        withTag(['segment', '00:00:10.000', '00:00:05.000', 'Mal'])
       ),
-      ('segment formato roto', 21, con(['segment', '0:10', '0:20', 'Mal'])),
+      ('segment broken format', 21, withTag(['segment', '0:10', '0:20', 'Mal'])),
       (
         'segment sin título',
         21,
-        con(['segment', '00:00:00.000', '00:00:05.000', ''])
+        withTag(['segment', '00:00:00.000', '00:00:05.000', ''])
       ),
       (
         'segment miniatura rota',
         21,
-        con([
+        withTag([
           'segment',
           '00:00:00.000',
           '00:00:05.000',
@@ -295,53 +295,53 @@ void main() {
           'ftp://example.com/x.jpg'
         ])
       ),
-      ('p roto', 21, con(['p', 'xyz'])),
+      ('p broken', 21, withTag(['p', 'xyz'])),
       (
         'p repetido',
         21,
         [
-          ...con(['p', carla.publicKey]),
+          ...withTag(['p', carla.publicKey]),
           ['p', carla.publicKey]
         ]
       ),
       (
         'p hint roto',
         21,
-        con(['p', carla.publicKey, 'https://relay.example.com'])
+        withTag(['p', carla.publicKey, 'https://relay.example.com'])
       ),
-      ('origin sin id', 21, con(['origin', 'youtube'])),
+      ('origin without id', 21, withTag(['origin', 'youtube'])),
       (
         'origin url rota',
         21,
-        con(['origin', 'youtube', 'abc', 'ftp://example.com/x'])
+        withTag(['origin', 'youtube', 'abc', 'ftp://example.com/x'])
       ),
       (
         'origin duplicado',
         21,
         [
-          ...con(['origin', 'youtube', 'abc']),
+          ...withTag(['origin', 'youtube', 'abc']),
           ['origin', 'vimeo', 'def']
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, kind, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, kind, tags) = invalid[i];
       final ev = Event.create(ana,
           kind: kind,
           content: 'video roto',
           tags: tags,
-          createdAt: ahora + 10 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-71'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          createdAt: now + 10 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-71'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q4', {
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [21, 22, 34235, 34236]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {normal.id, corto.id, editado.id, cortoDireccionable.id});
+    expect(r.events.map((e) => e['id']).toSet(),
+        {normal.id, short.id, edited.id, shortAddressable.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

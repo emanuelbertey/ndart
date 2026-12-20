@@ -1,133 +1,133 @@
-/// Test NIP-65 por WebSocket: lista 10002 de la spec en vivo
-/// (r sin marcador = read+write, write y read), edición que
-/// reemplaza por autor, otro autor convive, se sirve por
-/// autor y #r. Rechazos sin guardar ni pisar la válida: sin
-/// r, r no ws(s), marcador desconocido, relay repetido
-/// (también disfrazado con barra final), content no vacío.
-/// NIP-11 declara 65 y 66.
+/// NIP-65 test over WebSocket: spec 10002 list live
+/// (r without marker = read+write, write and read), edit
+/// replacing by author, another author coexists, served by
+/// author and #r. Rejections without storing or clobbering the valid one: without
+/// r, non-ws(s) r, unknown marker, repeated relay
+/// (also disguised with trailing slash), non-empty content.
+/// NIP-11 declares 65 and 66.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-65: lista 10002 en vivo, reemplazo y rechazos', () async {
-    final rt = await levantar();
+  test('NIP-65: 10002 list live, replacement and rejections', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final alice = NostrKeys.generate();
-    final otro = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final c = await rt.conectar();
-    final lector = await rt.conectar();
-    lector.enviar([
+    final other = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final c = await rt.connect();
+    final reader = await rt.connect();
+    reader.send([
       'REQ',
       'vivo',
       {
         'kinds': [10002]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    Event lista(NostrKeys quien, List<List<String>> tags,
+    Event list(NostrKeys who, List<List<String>> tags,
             {int ts = 0, String content = ''}) =>
-        Event.create(quien,
-            kind: 10002, content: content, tags: tags, createdAt: ahora + ts);
+        Event.create(who,
+            kind: 10002, content: content, tags: tags, createdAt: now + ts);
 
-    final valida = lista(alice, [
+    final valid = list(alice, [
       ['r', 'wss://alicerelay.ejemplo.com'],
       ['r', 'wss://expensive.ejemplo.com', 'write'],
       ['r', 'wss://nostr.ejemplo.com', 'read'],
     ]);
-    expect((await publicar(c, valida))[2], isTrue);
-    final enVivo = await lector.siguiente();
-    expect(enVivo[0], 'EVENT');
-    expect(enVivo[2]['id'], valida.id);
+    expect((await publish(c, valid))[2], isTrue);
+    final liveReceived = await reader.next();
+    expect(liveReceived[0], 'EVENT');
+    expect(liveReceived[2]['id'], valid.id);
 
-    // Edición reemplaza; la vieja no pisa.
-    final v2 = lista(
+    // Edit replaces; the old one does not clobber.
+    final v2 = list(
         alice,
         [
           ['r', 'wss://nuevo.ejemplo.com'],
         ],
         ts: 10);
-    expect((await publicar(c, v2))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], v2.id);
+    expect((await publish(c, v2))[2], isTrue);
+    expect((await reader.next())[2]['id'], v2.id);
     expect(
-        (await publicar(
+        (await publish(
             c,
-            lista(
+            list(
                 alice,
                 [
                   ['r', 'wss://viejo.ejemplo.com']
                 ],
                 ts: 5)))[2],
         isTrue);
-    final deOtro = lista(
-        otro,
+    final fromOther = list(
+        other,
         [
           ['r', 'wss://nuevo.ejemplo.com', 'read'],
         ],
         ts: 11);
-    expect((await publicar(c, deOtro))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], deOtro.id);
-    lector.enviar(['CLOSE', 'vivo']);
+    expect((await publish(c, fromOther))[2], isTrue);
+    expect((await reader.next())[2]['id'], fromOther.id);
+    reader.send(['CLOSE', 'vivo']);
 
-    final pedido = await pedir(c, 'q', {
+    final request = await reqUntilEose(c, 'q', {
       'kinds': [10002],
       'authors': [alice.publicKey],
     });
-    expect(pedido.eventos.single['id'], v2.id);
-    final porR = await pedir(c, 'qr', {
+    expect(request.events.single['id'], v2.id);
+    final byR = await reqUntilEose(c, 'qr', {
       '#r': ['wss://nuevo.ejemplo.com']
     });
-    expect(porR.eventos.map((e) => e['id']).toSet(), {v2.id, deOtro.id});
+    expect(byR.events.map((e) => e['id']).toSet(), {v2.id, fromOther.id});
 
-    final rechazos = <Event>[
-      lista(alice, [], ts: 20),
-      lista(
+    final rejections = <Event>[
+      list(alice, [], ts: 20),
+      list(
           alice,
           [
             ['r', 'https://ejemplo.com']
           ],
           ts: 21),
-      lista(
+      list(
           alice,
           [
             ['r', 'wss://ejemplo.com', 'ambos']
           ],
           ts: 22),
-      lista(
+      list(
           alice,
           [
             ['r', 'wss://ejemplo.com'],
             ['r', 'wss://ejemplo.com/', 'read'],
           ],
           ts: 23),
-      lista(
+      list(
           alice,
           [
             ['r', 'wss://ejemplo.com']
           ],
           ts: 24,
           content: 'hola'),
-      lista(
+      list(
           alice,
           [
             ['r']
           ],
           ts: 25),
     ];
-    for (final malo in rechazos) {
-      final ok = await publicar(c, malo);
-      expect(ok[2], isFalse, reason: '${malo.tags} ${malo.content}');
+    for (final bad in rejections) {
+      final ok = await publish(c, bad);
+      expect(ok[2], isFalse, reason: '${bad.tags} ${bad.content}');
       expect(ok[3], contains('NIP-65'));
     }
-    final sigue = await pedir(c, 'q2', {
+    final continues = await reqUntilEose(c, 'q2', {
       'kinds': [10002],
       'authors': [alice.publicKey],
     });
-    expect(sigue.eventos.single['id'], v2.id);
+    expect(continues.events.single['id'], v2.id);
 
     final info = await rt.info11();
     expect(info['supported_nips'], containsAll([65, 66]));

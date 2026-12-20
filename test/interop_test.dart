@@ -1,12 +1,12 @@
-/// Interoperabilidad: un evento real de ejemplo de rust-nostr
-/// (referencia en ../referencia) tiene que validar con nuestro
-/// id + firma BIP-340 propios.
+/// Interoperability: a real rust-nostr example event
+/// (reference in ../referencia) must validate with our own
+/// id + BIP-340 signature.
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('evento de ejemplo de rust-nostr valida acá', () {
-    final evento = Event(
+  test('rust-nostr example event validates here', () {
+    final event = Event(
       id: '2be17aa3031bdcb006f0fce80c146dea9c1c0268b0af2398bb673365c6444d45',
       pubkey:
           'f86c44a2de95d9149b51c6a29afeabba264c18e2fa7c49de93424a0c56947785',
@@ -22,6 +22,6 @@ void main() {
       sig:
           'a5d9290ef9659083c490b303eb7ee41356d8778ff19f2f91776c8dc4443388a64ffcf336e61af4c25c05ac3ae952d1ced889ed655b67790891222aaa15b99fdd',
     );
-    expect(evento.validate(), isNull);
+    expect(event.validate(), isNull);
   });
 }

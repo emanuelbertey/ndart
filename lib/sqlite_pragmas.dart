@@ -16,7 +16,7 @@ import 'relay_config.dart';
 /// relay.toml (see relay_config.dart), given as negative KiB so
 /// the page cache has the ceiling the operator set instead of
 /// SQLite's default of about 2 MiB. At 50k rows no speedup was
-/// measured (banco/bench_cache.dart; the database fits in the
+/// measured (external bench; the database fits in the
 /// OS cache) — the point is the operator's ceiling, not speed
 /// on a small database.
 ///

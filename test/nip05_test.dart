@@ -1,138 +1,138 @@
-/// Test NIP-05 por WebSocket: identificador DNS `nip05` en
-/// kind 0 en vivo (normal, raíz `_@domain`, subdominio con
-/// guiones/puntos/guión bajo en el local-part, dominio en
-/// mayúsculas —DNS no distingue caso— y `nip05` vacío que
-/// retira el identificador), ficha 31990 con nip05 válido e
-/// inválido, y rechazos sin guardar ni pisar el perfil válido
-/// (sin `@`, doble `@`, local-part con mayúsculas/espacio/`+`,
-/// punto inicial/final/doble, dominio sin punto, etiqueta
-/// vacía o con guión al borde, guión bajo en el dominio,
-/// puerto, ruta, IP, TLD de una letra, nip05 no string).
-/// Verificar el `.well-known/nostr.json` es del cliente; el
-/// relay solo valida la forma. NIP-11 declara 5 (no 65/66).
+/// NIP-05 test over WebSocket: DNS identifier `nip05` in
+/// kind 0 live (normal, root `_@domain`, subdomain with
+/// hyphens/dots/underscore in the local-part, uppercase
+/// domain —DNS is case-insensitive— and empty `nip05` that
+/// removes the identifier), 31990 card with valid and
+/// invalid nip05, and rejections without storing or clobbering the valid profile
+/// (without `@`, double `@`, local-part with uppercase/space/`+`,
+/// leading/trailing/double dot, domain without dot, empty
+/// label or hyphen at the edge, underscore in domain,
+/// port, path, IP, one-letter TLD, non-string nip05).
+/// Verifying `.well-known/nostr.json` is the client's job; the
+/// relay only validates shape. NIP-11 declares 5 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-05: identificador DNS en metadata kind 0', () async {
-    final rt = await levantar();
+  test('NIP-05: DNS identifier in kind 0 metadata', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final autor = NostrKeys.generate();
-    final raiz = NostrKeys.generate();
-    final otra = NostrKeys.generate();
-    final lector = await rt.conectar();
-    final cAutor = await rt.conectar();
-    final cRaiz = await rt.conectar();
-    final cOtra = await rt.conectar();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final author = NostrKeys.generate();
+    final root = NostrKeys.generate();
+    final other = NostrKeys.generate();
+    final reader = await rt.connect();
+    final cAuthor = await rt.connect();
+    final cRoot = await rt.connect();
+    final cOther = await rt.connect();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    lector.enviar([
+    reader.send([
       'REQ',
       'vivo',
       {
         'kinds': [0]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    Event perfil(NostrKeys quien, Object? nip05, int creado) =>
-        Event.create(quien,
+    Event profile(NostrKeys who, Object? nip05, int created) =>
+        Event.create(who,
             kind: 0,
             content: jsonEncode({'name': 'Ana', 'nip05': nip05}),
-            createdAt: creado);
+            createdAt: created);
 
-    final valido = perfil(autor, 'ana@example.com', ahora);
-    expect((await publicar(cAutor, valido))[2], isTrue);
-    var m = await lector.siguiente();
+    final valid = profile(author, 'ana@example.com', now);
+    expect((await publish(cAuthor, valid))[2], isTrue);
+    var m = await reader.next();
     expect(m[0], 'EVENT');
-    expect(m[2]['id'], valido.id);
+    expect(m[2]['id'], valid.id);
     expect(jsonDecode(m[2]['content'] as String)['nip05'], 'ana@example.com');
 
-    // Raíz: _@domain se muestra como el dominio solo.
-    final deRaiz = perfil(raiz, '_@example.com', ahora);
-    expect((await publicar(cRaiz, deRaiz))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], deRaiz.id);
+    // Root: _@domain is shown as the domain alone.
+    final fromRoot = profile(root, '_@example.com', now);
+    expect((await publish(cRoot, fromRoot))[2], isTrue);
+    expect((await reader.next())[2]['id'], fromRoot.id);
 
-    // Local-part con . _ - y dígitos, subdominio con guión,
-    // dominio en mayúsculas: entra tal cual, sin normalizar.
-    final completo =
-        perfil(otra, 'ana.maria_2-x@Nostr.Example-Domain.com', ahora);
-    expect((await publicar(cOtra, completo))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], completo.id);
-    lector.enviar(['CLOSE', 'vivo']);
+    // Local-part with . _ - and digits, subdomain with hyphen,
+    // uppercase domain: gets in as is, without normalizing.
+    final complete =
+        profile(other, 'ana.maria_2-x@Nostr.Example-Domain.com', now);
+    expect((await publish(cOther, complete))[2], isTrue);
+    expect((await reader.next())[2]['id'], complete.id);
+    reader.send(['CLOSE', 'vivo']);
 
-    // Ficha 31990: el content tipo metadata exige la misma forma.
-    final fichaOk = Event.create(otra,
+    // 31990 card: metadata-type content requires the same shape.
+    final cardOk = Event.create(other,
         kind: 31990,
         content: jsonEncode({'name': 'App', 'nip05': 'app@example.com'}),
         tags: [
           ['d', 'app1'],
           ['k', '1'],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cOtra, fichaOk))[2], isTrue);
-    final fichaMala = Event.create(otra,
+        createdAt: now + 1);
+    expect((await publish(cOther, cardOk))[2], isTrue);
+    final cardBad = Event.create(other,
         kind: 31990,
         content: jsonEncode({'name': 'App', 'nip05': 'App@example.com'}),
         tags: [
           ['d', 'app2'],
           ['k', '1'],
         ],
-        createdAt: ahora + 2);
-    final okFicha = await publicar(cOtra, fichaMala);
-    expect(okFicha[2], isFalse);
-    expect(okFicha[3], contains('NIP-05'));
+        createdAt: now + 2);
+    final okCard = await publish(cOther, cardBad);
+    expect(okCard[2], isFalse);
+    expect(okCard[3], contains('NIP-05'));
 
-    final invalidos = <(String, Object?)>[
-      ('sin arroba', 'ana.example.com'),
+    final invalid = <(String, Object?)>[
+      ('without at sign', 'ana.example.com'),
       ('doble arroba', 'ana@x@example.com'),
-      ('local vacío', '@example.com'),
-      ('dominio vacío', 'ana@'),
-      ('local con mayúsculas', 'Ana@example.com'),
-      ('local con espacio', 'ana maria@example.com'),
-      ('local con más', 'ana+nostr@example.com'),
+      ('empty local', '@example.com'),
+      ('empty domain', 'ana@'),
+      ('local with uppercase', 'Ana@example.com'),
+      ('local with space', 'ana maria@example.com'),
+      ('local with plus', 'ana+nostr@example.com'),
       ('punto inicial', '.ana@example.com'),
       ('punto final', 'ana.@example.com'),
       ('punto doble', 'ana..maria@example.com'),
-      ('dominio sin punto', 'ana@localhost'),
-      ('etiqueta vacía', 'ana@example..com'),
-      ('guión al borde', 'ana@-example.com'),
-      ('guión bajo en dominio', 'ana@exa_mple.com'),
-      ('con puerto', 'ana@example.com:8443'),
-      ('con ruta', 'ana@example.com/nostr'),
+      ('domain without dot', 'ana@localhost'),
+      ('empty label', 'ana@example..com'),
+      ('hyphen at the edge', 'ana@-example.com'),
+      ('underscore in domain', 'ana@exa_mple.com'),
+      ('with port', 'ana@example.com:8443'),
+      ('with path', 'ana@example.com/nostr'),
       ('IP', 'ana@192.168.0.1'),
-      ('TLD de una letra', 'ana@example.c'),
-      ('nip05 no string', 42),
+      ('TLD one letter', 'ana@example.c'),
+      ('nip05 not a string', 42),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, nip05) = invalidos[i];
-      // Más nuevo que el válido: si entrara, lo pisaría.
-      final ev = perfil(autor, nip05, ahora + 10 + i);
-      final ok = await publicar(cAutor, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-05'), reason: nombre);
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, nip05) = invalid[i];
+      // Newer than the valid one: if it got in, it would clobber it.
+      final ev = profile(author, nip05, now + 10 + i);
+      final ok = await publish(cAuthor, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-05'), reason: name);
     }
 
-    // El perfil válido sigue siendo el que se sirve.
-    var r = await pedir(lector, 'perfil', {
+    // The valid profile is still the one served.
+    var r = await reqUntilEose(reader, 'perfil', {
       'kinds': [0],
-      'authors': [autor.publicKey],
+      'authors': [author.publicKey],
     });
-    expect(r.eventos.map((e) => e['id']), [valido.id]);
+    expect(r.events.map((e) => e['id']), [valid.id]);
 
-    // nip05 vacío retira el identificador y reemplaza.
-    final retirado = perfil(autor, '', ahora + 100);
-    expect((await publicar(cAutor, retirado))[2], isTrue);
-    r = await pedir(lector, 'perfil2', {
+    // Empty nip05 removes the identifier and replaces.
+    final withdrawn = profile(author, '', now + 100);
+    expect((await publish(cAuthor, withdrawn))[2], isTrue);
+    r = await reqUntilEose(reader, 'perfil2', {
       'kinds': [0],
-      'authors': [autor.publicKey],
+      'authors': [author.publicKey],
     });
-    expect(r.eventos.map((e) => e['id']), [retirado.id]);
+    expect(r.events.map((e) => e['id']), [withdrawn.id]);
 
     final info = await rt.info11();
     print('NIP-11 supported_nips: ${info['supported_nips']}');

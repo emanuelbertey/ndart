@@ -1,39 +1,39 @@
-/// Test NIP-13: difficulty = bits cero iniciales del id
-/// (ejemplos de la spec), minado con tag nonce y compromiso,
-/// relay sin exigencia por defecto (min_pow_difficulty 0) y
-/// relay con mínima 12 que rechaza con `pow:` lo no minado,
-/// lo minado con compromiso bajo (suerte), lo que no alcanza
-/// su compromiso, sin compromiso o con compromiso inválido.
+/// NIP-13 test: difficulty = leading zero bits of the id
+/// (spec examples), mining with nonce tag and commitment,
+/// relay with no requirement by default (min_pow_difficulty 0) and
+/// relay with minimum 12 rejecting with `pow:` the unmined,
+/// what was mined with low commitment (luck), what does not reach
+/// its commitment, without commitment or with invalid commitment.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/pow.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
-/// Mina hasta [real] con el tag nonce que se le pase armar.
-Event minarCon(
-    NostrKeys claves, int real, List<String> Function(int nonce) tagNonce) {
+/// Mines until [real] with the nonce tag it is given to build.
+Event mineWith(
+    NostrKeys keys, int real, List<String> Function(int nonce) tagNonce) {
   final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   for (var nonce = 0;; nonce++) {
     final tags = [tagNonce(nonce)];
-    final id = Event.computeId(claves.publicKey, ts, 1, tags, 'pow');
+    final id = Event.computeId(keys.publicKey, ts, 1, tags, 'pow');
     if (idDifficulty(id) >= real) {
       return Event(
           id: id,
-          pubkey: claves.publicKey,
+          pubkey: keys.publicKey,
           createdAt: ts,
           kind: 1,
           tags: tags,
           content: 'pow',
-          sig: claves.sign(hexToBytes(id)));
+          sig: keys.sign(hexToBytes(id)));
     }
   }
 }
 
 void main() {
-  test('idDifficulty: ejemplos de la spec NIP-13', () {
+  test('idDifficulty: NIP-13 spec examples', () {
     expect(
         idDifficulty(
             '000000000e9d97a1ab09fc381030b346cdd7a142ad57e6df0b46dc9bef6c7e2d'),
@@ -42,20 +42,20 @@ void main() {
     expect(
         idDifficulty(
             '000006d8c378af1779d2feebc7603a125d99eca0ccf1085959b307f64e5dd358'),
-        21); // nota minada de la spec, compromiso 20
+         21); // mined note from the spec, commitment 20
     expect(idDifficulty('f${'0' * 63}'), 0);
     expect(idDifficulty('7${'0' * 63}'), 1);
   });
 
-  test('sin exigencia por defecto: no minado entra, NIP-11 declara 13',
+  test('no requirement by default: unmined gets in, NIP-11 declares 13',
       () async {
-    final r = await levantar();
+    final r = await start();
     addTearDown(r.close);
-    final c = await r.conectar();
+    final c = await r.connect();
     final ana = NostrKeys.generate();
-    final nota = Event.create(ana, kind: 1, content: 'sin minar');
-    final ok = await publicar(c, nota);
-    print('sin minar, relay por defecto -> $ok');
+    final note = Event.create(ana, kind: 1, content: 'sin minar');
+    final ok = await publish(c, note);
+    print('unmined, default relay -> $ok');
     expect(ok[2], isTrue, reason: '$ok');
     final info = await r.info11();
     print('NIP-11 supported_nips: ${info['supported_nips']} '
@@ -64,44 +64,44 @@ void main() {
     expect((info['limitation'] as Map)['min_pow_difficulty'], 0);
   });
 
-  test('mínima 12: pow: a lo que no cumple, minado sí entra', () async {
-    final r = await levantar(minPowDifficulty: 12);
+  test('minimum 12: pow: to what does not meet, mined does get in', () async {
+    final r = await start(minPowDifficulty: 12);
     addTearDown(r.close);
-    final c = await r.conectar();
+    final c = await r.connect();
     final ana = NostrKeys.generate();
 
-    Future<void> rechazado(Event e, String que) async {
-      final ok = await publicar(c, e);
-      print('$que (dificultad ${idDifficulty(e.id)}) -> $ok');
+    Future<void> rejected(Event e, String what) async {
+      final ok = await publish(c, e);
+      print('$what (difficulty ${idDifficulty(e.id)}) -> $ok');
       expect(ok[2], isFalse, reason: '$ok');
       expect(ok[3], startsWith('pow:'), reason: '$ok');
     }
 
-    // Sin minar: difficulty casi seguro < 12; si por azar diera
-    // >= 12 igual cae por falta de compromiso. Ambos son pow:.
-    await rechazado(
+    // Unmined: difficulty almost surely < 12; if by chance it gave
+    // >= 12 it still falls for lack of commitment. Both are pow:.
+    await rejected(
         Event.create(ana, kind: 1, content: 'sin minar'), 'sin minar');
-    // Minado de verdad a 12 con compromiso 4: tuvo suerte, no pasa.
-    await rechazado(minarCon(ana, 12, (n) => ['nonce', '$n', '4']),
+    // Really mined to 12 with commitment 4: got lucky, does not pass.
+    await rejected(mineWith(ana, 12, (n) => ['nonce', '$n', '4']),
         'real >=12, compromiso 4');
-    // Compromete 20 pero solo minó a 12: no cumplió lo prometido.
-    await rechazado(minarCon(ana, 12, (n) => ['nonce', '$n', '20']),
+    // Commits 20 but only mined to 12: did not meet the promise.
+    await rejected(mineWith(ana, 12, (n) => ['nonce', '$n', '20']),
         'real >=12, compromiso 20');
-    // Sin compromiso y con compromiso inválido.
-    await rechazado(
-        minarCon(ana, 12, (n) => ['nonce', '$n']), 'sin compromiso');
-    await rechazado(
-        minarCon(ana, 12, (n) => ['nonce', '$n', 'x']), 'compromiso inválido');
+    // Without commitment and with invalid commitment.
+    await rejected(
+        mineWith(ana, 12, (n) => ['nonce', '$n']), 'sin compromiso');
+    await rejected(
+        mineWith(ana, 12, (n) => ['nonce', '$n', 'x']), 'compromiso inválido');
     expect(r.store.totalCount, 0);
 
-    // Minado honesto a 12 con compromiso 12: entra y se guarda.
-    final minado = minePow(ana, kind: 1, content: 'minado', difficulty: 12);
-    print('minado id=${minado.id} dificultad=${idDifficulty(minado.id)} '
-        'tags=${minado.tags}');
-    expect(idDifficulty(minado.id), greaterThanOrEqualTo(12));
-    expect(committedDifficulty(minado), 12);
-    final ok = await publicar(c, minado);
-    print('minado -> $ok');
+    // Honestly mined to 12 with commitment 12: gets in and is stored.
+    final mined = minePow(ana, kind: 1, content: 'minado', difficulty: 12);
+    print('mined id=${mined.id} difficulty=${idDifficulty(mined.id)} '
+        'tags=${mined.tags}');
+    expect(idDifficulty(mined.id), greaterThanOrEqualTo(12));
+    expect(committedDifficulty(mined), 12);
+    final ok = await publish(c, mined);
+    print('mined -> $ok');
     expect(ok[2], isTrue, reason: '$ok');
     expect(r.store.totalCount, 1);
 

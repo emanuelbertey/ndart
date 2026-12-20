@@ -1,228 +1,228 @@
-/// Test NIP-18 reposts por WebSocket: kind 6 de una nota kind 1 con
-/// JSON embebido (difusión en vivo por `#e`, REQ `#e`/`#p`), kind 6
-/// con content vacío, kind 16 genérico de un artículo 30023 con
-/// `k`/`a`, quote repost kind 1 con tag `q` (REQ `#q`) y rechazos:
-/// sin `e`, `e` roto, URL de relay trucha, embebido que no es el del
-/// tag `e`, kind 6 embebiendo no-kind-1, kind 16 de kind 1, kind 16
-/// de reemplazable sin `a` ni JSON, `q` roto. Lo rechazado no se
-/// guarda. NIP-11 declara 18.
+/// NIP-18 reposts test over WebSocket: kind 6 of a kind 1 note with
+/// embedded JSON (live broadcast by `#e`, REQ `#e`/`#p`), kind 6
+/// with empty content, generic kind 16 of a 30023 article with
+/// `k`/`a`, quote repost kind 1 with `q` tag (REQ `#q`) and rejections:
+/// without `e`, broken `e`, fake relay URL, embedded that is not the
+/// `e` tag one, kind 6 embedding non-kind-1, kind 16 of kind 1, kind 16
+/// of replaceable without `a` or JSON, broken `q`. Rejected stuff is not
+/// stored. NIP-11 declares 18.
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-18: reposts kind 6/16 y quote q', () async {
-    final rt = await levantar();
+  test('NIP-18: kind 6/16 reposts and q quote', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final lector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final reader = await rt.connect();
 
-    final nota = Event.create(ana,
-        kind: 1, content: 'nota para repostear', createdAt: ahora);
-    expect((await publicar(cAna, nota))[2], isTrue);
+    final note = Event.create(ana,
+        kind: 1, content: 'nota para repostear', createdAt: now);
+    expect((await publish(cAna, note))[2], isTrue);
 
-    // Lector suscrito a reposts de la nota: queda vivo.
-    lector.enviar([
+    // Reader subscribed to reposts of the note: stays alive.
+    reader.send([
       'REQ',
       'reposts',
       {
         'kinds': [6, 16],
-        '#e': [nota.id]
+        '#e': [note.id]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    // Kind 6 con JSON embebido y URL de relay en el tag e.
+    // Kind 6 with embedded JSON and relay URL in the e tag.
     final repost = Event.create(beto,
         kind: 6,
-        content: jsonEncode(nota.toJson()),
+        content: jsonEncode(note.toJson()),
         tags: [
-          ['e', nota.id, rt.url],
+          ['e', note.id, rt.url],
           ['p', ana.publicKey],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, repost))[2], isTrue);
-    final vivo = await lector.siguiente();
-    print('en vivo #e: kind ${vivo[2]['kind']} de ${vivo[2]['pubkey']}');
-    expect(vivo[2]['id'], repost.id);
-    lector.enviar(['CLOSE', 'reposts']);
+        createdAt: now + 1);
+    expect((await publish(cBeto, repost))[2], isTrue);
+    final live = await reader.next();
+    print('live #e: kind ${live[2]['kind']} from ${live[2]['pubkey']}');
+    expect(live[2]['id'], repost.id);
+    reader.send(['CLOSE', 'reposts']);
 
-    // Kind 6 con content vacío también vale (spec: MAY be empty).
-    final repostVacio = Event.create(beto,
+    // Kind 6 with empty content is also valid (spec: MAY be empty).
+    final repostEmpty = Event.create(beto,
         kind: 6,
         content: '',
         tags: [
-          ['e', nota.id, rt.url],
+          ['e', note.id, rt.url],
           ['p', ana.publicKey],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cBeto, repostVacio))[2], isTrue);
+        createdAt: now + 2);
+    expect((await publish(cBeto, repostEmpty))[2], isTrue);
 
-    // REQ #e trae ambos reposts; #p por autora original también.
-    var r = await pedir(lector, 'q-e', {
+    // REQ #e brings both reposts; #p by original author too.
+    var r = await reqUntilEose(reader, 'q-e', {
       'kinds': [6],
-      '#e': [nota.id]
+      '#e': [note.id]
     });
-    expect(r.eventos.map((e) => e['id']),
-        containsAll([repost.id, repostVacio.id]));
-    r = await pedir(lector, 'q-p', {
+    expect(r.events.map((e) => e['id']),
+        containsAll([repost.id, repostEmpty.id]));
+    r = await reqUntilEose(reader, 'q-p', {
       'kinds': [6],
       '#p': [ana.publicKey]
     });
-    expect(r.eventos, hasLength(2));
+    expect(r.events, hasLength(2));
 
-    // Kind 16 genérico: artículo 30023 con k + a + JSON embebido.
-    final articulo = Event.create(ana,
+    // Generic kind 16: 30023 article with k + a + embedded JSON.
+    final article = Event.create(ana,
         kind: 30023,
         content: '# Mate',
         tags: [
           ['d', 'mate'],
           ['title', 'Mate'],
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cAna, articulo))[2], isTrue);
+        createdAt: now + 3);
+    expect((await publish(cAna, article))[2], isTrue);
     final coord = '30023:${ana.publicKey}:mate';
-    final generico = Event.create(beto,
+    final generic = Event.create(beto,
         kind: 16,
-        content: jsonEncode(articulo.toJson()),
+        content: jsonEncode(article.toJson()),
         tags: [
-          ['e', articulo.id, rt.url],
+          ['e', article.id, rt.url],
           ['p', ana.publicKey],
           ['k', '30023'],
           ['a', coord],
         ],
-        createdAt: ahora + 4);
-    expect((await publicar(cBeto, generico))[2], isTrue);
-    r = await pedir(lector, 'q-a', {
+        createdAt: now + 4);
+    expect((await publish(cBeto, generic))[2], isTrue);
+    r = await reqUntilEose(reader, 'q-a', {
       'kinds': [16],
       '#a': [coord]
     });
-    expect(r.eventos.map((e) => e['id']), [generico.id]);
-    r = await pedir(lector, 'q-k', {
+    expect(r.events.map((e) => e['id']), [generic.id]);
+    r = await reqUntilEose(reader, 'q-k', {
       'kinds': [16],
       '#k': ['30023']
     });
-    expect(r.eventos.map((e) => e['id']), [generico.id]);
+    expect(r.events.map((e) => e['id']), [generic.id]);
 
-    // Quote repost: kind 1 con q a la nota, REQ #q lo trae.
-    final cita = Event.create(beto,
+    // Quote repost: kind 1 with q to the note, REQ #q brings it.
+    final quote = Event.create(beto,
         kind: 1,
         content: 'esto, tal cual',
         tags: [
-          ['q', nota.id, rt.url, ana.publicKey],
+          ['q', note.id, rt.url, ana.publicKey],
         ],
-        createdAt: ahora + 5);
-    expect((await publicar(cBeto, cita))[2], isTrue);
-    r = await pedir(lector, 'q-q', {
+        createdAt: now + 5);
+    expect((await publish(cBeto, quote))[2], isTrue);
+    r = await reqUntilEose(reader, 'q-q', {
       'kinds': [1],
-      '#q': [nota.id]
+      '#q': [note.id]
     });
-    expect(r.eventos.map((e) => e['id']), [cita.id]);
+    expect(r.events.map((e) => e['id']), [quote.id]);
 
-    // Rechazos: ninguno se guarda (cantidad no cambia).
-    final antes = rt.store.totalCount;
-    Future<void> rechaza(Event e, String pista) async {
-      final ok = await publicar(cBeto, e);
-      print('rechaza ($pista) -> $ok');
+    // Rejections: none is stored (count does not change).
+    final beforeCount = rt.store.totalCount;
+    Future<void> rejects(Event e, String hint) async {
+      final ok = await publish(cBeto, e);
+      print('rejects ($hint) -> $ok');
       expect(ok[2], isFalse, reason: '$ok');
       expect(ok[3], contains('NIP-18'), reason: '$ok');
     }
 
-    await rechaza(
-        Event.create(beto, kind: 6, content: '', createdAt: ahora + 6),
+    await rejects(
+        Event.create(beto, kind: 6, content: '', createdAt: now + 6),
         'kind 6 sin e');
-    await rechaza(
+    await rejects(
         Event.create(beto,
             kind: 6,
             content: '',
             tags: [
               ['e', 'no-es-hex']
             ],
-            createdAt: ahora + 7),
+            createdAt: now + 7),
         'e roto');
-    await rechaza(
+    await rejects(
         Event.create(beto,
             kind: 6,
             content: '',
             tags: [
-              ['e', nota.id, 'https://no-es-relay.test']
+              ['e', note.id, 'https://no-es-relay.test']
             ],
-            createdAt: ahora + 8),
+            createdAt: now + 8),
         'URL de relay trucha');
-    // Embebido distinto del tag e: la nota embebida es otra.
-    final otra =
-        Event.create(ana, kind: 1, content: 'otra nota', createdAt: ahora + 9);
-    await rechaza(
+    // Embedded different from the e tag: the embedded note is another.
+    final other =
+        Event.create(ana, kind: 1, content: 'otra nota', createdAt: now + 9);
+    await rejects(
         Event.create(beto,
             kind: 6,
-            content: jsonEncode(otra.toJson()),
+            content: jsonEncode(other.toJson()),
             tags: [
-              ['e', nota.id, rt.url]
+              ['e', note.id, rt.url]
             ],
-            createdAt: ahora + 10),
+            createdAt: now + 10),
         'embebido != tag e');
-    // Kind 6 embebiendo un artículo (no kind 1).
-    await rechaza(
+    // Kind 6 embedding an article (not kind 1).
+    await rejects(
         Event.create(beto,
             kind: 6,
-            content: jsonEncode(articulo.toJson()),
+            content: jsonEncode(article.toJson()),
             tags: [
-              ['e', articulo.id, rt.url]
+              ['e', article.id, rt.url]
             ],
-            createdAt: ahora + 11),
+            createdAt: now + 11),
         'kind 6 de no-kind-1');
-    // Kind 16 reposteando kind 1.
-    await rechaza(
+    // Kind 16 reposting kind 1.
+    await rejects(
         Event.create(beto,
             kind: 16,
-            content: jsonEncode(nota.toJson()),
+            content: jsonEncode(note.toJson()),
             tags: [
-              ['e', nota.id, rt.url],
+              ['e', note.id, rt.url],
               ['k', '1'],
             ],
-            createdAt: ahora + 12),
+            createdAt: now + 12),
         'kind 16 de kind 1');
-    // Kind 16 de direccionable sin a y sin JSON embebido.
-    await rechaza(
+    // Kind 16 of addressable without a and without embedded JSON.
+    await rejects(
         Event.create(beto,
             kind: 16,
             content: '',
             tags: [
-              ['e', articulo.id, rt.url],
+              ['e', article.id, rt.url],
               ['k', '30023'],
             ],
-            createdAt: ahora + 13),
+            createdAt: now + 13),
         'kind 16 reemplazable sin a ni JSON');
-    // Content que no es JSON.
-    await rechaza(
+    // Content that is not JSON.
+    await rejects(
         Event.create(beto,
             kind: 6,
             content: 'esto no es el JSON',
             tags: [
-              ['e', nota.id, rt.url]
+              ['e', note.id, rt.url]
             ],
-            createdAt: ahora + 14),
+            createdAt: now + 14),
         'content no JSON');
-    // q roto en una nota común.
-    await rechaza(
+    // Broken q in a regular note.
+    await rejects(
         Event.create(beto,
             kind: 1,
             content: 'cita rota',
             tags: [
               ['q', 'no-es-hex']
             ],
-            createdAt: ahora + 15),
+            createdAt: now + 15),
         'q roto');
-    expect(rt.store.totalCount, antes,
-        reason: 'un repost rechazado quedó guardado');
+    expect(rt.store.totalCount, beforeCount,
+        reason: 'a rejected repost was stored');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

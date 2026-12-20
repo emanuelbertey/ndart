@@ -1,49 +1,49 @@
-/// Test NIP-84 destacados por WebSocket: Ana resalta un
-/// fragmento de un artículo kind 30023 de Beto (tags `a`+`e`,
-/// `p` author/editor con la forma del ejemplo de la spec y
-/// `context`, llega en vivo), Carla resalta una URL externa
-/// con `r` + `comment` (quote highlight: `r` source, `r` y
-/// `p` mention del comentario), Beto resalta un libro por
-/// `i` NIP-73 y un audio NIP-94 con content vacío y fuente
-/// `e`; un destacado de texto sin fuente entra (la fuente es
-/// SHOULD). Se consulta por `#a`/`#e`/`#r`/`#i`/`#p`.
-/// Rechazos sin guardar: sin contenido ni fuente, comment sin
-/// fuente, context/comment duplicados o vacíos, e/a/i/r/p
-/// rotos o repetidos, rol p desconocido o en 3.er elemento,
-/// marca r desconocida, dos r source, y en quote highlight
-/// p sin rol / r sin marca; mention sin comment tampoco va.
-/// NIP-11 declara 84 (no 65/66).
+/// NIP-84 highlights test over WebSocket: Ana highlights a
+/// fragment of a Beto kind 30023 article (`a`+`e` tags,
+/// author/editor `p` with the spec example shape and
+/// `context`, arrives live), Carla highlights an external URL
+/// with `r` + `comment` (quote highlight: `r` source, `r` and
+/// comment `p` mention), Beto highlights a book by
+/// NIP-73 `i` and a NIP-94 audio with empty content and `e`
+/// source; a text highlight without source gets in (source is
+/// SHOULD). Queried by `#a`/`#e`/`#r`/`#i`/`#p`.
+/// Rejections without storing: without content or source, comment without
+/// source, duplicate or empty context/comment, broken or repeated
+/// e/a/i/r/p, unknown p role or in 3rd element,
+/// unknown r mark, two r source, and in quote highlight
+/// p without role / r without mark; mention without comment does not go either.
+/// NIP-11 declares 84 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-84: destacado, quote highlight, externo, media, filtros', () async {
-    final rt = await levantar();
+  test('NIP-84: highlight, quote highlight, external, media, filters', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();
-    final editora = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cCarla = await rt.conectar();
-    final cLector = await rt.conectar();
+    final editor = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cCarla = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'destacados',
       {
         'kinds': [9802]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // Artículo de Beto que Ana va a resaltar.
-    final articulo = Event.create(beto,
+    // Beto article that Ana will highlight.
+    final article = Event.create(beto,
         kind: 30023,
         content: '# Relay\n\nUn relay guarda eventos firmados y los '
             'sirve a quien los pide por filtro.',
@@ -51,34 +51,34 @@ void main() {
           ['d', 'relay'],
           ['title', 'Relay'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cBeto, articulo))[2], isTrue);
+        createdAt: now);
+    expect((await publish(cBeto, article))[2], isTrue);
 
-    final destacado = Event.create(ana,
+    final featured = Event.create(ana,
         kind: 9802,
         content: 'guarda eventos firmados',
         tags: [
           ['a', '30023:${beto.publicKey}:relay', 'wss://relay.example.com'],
-          ['e', articulo.id, 'wss://relay.example.com', beto.publicKey],
+          ['e', article.id, 'wss://relay.example.com', beto.publicKey],
           ['p', beto.publicKey, 'wss://relay.example.com', 'author'],
-          ['p', editora.publicKey, 'wss://relay.example.com', 'editor'],
+          ['p', editor.publicKey, 'wss://relay.example.com', 'editor'],
           [
             'context',
             'Un relay guarda eventos firmados y los sirve a quien '
                 'los pide por filtro.'
           ],
         ],
-        createdAt: ahora + 10);
-    expect((await publicar(cAna, destacado))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], destacado.id);
-    print('en vivo destacado 9802: ${vivo[2]['content']}');
-    cLector.enviar(['CLOSE', 'destacados']);
+        createdAt: now + 10);
+    expect((await publish(cAna, featured))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], featured.id);
+    print('live highlight 9802: ${live[2]['content']}');
+    cReader.send(['CLOSE', 'destacados']);
 
-    // Quote highlight: Carla cita una URL, comenta y menciona
-    // a Ana y otra URL; fuente y menciones van marcadas.
-    final cita = Event.create(carla,
+    // Quote highlight: Carla quotes a URL, comments and mentions
+    // Ana and another URL; source and mentions are marked.
+    final quote = Event.create(carla,
         kind: 9802,
         content: 'la firma es la identidad',
         tags: [
@@ -88,12 +88,12 @@ void main() {
           ['p', ana.publicKey, '', 'mention'],
           ['comment', 'Esto que dice Beto, mirá Ana, es la clave.'],
         ],
-        createdAt: ahora + 20);
-    expect((await publicar(cCarla, cita))[2], isTrue);
+        createdAt: now + 20);
+    expect((await publish(cCarla, quote))[2], isTrue);
 
-    // Externo NIP-73: un libro por ISBN, autor sin rol (sin
-    // comment no hace falta distinguir) y r en texto libre.
-    final libro = Event.create(beto,
+    // NIP-73 external: a book by ISBN, author without role (without
+    // comment no need to distinguish) and free-text r.
+    final book = Event.create(beto,
         kind: 9802,
         content: 'El Aleph es uno de los puntos del espacio que '
             'contiene todos los puntos.',
@@ -102,11 +102,11 @@ void main() {
           ['r', 'El Aleph, Jorge Luis Borges (1949)'],
           ['p', ana.publicKey],
         ],
-        createdAt: ahora + 30);
-    expect((await publicar(cBeto, libro))[2], isTrue);
+        createdAt: now + 30);
+    expect((await publish(cBeto, book))[2], isTrue);
 
-    // Media sin texto: content vacío, la fuente e identifica
-    // el audio NIP-94 resaltado.
+    // Media without text: empty content, the e source identifies
+    // the highlighted NIP-94 audio.
     final audio = Event.create(beto,
         kind: 1063,
         content: '',
@@ -116,62 +116,62 @@ void main() {
           ['x', 'a' * 64],
           ['ox', 'a' * 64],
         ],
-        createdAt: ahora + 40);
-    expect((await publicar(cBeto, audio))[2], isTrue);
-    final destacadoAudio = Event.create(ana,
+        createdAt: now + 40);
+    expect((await publish(cBeto, audio))[2], isTrue);
+    final featuredAudio = Event.create(ana,
         kind: 9802,
         content: '',
         tags: [
           ['e', audio.id],
           ['comment', 'El minuto 12 es imperdible.'],
         ],
-        createdAt: ahora + 41);
-    expect((await publicar(cAna, destacadoAudio))[2], isTrue);
+        createdAt: now + 41);
+    expect((await publish(cAna, featuredAudio))[2], isTrue);
 
-    // Texto pelado sin fuente: la spec lo pide con SHOULD,
-    // no MUST, así que entra.
-    final pelado = Event.create(carla,
+    // Bare text without source: the spec asks it with SHOULD,
+    // not MUST, so it gets in.
+    final bare = Event.create(carla,
         kind: 9802,
         content: 'frase suelta que me gustó',
         tags: [],
-        createdAt: ahora + 50);
-    expect((await publicar(cCarla, pelado))[2], isTrue);
+        createdAt: now + 50);
+    expect((await publish(cCarla, bare))[2], isTrue);
 
-    var r = await pedir(cLector, 'q1', {
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [9802],
       '#a': ['30023:${beto.publicKey}:relay']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {destacado.id});
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(), {featured.id});
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [9802],
-      '#e': [articulo.id]
+      '#e': [article.id]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {destacado.id});
-    r = await pedir(cLector, 'q3', {
+    expect(r.events.map((e) => e['id']).toSet(), {featured.id});
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [9802],
       '#r': ['https://example.com/firmas']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {cita.id});
-    r = await pedir(cLector, 'q4', {
+    expect(r.events.map((e) => e['id']).toSet(), {quote.id});
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [9802],
       '#i': ['isbn:9789500766697']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {libro.id});
-    r = await pedir(cLector, 'q5', {
+    expect(r.events.map((e) => e['id']).toSet(), {book.id});
+    r = await reqUntilEose(cReader, 'q5', {
       'kinds': [9802],
-      '#p': [editora.publicKey]
+      '#p': [editor.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {destacado.id});
-    print('filtros #a/#e/#r/#i/#p, quote, externo y media: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {featured.id});
+    print('#a/#e/#r/#i/#p filters, quote, external and media: OK');
 
-    // Rechazos: forma inválida no se guarda.
+    // Rejections: invalid shape is not stored.
     List<List<String>> base() => [
           ['r', 'https://example.com/fuente'],
         ];
-    List<List<String>> con(List<String> tag) => [...base(), tag];
+    List<List<String>> withTag(List<String> tag) => [...base(), tag];
 
-    final invalidos = <(String, String, List<List<String>>)>[
-      ('sin contenido ni fuente', '', []),
+    final invalid = <(String, String, List<List<String>>)>[
+      ('without content nor source', '', []),
       (
         'comment sin fuente',
         'frase',
@@ -213,8 +213,8 @@ void main() {
           ['comment', ''],
         ]
       ),
-      ('e roto', 'frase', con(['e', 'xyz'])),
-      ('e hint roto', 'frase', con(['e', 'b' * 64, 'https://x.example'])),
+      ('e broken', 'frase', withTag(['e', 'xyz'])),
+      ('e hint broken', 'frase', withTag(['e', 'b' * 64, 'https://x.example'])),
       (
         'e repetido',
         'frase',
@@ -223,10 +223,10 @@ void main() {
           ['e', 'b' * 64],
         ]
       ),
-      ('a roto', 'frase', con(['a', '30023:no-es-pubkey:relay'])),
-      ('a kind gigante', 'frase', con(['a', '99999:${beto.publicKey}:x'])),
-      ('i sin tipo', 'frase', con(['i', '9789500766697'])),
-      ('i con espacios', 'frase', con(['i', 'isbn:978 950'])),
+      ('a broken', 'frase', withTag(['a', '30023:no-es-pubkey:relay'])),
+      ('a kind gigante', 'frase', withTag(['a', '99999:${beto.publicKey}:x'])),
+      ('i without type', 'frase', withTag(['i', '9789500766697'])),
+      ('i with spaces', 'frase', withTag(['i', 'isbn:978 950'])),
       (
         'r vacío',
         'frase',
@@ -258,15 +258,15 @@ void main() {
           ['r', 'https://example.com/fuente'],
         ]
       ),
-      ('p roto', 'frase', con(['p', 'xyz'])),
-      ('p hint roto', 'frase', con(['p', beto.publicKey, 'https://x.example'])),
-      ('p rol roto', 'frase', con(['p', beto.publicKey, '', 'traductor'])),
-      ('p rol en 3.er elemento', 'frase', con(['p', beto.publicKey, 'author'])),
+      ('p broken', 'frase', withTag(['p', 'xyz'])),
+      ('p hint broken', 'frase', withTag(['p', beto.publicKey, 'https://x.example'])),
+      ('p broken role', 'frase', withTag(['p', beto.publicKey, '', 'traductor'])),
+      ('p rol en 3.er elemento', 'frase', withTag(['p', beto.publicKey, 'author'])),
       (
         'p repetido',
         'frase',
         [
-          ...con(['p', beto.publicKey, '', 'author']),
+          ...withTag(['p', beto.publicKey, '', 'author']),
           ['p', beto.publicKey, '', 'author'],
         ]
       ),
@@ -290,7 +290,7 @@ void main() {
       (
         'p mention sin comment',
         'frase',
-        con(['p', ana.publicKey, '', 'mention'])
+        withTag(['p', ana.publicKey, '', 'mention'])
       ),
       (
         'r mention sin comment',
@@ -301,21 +301,21 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, content, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, content, tags) = invalid[i];
       final ev = Event.create(ana,
-          kind: 9802, content: content, tags: tags, createdAt: ahora + 100 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-84'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          kind: 9802, content: content, tags: tags, createdAt: now + 100 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-84'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q6', {
+    r = await reqUntilEose(cReader, 'q6', {
       'kinds': [9802]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {destacado.id, cita.id, libro.id, destacadoAudio.id, pelado.id});
+    expect(r.events.map((e) => e['id']).toSet(),
+        {featured.id, quote.id, book.id, featuredAudio.id, bare.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

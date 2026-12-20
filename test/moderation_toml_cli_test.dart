@@ -34,41 +34,41 @@ void main() {
     }
 
     test('npub and hex entries normalize to hex; kinds parse', () async {
-      final (c, avisos) = await load('''
+      final (c, notices) = await load('''
 [moderation]
 banned_pubkeys = ["${encodeNpub(_hexA)}", "${_hexB.toUpperCase()}"]
 banned_events = ["${encodeNote(_hexB)}"]
 disallowed_kinds = [1, 7]
 ''');
-      expect(avisos, isEmpty);
+      expect(notices, isEmpty);
       expect(c.bannedPubkeys, {_hexA, _hexB});
       expect(c.bannedEvents, {_hexB});
       expect(c.disallowedKinds, {1, 7});
     });
 
     test('spanish section and keys are aliases', () async {
-      final (c, avisos) = await load('''
+      final (c, notices) = await load('''
 [moderacion]
 baneados = ["$_hexA"]
 eventos_baneados = ["$_hexB"]
 kinds_no_permitidos = [42]
 ''');
-      expect(avisos, isEmpty);
+      expect(notices, isEmpty);
       expect(c.bannedPubkeys, {_hexA});
       expect(c.bannedEvents, {_hexB});
       expect(c.disallowedKinds, {42});
     });
 
     test('invalid entries warn and are ignored, never crash', () async {
-      final (c, avisos) = await load('''
+      final (c, notices) = await load('''
 [moderation]
 banned_pubkeys = ["npub1invalid", "xyz", "$_hexA", "${encodeNote(_hexB)}"]
 disallowed_kinds = [-1, "nope", 7]
 ''');
       expect(c.bannedPubkeys, {_hexA});
       expect(c.disallowedKinds, {7});
-      expect(avisos.length, 5);
-      expect(avisos.every((a) => a.contains('[moderation]')), isTrue);
+      expect(notices.length, 5);
+      expect(notices.every((a) => a.contains('[moderation]')), isTrue);
     });
 
     test('banlist txt: npub, hex, comments, blanks, union, dupes', () async {
@@ -82,30 +82,30 @@ $_hexA
 ''');
       // Relative path: resolved next to relay.toml (the temp
       // dir), not the process working directory.
-      final (c, avisos) = await load('''
+      final (c, notices) = await load('''
 [moderation]
 banned_pubkeys = ["$_hexC", "$_hexA"]
 banlist = "banlist.txt"
 ''');
-      expect(avisos, isEmpty);
+      expect(notices, isEmpty);
       expect(c.bannedPubkeys, {_hexA, _hexB, _hexC});
     });
 
     test('[policy] banlist spelling and spanish key alias', () async {
       await File('${dir.path}/baneados.txt')
           .writeAsString('${encodeNpub(_hexA)}\n$_hexB\n');
-      var (c, avisos) = await load('''
+      var (c, notices) = await load('''
 [policy]
 banlist = "baneados.txt"
 ''');
-      expect(avisos, isEmpty);
+      expect(notices, isEmpty);
       expect(c.bannedPubkeys, {_hexA, _hexB});
 
-      (c, avisos) = await load('''
+      (c, notices) = await load('''
 [moderacion]
 lista_baneados = "baneados.txt"
 ''');
-      expect(avisos, isEmpty);
+      expect(notices, isEmpty);
       expect(c.bannedPubkeys, {_hexA, _hexB});
     });
 
@@ -116,37 +116,37 @@ npub1invalid
 ${encodeNote(_hexB)} # a note is not a pubkey
 xyz
 ''');
-      final (c, avisos) = await load('''
+      final (c, notices) = await load('''
 [moderation]
 banlist = "banlist.txt"
 ''');
       expect(c.bannedPubkeys, {_hexA});
-      expect(avisos.length, 3);
-      expect(avisos[0], contains('line 2'));
-      expect(avisos[1], contains('line 3'));
-      expect(avisos[2], contains('line 4'));
-      expect(avisos.every((a) => a.contains('banlist.txt')), isTrue);
+      expect(notices.length, 3);
+      expect(notices[0], contains('line 2'));
+      expect(notices[1], contains('line 3'));
+      expect(notices[2], contains('line 4'));
+      expect(notices.every((a) => a.contains('banlist.txt')), isTrue);
     });
 
     test('missing banlist file warns, relay config still loads', () async {
-      final (c, avisos) = await load('''
+      final (c, notices) = await load('''
 [moderation]
 banned_pubkeys = ["$_hexA"]
 banlist = "no-such-file.txt"
 ''');
       expect(c.bannedPubkeys, {_hexA});
-      expect(avisos.length, 1);
-      expect(avisos.single, contains('no-such-file.txt'));
+      expect(notices.length, 1);
+      expect(notices.single, contains('no-such-file.txt'));
     });
 
     test('banlist with wrong type warns and is ignored', () async {
-      final (c, avisos) = await load('''
+      final (c, notices) = await load('''
 [moderation]
 banlist = 42
 ''');
       expect(c.bannedPubkeys, isEmpty);
-      expect(avisos.length, 1);
-      expect(avisos.single, contains('[moderation] banlist'));
+      expect(notices.length, 1);
+      expect(notices.single, contains('[moderation] banlist'));
     });
 
     test('startup seeds management once, restart no duplicate', () async {

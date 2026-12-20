@@ -1,51 +1,51 @@
-/// Test NIP-53 actividades en vivo por WebSocket: Ana
-/// publica un 30311 completo (title/summary/image/t/
-/// streaming/starts/status live/conteos/relays/pinned/
-/// participantes Host y Speaker con prueba hex128; llega
-/// en vivo), lo edita con el mismo `d` (reemplaza, no
-/// coexiste) y lo cierra ended con recording; Beto abre
-/// espacio 30312 y sala 30313 colgando de él por `a`;
-/// Carla chatea 1311 atada por `a` y marca presencia 10312
-/// con hand 1, que reemplaza a la anterior. Se consulta
-/// por `#a`/`#d`/`#p`/`#t`. Rechazos sin guardar: sin/doble
-/// `d`, status roto, ends antes que starts, conteo roto o
-/// actual mayor que total, relays vacío/roto/repetido,
-/// pinned roto/repetido, participante sin rol/con hint
-/// roto/prueba rota/repetido, image/streaming no URL,
-/// 1311 sin `a`/con `a` a otro kind/vacío, 10312 sin `a`/
-/// hand roto, 30313 con `a` que no es 30312; NIP-11
-/// declara 53 (no 65/66).
+/// NIP-53 live activities test over WebSocket: Ana
+/// publishes a complete 30311 (title/summary/image/t/
+/// streaming/starts/status live/counts/relays/pinned/
+/// Host and Speaker participants with hex128 proof; arrives
+/// live), edits it with the same `d` (replaces, does not
+/// coexist) and closes it ended with recording; Beto opens
+/// space 30312 and room 30313 hanging from it by `a`;
+/// Carla chats 1311 tied by `a` and marks presence 10312
+/// with hand 1, replacing the previous one. Queried
+/// by `#a`/`#d`/`#p`/`#t`. Rejections without storing: without/double
+/// `d`, broken status, ends before starts, broken count or
+/// current greater than total, empty/broken/repeated relays,
+/// broken/repeated pinned, participant without role/with broken
+/// hint/broken proof/repeated, non-URL image/streaming,
+/// 1311 without `a`/with `a` to another kind/empty, 10312 without `a`/
+/// broken hand, 30313 with `a` that is not 30312; NIP-11
+/// declares 53 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-53: en vivo, espacio/sala, chat, presencia y filtros', () async {
-    final rt = await levantar();
+  test('NIP-53: live, space/room, chat, presence and filters', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cCarla = await rt.conectar();
-    final cLector = await rt.conectar();
-    final coordVivo = '30311:${ana.publicKey}:charla-1';
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cCarla = await rt.connect();
+    final cReader = await rt.connect();
+    final coordLive = '30311:${ana.publicKey}:charla-1';
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'vivos',
       {
         'kinds': [30311]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // 1) 30311 completo en vivo.
-    final vivo = Event.create(ana,
+    // 1) Complete 30311 live.
+    final live = Event.create(ana,
         kind: 30311,
         content: '',
         tags: [
@@ -55,7 +55,7 @@ void main() {
           ['image', 'https://example.com/portada.jpg'],
           ['t', 'nostr'],
           ['streaming', 'https://example.com/vivo.m3u8'],
-          ['starts', '$ahora'],
+          ['starts', '$now'],
           ['status', 'live'],
           ['current_participants', '3'],
           ['total_participants', '10'],
@@ -71,16 +71,16 @@ void main() {
           ],
           ['p', carla.publicKey, '', 'Participant'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, vivo))[2], isTrue);
-    final enVivo = await cLector.siguiente();
-    expect(enVivo[0], 'EVENT');
-    expect(enVivo[2]['id'], vivo.id);
-    print('en vivo 30311: ${enVivo[2]['tags']}');
-    cLector.enviar(['CLOSE', 'vivos']);
+        createdAt: now);
+    expect((await publish(cAna, live))[2], isTrue);
+    final liveReceived = await cReader.next();
+    expect(liveReceived[0], 'EVENT');
+    expect(liveReceived[2]['id'], live.id);
+    print('live 30311: ${liveReceived[2]['tags']}');
+    cReader.send(['CLOSE', 'vivos']);
 
-    // 2) Edición con mismo d: reemplaza; cierre ended.
-    final cierre = Event.create(ana,
+    // 2) Edit with same d: replaces; ended closing.
+    final close = Event.create(ana,
         kind: 30311,
         content: '',
         tags: [
@@ -88,22 +88,22 @@ void main() {
           ['title', 'Charla de relay'],
           ['t', 'nostr'],
           ['recording', 'https://example.com/grabacion.mp4'],
-          ['starts', '$ahora'],
-          ['ends', '${ahora + 3600}'],
+          ['starts', '$now'],
+          ['ends', '${now + 3600}'],
           ['status', 'ended'],
           ['p', ana.publicKey, '', 'Host'],
         ],
-        createdAt: ahora + 10);
-    expect((await publicar(cAna, cierre))[2], isTrue);
-    var r = await pedir(cLector, 'q1', {
+        createdAt: now + 10);
+    expect((await publish(cAna, close))[2], isTrue);
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [30311],
       '#d': ['charla-1']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {cierre.id});
-    print('reemplazo por d: solo queda el cierre');
+    expect(r.events.map((e) => e['id']).toSet(), {close.id});
+    print('replacement by d: only the closing remains');
 
-    // 3) Espacio 30312 + sala 30313 colgando por a.
-    final espacio = Event.create(beto,
+    // 3) Space 30312 + room 30313 hanging by a.
+    final space = Event.create(beto,
         kind: 30312,
         content: '',
         tags: [
@@ -117,9 +117,9 @@ void main() {
           ['p', beto.publicKey, '', 'Owner'],
           ['p', ana.publicKey, '', 'Moderator'],
         ],
-        createdAt: ahora + 20);
-    expect((await publicar(cBeto, espacio))[2], isTrue);
-    final sala = Event.create(beto,
+        createdAt: now + 20);
+    expect((await publish(cBeto, space))[2], isTrue);
+    final room = Event.create(beto,
         kind: 30313,
         content: '',
         tags: [
@@ -132,24 +132,24 @@ void main() {
           ],
           ['title', 'Mesa 1'],
           ['status', 'open'],
-          ['starts', '${ahora + 20}'],
+          ['starts', '${now + 20}'],
           ['p', beto.publicKey, '', 'Host'],
           ['p', carla.publicKey, '', 'Speaker'],
         ],
-        createdAt: ahora + 21);
-    expect((await publicar(cBeto, sala))[2], isTrue);
+        createdAt: now + 21);
+    expect((await publish(cBeto, room))[2], isTrue);
 
-    // 4) Chat 1311 atado por a + presencia 10312 que reemplaza.
+    // 4) Chat 1311 tied by a + presence 10312 replacing.
     final chat = Event.create(carla,
         kind: 1311,
         content: '¡Buenas! Llego justo',
         tags: [
-          ['a', coordVivo, 'wss://relay.example.com'],
+          ['a', coordLive, 'wss://relay.example.com'],
           ['p', ana.publicKey],
         ],
-        createdAt: ahora + 30);
-    expect((await publicar(cCarla, chat))[2], isTrue);
-    final presencia1 = Event.create(carla,
+        createdAt: now + 30);
+    expect((await publish(cCarla, chat))[2], isTrue);
+    final presence1 = Event.create(carla,
         kind: 10312,
         content: '',
         tags: [
@@ -161,9 +161,9 @@ void main() {
           ],
           ['hand', '0'],
         ],
-        createdAt: ahora + 31);
-    expect((await publicar(cCarla, presencia1))[2], isTrue);
-    final presencia2 = Event.create(carla,
+        createdAt: now + 31);
+    expect((await publish(cCarla, presence1))[2], isTrue);
+    final presence2 = Event.create(carla,
         kind: 10312,
         content: '',
         tags: [
@@ -172,94 +172,94 @@ void main() {
           ['muted', '0'],
           ['onstage', '1'],
         ],
-        createdAt: ahora + 32);
-    expect((await publicar(cCarla, presencia2))[2], isTrue);
-    r = await pedir(cLector, 'q2', {
+        createdAt: now + 32);
+    expect((await publish(cCarla, presence2))[2], isTrue);
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [10312],
       'authors': [carla.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {presencia2.id});
-    print('presencia 10312 reemplaza: solo hand=1');
+    expect(r.events.map((e) => e['id']).toSet(), {presence2.id});
+    print('presence 10312 replaces: only hand=1');
 
-    // 5) Filtros #a/#p/#t.
-    r = await pedir(cLector, 'q3', {
+    // 5) #a/#p/#t filters.
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [1311],
-      '#a': [coordVivo]
+      '#a': [coordLive]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {chat.id});
-    r = await pedir(cLector, 'q4', {
+    expect(r.events.map((e) => e['id']).toSet(), {chat.id});
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [30312, 30313],
       '#p': [carla.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {sala.id});
-    r = await pedir(cLector, 'q5', {
+    expect(r.events.map((e) => e['id']).toSet(), {room.id});
+    r = await reqUntilEose(cReader, 'q5', {
       'kinds': [30311],
       '#t': ['nostr']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {cierre.id});
-    print('filtros #a/#p/#t: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {close.id});
+    print('#a/#p/#t filters: OK');
 
-    // 6) Rechazos: forma inválida no se guarda.
+    // 6) Rejections: invalid shape is not stored.
     List<List<String>> base() => [
           ['d', 'rota'],
           ['title', 'Rota'],
           ['status', 'planned'],
-          ['starts', '$ahora'],
+          ['starts', '$now'],
           ['p', ana.publicKey, '', 'Host'],
         ];
-    List<List<String>> sin(String nombre) => [
+    List<List<String>> withoutTag(String name) => [
           for (final t in base())
-            if (t[0] != nombre) t
+            if (t[0] != name) t
         ];
-    List<List<String>> con(List<String> tag) => [...base(), tag];
-    List<List<String>> cambiando(String nombre, List<String> tag) => [
+    List<List<String>> withTag(List<String> tag) => [...base(), tag];
+    List<List<String>> changing(String name, List<String> tag) => [
           for (final t in base())
-            if (t[0] == nombre) tag else t
+            if (t[0] == name) tag else t
         ];
 
-    final invalidos = <(String, int, String, List<List<String>>)>[
-      ('sin d', 30311, '', sin('d')),
-      ('d doble', 30311, '', con(['d', 'otra'])),
-      ('d vacío', 30311, '', cambiando('d', ['d', ''])),
-      ('status roto', 30311, '', cambiando('status', ['status', 'abierto'])),
+    final invalid = <(String, int, String, List<List<String>>)>[
+      ('without d', 30311, '', withoutTag('d')),
+      ('d doble', 30311, '', withTag(['d', 'otra'])),
+      ('d empty', 30311, '', changing('d', ['d', ''])),
+      ('status broken', 30311, '', changing('status', ['status', 'abierto'])),
       (
         'status open en 30311',
         30311,
         '',
-        cambiando('status', ['status', 'open'])
+        changing('status', ['status', 'open'])
       ),
-      ('ends antes que starts', 30311, '', con(['ends', '${ahora - 10}'])),
+      ('ends before starts', 30311, '', withTag(['ends', '${now - 10}'])),
       (
         'starts no numérico',
         30311,
         '',
-        cambiando('starts', ['starts', 'mañana'])
+        changing('starts', ['starts', 'mañana'])
       ),
-      ('conteo roto', 30311, '', con(['current_participants', '-1'])),
+      ('broken count', 30311, '', withTag(['current_participants', '-1'])),
       (
         'actual supera total',
         30311,
         '',
         [
-          ...con(['current_participants', '11']),
+          ...withTag(['current_participants', '11']),
           ['total_participants', '10'],
         ]
       ),
-      ('relays vacío', 30311, '', con(['relays'])),
-      ('relays roto', 30311, '', con(['relays', 'https://relay.example.com'])),
+      ('relays empty', 30311, '', withTag(['relays'])),
+      ('relays broken', 30311, '', withTag(['relays', 'https://relay.example.com'])),
       (
         'relays repetido',
         30311,
         '',
-        con(['relays', 'wss://relay.example.com', 'wss://relay.example.com'])
+        withTag(['relays', 'wss://relay.example.com', 'wss://relay.example.com'])
       ),
-      ('pinned roto', 30311, '', con(['pinned', 'xyz'])),
+      ('pinned broken', 30311, '', withTag(['pinned', 'xyz'])),
       (
         'pinned repetido',
         30311,
         '',
         [
-          ...con(['pinned', 'c' * 64]),
+          ...withTag(['pinned', 'c' * 64]),
           ['pinned', 'c' * 64],
         ]
       ),
@@ -267,29 +267,29 @@ void main() {
         'participante sin rol',
         30311,
         '',
-        con(['p', beto.publicKey, 'wss://relay.example.com'])
+        withTag(['p', beto.publicKey, 'wss://relay.example.com'])
       ),
       (
         'participante hint roto',
         30311,
         '',
-        con(['p', beto.publicKey, 'https://relay.example.com', 'Speaker'])
+        withTag(['p', beto.publicKey, 'https://relay.example.com', 'Speaker'])
       ),
       (
         'participante prueba rota',
         30311,
         '',
-        con(['p', beto.publicKey, '', 'Speaker', 'xyz'])
+        withTag(['p', beto.publicKey, '', 'Speaker', 'xyz'])
       ),
       (
         'participante repetido',
         30311,
         '',
-        con(['p', ana.publicKey, '', 'Speaker'])
+        withTag(['p', ana.publicKey, '', 'Speaker'])
       ),
-      ('image no URL', 30311, '', con(['image', 'portada.jpg'])),
-      ('streaming no URL', 30311, '', con(['streaming', 'vivo'])),
-      ('title duplicado', 30311, '', con(['title', 'Otro'])),
+      ('image not a URL', 30311, '', withTag(['image', 'portada.jpg'])),
+      ('streaming not a URL', 30311, '', withTag(['streaming', 'vivo'])),
+      ('title duplicado', 30311, '', withTag(['title', 'Otro'])),
       (
         'chat sin a',
         1311,
@@ -311,7 +311,7 @@ void main() {
         1311,
         '  ',
         [
-          ['a', coordVivo]
+          ['a', coordLive]
         ]
       ),
       (
@@ -319,8 +319,8 @@ void main() {
         1311,
         'hola',
         [
-          ['a', coordVivo],
-          ['a', coordVivo],
+          ['a', coordLive],
+          ['a', coordLive],
         ]
       ),
       (
@@ -346,7 +346,7 @@ void main() {
         '',
         [
           ['d', 'mesa-rota'],
-          ['a', coordVivo],
+          ['a', coordLive],
           ['status', 'open'],
         ]
       ),
@@ -360,21 +360,21 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, kind, content, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, kind, content, tags) = invalid[i];
       final ev = Event.create(ana,
-          kind: kind, content: content, tags: tags, createdAt: ahora + 100 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-53'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          kind: kind, content: content, tags: tags, createdAt: now + 100 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-53'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q6', {
+    r = await reqUntilEose(cReader, 'q6', {
       'kinds': [30311, 30312, 30313, 1311, 10312]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {cierre.id, espacio.id, sala.id, chat.id, presencia2.id});
+    expect(r.events.map((e) => e['id']).toSet(),
+        {close.id, space.id, room.id, chat.id, presence2.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

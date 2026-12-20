@@ -22,7 +22,7 @@ import 'relay_url.dart';
 /// Whether [value] is empty after `trim`, scanned without
 /// copying it. The character set is exactly Dart's `trim`
 /// set, swept against `trim().isEmpty` over the whole BMP
-/// (.tmp/bench_badge1813.dart).
+/// (external bench).
 bool _isBlank(String value) {
   for (var i = 0; i < value.length; i++) {
     final c = value.codeUnitAt(i);
@@ -205,7 +205,7 @@ String? _imageFailure(List<String> tag) {
 /// ~2.42 -> ~0.63 us, an award with one hinted `p`
 /// ~4.65 -> ~0.89 us, ten hinted `p` ~20.3 -> ~3.3 us and
 /// a profile with five hinted pairs ~19.7 -> ~3.8 us, AOT,
-/// alternating rounds (.tmp/bench_badge1813.dart, which
+/// alternating rounds (external bench, which
 /// also sweeps old against new over 126,231 cases with the
 /// same reasons).
 String? invalidBadgeReason(Event event) {

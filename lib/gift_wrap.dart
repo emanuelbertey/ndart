@@ -57,7 +57,7 @@ List<String> giftWrapRecipients(Event event) => [
 // the hex64 RegExp plus Uri.tryParse per `p` tag made a
 // one-recipient wrap with hint cost ~2.16 us to validate
 // against ~0.55 us scanned, AOT, alternating rounds
-// (.tmp/bench_giftwrap1713.dart, which also sweeps old
+// (external bench, which also sweeps old
 // against new over 61895 cases). Acceptance is unchanged:
 // hints outside the common shape fall back to Uri.tryParse.
 

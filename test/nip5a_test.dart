@@ -1,22 +1,22 @@
-/// Test NIP-5A por WebSocket: sitios estáticos (nsites).
-/// Raíz kind 15128 con el ejemplo de la spec (path/x
-/// aggregate/app/server/title/description/source) en vivo,
-/// nombrado kind 35128 `blog`, copia con `a`+`A`, snapshot
-/// kind 5128 de la raíz y de la copia (con `A`), reemplazo
-/// de raíz y de nombrado por autor+`d`, REQ por `#d`, por
-/// `#x` agregado y por `#a`. El agregado se recomputa acá
-/// desde la spec (líneas `<hash> <ruta>` ordenadas, SHA-256)
-/// sin usar el código del relay. Rechazos sin guardar ni
-/// pisar el manifiesto válido: `d` en raíz/snapshot, `d`
-/// ausente/mayúscula/largo/con `-` final/duplicado en
-/// nombrado, sin `path`, ruta relativa/sin extensión/con
-/// `..`/repetida, hash corto/en mayúscula, `x` sin marca
-/// aggregate/que no coincide/duplicado, snapshot sin `x`/
-/// sin `a`/`a` a otro kind, copia solo con `a` o solo con
-/// `A`/a sí misma, `server` no http(s)/repetido, `title`
-/// duplicado, `source` http pelado, `app` sin relay/con
-/// coordenada no direccionable/repetido. NIP-11 declara 5A
-/// en extensiones (no 65/66).
+/// NIP-5A test over WebSocket: static sites (nsites).
+/// Root kind 15128 with the spec example (path/x
+/// aggregate/app/server/title/description/source) live,
+/// named kind 35128 `blog`, copy with `a`+`A`, snapshot
+/// kind 5128 of the root and of the copy (with `A`), replacement
+/// of root and named by author+`d`, REQ by `#d`, by
+/// aggregate `#x` and by `#a`. The aggregate is recomputed here
+/// from the spec (sorted `<hash> <path>` lines, SHA-256)
+/// without using relay code. Rejections without storing or
+/// clobbering the valid manifest: `d` in root/snapshot, `d`
+/// absent/uppercase/long/with trailing `-`/duplicate in
+/// named, without `path`, relative path/without extension/with
+/// `..`/repeated, short/uppercase hash, `x` without aggregate
+/// mark/not matching/duplicate, snapshot without `x`/
+/// without `a`/`a` to another kind, copy only with `a` or only with
+/// `A`/a to itself, non-http(s)/repeated `server`, duplicate
+/// `title`, bare http `source`, `app` without relay/with
+/// non-addressable coordinate/repeated. NIP-11 declares 5A
+/// in extensions (not 65/66).
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -24,7 +24,7 @@ import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 const hashIndex =
     '186ea5fd14e88fd1ac49351759e7ab906fa94892002b60bf7f5a428f28ca1c99';
@@ -33,54 +33,54 @@ const hashAbout =
 const hashFavicon =
     'fedcba0987654321fedcba0987654321fedcba0987654321fedcba0987654321';
 
-String agregado(List<List<String>> paths) {
-  final lineas = [for (final t in paths) '${t[2]} ${t[1]}\n']..sort();
-  return sha256.convert(utf8.encode(lineas.join())).toString();
+String added(List<List<String>> paths) {
+  final lines = [for (final t in paths) '${t[2]} ${t[1]}\n']..sort();
+  return sha256.convert(utf8.encode(lines.join())).toString();
 }
 
 void main() {
-  test('NIP-5A: manifiestos nsite 15128/35128 y snapshot 5128', () async {
-    final rt = await levantar();
+  test('NIP-5A: nsite manifests 15128/35128 and snapshot 5128', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();
-    final lector = await rt.conectar();
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cCarla = await rt.conectar();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final reader = await rt.connect();
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cCarla = await rt.connect();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    lector.enviar([
+    reader.send([
       'REQ',
       'vivo',
       {
         'kinds': [15128, 35128, 5128]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    Future<Event> enVivo(Event ev, dynamic conn) async {
-      expect((await publicar(conn, ev))[2], isTrue,
+    Future<Event> liveReceived(Event ev, dynamic conn) async {
+      expect((await publish(conn, ev))[2], isTrue,
           reason: 'kind ${ev.kind} ${ev.tags}');
-      final m = await lector.siguiente();
+      final m = await reader.next();
       expect(m[0], 'EVENT');
       expect(m[2]['id'], ev.id);
       return ev;
     }
 
-    final pathsRaiz = [
+    final pathsRoot = [
       ['path', '/index.html', hashIndex],
       ['path', '/about.html', hashAbout],
       ['path', '/favicon.ico', hashFavicon],
     ];
-    final agregadoRaiz = agregado(pathsRaiz);
+    final addedRoot = added(pathsRoot);
 
-    // Ejemplo raíz de la spec, con el agregado real.
-    final raiz = await enVivo(
-        Event.create(ana, kind: 15128, content: '', createdAt: ahora, tags: [
-          ...pathsRaiz,
-          ['x', agregadoRaiz, 'aggregate'],
+    // Spec root example, with the real aggregate.
+    final root = await liveReceived(
+        Event.create(ana, kind: 15128, content: '', createdAt: now, tags: [
+          ...pathsRoot,
+          ['x', addedRoot, 'aggregate'],
           ['app', '31990:${ana.publicKey}:my-app', 'wss://relay.example.com'],
           [
             'app',
@@ -94,234 +94,234 @@ void main() {
         ]),
         cAna);
 
-    // Ejemplo nombrado de la spec.
+    // Spec named example.
     final pathsBlog = [
       ['path', '/index.html', hashIndex],
       ['path', '/post.html', hashAbout],
     ];
-    final blog = await enVivo(
+    final blog = await liveReceived(
         Event.create(beto,
             kind: 35128,
             content: '',
-            createdAt: ahora + 1,
+            createdAt: now + 1,
             tags: [
               ['d', 'blog'],
               ...pathsBlog,
-              ['x', agregado(pathsBlog), 'aggregate'],
+              ['x', added(pathsBlog), 'aggregate'],
               ['server', 'https://blossom.example.com'],
               ['title', 'My Blog'],
             ]),
         cBeto);
 
-    // Copia de la raíz de Ana como nombrado de Carla, sin x
-    // (es SHOULD) y con source git nostr://.
-    final coordRaizAna = '15128:${ana.publicKey}:';
-    final copia = await enVivo(
+    // Copy of Ana root as Carla named, without x
+    // (it is SHOULD) and with git nostr:// source.
+    final coordRootAna = '15128:${ana.publicKey}:';
+    final copy = await liveReceived(
         Event.create(carla,
             kind: 35128,
             content: '',
-            createdAt: ahora + 2,
+            createdAt: now + 2,
             tags: [
               ['d', 'copia'],
               ['path', '/index.html', hashIndex],
-              ['a', coordRaizAna, 'wss://relay.example.com'],
-              ['A', coordRaizAna],
+              ['a', coordRootAna, 'wss://relay.example.com'],
+              ['A', coordRootAna],
               ['source', 'nostr://npub1ejemplo/relay.example.com/sitio'],
             ]),
         cCarla);
 
-    // Snapshot de la raíz: mismos path, mismo x, un a.
-    final snapshot = await enVivo(
-        Event.create(ana, kind: 5128, content: '', createdAt: ahora + 3, tags: [
-          ...pathsRaiz,
-          ['x', agregadoRaiz, 'aggregate'],
-          ['a', coordRaizAna],
+    // Root snapshot: same path, same x, one a.
+    final snapshot = await liveReceived(
+        Event.create(ana, kind: 5128, content: '', createdAt: now + 3, tags: [
+          ...pathsRoot,
+          ['x', addedRoot, 'aggregate'],
+          ['a', coordRootAna],
           ['title', 'My Nostr Site'],
         ]),
         cAna);
 
-    // Snapshot de la copia: a a la copia y A al origen.
-    final pathsCopia = [
+    // Copy snapshot: a to the copy and A to the origin.
+    final pathsCopy = [
       ['path', '/index.html', hashIndex],
     ];
-    final snapshotCopia = await enVivo(
+    final snapshotCopy = await liveReceived(
         Event.create(carla,
             kind: 5128,
             content: '',
-            createdAt: ahora + 4,
+            createdAt: now + 4,
             tags: [
-              ...pathsCopia,
-              ['x', agregado(pathsCopia), 'aggregate'],
+              ...pathsCopy,
+              ['x', added(pathsCopy), 'aggregate'],
               ['a', '35128:${carla.publicKey}:copia'],
-              ['A', coordRaizAna],
+              ['A', coordRootAna],
             ]),
         cCarla);
 
-    // Edición de la raíz reemplaza (15128 reemplazable) y la
-    // del nombrado también (autor+d).
-    final pathsRaiz2 = [
+    // Root edit replaces (15128 replaceable) and the
+    // named one too (author+d).
+    final pathsRoot2 = [
       ['path', '/index.html', hashAbout],
     ];
-    final raiz2 = await enVivo(
+    final root2 = await liveReceived(
         Event.create(ana,
             kind: 15128,
             content: '',
-            createdAt: ahora + 5,
+            createdAt: now + 5,
             tags: [
-              ...pathsRaiz2,
-              ['x', agregado(pathsRaiz2), 'aggregate'],
+              ...pathsRoot2,
+              ['x', added(pathsRoot2), 'aggregate'],
             ]),
         cAna);
-    final blog2 = await enVivo(
+    final blog2 = await liveReceived(
         Event.create(beto,
             kind: 35128,
             content: '',
-            createdAt: ahora + 6,
+            createdAt: now + 6,
             tags: [
               ['d', 'blog'],
               ['path', '/index.html', hashFavicon],
             ]),
         cBeto);
-    lector.enviar(['CLOSE', 'vivo']);
-    print('  raíz/nombrado/copia/snapshots/ediciones en vivo');
+    reader.send(['CLOSE', 'vivo']);
+    print('  root/named/copy/snapshots/edits live');
 
-    var r = await pedir(lector, 'raiz', {
+    var r = await reqUntilEose(reader, 'raiz', {
       'kinds': [15128],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [raiz2.id]);
-    r = await pedir(lector, 'por-d', {
+    expect(r.events.map((e) => e['id']), [root2.id]);
+    r = await reqUntilEose(reader, 'por-d', {
       'kinds': [35128],
       '#d': ['blog']
     });
-    expect(r.eventos.map((e) => e['id']), [blog2.id]);
-    r = await pedir(lector, 'por-x', {
-      '#x': [agregadoRaiz]
+    expect(r.events.map((e) => e['id']), [blog2.id]);
+    r = await reqUntilEose(reader, 'por-x', {
+      '#x': [addedRoot]
     });
-    expect(r.eventos.map((e) => e['id']), [snapshot.id],
-        reason: 'la raíz v1 ya fue reemplazada, queda el snapshot');
-    r = await pedir(lector, 'por-a', {
-      '#a': [coordRaizAna]
+    expect(r.events.map((e) => e['id']), [snapshot.id],
+        reason: 'root v1 was already replaced, the snapshot remains');
+    r = await reqUntilEose(reader, 'por-a', {
+      '#a': [coordRootAna]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {copia.id, snapshot.id});
-    r = await pedir(lector, 'snapshots', {
+    expect(r.events.map((e) => e['id']).toSet(), {copy.id, snapshot.id});
+    r = await reqUntilEose(reader, 'snapshots', {
       'kinds': [5128]
     });
     expect(
-        r.eventos.map((e) => e['id']).toSet(), {snapshot.id, snapshotCopia.id});
-    expect(raiz.id, isNot(raiz2.id));
+        r.events.map((e) => e['id']).toSet(), {snapshot.id, snapshotCopy.id});
+    expect(root.id, isNot(root2.id));
     expect(blog.id, isNot(blog2.id));
-    print('  REQ reemplazo, #d, #x agregado, #a, kinds 5128');
+    print('  REQ replacement, #d, aggregate #x, #a, kinds 5128');
 
     List<List<String>> base() => [
           ['path', '/index.html', hashIndex],
         ];
-    final invalidos = <(String, Event)>[];
-    var t = ahora + 10;
-    void mal(String nombre, int kind, List<List<String>> tags,
-        {NostrKeys? autor}) {
-      invalidos.add((
-        nombre,
-        Event.create(autor ?? ana,
+    final invalid = <(String, Event)>[];
+    var t = now + 10;
+    void bad(String name, int kind, List<List<String>> tags,
+        {NostrKeys? author}) {
+      invalid.add((
+        name,
+        Event.create(author ?? ana,
             kind: kind, content: '', tags: tags, createdAt: t++)
       ));
     }
 
-    mal('raíz con d', 15128, [
+    bad('root with d', 15128, [
       ['d', 'sitio'],
       ...base()
     ]);
-    mal('snapshot con d', 5128, [
+    bad('snapshot with d', 5128, [
       ['d', 'v1'],
       ...base(),
-      ['x', agregado(base()), 'aggregate'],
-      ['a', coordRaizAna],
+      ['x', added(base()), 'aggregate'],
+      ['a', coordRootAna],
     ]);
-    mal('nombrado sin d', 35128, base());
-    mal('d mayúscula', 35128, [
+    bad('named without d', 35128, base());
+    bad('d uppercase', 35128, [
       ['d', 'Blog'],
       ...base()
     ]);
-    mal('d de 14', 35128, [
+    bad('d of 14', 35128, [
       ['d', 'abcdefghijklmn'],
       ...base()
     ]);
-    mal('d termina en -', 35128, [
+    bad('d termina en -', 35128, [
       ['d', 'blog-'],
       ...base()
     ]);
-    mal('d duplicado', 35128, [
+    bad('d duplicado', 35128, [
       ['d', 'blog'],
       ['d', 'otro'],
       ...base()
     ]);
-    mal('sin path', 15128, [
+    bad('without path', 15128, [
       ['title', 'Vacío']
     ]);
-    mal('path relativo', 15128, [
+    bad('path relativo', 15128, [
       ['path', 'index.html', hashIndex]
     ]);
-    mal('path sin extensión', 15128, [
+    bad('path without extension', 15128, [
       ['path', '/blog/', hashIndex]
     ]);
-    mal('path archivo sin extensión', 15128, [
+    bad('path file without extension', 15128, [
       ['path', '/LICENSE', hashIndex]
     ]);
-    mal('path con ..', 15128, [
+    bad('path with ..', 15128, [
       ['path', '/../index.html', hashIndex]
     ]);
-    mal('path repetido', 15128, [...base(), ...base()]);
-    mal('hash corto', 15128, [
+    bad('path repetido', 15128, [...base(), ...base()]);
+    bad('hash corto', 15128, [
       ['path', '/index.html', 'abcd']
     ]);
-    mal('hash mayúscula', 15128, [
+    bad('hash uppercase', 15128, [
       ['path', '/index.html', hashIndex.toUpperCase()]
     ]);
-    mal('x sin aggregate', 15128, [
+    bad('x without aggregate', 15128, [
       ...base(),
-      ['x', agregado(base())]
+      ['x', added(base())]
     ]);
-    mal('x no coincide', 15128, [
+    bad('x does not match', 15128, [
       ...base(),
       ['x', hashFavicon, 'aggregate']
     ]);
-    mal('x duplicado', 15128, [
+    bad('x duplicado', 15128, [
       ...base(),
-      ['x', agregado(base()), 'aggregate'],
-      ['x', agregado(base()), 'aggregate'],
+      ['x', added(base()), 'aggregate'],
+      ['x', added(base()), 'aggregate'],
     ]);
-    mal('snapshot sin x', 5128, [
+    bad('snapshot without x', 5128, [
       ...base(),
-      ['a', coordRaizAna]
+      ['a', coordRootAna]
     ]);
-    mal('snapshot sin a', 5128, [
+    bad('snapshot without a', 5128, [
       ...base(),
-      ['x', agregado(base()), 'aggregate']
+      ['x', added(base()), 'aggregate']
     ]);
-    mal('snapshot a a otro kind', 5128, [
+    bad('snapshot a to another kind', 5128, [
       ...base(),
-      ['x', agregado(base()), 'aggregate'],
+      ['x', added(base()), 'aggregate'],
       ['a', '30023:${ana.publicKey}:articulo'],
     ]);
-    mal(
+    bad(
         'copia solo a',
         35128,
         [
           ['d', 'copia2'],
           ...base(),
-          ['a', coordRaizAna],
+          ['a', coordRootAna],
         ],
-        autor: carla);
-    mal(
+        author: carla);
+    bad(
         'copia solo A',
         35128,
         [
           ['d', 'copia3'],
           ...base(),
-          ['A', coordRaizAna],
+          ['A', coordRootAna],
         ],
-        autor: carla);
-    mal(
+        author: carla);
+    bad(
         'copia a sí misma',
         35128,
         [
@@ -330,53 +330,53 @@ void main() {
           ['a', '35128:${carla.publicKey}:copia'],
           ['A', '35128:${carla.publicKey}:copia'],
         ],
-        autor: carla);
-    mal('server ftp', 15128, [
+        author: carla);
+    bad('server ftp', 15128, [
       ...base(),
       ['server', 'ftp://blossom.example.com']
     ]);
-    mal('server repetido', 15128, [
+    bad('server repetido', 15128, [
       ...base(),
       ['server', 'https://blossom.example.com'],
       ['server', 'https://blossom.example.com'],
     ]);
-    mal('title duplicado', 15128, [
+    bad('title duplicado', 15128, [
       ...base(),
       ['title', 'Uno'],
       ['title', 'Dos'],
     ]);
-    mal('source http pelado', 15128, [
+    bad('source http pelado', 15128, [
       ...base(),
       ['source', 'http://github.com/example/sitio']
     ]);
-    mal('app sin relay', 15128, [
+    bad('app without relay', 15128, [
       ...base(),
       ['app', '31990:${ana.publicKey}:my-app']
     ]);
-    mal('app no direccionable', 15128, [
+    bad('app not addressable', 15128, [
       ...base(),
       ['app', '1:${ana.publicKey}:nota', 'wss://relay.example.com']
     ]);
-    mal('app repetido', 15128, [
+    bad('app repetido', 15128, [
       ...base(),
       ['app', '31990:${ana.publicKey}:my-app', 'wss://relay.example.com'],
       ['app', '31990:${ana.publicKey}:my-app', 'wss://otro.example.com'],
     ]);
 
-    for (final (nombre, ev) in invalidos) {
+    for (final (name, ev) in invalid) {
       final conn = ev.pubkey == carla.publicKey ? cCarla : cAna;
-      final ok = await publicar(conn, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-5A'), reason: nombre);
-      print('  rechazo $nombre: ${ok[3]}');
+      final ok = await publish(conn, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-5A'), reason: name);
+      print('  rejection $name: ${ok[3]}');
     }
 
-    // Nada inválido quedó ni pisó la raíz válida.
-    r = await pedir(lector, 'todos', {
+    // Nothing invalid remained nor clobbered the valid root.
+    r = await reqUntilEose(reader, 'todos', {
       'kinds': [15128, 35128, 5128]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {raiz2.id, blog2.id, copia.id, snapshot.id, snapshotCopia.id});
+    expect(r.events.map((e) => e['id']).toSet(),
+        {root2.id, blog2.id, copy.id, snapshot.id, snapshotCopy.id});
 
     final info = await rt.info11();
     print('supported_nip_extensions: '

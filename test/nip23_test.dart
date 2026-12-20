@@ -1,26 +1,26 @@
-/// Test NIP-23 artículos por WebSocket: kind 30023 con d/title/
-/// summary/published_at/t, edición que reemplaza por autor+d,
-/// versión vieja que no pisa, mismo d de otro autor coexiste,
-/// borrador 30024, REQ #d/#t/authors, difusión en vivo y rechazos
-/// (sin d, d duplicado, published_at roto, image no http, t vacío).
-/// NIP-11 declara 23.
+/// NIP-23 articles test over WebSocket: kind 30023 with d/title/
+/// summary/published_at/t, edit replacing by author+d,
+/// old version not clobbering, same d from another author coexists,
+/// draft 30024, REQ #d/#t/authors, live broadcast and rejections
+/// (without d, duplicate d, broken published_at, non-http image, empty t).
+/// NIP-11 declares 23.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-23: artículo 30023 editable y borrador 30024', () async {
-    final rt = await levantar();
+  test('NIP-23: editable 30023 article and 30024 draft', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final lector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final reader = await rt.connect();
 
-    lector.enviar([
+    reader.send([
       'REQ',
       'articulos',
       {
@@ -28,84 +28,84 @@ void main() {
         '#t': ['mate']
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    Event articulo(NostrKeys quien, String contenido, int dt,
+    Event article(NostrKeys who, String content, int dt,
             {String d = 'mate-amargo', List<List<String>> extra = const []}) =>
-        Event.create(quien,
+        Event.create(who,
             kind: 30023,
-            content: contenido,
+            content: content,
             tags: [
               ['d', d],
               ['title', 'El mate amargo'],
               ['summary', 'Guía breve'],
-              ['published_at', '$ahora'],
+              ['published_at', '$now'],
               ['t', 'mate'],
               ['t', 'uruguay'],
               ...extra,
             ],
-            createdAt: ahora + dt);
+            createdAt: now + dt);
 
-    final v1 = articulo(ana, '# Mate\n\nPrimera versión.', 0);
-    expect((await publicar(cAna, v1))[2], isTrue);
-    final vivo = await lector.siguiente();
-    print('en vivo #t=mate: ${vivo[2]['content']}');
-    expect(vivo[2]['id'], v1.id);
+    final v1 = article(ana, '# Mate\n\nPrimera versión.', 0);
+    expect((await publish(cAna, v1))[2], isTrue);
+    final live = await reader.next();
+    print('live #t=mate: ${live[2]['content']}');
+    expect(live[2]['id'], v1.id);
 
-    // Edición: mismo autor + mismo d, más nueva, reemplaza.
-    final v2 = articulo(ana, '# Mate\n\nSegunda versión corregida.', 10);
-    expect((await publicar(cAna, v2))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], v2.id);
-    lector.enviar(['CLOSE', 'articulos']);
+    // Edit: same author + same d, newer, replaces.
+    final v2 = article(ana, '# Mate\n\nSegunda versión corregida.', 10);
+    expect((await publish(cAna, v2))[2], isTrue);
+    expect((await reader.next())[2]['id'], v2.id);
+    reader.send(['CLOSE', 'articulos']);
 
-    // Versión vieja del mismo d: no pisa a la vigente.
-    final vieja = articulo(ana, '# Mate\n\nVersión vieja tardía.', 5);
-    final okVieja = await publicar(cAna, vieja);
-    print('versión vieja: $okVieja');
-    expect(okVieja[3], contains('duplicate'));
+    // Old version of the same d: does not clobber the current one.
+    final old = article(ana, '# Mate\n\nVersión vieja tardía.', 5);
+    final okOld = await publish(cAna, old);
+    print('old version: $okOld');
+    expect(okOld[3], contains('duplicate'));
 
-    // Mismo d, otro autor: coexiste (la coordenada incluye pubkey).
-    final deBeto = articulo(beto, '# Mate de Beto', 11);
-    expect((await publicar(await rt.conectar(), deBeto))[2], isTrue);
+    // Same d, another author: coexists (coordinate includes pubkey).
+    final fromBeto = article(beto, '# Mate de Beto', 11);
+    expect((await publish(await rt.connect(), fromBeto))[2], isTrue);
 
-    // Borrador 30024 de Ana con otro d.
-    final borrador = Event.create(ana,
+    // Ana's 30024 draft with another d.
+    final draft = Event.create(ana,
         kind: 30024,
         content: 'contenido-cifrado-por-el-cliente',
         tags: [
           ['d', 'borrador-mate'],
           ['title', 'Borrador'],
         ],
-        createdAt: ahora + 12);
-    expect((await publicar(cAna, borrador))[2], isTrue);
+        createdAt: now + 12);
+    expect((await publish(cAna, draft))[2], isTrue);
 
-    var r = await pedir(lector, 'q-d', {
+    var r = await reqUntilEose(reader, 'q-d', {
       'kinds': [30023],
       '#d': ['mate-amargo']
     });
     print('#d=mate-amargo: '
-        '${r.eventos.map((e) => e['content']).toList()}');
-    expect(r.eventos.map((e) => e['id']).toSet(), {v2.id, deBeto.id},
-        reason: 'solo la última versión de Ana y la de Beto');
-    final vigente = r.eventos.firstWhere((e) => e['id'] == v2.id);
-    expect(vigente['tags'], contains(equals(['title', 'El mate amargo'])));
-    expect(vigente['tags'], contains(equals(['published_at', '$ahora'])));
+        '${r.events.map((e) => e['content']).toList()}');
+    expect(r.events.map((e) => e['id']).toSet(), {v2.id, fromBeto.id},
+        reason: 'only Ana last version and Beto one');
+    final current = r.events.firstWhere((e) => e['id'] == v2.id);
+    expect(current['tags'], contains(equals(['title', 'El mate amargo'])));
+    expect(current['tags'], contains(equals(['published_at', '$now'])));
 
-    r = await pedir(lector, 'q-autora', {
+    r = await reqUntilEose(reader, 'q-autora', {
       'kinds': [30023],
       'authors': [ana.publicKey],
       '#t': ['uruguay']
     });
-    expect(r.eventos.map((e) => e['id']), [v2.id]);
+    expect(r.events.map((e) => e['id']), [v2.id]);
 
-    r = await pedir(lector, 'q-borrador', {
+    r = await reqUntilEose(reader, 'q-borrador', {
       'kinds': [30024],
       '#d': ['borrador-mate']
     });
-    expect(r.eventos.map((e) => e['id']), [borrador.id]);
+    expect(r.events.map((e) => e['id']), [draft.id]);
 
-    final rotos = <Event>[
-      Event.create(ana, kind: 30023, content: '# Sin d', createdAt: ahora + 20),
+    final brokenOnes = <Event>[
+      Event.create(ana, kind: 30023, content: '# Sin d', createdAt: now + 20),
       Event.create(ana,
           kind: 30023,
           content: '# Dos d',
@@ -113,11 +113,11 @@ void main() {
             ['d', 'uno'],
             ['d', 'dos'],
           ],
-          createdAt: ahora + 21),
-      articulo(ana, '# Fecha rota', 22, d: 'fecha', extra: [
+          createdAt: now + 21),
+      article(ana, '# Fecha rota', 22, d: 'fecha', extra: [
         ['published_at', 'ayer']
       ]),
-      articulo(ana, '# Imagen rota', 23, d: 'imagen', extra: [
+      article(ana, '# Imagen rota', 23, d: 'imagen', extra: [
         ['image', 'ftp://ejemplo.test/x.png']
       ]),
       Event.create(ana,
@@ -127,19 +127,19 @@ void main() {
             ['d', 'tema'],
             ['t', ''],
           ],
-          createdAt: ahora + 24),
+          createdAt: now + 24),
       Event.create(ana,
           kind: 30024,
           content: '   ',
           tags: [
             ['d', 'vacio']
           ],
-          createdAt: ahora + 25),
+          createdAt: now + 25),
     ];
-    // published_at duplicado también es rechazo: el helper ya pone uno.
-    for (final roto in rotos) {
-      final ok = await publicar(cAna, roto);
-      print('rechazado kind ${roto.kind}: $ok');
+    // Duplicate published_at is also a rejection: the helper already sets one.
+    for (final broken in brokenOnes) {
+      final ok = await publish(cAna, broken);
+      print('rejected kind ${broken.kind}: $ok');
       expect(ok[2], isFalse);
       expect(ok[3], contains('NIP-23'));
     }

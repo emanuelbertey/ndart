@@ -1,18 +1,18 @@
-/// Test NIP-64 por WebSocket: ajedrez kind 64 con PGN en
-/// content (ejemplos de la spec: `*`, `1. e4 *`, Fischer vs
-/// Spassky con tag alt, base de dos partidas estilo lichess;
-/// variante con NAG/glifo/comentarios, enroque con ceros y
-/// promoción sin `=`), en vivo y por REQ. Rechazos sin
-/// guardar: content vacío, sin marcador de resultado, jugada
-/// que no es SAN, tag mal formado o repetido, Result que no
-/// coincide o no es resultado, variante/comentario sin
-/// cerrar, resultado dentro de variante, tag en medio de las
-/// jugadas. NIP-11 declara 64 (no 65/66).
+/// NIP-64 test over WebSocket: chess kind 64 with PGN in
+/// content (spec examples: `*`, `1. e4 *`, Fischer vs
+/// Spassky with alt tag, lichess-style two-game base;
+/// variant with NAG/glyph/comments, castling with zeros and
+/// promotion without `=`), live and by REQ. Rejections without
+/// storing: empty content, without result marker, move
+/// that is not SAN, malformed or repeated tag, Result not
+/// matching or not a result, unclosed variant/comment,
+/// result inside variant, tag in the middle of the
+/// moves. NIP-11 declares 64 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 const _fischer = '[Event "F/S Return Match"]\n'
     '[Site "Belgrade, Serbia JUG"]\n'
@@ -69,28 +69,28 @@ const _baseLichess = '[Event "Hourly HyperBullet Arena"]\n'
     '27. Bf5 Rf6 28. Qxh7# 1-0';
 
 void main() {
-  test('NIP-64: ajedrez kind 64 con PGN válido', () async {
-    final rt = await levantar();
+  test('NIP-64: chess kind 64 with valid PGN', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'vivo',
       {
         'kinds': [64]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    final validos = <(String, String, List<List<String>>)>[
-      ('desconocida de la spec', '*', []),
-      ('una jugada de la spec', '1. e4 *', []),
+    final valid = <(String, String, List<List<String>>)>[
+      ('unknown from the spec', '*', []),
+      ('one spec move', '1. e4 *', []),
       (
         'Fischer vs Spassky con alt',
         _fischer,
@@ -103,7 +103,7 @@ void main() {
           ['t', 'ajedrez'],
         ]
       ),
-      ('base de dos partidas lichess', _baseLichess, []),
+      ('base of two lichess games', _baseLichess, []),
       (
         'variante, NAG, glifo y comentarios',
         '[White "Ana"]\n[Black "Beto"]\n[Result "*"]\n\n'
@@ -120,67 +120,67 @@ void main() {
       ),
     ];
     final ids = <String>{};
-    for (var i = 0; i < validos.length; i++) {
-      final (nombre, pgn, tags) = validos[i];
+    for (var i = 0; i < valid.length; i++) {
+      final (name, pgn, tags) = valid[i];
       final ev = Event.create(i.isEven ? ana : beto,
-          kind: 64, content: pgn, tags: tags, createdAt: ahora + i);
-      final ok = await publicar(i.isEven ? cAna : cBeto, ev);
-      expect(ok[2], isTrue, reason: '$nombre: $ok');
-      final m = await cLector.siguiente();
-      expect(m[0], 'EVENT', reason: nombre);
-      expect(m[2]['id'], ev.id, reason: nombre);
-      expect(m[2]['content'], pgn, reason: nombre);
+          kind: 64, content: pgn, tags: tags, createdAt: now + i);
+      final ok = await publish(i.isEven ? cAna : cBeto, ev);
+      expect(ok[2], isTrue, reason: '$name: $ok');
+      final m = await cReader.next();
+      expect(m[0], 'EVENT', reason: name);
+      expect(m[2]['id'], ev.id, reason: name);
+      expect(m[2]['content'], pgn, reason: name);
       ids.add(ev.id);
-      print('en vivo $nombre');
+      print('live $name');
     }
-    cLector.enviar(['CLOSE', 'vivo']);
+    cReader.send(['CLOSE', 'vivo']);
 
-    var r = await pedir(cLector, 'q1', {
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [64]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), ids);
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(), ids);
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [64],
       '#t': ['ajedrez']
     });
-    expect(r.eventos, hasLength(1));
-    expect(r.eventos.single['content'], _fischer);
-    print('REQ kind 64: ${ids.length}; por #t ajedrez solo Fischer');
+    expect(r.events, hasLength(1));
+    expect(r.events.single['content'], _fischer);
+    print('REQ kind 64: ${ids.length}; by #t chess only Fischer');
 
-    final invalidos = <(String, String)>[
-      ('content vacío', ''),
+    final invalid = <(String, String)>[
+      ('content empty', ''),
       ('solo espacios', '   \n '),
-      ('sin marcador de resultado', '1. e4 e5 2. Nf3'),
-      ('jugada que no es SAN', '1. e4 hola 2. Nf3 *'),
+      ('without result marker', '1. e4 e5 2. Nf3'),
+      ('move that is not SAN', '1. e4 hola 2. Nf3 *'),
       ('casilla imposible', '1. e9 *'),
       ('pieza imposible', '1. Zz9 *'),
-      ('tag sin comillas', '[White Fischer]\n\n1. e4 *'),
-      ('tag sin cerrar', '[White "Fischer"\n\n1. e4 *'),
+      ('tag without quotes', '[White Fischer]\n\n1. e4 *'),
+      ('unclosed tag', '[White "Fischer"\n\n1. e4 *'),
       ('tag repetido', '[White "Ana"]\n[White "Beto"]\n\n1. e4 *'),
-      ('Result no coincide', '[Result "1-0"]\n\n1. e4 0-1'),
-      ('Result no es resultado', '[Result "gané"]\n\n1. e4 *'),
-      ('variante sin cerrar', '1. e4 (1. d4 d5 *'),
-      ('comentario sin cerrar', '1. e4 {sin cerrar *'),
+      ('Result does not match', '[Result "1-0"]\n\n1. e4 0-1'),
+      ('Result is not a result', '[Result "gané"]\n\n1. e4 *'),
+      ('unclosed variant', '1. e4 (1. d4 d5 *'),
+      ('unclosed comment', '1. e4 {sin cerrar *'),
       ('resultado en variante', '1. e4 (1. d4 1-0) e5 *'),
-      ('tag en medio de jugadas', '1. e4 [White "Ana"] e5 *'),
-      ('tags sin partida', '[White "Ana"]\n[Black "Beto"]'),
-      ('número de jugada cero', '0. e4 *'),
+      ('tag in the middle of moves', '1. e4 [White "Ana"] e5 *'),
+      ('tags without game', '[White "Ana"]\n[Black "Beto"]'),
+      ('move number zero', '0. e4 *'),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, pgn) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, pgn) = invalid[i];
       final ev =
-          Event.create(ana, kind: 64, content: pgn, createdAt: ahora + 100 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-64'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          Event.create(ana, kind: 64, content: pgn, createdAt: now + 100 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-64'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q3', {
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [64]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), ids);
-    print('guardados solo los ${ids.length} válidos');
+    expect(r.events.map((e) => e['id']).toSet(), ids);
+    print('only the ${ids.length} valid ones stored');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

@@ -1,32 +1,32 @@
-/// Test NIP-38 estados por WebSocket: Ana publica `general`
-/// con enlace `r` (llega en vivo por `#d`), después `music`
-/// con `r` spotify: y `expiration` futuro (convive con
-/// general), actualiza `general` (reemplaza por autor+d, el
-/// viejo no se sirve), lo limpia con content vacío (también
-/// reemplaza) y Beto publica con enlace `p` y emoji custom;
-/// filtros `#d`/`#p`/`#r`; rechazos sin guardar (sin d, d
-/// duplicado, d con espacios, dos enlaces, r sin esquema,
-/// p/e/a rotos, hint no ws, emoji roto/repetido, expirado
-/// NIP-40); NIP-11 declara 38 (no 65/66).
+/// NIP-38 statuses test over WebSocket: Ana publishes `general`
+/// with `r` link (arrives live by `#d`), then `music`
+/// with spotify: `r` and future `expiration` (coexists with
+/// general), updates `general` (replaces by author+d, the
+/// old one is not served), clears it with empty content (also
+/// replaces) and Beto publishes with `p` link and custom emoji;
+/// `#d`/`#p`/`#r` filters; rejections without storing (without d, duplicate
+/// d, d with spaces, two links, r without scheme,
+/// broken p/e/a, non-ws hint, broken/repeated emoji, expired
+/// NIP-40); NIP-11 declares 38 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-38: estados general/music, reemplazo y limpieza', () async {
-    final rt = await levantar();
+  test('NIP-38: general/music statuses, replacement and clearing', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    // El lector escucha estados general en vivo por #d.
-    cLector.enviar([
+    // The reader listens to general statuses live by #d.
+    cReader.send([
       'REQ',
       'estados',
       {
@@ -34,9 +34,9 @@ void main() {
         '#d': ['general']
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // 1) general con enlace r (ejemplo de la spec).
+    // 1) general with r link (spec example).
     final general = Event.create(ana,
         kind: 30315,
         content: 'Working on a new project',
@@ -44,64 +44,64 @@ void main() {
           ['d', 'general'],
           ['r', 'https://nostr.world'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, general))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], general.id);
-    print('en vivo estado general: ${vivo[2]['content']}');
-    cLector.enviar(['CLOSE', 'estados']);
+        createdAt: now);
+    expect((await publish(cAna, general))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], general.id);
+    print('live general status: ${live[2]['content']}');
+    cReader.send(['CLOSE', 'estados']);
 
-    // 2) music con r spotify: y expiration futuro: convive.
+    // 2) music with spotify: r and future expiration: coexists.
     final music = Event.create(ana,
         kind: 30315,
         content: 'Intergalactic - Beastie Boys',
         tags: [
           ['d', 'music'],
           ['r', 'spotify:search:Intergalactic%20-%20Beastie%20Boys'],
-          ['expiration', '${ahora + 3600}'],
+          ['expiration', '${now + 3600}'],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cAna, music))[2], isTrue);
-    var r = await pedir(cLector, 'q1', {
+        createdAt: now + 1);
+    expect((await publish(cAna, music))[2], isTrue);
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [30315],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {general.id, music.id});
+    expect(r.events.map((e) => e['id']).toSet(), {general.id, music.id});
 
-    // 3) Actualizar general reemplaza: el viejo no se sirve.
+    // 3) Updating general replaces: the old one is not served.
     final general2 = Event.create(ana,
         kind: 30315,
         content: 'Out of office',
         tags: [
           ['d', 'general']
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cAna, general2))[2], isTrue);
-    r = await pedir(cLector, 'q2', {
+        createdAt: now + 2);
+    expect((await publish(cAna, general2))[2], isTrue);
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [30315],
       '#d': ['general']
     });
-    expect(r.eventos.map((e) => e['id']), [general2.id]);
+    expect(r.events.map((e) => e['id']), [general2.id]);
 
-    // 4) Limpiar: content vacío reemplaza al anterior.
-    final limpio = Event.create(ana,
+    // 4) Clearing: empty content replaces the previous one.
+    final clean = Event.create(ana,
         kind: 30315,
         content: '',
         tags: [
           ['d', 'general']
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cAna, limpio))[2], isTrue);
-    r = await pedir(cLector, 'q3', {
+        createdAt: now + 3);
+    expect((await publish(cAna, clean))[2], isTrue);
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [30315],
       '#d': ['general']
     });
-    expect(r.eventos.single['id'], limpio.id);
-    expect(r.eventos.single['content'], '');
+    expect(r.events.single['id'], clean.id);
+    expect(r.events.single['content'], '');
 
-    // 5) Beto: enlace p a Ana + emoji custom en el contenido.
-    final deBeto = Event.create(beto,
+    // 5) Beto: p link to Ana + custom emoji in content.
+    final fromBeto = Event.create(beto,
         kind: 30315,
         content: 'Con :wave: Ana',
         tags: [
@@ -109,23 +109,23 @@ void main() {
           ['p', ana.publicKey, 'ws://127.0.0.1'],
           ['emoji', 'wave', 'https://example.com/wave.png'],
         ],
-        createdAt: ahora + 4);
-    expect((await publicar(cBeto, deBeto))[2], isTrue);
-    r = await pedir(cLector, 'q4', {
+        createdAt: now + 4);
+    expect((await publish(cBeto, fromBeto))[2], isTrue);
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [30315],
       '#p': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [deBeto.id]);
-    r = await pedir(cLector, 'q5', {
+    expect(r.events.map((e) => e['id']), [fromBeto.id]);
+    r = await reqUntilEose(cReader, 'q5', {
       'kinds': [30315],
       '#r': ['spotify:search:Intergalactic%20-%20Beastie%20Boys']
     });
-    expect(r.eventos.map((e) => e['id']), [music.id]);
-    print('filtros #d/#p/#r + reemplazo + limpieza: OK');
+    expect(r.events.map((e) => e['id']), [music.id]);
+    print('#d/#p/#r filters + replacement + clearing: OK');
 
-    // Rechazos: ninguno se guarda ni pisa el estado válido.
-    final invalidos = <(String, List<List<String>>, String)>[
-      ('sin d', [], 'hola'),
+    // Rejections: none is stored nor clobbers the valid status.
+    final invalid = <(String, List<List<String>>, String)>[
+      ('without d', [], 'hola'),
       (
         'd duplicado',
         [
@@ -208,34 +208,34 @@ void main() {
         ':wave:'
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, tags, content) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, tags, content) = invalid[i];
       final ev = Event.create(ana,
-          kind: 30315, content: content, tags: tags, createdAt: ahora + 10 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-38'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          kind: 30315, content: content, tags: tags, createdAt: now + 10 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-38'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
-    // Expirado: lo corta NIP-40, no entra.
-    final expirado = Event.create(ana,
+    // Expired: NIP-40 cuts it, does not get in.
+    final expired = Event.create(ana,
         kind: 30315,
         content: 'tarde',
         tags: [
           ['d', 'music'],
-          ['expiration', '${ahora - 10}'],
+          ['expiration', '${now - 10}'],
         ],
-        createdAt: ahora + 30);
-    final okExp = await publicar(cAna, expirado);
+        createdAt: now + 30);
+    final okExp = await publish(cAna, expired);
     expect(okExp[2], isFalse);
     expect(okExp[3], contains('NIP-40'));
 
-    // Lo válido sigue intacto tras los rechazos.
-    r = await pedir(cLector, 'q6', {
+    // The valid stuff stays intact after the rejections.
+    r = await reqUntilEose(cReader, 'q6', {
       'kinds': [30315],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {limpio.id, music.id});
+    expect(r.events.map((e) => e['id']).toSet(), {clean.id, music.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

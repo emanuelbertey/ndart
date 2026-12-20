@@ -1,53 +1,53 @@
-/// Test NIP-A3 por WebSocket: destinos de pago `payto`
-/// kind 10133. Ejemplo de la spec en vivo (bitcoin, nano
-/// y tipo desconocido), tipos comunes (`lightning`,
-/// `cashme`, `bip352`), mismo tipo con dos direcciones y
-/// dirección con esquema propio (`bitcoincash:`); la
-/// versión nueva reemplaza a la anterior (reemplazable
-/// por autor) y un 10133 sin `payto` vacía la lista. El
-/// tag también se valida en otro kind (una nota con
-/// `payto` bien formado entra). Rechazos sin guardar ni
-/// pisar la lista válida: tipo en mayúscula / con espacio
-/// / que empieza con dígito / vacío, dirección vacía o
-/// con espacios, tag con elementos de menos o de más y
-/// par exacto repetido. NIP-11 declara A3 en extensiones
-/// (no 65/66).
+/// NIP-A3 test over WebSocket: `payto` payment destinations
+/// kind 10133. Spec example live (bitcoin, nano
+/// and unknown type), common types (`lightning`,
+/// `cashme`, `bip352`), same type with two addresses and
+/// address with its own scheme (`bitcoincash:`); the
+/// new version replaces the previous one (replaceable
+/// by author) and a 10133 without `payto` empties the list. The
+/// tag is also validated in another kind (a note with
+/// well-formed `payto` gets in). Rejections without storing or
+/// clobbering the valid list: uppercase type / with space
+/// / starting with digit / empty, empty address or
+/// with spaces, tag with too few or too many elements and
+/// repeated exact pair. NIP-11 declares A3 in extensions
+/// (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-A3: destinos de pago payto kind 10133', () async {
-    final rt = await levantar();
+  test('NIP-A3: payto payment destinations kind 10133', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final lector = await rt.conectar();
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final reader = await rt.connect();
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    lector.enviar([
+    reader.send([
       'REQ',
       'vivo',
       {
         'kinds': [10133, 1]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    Future<Event> enVivo(Event ev, dynamic conn) async {
-      expect((await publicar(conn, ev))[2], isTrue);
-      final m = await lector.siguiente();
+    Future<Event> liveReceived(Event ev, dynamic conn) async {
+      expect((await publish(conn, ev))[2], isTrue);
+      final m = await reader.next();
       expect(m[0], 'EVENT');
       expect(m[2]['id'], ev.id);
       return ev;
     }
 
-    // Ejemplo de la spec, tal cual.
-    final spec = await enVivo(
+    // Spec example, as is.
+    final spec = await liveReceived(
         Event.create(ana,
             kind: 10133,
             content: '',
@@ -64,12 +64,12 @@ void main() {
               ],
               ['payto', 'unknowntype', 'l7tbta5b9xze6ckkfc99uohzxd009b0r'],
             ],
-            createdAt: ahora),
+            createdAt: now),
         cAna);
 
-    // Tipos comunes, mismo tipo dos veces con direcciones
-    // distintas y dirección con su esquema (bitcoincash:).
-    final v2 = await enVivo(
+    // Common types, same type twice with distinct
+    // addresses and address with its scheme (bitcoincash:).
+    final v2 = await liveReceived(
         Event.create(ana,
             kind: 10133,
             content: '',
@@ -81,120 +81,120 @@ void main() {
               ['payto', 'bitcoin', 'bc1qsegunda'],
               ['payto', 'bitcoincash', 'bitcoincash:qejemplo'],
             ],
-            createdAt: ahora + 1),
+            createdAt: now + 1),
         cAna);
 
-    // Otro autor convive: el reemplazo es por autor.
-    final deBeto = await enVivo(
+    // Another author coexists: replacement is by author.
+    final fromBeto = await liveReceived(
         Event.create(beto,
             kind: 10133,
             content: '',
             tags: [
               ['payto', 'paypal', 'beto.ejemplo'],
             ],
-            createdAt: ahora + 2),
+            createdAt: now + 2),
         cBeto);
 
-    // El tag se valida donde aparezca: nota con payto ok.
-    final nota = await enVivo(
+    // The tag is validated wherever it appears: note with ok payto.
+    final note = await liveReceived(
         Event.create(ana,
             kind: 1,
             content: 'Si quieren colaborar, acá va mi destino.',
             tags: [
               ['payto', 'lightning', 'ana@ejemplo.com'],
             ],
-            createdAt: ahora + 3),
+            createdAt: now + 3),
         cAna);
-    lector.enviar(['CLOSE', 'vivo']);
+    reader.send(['CLOSE', 'vivo']);
 
-    // Solo la última versión de Ana, no la de la spec.
-    var r = await pedir(lector, 'ana', {
+    // Only Ana last version, not the spec one.
+    var r = await reqUntilEose(reader, 'ana', {
       'kinds': [10133],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [v2.id]);
-    expect(r.eventos.single['tags'], hasLength(6));
-    r = await pedir(lector, 'todos', {
+    expect(r.events.map((e) => e['id']), [v2.id]);
+    expect(r.events.single['tags'], hasLength(6));
+    r = await reqUntilEose(reader, 'todos', {
       'kinds': [10133]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {v2.id, deBeto.id});
+    expect(r.events.map((e) => e['id']).toSet(), {v2.id, fromBeto.id});
     expect(spec.id, isNot(v2.id));
 
-    final invalidos = <(String, Event)>[];
-    var t = ahora + 10;
-    void mal(String nombre, List<List<String>> tags, {int kind = 10133}) {
-      invalidos.add((
-        nombre,
+    final invalid = <(String, Event)>[];
+    var t = now + 10;
+    void bad(String name, List<List<String>> tags, {int kind = 10133}) {
+      invalid.add((
+        name,
         Event.create(ana, kind: kind, content: '', tags: tags, createdAt: t++)
       ));
     }
 
-    mal('tipo en mayúscula', [
+    bad('uppercase type', [
       ['payto', 'Bitcoin', 'bc1qejemplo']
     ]);
-    mal('tipo con espacio', [
+    bad('type with space', [
       ['payto', 'bit coin', 'bc1qejemplo']
     ]);
-    mal('tipo empieza con dígito', [
+    bad('type starts with digit', [
       ['payto', '352bip', 'sp1qejemplo']
     ]);
-    mal('tipo vacío', [
+    bad('empty type', [
       ['payto', '', 'bc1qejemplo']
     ]);
-    mal('dirección vacía', [
+    bad('empty address', [
       ['payto', 'bitcoin', '']
     ]);
-    mal('dirección con espacios', [
+    bad('address with spaces', [
       ['payto', 'paypal', 'ana ejemplo']
     ]);
-    mal('tag incompleto', [
+    bad('tag incompleto', [
       ['payto', 'bitcoin']
     ]);
-    mal('tag con elementos de más', [
+    bad('tag with extra elements', [
       ['payto', 'bitcoin', 'bc1qejemplo', 'extra']
     ]);
-    mal('par exacto repetido', [
+    bad('par exacto repetido', [
       ['payto', 'bitcoin', 'bc1qejemplo'],
       ['payto', 'bitcoin', 'bc1qejemplo'],
     ]);
-    mal(
+    bad(
         'payto mal formado en nota',
         [
           ['payto', 'LIGHTNING', 'ana@ejemplo.com']
         ],
         kind: 1);
 
-    for (final (nombre, ev) in invalidos) {
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-A3'), reason: nombre);
-      print('  rechazo $nombre: ${ok[3]}');
+    for (final (name, ev) in invalid) {
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-A3'), reason: name);
+      print('  rejection $name: ${ok[3]}');
     }
 
-    // Los rechazos no pisaron la lista válida de Ana.
-    r = await pedir(lector, 'ana-sigue', {
+    // The rejections did not clobber Ana valid list.
+    r = await reqUntilEose(reader, 'ana-sigue', {
       'kinds': [10133],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [v2.id]);
+    expect(r.events.map((e) => e['id']), [v2.id]);
 
-    // Vaciar: 10133 sin payto reemplaza y retira destinos.
-    final vacia = Event.create(ana,
-        kind: 10133, content: '', tags: [], createdAt: ahora + 30);
-    expect((await publicar(cAna, vacia))[2], isTrue);
-    r = await pedir(lector, 'ana-vacia', {
+    // Emptying: 10133 without payto replaces and removes destinations.
+    final empty = Event.create(ana,
+        kind: 10133, content: '', tags: [], createdAt: now + 30);
+    expect((await publish(cAna, empty))[2], isTrue);
+    r = await reqUntilEose(reader, 'ana-vacia', {
       'kinds': [10133],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [vacia.id]);
-    expect(r.eventos.single['tags'], isEmpty);
+    expect(r.events.map((e) => e['id']), [empty.id]);
+    expect(r.events.single['tags'], isEmpty);
 
-    // La nota con payto quedó guardada.
-    r = await pedir(lector, 'nota', {
+    // The note with payto was stored.
+    r = await reqUntilEose(reader, 'nota', {
       'kinds': [1],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [nota.id]);
+    expect(r.events.map((e) => e['id']), [note.id]);
 
     final info = await rt.info11();
     print('supported_nip_extensions: '

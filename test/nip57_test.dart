@@ -1,20 +1,20 @@
-/// Test NIP-57 zaps por WebSocket: la nota de Beto trae tags
-/// `zap` de splits (Ana peso 2, Carla peso 1), Ana arma el zap
-/// request kind 9734 (publicarlo en el relay se rechaza: va al
-/// callback LNURL) y el servidor LNURL publica el receipt
-/// kind 9735 con factura BOLT11 real en forma (bech32, campo
-/// `h` = SHA-256 del description, `p` = SHA-256 del preimage,
-/// monto HRP = tag amount), que llega en vivo y se consulta
-/// por `#p`/`#e`; un segundo receipt zapea un artículo por
-/// tag `a`, sin P ni preimage. Rechazos sin guardar: content
-/// no vacío, bolt11 ausente/duplicado/checksum roto/con campo
-/// `d` en vez de `h`, description que no hashea, preimage que
-/// no coincide, description no JSON / no 9734 / firma rota,
-/// request sin relays o con relays http, amount distinto del
-/// de la factura / cero / no entero, lnurl roto, p/P/e/a del
-/// receipt que no coinciden con el request, p roto/duplicado,
-/// preimage corto y tag zap de split roto (peso cero, relay
-/// http, pubkey repetida o rota). NIP-11 declara 57 (no 65/66).
+/// NIP-57 zaps test over WebSocket: Beto note carries zap split
+/// `zap` tags (Ana weight 2, Carla weight 1), Ana builds the zap
+/// request kind 9734 (publishing it in the relay is rejected: it goes to the
+/// LNURL callback) and the LNURL server publishes the receipt
+/// kind 9735 with a real-shaped BOLT11 invoice (bech32, `h` field
+/// = SHA-256 of the description, `p` = SHA-256 of the preimage,
+/// HRP amount = amount tag), arriving live and queried
+/// by `#p`/`#e`; a second receipt zaps an article by
+/// `a` tag, without P or preimage. Rejections without storing: non-empty
+/// content, absent/duplicate bolt11/broken checksum/with `d` field
+/// instead of `h`, description that does not hash, preimage that
+/// does not match, description non-JSON / non-9734 / broken signature,
+/// request without relays or with http relays, amount different from
+/// the invoice / zero / non-integer, broken lnurl, receipt p/P/e/a
+/// not matching the request, broken/duplicate p,
+/// short preimage and broken zap split tag (zero weight, http
+/// relay, repeated or broken pubkey). NIP-11 declares 57 (not 65/66).
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -24,7 +24,7 @@ import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 const _charset = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
 
@@ -43,24 +43,24 @@ List<int> _a5bits(List<int> bytes) {
   return out;
 }
 
-/// Factura BOLT11 de zap: HRP con monto, timestamp, campos
-/// `p` (payment_hash) y `h` (description_hash) —o `d` de
-/// texto si [conDescripcionTexto]— y firma de relleno (el
-/// relay valida forma y hashes, no la firma Lightning).
-String _bolt11(String hrp, String descripcion, List<int> preimage,
-    {bool conDescripcionTexto = false}) {
-  final pago = sha256.convert(preimage).bytes;
-  final hashDesc = sha256.convert(utf8.encode(descripcion)).bytes;
-  List<int> campo(int tipo, List<int> datos5) =>
-      [tipo, datos5.length ~/ 32, datos5.length % 32, ...datos5];
+/// Zap BOLT11 invoice: HRP with amount, timestamp, `p`
+/// (payment_hash) and `h` (description_hash) fields —or text `d`
+/// if [withDescriptionText]— and filler signature (the
+/// relay validates shape and hashes, not the Lightning signature).
+String _bolt11(String hrp, String description, List<int> preimage,
+    {bool withDescriptionText = false}) {
+  final payment = sha256.convert(preimage).bytes;
+  final hashDesc = sha256.convert(utf8.encode(description)).bytes;
+  List<int> field(int type, List<int> data5) =>
+      [type, data5.length ~/ 32, data5.length % 32, ...data5];
   final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-  final datos = <int>[
+  final data = <int>[
     for (var i = 6; i >= 0; i--) (ts >> (5 * i)) & 31,
-    ...campo(1, _a5bits(pago)),
-    if (conDescripcionTexto)
-      ...campo(13, _a5bits(utf8.encode(descripcion)))
+    ...field(1, _a5bits(payment)),
+    if (withDescriptionText)
+      ...field(13, _a5bits(utf8.encode(description)))
     else
-      ...campo(23, _a5bits(hashDesc)),
+      ...field(23, _a5bits(hashDesc)),
     ...List.filled(104, 0),
   ];
   const gen = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
@@ -69,7 +69,7 @@ String _bolt11(String hrp, String descripcion, List<int> preimage,
     ...hrp.codeUnits.map((c) => c >> 5),
     0,
     ...hrp.codeUnits.map((c) => c & 31),
-    ...datos,
+    ...data,
     0,
     0,
     0,
@@ -84,51 +84,51 @@ String _bolt11(String hrp, String descripcion, List<int> preimage,
     }
   }
   final checksum = List.generate(6, (i) => ((chk ^ 1) >> (5 * (5 - i))) & 31);
-  return '$hrp' '1${[...datos, ...checksum].map((v) => _charset[v]).join()}';
+  return '$hrp' '1${[...data, ...checksum].map((v) => _charset[v]).join()}';
 }
 
 void main() {
-  test('NIP-57: receipt en vivo, splits, request rechazado, rechazos',
+  test('NIP-57: live receipt, splits, rejected request, rejections',
       () async {
-    final rt = await levantar();
+    final rt = await start();
     addTearDown(rt.close);
-    final ana = NostrKeys.generate(); // remitente
-    final beto = NostrKeys.generate(); // destinatario
+    final ana = NostrKeys.generate(); // sender
+    final beto = NostrKeys.generate(); // recipient
     final carla = NostrKeys.generate();
-    final servidor = NostrKeys.generate(); // servidor LNURL
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cServidor = await rt.conectar();
-    final cLector = await rt.conectar();
+    final server = NostrKeys.generate(); // LNURL server
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cServer = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'zaps',
       {
         'kinds': [9735]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // Nota de Beto con zap splits: Ana 2, Carla 1.
-    final nota = Event.create(beto,
+    // Beto note with zap splits: Ana 2, Carla 1.
+    final note = Event.create(beto,
         kind: 1,
         content: 'relay en Dart, zaps bienvenidos',
         tags: [
           ['zap', ana.publicKey, 'wss://relay.example.com', '2'],
           ['zap', carla.publicKey, 'wss://relay.example.com', '1'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cBeto, nota))[2], isTrue);
+        createdAt: now);
+    expect((await publish(cBeto, note))[2], isTrue);
 
-    // Zap request de Ana: 1000 millisats a Beto por la nota.
+    // Ana zap request: 1000 millisats to Beto for the note.
     final lnurl = bech32Encode(
         'lnurl', utf8.encode('https://lnurl.example.com/callback'));
     Event request({
       List<List<String>>? tags,
       String content = 'buen relay',
-      int creado = 0,
+      int created = 0,
     }) =>
         Event.create(ana,
             kind: 9734,
@@ -139,171 +139,171 @@ void main() {
                   ['amount', '1000'],
                   ['lnurl', lnurl],
                   ['p', beto.publicKey],
-                  ['e', nota.id],
+                  ['e', note.id],
                 ],
-            createdAt: ahora + creado);
-    final pedido = request(creado: 10);
-    final descripcion = jsonEncode(pedido.toJson());
+            createdAt: now + created);
+    final zapRequest = request(created: 10);
+    final description = jsonEncode(zapRequest.toJson());
 
-    // El request no se publica en relays: va al callback LNURL.
-    final okRequest = await publicar(cAna, pedido);
+    // The request is not published in relays: it goes to the LNURL callback.
+    final okRequest = await publish(cAna, zapRequest);
     expect(okRequest[2], isFalse, reason: '$okRequest');
     expect(okRequest[3], contains('NIP-57'));
-    print('9734 en relay -> $okRequest');
+    print('9734 in relay -> $okRequest');
 
-    // Receipt del servidor LNURL: lnbc10n = 1000 millisats.
+    // LNURL server receipt: lnbc10n = 1000 millisats.
     final preimage = List.generate(32, (i) => i + 1);
-    final factura = _bolt11('lnbc10n', descripcion, preimage);
+    final invoice = _bolt11('lnbc10n', description, preimage);
     List<List<String>> tagsReceipt({
       String? bolt11,
       String? desc,
-      List<List<String>>? resto,
+      List<List<String>>? rest,
     }) =>
         [
-          ['bolt11', bolt11 ?? factura],
-          ['description', desc ?? descripcion],
-          ...(resto ??
+          ['bolt11', bolt11 ?? invoice],
+          ['description', desc ?? description],
+          ...(rest ??
               [
                 ['p', beto.publicKey],
                 ['P', ana.publicKey],
-                ['e', nota.id],
+                ['e', note.id],
                 ['preimage', bytesToHex(preimage)],
               ]),
         ];
-    var reloj = 20;
+    var clock = 20;
     Event receipt({
       String content = '',
       List<List<String>>? tags,
     }) =>
-        Event.create(servidor,
+        Event.create(server,
             kind: 9735,
             content: content,
             tags: tags ?? tagsReceipt(),
-            createdAt: ahora + (reloj += 10));
+            createdAt: now + (clock += 10));
 
-    final recibo = receipt();
-    expect((await publicar(cServidor, recibo))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], recibo.id);
-    print('en vivo receipt 9735 de ${ana.publicKey.substring(0, 8)} '
-        'a ${beto.publicKey.substring(0, 8)}: $factura');
-    cLector.enviar(['CLOSE', 'zaps']);
+    final receiptEvent = receipt();
+    expect((await publish(cServer, receiptEvent))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], receiptEvent.id);
+    print('live receipt 9735 from ${ana.publicKey.substring(0, 8)} '
+        'a ${beto.publicKey.substring(0, 8)}: $invoice');
+    cReader.send(['CLOSE', 'zaps']);
 
-    // Segundo receipt: zapea el artículo de Beto por tag a,
-    // sin P ni preimage, 21000 millisats (lnbc210n).
-    final articulo = Event.create(beto,
+    // Second receipt: zaps Beto article by a tag,
+    // without P or preimage, 21000 millisats (lnbc210n).
+    final article = Event.create(beto,
         kind: 30023,
         content: '# Zaps',
         tags: [
           ['d', 'zaps'],
           ['title', 'Zaps'],
         ],
-        createdAt: ahora + 15);
-    expect((await publicar(cBeto, articulo))[2], isTrue);
+        createdAt: now + 15);
+    expect((await publish(cBeto, article))[2], isTrue);
     final coord = '30023:${beto.publicKey}:zaps';
-    final pedidoArticulo = request(creado: 16, tags: [
+    final requestArticle = request(created: 16, tags: [
       ['relays', 'wss://relay.example.com', 'wss://otro.example.com'],
       ['amount', '21000'],
       ['p', beto.publicKey],
       ['a', coord],
     ]);
-    final descArticulo = jsonEncode(pedidoArticulo.toJson());
-    final reciboArticulo = Event.create(servidor,
+    final descArticle = jsonEncode(requestArticle.toJson());
+    final receiptArticle = Event.create(server,
         kind: 9735,
         content: '',
         tags: [
-          ['bolt11', _bolt11('lnbc210n', descArticulo, List.filled(32, 7))],
-          ['description', descArticulo],
+          ['bolt11', _bolt11('lnbc210n', descArticle, List.filled(32, 7))],
+          ['description', descArticle],
           ['p', beto.publicKey],
           ['a', coord, 'wss://relay.example.com'],
         ],
-        createdAt: ahora + 40);
-    expect((await publicar(cServidor, reciboArticulo))[2], isTrue);
+        createdAt: now + 40);
+    expect((await publish(cServer, receiptArticle))[2], isTrue);
 
-    // Consultas: por destinatario y por nota zapeada.
-    final porP = await pedir(cLector, 'por-p', {
+    // Queries: by recipient and by zapped note.
+    final byP = await reqUntilEose(cReader, 'por-p', {
       'kinds': [9735],
       '#p': [beto.publicKey]
     });
-    expect(porP.eventos.map((e) => e['id']),
-        containsAll([recibo.id, reciboArticulo.id]));
-    final porE = await pedir(cLector, 'por-e', {
+    expect(byP.events.map((e) => e['id']),
+        containsAll([receiptEvent.id, receiptArticle.id]));
+    final byE = await reqUntilEose(cReader, 'por-e', {
       'kinds': [9735],
-      '#e': [nota.id]
+      '#e': [note.id]
     });
-    expect(porE.eventos.map((e) => e['id']), [recibo.id]);
-    final porA = await pedir(cLector, 'por-a', {
+    expect(byE.events.map((e) => e['id']), [receiptEvent.id]);
+    final byA = await reqUntilEose(cReader, 'por-a', {
       'kinds': [9735],
       '#a': [coord]
     });
-    expect(porA.eventos.map((e) => e['id']), [reciboArticulo.id]);
-    // El request rechazado no quedó guardado.
-    final requests = await pedir(cLector, 'requests', {
+    expect(byA.events.map((e) => e['id']), [receiptArticle.id]);
+    // The rejected request was not stored.
+    final requests = await reqUntilEose(cReader, 'requests', {
       'kinds': [9734]
     });
-    expect(requests.eventos, isEmpty);
+    expect(requests.events, isEmpty);
 
-    // Rechazos: receipt bien firmado pero mal formado.
-    String descDe(Event e) => jsonEncode(e.toJson());
-    String facturaDe(String desc, {String hrp = 'lnbc10n'}) =>
+    // Rejections: well-signed but malformed receipt.
+    String descFrom(Event e) => jsonEncode(e.toJson());
+    String invoiceFrom(String desc, {String hrp = 'lnbc10n'}) =>
         _bolt11(hrp, desc, preimage);
-    final sinRelays = descDe(request(creado: 100, tags: [
+    final withoutRelays = descFrom(request(created: 100, tags: [
       ['amount', '1000'],
       ['p', beto.publicKey],
-      ['e', nota.id],
+      ['e', note.id],
     ]));
-    final relaysHttp = descDe(request(creado: 101, tags: [
+    final relaysHttp = descFrom(request(created: 101, tags: [
       ['relays', 'https://relay.example.com'],
       ['amount', '1000'],
       ['p', beto.publicKey],
-      ['e', nota.id],
+      ['e', note.id],
     ]));
-    final amountDistinto = descDe(request(creado: 102, tags: [
+    final amountDifferent = descFrom(request(created: 102, tags: [
       ['relays', 'wss://relay.example.com'],
       ['amount', '2000'],
       ['p', beto.publicKey],
-      ['e', nota.id],
+      ['e', note.id],
     ]));
-    final amountCero = descDe(request(creado: 103, tags: [
+    final amountZero = descFrom(request(created: 103, tags: [
       ['relays', 'wss://relay.example.com'],
       ['amount', '0'],
       ['p', beto.publicKey],
-      ['e', nota.id],
+      ['e', note.id],
     ]));
-    final amountTexto = descDe(request(creado: 104, tags: [
+    final amountText = descFrom(request(created: 104, tags: [
       ['relays', 'wss://relay.example.com'],
       ['amount', 'mil'],
       ['p', beto.publicKey],
-      ['e', nota.id],
+      ['e', note.id],
     ]));
-    final lnurlRoto = descDe(request(creado: 105, tags: [
+    final lnurlBroken = descFrom(request(created: 105, tags: [
       ['relays', 'wss://relay.example.com'],
       ['amount', '1000'],
       ['lnurl', 'lnurl1noesbech32valido'],
       ['p', beto.publicKey],
-      ['e', nota.id],
+      ['e', note.id],
     ]));
-    final noEsRequest = descDe(Event.create(ana,
-        kind: 1, content: 'no soy zap request', createdAt: ahora + 106));
-    final firmaRota = () {
-      final j = pedido.toJson();
+    final notARequest = descFrom(Event.create(ana,
+        kind: 1, content: 'no soy zap request', createdAt: now + 106));
+    final signatureBroken = () {
+      final j = zapRequest.toJson();
       j['sig'] = 'ab' * 64;
       return jsonEncode(j);
     }();
-    final rechazos = <(String, Event)>[
-      ('content no vacío', receipt(content: 'gracias')),
+    final rejections = <(String, Event)>[
+      ('content not empty', receipt(content: 'gracias')),
       (
         'sin bolt11',
         receipt(tags: [
-          ['description', descripcion],
+          ['description', description],
           ['p', beto.publicKey],
         ])
       ),
       (
         'bolt11 duplicado',
         receipt(tags: [
-          ['bolt11', factura],
+          ['bolt11', invoice],
           ...tagsReceipt(),
         ])
       ),
@@ -311,29 +311,29 @@ void main() {
         'bolt11 checksum roto',
         receipt(
             tags: tagsReceipt(
-                // Ojo: si la factura ya terminaba en q, cambiar
-                // por q la dejaba válida (flaky 1/32).
-                bolt11: '${factura.substring(0, factura.length - 1)}'
-                    '${factura.endsWith('q') ? 'p' : 'q'}'))
+                // Careful: if the invoice already ended in q, changing
+                // to q left it valid (flaky 1/32).
+                bolt11: '${invoice.substring(0, invoice.length - 1)}'
+                    '${invoice.endsWith('q') ? 'p' : 'q'}'))
       ),
       (
         'bolt11 con d en vez de h',
         receipt(
             tags: tagsReceipt(
-                bolt11: _bolt11('lnbc10n', descripcion, preimage,
-                    conDescripcionTexto: true)))
+                bolt11: _bolt11('lnbc10n', description, preimage,
+                    withDescriptionText: true)))
       ),
       (
         'description no hashea',
-        receipt(tags: tagsReceipt(desc: '$descripcion '))
+        receipt(tags: tagsReceipt(desc: '$description '))
       ),
       (
         'preimage no coincide',
         receipt(
-            tags: tagsReceipt(resto: [
+            tags: tagsReceipt(rest: [
           ['p', beto.publicKey],
           ['P', ana.publicKey],
-          ['e', nota.id],
+          ['e', note.id],
           ['preimage', 'cd' * 32],
         ]))
       ),
@@ -341,79 +341,79 @@ void main() {
         'description no JSON',
         receipt(
             tags: tagsReceipt(
-                bolt11: facturaDe('esto no es json'), desc: 'esto no es json'))
+                bolt11: invoiceFrom('esto no es json'), desc: 'esto no es json'))
       ),
       (
         'description no 9734',
         receipt(
             tags:
-                tagsReceipt(bolt11: facturaDe(noEsRequest), desc: noEsRequest))
+                tagsReceipt(bolt11: invoiceFrom(notARequest), desc: notARequest))
       ),
       (
         'request firma rota',
         receipt(
-            tags: tagsReceipt(bolt11: facturaDe(firmaRota), desc: firmaRota))
+            tags: tagsReceipt(bolt11: invoiceFrom(signatureBroken), desc: signatureBroken))
       ),
       (
         'request sin relays',
         receipt(
-            tags: tagsReceipt(bolt11: facturaDe(sinRelays), desc: sinRelays))
+            tags: tagsReceipt(bolt11: invoiceFrom(withoutRelays), desc: withoutRelays))
       ),
       (
         'request relays http',
         receipt(
-            tags: tagsReceipt(bolt11: facturaDe(relaysHttp), desc: relaysHttp))
+            tags: tagsReceipt(bolt11: invoiceFrom(relaysHttp), desc: relaysHttp))
       ),
       (
         'amount distinto de la factura',
         receipt(
             tags: tagsReceipt(
-                bolt11: facturaDe(amountDistinto), desc: amountDistinto))
+                bolt11: invoiceFrom(amountDifferent), desc: amountDifferent))
       ),
       (
         'amount cero',
         receipt(
-            tags: tagsReceipt(bolt11: facturaDe(amountCero), desc: amountCero))
+            tags: tagsReceipt(bolt11: invoiceFrom(amountZero), desc: amountZero))
       ),
       (
         'amount no entero',
         receipt(
             tags:
-                tagsReceipt(bolt11: facturaDe(amountTexto), desc: amountTexto))
+                tagsReceipt(bolt11: invoiceFrom(amountText), desc: amountText))
       ),
       (
         'lnurl roto',
         receipt(
-            tags: tagsReceipt(bolt11: facturaDe(lnurlRoto), desc: lnurlRoto))
+            tags: tagsReceipt(bolt11: invoiceFrom(lnurlBroken), desc: lnurlBroken))
       ),
       (
         'p distinto del request',
         receipt(
-            tags: tagsReceipt(resto: [
+            tags: tagsReceipt(rest: [
           ['p', carla.publicKey],
-          ['e', nota.id],
+          ['e', note.id],
         ]))
       ),
       (
         'P distinto del autor',
         receipt(
-            tags: tagsReceipt(resto: [
+            tags: tagsReceipt(rest: [
           ['p', beto.publicKey],
           ['P', carla.publicKey],
-          ['e', nota.id],
+          ['e', note.id],
         ]))
       ),
       (
         'e ausente habiendo en request',
         receipt(
-            tags: tagsReceipt(resto: [
+            tags: tagsReceipt(rest: [
           ['p', beto.publicKey],
         ]))
       ),
       (
         'e distinto del request',
         receipt(
-            tags: tagsReceipt(resto: [
+            tags: tagsReceipt(rest: [
           ['p', beto.publicKey],
           ['e', 'ef' * 32],
         ]))
@@ -421,48 +421,48 @@ void main() {
       (
         'a sin a en request',
         receipt(
-            tags: tagsReceipt(resto: [
+            tags: tagsReceipt(rest: [
           ['p', beto.publicKey],
-          ['e', nota.id],
+          ['e', note.id],
           ['a', coord],
         ]))
       ),
       (
         'p roto',
         receipt(
-            tags: tagsReceipt(resto: [
+            tags: tagsReceipt(rest: [
           ['p', 'xyz'],
-          ['e', nota.id],
+          ['e', note.id],
         ]))
       ),
       (
         'p duplicado',
         receipt(
-            tags: tagsReceipt(resto: [
+            tags: tagsReceipt(rest: [
           ['p', beto.publicKey],
           ['p', beto.publicKey],
-          ['e', nota.id],
+          ['e', note.id],
         ]))
       ),
       (
         'preimage corto',
         receipt(
-            tags: tagsReceipt(resto: [
+            tags: tagsReceipt(rest: [
           ['p', beto.publicKey],
-          ['e', nota.id],
+          ['e', note.id],
           ['preimage', 'abcd'],
         ]))
       ),
     ];
-    for (final (nombre, evento) in rechazos) {
-      final ok = await publicar(cServidor, evento);
-      expect(ok[2], isFalse, reason: '$nombre: $ok');
-      expect(ok[3], contains('NIP-57'), reason: '$nombre: $ok');
+    for (final (name, event) in rejections) {
+      final ok = await publish(cServer, event);
+      expect(ok[2], isFalse, reason: '$name: $ok');
+      expect(ok[3], contains('NIP-57'), reason: '$name: $ok');
     }
-    print('${rechazos.length} receipts rechazados sin guardar');
+    print('${rejections.length} receipts rejected without storing');
 
-    // Tag zap de split roto en una nota común.
-    final splitsRotos = <(String, List<List<String>>)>[
+    // Broken zap split tag in a regular note.
+    final splitsBrokenOnes = <(String, List<List<String>>)>[
       (
         'peso cero',
         [
@@ -501,24 +501,24 @@ void main() {
         ]
       ),
     ];
-    for (final (nombre, tags) in splitsRotos) {
-      final evento = Event.create(beto,
+    for (final (name, tags) in splitsBrokenOnes) {
+      final event = Event.create(beto,
           kind: 1,
-          content: 'split roto: $nombre',
+          content: 'split roto: $name',
           tags: tags,
-          createdAt: ahora + (reloj += 10));
-      final ok = await publicar(cBeto, evento);
-      expect(ok[2], isFalse, reason: 'zap $nombre: $ok');
-      expect(ok[3], contains('NIP-57'), reason: 'zap $nombre: $ok');
+          createdAt: now + (clock += 10));
+      final ok = await publish(cBeto, event);
+      expect(ok[2], isFalse, reason: 'zap $name: $ok');
+      expect(ok[3], contains('NIP-57'), reason: 'zap $name: $ok');
     }
-    print('${splitsRotos.length} tags zap rechazados sin guardar');
+    print('${splitsBrokenOnes.length} zap tags rejected without storing');
 
-    // Nada de lo rechazado quedó guardado: solo los 2 receipts.
-    final guardados = await pedir(cLector, 'guardados', {
+    // Nothing rejected was stored: only the 2 receipts.
+    final stored = await reqUntilEose(cReader, 'guardados', {
       'kinds': [9735]
     });
-    expect(guardados.eventos.map((e) => e['id']).toSet(),
-        {recibo.id, reciboArticulo.id});
+    expect(stored.events.map((e) => e['id']).toSet(),
+        {receiptEvent.id, receiptArticle.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

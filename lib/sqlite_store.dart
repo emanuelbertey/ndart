@@ -103,7 +103,7 @@ class SqliteStore {
   /// protected events, deletions) still applies, in order.
   /// A different signature for the same id never takes this
   /// shortcut and is verified as usual. Measured with
-  /// banco/bench_duplicado.py (10 connections x 50
+  /// an external bench (10 connections x 50
   /// duplicates): 699 duplicates/s re-verifying, 4,340/s
   /// with the shortcut.
   // Cuckoo filter of stored event ids (cuckoo_filter.dart),
@@ -149,7 +149,7 @@ class SqliteStore {
   /// hashes the whole event: 1.9 ms with 1,500 tags and
   /// 40 KB of content, and the shape-validator chain
   /// another 1.4 ms scanning the tags, measured on the
-  /// main thread; banco/bench_duplicado_cadena.py).
+  /// main thread; an external bench).
   /// State- or time-dependent rules (bans, expiration,
   /// protected events, deletions, groups) still apply, in
   /// order. A stored id with any field different never
@@ -157,9 +157,9 @@ class SqliteStore {
   /// where the hash does not match and it is rejected.
   bool isExactDuplicate(Event e) {
     if (!_ids().mightContain(e.id)) return false;
-    final filas = _prepared.rowById.select([e.id]);
-    if (filas.isEmpty) return false;
-    final f = filas.first;
+    final rows = _prepared.rowById.select([e.id]);
+    if (rows.isEmpty) return false;
+    final f = rows.first;
     if (f['pubkey'] != e.pubkey ||
         f['created_at'] != e.createdAt ||
         f['kind'] != e.kind ||
@@ -174,10 +174,10 @@ class SqliteStore {
     // generic comparison below, unchanged.
     final scanned = storedTagsEqual(f['tags'] as String, e.tags);
     if (scanned != null) return scanned;
-    final guardados = jsonDecode(f['tags'] as String) as List;
-    if (guardados.length != e.tags.length) return false;
-    for (var i = 0; i < guardados.length; i++) {
-      final a = guardados[i] as List;
+    final storedTags = jsonDecode(f['tags'] as String) as List;
+    if (storedTags.length != e.tags.length) return false;
+    for (var i = 0; i < storedTags.length; i++) {
+      final a = storedTags[i] as List;
       final b = e.tags[i];
       if (a.length != b.length) return false;
       for (var j = 0; j < a.length; j++) {
@@ -195,7 +195,7 @@ class SqliteStore {
   /// store whose SQL shapes repeat (group/access lookups):
   /// `db.select` re-parses the SQL on every call. Measured
   /// AOT, same binary, alternating rounds
-  /// (.tmp/bench_groupprep0056.dart, in-memory DB, 5,100
+  /// (external bench, in-memory DB, 5,100
   /// events): MAX(created_at) ~8.9 -> ~3.6 us, previous
   /// prefix ~6.4 -> ~3.0 us and the two hidden-group id
   /// selects ~121 -> ~105 us. Same SQL, same rows.

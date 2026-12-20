@@ -48,7 +48,7 @@ void main() {
 
     test('new database asks twice with echo off', () {
       final lines = ['secreta', 'secreta'];
-      final echos = <bool>[];
+      final echoes = <bool>[];
       final labels = <String>[];
       final result = databasePassphrase(
         config: encrypted(),
@@ -57,10 +57,10 @@ void main() {
         hasTerminal: true,
         readLine: () => lines.removeAt(0),
         write: labels.add,
-        setEcho: echos.add,
+        setEcho: echoes.add,
       );
       expect(result, 'secreta');
-      expect(echos, [false, true, false, true]);
+      expect(echoes, [false, true, false, true]);
       expect(labels.first, contains('passphrase'));
     });
 

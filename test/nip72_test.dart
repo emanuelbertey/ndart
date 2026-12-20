@@ -1,85 +1,85 @@
-/// Test NIP-72 por WebSocket: comunidad 34550 (definición
-/// completa de la spec, reemplazo por autor+`d`), post
-/// 1111 de primer nivel con raíz `A`/`K=34550`, aprobación
-/// 4550 de moderador y de cualquiera (la spec deja al
-/// cliente decidir qué aprobaciones honra), aprobación
-/// solo-`a` de un direccionable sin embebido, `e`+`a` con
-/// embebido y cross-post a dos comunidades; filtros `#a`/
-/// `#e`. Rechazos sin guardar: definición sin `d`/duplicado,
-/// `name`/`image`/`p` moderador/`relay` mal formados o
-/// repetidos, y aprobación sin `a` de comunidad, sin post,
-/// `e`/`p`/`k` mal formados o que no coinciden, embebido
-/// ausente con `e`, no JSON, de otro id/autor, con firma
-/// mala o protegido. NIP-11 declara 72 (no 65/66).
+/// NIP-72 test over WebSocket: community 34550 (complete spec
+/// definition, replacement by author+`d`), first-level
+/// 1111 post with root `A`/`K=34550`, moderator and anyone
+/// 4550 approval (the spec leaves to the client
+/// deciding which approvals it honors), `a`-only approval
+/// of an addressable without embedded, `e`+`a` with
+/// embedded and cross-post to two communities; `#a`/
+/// `#e` filters. Rejections without storing: definition without `d`/duplicate,
+/// malformed or repeated `name`/`image`/moderator `p`/`relay`,
+/// and approval without community `a`, without post,
+/// malformed or non-matching `e`/`p`/`k`, embedded
+/// absent with `e`, non-JSON, from another id/author, with bad
+/// signature or protected. NIP-11 declares 72 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-72: comunidades moderadas 34550/4550', () async {
-    final rt = await levantar();
+  test('NIP-72: moderated communities 34550/4550', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final duena = NostrKeys.generate();
+    final owner = NostrKeys.generate();
     final mod = NostrKeys.generate();
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cDuena = await rt.conectar();
-    final cMod = await rt.conectar();
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
-    final coord = '34550:${duena.publicKey}:dart';
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cOwner = await rt.connect();
+    final cMod = await rt.connect();
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
+    final coord = '34550:${owner.publicKey}:dart';
     final coord2 = '34550:${beto.publicKey}:rust';
 
-    List<List<String>> definicion({String nombre = 'Dart en español'}) => [
+    List<List<String>> definition({String name = 'Dart en español'}) => [
           ['d', 'dart'],
-          ['name', nombre],
+          ['name', name],
           ['description', 'Comunidad de Dart y Nostr'],
           ['image', 'https://ejemplo.org/dart.png', '256x256'],
           ['rules', 'Sin spam'],
-          ['p', duena.publicKey, 'wss://relay.ejemplo.org', 'moderator'],
+          ['p', owner.publicKey, 'wss://relay.ejemplo.org', 'moderator'],
           ['p', mod.publicKey, '', 'moderator'],
           ['relay', 'wss://relay.ejemplo.org', 'requests'],
           ['relay', 'wss://relay.ejemplo.org', 'approvals'],
           ['relay', 'wss://otro.ejemplo.org'],
         ];
 
-    // Definición en vivo y guardada.
-    cLector.enviar([
+    // Definition live and stored.
+    cReader.send([
       'REQ',
       'vivo',
       {
         'kinds': [34550]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
-    final def1 = Event.create(duena,
-        kind: 34550, content: '', tags: definicion(), createdAt: ahora);
-    expect((await publicar(cDuena, def1))[2], isTrue);
-    var m = await cLector.siguiente();
+    expect((await cReader.next())[0], 'EOSE');
+    final def1 = Event.create(owner,
+        kind: 34550, content: '', tags: definition(), createdAt: now);
+    expect((await publish(cOwner, def1))[2], isTrue);
+    var m = await cReader.next();
     expect(m[0], 'EVENT');
     expect(m[2]['id'], def1.id);
-    cLector.enviar(['CLOSE', 'vivo']);
+    cReader.send(['CLOSE', 'vivo']);
 
-    // Reemplazo por autor+d: queda solo la versión nueva.
-    final def2 = Event.create(duena,
+    // Replacement by author+d: only the new version remains.
+    final def2 = Event.create(owner,
         kind: 34550,
         content: '',
-        tags: definicion(nombre: 'Dart y Nostr'),
-        createdAt: ahora + 10);
-    expect((await publicar(cDuena, def2))[2], isTrue);
-    var r = await pedir(cLector, 'q-def', {
+        tags: definition(name: 'Dart y Nostr'),
+        createdAt: now + 10);
+    expect((await publish(cOwner, def2))[2], isTrue);
+    var r = await reqUntilEose(cReader, 'q-def', {
       'kinds': [34550],
       '#d': ['dart']
     });
-    expect(r.eventos.map((e) => e['id']), [def2.id]);
+    expect(r.events.map((e) => e['id']), [def2.id]);
 
-    // Segunda comunidad (para cross-post).
+    // Second community (for cross-post).
     final defBeto = Event.create(beto,
         kind: 34550,
         content: '',
@@ -88,26 +88,26 @@ void main() {
           ['name', 'Rust'],
           ['p', beto.publicKey, '', 'moderator'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cBeto, defBeto))[2], isTrue);
+        createdAt: now);
+    expect((await publish(cBeto, defBeto))[2], isTrue);
 
-    // Post de primer nivel NIP-22 acotado a la comunidad.
+    // First-level NIP-22 post scoped to the community.
     final post = Event.create(ana,
         kind: 1111,
         content: '¡Hola!',
         tags: [
           ['A', coord, 'wss://relay.ejemplo.org'],
           ['a', coord, 'wss://relay.ejemplo.org'],
-          ['P', duena.publicKey],
-          ['p', duena.publicKey],
+          ['P', owner.publicKey],
+          ['p', owner.publicKey],
           ['K', '34550'],
           ['k', '34550'],
         ],
-        createdAt: ahora + 20);
-    expect((await publicar(cAna, post))[2], isTrue);
+        createdAt: now + 20);
+    expect((await publish(cAna, post))[2], isTrue);
 
-    // Aprobación del moderador, con el post embebido.
-    final aprobacion = Event.create(mod,
+    // Moderator approval, with the post embedded.
+    final approval = Event.create(mod,
         kind: 4550,
         content: jsonEncode(post.toJson()),
         tags: [
@@ -116,11 +116,11 @@ void main() {
           ['p', ana.publicKey],
           ['k', '1111'],
         ],
-        createdAt: ahora + 21);
-    expect((await publicar(cMod, aprobacion))[2], isTrue);
+        createdAt: now + 21);
+    expect((await publish(cMod, approval))[2], isTrue);
 
-    // Cualquiera puede aprobar; el cliente decide si honra.
-    final aprobacionBeto = Event.create(beto,
+    // Anyone can approve; the client decides whether to honor.
+    final approvalBeto = Event.create(beto,
         kind: 4550,
         content: jsonEncode(post.toJson()),
         tags: [
@@ -130,22 +130,22 @@ void main() {
           ['p', ana.publicKey],
           ['k', '1111'],
         ],
-        createdAt: ahora + 22);
-    expect((await publicar(cBeto, aprobacionBeto))[2], isTrue);
+        createdAt: now + 22);
+    expect((await publish(cBeto, approvalBeto))[2], isTrue);
 
-    // Aprobación solo-a de un direccionable: sin embebido
-    // autoriza cambios futuros; e+a embebe la versión.
-    final articulo = Event.create(ana,
+    // a-only approval of an addressable: without embedded
+    // authorizes future changes; e+a embeds the version.
+    final article = Event.create(ana,
         kind: 30023,
         content: 'Texto',
         tags: [
           ['d', 'guia'],
           ['title', 'Guía'],
         ],
-        createdAt: ahora + 23);
-    expect((await publicar(cAna, articulo))[2], isTrue);
+        createdAt: now + 23);
+    expect((await publish(cAna, article))[2], isTrue);
     final coordArt = '30023:${ana.publicKey}:guia';
-    final aprobacionA = Event.create(mod,
+    final approvalA = Event.create(mod,
         kind: 4550,
         content: '',
         tags: [
@@ -154,78 +154,78 @@ void main() {
           ['p', ana.publicKey],
           ['k', '30023'],
         ],
-        createdAt: ahora + 24);
-    expect((await publicar(cMod, aprobacionA))[2], isTrue);
-    final aprobacionEA = Event.create(mod,
+        createdAt: now + 24);
+    expect((await publish(cMod, approvalA))[2], isTrue);
+    final approvalEA = Event.create(mod,
         kind: 4550,
-        content: jsonEncode(articulo.toJson()),
+        content: jsonEncode(article.toJson()),
         tags: [
           ['a', coord],
           ['a', coordArt],
-          ['e', articulo.id],
+          ['e', article.id],
           ['p', ana.publicKey],
           ['k', '30023'],
         ],
-        createdAt: ahora + 25);
-    expect((await publicar(cMod, aprobacionEA))[2], isTrue);
+        createdAt: now + 25);
+    expect((await publish(cMod, approvalEA))[2], isTrue);
 
-    // Filtros: aprobaciones de la comunidad y del post.
-    r = await pedir(cLector, 'q-apr', {
+    // Filters: community and post approvals.
+    r = await reqUntilEose(cReader, 'q-apr', {
       'kinds': [4550],
       '#a': [coord]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {aprobacion.id, aprobacionBeto.id, aprobacionA.id, aprobacionEA.id});
-    r = await pedir(cLector, 'q-e', {
+    expect(r.events.map((e) => e['id']).toSet(),
+        {approval.id, approvalBeto.id, approvalA.id, approvalEA.id});
+    r = await reqUntilEose(cReader, 'q-e', {
       'kinds': [4550],
       '#e': [post.id]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {aprobacion.id, aprobacionBeto.id});
+    expect(r.events.map((e) => e['id']).toSet(),
+        {approval.id, approvalBeto.id});
 
-    // Rechazos: nada de esto se guarda.
-    final protegido = Event.create(ana,
+    // Rejections: none of this is stored.
+    final protected = Event.create(ana,
         kind: 1,
         content: 'secreto',
         tags: [
           ['-']
         ],
-        createdAt: ahora + 30);
-    final firmaMala = {...post.toJson(), 'sig': '0' * 128};
+        createdAt: now + 30);
+    final signatureBad = {...post.toJson(), 'sig': '0' * 128};
     List<List<String>> aprTags(
-            {List<List<String>>? extra, bool sinComunidad = false}) =>
+            {List<List<String>>? extra, bool withoutCommunity = false}) =>
         [
-          if (!sinComunidad) ['a', coord],
+          if (!withoutCommunity) ['a', coord],
           ['e', post.id],
           ['p', ana.publicKey],
           ['k', '1111'],
           ...?extra,
         ];
-    final invalidos = <(String, Event)>[
+    final invalid = <(String, Event)>[
       (
         'definición sin d',
-        Event.create(duena,
+        Event.create(owner,
             kind: 34550,
             content: '',
             tags: [
               ['name', 'Sin d']
             ],
-            createdAt: ahora + 40)
+            createdAt: now + 40)
       ),
       (
         'definición d duplicado',
-        Event.create(duena,
+        Event.create(owner,
             kind: 34550,
             content: '',
             tags: [
               ['d', 'dart'],
               ['d', 'otra']
             ],
-            createdAt: ahora + 41)
+            createdAt: now + 41)
       ),
       (
         'name duplicado',
-        Event.create(duena,
+        Event.create(owner,
             kind: 34550,
             content: '',
             tags: [
@@ -233,55 +233,55 @@ void main() {
               ['name', 'Uno'],
               ['name', 'Dos']
             ],
-            createdAt: ahora + 42)
+            createdAt: now + 42)
       ),
       (
         'image no URL',
-        Event.create(duena,
+        Event.create(owner,
             kind: 34550,
             content: '',
             tags: [
               ['d', 'x2'],
               ['image', 'dart.png']
             ],
-            createdAt: ahora + 43)
+            createdAt: now + 43)
       ),
       (
         'image dimensiones malas',
-        Event.create(duena,
+        Event.create(owner,
             kind: 34550,
             content: '',
             tags: [
               ['d', 'x3'],
               ['image', 'https://ejemplo.org/d.png', '256']
             ],
-            createdAt: ahora + 44)
+            createdAt: now + 44)
       ),
       (
         'moderador no hex',
-        Event.create(duena,
+        Event.create(owner,
             kind: 34550,
             content: '',
             tags: [
               ['d', 'x4'],
               ['p', 'no-hex', '', 'moderator']
             ],
-            createdAt: ahora + 45)
+            createdAt: now + 45)
       ),
       (
         'moderador marca admin',
-        Event.create(duena,
+        Event.create(owner,
             kind: 34550,
             content: '',
             tags: [
               ['d', 'x5'],
               ['p', mod.publicKey, '', 'admin']
             ],
-            createdAt: ahora + 46)
+            createdAt: now + 46)
       ),
       (
         'moderador repetido',
-        Event.create(duena,
+        Event.create(owner,
             kind: 34550,
             content: '',
             tags: [
@@ -289,33 +289,33 @@ void main() {
               ['p', mod.publicKey, '', 'moderator'],
               ['p', mod.publicKey, '', 'moderator']
             ],
-            createdAt: ahora + 47)
+            createdAt: now + 47)
       ),
       (
         'relay http',
-        Event.create(duena,
+        Event.create(owner,
             kind: 34550,
             content: '',
             tags: [
               ['d', 'x7'],
               ['relay', 'https://relay.ejemplo.org', 'requests']
             ],
-            createdAt: ahora + 48)
+            createdAt: now + 48)
       ),
       (
         'relay marca mala',
-        Event.create(duena,
+        Event.create(owner,
             kind: 34550,
             content: '',
             tags: [
               ['d', 'x8'],
               ['relay', 'wss://relay.ejemplo.org', 'chat']
             ],
-            createdAt: ahora + 49)
+            createdAt: now + 49)
       ),
       (
         'relay repetido',
-        Event.create(duena,
+        Event.create(owner,
             kind: 34550,
             content: '',
             tags: [
@@ -323,15 +323,15 @@ void main() {
               ['relay', 'wss://relay.ejemplo.org', 'requests'],
               ['relay', 'wss://relay.ejemplo.org', 'requests']
             ],
-            createdAt: ahora + 50)
+            createdAt: now + 50)
       ),
       (
         'aprobación sin comunidad',
         Event.create(mod,
             kind: 4550,
             content: jsonEncode(post.toJson()),
-            tags: aprTags(sinComunidad: true),
-            createdAt: ahora + 51)
+            tags: aprTags(withoutCommunity: true),
+            createdAt: now + 51)
       ),
       (
         'comunidad sin d en coordenada',
@@ -339,11 +339,11 @@ void main() {
             kind: 4550,
             content: jsonEncode(post.toJson()),
             tags: [
-              ['a', '34550:${duena.publicKey}:'],
+              ['a', '34550:${owner.publicKey}:'],
               ['e', post.id],
               ['p', ana.publicKey],
             ],
-            createdAt: ahora + 52)
+            createdAt: now + 52)
       ),
       (
         'comunidad repetida',
@@ -353,7 +353,7 @@ void main() {
             tags: aprTags(extra: [
               ['a', coord]
             ]),
-            createdAt: ahora + 53)
+            createdAt: now + 53)
       ),
       (
         'sin e ni a de post',
@@ -364,7 +364,7 @@ void main() {
               ['a', coord],
               ['p', ana.publicKey],
             ],
-            createdAt: ahora + 54)
+            createdAt: now + 54)
       ),
       (
         'e no hex',
@@ -376,7 +376,7 @@ void main() {
               ['e', 'xyz'],
               ['p', ana.publicKey],
             ],
-            createdAt: ahora + 55)
+            createdAt: now + 55)
       ),
       (
         'dos e',
@@ -384,9 +384,9 @@ void main() {
             kind: 4550,
             content: jsonEncode(post.toJson()),
             tags: aprTags(extra: [
-              ['e', articulo.id]
+              ['e', article.id]
             ]),
-            createdAt: ahora + 56)
+            createdAt: now + 56)
       ),
       (
         'sin p autor',
@@ -397,7 +397,7 @@ void main() {
               ['a', coord],
               ['e', post.id],
             ],
-            createdAt: ahora + 57)
+            createdAt: now + 57)
       ),
       (
         'p no hex',
@@ -409,7 +409,7 @@ void main() {
               ['e', post.id],
               ['p', 'ana'],
             ],
-            createdAt: ahora + 58)
+            createdAt: now + 58)
       ),
       (
         'k no numérico',
@@ -422,7 +422,7 @@ void main() {
               ['p', ana.publicKey],
               ['k', 'nota'],
             ],
-            createdAt: ahora + 59)
+            createdAt: now + 59)
       ),
       (
         'k no coincide con a de post',
@@ -435,12 +435,12 @@ void main() {
               ['p', ana.publicKey],
               ['k', '1111'],
             ],
-            createdAt: ahora + 60)
+            createdAt: now + 60)
       ),
       (
         'content vacío con e',
         Event.create(mod,
-            kind: 4550, content: '', tags: aprTags(), createdAt: ahora + 61)
+            kind: 4550, content: '', tags: aprTags(), createdAt: now + 61)
       ),
       (
         'content no JSON',
@@ -448,15 +448,15 @@ void main() {
             kind: 4550,
             content: 'aprobado!',
             tags: aprTags(),
-            createdAt: ahora + 62)
+            createdAt: now + 62)
       ),
       (
         'embebido de otro id',
         Event.create(mod,
             kind: 4550,
-            content: jsonEncode(articulo.toJson()),
+            content: jsonEncode(article.toJson()),
             tags: aprTags(),
-            createdAt: ahora + 63)
+            createdAt: now + 63)
       ),
       (
         'embebido de otro autor que p',
@@ -469,28 +469,28 @@ void main() {
               ['p', beto.publicKey],
               ['k', '1111'],
             ],
-            createdAt: ahora + 64)
+            createdAt: now + 64)
       ),
       (
         'embebido con firma mala',
         Event.create(mod,
             kind: 4550,
-            content: jsonEncode(firmaMala),
+            content: jsonEncode(signatureBad),
             tags: aprTags(),
-            createdAt: ahora + 65)
+            createdAt: now + 65)
       ),
       (
         'embebido protegido',
         Event.create(mod,
             kind: 4550,
-            content: jsonEncode(protegido.toJson()),
+            content: jsonEncode(protected.toJson()),
             tags: [
               ['a', coord],
-              ['e', protegido.id],
+              ['e', protected.id],
               ['p', ana.publicKey],
               ['k', '1'],
             ],
-            createdAt: ahora + 66)
+            createdAt: now + 66)
       ),
       (
         'a de post direccionable sin d',
@@ -502,27 +502,27 @@ void main() {
               ['a', '30023:${ana.publicKey}:'],
               ['p', ana.publicKey],
             ],
-            createdAt: ahora + 67)
+            createdAt: now + 67)
       ),
     ];
-    for (final (nombre, ev) in invalidos) {
-      final ok = await publicar(cMod, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-72'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+    for (final (name, ev) in invalid) {
+      final ok = await publish(cMod, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-72'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    // Solo quedaron los válidos.
-    r = await pedir(cLector, 'q-todo', {
+    // Only the valid ones remained.
+    r = await reqUntilEose(cReader, 'q-todo', {
       'kinds': [34550, 4550]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {
+    expect(r.events.map((e) => e['id']).toSet(), {
       def2.id,
       defBeto.id,
-      aprobacion.id,
-      aprobacionBeto.id,
-      aprobacionA.id,
-      aprobacionEA.id,
+      approval.id,
+      approvalBeto.id,
+      approvalA.id,
+      approvalEA.id,
     });
 
     final info = await rt.info11();

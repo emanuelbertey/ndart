@@ -1,9 +1,9 @@
-/// AUTH NIP-42 gigante se rechaza antes de hashear: el legítimo
-/// trae content vacío y tags relay/challenge, y uno de 110 KB
-/// cobraba serialize + SHA-256 en el hilo principal por cada
-/// intento (banco/bench_auth_grande.py). El tope cubre content,
-/// elementos de tag gigantes y cantidad de tags; el AUTH normal
-/// sigue autenticando.
+/// Oversized NIP-42 AUTH is rejected before hashing: the legitimate one
+/// has empty content and relay/challenge tags, and a 110 KB one
+/// cost serialize + SHA-256 on the main thread per
+/// attempt (banco/bench_auth_grande.py). The cap covers content,
+/// oversized tag elements and tag count; normal AUTH
+/// still authenticates.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -14,10 +14,10 @@ import 'package:ndart/limits.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
-import 'cliente_ws.dart';
+import 'ws_client.dart';
 
 void main() {
-  test('authTooLarge acota content, tags y elementos', () {
+  test('authTooLarge bounds content, tags and elements', () {
     expect(
         authTooLarge('', [
           ['relay', 'ws://127.0.0.1'],
@@ -35,7 +35,7 @@ void main() {
           for (var i = 0; i <= maxTagsAuth; i++) ['t$i', 'v'],
         ]),
         isTrue);
-    // Un solo tag con elementos vacíos sin fin también corta.
+    // A single tag with endless empty elements is also cut.
     expect(
         authTooLarge('', [
           ['x', for (var i = 0; i <= maxAuthTagElements; i++) ''],
@@ -43,62 +43,62 @@ void main() {
         isTrue);
   });
 
-  test('AUTH gigante por WS se rechaza y el normal autentica', () async {
-    final dir = await Directory.systemTemp.createTemp('relay_auth_grande');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(almacen);
+  test('oversized AUTH over WS is rejected and the normal one authenticates', () async {
+    final dir = await Directory.systemTemp.createTemp('relay_auth_oversized');
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final relay = RelayNostr(store);
     await relay.listen(port: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
-    final cliente = ClienteWs(ws);
+    final client = WsClient(ws);
     final ana = NostrKeys.generate();
 
-    cliente.enviar([
+    client.send([
       'REQ',
       'dm',
       {
         'kinds': [1059]
       }
     ]);
-    final desafio = (await cliente.siguiente())[1] as String;
-    await cliente.siguiente(); // CLOSED
+    final challenge = (await client.next())[1] as String;
+    await client.next(); // CLOSED
 
     Event auth(String content, List<List<String>> extra) =>
         Event.create(ana, kind: 22242, content: content, tags: [
           ['relay', 'ws://127.0.0.1'],
-          ['challenge', desafio],
+          ['challenge', challenge],
           ...extra,
         ]);
 
-    // Content de 20 KB con challenge correcto: OK false.
-    cliente.enviar(['AUTH', auth('x' * 20000, const []).toJson()]);
-    var ok = await cliente.siguiente();
+    // 20 KB content with correct challenge: OK false.
+    client.send(['AUTH', auth('x' * 20000, const []).toJson()]);
+    var ok = await client.next();
     expect(ok[0], 'OK', reason: '$ok');
     expect(ok[2], isFalse, reason: '$ok');
     expect(ok[3], contains('demasiado grande'), reason: '$ok');
 
-    // Tag extra gigante: OK false igual.
-    cliente.enviar([
+    // Oversized extra tag: OK false too.
+    client.send([
       'AUTH',
       auth('', [
         ['x', 'y' * 20000]
       ]).toJson()
     ]);
-    ok = await cliente.siguiente();
+    ok = await client.next();
     expect(ok[2], isFalse, reason: '$ok');
     expect(ok[3], contains('demasiado grande'), reason: '$ok');
 
-    // El legítimo autentica.
-    cliente.enviar(['AUTH', auth('', const []).toJson()]);
-    ok = await cliente.siguiente();
+    // The legitimate one authenticates.
+    client.send(['AUTH', auth('', const []).toJson()]);
+    ok = await client.next();
     expect(ok[2], isTrue, reason: '$ok');
 
-    // Y la librería lo rechaza sin WS también.
-    expect(authReasonWithoutSignature(auth('x' * 20000, const []), desafio),
+    // And the library rejects it without WS too.
+    expect(authReasonWithoutSignature(auth('x' * 20000, const []), challenge),
         contains('demasiado grande'));
 
     await ws.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 }

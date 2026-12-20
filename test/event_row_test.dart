@@ -1,20 +1,20 @@
-// La columna `tags` se decodifica directo (array de arrays
-// de strings, lo único que escribe tagsJson) en vez de
-// jsonDecode + toString por valor; todo lo que no tiene
-// exactamente esa forma cae al camino genérico y tiene que
-// dar — o lanzar — lo mismo que antes.
+// The `tags` column is decoded directly (array of arrays
+// of strings, the only thing tagsJson writes) instead of
+// jsonDecode + toString per value; anything without
+// exactly that shape falls to the generic path and must
+// give — or throw — the same as before.
 import 'dart:convert';
 
 import 'package:ndart/event_row.dart';
 import 'package:test/test.dart';
 
-List<List<String>> referencia(String s) => [
+List<List<String>> reference(String s) => [
       for (final t in jsonDecode(s) as List)
         [for (final v in t as List) v.toString()],
     ];
 
-// El dFromTags anterior: jsonDecode completo y primer tag d.
-String referenciaD(String s) {
+// The old dFromTags: full jsonDecode and first d tag.
+String referenceD(String s) {
   for (final t in jsonDecode(s) as List) {
     final tag = t as List;
     if (tag.length >= 2 && tag[0] == 'd') return tag[1] as String;
@@ -23,8 +23,8 @@ String referenciaD(String s) {
 }
 
 void main() {
-  test('decodeStoredTags idéntico a jsonDecode + toString', () {
-    final casos = <List<List<String>>>[
+  test('decodeStoredTags identical to jsonDecode + toString', () {
+    final testCases = <List<List<String>>>[
       [],
       [[]],
       [
@@ -46,12 +46,12 @@ void main() {
         for (var i = 0; i < 50; i++) ['e', '$i'.padLeft(64, '0')],
       ],
     ];
-    for (final tags in casos) {
+    for (final tags in testCases) {
       final s = jsonEncode(tags);
-      expect(decodeStoredTags(s), referencia(s), reason: s);
+      expect(decodeStoredTags(s), reference(s), reason: s);
       expect(decodeStoredTags(s), tags, reason: s);
     }
-    // Con espacios JSON y escapes \u escritos a mano.
+    // With JSON spaces and hand-written \u escapes.
     for (final s in [
       ' [["a"] , [ ]] ',
       r'[["\u00f1\ud83d\ude00"]]',
@@ -59,17 +59,17 @@ void main() {
       '[["a","b"],["c"]]',
       '[[ ]]',
     ]) {
-      expect(decodeStoredTags(s), referencia(s), reason: s);
+      expect(decodeStoredTags(s), reference(s), reason: s);
     }
   });
 
-  test('lo que no es array de strings cae al camino genérico', () {
-    // Números, booleanos y null vuelven como su texto, igual
-    // que con el toString de antes.
+  test('what is not an array of strings falls to the generic path', () {
+    // Numbers, booleans and null come back as their text, same
+    // as with the old toString.
     for (final s in ['[[1,2.5]]', '[[true,null]]', '[["a",3]]']) {
-      expect(decodeStoredTags(s), referencia(s), reason: s);
+      expect(decodeStoredTags(s), reference(s), reason: s);
     }
-    // JSON inválido o de otra forma: lanza lo mismo que antes.
+    // Invalid JSON or another shape: throws the same as before.
     for (final s in [
       '[["a"],]',
       r'[["a\x"]]',
@@ -82,11 +82,11 @@ void main() {
       '',
     ]) {
       expect(() => decodeStoredTags(s), throwsA(anything), reason: s);
-      expect(() => referencia(s), throwsA(anything), reason: s);
+      expect(() => reference(s), throwsA(anything), reason: s);
     }
   });
 
-  test('dIdentifierFromStoredTags idéntico al jsonDecode anterior', () {
+  test('dIdentifierFromStoredTags identical to the old jsonDecode', () {
     for (final s in [
       '[]',
       '[[]]',
@@ -103,15 +103,15 @@ void main() {
       r'[["\u0064","escapado"]]',
       r'[["d","ñ\ud83d\ude00"]]',
       r'[["t","con \"comillas\""],["d","línea\nnueva"]]',
-      // Lo que no es array de strings cae al camino genérico:
-      // el d anterior a un tag raro igual se devuelve, y un
-      // valor d no-string lanza como antes.
+      // What is not an array of strings falls to the generic path:
+      // the d before an odd tag is still returned, and a
+      // non-string d value throws as before.
       '[[1,2]]',
       '[[true,null]]',
       '[["d","x"],[1]]',
       '[[1],["d","x"]]',
     ]) {
-      expect(dIdentifierFromStoredTags(s), referenciaD(s), reason: s);
+      expect(dIdentifierFromStoredTags(s), referenceD(s), reason: s);
     }
     for (final s in [
       '[["d",5]]',
@@ -126,17 +126,17 @@ void main() {
       '',
     ]) {
       expect(() => dIdentifierFromStoredTags(s), throwsA(anything), reason: s);
-      expect(() => referenciaD(s), throwsA(anything), reason: s);
+      expect(() => referenceD(s), throwsA(anything), reason: s);
     }
   });
 
-  test('storedTagsEqual igual que la comparación con jsonDecode', () {
-    // La comparación anterior de isExactDuplicate.
-    bool referenciaIgual(String s, List<List<String>> tags) {
-      final guardados = jsonDecode(s) as List;
-      if (guardados.length != tags.length) return false;
-      for (var i = 0; i < guardados.length; i++) {
-        final a = guardados[i] as List;
+  test('storedTagsEqual same as the jsonDecode comparison', () {
+    // The old isExactDuplicate comparison.
+    bool referenceEqual(String s, List<List<String>> tags) {
+      final stored = jsonDecode(s) as List;
+      if (stored.length != tags.length) return false;
+      for (var i = 0; i < stored.length; i++) {
+        final a = stored[i] as List;
         final b = tags[i];
         if (a.length != b.length) return false;
         for (var j = 0; j < a.length; j++) {
@@ -146,19 +146,19 @@ void main() {
       return true;
     }
 
-    final nota = [
+    final note = [
       ['e', 'a' * 64],
       ['p', 'b' * 64],
       ['t', 'bitcoin'],
     ];
-    // (columna guardada, tags del evento entrante)
-    final casos = <(String, List<List<String>>)>[
+    // (stored column, incoming event tags)
+    final testCases = <(String, List<List<String>>)>[
       ('[]', []),
-      ('[]', nota),
-      (jsonEncode(nota), nota),
-      (jsonEncode(nota), []),
+      ('[]', note),
+      (jsonEncode(note), note),
+      (jsonEncode(note), []),
       (
-        jsonEncode(nota),
+        jsonEncode(note),
         [
           ['e', 'a' * 64],
           ['p', 'b' * 64],
@@ -166,16 +166,16 @@ void main() {
         ]
       ),
       (
-        jsonEncode(nota),
+        jsonEncode(note),
         [
           ['e', 'a' * 64],
           ['p', 'b' * 64],
         ]
       ),
       (
-        jsonEncode(nota),
+        jsonEncode(note),
         [
-          ...nota,
+          ...note,
           ['t', 'extra'],
         ]
       ),
@@ -192,7 +192,7 @@ void main() {
           ['e', 'x']
         ]
       ),
-      // Escapes: el valor escapado compara contra el crudo.
+      // Escapes: the escaped value compares against the raw one.
       (
         r'[["t","con \"comillas\" y \\ barra"],["alt","línea\nnueva"]]',
         [
@@ -220,14 +220,14 @@ void main() {
         ]
       ),
     ];
-    for (final (s, tags) in casos) {
-      expect(storedTagsEqual(s, tags), referenciaIgual(s, tags), reason: s);
+    for (final (s, tags) in testCases) {
+      expect(storedTagsEqual(s, tags), referenceEqual(s, tags), reason: s);
     }
-    // Lo que no es array de arrays de strings devuelve null y
-    // el llamador cae a la comparación genérica: un número
-    // guardado nunca iguala al string entrante, y una cola
-    // malformada tras un valor distinto no se responde antes
-    // de validarla.
+    // What is not an array of arrays of strings returns null and
+    // the caller falls to the generic comparison: a stored
+    // number never equals the incoming string, and a malformed
+    // tail after a different value is not answered before
+    // validating it.
     for (final s in [
       '[[1,2]]',
       '[[true,null]]',
@@ -240,7 +240,7 @@ void main() {
       'null',
       '',
     ]) {
-      expect(storedTagsEqual(s, nota), isNull, reason: s);
+      expect(storedTagsEqual(s, note), isNull, reason: s);
     }
   });
 }

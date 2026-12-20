@@ -5,7 +5,7 @@
 /// extensions; everything else is a search term.
 library;
 
-final _espacios = RegExp(r'\s+');
+final _whitespace = RegExp(r'\s+');
 
 /// The useful terms of a raw `search` string: lowercased,
 /// split on whitespace, deduplicated (first-appearance order)
@@ -24,7 +24,7 @@ List<String> searchTerms(String? search) {
   // paid for compiling it again.
   final terms = <String>[];
   final seen = <String>{};
-  for (final t in search.toLowerCase().split(_espacios)) {
+  for (final t in search.toLowerCase().split(_whitespace)) {
     if (t.isNotEmpty && !t.contains(':') && seen.add(t)) terms.add(t);
   }
   return terms;

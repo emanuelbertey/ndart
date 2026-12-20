@@ -1,25 +1,25 @@
-/// Test NIP-69 por WebSocket: orden P2P kind 38383 (ejemplo
-/// de la spec completo en vivo, orden buy con rango fa y pm
-/// por comas, reemplazo por autor+kind+d al pasar a success,
-/// REQ por #f/#k/#s/#y/#z). Rechazos sin guardar ni pisar lo
-/// válido: content no vacío, falta/duplicado de obligatorio,
-/// k/s/z fuera de enum, f no ISO, amt/fa/premium/bond no
-/// numéricos, rango fa invertido, pm vacío/repetido,
-/// expiration anterior a expires_at, source/rating/g mal
-/// formados. NIP-11 declara 69 (no 65/66).
+/// NIP-69 test over WebSocket: P2P order kind 38383 (complete
+/// spec example live, buy order with fa range and comma
+/// pm, replacement by author+kind+d when moving to success,
+/// REQ by #f/#k/#s/#y/#z). Rejections without storing or clobbering the
+/// valid one: non-empty content, missing/duplicate mandatory,
+/// k/s/z outside enum, non-ISO f, non-numeric amt/fa/premium/bond,
+/// inverted fa range, empty/repeated pm,
+/// expiration before expires_at, malformed source/rating/g.
+/// NIP-11 declares 69 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-69: orden P2P 38383', () async {
-    final rt = await levantar();
+  test('NIP-69: P2P order 38383', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
-    final lector = await rt.conectar();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final reader = await rt.connect();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
     List<List<String>> base() => [
           ['d', 'orden-1'],
@@ -41,35 +41,35 @@ void main() {
           ['name', 'Nakamoto'],
           ['g', 'u4pruydqqvj'],
           ['bond', '0'],
-          ['expires_at', '${ahora + 3600}'],
-          ['expiration', '${ahora + 7200}'],
+          ['expires_at', '${now + 3600}'],
+          ['expiration', '${now + 7200}'],
           ['y', 'lnp2pbot'],
           ['z', 'order'],
         ];
 
-    lector.enviar([
+    reader.send([
       'REQ',
       'vivo',
       {
         'kinds': [38383]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    // Ejemplo de la spec, en vivo.
-    final cAna = await rt.conectar();
-    final ejemplo = Event.create(ana,
-        kind: 38383, content: '', tags: base(), createdAt: ahora);
-    final okEjemplo = await publicar(cAna, ejemplo);
-    expect(okEjemplo[2], isTrue, reason: '$okEjemplo');
-    var m = await lector.siguiente();
+    // Spec example, live.
+    final cAna = await rt.connect();
+    final example = Event.create(ana,
+        kind: 38383, content: '', tags: base(), createdAt: now);
+    final okExample = await publish(cAna, example);
+    expect(okExample[2], isTrue, reason: '$okExample');
+    var m = await reader.next();
     expect(m[0], 'EVENT');
-    expect(m[2]['id'], ejemplo.id);
+    expect(m[2]['id'], example.id);
     expect(m[2]['tags'], contains(equals(['z', 'order'])));
 
-    // Buy con rango fa, pm separado por comas (texto de la
-    // spec) y premium negativo, sin opcionales.
-    final compra = Event.create(ana,
+    // Buy with fa range, comma-separated pm (spec
+    // text) and negative premium, without optionals.
+    final purchase = Event.create(ana,
         kind: 38383,
         content: '',
         tags: [
@@ -83,49 +83,49 @@ void main() {
           ['premium', '-0.5'],
           ['network', 'signet'],
           ['layer', 'onchain'],
-          ['expires_at', '${ahora + 3600}'],
-          ['expiration', '${ahora + 3600}'],
+          ['expires_at', '${now + 3600}'],
+          ['expiration', '${now + 3600}'],
           ['y', 'mostro'],
           ['z', 'order'],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cAna, compra))[2], isTrue);
-    m = await lector.siguiente();
-    expect(m[2]['id'], compra.id);
-    lector.enviar(['CLOSE', 'vivo']);
-    print('en vivo: ejemplo spec y buy con rango fa');
+        createdAt: now + 1);
+    expect((await publish(cAna, purchase))[2], isTrue);
+    m = await reader.next();
+    expect(m[2]['id'], purchase.id);
+    reader.send(['CLOSE', 'vivo']);
+    print('live: spec example and buy with fa range');
 
-    // Reemplazo direccionable: misma d, estado success pisa
-    // al pending.
+    // Addressable replacement: same d, success state clobbers
+    // the pending one.
     final tagsSuccess = base();
     tagsSuccess[3] = ['s', 'success'];
     final success = Event.create(ana,
-        kind: 38383, content: '', tags: tagsSuccess, createdAt: ahora + 2);
-    expect((await publicar(cAna, success))[2], isTrue);
+        kind: 38383, content: '', tags: tagsSuccess, createdAt: now + 2);
+    expect((await publish(cAna, success))[2], isTrue);
 
-    var r = await pedir(lector, 'q1', {
+    var r = await reqUntilEose(reader, 'q1', {
       'kinds': [38383],
       '#f': ['VES']
     });
-    expect(r.eventos.map((e) => e['id']), [success.id]);
-    r = await pedir(lector, 'q2', {
+    expect(r.events.map((e) => e['id']), [success.id]);
+    r = await reqUntilEose(reader, 'q2', {
       'kinds': [38383],
       '#k': ['buy'],
       '#s': ['pending'],
       '#y': ['mostro'],
       '#z': ['order']
     });
-    expect(r.eventos.map((e) => e['id']), [compra.id]);
-    print('REQ #f solo success (reemplazó); #k/#s/#y/#z la buy');
+    expect(r.events.map((e) => e['id']), [purchase.id]);
+    print('REQ #f only success (replaced); #k/#s/#y/#z the buy');
 
-    // Forma inválida: no entra, no se guarda, no pisa.
-    List<List<String>> con(String nombre, List<String>? tag) => [
+    // Invalid shape: does not get in, is not stored, does not clobber.
+    List<List<String>> withTag(String name, List<String>? tag) => [
           for (final t in base())
-            if (t[0] != nombre) t,
+            if (t[0] != name) t,
           if (tag != null) tag,
         ];
-    final invalidos = <(String, List<List<String>>, String)>[
-      ('sin d', con('d', null), ''),
+    final invalid = <(String, List<List<String>>, String)>[
+      ('without d', withTag('d', null), ''),
       (
         'd duplicado',
         [
@@ -134,48 +134,48 @@ void main() {
         ],
         ''
       ),
-      ('sin expiration', con('expiration', null), ''),
-      ('k fuera de enum', con('k', ['k', 'hold']), ''),
-      ('f minúscula', con('f', ['f', 'ves']), ''),
-      ('s fuera de enum', con('s', ['s', 'open']), ''),
-      ('amt decimal', con('amt', ['amt', '1.5']), ''),
-      ('amt negativo', con('amt', ['amt', '-1']), ''),
-      ('fa cero', con('fa', ['fa', '0']), ''),
-      ('fa rango invertido', con('fa', ['fa', '500', '100']), ''),
-      ('fa tres montos', con('fa', ['fa', '1', '2', '3']), ''),
-      ('pm vacío', con('pm', ['pm', '']), ''),
-      ('pm coma vacía', con('pm', ['pm', 'cash,,bank']), ''),
-      ('pm repetido', con('pm', ['pm', 'Cash', 'cash']), ''),
-      ('premium texto', con('premium', ['premium', 'alto']), ''),
-      ('network mayúscula', con('network', ['network', 'Mainnet']), ''),
-      ('z no order', con('z', ['z', 'trade']), ''),
+      ('without expiration', withTag('expiration', null), ''),
+      ('k outside enum', withTag('k', ['k', 'hold']), ''),
+      ('f lowercase', withTag('f', ['f', 'ves']), ''),
+      ('s outside enum', withTag('s', ['s', 'open']), ''),
+      ('amt decimal', withTag('amt', ['amt', '1.5']), ''),
+      ('amt negativo', withTag('amt', ['amt', '-1']), ''),
+      ('fa cero', withTag('fa', ['fa', '0']), ''),
+      ('fa rango invertido', withTag('fa', ['fa', '500', '100']), ''),
+      ('fa tres montos', withTag('fa', ['fa', '1', '2', '3']), ''),
+      ('pm empty', withTag('pm', ['pm', '']), ''),
+      ('pm empty comma', withTag('pm', ['pm', 'cash,,bank']), ''),
+      ('pm repetido', withTag('pm', ['pm', 'Cash', 'cash']), ''),
+      ('premium texto', withTag('premium', ['premium', 'alto']), ''),
+      ('uppercase network', withTag('network', ['network', 'Mainnet']), ''),
+      ('z not order', withTag('z', ['z', 'trade']), ''),
       (
         'expiration antes que expires_at',
-        con('expiration', ['expiration', '${ahora + 60}']),
+        withTag('expiration', ['expiration', '${now + 60}']),
         ''
       ),
-      ('source no URL', con('source', ['source', 't.me/x']), ''),
-      ('rating no JSON', con('rating', ['rating', 'bueno']), ''),
-      ('rating negativo', con('rating', ['rating', '{"a":-1}']), ''),
-      ('g no geohash', con('g', ['g', 'a!']), ''),
-      ('bond decimal', con('bond', ['bond', '0.5']), ''),
-      ('content no vacío', base(), 'vendo sats'),
+      ('source not a URL', withTag('source', ['source', 't.me/x']), ''),
+      ('rating not JSON', withTag('rating', ['rating', 'bueno']), ''),
+      ('rating negativo', withTag('rating', ['rating', '{"a":-1}']), ''),
+      ('g not geohash', withTag('g', ['g', 'a!']), ''),
+      ('bond decimal', withTag('bond', ['bond', '0.5']), ''),
+      ('content not empty', base(), 'vendo sats'),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, tags, content) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, tags, content) = invalid[i];
       final ev = Event.create(ana,
-          kind: 38383, content: content, tags: tags, createdAt: ahora + 10 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-69'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          kind: 38383, content: content, tags: tags, createdAt: now + 10 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-69'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(lector, 'q3', {
+    r = await reqUntilEose(reader, 'q3', {
       'kinds': [38383]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {success.id, compra.id});
-    print('guardadas solo las 2 válidas, success sin pisar');
+    expect(r.events.map((e) => e['id']).toSet(), {success.id, purchase.id});
+    print('only the 2 valid ones stored, success unclobbered');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

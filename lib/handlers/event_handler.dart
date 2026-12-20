@@ -145,10 +145,10 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
   // row, SqliteStore.isExactDuplicate): it already passed
   // hash, signature and shape validators when it came in, so
   // all three are skipped — re-verifying Schnorr saturated the
-  // pool (banco/bench_duplicado.py) and re-hashing plus
+  // pool (external bench) and re-hashing plus
   // re-validating the shape on the main thread cost ~3.3 ms
   // per large duplicate, with the honest OK at 15-19 s in the
-  // middle of a flood (banco/bench_duplicado_cadena.py). It
+  // middle of a flood (external bench). It
   // still enters the chain in arrival order and _procesar
   // applies the state/time rules (bans, expiration, protected,
   // deletion, groups) as with any other event. A stored id
@@ -191,7 +191,7 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
   // shortcut — paid one Schnorr check in the pool per
   // repetition, just like varying the garbage, filling the
   // queue until honest clients were rate-limited
-  // (banco/bench_firma_repetida.py: 846 EVENT/s for the same
+  // (external bench: 846 EVENT/s for the same
   // invalid signature against 919/s varying it, and 531 of
   // 800 repeated ephemerals rejected for a full queue).
   final signatureCache =

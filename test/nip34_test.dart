@@ -1,29 +1,29 @@
-/// Test NIP-34 por WebSocket: anuncio de repo 30617 (web/
-/// clone/relays/maintainers/r euc/t) y estado 30618 (refs/
-/// HEAD) en vivo, edición que reemplaza por autor+`d`, patch
-/// 1617 root con commit/committer, PR 1618 + actualización
-/// 1619, issue 1621 con etiqueta libre, comentario NIP-22
-/// 1111 sobre el issue, estados 1631 aplicado (q/merge-commit/
-/// applied-as-commits) y 1632 cerrado, lista grasp 10317 que
-/// reemplaza; filtros `#a`/`#d`/`#r`/`#e`. Rechazos sin
-/// guardar por cada kind. NIP-11 declara 34 (no 65/66).
+/// NIP-34 test over WebSocket: repo announcement 30617 (web/
+/// clone/relays/maintainers/r euc/t) and state 30618 (refs/
+/// HEAD) live, edit replacing by author+`d`, root patch
+/// 1617 with commit/committer, PR 1618 + update
+/// 1619, issue 1621 with free label, NIP-22 comment
+/// 1111 on the issue, statuses 1631 applied (q/merge-commit/
+/// applied-as-commits) and 1632 closed, grasp list 10317 that
+/// replaces; `#a`/`#d`/`#r`/`#e` filters. Rejections without
+/// storing for each kind. NIP-11 declares 34 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
-import 'cliente_ws.dart';
+import 'relay_helper.dart';
+import 'ws_client.dart';
 
 void main() {
-  test('NIP-34: git (repo, patch, PR, issue, estados)', () async {
-    final rt = await levantar();
+  test('NIP-34: git (repo, patch, PR, issue, statuses)', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final ana = NostrKeys.generate(); // mantenedora
-    final beto = NostrKeys.generate(); // contribuidor
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final ana = NostrKeys.generate(); // maintainer
+    final beto = NostrKeys.generate(); // contributor
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
     const euc = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     const tip = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
@@ -31,23 +31,23 @@ void main() {
     const merge = 'dddddddddddddddddddddddddddddddddddddddd';
     final coord = '30617:${ana.publicKey}:ndart';
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'vivo',
       {
         'kinds': [30617, 30618, 1617, 1618, 1619, 1621, 1630, 1631, 1632, 10317]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    Future<void> enVivo(Event e, ClienteWs c) async {
-      expect((await publicar(c, e))[2], isTrue, reason: 'kind ${e.kind}');
-      final m = await cLector.siguiente();
+    Future<void> liveReceived(Event e, WsClient c) async {
+      expect((await publish(c, e))[2], isTrue, reason: 'kind ${e.kind}');
+      final m = await cReader.next();
       expect(m[0], 'EVENT');
-      expect(m[2]['id'], e.id, reason: 'kind ${e.kind} en vivo');
+      expect(m[2]['id'], e.id, reason: 'kind ${e.kind} live');
     }
 
-    // Anuncio completo del ejemplo de la spec.
+    // Complete announcement from the spec example.
     final repo = Event.create(ana,
         kind: 30617,
         content: '',
@@ -66,11 +66,11 @@ void main() {
           ['maintainers', beto.publicKey],
           ['t', 'nostr'],
         ],
-        createdAt: ahora);
-    await enVivo(repo, cAna);
+        createdAt: now);
+    await liveReceived(repo, cAna);
 
-    // Estado del repo: refs + HEAD.
-    final estadoRepo = Event.create(ana,
+    // Repo state: refs + HEAD.
+    final stateRepo = Event.create(ana,
         kind: 30618,
         content: '',
         tags: [
@@ -79,10 +79,10 @@ void main() {
           ['refs/tags/v0.1', euc],
           ['HEAD', 'ref: refs/heads/main'],
         ],
-        createdAt: ahora + 1);
-    await enVivo(estadoRepo, cAna);
+        createdAt: now + 1);
+    await liveReceived(stateRepo, cAna);
 
-    // Patch root con commit/committer/pgp vacío.
+    // Root patch with commit/committer/empty pgp.
     final patch = Event.create(beto,
         kind: 1617,
         content: 'From abc Mon Sep 17 00:00:00 2001\n'
@@ -96,12 +96,12 @@ void main() {
           ['commit', tip],
           ['parent-commit', euc],
           ['commit-pgp-sig', ''],
-          ['committer', 'Beto', 'beto@example.com', '$ahora', '-180'],
+          ['committer', 'Beto', 'beto@example.com', '$now', '-180'],
         ],
-        createdAt: ahora + 2);
-    await enVivo(patch, cBeto);
+        createdAt: now + 2);
+    await liveReceived(patch, cBeto);
 
-    // PR + actualización del tip.
+    // PR + tip update.
     final pr = Event.create(beto,
         kind: 1618,
         content: 'Propongo esto',
@@ -116,8 +116,8 @@ void main() {
           ['branch-name', 'mejora'],
           ['merge-base', euc],
         ],
-        createdAt: ahora + 3);
-    await enVivo(pr, cBeto);
+        createdAt: now + 3);
+    await liveReceived(pr, cBeto);
 
     final prUpdate = Event.create(beto,
         kind: 1619,
@@ -132,10 +132,10 @@ void main() {
           ['clone', 'https://example.com/beto/ndart.git'],
           ['merge-base', euc],
         ],
-        createdAt: ahora + 4);
-    await enVivo(prUpdate, cBeto);
+        createdAt: now + 4);
+    await liveReceived(prUpdate, cBeto);
 
-    // Issue con etiqueta libre (mayúscula: no es hashtag NIP-24).
+    // Issue with free label (uppercase: not a NIP-24 hashtag).
     final issue = Event.create(beto,
         kind: 1621,
         content: 'Falla al conectar',
@@ -145,11 +145,11 @@ void main() {
           ['subject', 'Falla de conexión'],
           ['t', 'Bug'],
         ],
-        createdAt: ahora + 5);
-    await enVivo(issue, cBeto);
+        createdAt: now + 5);
+    await liveReceived(issue, cBeto);
 
-    // Respuesta al issue: comentario NIP-22 kind 1111.
-    final comentario = Event.create(ana,
+    // Reply to the issue: NIP-22 kind 1111 comment.
+    final comment = Event.create(ana,
         kind: 1111,
         content: 'Lo reviso',
         tags: [
@@ -160,11 +160,11 @@ void main() {
           ['k', '1621'],
           ['p', beto.publicKey],
         ],
-        createdAt: ahora + 6);
-    expect((await publicar(cAna, comentario))[2], isTrue);
+        createdAt: now + 6);
+    expect((await publish(cAna, comment))[2], isTrue);
 
-    // Estado aplicado del patch y cerrado del issue.
-    final aplicado = Event.create(ana,
+    // Applied status of the patch and closed of the issue.
+    final applied = Event.create(ana,
         kind: 1631,
         content: 'Aplicado, gracias',
         tags: [
@@ -178,10 +178,10 @@ void main() {
           ['r', merge],
           ['applied-as-commits', merge],
         ],
-        createdAt: ahora + 7);
-    await enVivo(aplicado, cAna);
+        createdAt: now + 7);
+    await liveReceived(applied, cAna);
 
-    final cerrado = Event.create(ana,
+    final closed = Event.create(ana,
         kind: 1632,
         content: '',
         tags: [
@@ -190,48 +190,48 @@ void main() {
           ['p', beto.publicKey],
           ['a', coord],
         ],
-        createdAt: ahora + 8);
-    await enVivo(cerrado, cAna);
+        createdAt: now + 8);
+    await liveReceived(closed, cAna);
 
-    // Lista grasp de beto.
+    // Beto grasp list.
     final grasp = Event.create(beto,
         kind: 10317,
         content: '',
         tags: [
           ['g', 'wss://grasp.example.com'],
         ],
-        createdAt: ahora + 9);
-    await enVivo(grasp, cBeto);
-    cLector.enviar(['CLOSE', 'vivo']);
-    print('en vivo: repo, estado, patch, PR+update, issue, '
+        createdAt: now + 9);
+    await liveReceived(grasp, cBeto);
+    cReader.send(['CLOSE', 'vivo']);
+    print('live: repo, state, patch, PR+update, issue, '
         '1631, 1632, grasp');
 
-    // Filtros: por coordenada del repo, por d, por commit r
-    // y por e root del estado.
-    var r = await pedir(cLector, 'q1', {
+    // Filters: by repo coordinate, by d, by commit r
+    // and by state root e.
+    var r = await reqUntilEose(cReader, 'q1', {
       '#a': [coord]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {patch.id, pr.id, prUpdate.id, issue.id, aplicado.id, cerrado.id});
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(),
+        {patch.id, pr.id, prUpdate.id, issue.id, applied.id, closed.id});
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [30617, 30618],
       '#d': ['ndart']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {repo.id, estadoRepo.id});
-    r = await pedir(cLector, 'q3', {
+    expect(r.events.map((e) => e['id']).toSet(), {repo.id, stateRepo.id});
+    r = await reqUntilEose(cReader, 'q3', {
       '#r': [euc]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {repo.id, patch.id, pr.id, prUpdate.id, aplicado.id});
-    r = await pedir(cLector, 'q4', {
+    expect(r.events.map((e) => e['id']).toSet(),
+        {repo.id, patch.id, pr.id, prUpdate.id, applied.id});
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [1631, 1632],
       '#e': [patch.id]
     });
-    expect(r.eventos.map((e) => e['id']), [aplicado.id]);
-    print('REQ #a: 6, #d: 2, #r euc: 5, #e root: aplicado');
+    expect(r.events.map((e) => e['id']), [applied.id]);
+    print('REQ #a: 6, #d: 2, #r euc: 5, #e root: applied');
 
-    // Edición del anuncio reemplaza por autor+d; estado nuevo
-    // reemplaza al anterior; grasp vacío retira la lista.
+    // Announcement edit replaces by author+d; new state
+    // replaces the previous one; empty grasp removes the list.
     final repo2 = Event.create(ana,
         kind: 30617,
         content: '',
@@ -241,9 +241,9 @@ void main() {
           ['description', 'Relay Nostr en Dart + SQLite'],
           ['r', euc, 'euc'],
         ],
-        createdAt: ahora + 20);
-    expect((await publicar(cAna, repo2))[2], isTrue);
-    final estado2 = Event.create(ana,
+        createdAt: now + 20);
+    expect((await publish(cAna, repo2))[2], isTrue);
+    final state2 = Event.create(ana,
         kind: 30618,
         content: '',
         tags: [
@@ -251,21 +251,21 @@ void main() {
           ['refs/heads/main', tip2],
           ['HEAD', 'ref: refs/heads/main'],
         ],
-        createdAt: ahora + 21);
-    expect((await publicar(cAna, estado2))[2], isTrue);
+        createdAt: now + 21);
+    expect((await publish(cAna, state2))[2], isTrue);
     final grasp2 = Event.create(beto,
-        kind: 10317, content: '', tags: [], createdAt: ahora + 22);
-    expect((await publicar(cBeto, grasp2))[2], isTrue);
+        kind: 10317, content: '', tags: [], createdAt: now + 22);
+    expect((await publish(cBeto, grasp2))[2], isTrue);
 
-    r = await pedir(cLector, 'q5', {
+    r = await reqUntilEose(cReader, 'q5', {
       'kinds': [30617, 30618, 10317]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {repo2.id, estado2.id, grasp2.id});
-    print('reemplazo 30617/30618 por d y 10317 vacío: solo los nuevos');
+    expect(r.events.map((e) => e['id']).toSet(),
+        {repo2.id, state2.id, grasp2.id});
+    print('30617/30618 replacement by d and empty 10317: only the new ones');
 
-    // Forma inválida: no entra ni se guarda.
-    final invalidos = <(String, int, String, List<List<String>>)>[
+    // Invalid shape: neither gets in nor is stored.
+    final invalid = <(String, int, String, List<List<String>>)>[
       (
         'repo sin d',
         30617,
@@ -515,31 +515,31 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, kind, content, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, kind, content, tags) = invalid[i];
       final ev = Event.create(beto,
-          kind: kind, content: content, tags: tags, createdAt: ahora + 30 + i);
-      final ok = await publicar(cBeto, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-34'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          kind: kind, content: content, tags: tags, createdAt: now + 30 + i);
+      final ok = await publish(cBeto, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-34'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q6', {
+    r = await reqUntilEose(cReader, 'q6', {
       'kinds': [30617, 30618, 1617, 1618, 1619, 1621, 1630, 1631, 1632, 10317]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {
+    expect(r.events.map((e) => e['id']).toSet(), {
       repo2.id,
-      estado2.id,
+      state2.id,
       patch.id,
       pr.id,
       prUpdate.id,
       issue.id,
-      aplicado.id,
-      cerrado.id,
+      applied.id,
+      closed.id,
       grasp2.id,
     });
-    print('guardados solo los 9 válidos vigentes');
+    print('only the 9 current valid ones stored');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

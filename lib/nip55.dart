@@ -400,8 +400,8 @@ String nip55WebUrl(
     throw FormatException('NIP-55: URL no es nostrsigner:', url);
   }
   final q = uri.queryParameters;
-  final tipo = q['type'];
-  if (tipo == null) {
+  final type = q['type'];
+  if (type == null) {
     throw FormatException('NIP-55: falta type en la URL', url);
   }
   final compression = q['compressionType'] ?? 'none';
@@ -410,7 +410,7 @@ String nip55WebUrl(
   }
   return (
     request: Nip55Request(
-      method: Nip55Method.fromName(tipo),
+      method: Nip55Method.fromName(type),
       payload: Uri.decodeComponent(uri.path),
       pubkey: q['pubkey'],
     ),

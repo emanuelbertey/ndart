@@ -53,7 +53,7 @@ class PreparedStatements {
   /// `PRAGMA data_version`): every hot-cache hit and count
   /// paid both, ~4.3 us of the ~13.5 us repeated
   /// latest_1/miss hit, against ~3.3 us combined
-  /// (.tmp/bench_hit.dart, AOT). Same two values, same
+  /// (external bench, AOT). Same two values, same
   /// invalidation.
   (int, int) generation() {
     final stmt = _stmtGeneration ??= _db.prepare(
@@ -95,7 +95,7 @@ class PreparedStatements {
   // `_db.execute`, which re-parses the SQL on every new
   // event (~1.4 µs the empty pair). With the tag INSERT
   // cached by count (below), transaction+2 tags drops
-  // from ~44 to ~38 µs (banco/bench_transaccion.dart,
+  // from ~44 to ~38 µs (external bench,
   // alternating rounds).
   /// Prepared BEGIN IMMEDIATE, reused instead of re-parsing
   /// the SQL on every stored event.
@@ -206,7 +206,7 @@ class PreparedStatements {
   /// tombstone INSERT shapes repeat across kind 5 requests,
   /// and `_db.execute` re-parsed them every time. Measured
   /// AOT, same binary, alternating rounds
-  /// (.tmp/bench_delprep2256.dart, in-memory DB, 5,050
+  /// (external bench, in-memory DB, 5,050
   /// events): existing-ids IN(10) ~39 -> ~32 us, IN(500)
   /// ~1,388 -> ~948 us, tombstones 10 ~25 -> ~14 us and
   /// 500 ~1,164 -> ~934 us, deleteEvents 10 ~186 -> ~146 us,
@@ -254,12 +254,12 @@ class PreparedStatements {
     // were lowercased twice. Past 24 useful tags the scan
     // would turn quadratic on distinct values, so a set
     // takes over there. Measured AOT with alternating rounds
-    // (.tmp/bench_indextags2056.dart, preparation only, no
+    // (external bench, preparation only, no
     // SQL): 3 tags ~0.42 -> ~0.24 µs, 20 tags ~3.7 -> ~2.3 µs,
     // 100 duplicates ~6.7 -> ~3.6 µs, 100 distinct ~18.2 ->
     // ~16.5 µs and 500 distinct ~84 -> ~69 µs. The rows
     // inserted, their order and the lowercasing are exactly
-    // as before (test/tags_repetidos_test.dart).
+    // as before (the repeated-tags test).
     final params = <Object?>[];
     Set<(String, String)>? seen;
     for (final t in tags) {

@@ -1,41 +1,41 @@
-/// Test NIP-16 por WebSocket/SQLite: tratamiento por rango de
-/// kind (hoy texto en NIP-01, NIP-16 quedó fusionado ahí).
-/// Regular 1000-9999 se guarda todo; reemplazable 0/3 y
-/// 10000-19999 queda solo el más nuevo por (pubkey, kind), el
-/// viejo que llega después no pisa y en empate de created_at
-/// gana el id menor; efímero 20000-29999 se difunde en vivo
-/// pero no se guarda. Otro autor con el mismo kind
-/// reemplazable no se pisa. NIP-11 declara 16.
+/// NIP-16 test over WebSocket/SQLite: treatment by kind
+/// range (today text in NIP-01, NIP-16 merged there).
+/// Regular 1000-9999 everything is stored; replaceable 0/3 and
+/// 10000-19999 only the newest per (pubkey, kind) remains, the
+/// old one arriving later does not clobber and on created_at tie
+/// the smaller id wins; ephemeral 20000-29999 is broadcast live
+/// but not stored. Another author with the same replaceable
+/// kind is not clobbered. NIP-11 declares 16.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-16: regular, reemplazable y efímero por rango', () async {
-    final rt = await levantar();
+  test('NIP-16: regular, replaceable and ephemeral by range', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final lector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final reader = await rt.connect();
 
-    Future<Set<String>> ids(Map<String, dynamic> filtro) async {
-      final r = await pedir(lector, 'q-${filtro.hashCode}', filtro);
-      expect(r.eose[0], 'EOSE', reason: '$filtro -> ${r.eose}');
-      return {for (final e in r.eventos) e['id'] as String};
+    Future<Set<String>> ids(Map<String, dynamic> filter) async {
+      final r = await reqUntilEose(reader, 'q-${filter.hashCode}', filter);
+      expect(r.eose[0], 'EOSE', reason: '$filter -> ${r.eose}');
+      return {for (final e in r.events) e['id'] as String};
     }
 
-    // Regular (borde 9999 incluido): dos eventos, quedan los dos.
+    // Regular (9999 edge included): two events, both remain.
     final reg1 =
-        Event.create(ana, kind: 9999, content: 'regular uno', createdAt: ahora);
+        Event.create(ana, kind: 9999, content: 'regular uno', createdAt: now);
     final reg2 = Event.create(ana,
-        kind: 9999, content: 'regular dos', createdAt: ahora + 1);
-    expect((await publicar(cAna, reg1))[2], isTrue);
-    expect((await publicar(cAna, reg2))[2], isTrue);
+        kind: 9999, content: 'regular dos', createdAt: now + 1);
+    expect((await publish(cAna, reg1))[2], isTrue);
+    expect((await publish(cAna, reg2))[2], isTrue);
     expect(
         await ids({
           'kinds': [9999],
@@ -43,65 +43,65 @@ void main() {
         }),
         {reg1.id, reg2.id});
 
-    // Reemplazable (borde 10000): v2 pisa a v1; un v0 viejo que
-    // llega después no resucita; Beto con el mismo kind convive.
-    final v1 = Event.create(ana, kind: 10000, content: 'v1', createdAt: ahora);
+    // Replaceable (10000 edge): v2 clobbers v1; an old v0 arriving
+    // later does not resurrect; Beto with the same kind coexists.
+    final v1 = Event.create(ana, kind: 10000, content: 'v1', createdAt: now);
     final v2 =
-        Event.create(ana, kind: 10000, content: 'v2', createdAt: ahora + 10);
+        Event.create(ana, kind: 10000, content: 'v2', createdAt: now + 10);
     final v0 = Event.create(ana,
-        kind: 10000, content: 'v0 viejo', createdAt: ahora - 10);
-    final deBeto =
-        Event.create(beto, kind: 10000, content: 'de beto', createdAt: ahora);
+        kind: 10000, content: 'v0 viejo', createdAt: now - 10);
+    final fromBeto =
+        Event.create(beto, kind: 10000, content: 'de beto', createdAt: now);
     for (final e in [v1, v2, v0]) {
-      expect((await publicar(cAna, e))[2], isTrue, reason: e.content);
+      expect((await publish(cAna, e))[2], isTrue, reason: e.content);
     }
-    expect((await publicar(cBeto, deBeto))[2], isTrue);
+    expect((await publish(cBeto, fromBeto))[2], isTrue);
     expect(
         await ids({
           'kinds': [10000]
         }),
-        {v2.id, deBeto.id});
+        {v2.id, fromBeto.id});
 
-    // Empate de created_at en reemplazable: queda el id menor.
-    final empateA =
-        Event.create(ana, kind: 19999, content: 'empate a', createdAt: ahora);
-    final empateB =
-        Event.create(ana, kind: 19999, content: 'empate b', createdAt: ahora);
-    expect((await publicar(cAna, empateA))[2], isTrue);
-    expect((await publicar(cAna, empateB))[2], isTrue);
-    final menor =
-        empateA.id.compareTo(empateB.id) < 0 ? empateA.id : empateB.id;
+    // created_at tie in replaceable: the smaller id remains.
+    final tieA =
+        Event.create(ana, kind: 19999, content: 'empate a', createdAt: now);
+    final tieB =
+        Event.create(ana, kind: 19999, content: 'empate b', createdAt: now);
+    expect((await publish(cAna, tieA))[2], isTrue);
+    expect((await publish(cAna, tieB))[2], isTrue);
+    final smaller =
+        tieA.id.compareTo(tieB.id) < 0 ? tieA.id : tieB.id;
     expect(
         await ids({
           'kinds': [19999]
         }),
-        {menor});
+        {smaller});
 
-    // Efímero (bordes 20000 y 29999): llega en vivo al suscripto
-    // pero un REQ posterior no lo trae de SQLite.
-    lector.enviar([
+    // Ephemeral (20000 and 29999 edges): arrives live to the subscriber
+    // but a later REQ does not bring it from SQLite.
+    reader.send([
       'REQ',
       'vivo16',
       {
         'kinds': [20000, 29999]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
     for (final kind in [20000, 29999]) {
-      final efimero = Event.create(ana,
-          kind: kind, content: 'efímero $kind', createdAt: ahora);
-      expect((await publicar(cAna, efimero))[2], isTrue);
-      final enVivo = await lector.siguiente();
-      expect(enVivo[0], 'EVENT');
-      expect(enVivo[2]['id'], efimero.id);
+      final ephemeral = Event.create(ana,
+          kind: kind, content: 'efímero $kind', createdAt: now);
+      expect((await publish(cAna, ephemeral))[2], isTrue);
+      final liveReceived = await reader.next();
+      expect(liveReceived[0], 'EVENT');
+      expect(liveReceived[2]['id'], ephemeral.id);
       expect(
           await ids({
-            'ids': [efimero.id]
+            'ids': [ephemeral.id]
           }),
           isEmpty,
-          reason: 'kind $kind no debe guardarse');
+          reason: 'kind $kind must not be stored');
     }
-    lector.enviar(['CLOSE', 'vivo16']);
+    reader.send(['CLOSE', 'vivo16']);
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

@@ -1,44 +1,44 @@
-/// Test NIP-39 identidades externas por WebSocket: Ana publica
-/// su kind 10011 con los reclamos del ejemplo de la spec
-/// (github/twitter/mastodon/telegram) más bluesky, discord, una
-/// plataforma desconocida y un tag `i` con valor extra; llega en
-/// vivo y se consulta por kind/autor y por filtro `#i`. La lista
-/// nueva reemplaza a la anterior (reemplazable) y una sin tags
-/// `i` retira los reclamos. Beto publica mastodon con puerto.
-/// Un tag `i` en una nota kind 1 (NIP-73) no se toca. Rechazos
-/// sin guardar ni pisar la lista válida: content no vacío, tag
-/// `i` sin prueba/sin `:`/identidad vacía/plataforma con
-/// mayúscula, usuario o prueba rotos en cada plataforma de la
-/// spec y reclamo repetido (también cambiando el caso); NIP-11
-/// declara 39 (no 65/66).
+/// NIP-39 external identities test over WebSocket: Ana publishes
+/// her kind 10011 with the spec example claims
+/// (github/twitter/mastodon/telegram) plus bluesky, discord, an
+/// unknown platform and an `i` tag with extra value; arrives
+/// live and is queried by kind/author and by `#i` filter. The new
+/// list replaces the previous one (replaceable) and one without `i`
+/// tags removes the claims. Beto publishes mastodon with port.
+/// An `i` tag in a kind 1 note (NIP-73) is untouched. Rejections
+/// without storing or clobbering the valid list: non-empty content, `i`
+/// tag without proof/without `:`/empty identity/uppercase
+/// platform, broken user or proof in each spec platform
+/// and repeated claim (also changing case); NIP-11
+/// declares 39 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-39: reclamos, reemplazo, retiro y filtro #i', () async {
-    final rt = await levantar();
+  test('NIP-39: claims, replacement, removal and #i filter', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'identidades',
       {
         'kinds': [10011]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // Ejemplo de la spec + bluesky/discord/desconocida/extra.
-    final completa = Event.create(ana,
+    // Spec example + bluesky/discord/unknown/extra.
+    final complete = Event.create(ana,
         kind: 10011,
         content: '',
         tags: [
@@ -54,71 +54,71 @@ void main() {
           ],
           ['i', 'codeberg:alice', 'prueba-123'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, completa))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], completa.id);
-    print('en vivo kind 10011 con 7 reclamos: OK');
-    cLector.enviar(['CLOSE', 'identidades']);
+        createdAt: now);
+    expect((await publish(cAna, complete))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], complete.id);
+    print('live kind 10011 with 7 claims: OK');
+    cReader.send(['CLOSE', 'identidades']);
 
-    // Beto: mastodon con puerto en la instancia.
-    final deBeto = Event.create(beto,
+    // Beto: mastodon with port in the instance.
+    final fromBeto = Event.create(beto,
         kind: 10011,
         content: '',
         tags: [
           ['i', 'mastodon:example.com:8443/@beto', '109775066355589975'],
           ['i', 'github:beto-dev', 'aabbccddeeff00112233445566778899'],
         ],
-        createdAt: ahora + 10);
-    expect((await publicar(cBeto, deBeto))[2], isTrue);
+        createdAt: now + 10);
+    expect((await publish(cBeto, fromBeto))[2], isTrue);
 
-    var r = await pedir(cLector, 'q1', {
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [10011],
       '#i': ['github:semisol']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {completa.id});
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(), {complete.id});
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [10011],
       'authors': [beto.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {deBeto.id});
-    print('filtros #i y autor: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {fromBeto.id});
+    print('#i and author filters: OK');
 
-    // Tag i en kind 1 es NIP-73, no se valida como NIP-39.
-    final nota = Event.create(ana,
+    // i tag in kind 1 is NIP-73, not validated as NIP-39.
+    final note = Event.create(ana,
         kind: 1,
         content: 'leyendo este libro',
         tags: [
           ['i', 'isbn:9788401032715'],
           ['k', 'isbn']
         ],
-        createdAt: ahora + 20);
-    expect((await publicar(cAna, nota))[2], isTrue);
+        createdAt: now + 20);
+    expect((await publish(cAna, note))[2], isTrue);
 
-    // Reemplazo: la lista nueva pisa a la anterior.
-    final actualizada = Event.create(ana,
+    // Replacement: the new list clobbers the previous one.
+    final updated = Event.create(ana,
         kind: 10011,
         content: '',
         tags: [
           ['i', 'github:semisol', '0123456789abcdef0123456789abcdef'],
         ],
-        createdAt: ahora + 30);
-    expect((await publicar(cAna, actualizada))[2], isTrue);
-    r = await pedir(cLector, 'q3', {
+        createdAt: now + 30);
+    expect((await publish(cAna, updated))[2], isTrue);
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [10011],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {actualizada.id});
-    print('reemplazo de lista 10011: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {updated.id});
+    print('10011 list replacement: OK');
 
-    // Rechazos: forma inválida no se guarda ni pisa la válida.
-    List<List<String>> con(List<String> tag) => [
+    // Rejections: invalid shape neither stored nor clobbers the valid one.
+    List<List<String>> withTag(List<String> tag) => [
           ['i', 'github:semisol', '9721ce4ee4fceb91c9711ca2a6c9a5ab'],
           tag,
         ];
-    final invalidos = <(String, String, List<List<String>>)>[
-      ('content no vacío', 'mis identidades', con(['i', 'twitter:ana', '123'])),
+    final invalid = <(String, String, List<List<String>>)>[
+      ('content not empty', 'mis identidades', withTag(['i', 'twitter:ana', '123'])),
       (
         'i sin prueba',
         '',
@@ -234,41 +234,41 @@ void main() {
       (
         'reclamo repetido',
         '',
-        con(['i', 'github:semisol', '0123456789abcdef0123456789abcdef'])
+        withTag(['i', 'github:semisol', '0123456789abcdef0123456789abcdef'])
       ),
       (
         'reclamo repetido con otro caso',
         '',
-        con(['i', 'github:SemiSol', '0123456789abcdef0123456789abcdef'])
+        withTag(['i', 'github:SemiSol', '0123456789abcdef0123456789abcdef'])
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, content, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, content, tags) = invalid[i];
       final ev = Event.create(ana,
           kind: 10011,
           content: content,
           tags: tags,
-          createdAt: ahora + 100 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-39'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          createdAt: now + 100 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-39'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
-    r = await pedir(cLector, 'q4', {
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [10011],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {actualizada.id});
+    expect(r.events.map((e) => e['id']).toSet(), {updated.id});
 
-    // Lista vacía: retira los reclamos de Ana, Beto sigue.
-    final retiro = Event.create(ana,
-        kind: 10011, content: '', tags: [], createdAt: ahora + 200);
-    expect((await publicar(cAna, retiro))[2], isTrue);
-    r = await pedir(cLector, 'q5', {
+    // Empty list: removes Ana claims, Beto stays.
+    final withdrawal = Event.create(ana,
+        kind: 10011, content: '', tags: [], createdAt: now + 200);
+    expect((await publish(cAna, withdrawal))[2], isTrue);
+    r = await reqUntilEose(cReader, 'q5', {
       'kinds': [10011]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {retiro.id, deBeto.id});
-    print('retiro con lista vacía: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {withdrawal.id, fromBeto.id});
+    print('removal with empty list: OK');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

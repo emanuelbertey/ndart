@@ -146,7 +146,7 @@ int _base64Value(int c) {
 /// and remote-signing event paid a full decode plus encode
 /// of its whole content (~5.2 us for a 772-char payload,
 /// ~18.7 us for 2820 chars, against ~1.5 and ~5.4 us
-/// scanned, AOT; .tmp/bench_nip44_1707.dart, which also
+/// scanned, AOT; an external bench, which also
 /// sweeps old against new over 44,752 cases). Canonical
 /// means exactly what `base64.encode` writes: length a
 /// multiple of 4, alphabet characters only, at most two

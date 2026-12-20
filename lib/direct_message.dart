@@ -60,7 +60,7 @@ String? directMessageRecipient(Event event) {
 /// built a fresh `RegExp(r'\s')` plus a `Uri.tryParse` per
 /// `p`/`e` hint; with the payload scan below, a kind 4 with
 /// one hint went from ~6.4 us to ~0.4 us of validation, AOT
-/// (.tmp/bench_dm1728.dart, which sweeps old against new
+/// (external bench, which sweeps old against new
 /// over 147,258 cases including the whole BMP inside a
 /// hint).
 bool _hasWhitespace(String value) {
@@ -141,7 +141,7 @@ int _canonicalRawLength(String s, int start, int end) {
 /// ciphertext with one hint went from ~9.7 us to ~0.64 us
 /// of validation, 512 bytes with two hints from ~32.6 to
 /// ~3.9 us and 2048 bytes from ~59 to ~7.9 us, AOT
-/// (.tmp/bench_dm1728.dart). A valid payload always ends
+/// (external bench). A valid payload always ends
 /// with `?iv=` plus the 24-char canonical base64 of the
 /// 16-byte iv, and the ciphertext part is a multiple of 4
 /// chars, so the separator sits at a fixed offset from the

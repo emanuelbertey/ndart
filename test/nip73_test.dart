@@ -1,39 +1,39 @@
-/// Test NIP-73 identificadores de contenido externo por
-/// WebSocket: notas kind 1 con cada tipo de la tabla de la
-/// spec (web, isbn, geo, osm, iso3166, isan, doi, #,
+/// NIP-73 external content identifiers test over
+/// WebSocket: kind 1 notes with each spec table type
+/// (web, isbn, geo, osm, iso3166, isan, doi, #,
 /// podcast guid/item/publisher, bitcoin tx/address,
-/// ethereum con chainId tx/address), dos `i` del mismo tipo
-/// con un solo `k`, reacción externa kind 17 con dos pares
-/// podcast (ejemplo NIP-25), comentario kind 1111 con raíz
-/// `I`/`K` podcast e `i`/`k` espejo (ejemplo NIP-22) y
-/// destacado 9802 con fuente `i` sin `k` (NIP-84). Filtros
-/// `#i`/`#k`/`#I`. Rechazos sin guardar: `i` sin su `k`, `k`
-/// que no coincide o huérfano o repetido, `i` repetido, URL
-/// con fragmento o host en mayúscula, isbn con guiones, geo
-/// en mayúscula o con letra fuera del geohash, osm tipo/id
-/// rotos, iso3166 en minúscula, isan con versión, doi en
-/// mayúscula, hashtag en mayúscula, podcast guid vacío, tx
-/// en mayúscula, dirección EVM con checksum, hint no http,
-/// tipo fuera de tabla y raíz `I` sin `K` coincidente;
-/// NIP-11 declara 73 (no 65/66).
+/// ethereum with chainId tx/address), two `i` of the same type
+/// with a single `k`, external kind 17 reaction with two podcast
+/// pairs (NIP-25 example), kind 1111 comment with podcast
+/// `I`/`K` root and mirror `i`/`k` (NIP-22 example) and
+/// highlight 9802 with `i` source without `k` (NIP-84).
+/// `#i`/`#k`/`#I` filters. Rejections without storing: `i` without its `k`, `k`
+/// not matching or orphan or repeated, repeated `i`, URL
+/// with fragment or uppercase host, isbn with hyphens, uppercase
+/// geo or with letter outside the geohash, broken osm type/id,
+/// lowercase iso3166, isan with version, uppercase
+/// doi, uppercase hashtag, empty podcast guid, uppercase
+/// tx, EVM address with checksum, non-http hint,
+/// type outside the table and `I` root without matching `K`;
+/// NIP-11 declares 73 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-73: tipos de la tabla, filtros y rechazos', () async {
-    final rt = await levantar();
+  test('NIP-73: table types, filters and rejections', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'externos',
       {
@@ -41,10 +41,10 @@ void main() {
         '#k': ['isbn']
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // Cada tipo de la tabla, con su k.
-    final casos = <(String, String)>[
+    // Each table type, with its k.
+    final testCases = <(String, String)>[
       ('https://myblog.example.com/post/2012-03-27/hello-world', 'web'),
       ('isbn:9780765382030', 'isbn'),
       ('geo:ezs42e44yx96', 'geo'),
@@ -82,28 +82,28 @@ void main() {
       ),
     ];
     final ids = <String, String>{};
-    for (var n = 0; n < casos.length; n++) {
-      final (idExterno, tipo) = casos[n];
-      final nota = Event.create(ana,
+    for (var n = 0; n < testCases.length; n++) {
+      final (idExternal, type) = testCases[n];
+      final note = Event.create(ana,
           kind: 1,
-          content: 'sobre $idExterno',
+          content: 'sobre $idExternal',
           tags: [
-            ['i', idExterno],
-            ['k', tipo]
+            ['i', idExternal],
+            ['k', type]
           ],
-          createdAt: ahora + n);
-      expect((await publicar(cAna, nota))[2], isTrue, reason: idExterno);
-      ids[idExterno] = nota.id;
+          createdAt: now + n);
+      expect((await publish(cAna, note))[2], isTrue, reason: idExternal);
+      ids[idExternal] = note.id;
     }
-    // La de isbn llegó en vivo por #k.
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], ids['isbn:9780765382030']);
-    cLector.enviar(['CLOSE', 'externos']);
-    print('${casos.length} tipos de la tabla en vivo/OK');
+    // The isbn one arrived live by #k.
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], ids['isbn:9780765382030']);
+    cReader.send(['CLOSE', 'externos']);
+    print('${testCases.length} table types live/OK');
 
-    // Dos i del mismo tipo comparten un solo k; hint http ok.
-    final dosLibros = Event.create(beto,
+    // Two i of the same type share a single k; http hint ok.
+    final twoBooks = Event.create(beto,
         kind: 1,
         content: 'dos libros',
         tags: [
@@ -111,22 +111,22 @@ void main() {
           ['i', 'isbn:9789500766697'],
           ['k', 'isbn']
         ],
-        createdAt: ahora + 100);
-    expect((await publicar(cBeto, dosLibros))[2], isTrue);
+        createdAt: now + 100);
+    expect((await publish(cBeto, twoBooks))[2], isTrue);
 
-    var r = await pedir(cLector, 'q1', {
+    var r = await reqUntilEose(cReader, 'q1', {
       '#i': ['isbn:9780765382030']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {ids['isbn:9780765382030']});
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(), {ids['isbn:9780765382030']});
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [1],
       '#k': ['osm']
     });
-    expect(r.eventos.length, 3);
-    print('filtros #i exacto y #k de tipo: OK');
+    expect(r.events.length, 3);
+    print('exact #i and type #k filters: OK');
 
-    // Reacción externa 17 con dos pares podcast (NIP-25).
-    final reaccion = Event.create(beto,
+    // External reaction 17 with two podcast pairs (NIP-25).
+    final reaction = Event.create(beto,
         kind: 17,
         content: '+',
         tags: [
@@ -143,40 +143,40 @@ void main() {
             'https://fountain.fm/episode/DQqBg5sD3qFGMCZoSuLF'
           ]
         ],
-        createdAt: ahora + 110);
-    expect((await publicar(cBeto, reaccion))[2], isTrue);
+        createdAt: now + 110);
+    expect((await publish(cBeto, reaction))[2], isTrue);
 
-    // Comentario 1111 raíz externa I/K con espejo i/k (NIP-22).
-    const episodio = 'podcast:item:guid:d98d189b-dc7b-45b1-8720-d4b98690f31f';
-    final comentario = Event.create(ana,
+    // Comment 1111 external root I/K with mirror i/k (NIP-22).
+    const episode = 'podcast:item:guid:d98d189b-dc7b-45b1-8720-d4b98690f31f';
+    final comment = Event.create(ana,
         kind: 1111,
         content: 'gran episodio',
         tags: [
-          ['I', episodio, 'https://fountain.fm/episode/z1y9TMQRuqXl2awyrQxg'],
+          ['I', episode, 'https://fountain.fm/episode/z1y9TMQRuqXl2awyrQxg'],
           ['K', 'podcast:item:guid'],
-          ['i', episodio, 'https://fountain.fm/episode/z1y9TMQRuqXl2awyrQxg'],
+          ['i', episode, 'https://fountain.fm/episode/z1y9TMQRuqXl2awyrQxg'],
           ['k', 'podcast:item:guid']
         ],
-        createdAt: ahora + 120);
-    expect((await publicar(cAna, comentario))[2], isTrue);
-    r = await pedir(cLector, 'q3', {
-      '#I': [episodio]
+        createdAt: now + 120);
+    expect((await publish(cAna, comment))[2], isTrue);
+    r = await reqUntilEose(cReader, 'q3', {
+      '#I': [episode]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {comentario.id});
-    print('reacción 17 y comentario I/K: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {comment.id});
+    print('reaction 17 and I/K comment: OK');
 
-    // Destacado 9802: fuente i sin k sigue entrando (NIP-84).
-    final destacado = Event.create(ana,
+    // Highlight 9802: i source without k still gets in (NIP-84).
+    final featured = Event.create(ana,
         kind: 9802,
         content: 'cita del libro',
         tags: [
           ['i', 'isbn:9780765382030']
         ],
-        createdAt: ahora + 130);
-    expect((await publicar(cAna, destacado))[2], isTrue);
+        createdAt: now + 130);
+    expect((await publish(cAna, featured))[2], isTrue);
 
-    // Rechazos: forma inválida no se guarda.
-    final invalidos = <(String, List<List<String>>)>[
+    // Rejections: invalid shape is not stored.
+    final invalid = <(String, List<List<String>>)>[
       (
         'i sin k',
         [
@@ -338,20 +338,20 @@ void main() {
         ]
       ),
     ];
-    for (var n = 0; n < invalidos.length; n++) {
-      final (nombre, tags) = invalidos[n];
+    for (var n = 0; n < invalid.length; n++) {
+      final (name, tags) = invalid[n];
       final ev = Event.create(ana,
           kind: 1,
-          content: 'roto $nombre',
+          content: 'roto $name',
           tags: tags,
-          createdAt: ahora + 200 + n);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-73'), reason: nombre);
-      print('  rechazo $nombre: ${ok[3]}');
+          createdAt: now + 200 + n);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-73'), reason: name);
+      print('  rejection $name: ${ok[3]}');
     }
-    // Raíz I con K que no coincide (pasa NIP-22, cae en 73).
-    final comentarioRoto = Event.create(ana,
+    // I root with non-matching K (passes NIP-22, falls in 73).
+    final commentBroken = Event.create(ana,
         kind: 1111,
         content: 'raíz rota',
         tags: [
@@ -360,17 +360,17 @@ void main() {
           ['i', 'isbn:9780765382030'],
           ['k', 'web']
         ],
-        createdAt: ahora + 300);
-    final okRoto = await publicar(cAna, comentarioRoto);
-    expect(okRoto[2], isFalse);
-    expect(okRoto[3], contains('NIP-73'));
+        createdAt: now + 300);
+    final okBroken = await publish(cAna, commentBroken);
+    expect(okBroken[2], isFalse);
+    expect(okBroken[3], contains('NIP-73'));
 
-    r = await pedir(cLector, 'q4', {
+    r = await reqUntilEose(cReader, 'q4', {
       'authors': [ana.publicKey],
       'kinds': [1]
     });
-    expect(r.eventos.length, casos.length,
-        reason: 'ningún rechazo quedó guardado');
+    expect(r.events.length, testCases.length,
+        reason: 'no rejection was stored');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

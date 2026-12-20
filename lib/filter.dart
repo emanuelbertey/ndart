@@ -9,7 +9,7 @@
 /// tests it against every incoming event, and before, each
 /// getter reallocated its lists/map (and `matches`
 /// lowercased the content even without a `search`).
-/// Measured with banco/bench_difusion.dart (50 clients x
+/// Measured with an external bench (50 clients x
 /// 20 subscriptions): ~1.1 ms/event just testing filters;
 /// parsing once, ~0.11 ms/event with the same deliveries.
 ///
@@ -18,7 +18,7 @@
 /// keep 200 live filters, so scanning the list per event
 /// made 10 abusive connections charge tens of ms to every
 /// honest event on the main thread
-/// (banco/bench_difusion_abusiva.dart: authors x1,000
+/// (external bench: authors x1,000
 /// 31-60 ms/event, #p x1,000 ~6 ms/event, search over
 /// 32 KiB 116-144 ms/event re-lowercasing per filter).
 /// With sets and, per event, the lowercased content, the
@@ -32,15 +32,15 @@
 /// per copy — 1,000 copies of the same id were 1,000 OR
 /// ranges and 2.3 s of main thread per REQ with 20,000
 /// seeded events, against 0.93 ms with a single id
-/// (banco/bench_filtro_duplicados.py). Deduplicating here
+/// (external bench). Deduplicating here
 /// fixes SQL, broadcast and the kind checks at once.
 ///
 /// Live `search` has its own per-event index
-/// ([_IndiceBusqueda]): the per-term cache covers the same
+/// ([_SearchIndex]): the per-term cache covers the same
 /// term repeated, but 200 filters with DISTINCT terms (one
 /// connection: 20 subs x 10 filters) re-scanned the whole
 /// content per term — measured with
-/// banco/bench_difusion_search.dart, an honest 32 KiB
+/// an external bench, an honest 32 KiB
 /// event paid 34 ms of main thread for that single
 /// connection (10 connections: 387 ms; 90 KiB: 95/968 ms),
 /// and the attacker pays only the initial REQ. From the
@@ -58,7 +58,7 @@
 /// limit (sqlite_queries.dart), an OR of 10 identical
 /// conditions in the exact COUNT and one retained copy per
 /// subscription for broadcast. Measured with
-/// banco/bench_filtros_repetidos.py (20,000 kind 1, Python
+/// an external bench (20,000 kind 1, Python
 /// user over WS): COUNT kinds[1] x10 copies 32-49 ms
 /// against 1.4-2.2 ms with one, and REQ short search
 /// limit=1 x10 copies 4.7-5.8 ms against 1.7-2.9 ms,
@@ -74,7 +74,7 @@
 /// whole `raw`, so the padding of an unknown key (NIP-01
 /// says to ignore it) and the already deduplicated copies
 /// stayed alive as long as the subscription lived —
-/// measured with banco/bench_filtro_crudo.py: 30
+/// measured with an external bench: 30
 /// connections x 20 subs x 10 filters with 12 KB of unknown
 /// key (72 MB that filter nothing) raised RSS from 282 to
 /// 376 MB (+94 MB); without retaining the raw map, +4 MB:
@@ -111,10 +111,10 @@ typedef _ParsedFilter = ({
   String? search,
   List<String> terms,
   Map<String, List<String>> tagFilters,
-  Set<String>? idsExactos,
-  List<String> idsPrefijos,
-  Set<String>? autoresExactos,
-  List<String> autoresPrefijos,
+  Set<String>? exactIds,
+  List<String> prefixIds,
+  Set<String>? exactAuthors,
+  List<String> prefixAuthors,
   Set<int>? kindsSet,
   Map<String, Set<String>> tagsSet,
 });
@@ -140,10 +140,10 @@ class Filter {
         search = p.search,
         terms = p.terms,
         tagFilters = p.tagFilters,
-        _idsExactos = p.idsExactos,
-        _idsPrefijos = p.idsPrefijos,
-        _autoresExactos = p.autoresExactos,
-        _autoresPrefijos = p.autoresPrefijos,
+        _exactIds = p.exactIds,
+        _prefixIds = p.prefixIds,
+        _exactAuthors = p.exactAuthors,
+        _prefixAuthors = p.prefixAuthors,
         _kindsSet = p.kindsSet,
         _tagsSet = p.tagsSet;
 
@@ -178,10 +178,10 @@ class Filter {
   // Indexes for matches: exact hex64 goes to an O(1) set;
   // only short prefixes (< 64) are scanned, and a value
   // longer than 64 can never prefix a 64-char id/pubkey.
-  final Set<String>? _idsExactos;
-  final List<String> _idsPrefijos;
-  final Set<String>? _autoresExactos;
-  final List<String> _autoresPrefijos;
+  final Set<String>? _exactIds;
+  final List<String> _prefixIds;
+  final Set<String>? _exactAuthors;
+  final List<String> _prefixAuthors;
   final Set<int>? _kindsSet;
   final Map<String, Set<String>> _tagsSet;
 
@@ -192,64 +192,64 @@ class Filter {
   // filters on one event), but building it at parse time
   // charged ~0.8 µs to every tag filter parsed, most of
   // which only ever run a stored query.
-  List<(String, Set<String>)>? _tagsLista;
+  List<(String, Set<String>)>? _tagList;
 
   // Single-pass parse (see the library doc): each field's
   // deduplicated list and its index are built together.
   // Fields are read in the same order as before, so a
   // malformed filter throws on the same field first.
   static _ParsedFilter _parse(Map<String, dynamic> raw) {
-    final (ids, idsExactos, idsPrefijos) = _hexList(raw['ids']);
-    final (authors, autoresExactos, autoresPrefijos) = _hexList(raw['authors']);
+    final (ids, exactIds, prefixIds) = _hexList(raw['ids']);
+    final (authors, exactAuthors, prefixAuthors) = _hexList(raw['authors']);
     List<int>? kinds;
     Set<int>? kindsSet;
     final rawKinds = raw['kinds'];
     if (rawKinds != null) {
       kinds = <int>[];
       kindsSet = <int>{};
-      final lista = rawKinds as List;
-      for (var i = 0; i < lista.length; i++) {
-        final k = lista[i];
+      final list = rawKinds as List;
+      for (var i = 0; i < list.length; i++) {
+        final k = list[i];
         final kind = k is int ? k : (k as num).toInt();
         if (kindsSet.add(kind)) kinds.add(kind);
       }
     }
-    final since = _entero(raw['since']);
-    final until = _entero(raw['until']);
-    final limit = _entero(raw['limit']);
+    final since = _asInt(raw['since']);
+    final until = _asInt(raw['until']);
+    final limit = _asInt(raw['limit']);
     final search = raw['search'] as String?;
     final terms = searchTerms(search);
     Map<String, List<String>>? tagFilters;
     Map<String, Set<String>>? tagsSet;
-    for (final entrada in raw.entries) {
-      final clave = entrada.key;
-      if (clave.length != 2 || clave.codeUnitAt(0) != 0x23) continue;
-      final letra = clave[1];
-      final crudos = entrada.value;
-      final List<String> valores;
-      final Set<String> conjunto;
-      if (crudos == null) {
-        valores = const [];
-        conjunto = const {};
+    for (final entry in raw.entries) {
+      final key = entry.key;
+      if (key.length != 2 || key.codeUnitAt(0) != 0x23) continue;
+      final letter = key[1];
+      final rawValues = entry.value;
+      final List<String> values;
+      final Set<String> valueSet;
+      if (rawValues == null) {
+        values = const [];
+        valueSet = const {};
       } else {
-        valores = <String>[];
-        conjunto = <String>{};
+        values = <String>[];
+        valueSet = <String>{};
         // Hashtags are indexed lowercased (NIP-24 asks
         // clients for lowercase; relays accept any case
         // and normalize), so `#t` values normalize too:
         // `#t: [Bitcoin]` and `#t: [bitcoin]` match the
         // same events, stored and live.
-        final minusculas = clave == '#t';
-        final lista = crudos as List;
-        for (var i = 0; i < lista.length; i++) {
-          final e = lista[i];
+        final lowercaseValues = key == '#t';
+        final list = rawValues as List;
+        for (var i = 0; i < list.length; i++) {
+          final e = list[i];
           var v = e is String ? e : e.toString();
-          if (minusculas) v = v.toLowerCase();
-          if (conjunto.add(v)) valores.add(v);
+          if (lowercaseValues) v = v.toLowerCase();
+          if (valueSet.add(v)) values.add(v);
         }
       }
-      (tagFilters ??= {})[letra] = valores;
-      (tagsSet ??= {})[letra] = conjunto;
+      (tagFilters ??= {})[letter] = values;
+      (tagsSet ??= {})[letter] = valueSet;
     }
     return (
       ids: ids,
@@ -261,16 +261,16 @@ class Filter {
       search: search,
       terms: terms,
       tagFilters: tagFilters ?? {},
-      idsExactos: idsExactos,
-      idsPrefijos: idsPrefijos,
-      autoresExactos: autoresExactos,
-      autoresPrefijos: autoresPrefijos,
+      exactIds: exactIds,
+      prefixIds: prefixIds,
+      exactAuthors: exactAuthors,
+      prefixAuthors: prefixAuthors,
       kindsSet: kindsSet,
       tagsSet: tagsSet ?? const {},
     );
   }
 
-  static int? _entero(Object? v) => v is int ? v : (v as num?)?.toInt();
+  static int? _asInt(Object? v) => v is int ? v : (v as num?)?.toInt();
 
   // ids/authors: deduplicated values (first appearance),
   // the exact-hex64 set and the short prefixes, in one
@@ -280,72 +280,71 @@ class Filter {
   // filter with 1,000 prefixes stays linear.
   static (List<String>?, Set<String>?, List<String>) _hexList(Object? raw) {
     if (raw == null) return (null, null, const []);
-    final lista = raw as List;
-    final valores = <String>[];
-    final exactos = <String>{};
-    List<String>? prefijos;
-    List<String>? largos;
-    Set<String>? vistosCortos;
-    for (var i = 0; i < lista.length; i++) {
-      final e = lista[i];
+    final list = raw as List;
+    final values = <String>[];
+    final exact = <String>{};
+    List<String>? prefixes;
+    List<String>? overLong;
+    Set<String>? seenShort;
+    for (var i = 0; i < list.length; i++) {
+      final e = list[i];
       final v = e is String ? e : e.toString();
       if (v.length == 64) {
-        if (exactos.add(v)) valores.add(v);
+        if (exact.add(v)) values.add(v);
         continue;
       }
-      if (vistosCortos != null) {
-        if (!vistosCortos.add(v)) continue;
-      } else if ((prefijos?.contains(v) ?? false) ||
-          (largos?.contains(v) ?? false)) {
+      if (seenShort != null) {
+        if (!seenShort.add(v)) continue;
+      } else if ((prefixes?.contains(v) ?? false) ||
+          (overLong?.contains(v) ?? false)) {
         continue;
       }
-      valores.add(v);
+      values.add(v);
       if (v.length < 64) {
-        (prefijos ??= <String>[]).add(v);
+        (prefixes ??= <String>[]).add(v);
       } else {
-        (largos ??= <String>[]).add(v);
+        (overLong ??= <String>[]).add(v);
       }
-      if (vistosCortos == null &&
-          (prefijos?.length ?? 0) + (largos?.length ?? 0) > 16) {
-        vistosCortos = {...?prefijos, ...?largos};
+      if (seenShort == null &&
+          (prefixes?.length ?? 0) + (overLong?.length ?? 0) > 16) {
+        seenShort = {...?prefixes, ...?overLong};
       }
     }
-    return (valores, exactos, prefijos ?? const []);
+    return (values, exact, prefixes ?? const []);
   }
 
-  /// [filtros] with copies of the same filter removed (see
+  /// [filters] with copies of the same filter removed (see
   /// above): the first occurrence stays and the order of the
   /// rest is unchanged. With 0 or 1 filters the list is
   /// returned as is.
-  static List<Filter> withoutDuplicates(List<Filter> filtros) {
-    if (filtros.length < 2) return filtros;
-    final unicos = <Filter>[];
-    for (final f in filtros) {
-      if (!unicos.any(f.sameAs)) unicos.add(f);
+  static List<Filter> withoutDuplicates(List<Filter> filters) {
+    if (filters.length < 2) return filters;
+    final unique = <Filter>[];
+    for (final f in filters) {
+      if (!unique.any(f.sameAs)) unique.add(f);
     }
-    return unicos;
+    return unique;
   }
 
   /// True when this filter matches exactly the same events
-  /// as [otro] and returns the same ones: same ids, authors,
+  /// as [other] and returns the same ones: same ids, authors,
   /// kinds and tags as sets, same since/until/limit and same
   /// search terms (the raw `search` may differ in case or
   /// spacing without changing the meaning; see
-  /// busqueda.dart).
-  bool sameAs(Filter otro) {
-    if (since != otro.since ||
-        until != otro.until ||
-        limit != otro.limit ||
-        !_mismosHex(ids, otro.ids, _idsExactos, otro._idsExactos) ||
-        !_mismosHex(
-            authors, otro.authors, _autoresExactos, otro._autoresExactos) ||
-        !_mismoConjunto(_kindsSet, otro._kindsSet) ||
-        !_mismosValores(terms, otro.terms) ||
-        _tagsSet.length != otro._tagsSet.length) {
+  /// search.dart).
+  bool sameAs(Filter other) {
+    if (since != other.since ||
+        until != other.until ||
+        limit != other.limit ||
+        !_sameHex(ids, other.ids, _exactIds, other._exactIds) ||
+        !_sameHex(authors, other.authors, _exactAuthors, other._exactAuthors) ||
+        !_sameSet(_kindsSet, other._kindsSet) ||
+        !_sameValues(terms, other.terms) ||
+        _tagsSet.length != other._tagsSet.length) {
       return false;
     }
-    for (final entrada in _tagsSet.entries) {
-      if (!_mismoConjunto(entrada.value, otro._tagsSet[entrada.key])) {
+    for (final entry in _tagsSet.entries) {
+      if (!_sameSet(entry.value, other._tagsSet[entry.key])) {
         return false;
       }
     }
@@ -359,14 +358,14 @@ class Filter {
   // drops ~8.0 to ~2.7 µs and deduplicating 10 copies of
   // that filter ~72 to ~25 µs. With prefixes or over-long
   // values mixed in, fall back to the list comparison.
-  static bool _mismosHex(List<String>? a, List<String>? b,
-      Set<String>? exactosA, Set<String>? exactosB) {
+  static bool _sameHex(List<String>? a, List<String>? b, Set<String>? exactA,
+      Set<String>? exactB) {
     if (a == null || b == null) return a == b;
     if (a.length != b.length) return false;
-    if (a.length == exactosA!.length && b.length == exactosB!.length) {
-      return exactosA.containsAll(exactosB);
+    if (a.length == exactA!.length && b.length == exactB!.length) {
+      return exactA.containsAll(exactB);
     }
-    return _mismosValores(a, b);
+    return _sameValues(a, b);
   }
 
   // The lists already come deduplicated from the
@@ -375,7 +374,7 @@ class Filter {
   // filter as sent) is checked element by element first,
   // which needs no set at all; a different order falls
   // back to the set containment.
-  static bool _mismosValores(List<String>? a, List<String>? b) {
+  static bool _sameValues(List<String>? a, List<String>? b) {
     if (a == null || b == null) return a == b;
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -384,21 +383,21 @@ class Filter {
     return true;
   }
 
-  static bool _mismoConjunto<T>(Set<T>? a, Set<T>? b) => a == null || b == null
+  static bool _sameSet<T>(Set<T>? a, Set<T>? b) => a == null || b == null
       ? a == b
       : a.length == b.length && a.containsAll(b);
 
-  static bool _coincideHex(
-          Set<String>? exactos, List<String> prefijos, String valor) =>
-      (exactos?.contains(valor) ?? false) ||
-      prefijos.any((prefijo) => valor.startsWith(prefijo));
+  static bool _matchesHex(
+          Set<String>? exact, List<String> prefixes, String value) =>
+      (exact?.contains(value) ?? false) ||
+      prefixes.any((prefix) => value.startsWith(prefix));
 
   // Per-event cache (weak key: dies with the event): the
   // search index and the tag state are built once and
   // reused by every filter testing that event, instead of
   // re-lowercasing/re-scanning per subscription.
-  static final _busqueda = Expando<_IndiceBusqueda>('busqueda');
-  static final _tagsPorLetra = Expando<_TagsEvento>('tagsPorLetra');
+  static final _searchIndex = Expando<_SearchIndex>('searchIndex');
+  static final _tagsByLetter = Expando<_EventTags>('tagsByLetter');
 
   /// Whether event [e] matches this filter: every present
   /// field must match (ids/authors by exact hex64 or prefix,
@@ -407,25 +406,25 @@ class Filter {
   /// letter). `limit` does not take part; it only caps how
   /// many stored events a query returns.
   bool matches(Event e) {
-    if (ids != null && !_coincideHex(_idsExactos, _idsPrefijos, e.id)) {
+    if (ids != null && !_matchesHex(_exactIds, _prefixIds, e.id)) {
       return false;
     }
     if (authors != null &&
-        !_coincideHex(_autoresExactos, _autoresPrefijos, e.pubkey)) {
+        !_matchesHex(_exactAuthors, _prefixAuthors, e.pubkey)) {
       return false;
     }
     if (_kindsSet != null && !_kindsSet!.contains(e.kind)) return false;
     if (since != null && e.createdAt < since!) return false;
     if (until != null && e.createdAt > until!) return false;
     if (terms.isNotEmpty) {
-      final indice = _busqueda[e] ??= _IndiceBusqueda(e.content);
-      for (final termino in terms) {
-        if (!indice.contiene(termino)) return false;
+      final searchIndex = _searchIndex[e] ??= _SearchIndex(e.content);
+      for (final term in terms) {
+        if (!searchIndex.contains(term)) return false;
       }
     }
     if (_tagsSet.isNotEmpty) {
-      final tagsLista = _tagsLista ??= [
-        for (final entrada in _tagsSet.entries) (entrada.key, entrada.value)
+      final tagList = _tagList ??= [
+        for (final entry in _tagsSet.entries) (entry.key, entry.value)
       ];
       // The first two tag consultations on an event scan
       // its tags directly, letter by letter with early
@@ -434,7 +433,7 @@ class Filter {
       // cached on the event. Building the whole
       // tags-by-letter map up front charged every event
       // for letters nobody asked about: measured AOT
-      // before/after (.tmp/bench_matches1756.dart, fresh
+      // before/after (external bench, fresh
       // event per round), one #p filter on a 100-tag
       // event drops ~10.9 to ~1.6 µs and ten such filters
       // ~12.4 to ~6.1; with 100 filters on the same event
@@ -445,48 +444,48 @@ class Filter {
       // tag of that letter carries an accepted value
       // (`t` lowercased on both sides), and a present but
       // empty value list matches nothing.
-      final estado = _tagsPorLetra[e] ??= _TagsEvento();
-      var porLetra = estado.porLetra;
-      if (porLetra == null && ++estado.consultas >= 3) {
-        porLetra = estado.porLetra = <String, Set<String>>{};
+      final state = _tagsByLetter[e] ??= _EventTags();
+      var byLetter = state.byLetter;
+      if (byLetter == null && ++state.lookups >= 3) {
+        byLetter = state.byLetter = <String, Set<String>>{};
       }
-      if (porLetra == null) {
-        for (final (letra, valores) in tagsLista) {
-          if (!_coincideTagDirecto(e.tags, letra, valores)) return false;
+      if (byLetter == null) {
+        for (final (letter, values) in tagList) {
+          if (!_matchesTagDirect(e.tags, letter, values)) return false;
         }
       } else {
-        for (final (letra, valores) in tagsLista) {
-          if (valores.isEmpty) return false;
-          var delEvento = porLetra[letra];
-          if (delEvento == null) {
-            delEvento = _valoresDeLetra(e.tags, letra);
-            porLetra[letra] = delEvento;
+        for (final (letter, values) in tagList) {
+          if (values.isEmpty) return false;
+          var eventValues = byLetter[letter];
+          if (eventValues == null) {
+            eventValues = _valuesForLetter(e.tags, letter);
+            byLetter[letter] = eventValues;
           }
-          if (!_seCruzan(delEvento, valores)) return false;
+          if (!_intersect(eventValues, values)) return false;
         }
       }
     }
     return true;
   }
 
-  // Direct scan for one letter: some tag named [letra]
-  // carries a value in [valores] (`t` values lowercased,
-  // as at parse time). Empty [valores] matches nothing
+  // Direct scan for one letter: some tag named [letter]
+  // carries a value in [values] (`t` values lowercased,
+  // as at parse time). Empty [values] matches nothing
   // without scanning.
-  static bool _coincideTagDirecto(
-      List<List<String>> tags, String letra, Set<String> valores) {
-    if (valores.isEmpty) return false;
-    if (letra == 't') {
+  static bool _matchesTagDirect(
+      List<List<String>> tags, String letter, Set<String> values) {
+    if (values.isEmpty) return false;
+    if (letter == 't') {
       for (final t in tags) {
         if (t.length >= 2 &&
             t[0] == 't' &&
-            valores.contains(t[1].toLowerCase())) {
+            values.contains(t[1].toLowerCase())) {
           return true;
         }
       }
     } else {
       for (final t in tags) {
-        if (t.length >= 2 && t[0] == letra && valores.contains(t[1])) {
+        if (t.length >= 2 && t[0] == letter && values.contains(t[1])) {
           return true;
         }
       }
@@ -494,33 +493,33 @@ class Filter {
     return false;
   }
 
-  // Every value the event carries for [letra] (`t`
+  // Every value the event carries for [letter] (`t`
   // lowercased), for the cached path in [matches].
-  static Set<String> _valoresDeLetra(List<List<String>> tags, String letra) {
-    final valores = <String>{};
-    if (letra == 't') {
+  static Set<String> _valuesForLetter(List<List<String>> tags, String letter) {
+    final values = <String>{};
+    if (letter == 't') {
       for (final t in tags) {
-        if (t.length >= 2 && t[0] == 't') valores.add(t[1].toLowerCase());
+        if (t.length >= 2 && t[0] == 't') values.add(t[1].toLowerCase());
       }
     } else {
       for (final t in tags) {
-        if (t.length >= 2 && t[0] == letra) valores.add(t[1]);
+        if (t.length >= 2 && t[0] == letter) values.add(t[1]);
       }
     }
-    return valores;
+    return values;
   }
 
   // Whether the two sets share a value, walking the
   // smaller one: the event can carry 2,000 tags of the
   // same letter.
-  static bool _seCruzan(Set<String> delEvento, Set<String> valores) {
-    if (delEvento.length <= valores.length) {
-      for (final v in delEvento) {
-        if (valores.contains(v)) return true;
+  static bool _intersect(Set<String> eventValues, Set<String> values) {
+    if (eventValues.length <= values.length) {
+      for (final v in eventValues) {
+        if (values.contains(v)) return true;
       }
     } else {
-      for (final v in valores) {
-        if (delEvento.contains(v)) return true;
+      for (final v in values) {
+        if (eventValues.contains(v)) return true;
       }
     }
     return false;
@@ -531,9 +530,9 @@ class Filter {
 /// the event via Expando (weak key: dies with it): how
 /// many tag consultations it has served, and, from the
 /// third on, the value set of each letter asked for.
-class _TagsEvento {
-  int consultas = 0;
-  Map<String, Set<String>>? porLetra;
+class _EventTags {
+  int lookups = 0;
+  Map<String, Set<String>>? byLetter;
 }
 
 /// Per-event search index for live broadcast: the
@@ -541,7 +540,7 @@ class _TagsEvento {
 /// from the third distinct term on, a 2^18-bit bitset with
 /// the content's uni/bi/trigrams. Building it costs less
 /// than two `contains` scans of large content
-/// (banco/bench_indice_trigramas.dart: 32 KiB, bitset
+/// (external bench: 32 KiB, bitset
 /// ~0.31 ms against ~0.20 ms per absent scan), so with 1-2
 /// terms — the honest case — it is not built and scanning
 /// is direct; with hundreds of distinct terms each one is
@@ -552,27 +551,27 @@ class _TagsEvento {
 /// negatives, semantics unchanged). Hash collisions only
 /// force the confirmation scan. The bitset (32 KiB) lives
 /// attached to the event via Expando and dies with it.
-class _IndiceBusqueda {
-  _IndiceBusqueda(String contenido) : _bajo = contenido.toLowerCase();
+class _SearchIndex {
+  _SearchIndex(String content) : _lower = content.toLowerCase();
 
-  final String _bajo;
-  final _vistos = <String, bool>{};
+  final String _lower;
+  final _seen = <String, bool>{};
   Uint8List? _bits;
-  var _escaneos = 0;
+  var _scans = 0;
 
-  bool contiene(String termino) {
-    final visto = _vistos[termino];
-    if (visto != null) return visto;
-    if (_bits == null && _escaneos >= 2) _construir();
-    final bool esta;
-    if (_bits != null && !_puedeContener(termino)) {
-      esta = false;
+  bool contains(String term) {
+    final seen = _seen[term];
+    if (seen != null) return seen;
+    if (_bits == null && _scans >= 2) _build();
+    final bool present;
+    if (_bits != null && !_mayContain(term)) {
+      present = false;
     } else {
-      _escaneos++;
-      esta = _bajo.contains(termino);
+      _scans++;
+      present = _lower.contains(term);
     }
-    _vistos[termino] = esta;
-    return esta;
+    _seen[term] = present;
+    return present;
   }
 
   // Hash domain-separated by n-gram size: a unigram, a
@@ -587,36 +586,36 @@ class _IndiceBusqueda {
     return h & 0x3FFFF;
   }
 
-  void _construir() {
+  void _build() {
     final bits = Uint8List(1 << 15);
-    void poner(int h) => bits[h >> 3] |= 1 << (h & 7);
-    final n = _bajo.length;
+    void put(int h) => bits[h >> 3] |= 1 << (h & 7);
+    final n = _lower.length;
     for (var i = 0; i < n; i++) {
-      final a = _bajo.codeUnitAt(i);
-      poner(_hash1(a));
+      final a = _lower.codeUnitAt(i);
+      put(_hash1(a));
       if (i + 1 < n) {
-        final b = _bajo.codeUnitAt(i + 1);
-        poner(_hash2(a, b));
-        if (i + 2 < n) poner(_hash3(a, b, _bajo.codeUnitAt(i + 2)));
+        final b = _lower.codeUnitAt(i + 1);
+        put(_hash2(a, b));
+        if (i + 2 < n) put(_hash3(a, b, _lower.codeUnitAt(i + 2)));
       }
     }
     _bits = bits;
   }
 
-  bool _tiene(int h) => _bits![h >> 3] & (1 << (h & 7)) != 0;
+  bool _has(int h) => _bits![h >> 3] & (1 << (h & 7)) != 0;
 
-  /// Necessary condition for [termino] to occur: all its
+  /// Necessary condition for [term] to occur: all its
   /// n-grams (of its size: 1, 2 or 3) are in the content.
   /// If one is missing, the term is surely absent.
-  bool _puedeContener(String termino) {
-    final n = termino.length;
-    if (n == 1) return _tiene(_hash1(termino.codeUnitAt(0)));
+  bool _mayContain(String term) {
+    final n = term.length;
+    if (n == 1) return _has(_hash1(term.codeUnitAt(0)));
     if (n == 2) {
-      return _tiene(_hash2(termino.codeUnitAt(0), termino.codeUnitAt(1)));
+      return _has(_hash2(term.codeUnitAt(0), term.codeUnitAt(1)));
     }
     for (var i = 0; i + 2 < n; i++) {
-      if (!_tiene(_hash3(termino.codeUnitAt(i), termino.codeUnitAt(i + 1),
-          termino.codeUnitAt(i + 2)))) {
+      if (!_has(_hash3(term.codeUnitAt(i), term.codeUnitAt(i + 1),
+          term.codeUnitAt(i + 2)))) {
         return false;
       }
     }

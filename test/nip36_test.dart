@@ -1,40 +1,40 @@
-/// Test NIP-36 por WebSocket: tag `content-warning` con
-/// motivo opcional en cualquier kind (nota del ejemplo de la
-/// spec con `L`/`l` de NIP-32, nota sin motivo, artículo
-/// 30023), en vivo y por REQ, filtrable por la calificación
-/// `#L`/`#l`; nota sin aviso entra igual (el relay no esconde
-/// nada, eso es del cliente). Rechazos sin guardar: aviso
-/// duplicado, tercer elemento, motivo vacío o solo espacios.
-/// NIP-11 declara 36 (no 65/66).
+/// NIP-36 test over WebSocket: `content-warning` tag with
+/// optional reason in any kind (spec example note with
+/// NIP-32 `L`/`l`, note without reason, 30023 article),
+/// live and by REQ, filterable by the `#L`/`#l`
+/// label; note without warning gets in anyway (the relay hides
+/// nothing, that is the client's job). Rejections without storing: duplicate
+/// warning, third element, empty reason or only spaces.
+/// NIP-11 declares 36 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-36: content-warning con motivo opcional', () async {
-    final rt = await levantar();
+  test('NIP-36: content-warning with optional reason', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'vivo',
       {
         'kinds': [1, 30023]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // Ejemplo de la spec: nota con t, calificación L/l
-    // (namespace content-warning y otro) y aviso con motivo.
-    final ejemplo = Event.create(ana,
+    // Spec example: note with t, L/l label
+    // (content-warning namespace and another) and warning with reason.
+    final example = Event.create(ana,
         kind: 1,
         content: 'contenido sensible #hastag\n',
         tags: [
@@ -45,28 +45,28 @@ void main() {
           ['l', 'NS-nud', 'social.nos.ontology'],
           ['content-warning', 'motivo de prueba'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, ejemplo))[2], isTrue);
-    var m = await cLector.siguiente();
+        createdAt: now);
+    expect((await publish(cAna, example))[2], isTrue);
+    var m = await cReader.next();
     expect(m[0], 'EVENT');
-    expect(m[2]['id'], ejemplo.id);
+    expect(m[2]['id'], example.id);
     expect(m[2]['tags'],
         contains(equals(['content-warning', 'motivo de prueba'])));
 
-    // Sin motivo también vale: el tag solo ya avisa.
-    final sinMotivo = Event.create(beto,
+    // Without reason is also valid: the tag alone already warns.
+    final withoutReason = Event.create(beto,
         kind: 1,
         content: 'esto se esconde hasta aprobar',
         tags: [
           ['content-warning'],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, sinMotivo))[2], isTrue);
-    m = await cLector.siguiente();
-    expect(m[2]['id'], sinMotivo.id);
+        createdAt: now + 1);
+    expect((await publish(cBeto, withoutReason))[2], isTrue);
+    m = await cReader.next();
+    expect(m[2]['id'], withoutReason.id);
 
-    // En otro kind (artículo 30023) igual: no es solo kind 1.
-    final articulo = Event.create(ana,
+    // In another kind (30023 article) too: not only kind 1.
+    final article = Event.create(ana,
         kind: 30023,
         content: 'artículo con aviso',
         tags: [
@@ -74,41 +74,41 @@ void main() {
           ['title', 'Con aviso'],
           ['content-warning', 'spoilers del final'],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cAna, articulo))[2], isTrue);
-    m = await cLector.siguiente();
-    expect(m[2]['id'], articulo.id);
-    cLector.enviar(['CLOSE', 'vivo']);
-    print('en vivo: ejemplo spec, sin motivo y artículo 30023');
+        createdAt: now + 2);
+    expect((await publish(cAna, article))[2], isTrue);
+    m = await cReader.next();
+    expect(m[2]['id'], article.id);
+    cReader.send(['CLOSE', 'vivo']);
+    print('live: spec example, without reason and 30023 article');
 
-    // Sin aviso entra igual y se sirve igual: esconder es del
-    // cliente, el relay no filtra por content-warning.
-    final comun = Event.create(beto,
-        kind: 1, content: 'nota común', createdAt: ahora + 3);
-    expect((await publicar(cBeto, comun))[2], isTrue);
+    // Without warning gets in anyway and is served anyway: hiding is the
+    // client's job, the relay does not filter by content-warning.
+    final common = Event.create(beto,
+        kind: 1, content: 'nota común', createdAt: now + 3);
+    expect((await publish(cBeto, common))[2], isTrue);
 
-    var r = await pedir(cLector, 'q1', {
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [1, 30023]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {ejemplo.id, sinMotivo.id, articulo.id, comun.id});
+    expect(r.events.map((e) => e['id']).toSet(),
+        {example.id, withoutReason.id, article.id, common.id});
 
-    // La calificación L/l sí se filtra (NIP-32): por namespace
-    // y por valor, solo cae el ejemplo de la spec.
-    r = await pedir(cLector, 'q2', {
+    // The L/l label is filtered (NIP-32): by namespace
+    // and by value, only the spec example falls.
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [1],
       '#L': ['content-warning']
     });
-    expect(r.eventos.map((e) => e['id']), [ejemplo.id]);
-    r = await pedir(cLector, 'q3', {
+    expect(r.events.map((e) => e['id']), [example.id]);
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [1],
       '#l': ['reason']
     });
-    expect(r.eventos.map((e) => e['id']), [ejemplo.id]);
-    print('REQ kinds 1/30023: 4; por #L/#l solo el ejemplo');
+    expect(r.events.map((e) => e['id']), [example.id]);
+    print('REQ kinds 1/30023: 4; by #L/#l only the example');
 
-    // Forma inválida: no entra ni se guarda.
-    final invalidos = <(String, List<List<String>>)>[
+    // Invalid shape: neither gets in nor is stored.
+    final invalid = <(String, List<List<String>>)>[
       (
         'aviso duplicado',
         [
@@ -142,25 +142,25 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, tags) = invalid[i];
       final ev = Event.create(ana,
           kind: 1,
           content: 'aviso roto',
           tags: tags,
-          createdAt: ahora + 10 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-36'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          createdAt: now + 10 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-36'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q4', {
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [1, 30023]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {ejemplo.id, sinMotivo.id, articulo.id, comun.id});
-    print('guardados solo los 4 válidos');
+    expect(r.events.map((e) => e['id']).toSet(),
+        {example.id, withoutReason.id, article.id, common.id});
+    print('only the 4 valid ones stored');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

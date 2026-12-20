@@ -1,7 +1,7 @@
-/// Resolución de relay.toml (doble clic Windows sin mover
-/// archivos): RELAY_CONFIG manda; si no, ./relay.toml; si no,
-/// junto al ejecutable; si no, en su carpeta padre (layout
-/// bin/ndart.exe + relay.toml en la raíz del zip).
+/// relay.toml resolution (Windows double click without moving
+/// files): RELAY_CONFIG wins; else ./relay.toml; else
+/// next to the executable; else in its parent folder (layout
+/// bin/ndart.exe + relay.toml at the zip root).
 import 'dart:io';
 
 import 'package:ndart/config_path.dart';
@@ -30,7 +30,7 @@ void main() {
         exists: (r) => File(r).existsSync(),
       );
 
-  test('RELAY_CONFIG manda sobre todo, exista o no', () async {
+  test('RELAY_CONFIG wins over everything, exists or not', () async {
     await File('$cwd/relay.toml').writeAsString('');
     await File('${dir.path}/zip/relay.toml').writeAsString('');
     expect(resolve(environment: {'RELAY_CONFIG': '/otra/ruta.toml'}),
@@ -42,24 +42,24 @@ void main() {
         '/explicita.toml');
   });
 
-  test('./relay.toml gana sobre el del zip', () async {
+  test('./relay.toml beats the zip one', () async {
     await File('$cwd/relay.toml').writeAsString('');
     await File('${dir.path}/zip/relay.toml').writeAsString('');
     expect(resolve(), '$cwd/relay.toml');
   });
 
-  test('junto al ejecutable (bin/relay.toml)', () async {
+  test('next to the executable (bin/relay.toml)', () async {
     await File('${dir.path}/zip/bin/relay.toml').writeAsString('');
     await File('${dir.path}/zip/relay.toml').writeAsString('');
     expect(resolve(), '${dir.path}/zip/bin/relay.toml');
   });
 
-  test('carpeta padre: layout bin/ + raíz del zip', () async {
+  test('parent folder: bin/ layout + zip root', () async {
     await File('${dir.path}/zip/relay.toml').writeAsString('');
     expect(resolve(), '${dir.path}/zip/relay.toml');
   });
 
-  test('sin archivo en ningún lado: ./relay.toml', () {
+  test('no file anywhere: ./relay.toml', () {
     expect(resolve(), '$cwd/relay.toml');
   });
 }

@@ -144,7 +144,7 @@ Future<void> handleReq(
   // the ids-then-bytes path paid a second indexed fetch per
   // batch, ~769 us against ~441 for latest_100 and ~2,472
   // against ~1,124 for latest_500 in process
-  // (.tmp/bench_marcas.dart). The four-times bound caps the
+  // (external bench). The four-times bound caps the
   // transient materialization of that one synchronous
   // query (64 MiB with the defaults, covering limit=500);
   // what stays RETAINED while a slow client drains is
@@ -157,7 +157,7 @@ Future<void> handleReq(
   // when sending; the whole result is never retained (a
   // REQ with limit=1000 of 90 KB events retained ~90 MB
   // while the client was not reading, see
-  // banco/bench_req_memoria.py).
+  // an external bench).
   final totalLimit = filters.fold(0, (sum, f) {
     final limit = f.limit;
     return sum +

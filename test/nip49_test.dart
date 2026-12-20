@@ -1,8 +1,8 @@
-/// NIP-49 (`ncryptsec`) contra el vector oficial de
-/// referencia/nips/49.md, el ejemplo de normalización NFKC de
-/// la spec, un cifrado determinista cruzado con el banco
-/// Python (banco/nip49.py, misma sal/nonce) y rechazos. Es
-/// librería de cliente; el relay no ve clave ni contraseña.
+/// NIP-49 (`ncryptsec`) against the official vector from
+/// referencia/nips/49.md, the spec NFKC normalization example,
+/// a deterministic encryption crossed with the Python bench
+/// (banco/nip49.py, same salt/nonce) and rejections. It is a client
+/// library; the relay sees neither key nor password.
 import 'dart:convert';
 
 import 'package:ndart/bech32.dart';
@@ -12,7 +12,7 @@ import 'package:ndart/nfkc_normalization.dart';
 import 'package:ndart/scrypt.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
   const vector =
@@ -21,7 +21,7 @@ void main() {
       'qk5z2zxfmu5gv8th8wclt0h4p';
   final sec = List.generate(32, (i) => i + 1);
 
-  test('vector oficial: descifra con la contraseña de la spec', () {
+  test('official vector: decrypts with the spec password', () {
     final r = decryptPrivateKeyNip49(vector, 'nostr');
     expect(bytesToHex(r.privateKey),
         '3501454135014541350145413501453fefb02227e449e57cf4d3a3ce05378683');
@@ -30,21 +30,21 @@ void main() {
     expect(() => decryptPrivateKeyNip49(vector, 'otra'), throwsFormatException);
   });
 
-  test('NFKC: ejemplo de la spec y casos de compatibilidad', () {
+  test('NFKC: spec example and compatibility cases', () {
     // U+212B U+2126 U+1E9B U+0323 -> U+00C5 U+03A9 U+1E69.
-    final normalizada = normalizeNfkc('\u212b\u2126\u1e9b\u0323');
-    expect(normalizada.runes.toList(), [0x00c5, 0x03a9, 0x1e69]);
+    final normalized = normalizeNfkc('\u212b\u2126\u1e9b\u0323');
+    expect(normalized.runes.toList(), [0x00c5, 0x03a9, 0x1e69]);
     expect(
-        utf8.encode(normalizada), [0xc3, 0x85, 0xce, 0xa9, 0xe1, 0xb9, 0xa9]);
+        utf8.encode(normalized), [0xc3, 0x85, 0xce, 0xa9, 0xe1, 0xb9, 0xa9]);
     expect(normalizeNfkc('mate'), 'mate');
-    expect(normalizeNfkc('\ufb01'), 'fi'); // ligadura ﬁ
+    expect(normalizeNfkc('\ufb01'), 'fi'); // ﬁ ligature
     expect(normalizeNfkc('\u2460'), '1'); // ①
-    expect(normalizeNfkc('\uff21'), 'A'); // Ａ ancho completo
-    expect(normalizeNfkc('e\u0301'), '\u00e9'); // composición
+    expect(normalizeNfkc('\uff21'), 'A'); // Ａ full width
+    expect(normalizeNfkc('e\u0301'), '\u00e9'); // composition
     expect(normalizeNfkc('\u1100\u1161\u11a8'), '\uac01'); // Hangul
   });
 
-  test('scrypt: vectores RFC 7914', () {
+  test('scrypt: RFC 7914 vectors', () {
     expect(
         bytesToHex(scrypt([], [], logN: 4, r: 1, p: 1, length: 64)),
         '77d6576238657b203b19ca42c18a0497f16b4844e3074ae8dfdffa3fede21442'
@@ -56,7 +56,7 @@ void main() {
         '2eaf30d92e22a3886ff109279d9830dac727afb94a83ee6d8360cbdfa2cc0640');
   });
 
-  test('cifrado determinista igual al banco Python', () {
+  test('deterministic encryption equal to the Python bench', () {
     final nc = encryptPrivateKeyNip49(sec, 'mate amargo',
         logN: 10,
         security: 1,
@@ -74,36 +74,36 @@ void main() {
     expect(r.logN, 10);
   });
 
-  test('ida y vuelta: contraseña unicode cruda y normalizada', () {
+  test('round trip: raw and normalized unicode password', () {
     final nc = encryptPrivateKeyNip49(sec, '\u212b\u2126\u1e9b\u0323',
         logN: 10, security: 0);
     final r = decryptPrivateKeyNip49(nc, '\u00c5\u03a9\u1e69');
     expect(r.privateKey, sec);
     expect(r.security, 0);
-    // Aleatorio: dos cifrados de lo mismo difieren.
+    // Random: two encryptions of the same differ.
     expect(encryptPrivateKeyNip49(sec, 'x', logN: 10),
         isNot(encryptPrivateKeyNip49(sec, 'x', logN: 10)));
   });
 
-  test('rechazos: formato, versión, logN inflado, AAD tocado', () {
+  test('rejections: format, version, inflated logN, tampered AAD', () {
     final nc = encryptPrivateKeyNip49(sec, 'mate', logN: 10);
-    final (_, carga) = bech32Decode(nc);
-    String conCarga(List<int> c) => bech32Encode('ncryptsec', c);
+    final (_, load) = bech32Decode(nc);
+    String withLoad(List<int> c) => bech32Encode('ncryptsec', c);
     expect(() => decryptPrivateKeyNip49('nsec1qqqq', 'mate'),
         throwsFormatException);
     expect(
         () =>
-            decryptPrivateKeyNip49(conCarga([3, ...carga.sublist(1)]), 'mate'),
+            decryptPrivateKeyNip49(withLoad([3, ...load.sublist(1)]), 'mate'),
         throwsFormatException);
-    // logN=22 pediría 4 GiB: se rechaza antes de derivar.
+    // logN=22 would ask 4 GiB: rejected before deriving.
     expect(
         () => decryptPrivateKeyNip49(
-            conCarga([2, 22, ...carga.sublist(2)]), 'mate'),
+            withLoad([2, 22, ...load.sublist(2)]), 'mate'),
         throwsFormatException);
-    // Byte de seguridad tocado: el AAD ya no coincide con el tag.
-    final tocada = [...carga];
-    tocada[42] = tocada[42] == 0 ? 1 : 0;
-    expect(() => decryptPrivateKeyNip49(conCarga(tocada), 'mate'),
+    // Tampered security byte: the AAD no longer matches the tag.
+    final tampered = [...load];
+    tampered[42] = tampered[42] == 0 ? 1 : 0;
+    expect(() => decryptPrivateKeyNip49(withLoad(tampered), 'mate'),
         throwsFormatException);
     expect(() => encryptPrivateKeyNip49(sec.sublist(1), 'mate'),
         throwsArgumentError);
@@ -113,8 +113,8 @@ void main() {
         throwsArgumentError);
   });
 
-  test('NIP-11 declara 49', () async {
-    final t = await levantar();
+  test('NIP-11 declares 49', () async {
+    final t = await start();
     expect((await t.info11())['supported_nips'], contains(49));
     await t.close();
   });

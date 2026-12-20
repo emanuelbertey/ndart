@@ -1,33 +1,33 @@
-/// Test NIP-58 insignias por WebSocket: definición 30009 de
-/// Ana (d/name/description/image/thumb, ejemplo bravery de la
-/// spec), edición que reemplaza por autor+d, premio kind 8 a
-/// Beto y Carla en vivo por `#p`, perfil 10008 de Beto con par
-/// a/e + referencia a set, set 30008 de Beto; filtros `#a`/`#p`/
-/// `#d`; rechazos sin guardar (30009 sin d / d duplicado /
-/// image no URL / dimensiones rotas / name duplicado, premio
-/// sin a / a de otro emisor / a no 30009 / sin p / p roto /
-/// p repetido, perfil con a sin e / e huérfano / a no 30009 /
-/// par repetido, set con a 30008); NIP-11 declara 58 (no 65/66).
+/// NIP-58 badges test over WebSocket: Ana 30009 definition
+/// (d/name/description/image/thumb, spec bravery example),
+/// edit replacing by author+d, kind 8 award to
+/// Beto and Carla live by `#p`, Beto 10008 profile with a/e
+/// pair + set reference, Beto 30008 set; `#a`/`#p`/
+/// `#d` filters; rejections without storing (30009 without d / duplicate d /
+/// non-URL image / broken dimensions / duplicate name, award
+/// without a / a from another issuer / a non-30009 / without p / broken p /
+/// repeated p, profile with a without e / orphan e / a non-30009 /
+/// repeated pair, set with a 30008); NIP-11 declares 58 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-58: definición, premio, perfil y set de insignias', () async {
-    final rt = await levantar();
+  test('NIP-58: badge definition, award, profile and set', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final ana = NostrKeys.generate(); // emisora
-    final beto = NostrKeys.generate(); // premiado, exhibe
-    final carla = NostrKeys.generate(); // premiada
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final ana = NostrKeys.generate(); // issuer
+    final beto = NostrKeys.generate(); // awarded, exhibits
+    final carla = NostrKeys.generate(); // awarded
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    // El lector escucha premios para Beto en vivo por #p.
-    cLector.enviar([
+    // The reader listens to awards for Beto live by #p.
+    cReader.send([
       'REQ',
       'premios',
       {
@@ -35,10 +35,10 @@ void main() {
         '#p': [beto.publicKey]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // 1) Definición bravery (ejemplo de la spec).
-    final definicion = Event.create(ana,
+    // 1) Bravery definition (spec example).
+    final definition = Event.create(ana,
         kind: 30009,
         content: '',
         tags: [
@@ -48,12 +48,12 @@ void main() {
           ['image', 'https://example.com/bravery.png', '1024x1024'],
           ['thumb', 'https://example.com/bravery_256.png', '256x256'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, definicion))[2], isTrue);
+        createdAt: now);
+    expect((await publish(cAna, definition))[2], isTrue);
     final coord = '30009:${ana.publicKey}:bravery';
 
-    // 2) Premio a Beto y Carla: llega en vivo al lector.
-    final premio = Event.create(ana,
+    // 2) Award to Beto and Carla: arrives live to the reader.
+    final prize = Event.create(ana,
         kind: 8,
         content: '',
         tags: [
@@ -61,17 +61,17 @@ void main() {
           ['p', beto.publicKey, 'ws://127.0.0.1'],
           ['p', carla.publicKey],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cAna, premio))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[1], 'premios');
-    expect(vivo[2]['id'], premio.id);
-    print('en vivo premio kind 8: ${vivo[2]['tags']}');
-    cLector.enviar(['CLOSE', 'premios']);
+        createdAt: now + 1);
+    expect((await publish(cAna, prize))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[1], 'premios');
+    expect(live[2]['id'], prize.id);
+    print('live kind 8 award: ${live[2]['tags']}');
+    cReader.send(['CLOSE', 'premios']);
 
-    // 3) Set 30008 de Beto con el par a/e, y perfil 10008 que
-    // exhibe el par y además referencia el set entero.
+    // 3) Beto 30008 set with the a/e pair, and 10008 profile that
+    // exhibits the pair and also references the whole set.
     final set = Event.create(beto,
         kind: 30008,
         content: '',
@@ -79,37 +79,37 @@ void main() {
           ['d', 'logros'],
           ['title', 'Mis logros'],
           ['a', coord],
-          ['e', premio.id, 'ws://127.0.0.1'],
+          ['e', prize.id, 'ws://127.0.0.1'],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cBeto, set))[2], isTrue);
+        createdAt: now + 2);
+    expect((await publish(cBeto, set))[2], isTrue);
     final coordSet = '30008:${beto.publicKey}:logros';
-    final perfil = Event.create(beto,
+    final profile = Event.create(beto,
         kind: 10008,
         content: '',
         tags: [
           ['a', coord],
-          ['e', premio.id, 'ws://127.0.0.1'],
+          ['e', prize.id, 'ws://127.0.0.1'],
           ['a', coordSet],
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cBeto, perfil))[2], isTrue);
+        createdAt: now + 3);
+    expect((await publish(cBeto, profile))[2], isTrue);
 
-    // 4) Edición de la definición: reemplaza por autor+d.
-    final edicion = Event.create(ana,
+    // 4) Definition edit: replaces by author+d.
+    final edit = Event.create(ana,
         kind: 30009,
         content: '',
         tags: [
           ['d', 'bravery'],
           ['name', 'Medalla de Valentía'],
         ],
-        createdAt: ahora + 4);
-    expect((await publicar(cAna, edicion))[2], isTrue);
+        createdAt: now + 4);
+    expect((await publish(cAna, edit))[2], isTrue);
 
-    // Filtros guardados.
-    Future<List<String>> ids(Map<String, dynamic> filtro, String id) async {
-      final r = await pedir(cLector, id, filtro);
-      return [for (final e in r.eventos) e['id'] as String];
+    // Stored filters.
+    Future<List<String>> ids(Map<String, dynamic> filter, String id) async {
+      final r = await reqUntilEose(cReader, id, filter);
+      return [for (final e in r.events) e['id'] as String];
     }
 
     expect(
@@ -117,20 +117,20 @@ void main() {
           'kinds': [30009],
           'authors': [ana.publicKey]
         }, 'q-def'),
-        [edicion.id],
-        reason: 'la edición reemplazó a la definición original');
+        [edit.id],
+        reason: 'the edit replaced the original definition');
     expect(
         await ids({
           'kinds': [8],
           '#a': [coord]
         }, 'q-premio-a'),
-        [premio.id]);
+        [prize.id]);
     expect(
         await ids({
           'kinds': [8],
           '#p': [carla.publicKey]
         }, 'q-premio-p'),
-        [premio.id]);
+        [prize.id]);
     expect(
         await ids({
           'kinds': [30008],
@@ -142,12 +142,12 @@ void main() {
           'kinds': [10008],
           'authors': [beto.publicKey]
         }, 'q-perfil'),
-        [perfil.id]);
-    print('filtros #a/#p/#d + reemplazo 30009: OK');
+        [profile.id]);
+    print('#a/#p/#d filters + 30009 replacement: OK');
 
-    // Rechazos: OK false con NIP-58 y no se guardan.
-    final coordAjena = '30009:${carla.publicKey}:bravery';
-    final invalidos = <(String, NostrKeys, int, List<List<String>>)>[
+    // Rejections: OK false with NIP-58 and not stored.
+    final coordForeign = '30009:${carla.publicKey}:bravery';
+    final invalid = <(String, NostrKeys, int, List<List<String>>)>[
       (
         '30009 sin d',
         ana,
@@ -206,7 +206,7 @@ void main() {
         ana,
         8,
         [
-          ['a', coordAjena],
+          ['a', coordForeign],
           ['p', beto.publicKey]
         ]
       ),
@@ -259,7 +259,7 @@ void main() {
         beto,
         10008,
         [
-          ['e', premio.id]
+          ['e', prize.id]
         ]
       ),
       (
@@ -268,7 +268,7 @@ void main() {
         10008,
         [
           ['a', '30023:${ana.publicKey}:articulo'],
-          ['e', premio.id]
+          ['e', prize.id]
         ]
       ),
       (
@@ -277,9 +277,9 @@ void main() {
         10008,
         [
           ['a', coord],
-          ['e', premio.id],
+          ['e', prize.id],
           ['a', coord],
-          ['e', premio.id]
+          ['e', prize.id]
         ]
       ),
       (
@@ -289,39 +289,39 @@ void main() {
         [
           ['d', 'otro'],
           ['a', coordSet],
-          ['e', premio.id]
+          ['e', prize.id]
         ]
       ),
     ];
-    var t = ahora + 10;
-    for (final (nombre, claves, kind, tags) in invalidos) {
-      final ev = Event.create(claves,
+    var t = now + 10;
+    for (final (name, keys, kind, tags) in invalid) {
+      final ev = Event.create(keys,
           kind: kind, content: '', tags: tags, createdAt: t++);
-      final ok = await publicar(claves == ana ? cAna : cBeto, ev);
-      print('rechazo $nombre: $ok');
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-58'), reason: nombre);
+      final ok = await publish(keys == ana ? cAna : cBeto, ev);
+      print('rejection $name: $ok');
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-58'), reason: name);
     }
-    // Nada inválido pisó lo válido: sigue la edición, un premio,
-    // un perfil y un set.
+    // Nothing invalid clobbered the valid: the edit, an award,
+    // a profile and a set remain.
     expect(
         await ids({
           'kinds': [30009],
           'authors': [ana.publicKey]
         }, 'q-def2'),
-        [edicion.id]);
+        [edit.id]);
     expect(
         await ids({
           'kinds': [8],
           'authors': [ana.publicKey]
         }, 'q-premios2'),
-        [premio.id]);
+        [prize.id]);
     expect(
         await ids({
           'kinds': [10008],
           'authors': [beto.publicKey]
         }, 'q-perfil2'),
-        [perfil.id]);
+        [profile.id]);
     expect(
         await ids({
           'kinds': [30008],

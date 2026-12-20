@@ -172,7 +172,7 @@ class SqlQuery {
 /// and scans), against 0.93 ms with a single id; through
 /// `IN` the same REQ drops to 11.98 ms, almost all of it
 /// parsing/validating the message
-/// (banco/bench_filtro_duplicados.py).
+/// (external bench).
 /// Adds the ids/authors condition to [cond]/[params] and
 /// returns whether [values] is non-empty and all exact
 /// hex64 (the `exactAuthors` signal of [SqlQuery]).
@@ -249,7 +249,7 @@ String _placeholders(int n) {
 /// (sqlite_schema.dart) so id/count walks stay covering:
 /// without it a kind count over 60,000 events went from
 /// 4.4 ms to 34.6 ms of row lookups
-/// (banco/sonda_expiracion_where.dart).
+/// (external bench).
 SqlQuery filterToSql(Filter f, {int? nowSeconds}) {
   final now = nowSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
   // NIP-40: expired events are not served, purged or not
@@ -264,8 +264,8 @@ SqlQuery filterToSql(Filter f, {int? nowSeconds}) {
   // B-tree instead of walking idx_events_created and
   // stopping at the limit — latest_1 over 13,000 events
   // cost ~5,990 us in process against ~20 with the `+`,
-  // same rows either way (.tmp/bench_marcas.dart,
-  // .tmp/diag_or.dart; kind/author/tag/count shapes were
+  // same rows either way (external benches;
+  // kind/author/tag/count shapes were
   // unchanged within noise).
   final cond = <String>[
     '(+events.expiration IS NULL OR events.expiration >= ?)'

@@ -1,24 +1,24 @@
-/// Test NIP-CC por WebSocket: el dueño publica el tesoro
-/// 37516 del ejemplo de la spec (geohashes `g` en prefijos
-/// de 3 a 8, `D`/`T`/`S`, tipo, hint, image y relay
-/// preferido `r` ws(s)), lo edita y reemplaza por `d`; una
-/// buscadora deja log encontrado 7516 verificado con el
-/// 7517 embebido firmado por la clave de verificación
-/// (finder = autora, `naddr` = el tesoro), la prueba 7517
-/// suelta también entra, otro deja log `dnf` 1111 NIP-22
-/// sobre el tesoro y el dueño lo retira con `archived`;
-/// la colección 37517 agrupa dos tesoros y se sirve por
-/// `#a`/`#g`. Rechazos sin guardar ni pisar la ficha
-/// válida: sin `d`/`name`/`g`/`D`/`T`/`S`, `D` fuera de
-/// 1-5, `S` desconocido, geohash roto/repetido/no-prefijo,
-/// dos `mission`, `r` no ws(s), `verification` no hex,
-/// `first-to-find` sin verification, `F` sin
-/// first-to-find, 7516 sin `a`/a otro kind/con prueba de
-/// otro finder/otro tesoro/firma tocada, 7517 con content
-/// que no nombra al finder o `a` sin naddr, 1111 con `t`
-/// de log desconocido o `archived` ajeno y 37517 sin `a`/
-/// con tesoro repetido/`theme` desconocido. NIP-11 declara
-/// CC en extensiones (no 65/66).
+/// NIP-CC test over WebSocket: the owner publishes the treasure
+/// 37516 from the spec example (geohashes `g` in 3-to-8
+/// prefixes, `D`/`T`/`S`, type, hint, image and preferred
+/// relay `r` ws(s)), edits it and replaces by `d`; a
+/// seeker leaves a verified found log 7516 with the
+/// embedded 7517 signed by the verification key
+/// (finder = author, `naddr` = the treasure), the loose 7517
+/// proof also gets in, another leaves a `dnf` 1111 NIP-22 log
+/// over the treasure and the owner removes it with `archived`;
+/// the 37517 collection groups two treasures and is served by
+/// `#a`/`#g`. Rejections without storing or clobbering the valid
+/// card: without `d`/`name`/`g`/`D`/`T`/`S`, `D` outside
+/// 1-5, unknown `S`, broken/repeated/non-prefix geohash,
+/// two `mission`, non-ws(s) `r`, non-hex `verification`,
+/// `first-to-find` without verification, `F` without
+/// first-to-find, 7516 without `a`/to another kind/with proof from
+/// another finder/another treasure/touched signature, 7517 with content
+/// that does not name the finder or `a` without naddr, 1111 with unknown log
+/// `t` or foreign `archived` and 37517 without `a`/
+/// with repeated treasure/unknown `theme`. NIP-11 declares
+/// CC in extensions (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -26,36 +26,36 @@ import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
   test(
-      'NIP-CC: tesoro 37516, logs 7516/1111, prueba 7517, '
-      'colección 37517', () async {
-    final rt = await levantar();
+      'NIP-CC: treasure 37516, logs 7516/1111, proof 7517, '
+      'collection 37517', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final duenio = NostrKeys.generate();
-    final buscadora = NostrKeys.generate();
-    final otro = NostrKeys.generate();
-    final claveVerificacion = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cDuenio = await rt.conectar();
-    final cBuscadora = await rt.conectar();
-    final cOtro = await rt.conectar();
-    final cLector = await rt.conectar();
+    final owner = NostrKeys.generate();
+    final searcher = NostrKeys.generate();
+    final other = NostrKeys.generate();
+    final keyVerification = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cOwner = await rt.connect();
+    final cSearcher = await rt.connect();
+    final cOther = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'vivo',
       {
         'kinds': [37516, 7516]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    List<List<String>> tagsTesoro(String nombre) => [
+    List<List<String>> tagsTreasure(String name) => [
           ['d', 'first-treasure-1748619568668'],
-          ['name', nombre],
+          ['name', name],
           ['g', 'u4x'],
           ['g', 'u4xs'],
           ['g', 'u4xsu'],
@@ -70,36 +70,36 @@ void main() {
           ['hint', 'In the branches'],
           ['image', 'https://blossom.primal.net/ejemplo.jpg'],
           ['r', 'wss://relay.example'],
-          ['verification', claveVerificacion.publicKey],
+          ['verification', keyVerification.publicKey],
         ];
-    final tesoro = Event.create(duenio,
+    final treasure = Event.create(owner,
         kind: 37516,
         content: 'The first Nostr treasure!',
-        tags: tagsTesoro('First Treasure'),
-        createdAt: ahora);
-    expect((await publicar(cDuenio, tesoro))[2], isTrue);
-    var m = await cLector.siguiente();
+        tags: tagsTreasure('First Treasure'),
+        createdAt: now);
+    expect((await publish(cOwner, treasure))[2], isTrue);
+    var m = await cReader.next();
     expect(m[0], 'EVENT');
-    expect(m[2]['id'], tesoro.id);
+    expect(m[2]['id'], treasure.id);
 
-    // Edición: mismo autor+kind+d reemplaza; la vieja no pisa.
-    final tesoro2 = Event.create(duenio,
+    // Edit: same author+kind+d replaces; the old one does not clobber.
+    final treasure2 = Event.create(owner,
         kind: 37516,
         content: 'The first Nostr treasure!',
-        tags: tagsTesoro('First Treasure (v2)'),
-        createdAt: ahora + 10);
-    expect((await publicar(cDuenio, tesoro2))[2], isTrue);
-    expect((await cLector.siguiente())[2]['id'], tesoro2.id);
-    final tesoroViejo = Event.create(duenio,
+        tags: tagsTreasure('First Treasure (v2)'),
+        createdAt: now + 10);
+    expect((await publish(cOwner, treasure2))[2], isTrue);
+    expect((await cReader.next())[2]['id'], treasure2.id);
+    final treasureOld = Event.create(owner,
         kind: 37516,
         content: 'viejo',
-        tags: tagsTesoro('Viejo'),
-        createdAt: ahora + 5);
-    expect((await publicar(cDuenio, tesoroViejo))[2], isTrue);
+        tags: tagsTreasure('Viejo'),
+        createdAt: now + 5);
+    expect((await publish(cOwner, treasureOld))[2], isTrue);
 
-    // Segundo tesoro first-to-find + art con mission, para
-    // la colección y para que F/modificadores válidos entren.
-    final tesoroFtf = Event.create(duenio,
+    // Second first-to-find + art treasure with mission, for
+    // the collection and so valid F/modifiers get in.
+    final treasureFtf = Event.create(owner,
         kind: 37516,
         content: 'Linocut, edition of 1.',
         tags: [
@@ -114,70 +114,70 @@ void main() {
           ['n', 'art'],
           ['n', 'modificador-futuro'],
           ['mission', 'Bring a token of nature'],
-          ['verification', claveVerificacion.publicKey],
+          ['verification', keyVerification.publicKey],
         ],
-        createdAt: ahora + 11);
-    expect((await publicar(cDuenio, tesoroFtf))[2], isTrue);
-    expect((await cLector.siguiente())[2]['id'], tesoroFtf.id);
+        createdAt: now + 11);
+    expect((await publish(cOwner, treasureFtf))[2], isTrue);
+    expect((await cReader.next())[2]['id'], treasureFtf.id);
 
-    // Prueba 7517: la firma la clave escondida en el lugar,
-    // nombra a la buscadora y apunta al tesoro por naddr.
-    final coord = '37516:${duenio.publicKey}:first-treasure-1748619568668';
+    // Proof 7517: the hidden key at the place signs it,
+    // names the seeker and points to the treasure by naddr.
+    final coord = '37516:${owner.publicKey}:first-treasure-1748619568668';
     final naddr =
-        encodeNaddr('first-treasure-1748619568668', duenio.publicKey, 37516);
-    Event prueba(NostrKeys finder, String destino, int t) => Event.create(
-        claveVerificacion,
+        encodeNaddr('first-treasure-1748619568668', owner.publicKey, 37516);
+    Event proof(NostrKeys finder, String destination, int t) => Event.create(
+        keyVerification,
         kind: 7517,
         content: 'Geocache verification for ${encodeNpub(finder.publicKey)}',
         tags: [
-          ['a', '${finder.publicKey}:$destino']
+          ['a', '${finder.publicKey}:$destination']
         ],
         createdAt: t);
-    final pruebaBuscadora = prueba(buscadora, naddr, ahora + 12);
-    // Suelta también entra (redundancia de la spec).
-    expect((await publicar(cBuscadora, pruebaBuscadora))[2], isTrue);
+    final proofSearcher = proof(searcher, naddr, now + 12);
+    // Loose it also gets in (spec redundancy).
+    expect((await publish(cSearcher, proofSearcher))[2], isTrue);
 
-    // Log encontrado verificado: prueba embebida coherente.
-    final log = Event.create(buscadora,
+    // Verified found log: coherent embedded proof.
+    final log = Event.create(searcher,
         kind: 7516,
         content: 'Found it! Great hiding spot.',
         tags: [
           ['a', coord],
           ['image', 'https://example.com/foto.jpg'],
-          ['verification', jsonEncode(pruebaBuscadora.toJson())],
+          ['verification', jsonEncode(proofSearcher.toJson())],
         ],
-        createdAt: ahora + 13);
-    expect((await publicar(cBuscadora, log))[2], isTrue);
-    m = await cLector.siguiente();
+        createdAt: now + 13);
+    expect((await publish(cSearcher, log))[2], isTrue);
+    m = await cReader.next();
     expect(m[2]['id'], log.id);
-    cLector.enviar(['CLOSE', 'vivo']);
+    cReader.send(['CLOSE', 'vivo']);
 
-    // Log dnf 1111 NIP-22 sobre el tesoro y retiro del dueño.
-    List<List<String>> tagsLog(String tipo) => [
+    // dnf log 1111 NIP-22 over the treasure and owner removal.
+    List<List<String>> tagsLog(String type) => [
           ['A', coord],
           ['K', '37516'],
-          ['P', duenio.publicKey],
+          ['P', owner.publicKey],
           ['a', coord],
           ['k', '37516'],
-          ['p', duenio.publicKey],
-          ['t', tipo],
+          ['p', owner.publicKey],
+          ['t', type],
         ];
-    final dnf = Event.create(otro,
+    final dnf = Event.create(other,
         kind: 1111,
         content: 'Searched for 30 minutes but couldnt find it.',
         tags: tagsLog('dnf'),
-        createdAt: ahora + 14);
-    expect((await publicar(cOtro, dnf))[2], isTrue);
-    final retiro = Event.create(duenio,
+        createdAt: now + 14);
+    expect((await publish(cOther, dnf))[2], isTrue);
+    final withdrawal = Event.create(owner,
         kind: 1111,
         content: 'Retirado, gracias por buscar.',
         tags: tagsLog('archived'),
-        createdAt: ahora + 15);
-    expect((await publicar(cDuenio, retiro))[2], isTrue);
+        createdAt: now + 15);
+    expect((await publish(cOwner, withdrawal))[2], isTrue);
 
-    // Colección 37517 con los dos tesoros, orden preservado.
-    final coordFtf = '37516:${duenio.publicKey}:linocut-1';
-    final coleccion = Event.create(otro,
+    // Collection 37517 with the two treasures, order preserved.
+    final coordFtf = '37516:${owner.publicKey}:linocut-1';
+    final collection = Event.create(other,
         kind: 37517,
         content: 'Explore the festival grounds!',
         tags: [
@@ -192,191 +192,191 @@ void main() {
           ['a', coord],
           ['a', coordFtf, 'wss://relay.example'],
         ],
-        createdAt: ahora + 16);
-    expect((await publicar(cOtro, coleccion))[2], isTrue);
+        createdAt: now + 16);
+    expect((await publish(cOther, collection))[2], isTrue);
 
-    var pedido = await pedir(cLector, 'tesoros', {
+    var request = await reqUntilEose(cReader, 'tesoros', {
       'kinds': [37516],
       '#g': ['u4xsu6ry']
     });
     expect(
-        pedido.eventos.map((e) => e['id']).toSet(), {tesoro2.id, tesoroFtf.id});
-    pedido = await pedir(cLector, 'logs', {
+        request.events.map((e) => e['id']).toSet(), {treasure2.id, treasureFtf.id});
+    request = await reqUntilEose(cReader, 'logs', {
       'kinds': [7516],
       '#a': [coord]
     });
-    expect(pedido.eventos.map((e) => e['id']), [log.id]);
-    pedido = await pedir(cLector, 'hilo', {
+    expect(request.events.map((e) => e['id']), [log.id]);
+    request = await reqUntilEose(cReader, 'hilo', {
       'kinds': [1111],
       '#A': [coord]
     });
-    expect(pedido.eventos.map((e) => e['id']).toSet(), {dnf.id, retiro.id});
-    pedido = await pedir(cLector, 'coleccion', {
+    expect(request.events.map((e) => e['id']).toSet(), {dnf.id, withdrawal.id});
+    request = await reqUntilEose(cReader, 'coleccion', {
       'kinds': [37517],
       '#a': [coordFtf]
     });
-    expect(pedido.eventos.map((e) => e['id']), [coleccion.id]);
-    print('CC: tesoro reemplaza, log verificado, dnf/retiro '
-        'y colección OK');
+    expect(request.events.map((e) => e['id']), [collection.id]);
+    print('CC: treasure replaces, verified log, dnf/removal '
+        'and collection OK');
 
-    // Rechazos: no se guardan ni pisan la ficha válida.
-    List<List<String>> sin(String nombre) =>
-        tagsTesoro('X').where((t) => t[0] != nombre).toList();
-    List<List<String>> con(String nombre, List<String> tag) =>
-        [for (final t in tagsTesoro('X')) t[0] == nombre ? tag : t];
-    final pruebaOtro = prueba(otro, naddr, ahora + 17);
-    final naddrOtro = encodeNaddr('linocut-1', duenio.publicKey, 37516);
-    final pruebaOtroTesoro = prueba(buscadora, naddrOtro, ahora + 18);
-    final pruebaTocada = pruebaBuscadora.toJson()
+    // Rejections: neither stored nor clobbering the valid card.
+    List<List<String>> withoutTag(String name) =>
+        tagsTreasure('X').where((t) => t[0] != name).toList();
+    List<List<String>> withTag(String name, List<String> tag) =>
+        [for (final t in tagsTreasure('X')) t[0] == name ? tag : t];
+    final proofOther = proof(other, naddr, now + 17);
+    final naddrOther = encodeNaddr('linocut-1', owner.publicKey, 37516);
+    final proofOtherTreasure = proof(searcher, naddrOther, now + 18);
+    final proofTampered = proofSearcher.toJson()
       ..['content'] = 'Geocache verification for otro';
-    final invalidos = <(String, NostrKeys, int, String, List<List<String>>)>[
-      ('37516 sin d', duenio, 37516, '', sin('d')),
-      ('37516 sin name', duenio, 37516, '', sin('name')),
-      ('37516 sin g', duenio, 37516, '', sin('g')),
-      ('37516 sin D', duenio, 37516, '', sin('D')),
-      ('37516 sin T', duenio, 37516, '', sin('T')),
-      ('37516 sin S', duenio, 37516, '', sin('S')),
-      ('37516 D fuera de rango', duenio, 37516, '', con('D', ['D', '6'])),
-      ('37516 S desconocido', duenio, 37516, '', con('S', ['S', 'enorme'])),
+    final invalid = <(String, NostrKeys, int, String, List<List<String>>)>[
+      ('37516 without d', owner, 37516, '', withoutTag('d')),
+      ('37516 without name', owner, 37516, '', withoutTag('name')),
+      ('37516 without g', owner, 37516, '', withoutTag('g')),
+      ('37516 without D', owner, 37516, '', withoutTag('D')),
+      ('37516 without T', owner, 37516, '', withoutTag('T')),
+      ('37516 without S', owner, 37516, '', withoutTag('S')),
+      ('37516 D out of range', owner, 37516, '', withTag('D', ['D', '6'])),
+      ('37516 S desconocido', owner, 37516, '', withTag('S', ['S', 'enorme'])),
       (
         '37516 geohash roto',
-        duenio,
+        owner,
         37516,
         '',
         [
-          ...sin('g'),
+          ...withoutTag('g'),
           ['g', 'ailo']
         ]
       ),
       (
         '37516 geohash repetido',
-        duenio,
+        owner,
         37516,
         '',
         [
-          ...tagsTesoro('X'),
+          ...tagsTreasure('X'),
           ['g', 'u4x']
         ]
       ),
       (
         '37516 geohash no prefijo',
-        duenio,
+        owner,
         37516,
         '',
         [
-          ...sin('g'),
+          ...withoutTag('g'),
           ['g', 'u4x'],
           ['g', 'ezjmg']
         ]
       ),
       (
         '37516 dos mission',
-        duenio,
+        owner,
         37516,
         '',
         [
-          ...tagsTesoro('X'),
+          ...tagsTreasure('X'),
           ['mission', 'una'],
           ['mission', 'otra'],
         ]
       ),
       (
         '37516 r no ws',
-        duenio,
+        owner,
         37516,
         '',
-        con('r', ['r', 'https://relay.example'])
+        withTag('r', ['r', 'https://relay.example'])
       ),
       (
         '37516 verification no hex',
-        duenio,
+        owner,
         37516,
         '',
-        con('verification', ['verification', 'no-hex'])
+        withTag('verification', ['verification', 'no-hex'])
       ),
       (
         '37516 first-to-find sin verification',
-        duenio,
+        owner,
         37516,
         '',
         [
-          ...sin('verification'),
+          ...withoutTag('verification'),
           ['n', 'first-to-find']
         ]
       ),
       (
         '37516 F sin first-to-find',
-        duenio,
+        owner,
         37516,
         '',
         [
-          ...tagsTesoro('X'),
-          ['F', buscadora.publicKey]
+          ...tagsTreasure('X'),
+          ['F', searcher.publicKey]
         ]
       ),
-      ('7516 sin a', buscadora, 7516, 'Found!', []),
+      ('7516 without a', searcher, 7516, 'Found!', []),
       (
         '7516 a otro kind',
-        buscadora,
+        searcher,
         7516,
         'Found!',
         [
-          ['a', '30023:${duenio.publicKey}:articulo']
+          ['a', '30023:${owner.publicKey}:articulo']
         ]
       ),
       (
         '7516 prueba de otro finder',
-        buscadora,
+        searcher,
         7516,
         'Found!',
         [
           ['a', coord],
-          ['verification', jsonEncode(pruebaOtro.toJson())],
+          ['verification', jsonEncode(proofOther.toJson())],
         ]
       ),
       (
         '7516 prueba de otro tesoro',
-        buscadora,
+        searcher,
         7516,
         'Found!',
         [
           ['a', coord],
-          ['verification', jsonEncode(pruebaOtroTesoro.toJson())],
+          ['verification', jsonEncode(proofOtherTreasure.toJson())],
         ]
       ),
       (
         '7516 prueba firma tocada',
-        buscadora,
+        searcher,
         7516,
         'Found!',
         [
           ['a', coord],
-          ['verification', jsonEncode(pruebaTocada)],
+          ['verification', jsonEncode(proofTampered)],
         ]
       ),
       (
         '7517 content no nombra finder',
-        claveVerificacion,
+        keyVerification,
         7517,
-        'Geocache verification for ${encodeNpub(otro.publicKey)}',
+        'Geocache verification for ${encodeNpub(other.publicKey)}',
         [
-          ['a', '${buscadora.publicKey}:$naddr']
+          ['a', '${searcher.publicKey}:$naddr']
         ]
       ),
       (
         '7517 a sin naddr',
-        claveVerificacion,
+        keyVerification,
         7517,
-        'Geocache verification for ${encodeNpub(buscadora.publicKey)}',
+        'Geocache verification for ${encodeNpub(searcher.publicKey)}',
         [
-          ['a', '${buscadora.publicKey}:$coord']
+          ['a', '${searcher.publicKey}:$coord']
         ]
       ),
-      ('1111 t de log desconocido', otro, 1111, 'nota', tagsLog('magia')),
-      ('1111 archived ajeno', otro, 1111, 'retiro', tagsLog('archived')),
+      ('1111 unknown log t', other, 1111, 'nota', tagsLog('magia')),
+      ('1111 archived ajeno', other, 1111, 'retiro', tagsLog('archived')),
       (
         '37517 sin a',
-        otro,
+        other,
         37517,
         '',
         [
@@ -386,7 +386,7 @@ void main() {
       ),
       (
         '37517 tesoro repetido',
-        otro,
+        other,
         37517,
         '',
         [
@@ -398,7 +398,7 @@ void main() {
       ),
       (
         '37517 theme desconocido',
-        otro,
+        other,
         37517,
         '',
         [
@@ -409,26 +409,26 @@ void main() {
         ]
       ),
     ];
-    for (final (i, (nombre, claves, kind, content, tags))
-        in invalidos.indexed) {
-      final ev = Event.create(claves,
-          kind: kind, content: content, tags: tags, createdAt: ahora + 100 + i);
-      final ok = await publicar(cLector, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-CC'), reason: nombre);
+    for (final (i, (name, keys, kind, content, tags))
+        in invalid.indexed) {
+      final ev = Event.create(keys,
+          kind: kind, content: content, tags: tags, createdAt: now + 100 + i);
+      final ok = await publish(cReader, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-CC'), reason: name);
     }
-    print('CC: ${invalidos.length} rechazos sin guardar');
+    print('CC: ${invalid.length} rejections without storing');
 
-    pedido = await pedir(cLector, 'final', {
+    request = await reqUntilEose(cReader, 'final', {
       'kinds': [37516, 7516, 37517]
     });
-    expect(pedido.eventos.map((e) => e['id']).toSet(),
-        {tesoro2.id, tesoroFtf.id, log.id, coleccion.id});
+    expect(request.events.map((e) => e['id']).toSet(),
+        {treasure2.id, treasureFtf.id, log.id, collection.id});
 
     final info = await rt.info11();
     expect(info['supported_nip_extensions'], contains('CC'));
     expect(info['supported_nips'], contains(65));
     expect(info['supported_nips'], contains(66));
-    print('CC: NIP-11 declara CC en extensiones, sin 65/66');
+    print('CC: NIP-11 declares CC in extensions, without 65/66');
   });
 }

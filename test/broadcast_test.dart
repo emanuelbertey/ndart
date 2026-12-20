@@ -1,9 +1,9 @@
-/// Difusión: los bytes por subId (prefijo + evento codificado
-/// una vez, lib/broadcast.dart) tienen que ser idénticos al
-/// utf8.encode(jsonEncode(['EVENT', subId, evento.toJson()]))
-/// de antes, con escapes y unicode, y el mismo subId reusa
-/// los mismos bytes cacheados (compartidos entre conexiones,
-/// sin re-codificar por suscriptor).
+/// Broadcast: the bytes per subId (prefix + event encoded
+/// once, lib/broadcast.dart) must be identical to the old
+/// utf8.encode(jsonEncode(['EVENT', subId, event.toJson()]))
+/// with escapes and unicode, and the same subId reuses
+/// the same cached bytes (shared across connections,
+/// without re-encoding per subscriber).
 import 'dart:convert';
 
 import 'package:ndart/broadcast.dart';
@@ -11,7 +11,7 @@ import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final evento = Event(
+  final event = Event(
     id: 'a' * 64,
     pubkey: 'b' * 64,
     createdAt: 1700000000,
@@ -24,18 +24,18 @@ void main() {
     sig: '0' * 128,
   );
 
-  test('bytes idénticos a utf8.encode(jsonEncode entero), por subId', () {
-    final textos = EventTexts(evento);
+  test('bytes identical to utf8.encode(whole jsonEncode), per subId', () {
+    final texts = EventTexts(event);
     for (final sub in ['sub-1', 'con "comillas"', 'áé-漢', '']) {
-      final esperado = utf8.encode(jsonEncode(['EVENT', sub, evento.toJson()]));
-      expect(textos.bytesFor(sub), esperado);
+      final expected = utf8.encode(jsonEncode(['EVENT', sub, event.toJson()]));
+      expect(texts.bytesFor(sub), expected);
     }
   });
 
-  test('toJsonBytes idéntico a utf8.encode(jsonEncode(toJson()))', () {
-    // Controles sin escape corto (\u00XX), DEL, subrogados
-    // sueltos (\udXXX, como jsonEncode) y pares válidos.
-    for (final contenido in [
+  test('toJsonBytes identical to utf8.encode(jsonEncode(toJson()))', () {
+    // Controls without short escape (\u00XX), DEL, lone
+    // surrogates (\udXXX, like jsonEncode) and valid pairs.
+    for (final content in [
       '',
       '\u0001\u001f\u007f',
       '\ud800 suelto',
@@ -49,18 +49,18 @@ void main() {
         createdAt: -5,
         kind: 1,
         tags: [
-          ['t', contenido],
+          ['t', content],
           <String>[],
         ],
-        content: contenido,
+        content: content,
         sig: '0' * 128,
       );
       expect(e.toJsonBytes(), utf8.encode(jsonEncode(e.toJson())),
-          reason: contenido.codeUnits.take(10).toString());
+          reason: content.codeUnits.take(10).toString());
     }
   });
 
-  test('tagsJson idéntico a jsonEncode(tags)', () {
+  test('tagsJson identical to jsonEncode(tags)', () {
     for (final tags in <List<List<String>>>[
       [],
       [
@@ -89,7 +89,7 @@ void main() {
     }
   });
 
-  test('prefijo y armado idénticos a la referencia, subIds raros', () {
+  test('prefix and assembly identical to the reference, odd subIds', () {
     for (final sub in [
       '',
       'sub-1',
@@ -102,20 +102,20 @@ void main() {
       'suelto \udfff',
       'x' * 64,
     ]) {
-      final prefijo = subscriptionEventPrefix(sub);
-      expect(prefijo, utf8.encode('["EVENT",${jsonEncode(sub)},'),
+      final prefix = subscriptionEventPrefix(sub);
+      expect(prefix, utf8.encode('["EVENT",${jsonEncode(sub)},'),
           reason: sub.codeUnits.take(10).toString());
-      final eventoBytes = evento.toJsonBytes();
-      expect(assembleEventMessage(prefijo, eventoBytes),
-          utf8.encode(jsonEncode(['EVENT', sub, evento.toJson()])),
+      final eventBytes = event.toJsonBytes();
+      expect(assembleEventMessage(prefix, eventBytes),
+          utf8.encode(jsonEncode(['EVENT', sub, event.toJson()])),
           reason: sub.codeUnits.take(10).toString());
     }
   });
 
-  test('jsonArrayBytes idéntico a utf8.encode(jsonEncode), o null', () {
-    // Las respuestas de control de Session.send: strings,
-    // bool, int, null y listas anidadas (hints de EOSE).
-    for (final mensaje in <List<dynamic>>[
+  test('jsonArrayBytes identical to utf8.encode(jsonEncode), or null', () {
+    // Session.send control responses: strings,
+    // bool, int, null and nested lists (EOSE hints).
+    for (final message in <List<dynamic>>[
       ['OK', 'a' * 64, true, ''],
       ['OK', 'a' * 64, false, 'invalid: ñandú 漢字 🎉 "x" \\ \n'],
       ['EOSE', 'sub-1'],
@@ -131,12 +131,12 @@ void main() {
       ['X', -5, 0, null, true, false, <dynamic>[]],
       <dynamic>[],
     ]) {
-      expect(jsonArrayBytes(mensaje), utf8.encode(jsonEncode(mensaje)),
-          reason: mensaje.firstOrNull.toString());
+      expect(jsonArrayBytes(message), utf8.encode(jsonEncode(message)),
+          reason: message.firstOrNull.toString());
     }
-    // Lo que no es plano devuelve null y Session.send cae al
-    // jsonEncode de antes: el mapa de COUNT/EVENT, un double
-    // y una lista demasiado anidada o cíclica.
+    // What is not flat returns null and Session.send falls back to the
+    // old jsonEncode: the COUNT/EVENT map, a double
+    // and a too-deep or cyclic list.
     expect(
         jsonArrayBytes([
           'COUNT',
@@ -144,21 +144,21 @@ void main() {
           {'count': 42, 'approximate': false}
         ]),
         isNull);
-    expect(jsonArrayBytes(['EVENT', 'sub', evento.toJson()]), isNull);
+    expect(jsonArrayBytes(['EVENT', 'sub', event.toJson()]), isNull);
     expect(jsonArrayBytes(['X', 1.5]), isNull);
-    var anidada = <dynamic>['fondo'];
+    var nested = <dynamic>['fondo'];
     for (var i = 0; i < 20; i++) {
-      anidada = [anidada];
+      nested = [nested];
     }
-    expect(jsonArrayBytes(anidada), isNull);
-    final ciclica = <dynamic>['OK'];
-    ciclica.add(ciclica);
-    expect(jsonArrayBytes(ciclica), isNull);
+    expect(jsonArrayBytes(nested), isNull);
+    final cyclic = <dynamic>['OK'];
+    cyclic.add(cyclic);
+    expect(jsonArrayBytes(cyclic), isNull);
   });
 
-  test('mismo subId reusa los mismos bytes cacheados', () {
-    final textos = EventTexts(evento);
-    expect(identical(textos.bytesFor('x'), textos.bytesFor('x')), isTrue);
-    expect(identical(textos.bytesFor('x'), textos.bytesFor('y')), isFalse);
+  test('same subId reuses the same cached bytes', () {
+    final texts = EventTexts(event);
+    expect(identical(texts.bytesFor('x'), texts.bytesFor('x')), isTrue);
+    expect(identical(texts.bytesFor('x'), texts.bytesFor('y')), isFalse);
   });
 }

@@ -75,7 +75,7 @@ Future<void> main() async {
   // its default value. Warnings list unknown keys or bad
   // values; a broken file never crashes the relay.
   final (config, warnings) = RelayConfig.load(
-    ruta: File('relay.toml').existsSync() ? 'relay.toml' : null,
+    path: File('relay.toml').existsSync() ? 'relay.toml' : null,
   );
   for (final warning in warnings) {
     stderr.writeln('config warning: $warning');
@@ -89,7 +89,7 @@ Future<void> main() async {
   // Open (or create) the SQLite database holding all events.
   final store = SqliteStore.open('relay.db', config);
 
-  final relay = RelayNostr(store, identidad: identity, config: config);
+  final relay = RelayNostr(store, identity: identity, config: config);
   await relay.listen(port: 7777, host: '0.0.0.0');
   print('ndart listening on ws://localhost:${relay.port}');
   print('relay npub: ${identity.npub}');

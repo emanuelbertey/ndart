@@ -246,14 +246,14 @@ Point multiplyAndAdd(BigInt k1, Point p1, BigInt k2, Point p2) {
   }
   final d1 = _naf(e1);
   final d2 = _naf(e2);
-  final impares1 = _oddMultiplesOf(p1);
-  final impares2 = _oddMultiplesOf(p2);
+  final oddMultiples1 = _oddMultiplesOf(p1);
+  final oddMultiples2 = _oddMultiplesOf(p2);
   final length = d1.length > d2.length ? d1.length : d2.length;
   var (x, y, z) = (BigInt.zero, BigInt.one, BigInt.zero);
   for (var i = length - 1; i >= 0; i--) {
     (x, y, z) = _double(x, y, z);
-    if (i < d1.length) (x, y, z) = _addDigit(x, y, z, impares1, d1[i]);
-    if (i < d2.length) (x, y, z) = _addDigit(x, y, z, impares2, d2[i]);
+    if (i < d1.length) (x, y, z) = _addDigit(x, y, z, oddMultiples1, d1[i]);
+    if (i < d2.length) (x, y, z) = _addDigit(x, y, z, oddMultiples2, d2[i]);
   }
   return _toAffine(x, y, z);
 }
@@ -309,20 +309,20 @@ List<(BigInt, BigInt)> _oddMultiplesOf((BigInt, BigInt) point) =>
 final _generatorOddMultiples = _oddMultiples(generator);
 
 List<(BigInt, BigInt)> _oddMultiples((BigInt, BigInt) point) {
-  final dos = _double(point.$1, point.$2, BigInt.one);
-  final tres = _addAffine(dos.$1, dos.$2, dos.$3, point);
+  final twoP = _double(point.$1, point.$2, BigInt.one);
+  final threeP = _addAffine(twoP.$1, twoP.$2, twoP.$3, point);
   // 5P and 7P add the Jacobian 2P instead of its affine form:
   // converting 2P alone cost a second modular inverse per
   // table (measured ~20 us, on every verification), while the
   // two general additions cost only a few reductions more
   // than the mixed ones. One batch inversion remains.
-  final cinco =
-      _addJacobians(tres.$1, tres.$2, tres.$3, dos.$1, dos.$2, dos.$3);
-  final siete =
-      _addJacobians(cinco.$1, cinco.$2, cinco.$3, dos.$1, dos.$2, dos.$3);
+  final fiveP =
+      _addJacobians(threeP.$1, threeP.$2, threeP.$3, twoP.$1, twoP.$2, twoP.$3);
+  final sevenP =
+      _addJacobians(fiveP.$1, fiveP.$2, fiveP.$3, twoP.$1, twoP.$2, twoP.$3);
   return [
     point,
-    ..._toAffines([tres, cinco, siete])
+    ..._toAffines([threeP, fiveP, sevenP])
   ];
 }
 

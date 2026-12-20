@@ -1,6 +1,6 @@
-/// Límites propios: mensaje gigante, suscripciones, filtros y
-/// limit se rechazan/acotan sin tumbar al relay (banco/limites.py
-/// mide lo mismo con usuarios Python).
+/// Own limits: oversized message, subscriptions, filters and
+/// limit are rejected/bounded without bringing the relay down (banco/limites.py
+/// measures the same with Python users).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -13,14 +13,14 @@ import 'package:ndart/limits.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
-import 'cliente_ws.dart';
+import 'ws_client.dart';
 
 void main() {
-  test('consultar acota a maxLimit aunque no pidan limit', () async {
-    final dir = await Directory.systemTemp.createTemp('relay_limites');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
+  test('querying bounds to maxLimit even without asking limit', () async {
+    final dir = await Directory.systemTemp.createTemp('relay_limits');
+    final store = SqliteStore.open('${dir.path}/relay.db');
     for (var i = 0; i < maxLimit + 5; i++) {
-      almacen.save(Event(
+      store.save(Event(
         id: i.toRadixString(16).padLeft(64, '0'),
         pubkey: 'a' * 64,
         createdAt: 1700000000 + i,
@@ -31,60 +31,60 @@ void main() {
       ));
     }
     expect(
-        almacen.query([
+        store.query([
           Filter({
             'kinds': [1]
           })
         ]).length,
         maxLimit);
     expect(
-        almacen.query([
+        store.query([
           Filter({
             'kinds': [1],
             'limit': 99999
           })
         ]).length,
         maxLimit);
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('abuso por WS rechazado y relay sano', () async {
-    final dir = await Directory.systemTemp.createTemp('relay_limites_ws');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(almacen);
+  test('WS abuse rejected and relay healthy', () async {
+    final dir = await Directory.systemTemp.createTemp('relay_limits_ws');
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final relay = RelayNostr(store);
     await relay.listen(port: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
-    final cliente = ClienteWs(ws);
-    final claves = NostrKeys.generate();
+    final client = WsClient(ws);
+    final keys = NostrKeys.generate();
 
-    // Mensaje gigante: NOTICE sin parsear ni guardar.
-    final grande = Event.create(claves, kind: 1, content: 'x' * 200000);
-    cliente.enviar(['EVENT', grande.toJson()]);
-    final rGrande = await cliente.siguiente();
-    expect(rGrande[0], 'NOTICE');
-    expect(almacen.totalCount, 0);
+    // Oversized message: NOTICE without parsing or storing.
+    final large = Event.create(keys, kind: 1, content: 'x' * 200000);
+    client.send(['EVENT', large.toJson()]);
+    final rLarge = await client.next();
+    expect(rLarge[0], 'NOTICE');
+    expect(store.totalCount, 0);
 
-    // Demasiados tags: OK falso antes de verificar firma.
-    final muchosTags = Event.create(claves, kind: 1, content: 'tags', tags: [
+    // Too many tags: OK false before verifying signature.
+    final manyTags = Event.create(keys, kind: 1, content: 'tags', tags: [
       for (var i = 0; i <= maxTags; i++) ['t', 'v$i']
     ]);
-    cliente.enviar(['EVENT', muchosTags.toJson()]);
-    final rTags = await cliente.siguiente();
+    client.send(['EVENT', manyTags.toJson()]);
+    final rTags = await client.next();
     expect(rTags[0], 'OK');
     expect(rTags[2], isFalse);
     expect(rTags[3], contains('tags'));
 
-    // Filter mal tipado y REQ con demasiados filtros: CLOSED.
-    cliente.enviar([
+    // Mistyped filter and REQ with too many filters: CLOSED.
+    client.send([
       'REQ',
       'malo',
       {
         'kinds': ['x']
       }
     ]);
-    expect((await cliente.siguiente())[0], 'CLOSED');
-    cliente.enviar([
+    expect((await client.next())[0], 'CLOSED');
+    client.send([
       'REQ',
       'muchos',
       for (var i = 0; i <= maxFilters; i++)
@@ -92,20 +92,20 @@ void main() {
           'kinds': [1]
         },
     ]);
-    expect((await cliente.siguiente())[0], 'CLOSED');
-    cliente.enviar([
+    expect((await client.next())[0], 'CLOSED');
+    client.send([
       'REQ',
       'valores',
       {
         'authors': [for (var i = 0; i <= maxFilterValues; i++) '$i']
       }
     ]);
-    expect((await cliente.siguiente())[0], 'CLOSED');
+    expect((await client.next())[0], 'CLOSED');
 
-    // Suscripciones: entran maxSubscriptions, la siguiente CLOSED;
-    // re-usar un id existente sigue permitido.
+    // Subscriptions: maxSubscriptions get in, the next CLOSED;
+    // reusing an existing id is still allowed.
     for (var i = 0; i < maxSubscriptions; i++) {
-      cliente.enviar([
+      client.send([
         'REQ',
         'sub$i',
         {
@@ -113,17 +113,17 @@ void main() {
           'limit': 1
         }
       ]);
-      expect(await cliente.siguiente(), ['EOSE', 'sub$i']);
+      expect(await client.next(), ['EOSE', 'sub$i']);
     }
-    cliente.enviar([
+    client.send([
       'REQ',
       'una-mas',
       {
         'kinds': [1]
       }
     ]);
-    expect((await cliente.siguiente())[0], 'CLOSED');
-    cliente.enviar([
+    expect((await client.next())[0], 'CLOSED');
+    client.send([
       'REQ',
       'sub0',
       {
@@ -131,150 +131,150 @@ void main() {
         'limit': 1
       }
     ]);
-    expect(await cliente.siguiente(), ['EOSE', 'sub0']);
+    expect(await client.next(), ['EOSE', 'sub0']);
 
-    // Usuario normal sigue publicando.
-    final normal = Event.create(claves, kind: 1, content: 'hola');
-    cliente.enviar(['EVENT', normal.toJson()]);
-    final ok = await cliente.siguiente();
-    // Primero llega el EVENT difundido a sub0 o el OK, según orden.
-    final mensajes = [ok, await cliente.siguiente()];
+    // Normal user keeps publishing.
+    final normal = Event.create(keys, kind: 1, content: 'hola');
+    client.send(['EVENT', normal.toJson()]);
+    final ok = await client.next();
+    // First comes the EVENT broadcast to sub0 or the OK, by order.
+    final messages = [ok, await client.next()];
     expect(
-        mensajes.any((m) => m[0] == 'OK' && m[1] == normal.id && m[2] == true),
+        messages.any((m) => m[0] == 'OK' && m[1] == normal.id && m[2] == true),
         isTrue);
 
     await ws.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('cubeta de tokens: ráfaga, corte y recarga', () {
-    var ahora = 1000000;
-    final cubeta = TokenBucket(nowMs: () => ahora);
+  test('token bucket: burst, cut and refill', () {
+    var now = 1000000;
+    final bucket = TokenBucket(nowMs: () => now);
     for (var i = 0; i < messageBurst; i++) {
-      expect(cubeta.allow(), isTrue, reason: 'ráfaga $i');
+      expect(bucket.allow(), isTrue, reason: 'burst $i');
     }
-    expect(cubeta.allow(), isFalse);
-    // 1 s después recargó messagesPerSecond tokens, ni uno más.
-    ahora += 1000;
+    expect(bucket.allow(), isFalse);
+    // 1 s later it refilled messagesPerSecond tokens, not one more.
+    now += 1000;
     for (var i = 0; i < messagesPerSecond; i++) {
-      expect(cubeta.allow(), isTrue, reason: 'recarga $i');
+      expect(bucket.allow(), isTrue, reason: 'refill $i');
     }
-    expect(cubeta.allow(), isFalse);
-    // Esperar mucho no acumula más que la ráfaga.
-    ahora += 3600000;
+    expect(bucket.allow(), isFalse);
+    // Waiting long does not accumulate more than the burst.
+    now += 3600000;
     for (var i = 0; i < messageBurst; i++) {
-      expect(cubeta.allow(), isTrue);
+      expect(bucket.allow(), isTrue);
     }
-    expect(cubeta.allow(), isFalse);
+    expect(bucket.allow(), isFalse);
   });
 
-  test('aviso rate-limited: máximo uno por segundo', () {
-    var ahora = 1000000;
-    final aviso = LimitedNotice(nowMs: () => ahora);
-    expect(aviso.shouldWarn(), isTrue);
-    // Inundar no genera más avisos dentro del mismo segundo.
+  test('rate-limited notice: at most one per second', () {
+    var now = 1000000;
+    final notice = LimitedNotice(nowMs: () => now);
+    expect(notice.shouldWarn(), isTrue);
+    // Flooding generates no more notices within the same second.
     for (var i = 0; i < 10000; i++) {
-      expect(aviso.shouldWarn(), isFalse);
+      expect(notice.shouldWarn(), isFalse);
     }
-    ahora += rateLimitNoticeEveryMs - 1;
-    expect(aviso.shouldWarn(), isFalse);
-    ahora += 1;
-    expect(aviso.shouldWarn(), isTrue);
-    expect(aviso.shouldWarn(), isFalse);
+    now += rateLimitNoticeEveryMs - 1;
+    expect(notice.shouldWarn(), isFalse);
+    now += 1;
+    expect(notice.shouldWarn(), isTrue);
+    expect(notice.shouldWarn(), isFalse);
   });
 
-  test('inundación por WS: rate-limited y otra conexión sana', () async {
+  test('WS flood: rate-limited and another connection healthy', () async {
     final dir = await Directory.systemTemp.createTemp('relay_rate');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(almacen);
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final relay = RelayNostr(store);
     await relay.listen(port: 0);
-    final claves = NostrKeys.generate();
-    final ev = Event.create(claves, kind: 1, content: 'inundación');
+    final keys = NostrKeys.generate();
+    final ev = Event.create(keys, kind: 1, content: 'inundación');
 
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
-    final abusivo = ClienteWs(ws);
+    final abusive = WsClient(ws);
     const total = messageBurst + 40;
     for (var i = 0; i < total; i++) {
-      abusivo.enviar(['EVENT', ev.toJson()]);
+      abusive.send(['EVENT', ev.toJson()]);
     }
     var ok = 0, rateLimited = 0;
-    // Leer hasta 2 s de silencio: los rechazados ya no reciben
-    // un NOTICE cada uno (tope 1 aviso/s), así que no llegan
-    // `total` respuestas.
+    // Read until 2 s of silence: rejected ones no longer receive
+    // a NOTICE each (cap 1 notice/s), so `total` responses
+    // do not arrive.
     try {
       while (true) {
-        final m = await abusivo.siguiente().timeout(const Duration(seconds: 2));
+        final m = await abusive.next().timeout(const Duration(seconds: 2));
         if (m[0] == 'OK') ok++;
         if (m[0] == 'NOTICE' && '${m[1]}'.startsWith('rate-limited')) {
           rateLimited++;
         }
       }
     } on TimeoutException {
-      // Silencio: el relay dejó de responder a la inundación.
+      // Silence: the relay stopped answering the flood.
     }
-    // Solo la ráfaga (+ recarga durante el drenaje) se procesa;
-    // el resto se rechaza sin verificar firma y casi sin avisar:
-    // 1 aviso/s, no uno por rechazo.
+    // Only the burst (+ refill during drain) is processed;
+    // the rest is rejected without verifying signature and almost without warning:
+    // 1 notice/s, not one per rejection.
     expect(ok, lessThan(total));
     expect(rateLimited, inInclusiveRange(1, 3));
     expect(ok + rateLimited, lessThan(total));
 
-    // Otra conexión no comparte cubeta: publica normal.
+    // Another connection does not share bucket: publishes normally.
     final ws2 = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
-    final normal = ClienteWs(ws2);
-    final ev2 = Event.create(claves, kind: 1, content: 'normal');
-    normal.enviar(['EVENT', ev2.toJson()]);
-    final r = await normal.siguiente();
+    final normal = WsClient(ws2);
+    final ev2 = Event.create(keys, kind: 1, content: 'normal');
+    normal.send(['EVENT', ev2.toJson()]);
+    final r = await normal.next();
     expect(r[0], 'OK');
     expect(r[2], isTrue);
 
     await ws.close();
     await ws2.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('RPC NIP-86: cuerpo gigante 413 sin auth, chico sigue 401', () async {
-    final dir = await Directory.systemTemp.createTemp('relay_rpc_tope');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(almacen);
+  test('NIP-86 RPC: oversized body 413 without auth, small still 401', () async {
+    final dir = await Directory.systemTemp.createTemp('relay_rpc_cap');
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final relay = RelayNostr(store);
     await relay.listen(port: 0);
     final http = HttpClient();
-    Future<int> postRpc(List<int> cuerpo) async {
+    Future<int> postRpc(List<int> body) async {
       final req =
           await http.postUrl(Uri.parse('http://127.0.0.1:${relay.port}/'));
       req.headers.contentType = ContentType('application', 'nostr+json+rpc');
-      req.add(cuerpo);
+      req.add(body);
       final resp = await req.close();
       await resp.drain<void>();
       return resp.statusCode;
     }
 
-    // Sin tope, esto se acumulaba entero en memoria y daba 401
-    // recién al final (32 MiB -> +499 MB de RSS, banco/limites.py).
+    // Without a cap, this accumulated whole in memory and gave 401
+    // only at the end (32 MiB -> +499 MB RSS, banco/limites.py).
     expect(await postRpc(List.filled(maxMessage + 1, 0x78)), 413);
-    // Un pedido de tamaño normal llega a la autenticación: 401.
+    // A normal-sized request reaches authentication: 401.
     expect(await postRpc('{"method":"supportedmethods","params":[]}'.codeUnits),
         401);
     http.close(force: true);
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('handshake WS no negocia permessage-deflate', () async {
+  test('WS handshake does not negotiate permessage-deflate', () async {
     final dir = await Directory.systemTemp.createTemp('relay_deflate');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(almacen);
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final relay = RelayNostr(store);
     await relay.listen(port: 0);
-    // Handshake crudo ofreciendo la extensión: dart:io la acepta
-    // por defecto y no acota lo descomprimido, así que 65 KB en
-    // el cable inflaban 64 MB antes del tope maxMessage
-    // (banco/deflate.py). Sin negociar, el frame comprimido no
-    // tiene cómo entrar y un cliente normal sigue andando.
+    // Raw handshake offering the extension: dart:io accepts it
+    // by default and does not bound decompressed size, so 65 KB on
+    // the wire inflated 64 MB before the maxMessage cap
+    // (banco/deflate.py). Without negotiating, the compressed frame has
+    // no way in and a normal client keeps working.
     final socket = await Socket.connect('127.0.0.1', relay.port);
     socket.write('GET / HTTP/1.1\r\nHost: 127.0.0.1:${relay.port}\r\n'
         'Upgrade: websocket\r\nConnection: Upgrade\r\n'
@@ -282,85 +282,85 @@ void main() {
         'Sec-WebSocket-Version: 13\r\n'
         'Sec-WebSocket-Extensions: permessage-deflate; '
         'client_max_window_bits\r\n\r\n');
-    var respuesta = '';
-    await for (final datos in socket.timeout(const Duration(seconds: 10))) {
-      respuesta += String.fromCharCodes(datos);
-      if (respuesta.contains('\r\n\r\n')) break;
+    var response = '';
+    await for (final data in socket.timeout(const Duration(seconds: 10))) {
+      response += String.fromCharCodes(data);
+      if (response.contains('\r\n\r\n')) break;
     }
-    expect(respuesta, contains('101'));
-    expect(respuesta.toLowerCase(), isNot(contains('permessage-deflate')));
+    expect(response, contains('101'));
+    expect(response.toLowerCase(), isNot(contains('permessage-deflate')));
     socket.destroy();
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
     await ws.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('tope de conexiones por IP: 429 y se libera al cerrar', () async {
+  test('per-IP connection cap: 429 and freed on close', () async {
     final dir = await Directory.systemTemp.createTemp('relay_conexiones');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    // Topes chicos para no abrir 100 conexiones en el test.
-    final relay = RelayNostr(almacen, connectionsPerIpCap: 3);
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    // Small caps to avoid opening 100 connections in the test.
+    final relay = RelayNostr(store, connectionsPerIpCap: 3);
     await relay.listen(port: 0);
     final url = 'ws://127.0.0.1:${relay.port}';
-    final abiertas = [
+    final open = [
       for (var i = 0; i < 3; i++) await WebSocket.connect(url),
     ];
-    // La cuarta de la misma IP no pasa el upgrade (sin tope se
-    // multiplicaban rate limit y suscripciones por conexión:
-    // 250 aceptadas de una IP, banco/limites.py).
+    // The fourth from the same IP does not pass the upgrade (without a cap
+    // rate limit and subscriptions multiplied per connection:
+    // 250 accepted from one IP, banco/limites.py).
     await expectLater(WebSocket.connect(url), throwsA(anything));
-    // Cerrar una libera el lugar para otra.
-    await abiertas.first.close();
-    WebSocket? nueva;
-    for (var i = 0; i < 50 && nueva == null; i++) {
+    // Closing one frees the place for another.
+    await open.first.close();
+    WebSocket? fresh;
+    for (var i = 0; i < 50 && fresh == null; i++) {
       try {
-        nueva = await WebSocket.connect(url);
+        fresh = await WebSocket.connect(url);
       } catch (_) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
     }
-    expect(nueva, isNotNull);
-    await nueva!.close();
-    for (final ws in abiertas.skip(1)) {
+    expect(fresh, isNotNull);
+    await fresh!.close();
+    for (final ws in open.skip(1)) {
       await ws.close();
     }
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('conexión muda sin pong se corta y libera el cupo', () async {
+  test('mute connection without pong is cut and frees the slot', () async {
     final dir = await Directory.systemTemp.createTemp('relay_ping');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    // Ping corto y un solo cupo por IP: si el mudo no se corta,
-    // nadie más entra. Sin ping, el mudo retenía cupo y
-    // suscripciones para siempre (banco/limites.py).
-    final relay = RelayNostr(almacen,
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    // Short ping and a single slot per IP: if the mute one is not cut,
+    // nobody else gets in. Without ping, the mute one held slot and
+    // subscriptions forever (banco/limites.py).
+    final relay = RelayNostr(store,
         connectionsPerIpCap: 1,
         pingInterval: const Duration(milliseconds: 100));
     await relay.listen(port: 0);
-    // Handshake crudo: después no lee ni responde pong, como un
-    // cliente que desapareció sin mandar FIN.
+    // Raw handshake: then it neither reads nor answers pong, like a
+    // client that vanished without sending FIN.
     final socket = await Socket.connect('127.0.0.1', relay.port);
     socket.write('GET / HTTP/1.1\r\nHost: 127.0.0.1:${relay.port}\r\n'
         'Upgrade: websocket\r\nConnection: Upgrade\r\n'
         'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n'
         'Sec-WebSocket-Version: 13\r\n\r\n');
-    final recibidos = <int>[];
-    final cerrado = socket.listen(recibidos.addAll).asFuture<void>();
-    // El relay manda ping (opcode 9) y al no haber pong cierra
-    // (opcode 8 / EOF) en ~2 intervalos, no nunca.
-    await cerrado.timeout(const Duration(seconds: 5));
-    expect(recibidos.any((b) => b & 0x0F == 9), isTrue,
-        reason: 'debió llegar un ping');
-    // Cupo liberado: un cliente normal (responde pong solo)
-    // entra y sigue vivo varios intervalos de ping.
+    final received = <int>[];
+    final closed = socket.listen(received.addAll).asFuture<void>();
+    // The relay sends ping (opcode 9) and with no pong closes
+    // (opcode 8 / EOF) in ~2 intervals, not never.
+    await closed.timeout(const Duration(seconds: 5));
+    expect(received.any((b) => b & 0x0F == 9), isTrue,
+        reason: 'a ping should have arrived');
+    // Slot freed: a normal client (answers pong by itself)
+    // gets in and stays alive several ping intervals.
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
-    final cliente = ClienteWs(ws);
+    final client = WsClient(ws);
     await Future<void>.delayed(const Duration(milliseconds: 550));
-    cliente.enviar([
+    client.send([
       'REQ',
       'vivo',
       {
@@ -368,61 +368,61 @@ void main() {
         'limit': 1
       }
     ]);
-    final m = await cliente.siguiente();
+    final m = await client.next();
     expect(m[0], 'EOSE');
     await ws.close();
     socket.destroy();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('consumidor lento: cola de salida llena lo corta y libera cupo',
+  test('slow consumer: full output queue cuts it and frees slot',
       () async {
-    final dir = await Directory.systemTemp.createTemp('relay_lento');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    // Cola chica y 2 cupos por IP: lento + publicador llenan el
-    // cupo; si el lento no se corta, nadie más entra. Sin tope de
-    // cola, lo difundido se acumulaba en memoria del relay sin
-    // techo (banco/bench_consumidor_lento.py: RSS +278 MB).
+    final dir = await Directory.systemTemp.createTemp('relay_slow');
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    // Small queue and 2 slots per IP: slow + publisher fill the
+    // slot; if the slow one is not cut, nobody else gets in. Without a queue
+    // cap, broadcast stuff accumulated in relay memory without
+    // ceiling (banco/bench_consumidor_lento.py: RSS +278 MB).
     final relay =
-        RelayNostr(almacen, connectionsPerIpCap: 2, outputQueueCap: 512 * 1024);
+        RelayNostr(store, connectionsPerIpCap: 2, outputQueueCap: 512 * 1024);
     await relay.listen(port: 0);
     final url = 'ws://127.0.0.1:${relay.port}';
-    final lento = await WebSocket.connect(url);
+    final slow = await WebSocket.connect(url);
     var eoses = 0;
-    final escucha = lento.listen((datos) {
-      if ((datos as String).contains('"EOSE"')) eoses++;
+    final listener = slow.listen((data) {
+      if ((data as String).contains('"EOSE"')) eoses++;
     });
     for (var i = 0; i < 20; i++) {
-      lento.add('["REQ","s$i",{"kinds":[20001]}]');
+      slow.add('["REQ","s$i",{"kinds":[20001]}]');
     }
     for (var i = 0; i < 100 && eoses < 20; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
     expect(eoses, 20);
-    escucha.pause(); // deja de leer: consumidor lento
-    final publicador = ClienteWs(await WebSocket.connect(url));
-    final claves = NostrKeys.generate();
+    listener.pause(); // stops reading: slow consumer
+    final publisher = WsClient(await WebSocket.connect(url));
+    final keys = NostrKeys.generate();
     for (var i = 0; i < 5; i++) {
-      final ev = Event.create(claves, kind: 20001, content: 'x' * 90000);
-      publicador.enviar(['EVENT', ev.toJson()]);
-      final ok = await publicador.siguiente();
+      final ev = Event.create(keys, kind: 20001, content: 'x' * 90000);
+      publisher.send(['EVENT', ev.toJson()]);
+      final ok = await publisher.next();
       expect(ok[0], 'OK');
       expect(ok[2], isTrue);
     }
-    // El lento fue olvidado: entra un tercero y responde sano.
-    WebSocket? nueva;
-    for (var i = 0; i < 100 && nueva == null; i++) {
+    // The slow one was forgotten: a third gets in and answers healthy.
+    WebSocket? fresh;
+    for (var i = 0; i < 100 && fresh == null; i++) {
       try {
-        nueva = await WebSocket.connect(url);
+        fresh = await WebSocket.connect(url);
       } catch (_) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
     }
-    expect(nueva, isNotNull, reason: 'el cupo del lento debió liberarse');
-    final honesto = ClienteWs(nueva!);
-    honesto.enviar([
+    expect(fresh, isNotNull, reason: 'the slow one slot should have freed');
+    final honest = WsClient(fresh!);
+    honest.send([
       'REQ',
       'h',
       {
@@ -430,26 +430,26 @@ void main() {
         'limit': 1
       }
     ]);
-    expect((await honesto.siguiente())[0], 'EOSE');
-    await escucha.cancel();
-    await lento
+    expect((await honest.next())[0], 'EOSE');
+    await listener.cancel();
+    await slow
         .close()
-        .timeout(const Duration(seconds: 2), onTimeout: () => lento);
-    await publicador.ws.close();
-    await nueva.close();
+        .timeout(const Duration(seconds: 2), onTimeout: () => slow);
+    await publisher.ws.close();
+    await fresh.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('REQ grande de cliente que lee drena por tandas sin cortarse', () async {
-    final dir = await Directory.systemTemp.createTemp('relay_req_grande');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    // 60 eventos de 90 KB = 5,4 MB de respuesta, 10x el tope de
-    // cola: encolarlo todo de una cortaría a un cliente honesto;
-    // por tandas con drenaje llega completo con su EOSE.
+  test('large REQ from a reading client drains in batches without being cut', () async {
+    final dir = await Directory.systemTemp.createTemp('relay_req_large');
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    // 60 events of 90 KB = 5.4 MB of response, 10x the queue
+    // cap: queueing it all at once would cut an honest client;
+    // in batches with draining it arrives complete with its EOSE.
     for (var i = 0; i < 60; i++) {
-      almacen.save(Event(
+      store.save(Event(
         id: i.toRadixString(16).padLeft(64, '0'),
         pubkey: 'a' * 64,
         createdAt: 1700000000 + i,
@@ -459,11 +459,11 @@ void main() {
         sig: 'b' * 128,
       ));
     }
-    final relay = RelayNostr(almacen, outputQueueCap: 512 * 1024);
+    final relay = RelayNostr(store, outputQueueCap: 512 * 1024);
     await relay.listen(port: 0);
-    final cliente =
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
-    cliente.enviar([
+    final client =
+        WsClient(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
+    client.send([
       'REQ',
       'grande',
       {
@@ -471,33 +471,33 @@ void main() {
         'limit': 60
       }
     ]);
-    var eventos = 0;
+    var events = 0;
     while (true) {
-      final m = await cliente.siguiente();
+      final m = await client.next();
       if (m[0] == 'EOSE') break;
       expect(m[0], 'EVENT');
-      eventos++;
+      events++;
     }
-    expect(eventos, 60);
-    await cliente.ws.close();
+    expect(events, 60);
+    await client.ws.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('REQ en una consulta con cola recortada llega completo y en orden',
+  test('REQ in one query with trimmed queue arrives complete and in order',
       () async {
-    final dir = await Directory.systemTemp.createTemp('relay_req_recorte');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    // 10 eventos de 90 KB con cola de 512 KiB: el peor caso
-    // (limit x maxMessage = 1,25 MiB) entra en 4x la cola,
-    // así que ids+bytes vienen en una sola consulta, pero
-    // lo retenido se recorta a la cola (5 eventos) y la
-    // cola restante se trae por tandas: el cliente que lee
-    // recibe los 10 en orden, sin cortarse, y la reserva
-    // se libera para el REQ siguiente en la misma conexión.
+    final dir = await Directory.systemTemp.createTemp('relay_req_trim');
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    // 10 events of 90 KB with a 512 KiB queue: the worst case
+    // (limit x maxMessage = 1.25 MiB) fits in 4x the queue,
+    // so ids+bytes come in a single query, but
+    // what is retained is trimmed to the queue (5 events) and the
+    // remaining queue is fetched in batches: the reading client
+    // receives all 10 in order, without being cut, and the reservation
+    // is freed for the next REQ on the same connection.
     for (var i = 0; i < 10; i++) {
-      almacen.save(Event(
+      store.save(Event(
         id: i.toRadixString(16).padLeft(64, '0'),
         pubkey: 'a' * 64,
         createdAt: 1700000000 + i,
@@ -507,14 +507,14 @@ void main() {
         sig: 'b' * 128,
       ));
     }
-    final relay = RelayNostr(almacen, outputQueueCap: 512 * 1024);
+    final relay = RelayNostr(store, outputQueueCap: 512 * 1024);
     await relay.listen(port: 0);
-    final cliente =
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
-    for (var vuelta = 0; vuelta < 2; vuelta++) {
-      cliente.enviar([
+    final client =
+        WsClient(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
+    for (var lap = 0; lap < 2; lap++) {
+      client.send([
         'REQ',
-        'recorte$vuelta',
+        'recorte$lap',
         {
           'kinds': [1],
           'limit': 10
@@ -522,7 +522,7 @@ void main() {
       ]);
       final ids = <String>[];
       while (true) {
-        final m = await cliente.siguiente();
+        final m = await client.next();
         if (m[0] == 'EOSE') break;
         expect(m[0], 'EVENT');
         ids.add((m[2] as Map)['id'] as String);
@@ -530,17 +530,17 @@ void main() {
       expect(ids,
           [for (var i = 9; i >= 0; i--) i.toRadixString(16).padLeft(64, '0')]);
     }
-    await cliente.ws.close();
+    await client.ws.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('registros negentropy acota con limite (tope+1)', () async {
-    final dir = await Directory.systemTemp.createTemp('relay_limites_neg');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
+  test('negentropy records bounded with limit (cap+1)', () async {
+    final dir = await Directory.systemTemp.createTemp('relay_limits_neg');
+    final store = SqliteStore.open('${dir.path}/relay.db');
     for (var i = 0; i < 10; i++) {
-      almacen.save(Event(
+      store.save(Event(
         id: i.toRadixString(16).padLeft(64, '0'),
         pubkey: 'a' * 64,
         createdAt: 1700000000 + i,
@@ -550,39 +550,39 @@ void main() {
         sig: 'b' * 128,
       ));
     }
-    final filtro = Filter({
+    final filter = Filter({
       'kinds': [1]
     });
-    // Con limite 4 vienen 4 (el handler pide tope+1 y rechaza si
-    // sobra la fila extra, sin cargar el set entero).
-    expect(almacen.records(filtro, limit: 4).length, 4);
-    expect(almacen.records(filtro, limit: 11).length, 10);
-    almacen.close();
+    // With limit 4, 4 come (the handler asks cap+1 and rejects if
+    // the extra row is left over, without loading the whole set).
+    expect(store.records(filter, limit: 4).length, 4);
+    expect(store.records(filter, limit: 11).length, 10);
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('slowloris HTTP se corta por idle y el WS vivo no se toca', () async {
+  test('HTTP slowloris is cut by idle and the live WS is untouched', () async {
     final dir = await Directory.systemTemp.createTemp('relay_slowloris');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    // Idle corto: la conexión a medio abrir cae en 1-2 ticks
-    // (con el defecto de dart:io vivía hasta 240 s y no contaba
-    // para el tope de conexiones, que es solo WS;
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    // Short idle: the half-open connection falls in 1-2 ticks
+    // (with the dart:io default it lived up to 240 s and did not count
+    // toward the connection cap, which is WS only;
     // banco/bench_slowloris_http.py).
     final relay =
-        RelayNostr(almacen, idleHttp: const Duration(milliseconds: 200));
+        RelayNostr(store, idleHttp: const Duration(milliseconds: 200));
     await relay.listen(port: 0);
-    // WS honesto abierto antes: el idle HTTP no debe cortarlo
-    // (socket detached tras el upgrade; su vida es el ping).
+    // Honest WS opened before: HTTP idle must not cut it
+    // (detached socket after upgrade; its life is the ping).
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
-    final cliente = ClienteWs(ws);
+    final client = WsClient(ws);
     final socket = await Socket.connect('127.0.0.1', relay.port);
-    socket.write('GET / HTTP/1.1\r\nHost: x\r\n'); // sin CRLF final
+    socket.write('GET / HTTP/1.1\r\nHost: x\r\n'); // no final CRLF
     await socket.listen((_) {}).asFuture<void>().timeout(
         const Duration(seconds: 5),
-        onTimeout: () => fail('el slowloris no se cortó'));
-    // Varios ticks de idle después, el WS sigue atendiendo.
+        onTimeout: () => fail('the slowloris was not cut'));
+    // Several idle ticks later, the WS keeps serving.
     await Future<void>.delayed(const Duration(milliseconds: 700));
-    cliente.enviar([
+    client.send([
       'REQ',
       'vivo',
       {
@@ -590,21 +590,21 @@ void main() {
         'limit': 1
       }
     ]);
-    final m = await cliente.siguiente();
+    final m = await client.next();
     expect(m[0], 'EOSE');
     await ws.close();
     socket.destroy();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('rate limit HTTP por IP: 429 al pasar la ráfaga, WS no se toca',
+  test('HTTP rate limit per IP: 429 past the burst, WS untouched',
       () async {
     final dir = await Directory.systemTemp.createTemp('relay_http_rate');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    // Ráfaga chica y recarga lenta: el test no espera tiempo real.
-    final relay = RelayNostr(almacen, httpBurst: 3, httpPerSecond: 1);
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    // Small burst and slow refill: the test does not wait real time.
+    final relay = RelayNostr(store, httpBurst: 3, httpPerSecond: 1);
     await relay.listen(port: 0);
     final http = HttpClient();
     Future<int> getInfo() async {
@@ -615,20 +615,20 @@ void main() {
       return resp.statusCode;
     }
 
-    // La ráfaga entra (info NIP-11), lo que sobra es 429: sin
-    // tope, inundar GET competía por el hilo principal
+    // The burst gets in (NIP-11 info), the excess is 429: without a
+    // cap, flooding GET competed for the main thread
     // (banco/bench_nip11_http.py).
     expect(
         [await getInfo(), await getInfo(), await getInfo()], everyElement(200));
     expect(await getInfo(), 429);
     expect(await getInfo(), 429);
     http.close(force: true);
-    // El upgrade WS no consume la cubeta HTTP: con la cubeta
-    // vacía igual conecta y atiende (reconectar en ráfaga es
-    // legítimo; su tope es el de conexiones por IP).
+    // The WS upgrade does not consume the HTTP bucket: with the bucket
+    // empty it still connects and serves (reconnecting in burst is
+    // legitimate; its cap is the per-IP connection one).
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
-    final cliente = ClienteWs(ws);
-    cliente.enviar([
+    final client = WsClient(ws);
+    client.send([
       'REQ',
       'vivo',
       {
@@ -636,55 +636,55 @@ void main() {
         'limit': 1
       }
     ]);
-    expect((await cliente.siguiente())[0], 'EOSE');
+    expect((await client.next())[0], 'EOSE');
     await ws.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('rechazos sin eco gigante: id/subId/tipo/clave acotados', () async {
+  test('rejections without giant echo: id/subId/type/key bounded', () async {
     final dir = await Directory.systemTemp.createTemp('relay_eco');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(almacen);
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final relay = RelayNostr(store);
     await relay.listen(port: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
-    final cliente = ClienteWs(ws);
-    final grande = 'x' * 100000;
+    final client = WsClient(ws);
+    final large = 'x' * 100000;
 
-    // Cada rechazo devolvía ~100 KB en eco (banco/bench_eco.py);
-    // ahora ningún elemento de la respuesta pasa maxEchoControl y
-    // el id/subId en eco queda en maxEchoId.
-    Future<List<dynamic>> rechazo(List<dynamic> mensaje) async {
-      cliente.enviar(mensaje);
-      final r = await cliente.siguiente();
+    // Each rejection returned ~100 KB of echo (banco/bench_eco.py);
+    // now no response element passes maxEchoControl and
+    // the echoed id/subId stays within maxEchoId.
+    Future<List<dynamic>> rejection(List<dynamic> message) async {
+      client.send(message);
+      final r = await client.next();
       for (final e in r) {
         if (e is String) expect(e.length, lessThanOrEqualTo(maxEchoControl));
       }
       return r;
     }
 
-    expect((await rechazo([grande]))[0], 'NOTICE');
-    final rReq = await rechazo([
+    expect((await rejection([large]))[0], 'NOTICE');
+    final rReq = await rejection([
       'REQ',
-      grande,
+      large,
       {
         'kinds': [1]
       }
     ]);
     expect(rReq[0], 'CLOSED');
     expect((rReq[1] as String).length, maxEchoId);
-    final rCount = await rechazo([
+    final rCount = await rejection([
       'COUNT',
-      grande,
+      large,
       {
         'kinds': [1]
       }
     ]);
     expect((rCount[1] as String).length, maxEchoId);
-    final rNeg = await rechazo([
+    final rNeg = await rejection([
       'NEG-OPEN',
-      grande,
+      large,
       {
         'kinds': [1]
       },
@@ -693,26 +693,26 @@ void main() {
     expect(rNeg[0], 'NEG-ERR');
     expect((rNeg[1] as String).length, maxEchoId);
     expect(
-        (await rechazo([
+        (await rejection([
           'REQ',
           'ok',
           {
-            '#$grande': ['a']
+            '#$large': ['a']
           }
         ]))[0],
         'CLOSED');
-    final rEvento = await rechazo([
+    final rEvent = await rejection([
       'EVENT',
-      {'id': grande}
+      {'id': large}
     ]);
-    expect(rEvento[0], 'OK');
-    expect((rEvento[1] as String).length, maxEchoId);
-    // Con forma de evento pero id gigante: el OK tampoco lo ecoa
-    // entero (red de seguridad de Session.send).
-    final rForma = await rechazo([
+    expect(rEvent[0], 'OK');
+    expect((rEvent[1] as String).length, maxEchoId);
+    // With event shape but giant id: the OK does not echo it
+    // whole either (Session.send safety net).
+    final rShape = await rejection([
       'EVENT',
       {
-        'id': grande,
+        'id': large,
         'pubkey': 'a' * 64,
         'created_at': 1,
         'kind': 1,
@@ -721,11 +721,11 @@ void main() {
         'sig': 'b' * 128,
       }
     ]);
-    expect(rForma[0], 'OK');
-    expect(rForma[2], isFalse);
+    expect(rShape[0], 'OK');
+    expect(rShape[2], isFalse);
 
-    // El honesto sigue atendido tras los rechazos.
-    cliente.enviar([
+    // The honest one is still served after the rejections.
+    client.send([
       'REQ',
       'vivo',
       {
@@ -733,49 +733,49 @@ void main() {
         'limit': 1
       }
     ]);
-    expect((await cliente.siguiente())[0], 'EOSE');
+    expect((await client.next())[0], 'EOSE');
     await ws.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('created_at muy futuro se rechaza; adelanto chico y pasado entran',
+  test('far-future created_at is rejected; small lead and past get in',
       () async {
     final dir = await Directory.systemTemp.createTemp('relay_futuro');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(almacen);
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final relay = RelayNostr(store);
     await relay.listen(port: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
-    final cliente = ClienteWs(ws);
-    final claves = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final client = WsClient(ws);
+    final keys = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    // Año 9999: OK falso y no se guarda (fijaría el feed y
-    // envenenaría el reemplazable del autor).
-    final futuro = Event.create(claves,
+    // Year 9999: OK false and not stored (would pin the feed and
+    // poison the author's replaceable).
+    final future = Event.create(keys,
         kind: 1, content: 'spam futuro', createdAt: 253402300799);
-    cliente.enviar(['EVENT', futuro.toJson()]);
-    final rFuturo = await cliente.siguiente();
-    expect(rFuturo[0], 'OK');
-    expect(rFuturo[2], isFalse);
-    expect(rFuturo[3], contains('futuro'));
-    expect(almacen.totalCount, 0);
+    client.send(['EVENT', future.toJson()]);
+    final rFuture = await client.next();
+    expect(rFuture[0], 'OK');
+    expect(rFuture[2], isFalse);
+    expect(rFuture[3], contains('futuro'));
+    expect(store.totalCount, 0);
 
-    // Reloj corrido unos minutos: dentro del adelanto, entra.
-    final adelantado = Event.create(claves,
-        kind: 1, content: 'reloj corrido', createdAt: ahora + 300);
-    cliente.enviar(['EVENT', adelantado.toJson()]);
-    expect((await cliente.siguiente())[2], isTrue);
+    // Clock off by a few minutes: within the lead, gets in.
+    final ahead = Event.create(keys,
+        kind: 1, content: 'reloj corrido', createdAt: now + 300);
+    client.send(['EVENT', ahead.toJson()]);
+    expect((await client.next())[2], isTrue);
 
-    // Pasado sin tope inferior: historia vieja entra.
-    final viejo = Event.create(claves,
+    // Past without lower cap: old history gets in.
+    final old = Event.create(keys,
         kind: 1, content: 'historia', createdAt: 1700000000);
-    cliente.enviar(['EVENT', viejo.toJson()]);
-    expect((await cliente.siguiente())[2], isTrue);
-    expect(almacen.totalCount, 2);
+    client.send(['EVENT', old.toJson()]);
+    expect((await client.next())[2], isTrue);
+    expect(store.totalCount, 2);
 
-    // NIP-11 declara el tope.
+    // NIP-11 declares the cap.
     final http = HttpClient();
     final req = await http.getUrl(Uri.parse('http://127.0.0.1:${relay.port}/'));
     final resp = await req.close();
@@ -788,7 +788,7 @@ void main() {
 
     await ws.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 }

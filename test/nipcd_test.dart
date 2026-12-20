@@ -1,54 +1,54 @@
-/// Test NIP-CD por WebSocket: el servicio publica la
-/// definición 31992 del ejemplo de la spec (`/ban` con arg
-/// pubkey requerido + text opcional, alcances kind/tag/
-/// relay), la edita y reemplaza por `d` (la vieja no pisa,
-/// otro `d` convive); una usuaria instala el comando en su
-/// lista 10992 y lo invoca en un chat kind 9 con calificador
-/// `@nostr:npub…`, en vivo y por REQ `#a`/`#h`. La librería
-/// de ejecutor parsea la invocación contra la definición y
-/// comprueba el alcance; texto que no parsea entra igual
-/// como nota común. Rechazos sin guardar ni pisar la
-/// definición válida: sin `d`, `command` con `/`/blanco/`@`,
-/// sin title/description, arg de tipo desconocido, enum sin
-/// opciones, no-enum con opciones, required tras optional,
-/// dos opcionales no-texto, text no último, nombre de arg
-/// repetido, alcance `kind:`/`author:`/`relay:`/desconocido/
-/// repetido e instalados 10992 a otro kind, con hint no
-/// ws(s) o repetidos. NIP-11 declara CD en extensiones
-/// (no 65/66).
+/// NIP-CD test over WebSocket: the service publishes the
+/// 31992 definition from the spec example (`/ban` with required
+/// pubkey arg + optional text, kind/tag/relay
+/// scopes), edits it and replaces by `d` (the old one does not clobber,
+/// another `d` coexists); a user installs the command in her
+/// 10992 list and invokes it in a kind 9 chat with qualifier
+/// `@nostr:npub…`, live and by REQ `#a`/`#h`. The executor
+/// library parses the invocation against the definition and
+/// checks the scope; text that does not parse still gets in
+/// as a common note. Rejections without storing or clobbering the
+/// valid definition: without `d`, `command` with `/`/blank/`@`,
+/// without title/description, unknown-typed arg, enum without
+/// options, non-enum with options, required after optional,
+/// two non-text optionals, text not last, repeated arg
+/// name, `kind:`/`author:`/`relay:`/unknown/repeated
+/// scope and installed 10992 to another kind, with non-ws(s)
+/// hint or repeated. NIP-11 declares CD in extensions
+/// (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/slash_command.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-CD: definición 31992, instalados 10992, invocación', () async {
-    final rt = await levantar();
+  test('NIP-CD: definition 31992, installed 10992, invocation', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final servicio = NostrKeys.generate();
-    final usuaria = NostrKeys.generate();
-    final molesto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cServicio = await rt.conectar();
-    final cUsuaria = await rt.conectar();
-    final cLector = await rt.conectar();
+    final service = NostrKeys.generate();
+    final user = NostrKeys.generate();
+    final annoying = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cService = await rt.connect();
+    final cUser = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'vivo',
       {
         'kinds': [31992, 9]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    List<List<String>> tagsBan(String titulo) => [
+    List<List<String>> tagsBan(String title) => [
           ['d', '8f2c1a'],
           ['command', 'ban'],
-          ['title', titulo],
+          ['title', title],
           [
             'description',
             'Removes a user. Reply to a message to ban its author.'
@@ -60,31 +60,31 @@ void main() {
           ['s', 'tag:h:62af9b0'],
           ['s', 'relay:wss://relay.example'],
         ];
-    final def = Event.create(servicio,
+    final def = Event.create(service,
         kind: 31992,
         content: '',
         tags: tagsBan('Ban a user'),
-        createdAt: ahora);
-    expect((await publicar(cServicio, def))[2], isTrue);
-    var m = await cLector.siguiente();
+        createdAt: now);
+    expect((await publish(cService, def))[2], isTrue);
+    var m = await cReader.next();
     expect(m[0], 'EVENT');
     expect(m[2]['id'], def.id);
 
-    // Edición: mismo autor+kind+d reemplaza; la vieja no pisa.
-    final def2 = Event.create(servicio,
+    // Edit: same author+kind+d replaces; the old one does not clobber.
+    final def2 = Event.create(service,
         kind: 31992,
         content: '',
         tags: tagsBan('Ban a user (v2)'),
-        createdAt: ahora + 10);
-    expect((await publicar(cServicio, def2))[2], isTrue);
-    expect((await cLector.siguiente())[2]['id'], def2.id);
-    final defVieja = Event.create(servicio,
-        kind: 31992, content: '', tags: tagsBan('Viejo'), createdAt: ahora + 5);
-    expect((await publicar(cServicio, defVieja))[2], isTrue);
+        createdAt: now + 10);
+    expect((await publish(cService, def2))[2], isTrue);
+    expect((await cReader.next())[2]['id'], def2.id);
+    final defOld = Event.create(service,
+        kind: 31992, content: '', tags: tagsBan('Viejo'), createdAt: now + 5);
+    expect((await publish(cService, defOld))[2], isTrue);
 
-    // Otro `d` del mismo servicio convive: /poll con enum,
-    // bool y number para ejercitar el parser tipado.
-    final defPoll = Event.create(servicio,
+    // Another `d` from the same service coexists: /poll with enum,
+    // bool and number to exercise the typed parser.
+    final defPoll = Event.create(service,
         kind: 31992,
         content: '',
         tags: [
@@ -96,155 +96,155 @@ void main() {
           ['arg', 'modo', 'enum', 'required', 'Modo', 'abierta', 'cerrada'],
           ['arg', 'dias', 'number', 'optional', 'Días'],
         ],
-        createdAt: ahora + 11);
-    expect((await publicar(cServicio, defPoll))[2], isTrue);
-    expect((await cLector.siguiente())[2]['id'], defPoll.id);
+        createdAt: now + 11);
+    expect((await publish(cService, defPoll))[2], isTrue);
+    expect((await cReader.next())[2]['id'], defPoll.id);
 
-    // Instalados: lista 10992 con `a` a la definición.
-    final coord = '31992:${servicio.publicKey}:8f2c1a';
-    final instalados = Event.create(usuaria,
+    // Installed: 10992 list with `a` to the definition.
+    final coord = '31992:${service.publicKey}:8f2c1a';
+    final installed = Event.create(user,
         kind: 10992,
         content: '',
         tags: [
           ['a', coord, 'wss://relay.example'],
-          ['a', '31992:${servicio.publicKey}:poll1'],
+          ['a', '31992:${service.publicKey}:poll1'],
         ],
-        createdAt: ahora + 12);
-    expect((await publicar(cUsuaria, instalados))[2], isTrue);
+        createdAt: now + 12);
+    expect((await publish(cUser, installed))[2], isTrue);
 
-    // Invocación: texto plano en kind 9 del grupo del alcance,
-    // con calificador y arg pubkey en forma nostr:npub.
-    final invocacion = Event.create(usuaria,
+    // Invocation: plain text in kind 9 of the scope group,
+    // with qualifier and pubkey arg in nostr:npub form.
+    final invocation = Event.create(user,
         kind: 9,
-        content: '/ban@nostr:${encodeNpub(servicio.publicKey)} '
-            'nostr:${encodeNpub(molesto.publicKey)} '
+        content: '/ban@nostr:${encodeNpub(service.publicKey)} '
+            'nostr:${encodeNpub(annoying.publicKey)} '
             'repeatedly spamming links',
         tags: [
           ['h', '62af9b0']
         ],
-        createdAt: ahora + 13);
-    expect((await publicar(cUsuaria, invocacion))[2], isTrue);
-    m = await cLector.siguiente();
-    expect(m[2]['id'], invocacion.id);
-    cLector.enviar(['CLOSE', 'vivo']);
+        createdAt: now + 13);
+    expect((await publish(cUser, invocation))[2], isTrue);
+    m = await cReader.next();
+    expect(m[2]['id'], invocation.id);
+    cReader.send(['CLOSE', 'vivo']);
 
-    // Texto que no parsea entra igual, como nota común.
-    for (final (i, texto) in [
+    // Text that does not parse still gets in, as a common note.
+    for (final (i, text) in [
       ' /ban no empieza en 0',
       '/banana no es /ban',
       '/ban sin argumentos',
     ].indexed) {
-      final nota = Event.create(usuaria,
-          kind: 1, content: texto, tags: [], createdAt: ahora + 14 + i);
-      expect((await publicar(cUsuaria, nota))[2], isTrue, reason: texto);
+      final note = Event.create(user,
+          kind: 1, content: text, tags: [], createdAt: now + 14 + i);
+      expect((await publish(cUser, note))[2], isTrue, reason: text);
     }
 
-    var pedido = await pedir(cLector, 'defs', {
+    var request = await reqUntilEose(cReader, 'defs', {
       'kinds': [31992],
-      'authors': [servicio.publicKey]
+      'authors': [service.publicKey]
     });
-    expect(pedido.eventos.map((e) => e['id']).toSet(), {def2.id, defPoll.id});
-    pedido = await pedir(cLector, 'inst', {
+    expect(request.events.map((e) => e['id']).toSet(), {def2.id, defPoll.id});
+    request = await reqUntilEose(cReader, 'inst', {
       'kinds': [10992],
       '#a': [coord]
     });
-    expect(pedido.eventos.map((e) => e['id']), [instalados.id]);
-    pedido = await pedir(cLector, 'inv', {
+    expect(request.events.map((e) => e['id']), [installed.id]);
+    request = await reqUntilEose(cReader, 'inv', {
       'kinds': [9],
       '#h': ['62af9b0']
     });
-    expect(pedido.eventos.map((e) => e['id']), [invocacion.id]);
-    print('CD: definición reemplaza, instalados e invocación OK');
+    expect(request.events.map((e) => e['id']), [invocation.id]);
+    print('CD: definition replaces, installed and invocation OK');
 
-    // Librería de ejecutor: parseo + alcance contra def2.
-    final definicion = SlashDefinition.fromEvent(def2);
-    expect(definicion.command, 'ban');
+    // Executor library: parsing + scope against def2.
+    final definition = SlashDefinition.fromEvent(def2);
+    expect(definition.command, 'ban');
     expect(
-        slashScopeIncludes(definicion, invocacion,
+        slashScopeIncludes(definition, invocation,
             relayUrl: 'wss://relay.example'),
         isTrue);
-    // Sin saber el relay, el alcance relay: no incluye.
-    expect(slashScopeIncludes(definicion, invocacion), isFalse);
-    // Kind fuera de alcance y grupo distinto quedan fuera.
-    final notaKind1 = Event.create(usuaria,
+    // Without knowing the relay, the relay: scope does not include.
+    expect(slashScopeIncludes(definition, invocation), isFalse);
+    // Out-of-scope kind and distinct group stay out.
+    final noteKind1 = Event.create(user,
         kind: 1,
-        content: invocacion.content,
+        content: invocation.content,
         tags: [
           ['h', '62af9b0']
         ],
-        createdAt: ahora + 20);
+        createdAt: now + 20);
     expect(
-        slashScopeIncludes(definicion, notaKind1,
+        slashScopeIncludes(definition, noteKind1,
             relayUrl: 'wss://relay.example'),
         isFalse);
-    final otroGrupo = Event.create(usuaria,
+    final otherGroup = Event.create(user,
         kind: 9,
-        content: invocacion.content,
+        content: invocation.content,
         tags: [
           ['h', 'otro']
         ],
-        createdAt: ahora + 21);
+        createdAt: now + 21);
     expect(
-        slashScopeIncludes(definicion, otroGrupo,
+        slashScopeIncludes(definition, otherGroup,
             relayUrl: 'wss://relay.example'),
         isFalse);
 
-    final valores = slashInvocation(definicion, invocacion);
-    expect(valores?['target'], 'nostr:${encodeNpub(molesto.publicKey)}');
-    expect(valores?['reason'], 'repeatedly spamming links');
-    // Calificador pelado y target hex también parsean; sin
-    // reason (opcional) también.
-    final pelada = Event.create(usuaria,
+    final values = slashInvocation(definition, invocation);
+    expect(values?['target'], 'nostr:${encodeNpub(annoying.publicKey)}');
+    expect(values?['reason'], 'repeatedly spamming links');
+    // Bare qualifier and hex target also parse; without
+    // reason (optional) too.
+    final bare = Event.create(user,
         kind: 9,
-        content: '/ban@${encodeNpub(servicio.publicKey)} '
-            '${molesto.publicKey}',
+        content: '/ban@${encodeNpub(service.publicKey)} '
+            '${annoying.publicKey}',
         tags: [
           ['h', '62af9b0']
         ],
-        createdAt: ahora + 22);
-    expect(slashInvocation(definicion, pelada), {'target': molesto.publicKey});
-    // Calificador a otro ejecutor, falta el requerido y
-    // /banana no son invocación de esta definición.
-    final ajena = Event.create(usuaria,
+        createdAt: now + 22);
+    expect(slashInvocation(definition, bare), {'target': annoying.publicKey});
+    // Qualifier to another executor, missing the required and
+    // /banana are not an invocation of this definition.
+    final foreign = Event.create(user,
         kind: 9,
-        content: '/ban@nostr:${encodeNpub(molesto.publicKey)} '
-            '${molesto.publicKey} x',
+        content: '/ban@nostr:${encodeNpub(annoying.publicKey)} '
+            '${annoying.publicKey} x',
         tags: [],
-        createdAt: ahora + 23);
-    expect(slashInvocation(definicion, ajena), isNull);
-    final sinTarget = Event.create(usuaria,
-        kind: 9, content: '/ban', tags: [], createdAt: ahora + 24);
-    expect(slashInvocation(definicion, sinTarget), isNull);
-    final banana = Event.create(usuaria,
+        createdAt: now + 23);
+    expect(slashInvocation(definition, foreign), isNull);
+    final withoutTarget = Event.create(user,
+        kind: 9, content: '/ban', tags: [], createdAt: now + 24);
+    expect(slashInvocation(definition, withoutTarget), isNull);
+    final banana = Event.create(user,
         kind: 9,
-        content: '/banana ${molesto.publicKey}',
+        content: '/banana ${annoying.publicKey}',
         tags: [],
-        createdAt: ahora + 25);
-    expect(slashInvocation(definicion, banana), isNull);
+        createdAt: now + 25);
+    expect(slashInvocation(definition, banana), isNull);
 
-    // /poll: enum fuera de opciones y token de más no parsean.
+    // /poll: enum outside options and extra token do not parse.
     final defPollP = SlashDefinition.fromEvent(defPoll);
-    Event invPoll(String content, int t) => Event.create(usuaria,
+    Event invPoll(String content, int t) => Event.create(user,
         kind: 9, content: content, tags: [], createdAt: t);
     expect(
-        slashInvocation(defPollP, invPoll('/poll mate abierta 3', ahora + 26)),
+        slashInvocation(defPollP, invPoll('/poll mate abierta 3', now + 26)),
         {'tema': 'mate', 'modo': 'abierta', 'dias': '3'});
-    expect(slashInvocation(defPollP, invPoll('/poll mate secreta', ahora + 27)),
+    expect(slashInvocation(defPollP, invPoll('/poll mate secreta', now + 27)),
         isNull);
     expect(
         slashInvocation(
-            defPollP, invPoll('/poll mate abierta 3 extra', ahora + 28)),
+            defPollP, invPoll('/poll mate abierta 3 extra', now + 28)),
         isNull);
-    print('CD: parser de invocación y alcance OK');
+    print('CD: invocation parser and scope OK');
 
-    // Rechazos: no se guardan ni pisan la definición válida.
-    List<List<String>> sin(String nombre) =>
-        tagsBan('Ban a user').where((t) => t[0] != nombre).toList();
-    final invalidos = <(String, NostrKeys, int, List<List<String>>)>[
-      ('31992 sin d', servicio, 31992, sin('d')),
+    // Rejections: neither stored nor clobbering the valid definition.
+    List<List<String>> withoutTag(String name) =>
+        tagsBan('Ban a user').where((t) => t[0] != name).toList();
+    final invalid = <(String, NostrKeys, int, List<List<String>>)>[
+      ('31992 without d', service, 31992, withoutTag('d')),
       (
         '31992 command con /',
-        servicio,
+        service,
         31992,
         [
           for (final t in tagsBan('X'))
@@ -253,85 +253,85 @@ void main() {
       ),
       (
         '31992 command con @',
-        servicio,
+        service,
         31992,
         [
           for (final t in tagsBan('X'))
             t[0] == 'command' ? ['command', 'ban@x'] : t
         ]
       ),
-      ('31992 sin title', servicio, 31992, sin('title')),
-      ('31992 sin description', servicio, 31992, sin('description')),
+      ('31992 without title', service, 31992, withoutTag('title')),
+      ('31992 without description', service, 31992, withoutTag('description')),
       (
         '31992 arg tipo desconocido',
-        servicio,
+        service,
         31992,
         [
-          ...sin('arg'),
+          ...withoutTag('arg'),
           ['arg', 'x', 'magia', 'required', 'X'],
         ]
       ),
       (
         '31992 enum sin opciones',
-        servicio,
+        service,
         31992,
         [
-          ...sin('arg'),
+          ...withoutTag('arg'),
           ['arg', 'modo', 'enum', 'required', 'Modo'],
         ]
       ),
       (
         '31992 no-enum con opciones',
-        servicio,
+        service,
         31992,
         [
-          ...sin('arg'),
+          ...withoutTag('arg'),
           ['arg', 'tema', 'word', 'required', 'Tema', 'mate'],
         ]
       ),
       (
         '31992 required tras optional',
-        servicio,
+        service,
         31992,
         [
-          ...sin('arg'),
+          ...withoutTag('arg'),
           ['arg', 'a', 'word', 'optional', 'A'],
           ['arg', 'b', 'word', 'required', 'B'],
         ]
       ),
       (
         '31992 dos opcionales no-texto',
-        servicio,
+        service,
         31992,
         [
-          ...sin('arg'),
+          ...withoutTag('arg'),
           ['arg', 'a', 'word', 'optional', 'A'],
           ['arg', 'b', 'number', 'optional', 'B'],
         ]
       ),
       (
         '31992 text no último',
-        servicio,
+        service,
         31992,
         [
-          ...sin('arg'),
+          ...withoutTag('arg'),
           ['arg', 'texto', 'text', 'optional', 'Texto'],
           ['arg', 'b', 'word', 'optional', 'B'],
         ]
       ),
       (
         '31992 arg nombre repetido',
-        servicio,
+        service,
         31992,
         [
-          ...sin('arg'),
+          ...withoutTag('arg'),
           ['arg', 'a', 'word', 'required', 'A'],
           ['arg', 'a', 'number', 'required', 'Otra'],
         ]
       ),
       (
         '31992 alcance kind roto',
-        servicio,
+        service,
         31992,
         [
           ...tagsBan('X'),
@@ -340,7 +340,7 @@ void main() {
       ),
       (
         '31992 alcance author no hex64',
-        servicio,
+        service,
         31992,
         [
           ...tagsBan('X'),
@@ -349,7 +349,7 @@ void main() {
       ),
       (
         '31992 alcance relay no ws',
-        servicio,
+        service,
         31992,
         [
           ...tagsBan('X'),
@@ -358,7 +358,7 @@ void main() {
       ),
       (
         '31992 alcance desconocido',
-        servicio,
+        service,
         31992,
         [
           ...tagsBan('X'),
@@ -367,7 +367,7 @@ void main() {
       ),
       (
         '31992 alcance repetido',
-        servicio,
+        service,
         31992,
         [
           ...tagsBan('X'),
@@ -376,15 +376,15 @@ void main() {
       ),
       (
         '10992 a a otro kind',
-        usuaria,
+        user,
         10992,
         [
-          ['a', '30023:${servicio.publicKey}:articulo'],
+          ['a', '30023:${service.publicKey}:articulo'],
         ]
       ),
       (
         '10992 hint no ws',
-        usuaria,
+        user,
         10992,
         [
           ['a', coord, 'https://relay.example'],
@@ -392,7 +392,7 @@ void main() {
       ),
       (
         '10992 instalado repetido',
-        usuaria,
+        user,
         10992,
         [
           ['a', coord],
@@ -400,26 +400,26 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, claves, kind, tags) = invalidos[i];
-      final ev = Event.create(claves,
-          kind: kind, content: '', tags: tags, createdAt: ahora + 100 + i);
-      final ok = await publicar(cServicio, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-CD'), reason: nombre);
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, keys, kind, tags) = invalid[i];
+      final ev = Event.create(keys,
+          kind: kind, content: '', tags: tags, createdAt: now + 100 + i);
+      final ok = await publish(cService, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-CD'), reason: name);
     }
-    print('CD: ${invalidos.length} rechazos sin guardar');
+    print('CD: ${invalid.length} rejections without storing');
 
-    pedido = await pedir(cLector, 'defs2', {
+    request = await reqUntilEose(cReader, 'defs2', {
       'kinds': [31992],
-      'authors': [servicio.publicKey]
+      'authors': [service.publicKey]
     });
-    expect(pedido.eventos.map((e) => e['id']).toSet(), {def2.id, defPoll.id});
-    pedido = await pedir(cLector, 'inst2', {
+    expect(request.events.map((e) => e['id']).toSet(), {def2.id, defPoll.id});
+    request = await reqUntilEose(cReader, 'inst2', {
       'kinds': [10992],
-      'authors': [usuaria.publicKey]
+      'authors': [user.publicKey]
     });
-    expect(pedido.eventos.map((e) => e['id']), [instalados.id]);
+    expect(request.events.map((e) => e['id']), [installed.id]);
 
     final info = await rt.info11();
     print('supported_nip_extensions: '

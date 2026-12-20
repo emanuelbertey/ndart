@@ -1,8 +1,8 @@
-/// Detrás de Caddy local todos los visitantes llegaban como
-/// 127.0.0.1 y compartían el tope por IP (429 al visitante
-/// 101). clientIp toma la IP real de X-Forwarded-For solo
-/// cuando quien conecta es loopback, y de la cadena la
-/// última entrada, la que agregó el proxy.
+/// Behind local Caddy every visitor arrived as
+/// 127.0.0.1 and shared the per-IP cap (429 for visitor
+/// 101). clientIp takes the real IP from X-Forwarded-For only
+/// when whoever connects is loopback, and from the chain the
+/// last entry, the one the proxy added.
 library;
 
 import 'dart:io';
@@ -13,49 +13,49 @@ import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('proxy local: se usa la IP real de X-Forwarded-For', () {
+  test('local proxy: the real IP from X-Forwarded-For is used', () {
     expect(clientIp('127.0.0.1', '203.0.113.7'), '203.0.113.7');
     expect(clientIp('::1', '2001:db8::1'), '2001:db8::1');
   });
 
-  test('cadena: manda la última entrada, la del proxy', () {
-    // El cliente inventó 198.51.100.9; Caddy agregó la real.
+  test('chain: the last entry wins, the proxy one', () {
+    // The client made up 198.51.100.9; Caddy added the real one.
     expect(clientIp('127.0.0.1', '198.51.100.9, 203.0.113.7'), '203.0.113.7');
   });
 
-  test('cliente directo no puede falsificar su IP', () {
+  test('direct client cannot forge its IP', () {
     expect(clientIp('203.0.113.7', '198.51.100.9'), '203.0.113.7');
   });
 
-  test('sin cabecera o cabecera basura: queda la IP TCP', () {
+  test('no header or garbage header: the TCP IP remains', () {
     expect(clientIp('127.0.0.1', null), '127.0.0.1');
     expect(clientIp('127.0.0.1', ''), '127.0.0.1');
     expect(clientIp('127.0.0.1', 'no-es-una-ip'), '127.0.0.1');
     expect(clientIp(null, '203.0.113.7'), '');
   });
 
-  test('relay tras proxy: el tope por IP es por visitante', () async {
+  test('relay behind proxy: the per-IP cap is per visitor', () async {
     final dir = await Directory.systemTemp.createTemp('client_ip');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(almacen,
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final relay = RelayNostr(store,
         connectionsPerIpCap: 1,
         verificationWorkers: 1,
         verificationQueueCap: 16);
     await relay.listen(port: 0);
     addTearDown(() async {
       await relay.stop();
-      almacen.close();
+      store.close();
       await dir.delete(recursive: true);
     });
-    Future<WebSocket> conectar(String ipReal) =>
+    Future<WebSocket> connect(String realIp) =>
         WebSocket.connect('ws://127.0.0.1:${relay.port}',
-            headers: {'x-forwarded-for': ipReal});
-    // Dos visitantes distintos detrás del mismo proxy local:
-    // antes el segundo rebotaba 429 por compartir 127.0.0.1.
-    final a = await conectar('203.0.113.7');
-    final b = await conectar('203.0.113.8');
-    // El mismo visitante sí choca con su propio tope de 1.
-    await expectLater(conectar('203.0.113.7'), throwsA(anything));
+            headers: {'x-forwarded-for': realIp});
+    // Two distinct visitors behind the same local proxy:
+    // before, the second bounced 429 for sharing 127.0.0.1.
+    final a = await connect('203.0.113.7');
+    final b = await connect('203.0.113.8');
+    // The same visitor does hit its own cap of 1.
+    await expectLater(connect('203.0.113.7'), throwsA(anything));
     await a.close();
     await b.close();
   });

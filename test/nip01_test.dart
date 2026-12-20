@@ -1,7 +1,7 @@
-/// Conformidad NIP-01 al detalle (spec en referencia/nips/01.md):
-/// escapes de serialización, hex64 exacto en filtros, CLOSED al
-/// rechazar REQ, OK al rechazar EVENT, limit 0, listas vacías,
-/// reemplazo de suscripción y de reemplazables con empate.
+/// NIP-01 conformance in detail (spec in referencia/nips/01.md):
+/// serialization escapes, exact hex64 in filters, CLOSED on
+/// rejecting REQ, OK on rejecting EVENT, limit 0, empty lists,
+/// subscription and replaceable replacement with ties.
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,18 +12,18 @@ import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
-import 'cliente_ws.dart';
+import 'ws_client.dart';
 
 void main() {
-  test('serialización: solo escapes NIP-01, resto verbatim', () {
+  test('serialization: only NIP-01 escapes, rest verbatim', () {
     final s = Event.serialize('ab', 1, 1, const [], 'a\u0001b\n"c\\d');
     expect(s, '[0,"ab",1,1,[],"a\u0001b\\n\\"c\\\\d"]');
   });
 
-  test('serialización: todos los escapes y verbatim en tags', () {
-    // \r \t \b \f escapan; \u000b (tab vertical), \u007f y el
-    // unicode (incl. pares subrogados) van verbatim. También en
-    // los tags, no solo en el contenido.
+  test('serialization: all escapes and verbatim in tags', () {
+    // \r \t \b \f escape; \u000b (vertical tab), \u007f and
+    // unicode (incl. surrogate pairs) go verbatim. Also in
+    // tags, not only in content.
     final s = Event.serialize(
         'ab',
         1,
@@ -36,21 +36,21 @@ void main() {
         s,
         '[0,"ab",1,1,[["t","x\\ny"]],'
         '"\\r\\t\\b\\f\u000b\u007fá🚀"]');
-    // Sin especiales y vacío: solo comillas.
+    // Without specials and empty: only quotes.
     expect(Event.serialize('ab', 1, 1, const [], ''), '[0,"ab",1,1,[],""]');
   });
 
-  test('serialización: muchos tags contra la referencia', () {
-    // La serialización arma todo en un StringBuffer; debe
-    // dar byte a byte lo mismo que la referencia campo a
-    // campo, con tags de varios valores, vacíos y escapes.
+  test('serialization: many tags against the reference', () {
+    // Serialization builds everything in a StringBuffer; must
+    // give byte for byte the same as the field-by-field
+    // reference, with multi-value tags, empties and escapes.
     String esc(String s) {
-      var especial = false;
+      var special = false;
       for (var i = 0; i < s.length; i++) {
         final c = s.codeUnitAt(i);
-        if (c < 0x20 || c == 0x22 || c == 0x5C) especial = true;
+        if (c < 0x20 || c == 0x22 || c == 0x5C) special = true;
       }
-      if (!especial) return '"$s"';
+      if (!special) return '"$s"';
       final e = s
           .replaceAll(r'\', r'\\')
           .replaceAll('"', r'\"')
@@ -67,29 +67,29 @@ void main() {
       ['p', 'b' * 64],
       ['t', 'con "comillas" y \\ barra'],
       ['emoji', '🚀', 'https://ejemplo.com/x.png'],
-      ['vacio'],
+      ['empty'],
     ];
-    final contenido = 'línea1\nlínea2 "citada" \\ áéí';
-    final referencia = '[0,${esc('cd')},42,1,'
+    final content = 'línea1\nlínea2 "citada" \\ áéí';
+    final reference = '[0,${esc('cd')},42,1,'
         '[${tags.map((t) => '[${t.map(esc).join(',')}]').join(',')}],'
-        '${esc(contenido)}]';
-    expect(Event.serialize('cd', 42, 1, tags, contenido), referencia);
+        '${esc(content)}]';
+    expect(Event.serialize('cd', 42, 1, tags, content), reference);
   });
 
-  test('computeId: bytes directos, igual que sha256(utf8(serialize))', () {
-    // computeId escribe la serialización directo en bytes
-    // (escapes NIP-01 y UTF-8 a mano); debe dar el mismo id
-    // que la referencia, también con controles verbatim,
-    // unicode, subrogados sueltos (utf8.encode los pasa a
-    // U+FFFD), enteros negativos y largos que hacen crecer
-    // el buffer.
-    String referencia(String pk, int ts, int kind, List<List<String>> tags,
-            String contenido) =>
+  test('computeId: direct bytes, same as sha256(utf8(serialize))', () {
+    // computeId writes the serialization directly in bytes
+    // (NIP-01 escapes and hand UTF-8); must give the same id
+    // as the reference, also with verbatim controls,
+    // unicode, lone surrogates (utf8.encode turns them into
+    // U+FFFD), negative and long integers that grow
+    // the buffer.
+    String reference(String pk, int ts, int kind, List<List<String>> tags,
+            String content) =>
         sha256
             .convert(
-                utf8.encode(Event.serialize(pk, ts, kind, tags, contenido)))
+                utf8.encode(Event.serialize(pk, ts, kind, tags, content)))
             .toString();
-    final casos = <(String, int, int, List<List<String>>, String)>[
+    final testCases = <(String, int, int, List<List<String>>, String)>[
       (
         'a' * 64,
         1700000000,
@@ -151,17 +151,17 @@ void main() {
         'x' * 10240
       ),
     ];
-    for (final (pk, ts, kind, tags, contenido) in casos) {
-      expect(Event.computeId(pk, ts, kind, tags, contenido),
-          referencia(pk, ts, kind, tags, contenido));
+    for (final (pk, ts, kind, tags, content) in testCases) {
+      expect(Event.computeId(pk, ts, kind, tags, content),
+          reference(pk, ts, kind, tags, content));
     }
   });
 
-  test('fromJson: copia fiel, independiente y con forma inválida null', () {
-    // La copia de tags va a listas pre-dimensionadas; debe
-    // dar lo mismo que la referencia, no aliasar las listas
-    // de origen y seguir siendo mutable (growable).
-    final origen = <String, dynamic>{
+  test('fromJson: faithful copy, independent and invalid shape null', () {
+    // The tags copy goes to pre-sized lists; must
+    // give the same as the reference, not alias the source
+    // lists and stay mutable (growable).
+    final origin = <String, dynamic>{
       'id': 'a' * 64,
       'pubkey': 'b' * 64,
       'created_at': 1700000000,
@@ -174,7 +174,7 @@ void main() {
       'content': 'hola',
       'sig': 'd' * 128,
     };
-    final e = Event.fromJson(origen)!;
+    final e = Event.fromJson(origin)!;
     expect(e.id, 'a' * 64);
     expect(e.pubkey, 'b' * 64);
     expect(e.createdAt, 1700000000);
@@ -186,24 +186,24 @@ void main() {
       ['t', 'nostr'],
       <String>[],
     ]);
-    // Mutar el origen no toca el evento, y las copias crecen.
-    (origen['tags'] as List).add(['p', 'e' * 64]);
-    ((origen['tags'] as List)[0] as List).add('extra');
+    // Mutating the source does not touch the event, and copies grow.
+    (origin['tags'] as List).add(['p', 'e' * 64]);
+    ((origin['tags'] as List)[0] as List).add('extra');
     expect(e.tags.length, 3);
     expect(e.tags[0].length, 4);
     e.tags.add(['p', 'f' * 64]);
     e.tags[0].add('extra');
     expect(e.tags.length, 4);
     expect(e.tags[0].length, 5);
-    // Sin tags y formas inválidas: null, sin lanzar.
-    final sinTags = Event.fromJson({...origen, 'tags': <dynamic>[]})!;
-    expect(sinTags.tags, isEmpty);
+    // Without tags and invalid shapes: null, without throwing.
+    final withoutTags = Event.fromJson({...origin, 'tags': <dynamic>[]})!;
+    expect(withoutTags.tags, isEmpty);
     expect(Event.fromJson(null), isNull);
     expect(Event.fromJson('texto'), isNull);
-    expect(Event.fromJson({...origen, 'tags': 'no'}), isNull);
+    expect(Event.fromJson({...origin, 'tags': 'no'}), isNull);
     expect(
         Event.fromJson({
-          ...origen,
+          ...origin,
           'tags': [
             ['e', 42]
           ]
@@ -211,87 +211,87 @@ void main() {
         isNull);
     expect(
         Event.fromJson({
-          ...origen,
+          ...origin,
           'tags': [42]
         }),
         isNull);
-    expect(Event.fromJson({...origen, 'created_at': 1.5}), isNull);
-    expect(Event.fromJson({...origen}..remove('sig')), isNull);
+    expect(Event.fromJson({...origin, 'created_at': 1.5}), isNull);
+    expect(Event.fromJson({...origin}..remove('sig')), isNull);
   });
 
-  test('conformidad WS NIP-01', () async {
+  test('NIP-01 WS conformance', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nip01');
     final relay = RelayNostr(SqliteStore.open('${dir.path}/relay.db'));
     await relay.listen(port: 0);
     addTearDown(relay.stop);
-    final cliente =
-        ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
-    final claves = NostrKeys.generate();
-    final nota = Event.create(claves, kind: 1, content: 'hola nip01');
-    cliente.enviar(['EVENT', nota.toJson()]);
-    expect((await cliente.siguiente())[2], isTrue);
-    // Duplicado: OK true con prefijo duplicate.
-    cliente.enviar(['EVENT', nota.toJson()]);
-    final dup = await cliente.siguiente();
+    final client =
+        WsClient(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
+    final keys = NostrKeys.generate();
+    final note = Event.create(keys, kind: 1, content: 'hola nip01');
+    client.send(['EVENT', note.toJson()]);
+    expect((await client.next())[2], isTrue);
+    // Duplicate: OK true with duplicate prefix.
+    client.send(['EVENT', note.toJson()]);
+    final dup = await client.next();
     expect(dup[2], isTrue);
     expect(dup[3], startsWith('duplicate:'));
-    // EVENT mal formado con id: OK false invalid, no NOTICE.
-    cliente.enviar([
+    // Malformed EVENT with id: OK false invalid, not NOTICE.
+    client.send([
       'EVENT',
-      {'id': nota.id, 'kind': 'x'}
+      {'id': note.id, 'kind': 'x'}
     ]);
-    final mal = await cliente.siguiente();
-    expect(mal[0], 'OK');
-    expect(mal[2], isFalse);
-    expect(mal[3], startsWith('invalid:'));
-    // Tag vacío: invalid.
-    final tagVacio =
-        Event.create(claves, kind: 1, content: 'x', tags: [<String>[]]);
-    cliente.enviar(['EVENT', tagVacio.toJson()]);
-    expect((await cliente.siguiente())[3], startsWith('invalid:'));
+    final bad = await client.next();
+    expect(bad[0], 'OK');
+    expect(bad[2], isFalse);
+    expect(bad[3], startsWith('invalid:'));
+    // Empty tag: invalid.
+    final emptyTag =
+        Event.create(keys, kind: 1, content: 'x', tags: [<String>[]]);
+    client.send(['EVENT', emptyTag.toJson()]);
+    expect((await client.next())[3], startsWith('invalid:'));
 
-    Future<List<dynamic>> req(String sub, Object filtro) async {
-      cliente.enviar(['REQ', sub, filtro]);
-      return cliente.siguiente();
+    Future<List<dynamic>> req(String sub, Object filter) async {
+      client.send(['REQ', sub, filter]);
+      return client.next();
     }
 
-    // Prefijo en authors: CLOSED (MUST hex64 exacto).
+    // Prefix in authors: CLOSED (MUST exact hex64).
     var r = await req('s1', {
-      'authors': [claves.publicKey.substring(0, 8)]
+      'authors': [keys.publicKey.substring(0, 8)]
     });
     expect(r[0], 'CLOSED');
-    // #ee no es #<una letra>: CLOSED unsupported.
+    // #ee is not #<one letter>: CLOSED unsupported.
     r = await req('s2', {
-      '#ee': [nota.id]
+      '#ee': [note.id]
     });
     expect(r[0], 'CLOSED');
     expect(r[2], startsWith('unsupported:'));
-    // REQ sin filtros: CLOSED, no NOTICE.
-    cliente.enviar(['REQ', 's3']);
-    expect((await cliente.siguiente())[0], 'CLOSED');
-    // Lista vacía no matchea nada: EOSE directo.
+    // REQ without filters: CLOSED, not NOTICE.
+    client.send(['REQ', 's3']);
+    expect((await client.next())[0], 'CLOSED');
+    // Empty list matches nothing: direct EOSE.
     r = await req('s4', {'kinds': <int>[]});
     expect(r[0], 'EOSE');
-    // limit 0: sin guardados, EOSE, suscripción viva.
+    // limit 0: no stored, EOSE, subscription alive.
     r = await req('s5', {
       'kinds': [1],
       'limit': 0
     });
     expect(r[0], 'EOSE');
-    final otra = Event.create(claves, kind: 1, content: 'en vivo');
-    cliente.enviar(['EVENT', otra.toJson()]);
-    // Llegan OK y EVENT de s4? no (kinds vacío) ni s1/s2/s3
-    // (rechazadas): solo s5 en vivo.
-    final msgs = [await cliente.siguiente(), await cliente.siguiente()];
+    final other = Event.create(keys, kind: 1, content: 'en vivo');
+    client.send(['EVENT', other.toJson()]);
+    // OK and EVENT from s4 arrive? no (empty kinds) nor s1/s2/s3
+    // (rejected): only s5 live.
+    final msgs = [await client.next(), await client.next()];
     expect(msgs.map((m) => m[0]), containsAll(['OK', 'EVENT']));
     expect(msgs.firstWhere((m) => m[0] == 'EVENT')[1], 's5');
-    // REQ rechazado con id existente baja la suscripción vieja.
+    // Rejected REQ with existing id drops the old subscription.
     r = await req('s5', {
       'authors': ['zz']
     });
     expect(r[0], 'CLOSED');
-    final tercera = Event.create(claves, kind: 1, content: 'ya no');
-    cliente.enviar(['EVENT', tercera.toJson()]);
-    expect((await cliente.siguiente())[0], 'OK'); // sin EVENT s5
+    final third = Event.create(keys, kind: 1, content: 'ya no');
+    client.send(['EVENT', third.toJson()]);
+    expect((await client.next())[0], 'OK'); // no EVENT s5
   });
 }

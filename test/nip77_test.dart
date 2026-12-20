@@ -1,36 +1,36 @@
-/// NIP-77 por WS: NEG-OPEN/NEG-MSG reconcilia have/need reales,
-/// NEG-ERR en filtro inválido y 1059 sin auth, NEG-CLOSE libera.
+/// NIP-77 over WS: NEG-OPEN/NEG-MSG reconciles real have/need,
+/// NEG-ERR on invalid filter and 1059 without auth, NEG-CLOSE frees.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
 import 'package:ndart/negentropy.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-77 reconciliación have/need contra el relay', () async {
-    final t = await levantar();
-    final yo = NostrKeys.generate();
-    final cli = await t.conectar();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final enRelay = <Event>[];
+  test('NIP-77 have/need reconciliation against the relay', () async {
+    final t = await start();
+    final me = NostrKeys.generate();
+    final cli = await t.connect();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final inRelay = <Event>[];
     for (var i = 0; i < 30; i++) {
-      final e = Event.create(yo,
-          kind: 1, content: 'relay $i', createdAt: ahora - 1000 + i * 10);
-      enRelay.add(e);
-      expect((await publicar(cli, e))[2], isTrue);
+      final e = Event.create(me,
+          kind: 1, content: 'relay $i', createdAt: now - 1000 + i * 10);
+      inRelay.add(e);
+      expect((await publish(cli, e))[2], isTrue);
     }
-    // Cliente: tiene 20 de esos + 5 que el relay no tiene.
-    final soloCliente = [
+    // Client: has 20 of those + 5 the relay does not have.
+    final onlyClient = [
       for (var i = 0; i < 5; i++)
-        Event.create(yo,
-            kind: 1, content: 'cliente $i', createdAt: ahora - 500 + i * 10)
+        Event.create(me,
+            kind: 1, content: 'cliente $i', createdAt: now - 500 + i * 10)
     ];
-    final mios = [...enRelay.take(20), ...soloCliente];
+    final mine = [...inRelay.take(20), ...onlyClient];
     final neg = Negentropy(
-        [for (final e in mios) NegentropyRecord.hex(e.createdAt, e.id)]);
-    cli.enviar([
+        [for (final e in mine) NegentropyRecord.hex(e.createdAt, e.id)]);
+    cli.send([
       'NEG-OPEN',
       'sync1',
       {
@@ -40,30 +40,30 @@ void main() {
     ]);
     final have = <String>{};
     final need = <String>{};
-    var rondas = 0;
-    while (rondas++ < 20) {
-      final m = await cli.siguiente();
+    var rounds = 0;
+    while (rounds++ < 20) {
+      final m = await cli.next();
       expect(m[0], 'NEG-MSG', reason: '$m');
       final r = neg.reconcile(hexToBytes(m[2] as String));
       have.addAll(r.have.map(bytesToHex));
       need.addAll(r.need.map(bytesToHex));
       if (r.reply == null) break;
-      cli.enviar(['NEG-MSG', 'sync1', bytesToHex(r.reply!)]);
-      // Respuesta todo-Skip = rangos resueltos: el relay no
-      // contesta nada más, no hay que esperarlo.
+      cli.send(['NEG-MSG', 'sync1', bytesToHex(r.reply!)]);
+      // All-Skip response = resolved ranges: the relay does not
+      // answer anything else, no need to wait for it.
       if (Negentropy([]).reconcile(r.reply!).reply == null) break;
     }
-    expect(have, soloCliente.map((e) => e.id).toSet());
-    expect(need, enRelay.skip(20).map((e) => e.id).toSet());
-    cli.enviar(['NEG-CLOSE', 'sync1']);
-    // Tras CLOSE, NEG-MSG da NEG-ERR closed.
-    cli.enviar(['NEG-MSG', 'sync1', '61']);
-    var m = await cli.siguiente();
+    expect(have, onlyClient.map((e) => e.id).toSet());
+    expect(need, inRelay.skip(20).map((e) => e.id).toSet());
+    cli.send(['NEG-CLOSE', 'sync1']);
+    // After CLOSE, NEG-MSG gives NEG-ERR closed.
+    cli.send(['NEG-MSG', 'sync1', '61']);
+    var m = await cli.next();
     expect(m[0], 'NEG-ERR');
     expect(m[2] as String, startsWith('closed:'));
 
-    // Filter inválido y 1059 sin auth: NEG-ERR.
-    cli.enviar([
+    // Invalid filter and 1059 without auth: NEG-ERR.
+    cli.send([
       'NEG-OPEN',
       'malo',
       {
@@ -71,9 +71,9 @@ void main() {
       },
       '61'
     ]);
-    m = await cli.siguiente();
+    m = await cli.next();
     expect(m[0], 'NEG-ERR');
-    cli.enviar([
+    cli.send([
       'NEG-OPEN',
       'dm',
       {
@@ -81,9 +81,9 @@ void main() {
       },
       '61'
     ]);
-    m = await cli.siguiente();
+    m = await cli.next();
     expect(m[0], 'AUTH');
-    m = await cli.siguiente();
+    m = await cli.next();
     expect(m[0], 'NEG-ERR');
     expect(m[2] as String, startsWith('auth-required:'));
     await t.close();

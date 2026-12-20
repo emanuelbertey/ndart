@@ -1,21 +1,21 @@
-/// Test NIP-47 por WebSocket: Wallet Connect.
+/// NIP-47 test over WebSocket: Wallet Connect.
 ///
-/// Info 13194 público reemplazable (capacidades + encryption +
-/// extensions, edición pisa a la anterior); pedido 23194
-/// `pay_invoice` cifrado NIP-44 de verdad al servicio, que lo
-/// descifra y responde 23195 con tag `e` al pedido; pedido
-/// legacy sin tag `encryption` con forma NIP-04; notificación
-/// 23197 NIP-44. El relay solo rutea lo privado a su
-/// destinatario autenticado (NIP-42) —espía autenticado como
-/// tercero y curioso amplio sin autenticar no reciben nada,
-/// probado con nota marcador— y no guarda los efímeros (REQ
-/// posterior vacío, COUNT 0). Pedir 23194 sin auth es
-/// auth-required en REQ y COUNT. Rechazos sin difundir ni
-/// guardar: info con capacidad/esquema/extensión inválidos o
-/// tag ajeno, pedido en texto plano, esquema que no coincide
-/// con el payload, sin `p`, dos `p`, `p` al autor, tag `e` en
-/// pedido, respuesta sin `e`, notificación 23196 declarada
-/// NIP-44. NIP-11 declara 47 (no 65/66).
+/// Public replaceable info 13194 (capabilities + encryption +
+/// extensions, edit clobbers the previous one); request 23194
+/// `pay_invoice` really NIP-44 encrypted to the service, which
+/// decrypts it and answers 23195 with `e` tag to the request; legacy
+/// request without `encryption` tag with NIP-04 shape; notification
+/// 23197 NIP-44. The relay only routes private stuff to its
+/// authenticated recipient (NIP-42) —spy authenticated as
+/// third party and broad unauthenticated curious receive nothing,
+/// proven with marker note— and does not store ephemerals (later
+/// REQ empty, COUNT 0). Asking 23194 without auth is
+/// auth-required in REQ and COUNT. Rejections without broadcasting or
+/// storing: info with invalid capability/scheme/extension or
+/// foreign tag, plaintext request, scheme not matching
+/// the payload, without `p`, two `p`, `p` to the author, `e` tag in
+/// request, response without `e`, notification 23196 declared
+/// NIP-44. NIP-11 declares 47 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -23,230 +23,230 @@ import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-47: billetera 13194/23194/23195 solo al destinatario auth',
+  test('NIP-47: wallet 13194/23194/23195 only to auth recipient',
       () async {
-    final rt = await levantar();
+    final rt = await start();
     addTearDown(rt.close);
-    final cliente = NostrKeys.generate(); // clave de conexión
-    final servicio = NostrKeys.generate(); // wallet service
-    final espia = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cCliente = await rt.conectar();
-    final cServicio = await rt.conectar();
-    final cEspia = await rt.conectar();
-    final cCurioso = await rt.conectar();
+    final client = NostrKeys.generate(); // connection key
+    final service = NostrKeys.generate(); // wallet service
+    final spy = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cClient = await rt.connect();
+    final cService = await rt.connect();
+    final cSpy = await rt.connect();
+    final cCurious = await rt.connect();
 
-    String cifrar(NostrKeys de, NostrKeys para, Object pedido) =>
-        encryptForNip44(jsonEncode(pedido), de.privateKey, para.publicKey);
-    Map<String, dynamic> descifrar(
-            NostrKeys yo, NostrKeys otro, String payload) =>
-        jsonDecode(decryptFromNip44(payload, yo.privateKey, otro.publicKey))
+    String encrypt(NostrKeys from, NostrKeys to, Object request) =>
+        encryptForNip44(jsonEncode(request), from.privateKey, to.publicKey);
+    Map<String, dynamic> decrypt(
+            NostrKeys me, NostrKeys other, String payload) =>
+        jsonDecode(decryptFromNip44(payload, me.privateKey, other.publicKey))
             as Map<String, dynamic>;
-    // Forma NIP-04 legacy: base64(cifrado múltiplo de 16)?iv=base64(16).
+    // Legacy NIP-04 shape: base64(ciphertext multiple of 16)?iv=base64(16).
     final payloadNip04 =
         '${base64.encode(List.filled(32, 7))}?iv=${base64.encode(List.filled(16, 3))}';
 
-    // Pedir 23194 sin autenticar: AUTH + CLOSED auth-required.
-    cCurioso.enviar([
+    // Asking 23194 without authenticating: AUTH + CLOSED auth-required.
+    cCurious.send([
       'REQ',
       'sin-auth',
       {
         'kinds': [23194]
       }
     ]);
-    expect((await cCurioso.siguiente())[0], 'AUTH');
-    var m = await cCurioso.siguiente();
+    expect((await cCurious.next())[0], 'AUTH');
+    var m = await cCurious.next();
     expect(m[0], 'CLOSED');
     expect(m[2], contains('auth-required'));
-    cCurioso.enviar([
+    cCurious.send([
       'COUNT',
       'c1',
       {
         'kinds': [23195]
       }
     ]);
-    expect((await cCurioso.siguiente())[0], 'AUTH');
-    m = await cCurioso.siguiente();
+    expect((await cCurious.next())[0], 'AUTH');
+    m = await cCurious.next();
     expect(m[0], 'CLOSED');
     expect(m[2], contains('auth-required'));
 
-    // Curioso amplio sin auth y espía autenticado como tercero.
-    cCurioso.enviar(['REQ', 'amplio', <String, dynamic>{}]);
-    expect((await cCurioso.siguiente())[0], 'EOSE');
-    await autenticar(cEspia, espia);
-    cEspia.enviar([
+    // Broad curious without auth and spy authenticated as third party.
+    cCurious.send(['REQ', 'amplio', <String, dynamic>{}]);
+    expect((await cCurious.next())[0], 'EOSE');
+    await authenticate(cSpy, spy);
+    cSpy.send([
       'REQ',
       'espia',
       {
         'kinds': [23194, 23195, 23197, 1]
       }
     ]);
-    expect((await cEspia.siguiente())[0], 'EOSE');
+    expect((await cSpy.next())[0], 'EOSE');
 
-    // Servicio y cliente se autentican y escuchan lo suyo.
-    await autenticar(cServicio, servicio);
-    cServicio.enviar([
+    // Service and client authenticate and listen to their own.
+    await authenticate(cService, service);
+    cService.send([
       'REQ',
       'servicio',
       {
         'kinds': [23194],
-        '#p': [servicio.publicKey]
+        '#p': [service.publicKey]
       }
     ]);
-    expect((await cServicio.siguiente())[0], 'EOSE');
-    await autenticar(cCliente, cliente);
-    cCliente.enviar([
+    expect((await cService.next())[0], 'EOSE');
+    await authenticate(cClient, client);
+    cClient.send([
       'REQ',
       'cliente',
       {
         'kinds': [23195, 23197],
-        '#p': [cliente.publicKey]
+        '#p': [client.publicKey]
       }
     ]);
-    expect((await cCliente.siguiente())[0], 'EOSE');
+    expect((await cClient.next())[0], 'EOSE');
 
-    // Info 13194 del ejemplo de la spec, público: lo ve hasta
-    // el curioso amplio, y la edición reemplaza a la anterior.
-    final info = Event.create(servicio,
+    // Spec example info 13194, public: even the broad
+    // curious sees it, and the edit replaces the previous one.
+    final info = Event.create(service,
         kind: 13194,
         content: 'pay_invoice get_balance get_info make_invoice lookup_invoice',
         tags: [
           ['encryption', 'nip44_v2 nip04'],
           ['extensions', '02 03 04 06 07 08'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cServicio, info))[2], isTrue);
-    m = await cCurioso.siguiente();
-    expect(m[2]['id'], info.id, reason: 'info es público');
-    final info2 = Event.create(servicio,
+        createdAt: now);
+    expect((await publish(cService, info))[2], isTrue);
+    m = await cCurious.next();
+    expect(m[2]['id'], info.id, reason: 'info is public');
+    final info2 = Event.create(service,
         kind: 13194,
         content: 'pay_invoice get_balance notifications',
         tags: [
           ['encryption', 'nip44_v2'],
           ['notifications', 'payment_received payment_sent'],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cServicio, info2))[2], isTrue);
-    m = await cCurioso.siguiente();
+        createdAt: now + 1);
+    expect((await publish(cService, info2))[2], isTrue);
+    m = await cCurious.next();
     expect(m[2]['id'], info2.id);
-    final rInfo = await pedir(cCurioso, 'info', {
+    final rInfo = await reqUntilEose(cCurious, 'info', {
       'kinds': [13194],
-      'authors': [servicio.publicKey]
+      'authors': [service.publicKey]
     });
-    expect(rInfo.eventos.map((e) => e['id']), [info2.id],
-        reason: '13194 reemplazable: solo la última');
-    print('info 13194 público y reemplazado por la edición');
+    expect(rInfo.events.map((e) => e['id']), [info2.id],
+        reason: '13194 replaceable: only the last one');
+    print('info 13194 public and replaced by the edit');
 
-    // Pedido pay_invoice cifrado NIP-44 de verdad.
-    final pedidoEv = Event.create(cliente,
+    // pay_invoice request really NIP-44 encrypted.
+    final requestEv = Event.create(client,
         kind: 23194,
-        content: cifrar(cliente, servicio, {
+        content: encrypt(client, service, {
           'method': 'pay_invoice',
           'params': {'invoice': 'lnbc50n1...', 'amount': 5000},
         }),
         tags: [
           ['encryption', 'nip44_v2'],
-          ['p', servicio.publicKey],
-          ['expiration', '${ahora + 600}'],
+          ['p', service.publicKey],
+          ['expiration', '${now + 600}'],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cCliente, pedidoEv))[2], isTrue);
-    m = await cServicio.siguiente();
+        createdAt: now + 2);
+    expect((await publish(cClient, requestEv))[2], isTrue);
+    m = await cService.next();
     expect(m[0], 'EVENT');
-    expect(m[2]['id'], pedidoEv.id);
-    final pedido = descifrar(servicio, cliente, m[2]['content'] as String);
-    expect(pedido['method'], 'pay_invoice');
-    expect((pedido['params'] as Map)['amount'], 5000);
-    print('pay_invoice descifrado por el servicio: $pedido');
+    expect(m[2]['id'], requestEv.id);
+    final request = decrypt(service, client, m[2]['content'] as String);
+    expect(request['method'], 'pay_invoice');
+    expect((request['params'] as Map)['amount'], 5000);
+    print('pay_invoice decrypted by the service: $request');
 
-    // Marcador: si lo privado se filtró, llegaría antes.
-    final marcador = Event.create(cliente,
-        kind: 1, content: 'marcador', createdAt: ahora + 3);
-    expect((await publicar(cCliente, marcador))[2], isTrue);
-    m = await cEspia.siguiente();
-    expect(m[2]['id'], marcador.id, reason: 'espía no ve el 23194');
-    m = await cCurioso.siguiente();
-    expect(m[2]['id'], marcador.id, reason: 'curioso no ve el 23194');
+    // Marker: if private stuff leaked, it would arrive first.
+    final marker = Event.create(client,
+        kind: 1, content: 'marcador', createdAt: now + 3);
+    expect((await publish(cClient, marker))[2], isTrue);
+    m = await cSpy.next();
+    expect(m[2]['id'], marker.id, reason: 'spy does not see the 23194');
+    m = await cCurious.next();
+    expect(m[2]['id'], marker.id, reason: 'curious does not see the 23194');
 
-    // Respuesta 23195 con e al pedido, cifrada NIP-44.
-    final respuestaEv = Event.create(servicio,
+    // Response 23195 with e to the request, NIP-44 encrypted.
+    final responseEv = Event.create(service,
         kind: 23195,
-        content: cifrar(servicio, cliente, {
+        content: encrypt(service, client, {
           'result_type': 'pay_invoice',
           'error': null,
           'result': {'preimage': '0123456789abcdef', 'fees_paid': 12},
         }),
         tags: [
-          ['p', cliente.publicKey],
-          ['e', pedidoEv.id],
+          ['p', client.publicKey],
+          ['e', requestEv.id],
         ],
-        createdAt: ahora + 4);
-    expect((await publicar(cServicio, respuestaEv))[2], isTrue);
-    m = await cCliente.siguiente();
-    expect(m[2]['id'], respuestaEv.id);
-    final respuesta = descifrar(cliente, servicio, m[2]['content'] as String);
-    expect(respuesta['result_type'], 'pay_invoice');
-    expect((respuesta['result'] as Map)['fees_paid'], 12);
-    print('respuesta descifrada por el cliente: $respuesta');
+        createdAt: now + 4);
+    expect((await publish(cService, responseEv))[2], isTrue);
+    m = await cClient.next();
+    expect(m[2]['id'], responseEv.id);
+    final response = decrypt(client, service, m[2]['content'] as String);
+    expect(response['result_type'], 'pay_invoice');
+    expect((response['result'] as Map)['fees_paid'], 12);
+    print('response decrypted by the client: $response');
 
-    // Pedido legacy sin tag encryption = NIP-04 por forma.
-    final legacy = Event.create(cliente,
+    // Legacy request without encryption tag = NIP-04 by shape.
+    final legacy = Event.create(client,
         kind: 23194,
         content: payloadNip04,
         tags: [
-          ['p', servicio.publicKey]
+          ['p', service.publicKey]
         ],
-        createdAt: ahora + 5);
-    expect((await publicar(cCliente, legacy))[2], isTrue);
-    m = await cServicio.siguiente();
-    expect(m[2]['id'], legacy.id, reason: 'legacy NIP-04 llega');
+        createdAt: now + 5);
+    expect((await publish(cClient, legacy))[2], isTrue);
+    m = await cService.next();
+    expect(m[2]['id'], legacy.id, reason: 'legacy NIP-04 arrives');
 
-    // Notificación 23197 NIP-44 al cliente.
-    final notif = Event.create(servicio,
+    // Notification 23197 NIP-44 to the client.
+    final notif = Event.create(service,
         kind: 23197,
-        content: cifrar(servicio, cliente, {
+        content: encrypt(service, client, {
           'notification_type': 'payment_received',
           'notification': {'amount': 5000},
         }),
         tags: [
-          ['p', cliente.publicKey]
+          ['p', client.publicKey]
         ],
-        createdAt: ahora + 6);
-    expect((await publicar(cServicio, notif))[2], isTrue);
-    m = await cCliente.siguiente();
+        createdAt: now + 6);
+    expect((await publish(cService, notif))[2], isTrue);
+    m = await cClient.next();
     expect(m[2]['id'], notif.id);
     expect(
-        descifrar(
-            cliente, servicio, m[2]['content'] as String)['notification_type'],
+        decrypt(
+            client, service, m[2]['content'] as String)['notification_type'],
         'payment_received');
 
-    // Efímeros: nada privado quedó guardado.
-    final r = await pedir(cServicio, 'despues', {
+    // Ephemerals: no private stuff was stored.
+    final r = await reqUntilEose(cService, 'despues', {
       'kinds': [23194, 23195, 23197]
     });
-    expect(r.eventos, isEmpty, reason: '23194/23195/23197 no se guardan');
-    cServicio.enviar([
+    expect(r.events, isEmpty, reason: '23194/23195/23197 are not stored');
+    cService.send([
       'COUNT',
       'c2',
       {
         'kinds': [23194]
       }
     ]);
-    m = await cServicio.siguiente();
+    m = await cService.next();
     expect(m[0], 'COUNT');
     expect((m[2] as Map)['count'], 0);
-    print('REQ posterior vacío y COUNT 0: efímeros no guardados');
+    print('later REQ empty and COUNT 0: ephemerals not stored');
 
-    // Rechazos: no entran ni se difunden ni pisan el info.
-    final payload44 = cifrar(cliente, servicio,
+    // Rejections: neither get in nor broadcast nor clobber the info.
+    final payload44 = encrypt(client, service,
         {'method': 'get_balance', 'params': <String, dynamic>{}});
-    final invalidos = <(String, int, String, List<List<String>>)>[
-      ('info capacidad con mayúscula', 13194, 'Pay_invoice', []),
+    final invalid = <(String, int, String, List<List<String>>)>[
+      ('info capability with uppercase', 13194, 'Pay_invoice', []),
       ('info capacidad repetida', 13194, 'pay_invoice pay_invoice', []),
-      ('info sin capacidades', 13194, '', []),
+      ('info without capabilities', 13194, '', []),
       (
         'info esquema desconocido',
         13194,
@@ -268,7 +268,7 @@ void main() {
         13194,
         'pay_invoice',
         [
-          ['p', cliente.publicKey]
+          ['p', client.publicKey]
         ]
       ),
       (
@@ -277,7 +277,7 @@ void main() {
         '{"method":"pay_invoice","params":{}}',
         [
           ['encryption', 'nip44_v2'],
-          ['p', servicio.publicKey]
+          ['p', service.publicKey]
         ]
       ),
       (
@@ -286,7 +286,7 @@ void main() {
         payloadNip04,
         [
           ['encryption', 'nip44_v2'],
-          ['p', servicio.publicKey]
+          ['p', service.publicKey]
         ]
       ),
       (
@@ -295,7 +295,7 @@ void main() {
         payload44,
         [
           ['encryption', 'nip04'],
-          ['p', servicio.publicKey]
+          ['p', service.publicKey]
         ]
       ),
       (
@@ -304,7 +304,7 @@ void main() {
         payload44,
         [
           ['encryption', 'nip44_v2 nip04'],
-          ['p', servicio.publicKey]
+          ['p', service.publicKey]
         ]
       ),
       (
@@ -321,8 +321,8 @@ void main() {
         payload44,
         [
           ['encryption', 'nip44_v2'],
-          ['p', servicio.publicKey],
-          ['p', espia.publicKey]
+          ['p', service.publicKey],
+          ['p', spy.publicKey]
         ]
       ),
       (
@@ -331,7 +331,7 @@ void main() {
         payload44,
         [
           ['encryption', 'nip44_v2'],
-          ['p', cliente.publicKey]
+          ['p', client.publicKey]
         ]
       ),
       (
@@ -340,8 +340,8 @@ void main() {
         payload44,
         [
           ['encryption', 'nip44_v2'],
-          ['p', servicio.publicKey],
-          ['e', marcador.id]
+          ['p', service.publicKey],
+          ['e', marker.id]
         ]
       ),
       (
@@ -350,7 +350,7 @@ void main() {
         payload44,
         [
           ['encryption', 'nip44_v2'],
-          ['p', cliente.publicKey]
+          ['p', client.publicKey]
         ]
       ),
       (
@@ -359,40 +359,40 @@ void main() {
         payload44,
         [
           ['encryption', 'nip44_v2'],
-          ['p', cliente.publicKey]
+          ['p', client.publicKey]
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, kind, content, tags) = invalidos[i];
-      final autor =
-          kind == 13194 || kind == 23195 || kind == 23196 ? servicio : cliente;
-      final ev = Event.create(autor,
-          kind: kind, content: content, tags: tags, createdAt: ahora + 10 + i);
-      final ok = await publicar(kind == 23194 ? cCliente : cServicio, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-47'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, kind, content, tags) = invalid[i];
+      final author =
+          kind == 13194 || kind == 23195 || kind == 23196 ? service : client;
+      final ev = Event.create(author,
+          kind: kind, content: content, tags: tags, createdAt: now + 10 + i);
+      final ok = await publish(kind == 23194 ? cClient : cService, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-47'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
-    // El info válido sigue siendo el último guardado y el
-    // próximo pedido que recibe el servicio es este válido:
-    // ningún rechazado se guardó ni se difundió.
-    final rInfo2 = await pedir(cCurioso, 'info2', {
+    // The valid info is still the last stored and the
+    // next request the service receives is this valid one:
+    // no rejected one was stored or broadcast.
+    final rInfo2 = await reqUntilEose(cCurious, 'info2', {
       'kinds': [13194],
-      'authors': [servicio.publicKey]
+      'authors': [service.publicKey]
     });
-    expect(rInfo2.eventos.map((e) => e['id']), [info2.id]);
-    final valido = Event.create(cliente,
+    expect(rInfo2.events.map((e) => e['id']), [info2.id]);
+    final valid = Event.create(client,
         kind: 23194,
         content: payload44,
         tags: [
           ['encryption', 'nip44_v2'],
-          ['p', servicio.publicKey]
+          ['p', service.publicKey]
         ],
-        createdAt: ahora + 40);
-    expect((await publicar(cCliente, valido))[2], isTrue);
-    m = await cServicio.siguiente();
-    expect(m[2]['id'], valido.id);
+        createdAt: now + 40);
+    expect((await publish(cClient, valid))[2], isTrue);
+    m = await cService.next();
+    expect(m[2]['id'], valid.id);
 
     final info11 = await rt.info11();
     print('supported_nips: ${info11['supported_nips']}');

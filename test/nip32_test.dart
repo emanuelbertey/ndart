@@ -1,34 +1,34 @@
-/// Test NIP-32 etiquetas kind 1985 por WebSocket: etiqueta de
-/// nota (L/l + e/p, ejemplo licencia de la spec), tema #t sobre
-/// pubkeys (ejemplo permies), objetivo r/a/t y ugc sin L, en
-/// vivo por `#l`/`#L`; auto-reporte L/l en kind 1 filtrado por
-/// `#l`; rechazos sin guardar (sin l, sin objetivo, l sin marca
-/// o marca no declarada con L presente, e/p no hex64, a no
-/// coordenada, r no URL, t vacío, L/l vacíos, auto-reporte con
-/// marca ajena); NIP-11 declara 32 (no 65/66).
+/// NIP-32 kind 1985 labels test over WebSocket: note label
+/// (L/l + e/p, spec license example), #t topic over
+/// pubkeys (permies example), r/a/t target and ugc without L, live
+/// by `#l`/`#L`; L/l self-report in kind 1 filtered by
+/// `#l`; rejections without storing (without l, without target, l without mark
+/// or undeclared mark with L present, non-hex64 e/p, a non-
+/// coordinate, r non-URL, empty t, empty L/l, self-report with
+/// foreign mark); NIP-11 declares 32 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-32: etiquetas kind 1985 y auto-reporte L/l', () async {
-    final rt = await levantar();
+  test('NIP-32: kind 1985 labels and L/l self-report', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final ana = NostrKeys.generate(); // autora etiquetada
-    final beto = NostrKeys.generate(); // etiqueta
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final ana = NostrKeys.generate(); // labeled author
+    final beto = NostrKeys.generate(); // labels
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    final nota = Event.create(ana,
-        kind: 1, content: 'nota a etiquetar', createdAt: ahora);
-    expect((await publicar(cAna, nota))[2], isTrue);
+    final note = Event.create(ana,
+        kind: 1, content: 'nota a etiquetar', createdAt: now);
+    expect((await publish(cAna, note))[2], isTrue);
 
-    // El lector escucha etiquetas MIT en vivo por #l.
-    cLector.enviar([
+    // The reader listens to MIT labels live by #l.
+    cReader.send([
       'REQ',
       'etiquetas',
       {
@@ -36,29 +36,29 @@ void main() {
         '#l': ['MIT']
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // 1) Licencia sobre la nota (ejemplo de la spec) + p de Ana.
-    final licencia = Event.create(beto,
+    // 1) License over the note (spec example) + Ana p.
+    final license = Event.create(beto,
         kind: 1985,
         content: 'licencia MIT',
         tags: [
           ['L', 'license'],
           ['l', 'MIT', 'license'],
-          ['e', nota.id, 'ws://127.0.0.1'],
+          ['e', note.id, 'ws://127.0.0.1'],
           ['p', ana.publicKey, 'ws://127.0.0.1'],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, licencia))[2], isTrue);
-    var vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[1], 'etiquetas');
-    expect(vivo[2]['id'], licencia.id);
-    print('en vivo etiqueta licencia: ${vivo[2]['tags']}');
-    cLector.enviar(['CLOSE', 'etiquetas']);
+        createdAt: now + 1);
+    expect((await publish(cBeto, license))[2], isTrue);
+    var live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[1], 'etiquetas');
+    expect(live[2]['id'], license.id);
+    print('live license label: ${live[2]['tags']}');
+    cReader.send(['CLOSE', 'etiquetas']);
 
-    // 2) Tema #t sobre pubkeys (ejemplo permies de la spec).
-    final tema = Event.create(beto,
+    // 2) #t topic over pubkeys (spec permies example).
+    final topic = Event.create(beto,
         kind: 1985,
         content: '',
         tags: [
@@ -67,12 +67,12 @@ void main() {
           ['p', ana.publicKey],
           ['p', beto.publicKey],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cBeto, tema))[2], isTrue);
+        createdAt: now + 2);
+    expect((await publish(cBeto, topic))[2], isTrue);
 
-    // 3) Objetivos r (URL), a (coordenada) y t (tema) en un 1985.
+    // 3) r (URL), a (coordinate) and t (topic) targets in one 1985.
     final coord = '30023:${ana.publicKey}:mi-articulo';
-    final varios = Event.create(beto,
+    final several = Event.create(beto,
         kind: 1985,
         content: '',
         tags: [
@@ -82,21 +82,21 @@ void main() {
           ['a', coord],
           ['t', 'nostr'],
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cBeto, varios))[2], isTrue);
+        createdAt: now + 3);
+    expect((await publish(cBeto, several))[2], isTrue);
 
-    // 4) Sin L: ugc implícito, l sin marca se acepta.
+    // 4) Without L: implicit ugc, l without mark is accepted.
     final ugc = Event.create(beto,
         kind: 1985,
         content: '',
         tags: [
           ['l', 'favorito'],
-          ['e', nota.id],
+          ['e', note.id],
         ],
-        createdAt: ahora + 4);
-    expect((await publicar(cBeto, ugc))[2], isTrue);
+        createdAt: now + 4);
+    expect((await publish(cBeto, ugc))[2], isTrue);
 
-    // 5) Auto-reporte: kind 1 con L/l (ejemplo ISO-639-1).
+    // 5) Self-report: kind 1 with L/l (ISO-639-1 example).
     final auto = Event.create(ana,
         kind: 1,
         content: 'Beautiful day in Milan!',
@@ -104,13 +104,13 @@ void main() {
           ['L', 'ISO-639-1'],
           ['l', 'en', 'ISO-639-1'],
         ],
-        createdAt: ahora + 5);
-    expect((await publicar(cAna, auto))[2], isTrue);
+        createdAt: now + 5);
+    expect((await publish(cAna, auto))[2], isTrue);
 
-    // Filtros guardados #L / #l / #e / #a / #r / #t.
-    Future<List<String>> ids(Map<String, dynamic> filtro, String id) async {
-      final r = await pedir(cLector, id, filtro);
-      return [for (final e in r.eventos) e['id'] as String];
+    // Stored #L / #l / #e / #a / #r / #t filters.
+    Future<List<String>> ids(Map<String, dynamic> filter, String id) async {
+      final r = await reqUntilEose(cReader, id, filter);
+      return [for (final e in r.events) e['id'] as String];
     }
 
     expect(
@@ -118,53 +118,53 @@ void main() {
           'kinds': [1985],
           '#L': ['license']
         }, 'q-L'),
-        [licencia.id]);
+        [license.id]);
     expect(
         await ids({
           'kinds': [1985],
           '#l': ['permies']
         }, 'q-l'),
-        [tema.id]);
+        [topic.id]);
     expect(
         await ids({
           'kinds': [1985],
-          '#e': [nota.id]
+          '#e': [note.id]
         }, 'q-e'),
-        containsAll([licencia.id, ugc.id]));
+        containsAll([license.id, ugc.id]));
     expect(
         await ids({
           'kinds': [1985],
           '#a': [coord]
         }, 'q-a'),
-        [varios.id]);
+        [several.id]);
     expect(
         await ids({
           'kinds': [1985],
           '#r': ['https://example.com/recurso']
         }, 'q-r'),
-        [varios.id]);
+        [several.id]);
     expect(
         await ids({
           'kinds': [1985],
           '#t': ['nostr']
         }, 'q-t'),
-        [varios.id]);
+        [several.id]);
     expect(
         await ids({
           'kinds': [1],
           '#l': ['en']
         }, 'q-auto'),
         [auto.id]);
-    print('filtros #L/#l/#e/#a/#r/#t + auto-reporte: OK');
+    print('#L/#l/#e/#a/#r/#t filters + self-report: OK');
 
-    // Rechazos: OK false con NIP-32 y no se guardan.
-    final invalidos = <(String, int, List<List<String>>)>[
+    // Rejections: OK false with NIP-32 and not stored.
+    final invalid = <(String, int, List<List<String>>)>[
       (
         '1985 sin l',
         1985,
         [
           ['L', 'license'],
-          ['e', nota.id]
+          ['e', note.id]
         ]
       ),
       (
@@ -181,7 +181,7 @@ void main() {
         [
           ['L', 'license'],
           ['l', 'MIT'],
-          ['e', nota.id]
+          ['e', note.id]
         ]
       ),
       (
@@ -190,7 +190,7 @@ void main() {
         [
           ['L', 'license'],
           ['l', 'MIT', 'otra'],
-          ['e', nota.id]
+          ['e', note.id]
         ]
       ),
       (
@@ -239,7 +239,7 @@ void main() {
         [
           ['L', ''],
           ['l', 'x'],
-          ['e', nota.id]
+          ['e', note.id]
         ]
       ),
       (
@@ -247,7 +247,7 @@ void main() {
         1985,
         [
           ['l', ''],
-          ['e', nota.id]
+          ['e', note.id]
         ]
       ),
       (
@@ -259,21 +259,21 @@ void main() {
         ]
       ),
     ];
-    var t = ahora + 10;
-    for (final (nombre, kind, tags) in invalidos) {
+    var t = now + 10;
+    for (final (name, kind, tags) in invalid) {
       final ev = Event.create(beto,
-          kind: kind, content: nombre, tags: tags, createdAt: t++);
-      final ok = await publicar(cBeto, ev);
-      print('rechazo $nombre: $ok');
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-32'), reason: nombre);
+          kind: kind, content: name, tags: tags, createdAt: t++);
+      final ok = await publish(cBeto, ev);
+      print('rejection $name: $ok');
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-32'), reason: name);
     }
-    final r = await pedir(cLector, 'q-todos', {
+    final r = await reqUntilEose(cReader, 'q-todos', {
       'kinds': [1985],
       'authors': [beto.publicKey]
     });
-    expect(r.eventos, hasLength(4),
-        reason: 'solo las 4 etiquetas válidas quedaron guardadas');
+    expect(r.events, hasLength(4),
+        reason: 'only the 4 valid labels were stored');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

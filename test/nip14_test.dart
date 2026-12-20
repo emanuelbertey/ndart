@@ -1,85 +1,85 @@
-/// Test NIP-14 por WebSocket: nota kind 1 con asunto en
-/// vivo, respuesta que replica el asunto con `Re:` y tag
-/// `e` al padre (NIP-10), asunto de más de 80 caracteres
-/// (la spec lo recomienda corto, no lo exige: entra) y
-/// nota sin asunto. Rechazos sin guardar: dos `subject`,
-/// sin valor, con elemento de más, vacío, solo espacios y
-/// con salto de línea. El `subject` de otro kind (parche
-/// NIP-34) no lo toca este validador. NIP-11 declara 14
-/// (no 65/66).
+/// NIP-14 test over WebSocket: kind 1 note with subject
+/// live, reply replicating the subject with `Re:` and `e` tag
+/// to the parent (NIP-10), subject over 80 characters
+/// (the spec recommends short, does not require it: gets in) and
+/// note without subject. Rejections without storing: two `subject`,
+/// without value, with extra element, empty, only spaces and
+/// with newline. The `subject` of another kind (NIP-34 patch)
+/// is untouched by this validator. NIP-11 declares 14
+/// (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-14: asunto en notas de texto', () async {
-    final rt = await levantar();
+  test('NIP-14: subject in text notes', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final autor = NostrKeys.generate();
-    final otro = NostrKeys.generate();
-    final lector = await rt.conectar();
-    final cAutor = await rt.conectar();
-    final cOtro = await rt.conectar();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final author = NostrKeys.generate();
+    final other = NostrKeys.generate();
+    final reader = await rt.connect();
+    final cAuthor = await rt.connect();
+    final cOther = await rt.connect();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    lector.enviar([
+    reader.send([
       'REQ',
       'vivo',
       {
         'kinds': [1]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    final raiz = Event.create(autor,
+    final root = Event.create(author,
         kind: 1,
         content: 'Propongo juntarnos el sábado a revisar el relay.',
         tags: [
           ['subject', 'Juntada del sábado']
         ],
-        createdAt: ahora);
-    expect((await publicar(cAutor, raiz))[2], isTrue);
-    var m = await lector.siguiente();
+        createdAt: now);
+    expect((await publish(cAuthor, root))[2], isTrue);
+    var m = await reader.next();
     expect(m[0], 'EVENT');
-    expect(m[2]['id'], raiz.id);
+    expect(m[2]['id'], root.id);
     expect(m[2]['tags'], [
       ['subject', 'Juntada del sábado']
     ]);
 
-    // Respuesta: el cliente replica el asunto adornado.
-    final respuesta = Event.create(otro,
+    // Reply: the client replicates the decorated subject.
+    final response = Event.create(other,
         kind: 1,
         content: 'Me sumo, llevo mate.',
         tags: [
           ['subject', 'Re: Juntada del sábado'],
-          ['e', raiz.id, '', 'root'],
-          ['p', autor.publicKey],
+          ['e', root.id, '', 'root'],
+          ['p', author.publicKey],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cOtro, respuesta))[2], isTrue);
-    m = await lector.siguiente();
-    expect(m[2]['id'], respuesta.id);
+        createdAt: now + 1);
+    expect((await publish(cOther, response))[2], isTrue);
+    m = await reader.next();
+    expect(m[2]['id'], response.id);
 
-    // Más de 80 caracteres: recomendado corto, no exigido.
-    final largo = Event.create(autor,
+    // Over 80 characters: short recommended, not required.
+    final length = Event.create(author,
         kind: 1,
         content: 'Asunto largo pero válido.',
         tags: [
           ['subject', 'a' * 120]
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cAutor, largo))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], largo.id);
+        createdAt: now + 2);
+    expect((await publish(cAuthor, length))[2], isTrue);
+    expect((await reader.next())[2]['id'], length.id);
 
-    final sinAsunto = Event.create(autor,
-        kind: 1, content: 'Nota común.', createdAt: ahora + 3);
-    expect((await publicar(cAutor, sinAsunto))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], sinAsunto.id);
-    lector.enviar(['CLOSE', 'vivo']);
+    final withoutSubject = Event.create(author,
+        kind: 1, content: 'Nota común.', createdAt: now + 3);
+    expect((await publish(cAuthor, withoutSubject))[2], isTrue);
+    expect((await reader.next())[2]['id'], withoutSubject.id);
+    reader.send(['CLOSE', 'vivo']);
 
-    final invalidos = <(String, List<List<String>>)>[
+    final invalid = <(String, List<List<String>>)>[
       (
         'dos subject',
         [
@@ -118,23 +118,23 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, tags) = invalidos[i];
-      final ev = Event.create(autor,
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, tags) = invalid[i];
+      final ev = Event.create(author,
           kind: 1,
-          content: 'no entra: $nombre',
+          content: 'no entra: $name',
           tags: tags,
-          createdAt: ahora + 10 + i);
-      final ok = await publicar(cAutor, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-14'), reason: nombre);
+          createdAt: now + 10 + i);
+      final ok = await publish(cAuthor, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-14'), reason: name);
     }
 
-    final r = await pedir(lector, 'guardadas', {
+    final r = await reqUntilEose(reader, 'guardadas', {
       'kinds': [1]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {raiz.id, respuesta.id, largo.id, sinAsunto.id});
+    expect(r.events.map((e) => e['id']).toSet(),
+        {root.id, response.id, length.id, withoutSubject.id});
 
     final info = await rt.info11();
     print('NIP-11 supported_nips: ${info['supported_nips']}');

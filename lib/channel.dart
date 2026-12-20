@@ -26,7 +26,7 @@ import 'relay_url.dart';
 /// Whether [value] is empty after `trim`, scanned without
 /// copying it. The character set is exactly Dart's `trim`
 /// set, swept against `trim().isEmpty` over the whole BMP
-/// (.tmp/bench_channel1743.dart). Scanning stops at the
+/// (external bench). Scanning stops at the
 /// first non-whitespace character, so ordinary content
 /// costs one look.
 bool _isBlank(String value) {
@@ -128,7 +128,7 @@ String? _reasonContentReason(Event event) {
 /// per lookup, and the id is scanned with [isLowercaseHex]
 /// instead of a hex64 RegExp: a kind 43 with one hinted
 /// `e` measured ~1.76 -> ~0.20 us, AOT, alternating rounds
-/// (.tmp/bench_channel1743.dart, which also sweeps old
+/// (external bench, which also sweeps old
 /// against new over 193,996 cases with the same reasons).
 String? _singleEReason(Event event, String target) {
   var count = 0;
@@ -161,7 +161,7 @@ String? _singleEReason(Event event, String target) {
 /// then the `p` tags. Root+reply+one `p`, all hinted,
 /// measured ~5.58 -> ~0.76 us and root plus ten hinted
 /// `p` tags ~19.7 -> ~2.2 us, AOT, alternating rounds
-/// (.tmp/bench_channel1743.dart).
+/// (external bench).
 String? _messageReason(Event event) {
   if (_isBlank(event.content)) {
     return 'invalid: mensaje de canal kind 42 sin content '

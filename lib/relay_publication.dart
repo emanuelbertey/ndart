@@ -30,9 +30,9 @@ class RelayPublication {
   /// Creates the publisher for [config] signing with
   /// [identity] (null means no identity, so nothing can be
   /// published). [onWarn] receives warnings; by default
-  /// they go to stderr prefixed with `aviso: `.
+  /// they go to stderr prefixed with `warning: `.
   RelayPublication(this.config, this.identity, {void Function(String)? onWarn})
-      : _onWarn = onWarn ?? ((m) => stderr.writeln('aviso: $m'));
+      : _onWarn = onWarn ?? ((m) => stderr.writeln('warning: $m'));
 
   /// Relay configuration; its `[publication]` settings
   /// govern whether and where anything is published.
@@ -147,7 +147,7 @@ class RelayPublication {
     try {
       // All seeds at once: in series, one slow seed delayed
       // the rest by its whole timeout (measured with
-      // banco/bench_publicacion.py: 4 seeds with OK at 2 s,
+      // an external bench: 4 seeds with OK at 2 s,
       // the last one received its EVENTs 6.11 s after the
       // first; in parallel the offset is just connecting).
       // The list comes from the operator (relay.toml) and

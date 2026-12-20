@@ -1,33 +1,33 @@
-/// Test NIP-56 reportes kind 1984 por WebSocket: reporte de nota
-/// (e con tipo + p), de perfil (p con tipo + L/l NIP-32) y de
-/// blob (x+e+server) en vivo por `#p`/`#e`/`#x`; rechazos sin
-/// guardar (sin p, sin tipo, tipo inventado, x sin e, p/e/x no
-/// hex64, server no URL, l con namespace no declarado); el
-/// contenido reportado sigue servido (sin moderación automática);
-/// NIP-11 declara 56.
+/// NIP-56 kind 1984 reports test over WebSocket: note report
+/// (e with type + p), profile report (p with type + NIP-32 L/l) and
+/// blob report (x+e+server) live by `#p`/`#e`/`#x`; rejections without
+/// storing (without p, without type, made-up type, x without e, non-hex64
+/// p/e/x, non-URL server, l with undeclared namespace); the
+/// reported content stays served (no automatic moderation);
+/// NIP-11 declares 56.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-56: reportes kind 1984 válidos e inválidos', () async {
-    final rt = await levantar();
+  test('NIP-56: valid and invalid kind 1984 reports', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final ana = NostrKeys.generate(); // reportada
-    final beto = NostrKeys.generate(); // reporta
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cMod = await rt.conectar();
+    final ana = NostrKeys.generate(); // reported
+    final beto = NostrKeys.generate(); // reports
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cMod = await rt.connect();
 
-    final nota =
-        Event.create(ana, kind: 1, content: 'nota objetable', createdAt: ahora);
-    expect((await publicar(cAna, nota))[2], isTrue);
+    final note =
+        Event.create(ana, kind: 1, content: 'nota objetable', createdAt: now);
+    expect((await publish(cAna, note))[2], isTrue);
 
-    // El moderador escucha reportes sobre Ana en vivo.
-    cMod.enviar([
+    // The moderator listens to reports about Ana live.
+    cMod.send([
       'REQ',
       'reportes',
       {
@@ -35,26 +35,26 @@ void main() {
         '#p': [ana.publicKey]
       }
     ]);
-    expect((await cMod.siguiente())[0], 'EOSE');
+    expect((await cMod.next())[0], 'EOSE');
 
-    // 1) Reporte de nota: tipo en el e, p sin tipo (ejemplo spec).
-    final rNota = Event.create(beto,
+    // 1) Note report: type in the e, p without type (spec example).
+    final rNote = Event.create(beto,
         kind: 1984,
         content: 'insulta al rey',
         tags: [
-          ['e', nota.id, 'illegal'],
+          ['e', note.id, 'illegal'],
           ['p', ana.publicKey],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, rNota))[2], isTrue);
-    var vivo = await cMod.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[1], 'reportes');
-    expect(vivo[2]['id'], rNota.id);
-    print('en vivo reporte de nota: ${vivo[2]['tags']}');
+        createdAt: now + 1);
+    expect((await publish(cBeto, rNote))[2], isTrue);
+    var live = await cMod.next();
+    expect(live[0], 'EVENT');
+    expect(live[1], 'reportes');
+    expect(live[2]['id'], rNote.id);
+    print('live note report: ${live[2]['tags']}');
 
-    // 2) Reporte de perfil con L/l (ejemplo spec).
-    final rPerfil = Event.create(beto,
+    // 2) Profile report with L/l (spec example).
+    final rProfile = Event.create(beto,
         kind: 1984,
         content: '',
         tags: [
@@ -62,66 +62,66 @@ void main() {
           ['L', 'social.nos.ontology'],
           ['l', 'NS-nud', 'social.nos.ontology'],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cBeto, rPerfil))[2], isTrue);
-    vivo = await cMod.siguiente();
-    expect(vivo[2]['id'], rPerfil.id);
-    print('en vivo reporte de perfil: ${vivo[2]['tags']}');
+        createdAt: now + 2);
+    expect((await publish(cBeto, rProfile))[2], isTrue);
+    live = await cMod.next();
+    expect(live[2]['id'], rProfile.id);
+    print('live profile report: ${live[2]['tags']}');
 
-    // 3) Reporte de blob: x+e con tipo + server.
+    // 3) Blob report: x+e with type + server.
     final hash = 'a' * 64;
     final rBlob = Event.create(beto,
         kind: 1984,
         content: 'blob con malware',
         tags: [
           ['x', hash, 'malware'],
-          ['e', nota.id, 'malware'],
+          ['e', note.id, 'malware'],
           ['p', ana.publicKey],
           ['server', 'https://media.example/blob.bin'],
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cBeto, rBlob))[2], isTrue);
-    vivo = await cMod.siguiente();
-    expect(vivo[2]['id'], rBlob.id);
-    cMod.enviar(['CLOSE', 'reportes']);
+        createdAt: now + 3);
+    expect((await publish(cBeto, rBlob))[2], isTrue);
+    live = await cMod.next();
+    expect(live[2]['id'], rBlob.id);
+    cMod.send(['CLOSE', 'reportes']);
 
-    // Filtros guardados #e / #x / #l.
-    var r = await pedir(cMod, 'q-e', {
+    // Stored #e / #x / #l filters.
+    var r = await reqUntilEose(cMod, 'q-e', {
       'kinds': [1984],
-      '#e': [nota.id]
+      '#e': [note.id]
     });
-    expect(r.eventos.map((e) => e['id']), containsAll([rNota.id, rBlob.id]));
-    expect(r.eventos, hasLength(2));
-    r = await pedir(cMod, 'q-x', {
+    expect(r.events.map((e) => e['id']), containsAll([rNote.id, rBlob.id]));
+    expect(r.events, hasLength(2));
+    r = await reqUntilEose(cMod, 'q-x', {
       'kinds': [1984],
       '#x': [hash]
     });
-    expect(r.eventos.map((e) => e['id']), [rBlob.id]);
-    r = await pedir(cMod, 'q-l', {
+    expect(r.events.map((e) => e['id']), [rBlob.id]);
+    r = await reqUntilEose(cMod, 'q-l', {
       'kinds': [1984],
       '#l': ['NS-nud']
     });
-    expect(r.eventos.map((e) => e['id']), [rPerfil.id]);
-    print('filtros #e/#x/#l: OK');
+    expect(r.events.map((e) => e['id']), [rProfile.id]);
+    print('#e/#x/#l filters: OK');
 
-    // Sin moderación automática: la nota reportada sigue servida.
-    r = await pedir(cMod, 'q-nota', {
-      'ids': [nota.id]
+    // No automatic moderation: the reported note stays served.
+    r = await reqUntilEose(cMod, 'q-nota', {
+      'ids': [note.id]
     });
-    expect(r.eventos.map((e) => e['id']), [nota.id]);
+    expect(r.events.map((e) => e['id']), [note.id]);
 
-    // Rechazos: OK false y no se guardan.
-    final invalidos = <(String, List<List<String>>)>[
+    // Rejections: OK false and not stored.
+    final invalid = <(String, List<List<String>>)>[
       (
         'sin p',
         [
-          ['e', nota.id, 'spam']
+          ['e', note.id, 'spam']
         ]
       ),
       (
         'sin tipo',
         [
-          ['e', nota.id],
+          ['e', note.id],
           ['p', ana.publicKey]
         ]
       ),
@@ -155,7 +155,7 @@ void main() {
         'x no hex64',
         [
           ['x', 'xyz', 'malware'],
-          ['e', nota.id],
+          ['e', note.id],
           ['p', ana.publicKey]
         ]
       ),
@@ -163,7 +163,7 @@ void main() {
         'server no URL',
         [
           ['x', hash, 'malware'],
-          ['e', nota.id],
+          ['e', note.id],
           ['p', ana.publicKey],
           ['server', 'media.example']
         ]
@@ -176,21 +176,21 @@ void main() {
         ]
       ),
     ];
-    var t = ahora + 10;
-    for (final (nombre, tags) in invalidos) {
+    var t = now + 10;
+    for (final (name, tags) in invalid) {
       final ev = Event.create(beto,
-          kind: 1984, content: nombre, tags: tags, createdAt: t++);
-      final ok = await publicar(cBeto, ev);
-      print('rechazo $nombre: $ok');
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-56'), reason: nombre);
+          kind: 1984, content: name, tags: tags, createdAt: t++);
+      final ok = await publish(cBeto, ev);
+      print('rejection $name: $ok');
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-56'), reason: name);
     }
-    r = await pedir(cMod, 'q-todos', {
+    r = await reqUntilEose(cMod, 'q-todos', {
       'kinds': [1984],
       'authors': [beto.publicKey]
     });
-    expect(r.eventos, hasLength(3),
-        reason: 'solo los 3 reportes válidos quedaron guardados');
+    expect(r.events, hasLength(3),
+        reason: 'only the 3 valid reports were stored');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

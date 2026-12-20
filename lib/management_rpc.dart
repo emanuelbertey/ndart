@@ -62,7 +62,7 @@ bool _isAdmin(Session s, String pubkey) =>
 /// and `payload` the SHA-256 of the exact body, mandatory
 /// in 86.
 ///
-/// Order designed against flooding (banco/bench_rpc_firma.py:
+/// Order designed against flooding (external bench:
 /// 8 connections with valid-id tokens and garbage signatures
 /// claiming the admin pubkey forced ~427 Schnorr
 /// verifications/s on the main thread and an honest REQ went

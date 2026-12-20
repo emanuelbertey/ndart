@@ -1,181 +1,181 @@
-/// Test NIP-26 por WebSocket: nota kind 1 firmada por el
-/// delegado con tag `delegation` válido (token del delegante
-/// sobre sha256 de la cadena de delegación, condiciones
-/// kind + ventana created_at) en vivo y por REQ tal cual;
-/// delegación con varios `kind=` acepta cualquiera de ellos;
-/// sin tag entra como siempre. Rechazos sin guardar: token
-/// de otro delegado, condiciones cambiadas tras firmar,
-/// kind fuera de condiciones, created_at en la cota o fuera
-/// de ventana, condición no soportada, sin condiciones,
-/// tag duplicado / corto / con pubkey o token no hex.
-/// NIP-11 declara 26 (no 65/66).
+/// NIP-26 test over WebSocket: kind 1 note signed by the
+/// delegate with valid `delegation` tag (delegator token
+/// over sha256 of the delegation string, kind + created_at
+/// window conditions) live and by REQ as is;
+/// delegation with several `kind=` accepts any of them;
+/// without tag gets in as always. Rejections without storing: token
+/// from another delegate, conditions changed after signing,
+/// kind outside conditions, created_at at the bound or outside
+/// the window, unsupported condition, without conditions,
+/// duplicate / short tag / with non-hex pubkey or token.
+/// NIP-11 declares 26 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/delegation.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-26: firma delegada con tag delegation', () async {
-    final rt = await levantar();
+  test('NIP-26: delegated signature with delegation tag', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final delegante = NostrKeys.generate();
-    final delegado = NostrKeys.generate();
-    final otro = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cDelegado = await rt.conectar();
-    final cLector = await rt.conectar();
+    final delegator = NostrKeys.generate();
+    final delegate = NostrKeys.generate();
+    final other = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cDelegate = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'vivo',
       {
         'kinds': [1]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // Ejemplo de la spec: kind=1 en ventana de 30 días.
-    final condiciones =
-        'kind=1&created_at>${ahora - 60}&created_at<${ahora + 2592000}';
-    final delegada = Event.create(delegado,
+    // Spec example: kind=1 in a 30-day window.
+    final conditions =
+        'kind=1&created_at>${now - 60}&created_at<${now + 2592000}';
+    final delegated = Event.create(delegate,
         kind: 1,
         content: 'hola de parte del delegante',
-        tags: [delegationTag(delegante, delegado.publicKey, condiciones)],
-        createdAt: ahora);
-    expect((await publicar(cDelegado, delegada))[2], isTrue);
-    var m = await cLector.siguiente();
+        tags: [delegationTag(delegator, delegate.publicKey, conditions)],
+        createdAt: now);
+    expect((await publish(cDelegate, delegated))[2], isTrue);
+    var m = await cReader.next();
     expect(m[0], 'EVENT');
-    expect(m[2]['id'], delegada.id);
-    expect(m[2]['pubkey'], delegado.publicKey);
-    expect(m[2]['tags'], contains(equals(delegada.tags[0])));
+    expect(m[2]['id'], delegated.id);
+    expect(m[2]['pubkey'], delegate.publicKey);
+    expect(m[2]['tags'], contains(equals(delegated.tags[0])));
 
-    // Varios kind= en la misma delegación: cualquiera vale.
-    final multi = Event.create(delegado,
+    // Several kind= in the same delegation: any is valid.
+    final multi = Event.create(delegate,
         kind: 1,
         content: 'kind entre varios',
         tags: [
-          delegationTag(delegante, delegado.publicKey,
-              'kind=0&kind=1&created_at>${ahora - 60}')
+          delegationTag(delegator, delegate.publicKey,
+              'kind=0&kind=1&created_at>${now - 60}')
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cDelegado, multi))[2], isTrue);
-    m = await cLector.siguiente();
+        createdAt: now + 1);
+    expect((await publish(cDelegate, multi))[2], isTrue);
+    m = await cReader.next();
     expect(m[2]['id'], multi.id);
 
-    // Sin tag entra como siempre, sin delegación que validar.
-    final propia = Event.create(delegado,
-        kind: 1, content: 'nota propia', createdAt: ahora + 2);
-    expect((await publicar(cDelegado, propia))[2], isTrue);
-    m = await cLector.siguiente();
-    expect(m[2]['id'], propia.id);
-    cLector.enviar(['CLOSE', 'vivo']);
-    print('en vivo: delegada, multi-kind y propia');
+    // Without tag gets in as always, with no delegation to validate.
+    final own = Event.create(delegate,
+        kind: 1, content: 'nota propia', createdAt: now + 2);
+    expect((await publish(cDelegate, own))[2], isTrue);
+    m = await cReader.next();
+    expect(m[2]['id'], own.id);
+    cReader.send(['CLOSE', 'vivo']);
+    print('live: delegated, multi-kind and own');
 
-    final r = await pedir(cLector, 'q1', {
+    final r = await reqUntilEose(cReader, 'q1', {
       'kinds': [1]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {delegada.id, multi.id, propia.id});
-    final servida = r.eventos.firstWhere((e) => e['id'] == delegada.id);
-    expect(servida['tags'], contains(equals(delegada.tags[0])));
+    expect(r.events.map((e) => e['id']).toSet(),
+        {delegated.id, multi.id, own.id});
+    final served = r.events.firstWhere((e) => e['id'] == delegated.id);
+    expect(served['tags'], contains(equals(delegated.tags[0])));
 
-    final tokenBueno =
-        delegationTag(delegante, delegado.publicKey, condiciones);
-    final invalidos = <(String, List<List<String>>, int)>[
-      // Token firmado para otro delegado, usado por este.
+    final tokenGood =
+        delegationTag(delegator, delegate.publicKey, conditions);
+    final invalid = <(String, List<List<String>>, int)>[
+      // Token signed for another delegate, used by this one.
       (
         'token de otro delegado',
-        [delegationTag(delegante, otro.publicKey, condiciones)],
-        ahora + 10
+        [delegationTag(delegator, other.publicKey, conditions)],
+        now + 10
       ),
-      // Condiciones estiradas después de firmar el token.
+      // Conditions stretched after signing the token.
       (
         'condiciones cambiadas',
         [
           [
             'delegation',
-            delegante.publicKey,
-            'kind=1&created_at>${ahora - 60}&created_at<${ahora + 9999999}',
-            tokenBueno[3],
+            delegator.publicKey,
+            'kind=1&created_at>${now - 60}&created_at<${now + 9999999}',
+            tokenGood[3],
           ]
         ],
-        ahora + 11
+        now + 11
       ),
-      // Kind del evento fuera de lo delegado (token válido).
+      // Event kind outside what was delegated (valid token).
       (
         'kind fuera de condiciones',
         [
           delegationTag(
-              delegante, delegado.publicKey, 'kind=0&created_at>${ahora - 60}')
+              delegator, delegate.publicKey, 'kind=0&created_at>${now - 60}')
         ],
-        ahora + 12
+        now + 12
       ),
-      // created_at igual a la cota: las cotas son estrictas.
+      // created_at equal to the bound: bounds are strict.
       (
         'created_at en la cota',
         [
           delegationTag(
-              delegante, delegado.publicKey, 'kind=1&created_at>$ahora')
+              delegator, delegate.publicKey, 'kind=1&created_at>$now')
         ],
-        ahora
+        now
       ),
       (
         'created_at vencido',
         [
           delegationTag(
-              delegante, delegado.publicKey, 'kind=1&created_at<$ahora')
+              delegator, delegate.publicKey, 'kind=1&created_at<$now')
         ],
-        ahora + 13
+        now + 13
       ),
       (
         'condición no soportada',
-        [delegationTag(delegante, delegado.publicKey, 'kind=1&content=hola')],
-        ahora + 14
+        [delegationTag(delegator, delegate.publicKey, 'kind=1&content=hola')],
+        now + 14
       ),
       (
         'sin condiciones',
-        [delegationTag(delegante, delegado.publicKey, '')],
-        ahora + 15
+        [delegationTag(delegator, delegate.publicKey, '')],
+        now + 15
       ),
-      ('tag duplicado', [tokenBueno, tokenBueno], ahora + 16),
+      ('tag duplicado', [tokenGood, tokenGood], now + 16),
       (
         'tag corto',
         [
-          ['delegation', delegante.publicKey, condiciones]
+          ['delegation', delegator.publicKey, conditions]
         ],
-        ahora + 17
+        now + 17
       ),
       (
         'pubkey delegante no hex',
         [
-          ['delegation', 'zz', condiciones, tokenBueno[3]]
+          ['delegation', 'zz', conditions, tokenGood[3]]
         ],
-        ahora + 18
+        now + 18
       ),
       (
         'token no hex',
         [
-          ['delegation', delegante.publicKey, condiciones, 'zz']
+          ['delegation', delegator.publicKey, conditions, 'zz']
         ],
-        ahora + 19
+        now + 19
       ),
     ];
-    for (final (nombre, tags, creado) in invalidos) {
-      final ev = Event.create(delegado,
-          kind: 1, content: 'no debería entrar', tags: tags, createdAt: creado);
-      final ok = await publicar(cDelegado, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-26'), reason: nombre);
+    for (final (name, tags, created) in invalid) {
+      final ev = Event.create(delegate,
+          kind: 1, content: 'no debería entrar', tags: tags, createdAt: created);
+      final ok = await publish(cDelegate, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-26'), reason: name);
     }
 
-    final r2 = await pedir(cLector, 'q2', {
+    final r2 = await reqUntilEose(cReader, 'q2', {
       'kinds': [1]
     });
-    expect(r2.eventos.map((e) => e['id']).toSet(),
-        {delegada.id, multi.id, propia.id});
-    print('rechazos sin guardar: ${invalidos.length}');
+    expect(r2.events.map((e) => e['id']).toSet(),
+        {delegated.id, multi.id, own.id});
+    print('rejections without storing: ${invalid.length}');
 
     final info = await rt.info11();
     print('NIP-11 supported_nips: ${info['supported_nips']}');
@@ -184,36 +184,36 @@ void main() {
     expect(info['supported_nips'], contains(66));
   });
 
-  // El token verificado se cachea (bench_delegacion.py): el
-  // mismo tag en otra nota entra sin re-verificar, pero el
-  // cache no envenena — mismo token con condiciones cambiadas
-  // o para otro delegado sigue rechazado, y un token inválido
-  // cacheado no tapa al válido.
-  test('NIP-26: cache del token no cambia la semántica', () {
-    final delegante = NostrKeys.generate();
-    final delegado = NostrKeys.generate();
-    final otro = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final tag = delegationTag(delegante, delegado.publicKey, 'kind=1');
-    Event nota(NostrKeys autor, List<List<String>> tags, String texto) =>
-        Event.create(autor,
-            kind: 1, content: texto, tags: tags, createdAt: ahora);
+  // The verified token is cached (bench_delegacion.py): the
+  // same tag in another note gets in without re-verifying, but the
+  // cache does not poison — same token with changed conditions
+  // or for another delegate is still rejected, and a cached invalid
+  // token does not cover the valid one.
+  test('NIP-26: token cache does not change semantics', () {
+    final delegator = NostrKeys.generate();
+    final delegate = NostrKeys.generate();
+    final other = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final tag = delegationTag(delegator, delegate.publicKey, 'kind=1');
+    Event note(NostrKeys author, List<List<String>> tags, String text) =>
+        Event.create(author,
+            kind: 1, content: text, tags: tags, createdAt: now);
 
-    expect(invalidDelegationReason(nota(delegado, [tag], 'una')), isNull);
-    expect(invalidDelegationReason(nota(delegado, [tag], 'otra')), isNull);
-    // Condiciones cambiadas tras firmar: otro resumen, no verifica.
-    final cambiadas = [
+    expect(invalidDelegationReason(note(delegate, [tag], 'una')), isNull);
+    expect(invalidDelegationReason(note(delegate, [tag], 'otra')), isNull);
+    // Conditions changed after signing: another digest, does not verify.
+    final changed = [
       'delegation',
-      delegante.publicKey,
+      delegator.publicKey,
       'kind=1&created_at>0',
       tag[3]
     ];
-    expect(invalidDelegationReason(nota(delegado, [cambiadas], 'x')),
+    expect(invalidDelegationReason(note(delegate, [changed], 'x')),
         contains('no verifica'));
-    // El mismo token presentado por otro delegado: no verifica.
-    expect(invalidDelegationReason(nota(otro, [tag], 'x')),
+    // The same token presented by another delegate: does not verify.
+    expect(invalidDelegationReason(note(other, [tag], 'x')),
         contains('no verifica'));
-    // Y el válido sigue entrando después de los rechazos.
-    expect(invalidDelegationReason(nota(delegado, [tag], 'tres')), isNull);
+    // And the valid one still gets in after the rejections.
+    expect(invalidDelegationReason(note(delegate, [tag], 'tres')), isNull);
   });
 }

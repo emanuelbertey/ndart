@@ -6,13 +6,13 @@
 /// with 1,000 connections each with its own subId (the cap)
 /// and a 2 KB event that was 31.4 ms of main thread per
 /// broadcast event, 142 ms with 10 KB; with the prefix, 0.8
-/// and 1.7 ms (banco/bench_difusion_subids.dart, median of 7
+/// and 1.7 ms (external bench, median of 7
 /// rounds). The UTF-8 bytes per subId are cached and shared
 /// across connections: before, the text was cached but each
 /// connection's pump ran its own `utf8.encode` of the same
 /// text (about 27 ms per 1,000 encodings of 10 KB), so 90
 /// subscribers with the same subId paid for the same encoding
-/// 90 times per event (banco/bench_difusion_utf8.py).
+/// 90 times per event (external bench).
 library;
 
 import 'dart:convert';
@@ -45,7 +45,7 @@ const _eventPrefixHead = [
 /// anything needing an escape or UTF-8 (quotes, backslash,
 /// controls, DEL, non-ASCII, lone surrogates) takes the
 /// original path, so the bytes never change. Measured AOT
-/// with alternating rounds (.tmp/bench_prefix1256_lib.dart):
+/// with alternating rounds (external bench):
 /// a short subId went ~0.51 -> ~0.10 µs and a UUID
 /// ~0.68 -> ~0.13 µs (test in test/broadcast_test.dart).
 Uint8List subscriptionEventPrefix(String subId) {
@@ -68,7 +68,7 @@ Uint8List subscriptionEventPrefix(String subId) {
 /// consolidates its parts into a second buffer on
 /// `takeBytes`. Paid per distinct subId in live broadcast
 /// and per stored event sent in a REQ reply. Measured AOT
-/// with alternating rounds (.tmp/bench_prefix1256_lib.dart),
+/// with alternating rounds (external bench),
 /// prefix and assembly together: a ~450 B note went
 /// ~0.75 -> ~0.18 µs, 2 KB ~0.85 -> ~0.29 µs and
 /// 10 KB ~1.52 -> ~0.90 µs. The bytes are identical; the
@@ -94,14 +94,14 @@ class EventTexts {
   /// Encoded only on the first delivery: if no subscription
   /// matches, the encoding is never paid for.
   Uint8List? _bytesJson;
-  final _porSub = <String, Uint8List>{};
+  final _bySubId = <String, Uint8List>{};
 
   /// The UTF-8 bytes of `["EVENT",subId,event]`, counted by
   /// their length for the output queue (counting per
   /// subscriber would cost O(subscribers × size)). The first
   /// call for a subId builds and caches them; later calls
   /// reuse the same bytes.
-  Uint8List bytesFor(String subId) => _porSub.putIfAbsent(subId, () {
+  Uint8List bytesFor(String subId) => _bySubId.putIfAbsent(subId, () {
         var bytesJson = _bytesJson;
         if (bytesJson == null) {
           bytesJson = _bytesJson = _event.toJsonBytes();

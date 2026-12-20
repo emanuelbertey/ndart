@@ -1,41 +1,41 @@
-/// Test NIP-30 por WebSocket: emoji custom en set 30030, nota
-/// kind 1 con dos `:shortcode:` (uno con dirección del set),
-/// perfil kind 0 y comentario kind 1111 con tag `emoji`, todo
-/// en vivo y por REQ; `:shortcode:` sin tag es texto y entra.
-/// Rechazos sin guardar: shortcode con punto/vacío, sin URL,
-/// URL ftp/sin host/con espacio, set que no es 30030/pubkey
-/// no hex/sin `d`, quinto elemento y shortcode repetido;
-/// kind 0 roto no pisa el perfil válido. NIP-11 declara 30
-/// (no 65/66).
+/// NIP-30 test over WebSocket: custom emoji in 30030 set, kind 1
+/// note with two `:shortcode:` (one with set address),
+/// kind 0 profile and kind 1111 comment with `emoji` tag, all
+/// live and by REQ; `:shortcode:` without tag is text and gets in.
+/// Rejections without storing: shortcode with dot/empty, without URL,
+/// ftp URL/without host/with space, set that is not 30030/non-hex
+/// pubkey/without `d`, fifth element and repeated shortcode;
+/// broken kind 0 does not clobber the valid profile. NIP-11 declares 30
+/// (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-30: emoji custom kind 0/1/1111/30030', () async {
-    final rt = await levantar();
+  test('NIP-30: custom emoji kind 0/1/1111/30030', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final lector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final reader = await rt.connect();
 
-    lector.enviar([
+    reader.send([
       'REQ',
       'vivo',
       {
         'kinds': [0, 1, 1111, 30030]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    // Set de emojis de Beto (30030, NIP-51) con dos ítems.
+    // Beto emoji set (30030, NIP-51) with two items.
     final set = Event.create(beto,
         kind: 30030,
         content: '',
@@ -44,13 +44,13 @@ void main() {
           ['emoji', 'mate', 'https://ejemplo.test/mate.png'],
           ['emoji', 'termo-2', 'https://ejemplo.test/termo.png'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cBeto, set))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], set.id);
+        createdAt: now);
+    expect((await publish(cBeto, set))[2], isTrue);
+    expect((await reader.next())[2]['id'], set.id);
 
-    // Nota de Ana: un emoji del set (con su dirección 30030)
-    // y otro suelto, como en el ejemplo de la spec.
-    final nota = Event.create(ana,
+    // Ana note: one emoji from the set (with its 30030 address)
+    // and another loose one, as in the spec example.
+    final note = Event.create(ana,
         kind: 1,
         content: 'hola :mate: y :wave_2:',
         tags: [
@@ -62,23 +62,23 @@ void main() {
           ],
           ['emoji', 'wave_2', 'https://ejemplo.test/wave.gif'],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cAna, nota))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], nota.id);
+        createdAt: now + 1);
+    expect((await publish(cAna, note))[2], isTrue);
+    expect((await reader.next())[2]['id'], note.id);
 
-    // Perfil kind 0: el name lleva :shortcode: y su tag.
-    final perfil = Event.create(beto,
+    // Kind 0 profile: name carries :shortcode: and its tag.
+    final profile = Event.create(beto,
         kind: 0,
         content: jsonEncode({'name': 'Beto :soapbox:'}),
         tags: [
           ['emoji', 'soapbox', 'https://ejemplo.test/soapbox.png']
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cBeto, perfil))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], perfil.id);
+        createdAt: now + 2);
+    expect((await publish(cBeto, profile))[2], isTrue);
+    expect((await reader.next())[2]['id'], profile.id);
 
-    // Comentario kind 1111 sobre una URL externa, con emoji.
-    final comentario = Event.create(ana,
+    // Kind 1111 comment on an external URL, with emoji.
+    final comment = Event.create(ana,
         kind: 1111,
         content: 'qué lindo :mate:',
         tags: [
@@ -88,32 +88,32 @@ void main() {
           ['k', 'web'],
           ['emoji', 'mate', 'https://ejemplo.test/mate.png'],
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cAna, comentario))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], comentario.id);
-    lector.enviar(['CLOSE', 'vivo']);
-    print('en vivo: set 30030, nota, perfil y comentario');
+        createdAt: now + 3);
+    expect((await publish(cAna, comment))[2], isTrue);
+    expect((await reader.next())[2]['id'], comment.id);
+    reader.send(['CLOSE', 'vivo']);
+    print('live: 30030 set, note, profile and comment');
 
-    // `:shortcode:` sin tag es texto común: entra igual.
-    final texto = Event.create(ana,
+    // `:shortcode:` without tag is regular text: gets in anyway.
+    final text = Event.create(ana,
         kind: 1,
         content: 'a las 12:30: vemos :inventado:',
-        createdAt: ahora + 4);
-    expect((await publicar(cAna, texto))[2], isTrue);
+        createdAt: now + 4);
+    expect((await publish(cAna, text))[2], isTrue);
 
-    var r = await pedir(lector, 'q-todo', {
+    var r = await reqUntilEose(reader, 'q-todo', {
       'kinds': [0, 1, 1111, 30030]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {set.id, nota.id, perfil.id, comentario.id, texto.id});
-    r = await pedir(lector, 'q-set', {
+    expect(r.events.map((e) => e['id']).toSet(),
+        {set.id, note.id, profile.id, comment.id, text.id});
+    r = await reqUntilEose(reader, 'q-set', {
       'kinds': [30030],
       '#d': ['mates']
     });
-    expect(r.eventos.map((e) => e['id']), [set.id]);
+    expect(r.events.map((e) => e['id']), [set.id]);
 
-    // Rechazos: OK false invalid ... NIP-30 y no se guardan.
-    final invalidos = <(String, List<List<String>>)>[
+    // Rejections: OK false invalid ... NIP-30 and not stored.
+    final invalid = <(String, List<List<String>>)>[
       (
         'shortcode con punto',
         [
@@ -197,36 +197,36 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
+    for (var i = 0; i < invalid.length; i++) {
       final ev = Event.create(ana,
           kind: 1,
           content: ':mate:',
-          tags: invalidos[i].$2,
-          createdAt: ahora + 10 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: invalidos[i].$1);
-      expect(ok[3], contains('NIP-30'), reason: invalidos[i].$1);
-      print('rechazo ${invalidos[i].$1}: ${ok[3]}');
+          tags: invalid[i].$2,
+          createdAt: now + 10 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: invalid[i].$1);
+      expect(ok[3], contains('NIP-30'), reason: invalid[i].$1);
+      print('rejection ${invalid[i].$1}: ${ok[3]}');
     }
 
-    // Kind 0 con emoji roto no pisa el perfil válido de Beto.
-    final perfilRoto = Event.create(beto,
+    // Kind 0 with broken emoji does not clobber Beto valid profile.
+    final profileBroken = Event.create(beto,
         kind: 0,
         content: jsonEncode({'name': 'Beto :soapbox:'}),
         tags: [
           ['emoji', 'soapbox', 'no-es-url']
         ],
-        createdAt: ahora + 30);
-    final ok = await publicar(cBeto, perfilRoto);
+        createdAt: now + 30);
+    final ok = await publish(cBeto, profileBroken);
     expect(ok[2], isFalse);
     expect(ok[3], contains('NIP-30'));
 
-    r = await pedir(lector, 'q-final', {
+    r = await reqUntilEose(reader, 'q-final', {
       'kinds': [0, 1]
     });
     expect(
-        r.eventos.map((e) => e['id']).toSet(), {nota.id, texto.id, perfil.id});
-    print('guardados solo los válidos: nota, texto y perfil');
+        r.events.map((e) => e['id']).toSet(), {note.id, text.id, profile.id});
+    print('only valid ones stored: note, text and profile');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

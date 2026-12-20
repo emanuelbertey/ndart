@@ -1,54 +1,54 @@
-/// Test NIP-89 manejadores de app por WebSocket: la app
-/// publica su ficha kind 31990 completa del ejemplo de la
-/// spec (k 31337/30023, plantillas web nevent/nprofile/
-/// genérica con `<bech32>`, ios/android, latest/next a
-/// manifiestos 35128, metadata en content; llega en vivo),
-/// otra app una ficha mínima con content vacío, Ana las
-/// recomienda con kind 31989 (d=31337, tag a con hint y
-/// plataforma, plataforma sola y hueco de hint) y publica
-/// notas con tag client (completo y solo nombre). Se
-/// consulta como manda la spec (REQ 31989 `#d`, 31990 `#k`),
-/// la ficha se edita reemplazando por autor+d, la versión
-/// vieja no pisa y la recomendación se retira publicando
-/// una sin tags a. Rechazos sin guardar: d ausente/
-/// duplicado/vacío/no-kind/cero a la izquierda/fuera de
-/// rango, a que no apunta a 31990/roto/hint http/plataforma
-/// rota/repetido, ficha sin k/k roto/repetido, web no-http/
-/// sin host/entidad rota/repetido, ios sin esquema, latest/
-/// next rotos o duplicados, content no-JSON/no-objeto/campo
-/// con tipo roto, y tag client roto/duplicado en una nota;
-/// NIP-11 declara 89 (no 65/66).
+/// NIP-89 app handlers test over WebSocket: the app
+/// publishes its complete kind 31990 card from the spec
+/// example (k 31337/30023, web nevent/nprofile/
+/// generic templates with `<bech32>`, ios/android, latest/next to
+/// 35128 manifests, metadata in content; arrives live),
+/// another app a minimal card with empty content, Ana
+/// recommends them with kind 31989 (d=31337, a tag with hint and
+/// platform, platform alone and hint gap) and publishes
+/// notes with client tag (complete and name only). Queried
+/// as the spec mandates (REQ 31989 `#d`, 31990 `#k`),
+/// the card is edited replacing by author+d, the old
+/// version does not clobber and the recommendation is removed by publishing
+/// one without a tags. Rejections without storing: absent/
+/// duplicate/empty/non-kind/leading-zero/out-of-range d,
+/// a not pointing to 31990/broken/http hint/broken
+/// platform/repeated, card without k/broken/repeated k, non-http web/
+/// without host/broken entity/repeated, ios without scheme, broken or
+/// duplicate latest/next, non-JSON/non-object content/broken-typed
+/// field, and broken/duplicate client tag in a note;
+/// NIP-11 declares 89 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-89: ficha 31990, recomendación 31989, tag client', () async {
-    final rt = await levantar();
+  test('NIP-89: card 31990, recommendation 31989, client tag', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final app = NostrKeys.generate();
-    final otra = NostrKeys.generate();
+    final other = NostrKeys.generate();
     final ana = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cApp = await rt.conectar();
-    final cOtra = await rt.conectar();
-    final cAna = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cApp = await rt.connect();
+    final cOther = await rt.connect();
+    final cAna = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'fichas',
       {
         'kinds': [31990]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    final ficha = Event.create(app,
+    final card = Event.create(app,
         kind: 31990,
         content: jsonEncode({
           'name': 'Zapstr',
@@ -68,16 +68,16 @@ void main() {
           ['ios', 'zapstr://e/<bech32>'],
           ['android', 'https://zapstr.example.com/e/<bech32>'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cApp, ficha))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], ficha.id);
-    print('en vivo ficha 31990 Zapstr (k 31337/30023)');
-    cLector.enviar(['CLOSE', 'fichas']);
+        createdAt: now);
+    expect((await publish(cApp, card))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], card.id);
+    print('live card 31990 Zapstr (k 31337/30023)');
+    cReader.send(['CLOSE', 'fichas']);
 
-    // Ficha mínima: content vacío = usar el kind 0 del autor.
-    final minima = Event.create(otra,
+    // Minimal card: empty content = use author kind 0.
+    final minimum = Event.create(other,
         kind: 31990,
         content: '',
         tags: [
@@ -85,62 +85,62 @@ void main() {
           ['k', '31337'],
           ['web', 'https://otra.example.com/<bech32>'],
         ],
-        createdAt: ahora + 10);
-    expect((await publicar(cOtra, minima))[2], isTrue);
+        createdAt: now + 10);
+    expect((await publish(cOther, minimum))[2], isTrue);
 
-    // Ana recomienda ambas para kind 31337.
+    // Ana recommends both for kind 31337.
     final coordApp = '31990:${app.publicKey}:zapstr';
-    final coordOtra = '31990:${otra.publicKey}:otra-app';
-    final recomendacion = Event.create(ana,
+    final coordOther = '31990:${other.publicKey}:otra-app';
+    final recommendation = Event.create(ana,
         kind: 31989,
         content: '',
         tags: [
           ['d', '31337'],
           ['a', coordApp, 'wss://relay.example.com', 'web'],
           ['a', coordApp, 'ios'],
-          ['a', coordOtra, '', 'android'],
+          ['a', coordOther, '', 'android'],
         ],
-        createdAt: ahora + 20);
-    expect((await publicar(cAna, recomendacion))[2], isTrue);
+        createdAt: now + 20);
+    expect((await publish(cAna, recommendation))[2], isTrue);
 
-    // Notas con tag client: completo y solo nombre.
-    final nota = Event.create(ana,
+    // Notes with client tag: complete and name only.
+    final note = Event.create(ana,
         kind: 1,
         content: 'escuchando un tema',
         tags: [
           ['client', 'Zapstr', coordApp, 'wss://relay.example.com']
         ],
-        createdAt: ahora + 30);
-    expect((await publicar(cAna, nota))[2], isTrue);
-    final notaSimple = Event.create(ana,
+        createdAt: now + 30);
+    expect((await publish(cAna, note))[2], isTrue);
+    final noteSimple = Event.create(ana,
         kind: 1,
         content: 'desde otra app',
         tags: [
           ['client', 'OtraApp']
         ],
-        createdAt: ahora + 31);
-    expect((await publicar(cAna, notaSimple))[2], isTrue);
+        createdAt: now + 31);
+    expect((await publish(cAna, noteSimple))[2], isTrue);
 
-    // Consultas del flujo de la spec.
-    var r = await pedir(cLector, 'q1', {
+    // Spec flow queries.
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [31989],
       '#d': ['31337']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {recomendacion.id});
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(), {recommendation.id});
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [31990],
       '#k': ['31337']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {ficha.id, minima.id});
-    r = await pedir(cLector, 'q3', {
+    expect(r.events.map((e) => e['id']).toSet(), {card.id, minimum.id});
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [31990],
       '#k': ['30023']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {ficha.id});
-    print('REQ 31989 #d y 31990 #k de la spec: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {card.id});
+    print('spec REQ 31989 #d and 31990 #k: OK');
 
-    // Edición de la ficha: mismo autor+d reemplaza.
-    final fichaV2 = Event.create(app,
+    // Card edit: same author+d replaces.
+    final cardV2 = Event.create(app,
         kind: 31990,
         content: jsonEncode({'name': 'Zapstr 2'}),
         tags: [
@@ -148,11 +148,11 @@ void main() {
           ['k', '31337'],
           ['web', 'https://zapstr.example.com/e/<bech32>'],
         ],
-        createdAt: ahora + 40);
-    expect((await publicar(cApp, fichaV2))[2], isTrue);
+        createdAt: now + 40);
+    expect((await publish(cApp, cardV2))[2], isTrue);
 
-    // Versión vieja tardía del mismo d: no pisa a la vigente.
-    final vieja = Event.create(app,
+    // Late old version of the same d: does not clobber the current one.
+    final old = Event.create(app,
         kind: 31990,
         content: jsonEncode({'name': 'Zapstr vieja'}),
         tags: [
@@ -160,35 +160,35 @@ void main() {
           ['k', '31337'],
           ['web', 'https://vieja.example.com/<bech32>'],
         ],
-        createdAt: ahora + 35);
-    final okVieja = await publicar(cApp, vieja);
-    print('versión vieja de la ficha: $okVieja');
-    expect(okVieja[3], contains('duplicate'));
+        createdAt: now + 35);
+    final okOld = await publish(cApp, old);
+    print('old card version: $okOld');
+    expect(okOld[3], contains('duplicate'));
 
-    r = await pedir(cLector, 'q4', {
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [31990],
       '#k': ['31337']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {fichaV2.id, minima.id});
+    expect(r.events.map((e) => e['id']).toSet(), {cardV2.id, minimum.id});
 
-    // Retirar la recomendación: una más nueva sin tags a.
-    final retirada = Event.create(ana,
+    // Removing the recommendation: a newer one without a tags.
+    final withdrawal = Event.create(ana,
         kind: 31989,
         content: '',
         tags: [
           ['d', '31337']
         ],
-        createdAt: ahora + 50);
-    expect((await publicar(cAna, retirada))[2], isTrue);
-    r = await pedir(cLector, 'q5', {
+        createdAt: now + 50);
+    expect((await publish(cAna, withdrawal))[2], isTrue);
+    r = await reqUntilEose(cReader, 'q5', {
       'kinds': [31989],
       '#d': ['31337']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {retirada.id});
-    print('ficha reemplazada y recomendación retirada: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {withdrawal.id});
+    print('card replaced and recommendation removed: OK');
 
-    // Rechazos: forma inválida no se guarda.
-    final invalidos = <(String, int, String, List<List<String>>)>[
+    // Rejections: invalid shape is not stored.
+    final invalid = <(String, int, String, List<List<String>>)>[
       (
         '31989 sin d',
         31989,
@@ -507,28 +507,28 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, kind, content, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, kind, content, tags) = invalid[i];
       final ev = Event.create(ana,
-          kind: kind, content: content, tags: tags, createdAt: ahora + 100 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-89'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          kind: kind, content: content, tags: tags, createdAt: now + 100 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-89'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q6', {
+    r = await reqUntilEose(cReader, 'q6', {
       'kinds': [31990]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {fichaV2.id, minima.id});
-    r = await pedir(cLector, 'q7', {
+    expect(r.events.map((e) => e['id']).toSet(), {cardV2.id, minimum.id});
+    r = await reqUntilEose(cReader, 'q7', {
       'kinds': [31989]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {retirada.id});
-    r = await pedir(cLector, 'q8', {
+    expect(r.events.map((e) => e['id']).toSet(), {withdrawal.id});
+    r = await reqUntilEose(cReader, 'q8', {
       'kinds': [1]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {nota.id, notaSimple.id});
+    expect(r.events.map((e) => e['id']).toSet(), {note.id, noteSimple.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

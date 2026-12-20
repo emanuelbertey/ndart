@@ -1,44 +1,44 @@
-/// Test NIP-94 metadata de archivos por WebSocket: Ana publica
-/// kind 1063 completo (url/m/x/ox/size/dim/magnet/i/blurhash/
-/// thumb/image/summary/alt/fallback/service, llega en vivo y se
-/// consulta por `#x`/`#m`), Beto publica uno mínimo (solo los
-/// cuatro obligatorios) y otro con MIME con parámetros;
-/// rechazos sin guardar (sin url/m/x/ox, url no http, MIME en
-/// mayúscula, x/ox rotos, url duplicada, size/dim/magnet/i/
-/// thumb/fallback/service rotos, fallback repetido o igual a
-/// url); NIP-11 declara 94 (no 65/66).
+/// NIP-94 file metadata test over WebSocket: Ana publishes
+/// complete kind 1063 (url/m/x/ox/size/dim/magnet/i/blurhash/
+/// thumb/image/summary/alt/fallback/service, arrives live and is
+/// queried by `#x`/`#m`), Beto publishes a minimal one (only the
+/// four mandatory) and another with parameterized MIME;
+/// rejections without storing (without url/m/x/ox, non-http url, uppercase
+/// MIME, broken x/ox, duplicate url, broken size/dim/magnet/i/
+/// thumb/fallback/service, repeated fallback or equal to
+/// url); NIP-11 declares 94 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-94: metadata de archivo kind 1063', () async {
-    final rt = await levantar();
+  test('NIP-94: file metadata kind 1063', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
     final hash = 'a' * 64;
     final hashOriginal = 'b' * 64;
     final infohash = 'c' * 40;
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'archivos',
       {
         'kinds': [1063]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // 1) Completo, con todos los opcionales de la spec.
-    final completo = Event.create(ana,
+    // 1) Complete, with every spec optional.
+    final complete = Event.create(ana,
         kind: 1063,
         content: 'Foto del puerto',
         tags: [
@@ -59,16 +59,16 @@ void main() {
           ['service', 'nip96'],
           ['t', 'puerto'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, completo))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], completo.id);
-    print('en vivo archivo: ${vivo[2]['content']}');
-    cLector.enviar(['CLOSE', 'archivos']);
+        createdAt: now);
+    expect((await publish(cAna, complete))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], complete.id);
+    print('live file: ${live[2]['content']}');
+    cReader.send(['CLOSE', 'archivos']);
 
-    // 2) Mínimo: solo url/m/x/ox; y MIME con parámetros.
-    final minimo = Event.create(beto,
+    // 2) Minimal: only url/m/x/ox; and parameterized MIME.
+    final minimum = Event.create(beto,
         kind: 1063,
         content: '',
         tags: [
@@ -77,63 +77,63 @@ void main() {
           ['x', 'e' * 64],
           ['ox', 'e' * 64],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, minimo))[2], isTrue);
+        createdAt: now + 1);
+    expect((await publish(cBeto, minimum))[2], isTrue);
 
-    var r = await pedir(cLector, 'q1', {
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [1063],
       '#x': [hash]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {completo.id});
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(), {complete.id});
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [1063],
       '#m': ['image/jpeg']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {completo.id});
-    r = await pedir(cLector, 'q3', {
+    expect(r.events.map((e) => e['id']).toSet(), {complete.id});
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [1063],
       '#i': [infohash]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {completo.id});
-    print('consultas #x/#m/#i: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {complete.id});
+    print('#x/#m/#i queries: OK');
 
-    // 3) Rechazos: forma inválida no se guarda.
+    // 3) Rejections: invalid shape is not stored.
     List<List<String>> base() => [
           ['url', 'https://example.com/x.bin'],
           ['m', 'application/octet-stream'],
           ['x', 'f' * 64],
           ['ox', 'f' * 64],
         ];
-    List<List<String>> sin(String nombre) =>
-        base().where((t) => t[0] != nombre).toList();
-    List<List<String>> con(List<String> tag) => [...base(), tag];
-    List<List<String>> cambia(String nombre, String valor) => [
+    List<List<String>> withoutTag(String name) =>
+        base().where((t) => t[0] != name).toList();
+    List<List<String>> withTag(List<String> tag) => [...base(), tag];
+    List<List<String>> changes(String name, String value) => [
           for (final t in base())
-            if (t[0] == nombre) [nombre, valor] else t
+            if (t[0] == name) [name, value] else t
         ];
 
-    final invalidas = <(String, List<List<String>>)>[
-      ('sin url', sin('url')),
-      ('sin m', sin('m')),
-      ('sin x', sin('x')),
-      ('sin ox', sin('ox')),
-      ('url no http', cambia('url', 'ftp://example.com/x.bin')),
-      ('url duplicada', con(['url', 'https://example.com/y.bin'])),
-      ('m en mayúscula', cambia('m', 'Image/JPEG')),
-      ('m sin subtipo', cambia('m', 'image')),
-      ('x roto', cambia('x', 'xyz')),
-      ('ox roto', cambia('ox', 'F' * 64)),
-      ('size roto', con(['size', '12.5'])),
-      ('size negativo', con(['size', '-1'])),
-      ('dim rota', con(['dim', '1920*1080'])),
-      ('dim cero', con(['dim', '0x1080'])),
-      ('magnet sin xt', con(['magnet', 'magnet:?dn=x'])),
-      ('i roto', con(['i', 'xyz'])),
-      ('blurhash con espacios', con(['blurhash', 'a b'])),
-      ('thumb no http', con(['thumb', 'ftp://example.com/t.jpg'])),
-      ('thumb hash roto', con(['thumb', 'https://example.com/t.jpg', 'xyz'])),
-      ('fallback no http', con(['fallback', 'magnet:?xt=urn:btih:x'])),
-      ('fallback igual a url', con(['fallback', 'https://example.com/x.bin'])),
+    final invalid = <(String, List<List<String>>)>[
+      ('without url', withoutTag('url')),
+      ('without m', withoutTag('m')),
+      ('without x', withoutTag('x')),
+      ('without ox', withoutTag('ox')),
+      ('url not http', changes('url', 'ftp://example.com/x.bin')),
+      ('url duplicada', withTag(['url', 'https://example.com/y.bin'])),
+      ('uppercase m', changes('m', 'Image/JPEG')),
+      ('m without subtype', changes('m', 'image')),
+      ('x broken', changes('x', 'xyz')),
+      ('ox broken', changes('ox', 'F' * 64)),
+      ('size broken', withTag(['size', '12.5'])),
+      ('size negativo', withTag(['size', '-1'])),
+      ('dim broken', withTag(['dim', '1920*1080'])),
+      ('dim cero', withTag(['dim', '0x1080'])),
+      ('magnet without xt', withTag(['magnet', 'magnet:?dn=x'])),
+      ('i broken', withTag(['i', 'xyz'])),
+      ('blurhash with spaces', withTag(['blurhash', 'a b'])),
+      ('thumb not http', withTag(['thumb', 'ftp://example.com/t.jpg'])),
+      ('thumb hash broken', withTag(['thumb', 'https://example.com/t.jpg', 'xyz'])),
+      ('fallback not http', withTag(['fallback', 'magnet:?xt=urn:btih:x'])),
+      ('fallback igual a url', withTag(['fallback', 'https://example.com/x.bin'])),
       (
         'fallback repetido',
         [
@@ -142,8 +142,8 @@ void main() {
           ['fallback', 'https://mirror.example.com/x.bin'],
         ]
       ),
-      ('service roto', con(['service', 'mi servicio'])),
-      ('alt vacío', con(['alt', ''])),
+      ('service broken', withTag(['service', 'mi servicio'])),
+      ('alt empty', withTag(['alt', ''])),
       (
         'size duplicado',
         [
@@ -153,20 +153,20 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidas.length; i++) {
-      final (nombre, tags) = invalidas[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, tags) = invalid[i];
       final ev = Event.create(ana,
-          kind: 1063, content: 'x', tags: tags, createdAt: ahora + 10 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-94'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          kind: 1063, content: 'x', tags: tags, createdAt: now + 10 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-94'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q4', {
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [1063]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {completo.id, minimo.id});
+    expect(r.events.map((e) => e['id']).toSet(), {complete.id, minimum.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

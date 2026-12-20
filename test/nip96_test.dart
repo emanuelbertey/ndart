@@ -1,107 +1,107 @@
-/// Test NIP-96 por WebSocket: la lista de servidores de
-/// archivos HTTP kind 10096 con dos servidores en orden
-/// de preferencia entra en vivo, reemplaza al editarla y
-/// la vieja no pisa; se sirve por autor+kind con el orden
-/// intacto. Helpers de cliente: well-known, parseo del
-/// documento (con delegación de relay), URLs de bajada/
-/// borrado/listado y respuesta de subida con nip94_event.
-/// Rechazos sin guardar ni pisar la válida: sin `server`,
-/// `server` ws(s)/sin host/con blancos/con credenciales/
-/// con query/con fragmento, repetido exacto y disfrazado
-/// (barra final, mayúsculas) y tag con elementos de más.
-/// NIP-11 declara 96. El relay no es servidor de
-/// archivos (deprecado a favor de B7): solo la lista.
+/// NIP-96 test over WebSocket: the HTTP file server
+/// list kind 10096 with two servers in preference
+/// order gets in live, replaces on edit and
+/// the old one does not clobber; served by author+kind with order
+/// intact. Client helpers: well-known, document
+/// parsing (with relay delegation), download/
+/// deletion/listing URLs and upload response with nip94_event.
+/// Rejections without storing or clobbering the valid: without `server`,
+/// `server` ws(s)/without host/with blanks/with credentials/
+/// with query/with fragment, exact repeated and disguised
+/// (trailing slash, uppercase) and tag with extra elements.
+/// NIP-11 declares 96. The relay is not a file
+/// server (deprecated in favor of B7): only the list.
 import 'package:ndart/http_files.dart';
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-96: lista 10096 y helpers de servidor de archivos', () async {
-    final rt = await levantar();
+  test('NIP-96: list 10096 and file server helpers', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final autor = NostrKeys.generate();
-    final otro = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAutor = await rt.conectar();
-    final cOtro = await rt.conectar();
-    final cLector = await rt.conectar();
+    final author = NostrKeys.generate();
+    final other = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAuthor = await rt.connect();
+    final cOther = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'vivo',
       {
         'kinds': [10096]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // Ejemplo de la spec ("Selecting a Server").
-    final lista = Event.create(autor,
+    // Spec example ("Selecting a Server").
+    final list = Event.create(author,
         kind: 10096,
         content: '',
         tags: [
           ['server', 'https://archivos.ejemplo.com'],
           ['server', 'https://cdn.ejemplo.com'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cAutor, lista))[2], isTrue);
-    var m = await cLector.siguiente();
+        createdAt: now);
+    expect((await publish(cAuthor, list))[2], isTrue);
+    var m = await cReader.next();
     expect(m[0], 'EVENT');
-    expect(m[2]['id'], lista.id);
-    expect(httpFileServers(lista),
+    expect(m[2]['id'], list.id);
+    expect(httpFileServers(list),
         ['https://archivos.ejemplo.com', 'https://cdn.ejemplo.com']);
 
-    // Edición: reemplaza (10096 es reemplazable); la vieja
-    // no pisa y la de otro autor convive.
-    final lista2 = Event.create(autor,
+    // Edit: replaces (10096 is replaceable); the old one
+    // does not clobber and another author one coexists.
+    final list2 = Event.create(author,
         kind: 10096,
         content: '',
         tags: [
           ['server', 'https://cdn.ejemplo.com/api'],
           ['server', 'http://local.ejemplo.com:3000'],
         ],
-        createdAt: ahora + 10);
-    expect((await publicar(cAutor, lista2))[2], isTrue);
-    expect((await cLector.siguiente())[2]['id'], lista2.id);
-    final vieja = Event.create(autor,
+        createdAt: now + 10);
+    expect((await publish(cAuthor, list2))[2], isTrue);
+    expect((await cReader.next())[2]['id'], list2.id);
+    final old = Event.create(author,
         kind: 10096,
         content: '',
         tags: [
           ['server', 'https://viejo.ejemplo.com']
         ],
-        createdAt: ahora + 5);
-    expect((await publicar(cAutor, vieja))[2], isTrue);
-    cLector.enviar(['CLOSE', 'vivo']);
-    final listaOtro = Event.create(otro,
+        createdAt: now + 5);
+    expect((await publish(cAuthor, old))[2], isTrue);
+    cReader.send(['CLOSE', 'vivo']);
+    final listOther = Event.create(other,
         kind: 10096,
         content: '',
         tags: [
           ['server', 'https://otro.ejemplo.com']
         ],
-        createdAt: ahora + 11);
-    expect((await publicar(cOtro, listaOtro))[2], isTrue);
+        createdAt: now + 11);
+    expect((await publish(cOther, listOther))[2], isTrue);
 
-    var pedido = await pedir(cLector, 'lista', {
+    var request = await reqUntilEose(cReader, 'lista', {
       'kinds': [10096],
-      'authors': [autor.publicKey]
+      'authors': [author.publicKey]
     });
-    expect(pedido.eventos.map((e) => e['id']), [lista2.id]);
-    expect(pedido.eventos.single['tags'], lista2.tags);
-    pedido = await pedir(cLector, 'todas', {
+    expect(request.events.map((e) => e['id']), [list2.id]);
+    expect(request.events.single['tags'], list2.tags);
+    request = await reqUntilEose(cReader, 'todas', {
       'kinds': [10096]
     });
     expect(
-        pedido.eventos.map((e) => e['id']).toSet(), {lista2.id, listaOtro.id});
-    print('96: lista 10096 en vivo, reemplaza y orden intacto');
+        request.events.map((e) => e['id']).toSet(), {list2.id, listOther.id});
+    print('96: list 10096 live, replaces and order intact');
 
-    // Helpers: well-known y documento de la spec.
+    // Helpers: well-known and spec document.
     expect(nip96WellKnownUrl('https://archivos.ejemplo.com/'),
         'https://archivos.ejemplo.com/.well-known/nostr/nip96.json');
     expect(nip96WellKnownUrl('wss://archivos.ejemplo.com'), isNull);
-    final servidor = httpFileServerFromJson({
+    final server = httpFileServerFromJson({
       'api_url': 'https://archivos.ejemplo.com/api',
       'download_url': 'https://cdn.ejemplo.com',
       'supported_nips': [96, 98],
@@ -116,39 +116,39 @@ void main() {
         }
       },
     })!;
-    expect(servidor.isDelegation, isFalse);
-    expect(servidor.supportedNips, [96, 98]);
-    expect(servidor.freePlanMaxBytes, 10485760);
-    expect(servidor.freePlanRequiresNip98, isTrue);
+    expect(server.isDelegation, isFalse);
+    expect(server.supportedNips, [96, 98]);
+    expect(server.freePlanMaxBytes, 10485760);
+    expect(server.freePlanRequiresNip98, isTrue);
 
     const hash =
         '719171db19525d9d08dd69cb716a18158a249b7b3b3ec4bbdec5698dca104b7b';
-    // Bajada por download_url, borrado/listado por api_url.
-    expect(nip96DownloadUrl(servidor, hash, extension: 'png'),
+    // Download by download_url, deletion/listing by api_url.
+    expect(nip96DownloadUrl(server, hash, extension: 'png'),
         'https://cdn.ejemplo.com/$hash.png');
-    expect(nip96DeletionUrl(servidor, hash),
+    expect(nip96DeletionUrl(server, hash),
         'https://archivos.ejemplo.com/api/$hash');
-    expect(nip96ListingUrl(servidor, page: 2, count: 20),
+    expect(nip96ListingUrl(server, page: 2, count: 20),
         'https://archivos.ejemplo.com/api?page=2&count=20');
-    expect(nip96DownloadUrl(servidor, 'no-es-hash'), isNull);
-    expect(nip96DownloadUrl(servidor, hash, extension: 'p ng'), isNull);
+    expect(nip96DownloadUrl(server, 'no-es-hash'), isNull);
+    expect(nip96DownloadUrl(server, hash, extension: 'p ng'), isNull);
 
-    // Sin download_url (o vacío) se baja de api_url.
+    // Without download_url (or empty) it downloads from api_url.
     final simple = httpFileServerFromJson(
         {'api_url': 'https://a.ejemplo.com', 'download_url': ''})!;
     expect(nip96DownloadUrl(simple, hash), 'https://a.ejemplo.com/$hash');
 
-    // Delegación de relay: api_url vacío y nada más.
-    final delegacion = httpFileServerFromJson({
+    // Relay delegation: empty api_url and nothing else.
+    final delegation = httpFileServerFromJson({
       'api_url': '',
       'delegated_to_url': 'https://archivos.ejemplo.com',
     })!;
-    expect(delegacion.isDelegation, isTrue);
-    expect(nip96DownloadUrl(delegacion, hash), isNull);
-    for (final malo in [
-      {'download_url': 'https://cdn.ejemplo.com'}, // sin api_url
+    expect(delegation.isDelegation, isTrue);
+    expect(nip96DownloadUrl(delegation, hash), isNull);
+    for (final bad in [
+      {'download_url': 'https://cdn.ejemplo.com'}, // without api_url
       {'api_url': 'wss://a.ejemplo.com'},
-      {'api_url': ''}, // vacío sin delegar
+      {'api_url': ''}, // empty without delegating
       {
         'api_url': 'https://a.ejemplo.com',
         'delegated_to_url': 'https://b.ejemplo.com',
@@ -181,12 +181,12 @@ void main() {
         }
       },
     ]) {
-      expect(httpFileServerFromJson(malo), isNull, reason: '$malo');
+      expect(httpFileServerFromJson(bad), isNull, reason: '$bad');
     }
-    print('96: well-known, delegación y URLs OK');
+    print('96: well-known, delegation and URLs OK');
 
-    // Respuesta de subida de la spec y sus rechazos.
-    final subida = nip96UploadResponseFromJson({
+    // Spec upload response and its rejections.
+    final upload = nip96UploadResponseFromJson({
       'status': 'success',
       'message': 'Upload successful.',
       'nip94_event': {
@@ -200,16 +200,16 @@ void main() {
         'content': '',
       },
     })!;
-    expect(subida.success, isTrue);
-    expect(subida.originalHash, hash);
-    expect(subida.storedHash, hash);
-    expect(subida.mime, 'image/png');
-    expect(subida.size, 123456);
+    expect(upload.success, isTrue);
+    expect(upload.originalHash, hash);
+    expect(upload.storedHash, hash);
+    expect(upload.mime, 'image/png');
+    expect(upload.size, 123456);
     final error =
         nip96UploadResponseFromJson({'status': 'error', 'message': 'no'})!;
     expect(error.success, isFalse);
-    for (final mala in [
-      {'status': 'success', 'message': 'ok'}, // sin nip94_event
+    for (final badOne in [
+      {'status': 'success', 'message': 'ok'}, // without nip94_event
       {
         'status': 'success',
         'message': 'ok',
@@ -218,7 +218,7 @@ void main() {
             ['ox', hash]
           ]
         },
-      }, // sin url
+      }, // without url
       {
         'status': 'success',
         'message': 'ok',
@@ -242,12 +242,12 @@ void main() {
       },
       {'status': 'processing', 'message': '...'},
     ]) {
-      expect(nip96UploadResponseFromJson(mala), isNull, reason: '$mala');
+      expect(nip96UploadResponseFromJson(badOne), isNull, reason: '$badOne');
     }
-    print('96: respuesta de subida OK');
+    print('96: upload response OK');
 
-    final invalidos = <(String, List<List<String>>)>[
-      ('sin server', []),
+    final invalid = <(String, List<List<String>>)>[
+      ('without server', []),
       (
         'server ws',
         [
@@ -312,21 +312,21 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, tags) = invalidos[i];
-      final ev = Event.create(autor,
-          kind: 10096, content: '', tags: tags, createdAt: ahora + 100 + i);
-      final ok = await publicar(cAutor, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-96'), reason: nombre);
-      print('  rechazo $nombre: ${ok[3]}');
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, tags) = invalid[i];
+      final ev = Event.create(author,
+          kind: 10096, content: '', tags: tags, createdAt: now + 100 + i);
+      final ok = await publish(cAuthor, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-96'), reason: name);
+      print('  rejection $name: ${ok[3]}');
     }
 
-    pedido = await pedir(cLector, 'final', {
+    request = await reqUntilEose(cReader, 'final', {
       'kinds': [10096],
-      'authors': [autor.publicKey]
+      'authors': [author.publicKey]
     });
-    expect(pedido.eventos.map((e) => e['id']), [lista2.id]);
+    expect(request.events.map((e) => e['id']), [list2.id]);
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

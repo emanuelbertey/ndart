@@ -1,42 +1,42 @@
-/// Test NIP-22 comentarios por WebSocket: comentario de primer
-/// nivel sobre artículo kind 30023 (raíz A/K/P = padre a/k/p),
-/// respuesta a ese comentario (raíz A, padre e/k=1111/p), comentario
-/// sobre URL externa (I/K=web = i/k, sin autor), difusión en vivo
-/// por `#A`, REQ `#A` (hilo completo), `#e` (respuestas directas) e
-/// `#I`, y rechazos sin guardar (sin raíz, sin K/k, kind 1, K que
-/// no coincide con la coordenada, P que no es el autor, padre
-/// distinto de la raíz sin ser 1111, externo con K numérico, vacío).
-/// NIP-11 declara 22.
+/// NIP-22 comments test over WebSocket: first-level comment
+/// on kind 30023 article (root A/K/P = parent a/k/p),
+/// reply to that comment (root A, parent e/k=1111/p), comment
+/// on external URL (I/K=web = i/k, without author), live broadcast
+/// by `#A`, REQ `#A` (whole thread), `#e` (direct replies) and
+/// `#I`, and rejections without storing (without root, without K/k, kind 1, K not
+/// matching the coordinate, P not the author, parent
+/// distinct from root without being 1111, external with numeric K, empty).
+/// NIP-11 declares 22.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-22: comentarios kind 1111 raíz/padre', () async {
-    final rt = await levantar();
+  test('NIP-22: kind 1111 comments root/parent', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final lector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final reader = await rt.connect();
 
-    final articulo = Event.create(ana,
+    final article = Event.create(ana,
         kind: 30023,
         content: '# Mate',
         tags: [
           ['d', 'mate']
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, articulo))[2], isTrue);
+        createdAt: now);
+    expect((await publish(cAna, article))[2], isTrue);
     final coord = '30023:${ana.publicKey}:mate';
 
-    // Lector suscrito al hilo del artículo por raíz #A: queda vivo.
-    lector.enviar([
+    // Reader subscribed to the article thread by root #A: stays alive.
+    reader.send([
       'REQ',
       'hilo',
       {
@@ -44,10 +44,10 @@ void main() {
         '#A': [coord]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    // Primer nivel: raíz y padre son el artículo.
-    final primero = Event.create(beto,
+    // First level: root and parent are the article.
+    final first = Event.create(beto,
         kind: 1111,
         content: 'buen artículo',
         tags: [
@@ -58,31 +58,31 @@ void main() {
           ['k', '30023'],
           ['p', ana.publicKey],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, primero))[2], isTrue);
-    final vivo = await lector.siguiente();
-    print('en vivo #A: ${vivo[0]} ${vivo[2]['content']}');
-    expect(vivo[2]['id'], primero.id);
+        createdAt: now + 1);
+    expect((await publish(cBeto, first))[2], isTrue);
+    final live = await reader.next();
+    print('live #A: ${live[0]} ${live[2]['content']}');
+    expect(live[2]['id'], first.id);
 
-    // Respuesta: raíz sigue el artículo, padre es el comentario.
-    final respuesta = Event.create(carla,
+    // Reply: root is still the article, parent is the comment.
+    final response = Event.create(carla,
         kind: 1111,
         content: 'coincido',
         tags: [
           ['A', coord],
           ['K', '30023'],
           ['P', ana.publicKey],
-          ['e', primero.id, '', beto.publicKey],
+          ['e', first.id, '', beto.publicKey],
           ['k', '1111'],
           ['p', beto.publicKey],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(await rt.conectar(), respuesta))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], respuesta.id);
-    lector.enviar(['CLOSE', 'hilo']);
+        createdAt: now + 2);
+    expect((await publish(await rt.connect(), response))[2], isTrue);
+    expect((await reader.next())[2]['id'], response.id);
+    reader.send(['CLOSE', 'hilo']);
 
-    // Externo: URL con I/K=web = i/k, sin P/p.
-    final externo = Event.create(beto,
+    // External: URL with I/K=web = i/k, without P/p.
+    final external = Event.create(beto,
         kind: 1111,
         content: 'qué buena página',
         tags: [
@@ -91,29 +91,29 @@ void main() {
           ['i', 'https://ejemplo.test/mate'],
           ['k', 'web'],
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cBeto, externo))[2], isTrue);
+        createdAt: now + 3);
+    expect((await publish(cBeto, external))[2], isTrue);
 
-    // REQ #A trae el hilo completo; #e solo la respuesta directa;
-    // #I el externo.
-    var r = await pedir(lector, 'q-a', {
+    // REQ #A brings the whole thread; #e only the direct reply;
+    // #I the external one.
+    var r = await reqUntilEose(reader, 'q-a', {
       'kinds': [1111],
       '#A': [coord]
     });
-    print('hilo #A: ${r.eventos.map((e) => e['content']).toList()}');
-    expect(r.eventos.map((e) => e['id']).toSet(), {primero.id, respuesta.id});
-    r = await pedir(lector, 'q-e', {
+    print('thread #A: ${r.events.map((e) => e['content']).toList()}');
+    expect(r.events.map((e) => e['id']).toSet(), {first.id, response.id});
+    r = await reqUntilEose(reader, 'q-e', {
       'kinds': [1111],
-      '#e': [primero.id]
+      '#e': [first.id]
     });
-    expect(r.eventos.map((e) => e['id']), [respuesta.id]);
-    r = await pedir(lector, 'q-i', {
+    expect(r.events.map((e) => e['id']), [response.id]);
+    r = await reqUntilEose(reader, 'q-i', {
       'kinds': [1111],
       '#I': ['https://ejemplo.test/mate']
     });
-    expect(r.eventos.map((e) => e['id']), [externo.id]);
+    expect(r.events.map((e) => e['id']), [external.id]);
 
-    // Rechazos: no se guardan (OK false invalid ... NIP-22).
+    // Rejections: not stored (OK false invalid ... NIP-22).
     List<List<String>> base() => [
           ['A', coord],
           ['K', '30023'],
@@ -122,8 +122,8 @@ void main() {
           ['k', '30023'],
           ['p', ana.publicKey],
         ];
-    final rotos = <Event>[
-      // Sin raíz (solo padre).
+    final brokenOnes = <Event>[
+      // Without root (only parent).
       Event.create(beto,
           kind: 1111,
           content: 'x',
@@ -132,39 +132,39 @@ void main() {
             ['k', '30023'],
             ['p', ana.publicKey],
           ],
-          createdAt: ahora + 4),
-      // Sin K.
+          createdAt: now + 4),
+      // Without K.
       Event.create(beto,
           kind: 1111,
           content: 'x',
           tags: base()..removeWhere((t) => t[0] == 'K'),
-          createdAt: ahora + 5),
-      // Comentar una nota kind 1: prohibido, va por NIP-10.
+          createdAt: now + 5),
+      // Commenting a kind 1 note: forbidden, goes by NIP-10.
       Event.create(beto,
           kind: 1111,
           content: 'x',
           tags: [
-            ['E', articulo.id, '', ana.publicKey],
+            ['E', article.id, '', ana.publicKey],
             ['K', '1'],
             ['P', ana.publicKey],
-            ['e', articulo.id, '', ana.publicKey],
+            ['e', article.id, '', ana.publicKey],
             ['k', '1'],
             ['p', ana.publicKey],
           ],
-          createdAt: ahora + 6),
-      // K no coincide con el kind de la coordenada.
+          createdAt: now + 6),
+      // K does not match the coordinate kind.
       Event.create(beto,
           kind: 1111,
           content: 'x',
           tags: base()..[1] = ['K', '30024'],
-          createdAt: ahora + 7),
-      // P no es el autor de la coordenada.
+          createdAt: now + 7),
+      // P is not the coordinate author.
       Event.create(beto,
           kind: 1111,
           content: 'x',
           tags: base()..[2] = ['P', carla.publicKey],
-          createdAt: ahora + 8),
-      // Padre distinto de la raíz y no es otro comentario.
+          createdAt: now + 8),
+      // Parent distinct from root and not another comment.
       Event.create(beto,
           kind: 1111,
           content: 'x',
@@ -172,12 +172,12 @@ void main() {
             ['A', coord],
             ['K', '30023'],
             ['P', ana.publicKey],
-            ['e', articulo.id, '', ana.publicKey],
+            ['e', article.id, '', ana.publicKey],
             ['k', '30023'],
             ['p', ana.publicKey],
           ],
-          createdAt: ahora + 9),
-      // Externo con K numérico en vez del tipo NIP-73.
+          createdAt: now + 9),
+      // External with numeric K instead of the NIP-73 type.
       Event.create(beto,
           kind: 1111,
           content: 'x',
@@ -187,22 +187,22 @@ void main() {
             ['i', 'https://ejemplo.test/mate'],
             ['k', '1063'],
           ],
-          createdAt: ahora + 10),
-      // Sin contenido.
+          createdAt: now + 10),
+      // Without content.
       Event.create(beto,
-          kind: 1111, content: '', tags: base(), createdAt: ahora + 11),
+          kind: 1111, content: '', tags: base(), createdAt: now + 11),
     ];
-    for (final roto in rotos) {
-      final ok = await publicar(cBeto, roto);
-      print('rechazado: $ok');
+    for (final broken in brokenOnes) {
+      final ok = await publish(cBeto, broken);
+      print('rejected: $ok');
       expect(ok[2], isFalse);
       expect(ok[3], contains('NIP-22'));
     }
-    r = await pedir(lector, 'q-todos', {
+    r = await reqUntilEose(reader, 'q-todos', {
       'kinds': [1111]
     });
-    expect(r.eventos, hasLength(3),
-        reason: 'solo los 3 comentarios válidos quedaron guardados');
+    expect(r.events, hasLength(3),
+        reason: 'only the 3 valid comments were stored');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

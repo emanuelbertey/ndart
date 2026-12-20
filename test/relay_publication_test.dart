@@ -14,7 +14,7 @@ import 'package:ndart/relay_config.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
   test('config [publication]: off default, TOML and environment', () async {
@@ -44,12 +44,12 @@ interval_seconds = 60
   test(
       'auto_push=false: nothing goes out; true: signed '
       '10002/30166/10166 reach the seed', () async {
-    final seed = await levantar();
+    final seed = await start();
     addTearDown(seed.close);
     const ownUrl = 'wss://relay.example.com';
 
     // Off: URL and seed configured, but it does not publish.
-    final off = await levantar(
+    final off = await start(
         config: RelayConfig(
             publicUrl: ownUrl,
             autoPush: false,
@@ -60,15 +60,15 @@ interval_seconds = 60
     expect(off.relay.publication.selfEvents(), isEmpty);
     expect(await off.relay.publication.publishNow(), 0);
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    final seedReader = await seed.conectar();
-    var request = await pedir(seedReader, 'q0', {
+    final seedReader = await seed.connect();
+    var request = await reqUntilEose(seedReader, 'q0', {
       'kinds': [10002, 30166, 10166],
       'authors': [off.identity.publicKey],
     });
-    expect(request.eventos, isEmpty);
+    expect(request.events, isEmpty);
 
     // On: publishes to the seed at startup.
-    final on = await levantar(
+    final on = await start(
         config: RelayConfig(
             publicUrl: ownUrl,
             autoPush: true,
@@ -78,11 +78,11 @@ interval_seconds = 60
     expect(on.relay.publication.active, isTrue);
     List<Map<String, dynamic>> events = const [];
     for (var i = 0; i < 50 && events.length < 3; i++) {
-      request = await pedir(seedReader, 'q$i', {
+      request = await reqUntilEose(seedReader, 'q$i', {
         'kinds': [10002, 30166, 10166],
         'authors': [on.identity.publicKey],
       });
-      events = request.eventos;
+      events = request.events;
       if (events.length < 3) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
@@ -108,9 +108,9 @@ interval_seconds = 60
   });
 
   test('auto_push=true without own URL: does not publish', () async {
-    final seed = await levantar();
+    final seed = await start();
     addTearDown(seed.close);
-    final noUrl = await levantar(
+    final noUrl = await start(
         config: RelayConfig(
             autoPush: true,
             publicationRelays: [seed.url],

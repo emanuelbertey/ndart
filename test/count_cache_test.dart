@@ -1,9 +1,9 @@
-/// Cache de conteos exactos (contar en sqlite_store.dart):
-/// repetir el mismo COUNT sin escrituras no re-escanea, pero
-/// cualquier escritura —guardar, borrado NIP-09, vanish NIP-62,
-/// purga NIP-40, DELETE directo tipo RPC NIP-86/grupo NIP-29 u
-/// otra conexión sobre la misma base— se refleja en el conteo
-/// siguiente. Autenticados y grupos ocultos son claves distintas.
+/// Exact count cache (count in sqlite_store.dart):
+/// repeating the same COUNT with no writes does not rescan, but
+/// any write —save, NIP-09 deletion, NIP-62 vanish,
+/// NIP-40 purge, direct DELETE like NIP-86 RPC/NIP-29 group or
+/// another connection on the same database— shows in the next
+/// count. Authenticated and hidden groups are distinct keys.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -13,102 +13,102 @@ import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('conteo cacheado se invalida con cada escritura', () async {
+  test('cached count is invalidated by every write', () async {
     final dir = await Directory.systemTemp.createTemp('relay_count_cache');
-    final ruta = '${dir.path}/relay.db';
-    final almacen = SqliteStore.open(ruta);
+    final path = '${dir.path}/relay.db';
+    final store = SqliteStore.open(path);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    var ts = ahora - 1000;
-    Event nota(NostrKeys c, String texto,
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    var ts = now - 1000;
+    Event note(NostrKeys c, String text,
             {int kind = 1, List<List<String>> tags = const []}) =>
         Event.create(c,
-            kind: kind, content: texto, tags: tags, createdAt: ts++);
-    int contarKind1() => almacen.count([
+            kind: kind, content: text, tags: tags, createdAt: ts++);
+    int countKind1() => store.count([
           Filter({
             'kinds': [1]
           })
         ]);
 
-    final n1 = nota(ana, 'uno');
-    final n2 = nota(ana, 'dos');
-    almacen.save(n1);
-    almacen.save(n2);
-    expect(contarKind1(), 2);
-    expect(contarKind1(), 2); // repetido: cache
+    final n1 = note(ana, 'uno');
+    final n2 = note(ana, 'dos');
+    store.save(n1);
+    store.save(n2);
+    expect(countKind1(), 2);
+    expect(countKind1(), 2); // repeated: cache
 
-    // Duplicado: no escribe, el conteo sigue.
-    expect(almacen.save(n1), isFalse);
-    expect(contarKind1(), 2);
+    // Duplicate: does not write, the count stays.
+    expect(store.save(n1), isFalse);
+    expect(countKind1(), 2);
 
-    // Guardar nuevo invalida.
-    final n3 = nota(beto, 'tres');
-    almacen.save(n3);
-    expect(contarKind1(), 3);
-    expect(contarKind1(), 3);
+    // Saving new invalidates.
+    final n3 = note(beto, 'tres');
+    store.save(n3);
+    expect(countKind1(), 3);
+    expect(countKind1(), 3);
 
-    // Deletion NIP-09 invalida.
-    final borrado = nota(ana, '', kind: 5, tags: [
+    // NIP-09 deletion invalidates.
+    final deleted = note(ana, '', kind: 5, tags: [
       ['e', n1.id]
     ]);
-    expect(almacen.applyDeletion(borrado), isNull);
-    expect(contarKind1(), 2);
+    expect(store.applyDeletion(deleted), isNull);
+    expect(countKind1(), 2);
 
-    // DELETE directo sobre la misma conexión (RPC NIP-86,
-    // moderación NIP-29) invalida igual.
-    almacen.db.execute('DELETE FROM events WHERE id = ?', [n2.id]);
-    expect(contarKind1(), 1);
+    // Direct DELETE on the same connection (NIP-86 RPC,
+    // NIP-29 moderation) invalidates too.
+    store.db.execute('DELETE FROM events WHERE id = ?', [n2.id]);
+    expect(countKind1(), 1);
 
-    // Otra conexión sobre la misma base (data_version).
-    final otro = SqliteStore.open(ruta);
-    otro.save(nota(beto, 'desde otra conexión'));
-    expect(contarKind1(), 2);
-    otro.close();
+    // Another connection on the same database (data_version).
+    final other = SqliteStore.open(path);
+    other.save(note(beto, 'desde otra conexión'));
+    expect(countKind1(), 2);
+    other.close();
 
-    // Purga NIP-40: expira y el conteo baja sin guardar nada.
-    almacen.save(nota(ana, 'efímera', tags: [
-      ['expiration', '${ahora + 60}']
+    // NIP-40 purge: expires and the count drops without saving anything.
+    store.save(note(ana, 'efímera', tags: [
+      ['expiration', '${now + 60}']
     ]));
-    expect(contarKind1(), 3);
-    expect(almacen.purgeExpired(ahora + 61), 1);
-    expect(contarKind1(), 2);
+    expect(countKind1(), 3);
+    expect(store.purgeExpired(now + 61), 1);
+    expect(countKind1(), 2);
 
-    // Vanish NIP-62 invalida.
-    expect(almacen.applyVanish(beto.publicKey, ahora), greaterThan(0));
-    expect(contarKind1(), 0);
+    // NIP-62 vanish invalidates.
+    expect(store.applyVanish(beto.publicKey, now), greaterThan(0));
+    expect(countKind1(), 0);
 
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 
-  test('autenticados y grupos ocultos no comparten conteo', () async {
+  test('authenticated and hidden groups do not share a count', () async {
     final dir = await Directory.systemTemp.createTemp('relay_count_cache2');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
+    final store = SqliteStore.open('${dir.path}/relay.db');
     final ana = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    // Dato de app kind 78: solo lo cuenta su dueño autenticado.
-    almacen.save(
-        Event.create(ana, kind: 78, content: 'privado', createdAt: ahora - 10));
-    // Mensaje de grupo privado: h=grupo1 oculto a anónimos.
-    almacen.save(Event.create(ana,
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    // Kind 78 app data: only its authenticated owner counts it.
+    store.save(
+        Event.create(ana, kind: 78, content: 'privado', createdAt: now - 10));
+    // Private group message: h=grupo1 hidden from anonymous.
+    store.save(Event.create(ana,
         kind: 9,
         content: 'en grupo',
         tags: [
           ['h', 'grupo1']
         ],
-        createdAt: ahora - 9));
-    final todo = [Filter({})];
-    expect(almacen.count(todo), 1); // solo el de grupo, sin ocultar
-    expect(almacen.count(todo, authenticated: {ana.publicKey}), 2);
-    expect(almacen.count(todo), 1); // el cache no mezcla claves
-    expect(almacen.count(todo, hideGroups: {'grupo1'}), 0);
+        createdAt: now - 9));
+    final all = [Filter({})];
+    expect(store.count(all), 1); // only the group one, without hiding
+    expect(store.count(all, authenticated: {ana.publicKey}), 2);
+    expect(store.count(all), 1); // the cache does not mix keys
+    expect(store.count(all, hideGroups: {'grupo1'}), 0);
     expect(
-        almacen.count(todo,
+        store.count(all,
             authenticated: {ana.publicKey}, hideGroups: {'grupo1'}),
         1);
-    expect(almacen.count(todo), 1);
-    almacen.close();
+    expect(store.count(all), 1);
+    store.close();
     await dir.delete(recursive: true);
   });
 }

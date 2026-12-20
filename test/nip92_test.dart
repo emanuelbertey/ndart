@@ -1,57 +1,57 @@
-/// Test NIP-92 adjuntos `imeta` por WebSocket: Ana publica una
-/// nota kind 1 con dos adjuntos completos (foto con todos los
-/// campos NIP-94 + video con duration/bitrate/waveform de
-/// NIP-71, llega en vivo), Beto un perfil kind 0 con `imeta`
-/// para picture y banner (sección de perfil de la spec) y
-/// otro una nota mínima (url + m, sin la URL en el content:
-/// matchear es SHOULD y el cliente MAY ignorarla, el relay no
-/// rechaza); rechazos sin guardar (imeta vacío, solo url, sin
-/// url, url/campo singular repetidos, dos imeta misma url,
-/// entrada sin espacio o con clave en mayúscula, url/m/x/ox/
+/// NIP-92 `imeta` attachments test over WebSocket: Ana publishes a
+/// kind 1 note with two complete attachments (photo with every
+/// NIP-94 field + video with NIP-71 duration/bitrate/waveform,
+/// arrives live), Beto a kind 0 profile with `imeta`
+/// for picture and banner (spec profile section) and
+/// another a minimal note (url + m, without the URL in content:
+/// matching is SHOULD and the client MAY ignore it, the relay does not
+/// reject); rejections without storing (empty imeta, url only, without
+/// url, repeated url/singular field, two imeta same url,
+/// entry without space or with uppercase key, broken url/m/x/ox/
 /// size/dim/magnet/i/blurhash/thumb/image/fallback/service/
-/// duration/bitrate/waveform rotos, fallback igual a url o
-/// repetido); NIP-11 declara 92 (no 65/66).
+/// duration/bitrate/waveform, fallback equal to url or
+/// repeated); NIP-11 declares 92 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-92: adjuntos imeta en nota y perfil', () async {
-    final rt = await levantar();
+  test('NIP-92: imeta attachments in note and profile', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    final foto = 'https://example.com/puerto.jpg';
+    final photo = 'https://example.com/puerto.jpg';
     final video = 'https://example.com/puerto.mp4';
     final hash = 'a' * 64;
     final infohash = 'c' * 40;
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'notas',
       {
         'kinds': [1]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // 1) Nota con foto completa y video con campos de NIP-71.
-    final nota = Event.create(ana,
+    // 1) Note with complete photo and video with NIP-71 fields.
+    final note = Event.create(ana,
         kind: 1,
-        content: 'El puerto hoy $foto y en video $video',
+        content: 'El puerto hoy $photo y en video $video',
         tags: [
           [
             'imeta',
-            'url $foto',
+            'url $photo',
             'm image/jpeg',
             'x $hash',
             'ox ${'b' * 64}',
@@ -82,18 +82,18 @@ void main() {
           ],
           ['t', 'puerto'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, nota))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], nota.id);
-    print('en vivo nota con imeta: ${vivo[2]['content']}');
-    cLector.enviar(['CLOSE', 'notas']);
+        createdAt: now);
+    expect((await publish(cAna, note))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], note.id);
+    print('live note with imeta: ${live[2]['content']}');
+    cReader.send(['CLOSE', 'notas']);
 
-    // 2) Perfil kind 0: imeta de picture y de banner.
+    // 2) Kind 0 profile: picture and banner imeta.
     final picture = 'https://example.com/avatar.jpg';
     final banner = 'https://example.com/banner.webp';
-    final perfil = Event.create(beto,
+    final profile = Event.create(beto,
         kind: 0,
         content:
             jsonEncode({'name': 'beto', 'picture': picture, 'banner': banner}),
@@ -114,49 +114,49 @@ void main() {
             'alt Banner del puerto',
           ],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, perfil))[2], isTrue);
+        createdAt: now + 1);
+    expect((await publish(cBeto, profile))[2], isTrue);
 
-    // 3) Mínimo (url + m) y URL fuera del content: entra igual.
-    final minima = Event.create(beto,
+    // 3) Minimal (url + m) and URL outside content: gets in anyway.
+    final minimum = Event.create(beto,
         kind: 1,
         content: 'sin link en el texto',
         tags: [
           ['imeta', 'url https://example.com/suelta.png', 'm image/png'],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cBeto, minima))[2], isTrue);
+        createdAt: now + 2);
+    expect((await publish(cBeto, minimum))[2], isTrue);
 
-    var r = await pedir(cLector, 'q1', {
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [0],
       'authors': [beto.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {perfil.id});
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(), {profile.id});
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [1],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {nota.id});
-    print('consultas perfil/nota con imeta: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {note.id});
+    print('profile/note with imeta queries: OK');
 
-    // 4) Rechazos: forma inválida no se guarda.
+    // 4) Rejections: invalid shape is not stored.
     List<String> base() => [
           'imeta',
           'url https://example.com/x.jpg',
           'm image/jpeg',
           'x ${'1' * 64}',
         ];
-    List<List<String>> con(String entrada) => [
-          [...base(), entrada]
+    List<List<String>> withTag(String input) => [
+          [...base(), input]
         ];
-    List<List<String>> cambia(String clave, String entrada) => [
+    List<List<String>> changes(String key, String input) => [
           [
             for (final e in base())
-              if (e.startsWith('$clave ')) entrada else e
+              if (e.startsWith('$key ')) input else e
           ]
         ];
 
-    final invalidas = <(String, List<List<String>>)>[
+    final invalid = <(String, List<List<String>>)>[
       (
         'imeta vacío',
         [
@@ -175,7 +175,7 @@ void main() {
           ['imeta', 'm image/jpeg', 'x ${'1' * 64}']
         ]
       ),
-      ('url repetida en el tag', con('url https://example.com/y.jpg')),
+      ('repeated url in the tag', withTag('url https://example.com/y.jpg')),
       (
         'campo singular repetido',
         [
@@ -183,21 +183,21 @@ void main() {
         ]
       ),
       ('dos imeta misma url', [base(), base()]),
-      ('entrada sin espacio', con('dim1920x1080')),
-      ('entrada con doble espacio', con('dim  1920x1080')),
-      ('clave en mayúscula', cambia('m', 'M image/jpeg')),
-      ('url no http', cambia('url', 'url ftp://example.com/x.jpg')),
-      ('m en mayúscula', cambia('m', 'm Image/JPEG')),
-      ('x roto', cambia('x', 'x xyz')),
-      ('ox roto', con('ox ${'F' * 64}')),
-      ('size roto', con('size 12.5')),
-      ('dim rota', con('dim 1920*1080')),
-      ('dim cero', con('dim 0x1080')),
-      ('magnet sin xt', con('magnet magnet:?dn=x')),
-      ('i roto', con('i xyz')),
-      ('blurhash con espacios', con('blurhash a b')),
-      ('thumb no http', con('thumb ftp://example.com/t.jpg')),
-      ('thumb hash roto', con('thumb https://example.com/t.jpg xyz')),
+      ('entry without space', withTag('dim1920x1080')),
+      ('entry with double space', withTag('dim  1920x1080')),
+      ('uppercase key', changes('m', 'M image/jpeg')),
+      ('url not http', changes('url', 'url ftp://example.com/x.jpg')),
+      ('uppercase m', changes('m', 'm Image/JPEG')),
+      ('x broken', changes('x', 'x xyz')),
+      ('ox broken', withTag('ox ${'F' * 64}')),
+      ('size broken', withTag('size 12.5')),
+      ('dim broken', withTag('dim 1920*1080')),
+      ('dim cero', withTag('dim 0x1080')),
+      ('magnet without xt', withTag('magnet magnet:?dn=x')),
+      ('i broken', withTag('i xyz')),
+      ('blurhash with spaces', withTag('blurhash a b')),
+      ('thumb not http', withTag('thumb ftp://example.com/t.jpg')),
+      ('thumb hash broken', withTag('thumb https://example.com/t.jpg xyz')),
       (
         'image repetida igual',
         [
@@ -208,7 +208,7 @@ void main() {
           ]
         ]
       ),
-      ('fallback igual a url', con('fallback https://example.com/x.jpg')),
+      ('fallback igual a url', withTag('fallback https://example.com/x.jpg')),
       (
         'fallback repetido',
         [
@@ -219,29 +219,29 @@ void main() {
           ]
         ]
       ),
-      ('service con espacios', con('service mi servicio')),
-      ('alt vacío', con('alt ')),
-      ('duration negativa', con('duration -1.5')),
-      ('bitrate roto', con('bitrate 2.5')),
-      ('waveform con letra', con('waveform 0 12 x 40')),
+      ('service with spaces', withTag('service mi servicio')),
+      ('alt empty', withTag('alt ')),
+      ('duration negativa', withTag('duration -1.5')),
+      ('bitrate broken', withTag('bitrate 2.5')),
+      ('waveform with letter', withTag('waveform 0 12 x 40')),
     ];
-    for (var i = 0; i < invalidas.length; i++) {
-      final (nombre, tags) = invalidas[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, tags) = invalid[i];
       final ev = Event.create(ana,
           kind: 1,
           content: 'https://example.com/x.jpg',
           tags: tags,
-          createdAt: ahora + 10 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-92'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          createdAt: now + 10 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-92'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q3', {
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [1]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {nota.id, minima.id});
+    expect(r.events.map((e) => e['id']).toSet(), {note.id, minimum.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

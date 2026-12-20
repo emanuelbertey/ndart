@@ -40,7 +40,7 @@ class SqliteGates {
   /// batched INSERT and batched DELETE unprepared, re-parsing
   /// the SQL on every REQ whose hidden set differed from the
   /// previous one. Measured AOT, same binary, alternating
-  /// rounds (.tmp/bench_gates0256.dart, 5,000 ids
+  /// rounds (external bench, 5,000 ids
   /// materialized): a 1-out/1-in difference ~15.3 -> ~10.0 us,
   /// a 400-id INSERT batch ~358 -> ~234 us and a 400-id
   /// DELETE batch ~353 -> ~229 us. Same SQL, same rows.
@@ -89,7 +89,7 @@ class SqliteGates {
   /// per group in every query, and SQLite rebuilt that
   /// ephemeral index per REQ (5,000 private+hidden groups =
   /// 10,000 parameters: REQ kinds[1] limit=1 48.1 ms and
-  /// COUNT 27.4 ms median with banco/bench_grupos.py; with
+  /// COUNT 27.4 ms median with an external bench; with
   /// ~16,000 groups it also passed SQLite's variable limit
   /// and the REQ died). The table is TEMP on this single
   /// connection and all access is synchronous on the main
@@ -100,7 +100,7 @@ class SqliteGates {
   /// alternating REQs — anonymous hiding 5,000 groups and a
   /// member of 1 hiding 4,999 — paid deleting and
   /// reinserting 10,000 rows on every REQ (measured with
-  /// banco/bench_grupos_alternados.py: 0.43 ms alone →
+  /// an external bench: 0.43 ms alone →
   /// 14.0 ms alternating). Full reload only the first time
   /// or when more than half changes, where the difference
   /// does not save.
@@ -172,14 +172,14 @@ class SqliteGates {
         );
       }
 
-      final (salenMensajes, entranMensajes) =
+      final (removedMessages, addedMessages) =
           difference(beforeMessages, messages);
-      final (salenMetadatos, entranMetadatos) =
+      final (removedMetadata, addedMetadata) =
           difference(beforeMetadata, metadata);
-      final changes = salenMensajes.length +
-          entranMensajes.length +
-          salenMetadatos.length +
-          entranMetadatos.length;
+      final changes = removedMessages.length +
+          addedMessages.length +
+          removedMetadata.length +
+          addedMetadata.length;
       final total = beforeMessages.length +
           beforeMetadata.length +
           messages.length +
@@ -189,10 +189,10 @@ class SqliteGates {
         load(messages, 0);
         load(metadata, 1);
       } else {
-        delete(salenMensajes, 0);
-        load(entranMensajes, 0);
-        delete(salenMetadatos, 1);
-        load(entranMetadatos, 1);
+        delete(removedMessages, 0);
+        load(addedMessages, 0);
+        delete(removedMetadata, 1);
+        load(addedMetadata, 1);
       }
     }
     _tmpMessages = messages;

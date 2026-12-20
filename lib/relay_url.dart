@@ -14,8 +14,7 @@ library;
 /// with one `p` hint paid ~2.16 us of validation against
 /// ~0.55 us scanned, and a 100-follow contact list ~180 us
 /// against ~28 us, AOT, alternating rounds
-/// (.tmp/bench_giftwrap1713.dart and
-/// .tmp/bench_contacts1628.dart, which also sweep old
+/// (external benches, which also sweep old
 /// against new over tens of thousands of hint shapes).
 /// Anything outside the common shape falls back to
 /// `Uri.tryParse`, so acceptance is unchanged.

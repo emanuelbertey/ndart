@@ -1,69 +1,69 @@
-/// Test NIP-78 por WebSocket: datos de app 30078 (direccionable,
-/// tag d = app/contexto, reemplaza) y 78 (varios, agrupados por
-/// tag) solo entran y se sirven con el dueño autenticado
-/// (NIP-42): publicar sin auth o como otro = OK auth-required;
-/// REQ/COUNT/NEG-OPEN pidiendo 78/30078 sin auth = auth-required;
-/// autenticado como otro no se sirve ni se cuenta nada ajeno,
-/// tampoco en filtros amplios ni en vivo. Rechazos: 30078 sin
-/// d / d vacío / dos d. NIP-11 declara 78 (no 65/66).
+/// NIP-78 test over WebSocket: app data 30078 (addressable,
+/// d tag = app/context, replaces) and 78 (several, grouped by
+/// tag) only get in and are served with the owner authenticated
+/// (NIP-42): publishing without auth or as another = OK auth-required;
+/// REQ/COUNT/NEG-OPEN asking 78/30078 without auth = auth-required;
+/// authenticated as another, foreign stuff is neither served nor counted,
+/// not in broad filters nor live. Rejections: 30078 without
+/// d / empty d / two d. NIP-11 declares 78 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
-import 'cliente_ws.dart';
+import 'relay_helper.dart';
+import 'ws_client.dart';
 
-Future<List<dynamic>> contar(
-    ClienteWs c, String id, Map<String, dynamic> filtro) async {
-  c.enviar(['COUNT', id, filtro]);
-  var m = await c.siguiente();
-  if (m[0] == 'AUTH') m = await c.siguiente();
+Future<List<dynamic>> count(
+    WsClient c, String id, Map<String, dynamic> filter) async {
+  c.send(['COUNT', id, filter]);
+  var m = await c.next();
+  if (m[0] == 'AUTH') m = await c.next();
   return m;
 }
 
 void main() {
-  test('NIP-78: datos de app 78/30078 solo para su dueño', () async {
-    final rt = await levantar();
+  test('NIP-78: app data 78/30078 only for its owner', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cAnon = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cAnon = await rt.connect();
 
-    final ajustes = Event.create(ana,
+    final settings = Event.create(ana,
         kind: 30078,
         content: jsonEncode({'tema': 'oscuro'}),
         tags: [
           ['d', 'miapp:ajustes']
         ],
-        createdAt: ahora);
+        createdAt: now);
 
-    // 1) Sin auth no entra, no se pide, no se cuenta, no se
-    // reconcilia: todo auth-required con desafío.
-    var ok = await publicar(cAna, ajustes);
+    // 1) Without auth it does not get in, is not asked, is not counted, is not
+    // reconciled: everything auth-required with challenge.
+    var ok = await publish(cAna, settings);
     expect(ok[2], isFalse);
     expect(ok[3], contains('auth-required'));
     expect(ok[3], contains('NIP-78'));
-    print('publicar sin auth: $ok');
+    print('publish without auth: $ok');
 
-    var r = await pedir(cAnon, 'q-anon', {
+    var r = await reqUntilEose(cAnon, 'q-anon', {
       'kinds': [30078]
     });
-    expect(r.eventos, isEmpty);
+    expect(r.events, isEmpty);
     expect(r.eose[0], 'CLOSED');
     expect(r.eose[2], contains('auth-required'));
 
-    final cerrado = await contar(cAnon, 'c-anon', {
+    final closed = await count(cAnon, 'c-anon', {
       'kinds': [78, 30078]
     });
-    expect(cerrado[0], 'CLOSED');
-    expect(cerrado[2], contains('auth-required'));
+    expect(closed[0], 'CLOSED');
+    expect(closed[2], contains('auth-required'));
 
-    cAnon.enviar([
+    cAnon.send([
       'NEG-OPEN',
       'neg-anon',
       {
@@ -71,25 +71,25 @@ void main() {
       },
       '61'
     ]);
-    var m = await cAnon.siguiente();
-    if (m[0] == 'AUTH') m = await cAnon.siguiente();
+    var m = await cAnon.next();
+    if (m[0] == 'AUTH') m = await cAnon.next();
     expect(m[0], 'NEG-ERR');
     expect(m[2], contains('auth-required'));
-    print('NEG-OPEN sin auth: $m');
+    print('NEG-OPEN without auth: $m');
 
-    // 2) Dueña autenticada: 30078 entra, se actualiza y
-    // reemplaza; dos 78 del mismo grupo coexisten.
-    await autenticar(cAna, ana);
-    expect((await publicar(cAna, ajustes))[2], isTrue);
-    final ajustes2 = Event.create(ana,
+    // 2) Authenticated owner: 30078 gets in, is updated and
+    // replaces; two 78 of the same group coexist.
+    await authenticate(cAna, ana);
+    expect((await publish(cAna, settings))[2], isTrue);
+    final settings2 = Event.create(ana,
         kind: 30078,
         content: jsonEncode({'tema': 'claro'}),
         tags: [
           ['d', 'miapp:ajustes']
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cAna, ajustes2))[2], isTrue);
-    final notas = [
+        createdAt: now + 1);
+    expect((await publish(cAna, settings2))[2], isTrue);
+    final notes = [
       for (var i = 0; i < 2; i++)
         Event.create(ana,
             kind: 78,
@@ -97,88 +97,88 @@ void main() {
             tags: [
               ['d', 'miapp:notas']
             ],
-            createdAt: ahora + 2 + i),
+            createdAt: now + 2 + i),
     ];
-    for (final n in notas) {
-      expect((await publicar(cAna, n))[2], isTrue);
+    for (final n in notes) {
+      expect((await publish(cAna, n))[2], isTrue);
     }
 
-    r = await pedir(cAna, 'q-ana', {
+    r = await reqUntilEose(cAna, 'q-ana', {
       'kinds': [78, 30078],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {ajustes2.id, notas[0].id, notas[1].id});
-    r = await pedir(cAna, 'q-d', {
+    expect(r.events.map((e) => e['id']).toSet(),
+        {settings2.id, notes[0].id, notes[1].id});
+    r = await reqUntilEose(cAna, 'q-d', {
       'kinds': [30078],
       '#d': ['miapp:ajustes']
     });
-    expect(r.eventos.map((e) => e['id']), [ajustes2.id]);
-    print('dueña ve: 30078 vigente + 2x78, por #d 1');
+    expect(r.events.map((e) => e['id']), [settings2.id]);
+    print('owner sees: current 30078 + 2x78, by #d 1');
 
-    // 3) Otro autenticado: no se le sirve ni se le cuenta lo
-    // ajeno, ni pidiéndolo por autor ni en filtro amplio.
-    await autenticar(cBeto, beto);
-    r = await pedir(cBeto, 'q-beto', {
+    // 3) Another authenticated: foreign stuff is neither served nor counted
+    // for him, not asking by author nor in broad filter.
+    await authenticate(cBeto, beto);
+    r = await reqUntilEose(cBeto, 'q-beto', {
       'kinds': [78, 30078],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos, isEmpty);
+    expect(r.events, isEmpty);
     expect(r.eose[0], 'EOSE');
-    r = await pedir(cBeto, 'q-amplio', {
+    r = await reqUntilEose(cBeto, 'q-amplio', {
       'authors': [ana.publicKey]
     });
-    expect(r.eventos, isEmpty);
-    final cuenta = await contar(cBeto, 'c-beto', {
+    expect(r.events, isEmpty);
+    final account = await count(cBeto, 'c-beto', {
       'kinds': [78, 30078]
     });
-    expect(cuenta[0], 'COUNT');
-    expect(cuenta[2]['count'], 0);
-    final cuentaAna = await contar(cAna, 'c-ana', {
+    expect(account[0], 'COUNT');
+    expect(account[2]['count'], 0);
+    final accountAna = await count(cAna, 'c-ana', {
       'kinds': [78, 30078]
     });
-    expect(cuentaAna[2]['count'], 3);
+    expect(accountAna[2]['count'], 3);
     print('COUNT beto=0 ana=3');
 
-    // 4) En vivo tampoco: Beto suscripto a 78/1 no recibe el
-    // 78 nuevo de Ana, sí la nota pública que sigue.
-    cBeto.enviar([
+    // 4) Live neither: Beto subscribed to 78/1 does not receive
+    // Ana new 78, does receive the public note that follows.
+    cBeto.send([
       'REQ',
       'vivo',
       {
         'kinds': [78, 1]
       }
     ]);
-    // EOSE con pista auth posible: lo guardado de Ana es 78/30078
-    // y quedó oculto para Beto.
-    expect((await cBeto.siguiente())[0], 'EOSE');
-    final nota78 = Event.create(ana,
+    // EOSE with possible auth hint: Ana stored stuff is 78/30078
+    // and stayed hidden for Beto.
+    expect((await cBeto.next())[0], 'EOSE');
+    final note78 = Event.create(ana,
         kind: 78,
         content: 'dato vivo',
         tags: [
           ['d', 'miapp:notas']
         ],
-        createdAt: ahora + 10);
-    expect((await publicar(cAna, nota78))[2], isTrue);
-    final publica = Event.create(ana,
-        kind: 1, content: 'hola a todos', createdAt: ahora + 11);
-    expect((await publicar(cAna, publica))[2], isTrue);
-    m = await cBeto.siguiente();
+        createdAt: now + 10);
+    expect((await publish(cAna, note78))[2], isTrue);
+    final public = Event.create(ana,
+        kind: 1, content: 'hola a todos', createdAt: now + 11);
+    expect((await publish(cAna, public))[2], isTrue);
+    m = await cBeto.next();
     expect(m[0], 'EVENT');
-    expect(m[2]['id'], publica.id);
-    print('en vivo beto solo recibió la nota pública');
-    cBeto.enviar(['CLOSE', 'vivo']);
+    expect(m[2]['id'], public.id);
+    print('live beto only received the public note');
+    cBeto.send(['CLOSE', 'vivo']);
 
-    // 5) Autenticado como otro tampoco publica lo ajeno.
-    final ajeno =
-        Event.create(ana, kind: 78, content: 'robado', createdAt: ahora + 12);
-    ok = await publicar(cBeto, ajeno);
+    // 5) Authenticated as another does not publish foreign stuff either.
+    final foreign =
+        Event.create(ana, kind: 78, content: 'robado', createdAt: now + 12);
+    ok = await publish(cBeto, foreign);
     expect(ok[2], isFalse);
     expect(ok[3], contains('auth-required'));
 
-    // 6) 30078 mal formado: sin d, d vacío, dos d.
-    final invalidos = <(String, List<List<String>>)>[
-      ('sin d', []),
+    // 6) Malformed 30078: without d, empty d, two d.
+    final invalid = <(String, List<List<String>>)>[
+      ('without d', []),
       (
         'd vacío',
         [
@@ -193,24 +193,24 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
+    for (var i = 0; i < invalid.length; i++) {
       final ev = Event.create(ana,
           kind: 30078,
           content: '{}',
-          tags: invalidos[i].$2,
-          createdAt: ahora + 20 + i);
-      ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: invalidos[i].$1);
-      expect(ok[3], contains('NIP-78'), reason: invalidos[i].$1);
-      print('rechazo ${invalidos[i].$1}: ${ok[3]}');
+          tags: invalid[i].$2,
+          createdAt: now + 20 + i);
+      ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: invalid[i].$1);
+      expect(ok[3], contains('NIP-78'), reason: invalid[i].$1);
+      print('rejection ${invalid[i].$1}: ${ok[3]}');
     }
 
-    // Lo válido sigue: 30078 vigente + 3x78 de Ana.
-    r = await pedir(cAna, 'q-final', {
+    // The valid stuff stays: current 30078 + 3x78 from Ana.
+    r = await reqUntilEose(cAna, 'q-final', {
       'kinds': [78, 30078]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {ajustes2.id, notas[0].id, notas[1].id, nota78.id});
+    expect(r.events.map((e) => e['id']).toSet(),
+        {settings2.id, notes[0].id, notes[1].id, note78.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

@@ -1,15 +1,15 @@
-/// Test NIP-85 por WebSocket: aserciones de confianza
-/// 30382 (usuario, rank/followers/temas `t` libres + hint
-/// `p`), 30383 (evento), 30384 (direccionable) y 30385
-/// (identificador NIP-73 con su `k`), reemplazo por
-/// proveedor+kind+`d`, filtros `#d`/`#p`/`#k`, y proveedores
-/// 10040 públicos (dos para el mismo resultado) y privados
-/// cifrados NIP-44. Rechazos sin guardar: sin `d`/sujeto mal
-/// formado, rank fuera de 0-100, resultado de otro kind,
-/// duplicado, sin resultado, hint `p` ajeno o http, 30385
-/// sin `k` o con `k` que no coincide, 10040 con kind/tag
-/// malo, pubkey/relay malos, duplicada o lista en texto
-/// plano. NIP-11 declara 85 (no 65/66).
+/// NIP-85 test over WebSocket: trust assertions
+/// 30382 (user, rank/followers/free `t` topics + `p`
+/// hint), 30383 (event), 30384 (addressable) and 30385
+/// (NIP-73 identifier with its `k`), replacement by
+/// provider+kind+`d`, `#d`/`#p`/`#k` filters, and public
+/// 10040 providers (two for the same result) and private
+/// NIP-44 encrypted. Rejections without storing: without `d`/malformed
+/// subject, rank outside 0-100, result from another kind,
+/// duplicate, without result, foreign or http `p` hint, 30385
+/// without `k` or with non-matching `k`, 10040 with bad kind/tag,
+/// bad pubkey/relay, duplicate or plaintext list.
+/// NIP-11 declares 85 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -17,33 +17,33 @@ import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-85: aserciones 30382-30385 y proveedores 10040', () async {
-    final rt = await levantar();
+  test('NIP-85: assertions 30382-30385 and providers 10040', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final proveedor = NostrKeys.generate();
-    final otroProveedor = NostrKeys.generate();
+    final provider = NostrKeys.generate();
+    final otherProvider = NostrKeys.generate();
     final ana = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cProv = await rt.conectar();
-    final cAna = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cProv = await rt.connect();
+    final cAna = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'vivo',
       {
         'kinds': [30382, 30383, 30384, 30385, 10040]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // 30382: ejemplo de la spec (rank 89) + followers, horas
-    // activas, temas comunes t como string libre (no hashtag
-    // NIP-24) e hint p al relay de la usuaria.
-    final sobreAna = Event.create(proveedor,
+    // 30382: spec example (rank 89) + followers, active
+    // hours, common t topics as free string (not NIP-24
+    // hashtag) and p hint to the user relay.
+    final envelopeAna = Event.create(provider,
         kind: 30382,
         content: '',
         tags: [
@@ -56,53 +56,53 @@ void main() {
           ['t', 'Bitcoin'],
           ['t', 'open source'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cProv, sobreAna))[2], isTrue);
-    var m = await cLector.siguiente();
+        createdAt: now);
+    expect((await publish(cProv, envelopeAna))[2], isTrue);
+    var m = await cReader.next();
     expect(m[0], 'EVENT');
-    expect(m[2]['id'], sobreAna.id);
+    expect(m[2]['id'], envelopeAna.id);
 
-    // Reemplazo: mismo proveedor+kind+d, rank nuevo; el
-    // viejo deja de servirse.
-    final sobreAnaV2 = Event.create(proveedor,
+    // Replacement: same provider+kind+d, new rank; the
+    // old one stops being served.
+    final envelopeAnaV2 = Event.create(provider,
         kind: 30382,
         content: '',
         tags: [
           ['d', ana.publicKey],
           ['rank', '91'],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cProv, sobreAnaV2))[2], isTrue);
-    expect((await cLector.siguiente())[2]['id'], sobreAnaV2.id);
+        createdAt: now + 1);
+    expect((await publish(cProv, envelopeAnaV2))[2], isTrue);
+    expect((await cReader.next())[2]['id'], envelopeAnaV2.id);
 
-    // 30383 sobre una nota, 30384 sobre un artículo
-    // direccionable, 30385 sobre un ISBN (NIP-73).
-    final nota = Event.create(ana,
-        kind: 1, content: 'nota calificada', createdAt: ahora + 2);
-    expect((await publicar(cAna, nota))[2], isTrue);
-    final sobreNota = Event.create(proveedor,
+    // 30383 over a note, 30384 over an addressable
+    // article, 30385 over an ISBN (NIP-73).
+    final note = Event.create(ana,
+        kind: 1, content: 'nota calificada', createdAt: now + 2);
+    expect((await publish(cAna, note))[2], isTrue);
+    final envelopeNote = Event.create(provider,
         kind: 30383,
         content: '',
         tags: [
-          ['d', nota.id],
-          ['e', nota.id],
+          ['d', note.id],
+          ['e', note.id],
           ['rank', '70'],
           ['comment_cnt', '3'],
           ['zap_amount', '2100'],
         ],
-        createdAt: ahora + 3);
-    final coordenada = '30023:${ana.publicKey}:mi-articulo';
-    final sobreArticulo = Event.create(proveedor,
+        createdAt: now + 3);
+    final coordinate = '30023:${ana.publicKey}:mi-articulo';
+    final envelopeArticle = Event.create(provider,
         kind: 30384,
         content: '',
         tags: [
-          ['d', coordenada],
-          ['a', coordenada, 'wss://relay.example.com'],
+          ['d', coordinate],
+          ['a', coordinate, 'wss://relay.example.com'],
           ['rank', '55'],
           ['reaction_cnt', '8'],
         ],
-        createdAt: ahora + 4);
-    final sobreLibro = Event.create(proveedor,
+        createdAt: now + 4);
+    final envelopeBook = Event.create(provider,
         kind: 30385,
         content: '',
         tags: [
@@ -111,76 +111,76 @@ void main() {
           ['rank', '80'],
           ['comment_cnt', '2'],
         ],
-        createdAt: ahora + 5);
-    for (final ev in [sobreNota, sobreArticulo, sobreLibro]) {
-      expect((await publicar(cProv, ev))[2], isTrue, reason: '${ev.kind}');
-      expect((await cLector.siguiente())[2]['id'], ev.id);
+        createdAt: now + 5);
+    for (final ev in [envelopeNote, envelopeArticle, envelopeBook]) {
+      expect((await publish(cProv, ev))[2], isTrue, reason: '${ev.kind}');
+      expect((await cReader.next())[2]['id'], ev.id);
     }
-    cLector.enviar(['CLOSE', 'vivo']);
-    print('en vivo: 30382 x2 (reemplazo), 30383, 30384, 30385');
+    cReader.send(['CLOSE', 'vivo']);
+    print('live: 30382 x2 (replacement), 30383, 30384, 30385');
 
-    // 10040 público: dos proveedores para 30382:rank (como
-    // el ejemplo de la spec) y uno para zap_amt_sent.
-    final proveedores = Event.create(ana,
+    // Public 10040: two providers for 30382:rank (as in
+    // the spec example) and one for zap_amt_sent.
+    final providers = Event.create(ana,
         kind: 10040,
         content: '',
         tags: [
-          ['30382:rank', proveedor.publicKey, 'wss://nip85.example.com'],
-          ['30382:rank', otroProveedor.publicKey, 'wss://otro.example.com'],
+          ['30382:rank', provider.publicKey, 'wss://nip85.example.com'],
+          ['30382:rank', otherProvider.publicKey, 'wss://otro.example.com'],
           [
             '30382:zap_amt_sent',
-            proveedor.publicKey,
+            provider.publicKey,
             'wss://nip85.example.com'
           ],
-          ['30385:rank', proveedor.publicKey, 'wss://nip85.example.com'],
+          ['30385:rank', provider.publicKey, 'wss://nip85.example.com'],
         ],
-        createdAt: ahora + 6);
-    expect((await publicar(cAna, proveedores))[2], isTrue);
+        createdAt: now + 6);
+    expect((await publish(cAna, providers))[2], isTrue);
 
-    // 10040 privado de otro usuario: lista cifrada NIP-44 a
-    // su propia clave, sin tags públicos.
-    final listaPrivada = jsonEncode([
-      ['30383:rank', proveedor.publicKey, 'wss://nip85.example.com'],
+    // Another user private 10040: NIP-44 encrypted list to
+    // its own key, without public tags.
+    final listPrivate = jsonEncode([
+      ['30383:rank', provider.publicKey, 'wss://nip85.example.com'],
     ]);
-    final privado = Event.create(otroProveedor,
+    final private = Event.create(otherProvider,
         kind: 10040,
         content: encryptForNip44(
-            listaPrivada, otroProveedor.privateKey, otroProveedor.publicKey),
-        createdAt: ahora + 7);
-    expect((await publicar(cProv, privado))[2], isTrue);
+            listPrivate, otherProvider.privateKey, otherProvider.publicKey),
+        createdAt: now + 7);
+    expect((await publish(cProv, private))[2], isTrue);
 
-    // REQ: solo la aserción vigente sobre Ana; filtros por
-    // #d (sujeto), #p (hint) y #k (tipo NIP-73 de 30385).
-    var r = await pedir(cLector, 'q1', {
+    // REQ: only the current assertion over Ana; filters by
+    // #d (subject), #p (hint) and #k (30385 NIP-73 type).
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [30382],
       '#d': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [sobreAnaV2.id]);
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']), [envelopeAnaV2.id]);
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [30383, 30384, 30385]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {sobreNota.id, sobreArticulo.id, sobreLibro.id});
-    r = await pedir(cLector, 'q3', {
+    expect(r.events.map((e) => e['id']).toSet(),
+        {envelopeNote.id, envelopeArticle.id, envelopeBook.id});
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [30385],
       '#k': ['isbn']
     });
-    expect(r.eventos.map((e) => e['id']), [sobreLibro.id]);
-    r = await pedir(cLector, 'q4', {
+    expect(r.events.map((e) => e['id']), [envelopeBook.id]);
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [10040],
-      'authors': [ana.publicKey, otroProveedor.publicKey]
+      'authors': [ana.publicKey, otherProvider.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {proveedores.id, privado.id});
-    final servidoPrivado = r.eventos.firstWhere((e) => e['id'] == privado.id);
+    expect(r.events.map((e) => e['id']).toSet(), {providers.id, private.id});
+    final servedPrivate = r.events.firstWhere((e) => e['id'] == private.id);
     expect(
-        decryptFromNip44(servidoPrivado['content'] as String,
-            otroProveedor.privateKey, otroProveedor.publicKey),
-        listaPrivada);
-    print('REQ: reemplazo vigente, #d/#k exactos, 10040 '
+        decryptFromNip44(servedPrivate['content'] as String,
+            otherProvider.privateKey, otherProvider.publicKey),
+        listPrivate);
+    print('REQ: current replacement, exact #d/#k, 10040 '
         'público y privado descifra');
 
-    // Forma inválida: no entra ni se guarda.
-    final invalidos = <(String, int, List<List<String>>, String)>[
+    // Invalid shape: neither gets in nor is stored.
+    final invalid = <(String, int, List<List<String>>, String)>[
       (
         '30382 sin d',
         30382,
@@ -230,7 +230,7 @@ void main() {
         'followers en 30383',
         30383,
         [
-          ['d', nota.id],
+          ['d', note.id],
           ['followers', '1']
         ],
         ''
@@ -249,7 +249,7 @@ void main() {
         30382,
         [
           ['d', ana.publicKey],
-          ['p', proveedor.publicKey],
+          ['p', provider.publicKey],
           ['rank', '1']
         ],
         ''
@@ -315,7 +315,7 @@ void main() {
         '10040 kind malo',
         10040,
         [
-          ['30386:rank', proveedor.publicKey, 'wss://x.example.com']
+          ['30386:rank', provider.publicKey, 'wss://x.example.com']
         ],
         ''
       ),
@@ -323,7 +323,7 @@ void main() {
         '10040 tag de otro kind',
         10040,
         [
-          ['30383:followers', proveedor.publicKey, 'wss://x.example.com']
+          ['30383:followers', provider.publicKey, 'wss://x.example.com']
         ],
         ''
       ),
@@ -339,7 +339,7 @@ void main() {
         '10040 relay http',
         10040,
         [
-          ['30382:rank', proveedor.publicKey, 'https://x.example.com']
+          ['30382:rank', provider.publicKey, 'https://x.example.com']
         ],
         ''
       ),
@@ -347,7 +347,7 @@ void main() {
         '10040 sin relay',
         10040,
         [
-          ['30382:rank', proveedor.publicKey]
+          ['30382:rank', provider.publicKey]
         ],
         ''
       ),
@@ -355,8 +355,8 @@ void main() {
         '10040 duplicada',
         10040,
         [
-          ['30382:rank', proveedor.publicKey, 'wss://x.example.com'],
-          ['30382:rank', proveedor.publicKey, 'wss://x.example.com'],
+          ['30382:rank', provider.publicKey, 'wss://x.example.com'],
+          ['30382:rank', provider.publicKey, 'wss://x.example.com'],
         ],
         ''
       ),
@@ -364,31 +364,31 @@ void main() {
         '10040 lista en texto plano',
         10040,
         [],
-        listaPrivada,
+        listPrivate,
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, kind, tags, content) = invalidos[i];
-      final ev = Event.create(proveedor,
-          kind: kind, content: content, tags: tags, createdAt: ahora + 20 + i);
-      final ok = await publicar(cProv, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-85'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, kind, tags, content) = invalid[i];
+      final ev = Event.create(provider,
+          kind: kind, content: content, tags: tags, createdAt: now + 20 + i);
+      final ok = await publish(cProv, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-85'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q5', {
+    r = await reqUntilEose(cReader, 'q5', {
       'kinds': [30382, 30383, 30384, 30385, 10040]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {
-      sobreAnaV2.id,
-      sobreNota.id,
-      sobreArticulo.id,
-      sobreLibro.id,
-      proveedores.id,
-      privado.id,
+    expect(r.events.map((e) => e['id']).toSet(), {
+      envelopeAnaV2.id,
+      envelopeNote.id,
+      envelopeArticle.id,
+      envelopeBook.id,
+      providers.id,
+      private.id,
     });
-    print('guardados solo los 6 válidos vigentes');
+    print('only the 6 current valid ones stored');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

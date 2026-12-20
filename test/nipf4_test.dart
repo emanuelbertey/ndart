@@ -1,82 +1,82 @@
-/// Test NIP-F4 por WebSocket: el podcast (su propio par de
-/// claves) publica metadata 10154 con autores p host/editor
-/// y websites, la edita y reemplaza (la vieja no pisa);
-/// episodio 54 con dos audios (con y sin media type) en
-/// vivo y por REQ; el autor declara authored 10064 y una
-/// oyente favoritos 10054 con p+url, consultables por `#p`.
-/// Rechazos sin guardar ni pisar el válido: 10154 sin
-/// title/image/description, duplicados, image/website no
-/// http(s), website/autor repetidos, rol fuera de
-/// host/cohost/editor, p no hex64 y content no vacío; 54
-/// sin title/audio, audio no http(s)/repetido y media type
-/// que no es audio/*; 10064 con url o p repetido/no hex64;
-/// 10054 con url rota o ítem repetido. NIP-11 declara F4
-/// en extensiones (no 65/66).
+/// NIP-F4 test over WebSocket: the podcast (its own key
+/// pair) publishes metadata 10154 with p host/editor authors
+/// and websites, edits it and replaces (the old one does not clobber);
+/// episode 54 with two audios (with and without media type) live
+/// and by REQ; the author declares authored 10064 and a
+/// listener favorites 10054 with p+url, queryable by `#p`.
+/// Rejections without storing or clobbering the valid: 10154 without
+/// title/image/description, duplicates, non-http(s)
+/// image/website, repeated website/author, role outside
+/// host/cohost/editor, non-hex64 p and non-empty content; 54
+/// without title/audio, non-http(s)/repeated audio and media type
+/// that is not audio/*; 10064 with url or repeated/non-hex64 p;
+/// 10054 with broken url or repeated item. NIP-11 declares F4
+/// in extensions (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-F4: podcast 10154, episodio 54, listas 10064/10054', () async {
-    final rt = await levantar();
+  test('NIP-F4: podcast 10154, episode 54, lists 10064/10054', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final podcast = NostrKeys.generate();
-    final autora = NostrKeys.generate();
+    final author = NostrKeys.generate();
     final editor = NostrKeys.generate();
-    final oyente = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cPodcast = await rt.conectar();
-    final cAutora = await rt.conectar();
-    final cOyente = await rt.conectar();
-    final cLector = await rt.conectar();
+    final listener = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cPodcast = await rt.connect();
+    final cAuthor = await rt.connect();
+    final cListener = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'vivo',
       {
         'kinds': [54, 10154]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    List<List<String>> tagsMeta(String titulo) => [
-          ['title', titulo],
+    List<List<String>> tagsMeta(String title) => [
+          ['title', title],
           ['image', 'https://example.com/portada.jpg'],
           ['description', 'Charlas de relay y mate.'],
           ['website', 'https://example.com'],
           ['website', 'https://example.org/podcast'],
-          ['p', autora.publicKey, 'host'],
+          ['p', author.publicKey, 'host'],
           ['p', editor.publicKey, 'editor'],
         ];
     final meta = Event.create(podcast,
         kind: 10154,
         content: '',
         tags: tagsMeta('Relay y Mate'),
-        createdAt: ahora);
-    expect((await publicar(cPodcast, meta))[2], isTrue);
-    var m = await cLector.siguiente();
+        createdAt: now);
+    expect((await publish(cPodcast, meta))[2], isTrue);
+    var m = await cReader.next();
     expect(m[0], 'EVENT');
     expect(m[2]['id'], meta.id);
 
-    // Edición: mismo autor+kind reemplaza; la vieja no pisa.
+    // Edit: same author+kind replaces; the old one does not clobber.
     final meta2 = Event.create(podcast,
         kind: 10154,
         content: '',
         tags: tagsMeta('Relay y Mate II'),
-        createdAt: ahora + 10);
-    expect((await publicar(cPodcast, meta2))[2], isTrue);
-    expect((await cLector.siguiente())[2]['id'], meta2.id);
-    final metaVieja = Event.create(podcast,
+        createdAt: now + 10);
+    expect((await publish(cPodcast, meta2))[2], isTrue);
+    expect((await cReader.next())[2]['id'], meta2.id);
+    final metaOld = Event.create(podcast,
         kind: 10154,
         content: '',
         tags: tagsMeta('Viejo'),
-        createdAt: ahora + 5);
-    // La vieja no pisa ni se difunde (reemplazable NIP-01).
-    expect((await publicar(cPodcast, metaVieja))[2], isTrue);
+        createdAt: now + 5);
+    // The old one neither clobbers nor is broadcast (replaceable NIP-01).
+    expect((await publish(cPodcast, metaOld))[2], isTrue);
 
-    final episodio = Event.create(podcast,
+    final episode = Event.create(podcast,
         kind: 54,
         content: '# Episodio 1\nNotas del episodio.',
         tags: [
@@ -87,52 +87,52 @@ void main() {
           ['audio', 'https://example.com/ep1.ogg', 'audio/ogg; codecs=opus'],
           ['t', 'nostr'],
         ],
-        createdAt: ahora + 20);
-    expect((await publicar(cPodcast, episodio))[2], isTrue);
-    m = await cLector.siguiente();
-    expect(m[2]['id'], episodio.id);
-    cLector.enviar(['CLOSE', 'vivo']);
+        createdAt: now + 20);
+    expect((await publish(cPodcast, episode))[2], isTrue);
+    m = await cReader.next();
+    expect(m[2]['id'], episode.id);
+    cReader.send(['CLOSE', 'vivo']);
 
-    // La autora se declara autora (cruce que hace el cliente)
-    // y la oyente lo marca favorito con p + url.
-    final authored = Event.create(autora,
+    // The author declares herself author (crossing the client does)
+    // and the listener marks it favorite with p + url.
+    final authored = Event.create(author,
         kind: 10064,
         content: '',
         tags: [
           ['p', podcast.publicKey]
         ],
-        createdAt: ahora + 30);
-    expect((await publicar(cAutora, authored))[2], isTrue);
-    final favoritos = Event.create(oyente,
+        createdAt: now + 30);
+    expect((await publish(cAuthor, authored))[2], isTrue);
+    final favorites = Event.create(listener,
         kind: 10054,
         content: '',
         tags: [
           ['p', podcast.publicKey],
           ['url', 'https://example.com/feed.xml'],
         ],
-        createdAt: ahora + 31);
-    expect((await publicar(cOyente, favoritos))[2], isTrue);
+        createdAt: now + 31);
+    expect((await publish(cListener, favorites))[2], isTrue);
 
-    var pedido = await pedir(cLector, 'meta', {
+    var request = await reqUntilEose(cReader, 'meta', {
       'kinds': [10154],
       'authors': [podcast.publicKey]
     });
-    expect(pedido.eventos.map((e) => e['id']), [meta2.id]);
-    pedido = await pedir(cLector, 'eps', {
+    expect(request.events.map((e) => e['id']), [meta2.id]);
+    request = await reqUntilEose(cReader, 'eps', {
       'kinds': [54],
       'authors': [podcast.publicKey]
     });
-    expect(pedido.eventos.map((e) => e['id']), [episodio.id]);
-    pedido = await pedir(cLector, 'listas', {
+    expect(request.events.map((e) => e['id']), [episode.id]);
+    request = await reqUntilEose(cReader, 'listas', {
       'kinds': [10054, 10064],
       '#p': [podcast.publicKey]
     });
-    expect(pedido.eventos.map((e) => e['id']).toSet(),
-        {authored.id, favoritos.id});
-    print('F4: metadata reemplaza, episodio y listas por #p OK');
+    expect(request.events.map((e) => e['id']).toSet(),
+        {authored.id, favorites.id});
+    print('F4: metadata replaces, episode and lists by #p OK');
 
-    // Rechazos: no se guardan ni pisan la metadata válida.
-    final invalidos = <(String, NostrKeys, int, String, List<List<String>>)>[
+    // Rejections: neither stored nor clobbering the valid metadata.
+    final invalid = <(String, NostrKeys, int, String, List<List<String>>)>[
       (
         '10154 sin title',
         podcast,
@@ -183,7 +183,7 @@ void main() {
           ['title', 'A'],
           ['image', 'https://example.com/p.jpg'],
           ['description', 'x'],
-          ['p', autora.publicKey, 'productor'],
+          ['p', author.publicKey, 'productor'],
         ]
       ),
       (
@@ -193,7 +193,7 @@ void main() {
         '',
         [
           ...tagsMeta('A'),
-          ['p', autora.publicKey, 'cohost'],
+          ['p', author.publicKey, 'cohost'],
         ]
       ),
       (
@@ -208,7 +208,7 @@ void main() {
           ['p', 'abc', 'host'],
         ]
       ),
-      ('10154 content no vacío', podcast, 10154, 'hola', tagsMeta('A')),
+      ('10154 content not empty', podcast, 10154, 'hola', tagsMeta('A')),
       (
         '54 sin title',
         podcast,
@@ -260,7 +260,7 @@ void main() {
       ),
       (
         '10064 con url',
-        autora,
+        author,
         10064,
         '',
         [
@@ -269,7 +269,7 @@ void main() {
       ),
       (
         '10064 p repetido',
-        autora,
+        author,
         10064,
         '',
         [
@@ -279,7 +279,7 @@ void main() {
       ),
       (
         '10064 p no hex64',
-        autora,
+        author,
         10064,
         '',
         [
@@ -288,7 +288,7 @@ void main() {
       ),
       (
         '10054 url rota',
-        oyente,
+        listener,
         10054,
         '',
         [
@@ -297,7 +297,7 @@ void main() {
       ),
       (
         '10054 ítem repetido',
-        oyente,
+        listener,
         10054,
         '',
         [
@@ -306,25 +306,25 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, claves, kind, content, tags) = invalidos[i];
-      final ev = Event.create(claves,
-          kind: kind, content: content, tags: tags, createdAt: ahora + 100 + i);
-      final ok = await publicar(cPodcast, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-F4'), reason: nombre);
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, keys, kind, content, tags) = invalid[i];
+      final ev = Event.create(keys,
+          kind: kind, content: content, tags: tags, createdAt: now + 100 + i);
+      final ok = await publish(cPodcast, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-F4'), reason: name);
     }
-    print('F4: ${invalidos.length} rechazos sin guardar');
+    print('F4: ${invalid.length} rejections without storing');
 
-    pedido = await pedir(cLector, 'meta2', {
+    request = await reqUntilEose(cReader, 'meta2', {
       'kinds': [10154],
       'authors': [podcast.publicKey]
     });
-    expect(pedido.eventos.map((e) => e['id']), [meta2.id]);
-    pedido = await pedir(cLector, 'eps2', {
+    expect(request.events.map((e) => e['id']), [meta2.id]);
+    request = await reqUntilEose(cReader, 'eps2', {
       'kinds': [54]
     });
-    expect(pedido.eventos.map((e) => e['id']), [episodio.id]);
+    expect(request.events.map((e) => e['id']), [episode.id]);
 
     final info = await rt.info11();
     print('supported_nip_extensions: '

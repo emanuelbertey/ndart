@@ -1,7 +1,7 @@
-/// Test NIP-42 por WebSocket: pedir 1059 sin auth dispara
-/// desafío AUTH + CLOSED auth-required; responder kind 22242
-/// firmado con challenge+relay autentica; challenge falso y
-/// AUTH vencido se rechazan. NIP-11 declara 42.
+/// NIP-42 test over WebSocket: asking 1059 without auth triggers
+/// AUTH challenge + CLOSED auth-required; answering kind 22242
+/// signed with challenge+relay authenticates; fake challenge and
+/// expired AUTH are rejected. NIP-11 declares 42.
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,78 +11,78 @@ import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
-import 'cliente_ws.dart';
+import 'ws_client.dart';
 
-Event auth(NostrKeys claves, String desafio, {int? createdAt}) =>
-    Event.create(claves, kind: 22242, content: '', createdAt: createdAt, tags: [
+Event auth(NostrKeys keys, String challenge, {int? createdAt}) =>
+    Event.create(keys, kind: 22242, content: '', createdAt: createdAt, tags: [
       ['relay', 'ws://127.0.0.1'],
-      ['challenge', desafio],
+      ['challenge', challenge],
     ]);
 
 void main() {
-  test('NIP-42: autenticación con desafío', () async {
+  test('NIP-42: authentication with challenge', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nip42_test');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(almacen);
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final relay = RelayNostr(store);
     await relay.listen(port: 0);
     final ws = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
-    final cliente = ClienteWs(ws);
+    final client = WsClient(ws);
     final ana = NostrKeys.generate();
 
-    // Sin auth: desafío + CLOSED auth-required.
-    cliente.enviar([
+    // Without auth: challenge + CLOSED auth-required.
+    client.send([
       'REQ',
       'dm',
       {
         'kinds': [1059]
       }
     ]);
-    final desafioMsg = await cliente.siguiente();
-    print('desafío -> $desafioMsg');
-    expect(desafioMsg[0], 'AUTH');
-    final desafio = desafioMsg[1] as String;
-    expect(desafio.length, 64);
-    final cerrado = await cliente.siguiente();
-    expect(cerrado[0], 'CLOSED');
-    expect(cerrado[2], startsWith('auth-required:'));
+    final challengeMsg = await client.next();
+    print('challenge -> $challengeMsg');
+    expect(challengeMsg[0], 'AUTH');
+    final challenge = challengeMsg[1] as String;
+    expect(challenge.length, 64);
+    final closed = await client.next();
+    expect(closed[0], 'CLOSED');
+    expect(closed[2], startsWith('auth-required:'));
 
-    // Challenge falso: OK false.
-    cliente.enviar(['AUTH', auth(ana, '00' * 32).toJson()]);
-    var ok = await cliente.siguiente();
-    print('auth falso -> $ok');
+    // Fake challenge: OK false.
+    client.send(['AUTH', auth(ana, '00' * 32).toJson()]);
+    var ok = await client.next();
+    print('fake auth -> $ok');
     expect(ok[0], 'OK');
     expect(ok[2], isFalse);
 
-    // Vencido: OK false.
-    final vencido = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 3600;
-    cliente.enviar(['AUTH', auth(ana, desafio, createdAt: vencido).toJson()]);
-    ok = await cliente.siguiente();
+    // Expired: OK false.
+    final expired = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 3600;
+    client.send(['AUTH', auth(ana, challenge, createdAt: expired).toJson()]);
+    ok = await client.next();
     expect(ok[2], isFalse, reason: '$ok');
 
-    // Correcto: OK true y ya puede pedir 1059 (vacío, EOSE).
-    cliente.enviar(['AUTH', auth(ana, desafio).toJson()]);
-    ok = await cliente.siguiente();
-    print('auth bueno -> $ok');
+    // Correct: OK true and can now ask 1059 (empty, EOSE).
+    client.send(['AUTH', auth(ana, challenge).toJson()]);
+    ok = await client.next();
+    print('good auth -> $ok');
     expect(ok[2], isTrue, reason: '$ok');
-    cliente.enviar([
+    client.send([
       'REQ',
       'dm',
       {
         'kinds': [1059]
       }
     ]);
-    expect((await cliente.siguiente())[0], 'EOSE');
+    expect((await client.next())[0], 'EOSE');
 
     final http = HttpClient();
-    final respuesta =
+    final response =
         await (await http.get('127.0.0.1', relay.port, '/')).close();
-    final info = jsonDecode(await respuesta.transform(utf8.decoder).join());
+    final info = jsonDecode(await response.transform(utf8.decoder).join());
     print('NIP-11 supported_nips: ${info['supported_nips']}');
     expect(info['supported_nips'], contains(42));
 
     await ws.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 }

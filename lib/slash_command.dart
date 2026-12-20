@@ -62,11 +62,11 @@ bool _isValidScope(String value) {
     case 'author':
       return _hex64.hasMatch(rest);
     case 'tag':
-      final corte2 = rest.indexOf(':');
-      final name = corte2 < 0 ? rest : rest.substring(0, corte2);
+      final colon = rest.indexOf(':');
+      final name = colon < 0 ? rest : rest.substring(0, colon);
       if (!_noWhitespace.hasMatch(name)) return false;
       // With a value: non-empty (a bare tag:h: bounds nothing).
-      return corte2 < 0 || rest.substring(corte2 + 1).isNotEmpty;
+      return colon < 0 || rest.substring(colon + 1).isNotEmpty;
     default:
       return false;
   }

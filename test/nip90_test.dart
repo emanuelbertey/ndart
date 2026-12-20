@@ -1,63 +1,63 @@
-/// Test NIP-90 por WebSocket: Data Vending Machines (pedido
-/// 5001 con i/param/output/bid/relays/p, feedback 7000
-/// processing y payment-required con amount+bolt11, resultado
-/// 6001 = pedido+1000 con e/p/request firmado coherente e i
-/// original, pedido encadenado con i job/event/url, pedido y
-/// resultado cifrados sin filtrar i/param en claro), en vivo
-/// y por REQ `#e`/`#p`. Rechazos sin guardar: i sin tipo o
-/// con tipo/url/id malos, output no MIME o duplicado, param
-/// sin valor, bid no entero, relays no ws o repetido, p no
-/// hex o repetido, content sin cifrar, cifrado sin p / con
-/// i en claro / payload malo, encrypted con elementos,
-/// resultado sin e/p, dos p, request no JSON / kind que no
-/// es pedido+1000 / id que no coincide, amount cero o
-/// bolt11 malo, resultado vacío o cifrado con i, feedback
-/// sin status, status desconocido y payment-required sin
-/// amount. NIP-11 declara 90 (no 65/66).
+/// NIP-90 test over WebSocket: Data Vending Machines (request
+/// 5001 with i/param/output/bid/relays/p, feedback 7000
+/// processing and payment-required with amount+bolt11, result
+/// 6001 = request+1000 with coherent signed e/p/request and original
+/// i, chained request with i job/event/url, encrypted request and
+/// result without leaking i/param in clear), live
+/// and by REQ `#e`/`#p`. Rejections without storing: i without type or
+/// with bad type/url/id, non-MIME or duplicate output, param
+/// without value, non-integer bid, non-ws or repeated relays, non-hex
+/// or repeated p, unencrypted content, encrypted without p / with
+/// i in clear / bad payload, encrypted with elements,
+/// result without e/p, two p, non-JSON request / kind that is not
+/// request+1000 / non-matching id, zero amount or
+/// bad bolt11, empty result or encrypted with i, feedback
+/// without status, unknown status and payment-required without
+/// amount. NIP-11 declares 90 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 String _payloadNip04() =>
     '${base64Encode(List.filled(32, 7))}?iv=${base64Encode(List.filled(16, 3))}';
 
 void main() {
-  test('NIP-90: DVM pedido/feedback/resultado', () async {
-    final rt = await levantar();
+  test('NIP-90: DVM request/feedback/result', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final ana = NostrKeys.generate(); // cliente
-    final beto = NostrKeys.generate(); // proveedor
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final ana = NostrKeys.generate(); // client
+    final beto = NostrKeys.generate(); // provider
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'vivo',
       {
         'kinds': [5001, 5002, 5003, 6001, 6003, 7000]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    final validos = <Event>[];
-    Future<void> publicaValido(dynamic cliente, Event ev, String nombre) async {
-      final ok = await publicar(cliente, ev);
-      expect(ok[2], isTrue, reason: '$nombre: $ok');
-      final m = await cLector.siguiente();
-      expect(m[0], 'EVENT', reason: nombre);
-      expect(m[2]['id'], ev.id, reason: nombre);
-      validos.add(ev);
-      print('en vivo $nombre');
+    final valid = <Event>[];
+    Future<void> publicValid(dynamic client, Event ev, String name) async {
+      final ok = await publish(client, ev);
+      expect(ok[2], isTrue, reason: '$name: $ok');
+      final m = await cReader.next();
+      expect(m[0], 'EVENT', reason: name);
+      expect(m[2]['id'], ev.id, reason: name);
+      valid.add(ev);
+      print('live $name');
     }
 
-    // Pedido de resumen 5001 con todas las formas de tag.
-    final pedido = Event.create(ana,
+    // Summarization request 5001 with every tag shape.
+    final request = Event.create(ana,
         kind: 5001,
         content: '',
         tags: [
@@ -70,23 +70,23 @@ void main() {
           ['p', beto.publicKey],
           ['t', 'bitcoin'],
         ],
-        createdAt: ahora);
-    await publicaValido(cAna, pedido, 'pedido 5001 completo');
+        createdAt: now);
+    await publicValid(cAna, request, 'pedido 5001 completo');
 
-    // Feedback processing y payment-required con amount.
-    await publicaValido(
+    // Feedback processing and payment-required with amount.
+    await publicValid(
         cBeto,
         Event.create(beto,
             kind: 7000,
             content: '',
             tags: [
               ['status', 'processing'],
-              ['e', pedido.id, rt.url],
+              ['e', request.id, rt.url],
               ['p', ana.publicKey],
             ],
-            createdAt: ahora + 1),
+            createdAt: now + 1),
         'feedback processing');
-    await publicaValido(
+    await publicValid(
         cBeto,
         Event.create(beto,
             kind: 7000,
@@ -94,88 +94,88 @@ void main() {
             tags: [
               ['status', 'payment-required', 'pagá para seguir'],
               ['amount', '10000', 'lnbc100n1p0exampleinvoice'],
-              ['e', pedido.id],
+              ['e', request.id],
               ['p', ana.publicKey],
             ],
-            createdAt: ahora + 2),
+            createdAt: now + 2),
         'feedback payment-required');
 
-    // Resultado 6001 = 5001+1000 con request firmado.
-    final resultado = Event.create(beto,
+    // Result 6001 = 5001+1000 with signed request.
+    final outcome = Event.create(beto,
         kind: 6001,
         content: 'Resumen en una línea.',
         tags: [
-          ['request', jsonEncode(pedido.toJson())],
-          ['e', pedido.id, rt.url],
+          ['request', jsonEncode(request.toJson())],
+          ['e', request.id, rt.url],
           ['i', 'https://example.com/articulo', 'url'],
           ['p', ana.publicKey],
           ['amount', '10000'],
         ],
-        createdAt: ahora + 3);
-    await publicaValido(cBeto, resultado, 'resultado 6001 con request');
+        createdAt: now + 3);
+    await publicValid(cBeto, outcome, 'resultado 6001 con request');
 
-    // Pedido encadenado: entrada job al resultado anterior y
-    // entrada event a otro evento.
-    await publicaValido(
+    // Chained request: job input to the previous result and
+    // event input to another event.
+    await publicValid(
         cAna,
         Event.create(ana,
             kind: 5002,
             content: '',
             tags: [
-              ['i', resultado.id, 'job', rt.url],
-              ['i', pedido.id, 'event', rt.url, 'original'],
+              ['i', outcome.id, 'job', rt.url],
+              ['i', request.id, 'event', rt.url, 'original'],
               ['param', 'target-lang', 'en'],
             ],
-            createdAt: ahora + 4),
+            createdAt: now + 4),
         'pedido 5002 encadenado job/event');
 
-    // Pedido cifrado: payload en content, p al proveedor, sin
-    // i/param en claro. Resultado cifrado sin i.
-    final pedidoCifrado = Event.create(ana,
+    // Encrypted request: payload in content, p to the provider, without
+    // i/param in clear. Encrypted result without i.
+    final requestEncrypted = Event.create(ana,
         kind: 5003,
         content: _payloadNip04(),
         tags: [
           ['p', beto.publicKey],
           ['encrypted'],
         ],
-        createdAt: ahora + 5);
-    await publicaValido(cAna, pedidoCifrado, 'pedido 5003 cifrado');
-    await publicaValido(
+        createdAt: now + 5);
+    await publicValid(cAna, requestEncrypted, 'pedido 5003 cifrado');
+    await publicValid(
         cBeto,
         Event.create(beto,
             kind: 6003,
             content: _payloadNip04(),
             tags: [
-              ['e', pedidoCifrado.id],
+              ['e', requestEncrypted.id],
               ['p', ana.publicKey],
               ['encrypted'],
             ],
-            createdAt: ahora + 6),
+            createdAt: now + 6),
         'resultado 6003 cifrado');
-    cLector.enviar(['CLOSE', 'vivo']);
+    cReader.send(['CLOSE', 'vivo']);
 
-    var r = await pedir(cLector, 'q1', {
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [5001, 5002, 5003, 6001, 6003, 7000]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        validos.map((e) => e.id).toSet());
-    // Por #e al pedido: los dos feedback y el resultado.
-    r = await pedir(cLector, 'q2', {
-      '#e': [pedido.id]
+    expect(r.events.map((e) => e['id']).toSet(),
+        valid.map((e) => e.id).toSet());
+    // By #e to the request: the two feedback and the result.
+    r = await reqUntilEose(cReader, 'q2', {
+      '#e': [request.id]
     });
-    expect(r.eventos.map((e) => e['kind']).toSet(), {6001, 7000});
-    expect(r.eventos, hasLength(3));
-    // Por #p al proveedor: pedidos dirigidos a él.
-    r = await pedir(cLector, 'q3', {
+    expect(r.events.map((e) => e['kind']).toSet(), {6001, 7000});
+    expect(r.events, hasLength(3));
+    // By #p to the provider: requests directed to him.
+    r = await reqUntilEose(cReader, 'q3', {
       '#p': [beto.publicKey]
     });
-    expect(r.eventos.map((e) => e['kind']).toSet(), {5001, 5003});
-    print('REQ DVM: ${validos.length}; #e pedido 3; #p proveedor 2');
+    expect(r.events.map((e) => e['kind']).toSet(), {5001, 5003});
+    print('REQ DVM: ${valid.length}; #e request 3; #p provider 2');
 
-    // Rechazos: (nombre, kind, content, tags).
-    final ePedido = ['e', pedido.id];
+    // Rejections: (name, kind, content, tags).
+    final eRequest = ['e', request.id];
     final pAna = ['p', ana.publicKey];
-    final invalidos = <(String, int, String, List<List<String>>)>[
+    final invalid = <(String, int, String, List<List<String>>)>[
       (
         'i sin tipo',
         5001,
@@ -213,7 +213,7 @@ void main() {
         5001,
         '',
         [
-          ['i', pedido.id, 'job', 'https://example.com']
+          ['i', request.id, 'job', 'https://example.com']
         ]
       ),
       (
@@ -290,7 +290,7 @@ void main() {
           ['p', beto.publicKey],
         ]
       ),
-      ('content sin cifrar', 5001, 'resumí esto', []),
+      ('unencrypted content', 5001, 'resumí esto', []),
       (
         'cifrado sin p',
         5001,
@@ -327,7 +327,7 @@ void main() {
           ['encrypted', 'si'],
         ]
       ),
-      ('resultado sin e', 6001, 'ok', [pAna]),
+      ('result without e', 6001, 'ok', [pAna]),
       (
         'resultado e no hex',
         6001,
@@ -337,13 +337,13 @@ void main() {
           pAna,
         ]
       ),
-      ('resultado sin p', 6001, 'ok', [ePedido]),
+      ('result without p', 6001, 'ok', [eRequest]),
       (
         'resultado dos p',
         6001,
         'ok',
         [
-          ePedido,
+          eRequest,
           pAna,
           ['p', beto.publicKey],
         ]
@@ -354,7 +354,7 @@ void main() {
         'ok',
         [
           ['request', 'no-json'],
-          ePedido,
+          eRequest,
           pAna,
         ]
       ),
@@ -363,8 +363,8 @@ void main() {
         6002,
         'ok',
         [
-          ['request', jsonEncode(pedido.toJson())],
-          ePedido,
+          ['request', jsonEncode(request.toJson())],
+          eRequest,
           pAna,
         ]
       ),
@@ -373,7 +373,7 @@ void main() {
         6001,
         'ok',
         [
-          ['request', jsonEncode(pedido.toJson())],
+          ['request', jsonEncode(request.toJson())],
           ['e', 'a' * 64],
           pAna,
         ]
@@ -383,7 +383,7 @@ void main() {
         6001,
         'ok',
         [
-          ePedido,
+          eRequest,
           pAna,
           ['amount', '0'],
         ]
@@ -393,31 +393,31 @@ void main() {
         6001,
         'ok',
         [
-          ePedido,
+          eRequest,
           pAna,
           ['amount', '1000', 'factura'],
         ]
       ),
-      ('resultado vacío', 6001, '', [ePedido, pAna]),
+      ('empty result', 6001, '', [eRequest, pAna]),
       (
         'resultado cifrado con i',
         6001,
         _payloadNip04(),
         [
-          ePedido,
+          eRequest,
           pAna,
           ['encrypted'],
           ['i', 'secreto'],
         ]
       ),
-      ('feedback sin status', 7000, '', [ePedido, pAna]),
+      ('feedback without status', 7000, '', [eRequest, pAna]),
       (
         'feedback status desconocido',
         7000,
         '',
         [
           ['status', 'casi'],
-          ePedido,
+          eRequest,
           pAna,
         ]
       ),
@@ -427,7 +427,7 @@ void main() {
         '',
         [
           ['status', 'payment-required'],
-          ePedido,
+          eRequest,
           pAna,
         ]
       ),
@@ -441,22 +441,22 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, kind, content, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, kind, content, tags) = invalid[i];
       final ev = Event.create(beto,
-          kind: kind, content: content, tags: tags, createdAt: ahora + 100 + i);
-      final ok = await publicar(cBeto, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-90'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          kind: kind, content: content, tags: tags, createdAt: now + 100 + i);
+      final ok = await publish(cBeto, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-90'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q4', {
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [5001, 5002, 5003, 6001, 6002, 6003, 7000]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        validos.map((e) => e.id).toSet());
-    print('guardados solo los ${validos.length} válidos');
+    expect(r.events.map((e) => e['id']).toSet(),
+        valid.map((e) => e.id).toSet());
+    print('only the ${valid.length} valid ones stored');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

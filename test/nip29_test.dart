@@ -1,45 +1,45 @@
-/// Test NIP-29 grupos por WebSocket: create-group 9007 privado/
-/// restringido/cerrado, metadata 39000-39003 firmada por el relay,
-/// no-miembro no escribe ni lee, join cerrado rechazado, invitación
-/// 9009 de un solo uso, chat kind 9 en vivo solo a miembros,
-/// moderator solo borra (9005), edit-metadata 9002, previous
-/// desconocido rechazado, pins 9010→39005, leave 9022, metadata
-/// falsa rechazada y delete-group 9008 que purga. NIP-11 declara 29.
+/// NIP-29 groups test over WebSocket: create-group 9007 private/
+/// restricted/closed, metadata 39000-39003 signed by the relay,
+/// non-member neither writes nor reads, closed join rejected, single-use
+/// 9009 invitation, kind 9 chat live only to members,
+/// moderator only deletes (9005), edit-metadata 9002, unknown
+/// previous rejected, pins 9010→39005, leave 9022, fake
+/// metadata rejected and delete-group 9008 purging. NIP-11 declares 29.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-29: grupo gestionado con membresía y roles', () async {
-    final rt = await levantar();
+  test('NIP-29: managed group with membership and roles', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate(); // admin
-    final beto = NostrKeys.generate(); // miembro por invitación
+    final beto = NostrKeys.generate(); // member by invitation
     final carla = NostrKeys.generate(); // moderator
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     var dt = 0;
-    Event ev(NostrKeys quien, int kind, String contenido,
+    Event ev(NostrKeys who, int kind, String content,
             List<List<String>> tags) =>
-        Event.create(quien,
+        Event.create(who,
             kind: kind,
-            content: contenido,
+            content: content,
             tags: tags,
-            createdAt: ahora + (dt++));
-    const grupo = 'mate-club';
+            createdAt: now + (dt++));
+    const group = 'mate-club';
     List<List<String>> h([List<List<String>> extra = const []]) => [
-          ['h', grupo],
+          ['h', group],
           ...extra,
         ];
 
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cCarla = await rt.conectar();
-    await autenticar(cAna, ana);
-    await autenticar(cBeto, beto);
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cCarla = await rt.connect();
+    await authenticate(cAna, ana);
+    await authenticate(cBeto, beto);
 
-    final crear = ev(
+    final createGroup = ev(
         ana,
         9007,
         '',
@@ -51,39 +51,39 @@ void main() {
           ['closed'],
           ['supported_kinds', '9', '1'],
         ]));
-    final okCrear = await publicar(cAna, crear);
-    print('create-group: $okCrear');
-    expect(okCrear[2], isTrue);
+    final okCreate = await publish(cAna, createGroup);
+    print('create-group: $okCreate');
+    expect(okCreate[2], isTrue);
 
-    // Metadata firmada por el relay (self), no por Ana.
-    var r = await pedir(await rt.conectar(), 'meta', {
+    // Metadata signed by the relay (self), not by Ana.
+    var r = await reqUntilEose(await rt.connect(), 'meta', {
       'kinds': [39000, 39001, 39002, 39003],
       'authors': [rt.identity.publicKey],
-      '#d': [grupo],
+      '#d': [group],
     });
-    final porKind = {for (final e in r.eventos) e['kind'] as int: e};
-    print('metadata kinds: ${porKind.keys.toList()..sort()}');
-    expect(porKind.keys.toSet(), {39000, 39001, 39002, 39003});
-    expect(porKind[39000]!['tags'], contains(equals(['name', 'Mate Club'])));
-    expect(porKind[39000]!['tags'], contains(equals(['private'])));
-    expect(porKind[39001]!['tags'],
+    final byKind = {for (final e in r.events) e['kind'] as int: e};
+    print('metadata kinds: ${byKind.keys.toList()..sort()}');
+    expect(byKind.keys.toSet(), {39000, 39001, 39002, 39003});
+    expect(byKind[39000]!['tags'], contains(equals(['name', 'Mate Club'])));
+    expect(byKind[39000]!['tags'], contains(equals(['private'])));
+    expect(byKind[39001]!['tags'],
         contains(equals(['p', ana.publicKey, 'admin'])));
-    expect(porKind[39002]!['tags'], contains(equals(['p', ana.publicKey])));
-    expect(porKind[39003]!['tags'].toString(), contains('moderator'));
+    expect(byKind[39002]!['tags'], contains(equals(['p', ana.publicKey])));
+    expect(byKind[39003]!['tags'].toString(), contains('moderator'));
 
-    // No-miembro: no escribe (restricted) y join cerrado sin código no.
-    final chatAjeno = ev(beto, 9, 'hola sin ser miembro', h());
-    var ok = await publicar(cBeto, chatAjeno);
-    print('chat no-miembro: $ok');
+    // Non-member: does not write (restricted) and closed join without code no.
+    final chatForeign = ev(beto, 9, 'hola sin ser miembro', h());
+    var ok = await publish(cBeto, chatForeign);
+    print('non-member chat: $ok');
     expect(ok[2], isFalse);
     expect(ok[3], contains('restricted:'));
-    ok = await publicar(cBeto, ev(beto, 9021, 'quiero entrar', h()));
-    print('join cerrado sin código: $ok');
+    ok = await publish(cBeto, ev(beto, 9021, 'quiero entrar', h()));
+    print('closed join without code: $ok');
     expect(ok[2], isFalse);
     expect(ok[3], contains('cerrado'));
 
-    // Invitación de un solo uso; el código no se sirve por REQ.
-    ok = await publicar(
+    // Single-use invitation; the code is not served by REQ.
+    ok = await publish(
         cAna,
         ev(
             ana,
@@ -93,13 +93,13 @@ void main() {
               ['code', 'secreto-123']
             ])));
     expect(ok[2], isTrue);
-    r = await pedir(await rt.conectar(), 'invites', {
+    r = await reqUntilEose(await rt.connect(), 'invites', {
       'kinds': [9009],
-      '#h': [grupo],
+      '#h': [group],
     });
-    expect(r.eventos, isEmpty, reason: 'el código no se guarda en claro');
+    expect(r.events, isEmpty, reason: 'the code is not stored in clear');
 
-    ok = await publicar(
+    ok = await publish(
         cBeto,
         ev(
             beto,
@@ -108,9 +108,9 @@ void main() {
             h([
               ['code', 'secreto-123']
             ])));
-    print('join con invitación: $ok');
+    print('join with invitation: $ok');
     expect(ok[2], isTrue);
-    ok = await publicar(
+    ok = await publish(
         cCarla,
         ev(
             carla,
@@ -119,44 +119,44 @@ void main() {
             h([
               ['code', 'secreto-123']
             ])));
-    expect(ok[2], isFalse, reason: 'invitación ya usada');
+    expect(ok[2], isFalse, reason: 'invitation already used');
 
-    // Ana escucha el grupo en vivo (autenticada, miembro).
-    cAna.enviar([
+    // Ana listens to the group live (authenticated, member).
+    cAna.send([
       'REQ',
       'grupo-vivo',
       {
         'kinds': [9],
-        '#h': [grupo]
+        '#h': [group]
       }
     ]);
-    expect((await cAna.siguiente())[0], 'EOSE');
-    // Carla anónima se suscribe pero el privado no le llega ni en
-    // historial: EOSE sin eventos.
-    final cAnon = await rt.conectar();
-    cAnon.enviar([
+    expect((await cAna.next())[0], 'EOSE');
+    // Anonymous Carla subscribes but the private stuff reaches her neither in
+    // history: EOSE without events.
+    final cAnon = await rt.connect();
+    cAnon.send([
       'REQ',
       'grupo-anon',
       {
         'kinds': [9, 9000, 9002],
-        '#h': [grupo]
+        '#h': [group]
       }
     ]);
-    // Hay eventos privados ocultos: AUTH + EOSE con pista auth
-    // (NIP-67), pero ningún EVENT del grupo.
-    expect((await cAnon.siguiente())[0], 'AUTH');
-    final eoseAnon = await cAnon.siguiente();
+    // There are hidden private events: AUTH + EOSE with auth hint
+    // (NIP-67), but no group EVENT.
+    expect((await cAnon.next())[0], 'AUTH');
+    final eoseAnon = await cAnon.next();
     expect(eoseAnon[0], 'EOSE');
     expect(eoseAnon[2], contains('auth'));
 
     final chatBeto = ev(beto, 9, 'hola grupo, soy beto', h());
-    expect((await publicar(cBeto, chatBeto))[2], isTrue);
-    final vivo = await cAna.siguiente();
-    print('en vivo grupo: ${vivo[2]['content']}');
-    expect(vivo[2]['id'], chatBeto.id);
+    expect((await publish(cBeto, chatBeto))[2], isTrue);
+    final live = await cAna.next();
+    print('live group: ${live[2]['content']}');
+    expect(live[2]['id'], chatBeto.id);
 
-    // previous desconocido y kind no soportado: rechazados.
-    ok = await publicar(
+    // Unknown previous and unsupported kind: rejected.
+    ok = await publish(
         cBeto,
         ev(
             beto,
@@ -167,7 +167,7 @@ void main() {
             ])));
     expect(ok[2], isFalse);
     expect(ok[3], contains('previous'));
-    ok = await publicar(
+    ok = await publish(
         cBeto,
         ev(
             beto,
@@ -179,9 +179,9 @@ void main() {
     expect(ok[2], isFalse);
     expect(ok[3], contains('supported_kinds'));
 
-    // Carla entra como moderator por put-user de la admin; no
-    // puede editar metadata, sí borrar el mensaje de Beto.
-    ok = await publicar(
+    // Carla enters as moderator by admin put-user; cannot
+    // edit metadata, can delete Beto message.
+    ok = await publish(
         cAna,
         ev(
             ana,
@@ -191,7 +191,7 @@ void main() {
               ['p', carla.publicKey, 'moderator']
             ])));
     expect(ok[2], isTrue);
-    ok = await publicar(
+    ok = await publish(
         cCarla,
         ev(
             carla,
@@ -202,7 +202,7 @@ void main() {
             ])));
     print('edit-metadata moderator: $ok');
     expect(ok[2], isFalse);
-    ok = await publicar(
+    ok = await publish(
         cCarla,
         ev(
             carla,
@@ -213,16 +213,16 @@ void main() {
             ])));
     print('delete-event moderator: $ok');
     expect(ok[2], isTrue);
-    r = await pedir(cBeto, 'tras-borrado', {
+    r = await reqUntilEose(cBeto, 'tras-borrado', {
       'kinds': [9],
-      '#h': [grupo],
+      '#h': [group],
     });
-    expect(r.eventos, isEmpty, reason: 'mensaje borrado del grupo');
+    expect(r.events, isEmpty, reason: 'group message deleted');
 
-    // Admin edita metadata (estado completo) y fija un pin.
-    final notaAna = ev(ana, 1, 'nota fijada del grupo', h());
-    expect((await publicar(cAna, notaAna))[2], isTrue);
-    ok = await publicar(
+    // Admin edits metadata (full state) and sets a pin.
+    final noteAna = ev(ana, 1, 'nota fijada del grupo', h());
+    expect((await publish(cAna, noteAna))[2], isTrue);
+    ok = await publish(
         cAna,
         ev(
             ana,
@@ -237,66 +237,66 @@ void main() {
               ['supported_kinds', '9', '1'],
             ])));
     expect(ok[2], isTrue);
-    ok = await publicar(
+    ok = await publish(
         cAna,
         ev(
             ana,
             9010,
             '',
             h([
-              ['e', notaAna.id]
+              ['e', noteAna.id]
             ])));
     expect(ok[2], isTrue);
-    r = await pedir(await rt.conectar(), 'meta2', {
+    r = await reqUntilEose(await rt.connect(), 'meta2', {
       'kinds': [39000, 39005],
-      '#d': [grupo],
+      '#d': [group],
     });
-    final meta2 = {for (final e in r.eventos) e['kind'] as int: e};
+    final meta2 = {for (final e in r.events) e['kind'] as int: e};
     expect(meta2[39000]!['tags'], contains(equals(['name', 'Mate Club 2'])));
-    expect(meta2[39005]!['tags'], contains(equals(['e', notaAna.id])));
+    expect(meta2[39005]!['tags'], contains(equals(['e', noteAna.id])));
 
-    // Metadata falsa firmada por un usuario: rechazada.
-    ok = await publicar(
+    // Fake metadata signed by a user: rejected.
+    ok = await publish(
         cBeto,
         ev(beto, 39000, '', [
-          ['d', grupo],
+          ['d', group],
           ['name', 'Falso'],
         ]));
     expect(ok[2], isFalse);
     expect(ok[3], contains('solo lo firma el relay'));
 
-    // Beto se va: deja de ser miembro y ya no escribe.
-    ok = await publicar(cBeto, ev(beto, 9022, 'me voy', h()));
+    // Beto leaves: stops being a member and no longer writes.
+    ok = await publish(cBeto, ev(beto, 9022, 'me voy', h()));
     print('leave: $ok');
     expect(ok[2], isTrue);
-    ok = await publicar(cBeto, ev(beto, 9, 'sigo acá?', h()));
+    ok = await publish(cBeto, ev(beto, 9, 'sigo acá?', h()));
     expect(ok[2], isFalse);
-    r = await pedir(await rt.conectar(), 'miembros', {
+    r = await reqUntilEose(await rt.connect(), 'miembros', {
       'kinds': [39002],
-      '#d': [grupo],
+      '#d': [group],
     });
-    final miembros = [
-      for (final t in r.eventos.single['tags'] as List)
+    final members = [
+      for (final t in r.events.single['tags'] as List)
         if ((t as List)[0] == 'p') t[1]
     ];
-    print('miembros finales: $miembros');
-    expect(miembros, containsAll([ana.publicKey, carla.publicKey]));
-    expect(miembros, isNot(contains(beto.publicKey)));
+    print('final members: $members');
+    expect(members, containsAll([ana.publicKey, carla.publicKey]));
+    expect(members, isNot(contains(beto.publicKey)));
 
-    // Delete-group purga historia y metadata.
-    cAna.enviar(['CLOSE', 'grupo-vivo']);
-    ok = await publicar(cAna, ev(ana, 9008, '', h()));
+    // Delete-group purges history and metadata.
+    cAna.send(['CLOSE', 'grupo-vivo']);
+    ok = await publish(cAna, ev(ana, 9008, '', h()));
     print('delete-group: $ok');
     expect(ok[2], isTrue);
-    r = await pedir(await rt.conectar(), 'tras-delete', {
-      '#h': [grupo],
+    r = await reqUntilEose(await rt.connect(), 'tras-delete', {
+      '#h': [group],
     });
-    expect(r.eventos, isEmpty);
-    r = await pedir(await rt.conectar(), 'meta-borrada', {
+    expect(r.events, isEmpty);
+    r = await reqUntilEose(await rt.connect(), 'meta-borrada', {
       'kinds': [39000, 39001, 39002, 39003, 39005],
-      '#d': [grupo],
+      '#d': [group],
     });
-    expect(r.eventos, isEmpty);
+    expect(r.events, isEmpty);
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

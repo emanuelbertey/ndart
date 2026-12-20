@@ -1,7 +1,7 @@
-/// Test NIP-C7 por WebSocket: chat kind 9 entre usuarios,
-/// respuesta con tag q, historial kinds[9], filtro #q (respuestas
-/// a un padre), filtro #h (canal), difusión en vivo, rechazo de
-/// kind 9 vacío y de tag q mal formado, declaración C7 en NIP-11.
+/// NIP-C7 test over WebSocket: kind 9 chat between users,
+/// reply with q tag, kinds[9] history, #q filter (replies
+/// to a parent), #h filter (channel), live broadcast, rejection of
+/// empty kind 9 and malformed q tag, C7 declaration in NIP-11.
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,40 +11,40 @@ import 'package:ndart/event.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
-import 'cliente_ws.dart';
+import 'ws_client.dart';
 
 void main() {
-  test('NIP-C7: chat kind 9 con respuestas q y canal h', () async {
+  test('NIP-C7: kind 9 chat with q replies and h channel', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nipc7_test');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(almacen);
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final relay = RelayNostr(store);
     await relay.listen(port: 0);
     final url = 'ws://127.0.0.1:${relay.port}';
-    final ana = ClienteWs(await WebSocket.connect(url));
-    final beto = ClienteWs(await WebSocket.connect(url));
-    final clavesAna = NostrKeys.generate();
-    final clavesBeto = NostrKeys.generate();
+    final ana = WsClient(await WebSocket.connect(url));
+    final beto = WsClient(await WebSocket.connect(url));
+    final keysAna = NostrKeys.generate();
+    final keysBeto = NostrKeys.generate();
 
-    Future<List<dynamic>> publicar(ClienteWs c, Event e) async {
-      c.enviar(['EVENT', e.toJson()]);
-      return c.siguiente();
+    Future<List<dynamic>> publish(WsClient c, Event e) async {
+      c.send(['EVENT', e.toJson()]);
+      return c.next();
     }
 
-    Future<List<Map>> pedir(ClienteWs c, String id, Map filtro) async {
-      c.enviar(['REQ', id, filtro]);
-      final eventos = <Map>[];
+    Future<List<Map>> reqUntilEose(WsClient c, String id, Map filter) async {
+      c.send(['REQ', id, filter]);
+      final events = <Map>[];
       while (true) {
-        final m = await c.siguiente();
+        final m = await c.next();
         if (m[0] == 'EOSE') break;
         expect(m[0], 'EVENT', reason: '$m');
-        eventos.add(m[2] as Map);
+        events.add(m[2] as Map);
       }
-      c.enviar(['CLOSE', id]);
-      return eventos;
+      c.send(['CLOSE', id]);
+      return events;
     }
 
-    // Beto escucha el chat en vivo, solo kind 9 del canal general.
-    beto.enviar([
+    // Beto listens to the chat live, only kind 9 from the general channel.
+    beto.send([
       'REQ',
       'chat',
       {
@@ -52,81 +52,81 @@ void main() {
         '#h': ['general']
       }
     ]);
-    expect((await beto.siguiente())[0], 'EOSE');
+    expect((await beto.next())[0], 'EOSE');
 
-    final hola = Event.create(clavesAna, kind: 9, content: 'hola chat', tags: [
+    final hello = Event.create(keysAna, kind: 9, content: 'hola chat', tags: [
       ['h', 'general']
     ]);
-    expect((await publicar(ana, hola))[2], isTrue);
-    final enVivo = await beto.siguiente();
-    expect(enVivo[0], 'EVENT');
-    expect((enVivo[2] as Map)['content'], 'hola chat');
-    print('en vivo kind 9: ${(enVivo[2] as Map)['content']}');
+    expect((await publish(ana, hello))[2], isTrue);
+    final liveReceived = await beto.next();
+    expect(liveReceived[0], 'EVENT');
+    expect((liveReceived[2] as Map)['content'], 'hola chat');
+    print('live kind 9: ${(liveReceived[2] as Map)['content']}');
 
-    // Respuesta C7: otro kind 9 citando al padre con tag q.
-    final respuesta = Event.create(clavesBeto,
+    // C7 reply: another kind 9 quoting the parent with q tag.
+    final response = Event.create(keysBeto,
         kind: 9,
         content: 'nostr:nevent1ejemplo\nhola ana',
         tags: [
           ['h', 'general'],
-          ['q', hola.id, url, clavesAna.publicKey],
+          ['q', hello.id, url, keysAna.publicKey],
         ]);
-    // Beto también recibe su propio mensaje por la suscripción;
-    // el OK y el EVENT pueden llegar en cualquier orden.
-    beto.enviar(['EVENT', respuesta.toJson()]);
-    final mensajes = [await beto.siguiente(), await beto.siguiente()];
-    expect(mensajes.any((m) => m[0] == 'OK' && m[2] == true), isTrue,
-        reason: '$mensajes');
+    // Beto also receives his own message through the subscription;
+    // the OK and the EVENT can arrive in any order.
+    beto.send(['EVENT', response.toJson()]);
+    final messages = [await beto.next(), await beto.next()];
+    expect(messages.any((m) => m[0] == 'OK' && m[2] == true), isTrue,
+        reason: '$messages');
     expect(
-        mensajes
-            .any((m) => m[0] == 'EVENT' && (m[2] as Map)['id'] == respuesta.id),
+        messages
+            .any((m) => m[0] == 'EVENT' && (m[2] as Map)['id'] == response.id),
         isTrue,
-        reason: '$mensajes');
-    print('respuesta q a ${hola.id.substring(0, 8)} aceptada y difundida');
+        reason: '$messages');
+    print('q reply to ${hello.id.substring(0, 8)} accepted and broadcast');
 
-    // Otro canal no se mezcla.
-    final otro =
-        Event.create(clavesAna, kind: 9, content: 'canal privado', tags: [
+    // Another channel does not mix.
+    final other =
+        Event.create(keysAna, kind: 9, content: 'canal privado', tags: [
       ['h', 'privado']
     ]);
-    expect((await publicar(ana, otro))[2], isTrue);
+    expect((await publish(ana, other))[2], isTrue);
 
-    // Historial del canal y respuestas a un padre por #q.
-    final historial = await pedir(ana, 'hist', {
+    // Channel history and replies to a parent by #q.
+    final history = await reqUntilEose(ana, 'hist', {
       'kinds': [9],
       '#h': ['general']
     });
-    expect(historial.map((e) => e['content']),
+    expect(history.map((e) => e['content']),
         containsAll(['hola chat', 'nostr:nevent1ejemplo\nhola ana']));
-    expect(historial.length, 2);
-    print('historial #h=general: ${historial.map((e) => e['content'])}');
+    expect(history.length, 2);
+    print('history #h=general: ${history.map((e) => e['content'])}');
 
-    final respuestas = await pedir(ana, 'resp', {
+    final responses = await reqUntilEose(ana, 'resp', {
       'kinds': [9],
-      '#q': [hola.id]
+      '#q': [hello.id]
     });
-    expect(respuestas.map((e) => e['id']), [respuesta.id]);
-    print('filtro #q -> ${respuestas.length} respuesta');
+    expect(responses.map((e) => e['id']), [response.id]);
+    print('filter #q -> ${responses.length} reply');
 
-    // Rechazos C7: vacío y q mal formado.
-    final vacio = Event.create(clavesAna, kind: 9, content: '   ');
-    final okVacio = await publicar(ana, vacio);
-    expect(okVacio[2], isFalse, reason: '$okVacio');
-    print('kind 9 vacío -> $okVacio');
+    // C7 rejections: empty and malformed q.
+    final empty = Event.create(keysAna, kind: 9, content: '   ');
+    final okEmpty = await publish(ana, empty);
+    expect(okEmpty[2], isFalse, reason: '$okEmpty');
+    print('empty kind 9 -> $okEmpty');
 
-    final qMalo =
-        Event.create(clavesAna, kind: 9, content: 'respuesta rota', tags: [
+    final qBad =
+        Event.create(keysAna, kind: 9, content: 'respuesta rota', tags: [
       ['q', 'no-es-hex']
     ]);
-    final okQMalo = await publicar(ana, qMalo);
-    expect(okQMalo[2], isFalse, reason: '$okQMalo');
-    print('tag q mal formado -> $okQMalo');
+    final okQBad = await publish(ana, qBad);
+    expect(okQBad[2], isFalse, reason: '$okQBad');
+    print('malformed q tag -> $okQBad');
 
-    // NIP-11: supported_nips numérico sin C7, extensión aparte.
+    // NIP-11: numeric supported_nips without C7, separate extension.
     final http = HttpClient();
-    final pedido = await http.get('127.0.0.1', relay.port, '/');
+    final request = await http.get('127.0.0.1', relay.port, '/');
     final info =
-        jsonDecode(await (await pedido.close()).transform(utf8.decoder).join());
+        jsonDecode(await (await request.close()).transform(utf8.decoder).join());
     print('NIP-11 supported_nips: ${info['supported_nips']} '
         'extensiones: ${info['supported_nip_extensions']}');
     expect(info['supported_nip_extensions'], contains('C7'));
@@ -134,7 +134,7 @@ void main() {
     await ana.ws.close();
     await beto.ws.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 }

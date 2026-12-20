@@ -479,7 +479,7 @@ String? _invalidPrivateReason(Event event, String Function(String) invalid) {
 /// re-encoding the NIP-04 payload: a full info event went
 /// from ~8.7 us to ~1.8 us, a 128-byte NIP-04 request with
 /// hint from ~6.3 to ~0.67 us and a 512-byte one from
-/// ~13.1 to ~1.4 us, AOT (.tmp/bench_wallet1858.dart,
+/// ~13.1 to ~1.4 us, AOT (external bench,
 /// which sweeps old against new over 257,297 cases
 /// including the whole BMP inside a hint and as `alt`).
 ///

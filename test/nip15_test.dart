@@ -1,52 +1,52 @@
-/// Test NIP-15 por WebSocket: puesto 30017 en vivo,
-/// producto 30018 (categorías t, filtro #t/#d), vidriera
-/// 30019, subasta 30020, oferta 1021 y confirmación 1022;
-/// edición del producto (mismo d) reemplaza. Rechazos sin
-/// guardar: d != id, puesto sin zonas / zona repetida /
-/// costo negativo, producto sin stall_id / precio negativo
-/// / quantity fraccionaria / imagen no http / t repetida,
-/// vidriera con merchant no hex64, subasta sin
-/// starting_bid / duration 0, oferta sin e / monto no
-/// entero, confirmación con un solo e / status inventado.
-/// NIP-11 declara 15 (no 65/66).
+/// NIP-15 test over WebSocket: stall 30017 live,
+/// product 30018 (t categories, #t/#d filter), showcase
+/// 30019, auction 30020, bid 1021 and confirmation 1022;
+/// product edit (same d) replaces. Rejections without
+/// storing: d != id, stall without zones / repeated zone /
+/// negative cost, product without stall_id / negative price
+/// / fractional quantity / non-http image / repeated t,
+/// showcase with non-hex64 merchant, auction without
+/// starting_bid / duration 0, bid without e / non-integer
+/// amount, confirmation with a single e / made-up status.
+/// NIP-11 declares 15 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-15: mercado puesto/producto/subasta', () async {
-    final rt = await levantar();
+  test('NIP-15: market stall/product/auction', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final comerciante = NostrKeys.generate();
-    final cliente = NostrKeys.generate();
-    final lector = await rt.conectar();
-    final cComerciante = await rt.conectar();
-    final cCliente = await rt.conectar();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final merchant = NostrKeys.generate();
+    final client = NostrKeys.generate();
+    final reader = await rt.connect();
+    final cMerchant = await rt.connect();
+    final cClient = await rt.connect();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    lector.enviar([
+    reader.send([
       'REQ',
       'vivo',
       {
         'kinds': [30017, 30018, 30019, 30020, 1021, 1022]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    Future<Event> enVivo(Event ev, dynamic conn) async {
-      expect((await publicar(conn, ev))[2], isTrue);
-      final m = await lector.siguiente();
+    Future<Event> liveReceived(Event ev, dynamic conn) async {
+      expect((await publish(conn, ev))[2], isTrue);
+      final m = await reader.next();
       expect(m[0], 'EVENT');
       expect(m[2]['id'], ev.id);
       return ev;
     }
 
-    final puesto = await enVivo(
-        Event.create(comerciante,
+    final position = await liveReceived(
+        Event.create(merchant,
             kind: 30017,
             content: jsonEncode({
               'id': 'puesto-mate',
@@ -70,16 +70,16 @@ void main() {
             tags: [
               ['d', 'puesto-mate']
             ],
-            createdAt: ahora),
-        cComerciante);
+            createdAt: now),
+        cMerchant);
 
-    Map<String, dynamic> productoJson(num precio) => {
+    Map<String, dynamic> productJson(num price) => {
           'id': 'mate-1',
           'stall_id': 'puesto-mate',
           'name': 'Mate de calabaza',
           'images': ['https://example.com/mate.jpg'],
           'currency': 'UYU',
-          'price': precio,
+          'price': price,
           'quantity': null,
           'specs': [
             ['material', 'calabaza']
@@ -88,99 +88,99 @@ void main() {
             {'id': 'uy', 'cost': 20}
           ]
         };
-    final producto = await enVivo(
-        Event.create(comerciante,
+    final product = await liveReceived(
+        Event.create(merchant,
             kind: 30018,
-            content: jsonEncode(productoJson(900)),
+            content: jsonEncode(productJson(900)),
             tags: [
               ['d', 'mate-1'],
               ['t', 'mate'],
               ['t', 'artesania'],
             ],
-            createdAt: ahora + 1),
-        cComerciante);
+            createdAt: now + 1),
+        cMerchant);
 
-    final vidriera = await enVivo(
-        Event.create(comerciante,
+    final showcase = await liveReceived(
+        Event.create(merchant,
             kind: 30019,
             content: jsonEncode({
               'name': 'Mercado rioplatense',
               'ui': {'theme': 'claro', 'darkMode': false},
-              'merchants': [comerciante.publicKey]
+              'merchants': [merchant.publicKey]
             }),
             tags: [
               ['d', 'mercado-1']
             ],
-            createdAt: ahora + 2),
-        cComerciante);
+            createdAt: now + 2),
+        cMerchant);
 
-    final subasta = await enVivo(
-        Event.create(comerciante,
+    final auction = await liveReceived(
+        Event.create(merchant,
             kind: 30020,
             content: jsonEncode({
               'id': 'mate-unico',
               'stall_id': 'puesto-mate',
               'name': 'Mate único firmado',
               'starting_bid': 10000,
-              'start_date': ahora,
+              'start_date': now,
               'duration': 86400,
             }),
             tags: [
               ['d', 'mate-unico']
             ],
-            createdAt: ahora + 3),
-        cComerciante);
+            createdAt: now + 3),
+        cMerchant);
 
-    final oferta = await enVivo(
-        Event.create(cliente,
+    final offer = await liveReceived(
+        Event.create(client,
             kind: 1021,
             content: '12000',
             tags: [
-              ['e', subasta.id]
+              ['e', auction.id]
             ],
-            createdAt: ahora + 4),
-        cCliente);
+            createdAt: now + 4),
+        cClient);
 
-    final confirmacion = await enVivo(
-        Event.create(comerciante,
+    final confirmation = await liveReceived(
+        Event.create(merchant,
             kind: 1022,
             content: jsonEncode({'status': 'winner'}),
             tags: [
-              ['e', oferta.id],
-              ['e', subasta.id],
+              ['e', offer.id],
+              ['e', auction.id],
             ],
-            createdAt: ahora + 5),
-        cComerciante);
-    lector.enviar(['CLOSE', 'vivo']);
+            createdAt: now + 5),
+        cMerchant);
+    reader.send(['CLOSE', 'vivo']);
 
-    // Editar el producto (mismo d, más nuevo) reemplaza.
-    final productoV2 = Event.create(comerciante,
+    // Editing the product (same d, newer) replaces.
+    final productV2 = Event.create(merchant,
         kind: 30018,
-        content: jsonEncode(productoJson(950)),
+        content: jsonEncode(productJson(950)),
         tags: [
           ['d', 'mate-1'],
           ['t', 'mate'],
         ],
-        createdAt: ahora + 6);
-    expect((await publicar(cComerciante, productoV2))[2], isTrue);
+        createdAt: now + 6);
+    expect((await publish(cMerchant, productV2))[2], isTrue);
 
-    var r = await pedir(lector, 'por-t', {
+    var r = await reqUntilEose(reader, 'por-t', {
       'kinds': [30018],
       '#t': ['mate']
     });
-    expect(r.eventos.map((e) => e['id']), [productoV2.id]);
-    r = await pedir(lector, 'por-d', {
+    expect(r.events.map((e) => e['id']), [productV2.id]);
+    r = await reqUntilEose(reader, 'por-d', {
       'kinds': [30017],
       '#d': ['puesto-mate']
     });
-    expect(r.eventos.map((e) => e['id']), [puesto.id]);
+    expect(r.events.map((e) => e['id']), [position.id]);
 
-    final invalidos = <(String, Event)>[];
-    var t = ahora + 10;
-    void mal(String nombre, int kind, Object content, List<List<String>> tags) {
-      invalidos.add((
-        nombre,
-        Event.create(comerciante,
+    final invalid = <(String, Event)>[];
+    var t = now + 10;
+    void bad(String name, int kind, Object content, List<List<String>> tags) {
+      invalid.add((
+        name,
+        Event.create(merchant,
             kind: kind,
             content: content is String ? content : jsonEncode(content),
             tags: tags,
@@ -188,7 +188,7 @@ void main() {
       ));
     }
 
-    mal('d distinto del id', 30017, {
+    bad('d different from the id', 30017, {
       'id': 'otro',
       'name': 'X',
       'currency': 'UYU',
@@ -202,7 +202,7 @@ void main() {
     }, [
       ['d', 'puesto-x']
     ]);
-    mal('puesto sin zonas', 30017, {
+    bad('stall without zones', 30017, {
       'id': 'p2',
       'name': 'X',
       'currency': 'UYU',
@@ -210,7 +210,7 @@ void main() {
     }, [
       ['d', 'p2']
     ]);
-    mal('zona repetida', 30017, {
+    bad('zona repetida', 30017, {
       'id': 'p3',
       'name': 'X',
       'currency': 'UYU',
@@ -229,7 +229,7 @@ void main() {
     }, [
       ['d', 'p3']
     ]);
-    mal('costo negativo', 30017, {
+    bad('costo negativo', 30017, {
       'id': 'p4',
       'name': 'X',
       'currency': 'UYU',
@@ -243,7 +243,7 @@ void main() {
     }, [
       ['d', 'p4']
     ]);
-    mal('producto sin stall_id', 30018, {
+    bad('product without stall_id', 30018, {
       'id': 'x1',
       'name': 'X',
       'currency': 'UYU',
@@ -251,7 +251,7 @@ void main() {
     }, [
       ['d', 'x1']
     ]);
-    mal('precio negativo', 30018, {
+    bad('precio negativo', 30018, {
       'id': 'x2',
       'stall_id': 'puesto-mate',
       'name': 'X',
@@ -260,7 +260,7 @@ void main() {
     }, [
       ['d', 'x2']
     ]);
-    mal('quantity fraccionaria', 30018, {
+    bad('quantity fraccionaria', 30018, {
       'id': 'x3',
       'stall_id': 'puesto-mate',
       'name': 'X',
@@ -270,7 +270,7 @@ void main() {
     }, [
       ['d', 'x3']
     ]);
-    mal('imagen no http', 30018, {
+    bad('image not http', 30018, {
       'id': 'x4',
       'stall_id': 'puesto-mate',
       'name': 'X',
@@ -280,7 +280,7 @@ void main() {
     }, [
       ['d', 'x4']
     ]);
-    mal('categoría repetida', 30018, {
+    bad('repeated category', 30018, {
       'id': 'x5',
       'stall_id': 'puesto-mate',
       'name': 'X',
@@ -291,19 +291,19 @@ void main() {
       ['t', 'mate'],
       ['t', 'mate'],
     ]);
-    mal('merchant no hex64', 30019, {
+    bad('merchant not hex64', 30019, {
       'merchants': ['no-es-pubkey']
     }, [
       ['d', 'mercado-x']
     ]);
-    mal('subasta sin starting_bid', 30020, {
+    bad('auction without starting_bid', 30020, {
       'id': 's1',
       'stall_id': 'puesto-mate',
       'name': 'X'
     }, [
       ['d', 's1']
     ]);
-    mal('duration cero', 30020, {
+    bad('duration cero', 30020, {
       'id': 's2',
       'stall_id': 'puesto-mate',
       'name': 'X',
@@ -312,45 +312,45 @@ void main() {
     }, [
       ['d', 's2']
     ]);
-    mal('oferta sin e', 1021, '500', []);
-    mal('oferta monto no entero', 1021, '12.5', [
-      ['e', subasta.id]
+    bad('offer without e', 1021, '500', []);
+    bad('offer non-integer amount', 1021, '12.5', [
+      ['e', auction.id]
     ]);
-    mal('confirmación un solo e', 1022, {
+    bad('confirmation single e', 1022, {
       'status': 'accepted'
     }, [
-      ['e', oferta.id]
+      ['e', offer.id]
     ]);
-    mal('status inventado', 1022, {
+    bad('status inventado', 1022, {
       'status': 'masomenos'
     }, [
-      ['e', oferta.id],
-      ['e', subasta.id],
+      ['e', offer.id],
+      ['e', auction.id],
     ]);
-    mal('content no JSON', 30018, 'no json', [
+    bad('content not JSON', 30018, 'no json', [
       ['d', 'x6']
     ]);
 
-    for (final (nombre, ev) in invalidos) {
-      final ok = await publicar(cComerciante, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-15'), reason: nombre);
+    for (final (name, ev) in invalid) {
+      final ok = await publish(cMerchant, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-15'), reason: name);
     }
 
-    r = await pedir(lector, 'todo', {
+    r = await reqUntilEose(reader, 'todo', {
       'kinds': [30017, 30018, 30019, 30020, 1021, 1022]
     });
     expect(
-        r.eventos.map((e) => e['id']).toSet(),
+        r.events.map((e) => e['id']).toSet(),
         {
-          puesto.id,
-          productoV2.id,
-          vidriera.id,
-          subasta.id,
-          oferta.id,
-          confirmacion.id
+          position.id,
+          productV2.id,
+          showcase.id,
+          auction.id,
+          offer.id,
+          confirmation.id
         },
-        reason: 'solo válidas, producto reemplazado (no $producto)');
+        reason: 'only valid ones, product replaced (not $product)');
 
     final info = await rt.info11();
     print('NIP-11 supported_nips: ${info['supported_nips']}');

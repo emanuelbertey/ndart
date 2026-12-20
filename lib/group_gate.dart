@@ -20,29 +20,29 @@ import 'group_tags.dart';
 /// the state LRU on every call — O(clients × tags) on the main
 /// thread even for non-group events (kind 1 with 2,000 tags
 /// and 100 clients: ~2.9 ms/event in the gate alone,
-/// banco/bench_porton_grupo.dart). Now each client only needs
+/// an external bench). Now each client only needs
 /// the membership test.
 bool Function(Set<String> authenticated) groupGate(Session session, Event e) {
   if (e.kind >= 39000 && e.kind <= 39005) {
     final d = groupTagValue(e, 'd');
     if (d == null) return (_) => true;
-    final estado = groupState(session, d);
-    if (estado == null || !estado.isHidden) return (_) => true;
-    final members = estado.members;
-    return (aut) => aut.any(members.contains);
+    final state = groupState(session, d);
+    if (state == null || !state.isHidden) return (_) => true;
+    final members = state.members;
+    return (authenticated) => authenticated.any(members.contains);
   }
   final h = groupTagValue(e, 'h');
   if (h == null) return (_) => true;
-  final estado = groupState(session, h);
-  if (estado == null || !estado.isPrivate) return (_) => true;
-  final members = estado.members;
+  final state = groupState(session, h);
+  if (state == null || !state.isPrivate) return (_) => true;
+  final members = state.members;
   // The target of a 9000/9001 does receive their own
   // addition/removal.
-  final destinatario =
+  final target =
       (e.kind == 9000 || e.kind == 9001) ? groupTagValue(e, 'p') : null;
-  return (aut) =>
-      aut.any(members.contains) ||
-      (destinatario != null && aut.contains(destinatario));
+  return (authenticated) =>
+      authenticated.any(members.contains) ||
+      (target != null && authenticated.contains(target));
 }
 
 /// Whether a connection authenticated as [authenticated] may
@@ -60,19 +60,19 @@ bool canReadGroup(Session session, Event e, Set<String> authenticated) =>
 /// candidate connection, so a private or hidden group never
 /// leaks to unauthenticated or non-member clients.
 void broadcastGroup(Session session, Event e) {
-  final porton = groupGate(session, e);
+  final gate = groupGate(session, e);
   // Event encoded once, prefix per subId (broadcast.dart).
   // Event encoded once, prefix per subId (broadcast.dart).
-  final textos = EventTexts(e);
+  final texts = EventTexts(e);
   // Only the kind/author candidates (indexes in session.dart);
   // the gate is tested once per candidate connection.
-  final pasaPorton = <WsConnection, bool>{};
+  final gateByConnection = <WsConnection, bool>{};
   for (final sub in session.candidates(e)) {
-    final pasa = pasaPorton.putIfAbsent(sub.ws,
-        () => porton(session.authenticated[sub.ws] ?? const <String>{}));
-    if (!pasa) continue;
+    final passes = gateByConnection.putIfAbsent(
+        sub.ws, () => gate(session.authenticated[sub.ws] ?? const <String>{}));
+    if (!passes) continue;
     if (sub.filters.any((f) => f.matches(e))) {
-      session.sendBytes(sub.ws, textos.bytesFor(sub.subId));
+      session.sendBytes(sub.ws, texts.bytesFor(sub.subId));
     }
   }
   session.onBroadcast?.call(e);

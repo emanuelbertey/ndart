@@ -16,8 +16,8 @@ import 'package:ndart/session_stats.dart';
 import 'package:ndart/sqlite_store.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
-import 'cliente_ws.dart';
+import 'relay_helper.dart';
+import 'ws_client.dart';
 
 void main() {
   test('report records total, added and distinct IPs', () {
@@ -71,15 +71,15 @@ void main() {
         identity: identity,
         consoleStatsInterval: const Duration(milliseconds: 300));
     await relay.listen(port: 0);
-    final clients = <ClienteWs>[];
+    final clients = <WsClient>[];
     try {
       // Two fake clients from the same IP: distinct IPs = 1.
       for (var i = 0; i < 2; i++) {
         clients.add(
-            ClienteWs(await WebSocket.connect('ws://127.0.0.1:${relay.port}')));
+            WsClient(await WebSocket.connect('ws://127.0.0.1:${relay.port}')));
       }
       final keys = NostrKeys.generate();
-      final ok = await publicar(
+      final ok = await publish(
           clients.first, Event.create(keys, kind: 1, content: 'hola'));
       expect(ok[2], isTrue);
       // A record with 1 event total, +1 since startup, 1 IP
@@ -95,7 +95,7 @@ void main() {
       expect(relay.session.stats.kindCounts[1], 1);
       expect(relay.session.stats.pubkeyCounts[keys.publicKey], 1);
       // After another event: total 2, +1 again.
-      final ok2 = await publicar(
+      final ok2 = await publish(
           clients.last, Event.create(keys, kind: 1, content: 'otro'));
       expect(ok2[2], isTrue);
       await _until(() => hasRecord(2, 1));

@@ -10,7 +10,7 @@ import 'package:ndart/keys.dart';
 import 'package:ndart/relay_config.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
   test('TOML private: default true, false, alias, invalid', () async {
@@ -31,77 +31,77 @@ void main() {
   });
 
   test('private=false: publish, REQ, COUNT and live without AUTH', () async {
-    final rt = await levantar(config: const RelayConfig(privateEvents: false));
+    final rt = await start(config: const RelayConfig(privateEvents: false));
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final sub = await rt.conectar();
-    final pub = await rt.conectar();
-    final anon = await rt.conectar();
+    final sub = await rt.connect();
+    final pub = await rt.connect();
+    final anon = await rt.connect();
 
     // Live subscription on a private kind, unauthenticated.
-    sub.enviar([
+    sub.send([
       'REQ',
       'live',
       {
         'kinds': [30078]
       }
     ]);
-    var m = await sub.siguiente();
+    var m = await sub.next();
     expect(m[0], 'EOSE');
 
     // App data accepted from its author without AUTH and
     // broadcast live to the unauthenticated subscriber.
-    final ajustes = Event.create(ana,
+    final settings = Event.create(ana,
         kind: 30078,
         content: jsonEncode({'tema': 'oscuro'}),
         tags: [
           ['d', 'miapp:ajustes']
         ],
         createdAt: now);
-    final ok = await publicar(pub, ajustes);
+    final ok = await publish(pub, settings);
     expect(ok[2], isTrue, reason: '$ok');
-    m = await sub.siguiente();
+    m = await sub.next();
     expect(m[0], 'EVENT');
-    expect((m[2] as Map)['id'], ajustes.id);
+    expect((m[2] as Map)['id'], settings.id);
 
     // Stored private event served and counted anonymously.
-    final r = await pedir(anon, 'q-anon', {
+    final r = await reqUntilEose(anon, 'q-anon', {
       'kinds': [30078]
     });
-    expect(r.eventos.map((e) => e['id']), [ajustes.id]);
-    anon.enviar([
+    expect(r.events.map((e) => e['id']), [settings.id]);
+    anon.send([
       'COUNT',
       'c-anon',
       {
         'kinds': [30078]
       }
     ]);
-    m = await anon.siguiente();
+    m = await anon.next();
     expect(m[0], 'COUNT');
     expect((m[2] as Map)['count'], 1);
   });
 
   test('private=true (default): same flow still needs AUTH', () async {
-    final rt = await levantar();
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final c = await rt.conectar();
-    final ajustes = Event.create(ana,
+    final c = await rt.connect();
+    final settings = Event.create(ana,
         kind: 30078,
         content: '{}',
         tags: [
           ['d', 'miapp:ajustes']
         ],
         createdAt: now);
-    final ok = await publicar(c, ajustes);
+    final ok = await publish(c, settings);
     expect(ok[2], isFalse);
     expect(ok[3], contains('auth-required'));
-    final r = await pedir(c, 'q-anon', {
+    final r = await reqUntilEose(c, 'q-anon', {
       'kinds': [30078]
     });
-    expect(r.eventos, isEmpty);
+    expect(r.events, isEmpty);
     expect(r.eose[0], 'CLOSED');
   });
 }

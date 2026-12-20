@@ -1,46 +1,46 @@
-/// Test NIP-24 por WebSocket: perfil kind 0 completo
-/// (display_name/website/banner/bot/birthday) llega en vivo y
-/// reemplaza al anterior; birthday parcial y campos deprecados
-/// displayName/username se aceptan; nota con tag t minúscula
-/// y r http(s) se consulta por #t; estado 30315 con r
-/// spotify: sigue entrando (sentido NIP-38). Rechazos sin
-/// guardar ni pisar el perfil válido: kind 0 no JSON / no
-/// objeto, campo texto no string, website/banner/picture no
-/// URL, bot no booleano, birthday no objeto / clave extra /
-/// mes 13 / 30 de febrero / año no entero, t con espacio /
-/// vacío, r no http(s). Hashtag con mayúsculas entra y se
-/// busca por #t en cualquier capitalización (regresión
-/// auditoría nostr.watch 2026-12-17). NIP-11 declara 24 (no 65/66).
+/// NIP-24 test over WebSocket: complete kind 0 profile
+/// (display_name/website/banner/bot/birthday) arrives live and
+/// replaces the previous one; partial birthday and deprecated fields
+/// displayName/username are accepted; note with lowercase t tag
+/// and http(s) r is queried by #t; status 30315 with r
+/// spotify: keeps getting in (NIP-38 sense). Rejections without
+/// storing or clobbering the valid profile: kind 0 non-JSON / non-
+/// object, text field non-string, website/banner/picture non-
+/// URL, bot non-boolean, birthday non-object / extra key /
+/// month 13 / February 30 / non-integer year, t with space /
+/// empty, r non-http(s). Hashtag with uppercase gets in and is
+/// searched by #t in any capitalization (nostr.watch audit
+/// regression 2026-12-17). NIP-11 declares 24 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-24: metadata kind 0 y tags t/r', () async {
-    final rt = await levantar();
+  test('NIP-24: kind 0 metadata and t/r tags', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'perfiles',
       {
         'kinds': [0]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // 1) Perfil completo con los campos extra de NIP-24.
-    final perfil = Event.create(ana,
+    // 1) Complete profile with the NIP-24 extra fields.
+    final profile = Event.create(ana,
         kind: 0,
         content: jsonEncode({
           'name': 'ana',
@@ -54,16 +54,16 @@ void main() {
           'nip05': 'ana@example.com',
           'campo_futuro': {'lo': 'que sea'},
         }),
-        createdAt: ahora);
-    expect((await publicar(cAna, perfil))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], perfil.id);
-    print('en vivo perfil: ${vivo[2]['content']}');
-    cLector.enviar(['CLOSE', 'perfiles']);
+        createdAt: now);
+    expect((await publish(cAna, profile))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], profile.id);
+    print('live profile: ${live[2]['content']}');
+    cReader.send(['CLOSE', 'perfiles']);
 
-    // 2) Birthday parcial (solo mes/día) y deprecados: entran.
-    final perfilBeto = Event.create(beto,
+    // 2) Partial birthday (only month/day) and deprecated: get in.
+    final profileBeto = Event.create(beto,
         kind: 0,
         content: jsonEncode({
           'name': 'beto',
@@ -72,48 +72,48 @@ void main() {
           'bot': true,
           'birthday': {'month': 12, 'day': 25},
         }),
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, perfilBeto))[2], isTrue);
+        createdAt: now + 1);
+    expect((await publish(cBeto, profileBeto))[2], isTrue);
 
-    // 3) Tags genéricos: t minúscula + r web en una nota.
-    final nota = Event.create(ana,
+    // 3) Generic tags: lowercase t + web r in a note.
+    final note = Event.create(ana,
         kind: 1,
         content: 'miren esto #nostr',
         tags: [
           ['t', 'nostr'],
           ['r', 'https://example.com/articulo'],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cAna, nota))[2], isTrue);
-    var r = await pedir(cLector, 'q1', {
+        createdAt: now + 2);
+    expect((await publish(cAna, note))[2], isTrue);
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [1],
       '#t': ['nostr']
     });
-    expect(r.eventos.map((e) => e['id']), [nota.id]);
-    print('nota por #t: ${r.eventos.length}');
+    expect(r.events.map((e) => e['id']), [note.id]);
+    print('note by #t: ${r.events.length}');
 
-    // 4) r con otro sentido (NIP-38): spotify: en 30315 entra.
-    final estado = Event.create(ana,
+    // 4) r with another sense (NIP-38): spotify: in 30315 gets in.
+    final state = Event.create(ana,
         kind: 30315,
         content: 'Intergalactic - Beastie Boys',
         tags: [
           ['d', 'music'],
           ['r', 'spotify:search:Intergalactic'],
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cAna, estado))[2], isTrue);
+        createdAt: now + 3);
+    expect((await publish(cAna, state))[2], isTrue);
 
-    // 5) Rechazos: no se guardan ni pisan el perfil de Ana.
-    final invalidos = <(String, int, String, List<List<String>>)>[
-      ('kind0 no JSON', 0, 'hola', []),
-      ('kind0 no objeto', 0, '["ana"]', []),
-      ('name no string', 0, '{"name": 42}', []),
-      ('display_name no string', 0, '{"display_name": true}', []),
-      ('website no URL', 0, '{"website": "example.com"}', []),
-      ('banner no http', 0, '{"banner": "ftp://example.com/b.jpg"}', []),
-      ('picture no URL', 0, '{"picture": "ana.png"}', []),
-      ('bot no booleano', 0, '{"bot": "si"}', []),
-      ('birthday no objeto', 0, '{"birthday": "1990-05-17"}', []),
+    // 5) Rejections: not stored nor clobber Ana profile.
+    final invalid = <(String, int, String, List<List<String>>)>[
+      ('kind0 not JSON', 0, 'hola', []),
+      ('kind0 not an object', 0, '["ana"]', []),
+      ('name not a string', 0, '{"name": 42}', []),
+      ('display_name not a string', 0, '{"display_name": true}', []),
+      ('website not a URL', 0, '{"website": "example.com"}', []),
+      ('banner not http', 0, '{"banner": "ftp://example.com/b.jpg"}', []),
+      ('picture not a URL', 0, '{"picture": "ana.png"}', []),
+      ('bot not boolean', 0, '{"bot": "si"}', []),
+      ('birthday not an object', 0, '{"birthday": "1990-05-17"}', []),
       (
         'birthday clave extra',
         0,
@@ -127,7 +127,7 @@ void main() {
         '{"birthday": {"year": 1990, "month": 2, "day": 30}}',
         []
       ),
-      ('birthday año no entero', 0, '{"birthday": {"year": 1990.5}}', []),
+      ('birthday non-integer year', 0, '{"birthday": {"year": 1990.5}}', []),
       (
         't con espacio',
         1,
@@ -161,45 +161,45 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, kind, content, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, kind, content, tags) = invalid[i];
       final ev = Event.create(ana,
-          kind: kind, content: content, tags: tags, createdAt: ahora + 10 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-24'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          kind: kind, content: content, tags: tags, createdAt: now + 10 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-24'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    // El perfil válido de Ana sigue siendo el guardado.
-    r = await pedir(cLector, 'q2', {
+    // Ana valid profile is still the stored one.
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [0],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [perfil.id]);
-    r = await pedir(cLector, 'q3', {
+    expect(r.events.map((e) => e['id']), [profile.id]);
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [1]
     });
-    expect(r.eventos.map((e) => e['id']), [nota.id]);
+    expect(r.events.map((e) => e['id']), [note.id]);
 
-    // 6) Hashtag con mayúsculas: entra (NIP-24 obliga al
-    // cliente, no a rechazar en el relay) y #t lo encuentra
-    // en minúscula y en mayúscula.
-    final notaMayus = Event.create(ana,
+    // 6) Hashtag with uppercase: gets in (NIP-24 obliges the
+    // client, not rejecting at the relay) and #t finds it
+    // in lowercase and uppercase.
+    final noteUpper = Event.create(ana,
         kind: 1,
         content: 'hola #Bitcoin',
         tags: [
           ['t', 'Bitcoin']
         ],
-        createdAt: ahora + 40);
-    expect((await publicar(cAna, notaMayus))[2], isTrue);
-    for (final valor in ['bitcoin', 'Bitcoin', 'BITCOIN']) {
-      r = await pedir(cLector, 'q-$valor', {
+        createdAt: now + 40);
+    expect((await publish(cAna, noteUpper))[2], isTrue);
+    for (final value in ['bitcoin', 'Bitcoin', 'BITCOIN']) {
+      r = await reqUntilEose(cReader, 'q-$value', {
         'kinds': [1],
-        '#t': [valor]
+        '#t': [value]
       });
-      expect(r.eventos.map((e) => e['id']), [notaMayus.id],
-          reason: '#t $valor');
+      expect(r.events.map((e) => e['id']), [noteUpper.id],
+          reason: '#t $value');
     }
 
     final info = await rt.info11();

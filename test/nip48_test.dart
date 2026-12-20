@@ -1,38 +1,38 @@
-/// Test NIP-48 por WebSocket: eventos puenteados con tag
-/// `proxy` en cualquier kind (ejemplo activitypub de la
-/// spec, atproto, rss con guid, web, protocolo custom y un
-/// artículo 30023), en vivo y por REQ; nota sin proxy entra
-/// igual (es un evento Nostr común). Rechazos sin guardar:
-/// proxy duplicado, forma distinta de 3 elementos,
-/// protocolo no token minúscula, e id que no cumple el
-/// formato de su protocolo. NIP-11 declara 48 (no 65/66).
+/// NIP-48 test over WebSocket: bridged events with `proxy`
+/// tag in any kind (spec activitypub example,
+/// atproto, rss with guid, web, custom protocol and a
+/// 30023 article), live and by REQ; note without proxy gets in
+/// anyway (it is a regular Nostr event). Rejections without storing:
+/// duplicate proxy, shape other than 3 elements,
+/// protocol not lowercase token, and id not meeting its
+/// protocol format. NIP-11 declares 48 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-48: proxy de eventos puenteados', () async {
-    final rt = await levantar();
+  test('NIP-48: bridged events proxy', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'vivo',
       {
         'kinds': [1, 30023]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // Ejemplo de la spec: objeto ActivityPub puenteado.
+    // Spec example: bridged ActivityPub object.
     final ap = Event.create(ana,
         kind: 1,
         content: "I'm vegan btw",
@@ -44,16 +44,16 @@ void main() {
             'activitypub'
           ],
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, ap))[2], isTrue);
-    var m = await cLector.siguiente();
+        createdAt: now);
+    expect((await publish(cAna, ap))[2], isTrue);
+    var m = await cReader.next();
     expect(m[0], 'EVENT');
     expect(m[2]['id'], ap.id);
     expect(m[2]['tags'], contains(equals(ap.tags.single)));
 
-    // Los demás protocolos de la tabla, con los ejemplos de
-    // la spec, más uno custom (la lista puede extenderse).
-    final otros = <(String, List<String>)>[
+    // The other table protocols, with the spec
+    // examples, plus a custom one (the list can be extended).
+    final others = <(String, List<String>)>[
       (
         'atproto',
         [
@@ -76,21 +76,21 @@ void main() {
       ('web', ['proxy', 'https://twitter.com/jack/status/20', 'web']),
       ('custom', ['proxy', '!evento123:ejemplo.org', 'matrix']),
     ];
-    final validos = <Event>[ap];
-    for (var i = 0; i < otros.length; i++) {
+    final valid = <Event>[ap];
+    for (var i = 0; i < others.length; i++) {
       final ev = Event.create(beto,
           kind: 1,
-          content: 'puenteado ${otros[i].$1}',
-          tags: [otros[i].$2],
-          createdAt: ahora + 1 + i);
-      expect((await publicar(cBeto, ev))[2], isTrue, reason: otros[i].$1);
-      m = await cLector.siguiente();
-      expect(m[2]['id'], ev.id, reason: otros[i].$1);
-      validos.add(ev);
+          content: 'puenteado ${others[i].$1}',
+          tags: [others[i].$2],
+          createdAt: now + 1 + i);
+      expect((await publish(cBeto, ev))[2], isTrue, reason: others[i].$1);
+      m = await cReader.next();
+      expect(m[2]['id'], ev.id, reason: others[i].$1);
+      valid.add(ev);
     }
 
-    // En otro kind igual: el proxy no es solo de kind 1.
-    final articulo = Event.create(ana,
+    // In another kind too: proxy is not only kind 1.
+    final article = Event.create(ana,
         kind: 30023,
         content: 'artículo puenteado',
         tags: [
@@ -98,30 +98,30 @@ void main() {
           ['title', 'Puenteado'],
           ['proxy', 'https://ejemplo.org/articulo/1', 'web'],
         ],
-        createdAt: ahora + 10);
-    expect((await publicar(cAna, articulo))[2], isTrue);
-    m = await cLector.siguiente();
-    expect(m[2]['id'], articulo.id);
-    validos.add(articulo);
-    cLector.enviar(['CLOSE', 'vivo']);
-    print('en vivo: activitypub/atproto/rss/web/custom '
+        createdAt: now + 10);
+    expect((await publish(cAna, article))[2], isTrue);
+    m = await cReader.next();
+    expect(m[2]['id'], article.id);
+    valid.add(article);
+    cReader.send(['CLOSE', 'vivo']);
+    print('live: activitypub/atproto/rss/web/custom '
         'y artículo 30023');
 
-    // Sin proxy entra igual: es un evento Nostr común.
-    final comun = Event.create(beto,
-        kind: 1, content: 'nota común', createdAt: ahora + 11);
-    expect((await publicar(cBeto, comun))[2], isTrue);
-    validos.add(comun);
+    // Without proxy gets in anyway: it is a regular Nostr event.
+    final common = Event.create(beto,
+        kind: 1, content: 'nota común', createdAt: now + 11);
+    expect((await publish(cBeto, common))[2], isTrue);
+    valid.add(common);
 
-    var r = await pedir(cLector, 'q1', {
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [1, 30023]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        validos.map((e) => e.id).toSet());
-    print('REQ kinds 1/30023: ${validos.length} guardados');
+    expect(r.events.map((e) => e['id']).toSet(),
+        valid.map((e) => e.id).toSet());
+    print('REQ kinds 1/30023: ${valid.length} stored');
 
-    // Forma inválida: no entra ni se guarda.
-    final invalidos = <(String, List<List<String>>)>[
+    // Invalid shape: neither gets in nor is stored.
+    final invalid = <(String, List<List<String>>)>[
       (
         'proxy duplicado',
         [
@@ -232,25 +232,25 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, tags) = invalid[i];
       final ev = Event.create(ana,
           kind: 1,
           content: 'puente roto',
           tags: tags,
-          createdAt: ahora + 20 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-48'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          createdAt: now + 20 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-48'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q2', {
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [1, 30023]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        validos.map((e) => e.id).toSet());
-    print('guardados solo los ${validos.length} válidos');
+    expect(r.events.map((e) => e['id']).toSet(),
+        valid.map((e) => e.id).toSet());
+    print('only the ${valid.length} valid ones stored');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

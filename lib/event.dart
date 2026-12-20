@@ -55,7 +55,7 @@ class Event {
   /// BIP-340 Schnorr signature over [id], lowercase hex.
   final String sig;
 
-  Set<String>? _nombresTags;
+  Set<String>? _cachedTagNames;
 
   /// Names of the tags present, built once per event and
   /// cached, so validators can bail out without scanning
@@ -66,29 +66,29 @@ class Event {
   /// `-`, expiration) used to run on every EVENT scanning
   /// the whole list even when their tag was absent: ~12
   /// full passes per event on the main thread, 185 µs at
-  /// the 2,000-tag cap (banco/bench_cadena_validacion.dart).
+  /// the 2,000-tag cap (external bench).
   /// With the set built once, each validator bails out
   /// immediately if its tag is absent; the event is
   /// immutable in practice (nobody mutates `tags` after
   /// creating it).
   Set<String> get tagNames {
-    var nombres = _nombresTags;
-    if (nombres != null) return nombres;
-    nombres = <String>{};
+    var names = _cachedTagNames;
+    if (names != null) return names;
+    names = <String>{};
     // Skip consecutive repeats: an event with 2,000 `e`
     // tags does not pay 2,000 set insertions.
-    String? anterior;
+    String? previous;
     for (final t in tags) {
-      if (t.isEmpty || t[0] == anterior) continue;
-      anterior = t[0];
-      nombres.add(t[0]);
+      if (t.isEmpty || t[0] == previous) continue;
+      previous = t[0];
+      names.add(t[0]);
     }
-    return _nombresTags = nombres;
+    return _cachedTagNames = names;
   }
 
-  /// Whether any tag is named [nombre]. Answered from the
+  /// Whether any tag is named [name]. Answered from the
   /// cached [tagNames] set, without scanning [tags].
-  bool hasTag(String nombre) => tagNames.contains(nombre);
+  bool hasTag(String name) => tagNames.contains(name);
 
   /// The event as a JSON-ready map, in NIP-01 wire format.
   Map<String, dynamic> toJson() => {
@@ -108,7 +108,7 @@ class Event {
   /// re-scanning it with `utf8.encode`. Live broadcast pays
   /// this once per event with at least one matching
   /// subscription (broadcast.dart). Measured AOT with
-  /// alternating rounds (.tmp/bench_broadcast_lib.dart):
+  /// alternating rounds (external bench):
   /// first `bytesFor` for a 3-tag note went ~7.9 -> ~2.8 µs,
   /// 10 KB ~71 -> ~34 µs, unicode ~6.0 -> ~2.3 µs and
   /// escapes ~6.8 -> ~2.2 µs. The JSON escaping matches
@@ -156,7 +156,7 @@ class Event {
   /// instead of walking the nested lists with the generic
   /// encoder. Storing an event pays this once per save
   /// (sqlite_storage.dart). Measured AOT with alternating
-  /// rounds (.tmp/bench_tagsjson_lib.dart): a 3-tag note
+  /// rounds (external bench): a 3-tag note
   /// went ~2.03 -> ~1.06 µs, 20 tags ~11.9 -> ~6.4 µs and
   /// escapes ~2.03 -> ~0.68 µs; a StringBuffer version and
   /// `String.fromCharCodes` were both slower. The escaping
@@ -195,7 +195,7 @@ class Event {
   /// capacity checks and reallocations per value. This
   /// runs for every EVENT, AUTH and embedded event on
   /// the main thread; measured AOT with alternating
-  /// rounds (.tmp/bench_fromjson_lib.dart), a typical
+  /// rounds (external bench), a typical
   /// 3-tag event went ~0.43 -> ~0.28 µs, 20 tags
   /// ~2.22 -> ~1.13 µs and 200 tags ~19.43 -> ~10.09 µs.
   /// The copies stay growable and independent of the
@@ -212,11 +212,11 @@ class Event {
           List<List<String>>.filled(rawTags.length, const [], growable: true);
       for (var i = 0; i < rawTags.length; i++) {
         final t = rawTags[i] as List;
-        final copia = List<String>.filled(t.length, '', growable: true);
+        final copy = List<String>.filled(t.length, '', growable: true);
         for (var k = 0; k < t.length; k++) {
-          copia[k] = t[k] as String;
+          copy[k] = t[k] as String;
         }
-        tags[i] = copia;
+        tags[i] = copy;
       }
       return Event(
         id: id,
@@ -244,7 +244,7 @@ class Event {
   /// NIP-01 escape, such as \u0001, stay verbatim as
   /// before). Walking rune by rune with StringBuffer on the
   /// main thread cost, measured with
-  /// banco/bench_serializar.dart (alternating rounds,
+  /// an external bench (alternating rounds,
   /// median): short note 3.6 µs, 10 KB article 155 µs and
   /// 100 KB content 1.46 ms per event in
   /// validateWithoutSignature; with this, 1.6 µs / 16 µs /
@@ -256,18 +256,18 @@ class Event {
   /// tag value, per tag and for the whole tag list) took
   /// a typical note's [serialize] from ~3.8 to ~2.7 µs
   /// and [computeId] from ~8.7 to ~7.5 µs, measured AOT
-  /// with alternating rounds (.tmp/bench_ser2.dart).
-  static void _escaparEn(StringBuffer b, String s) {
-    var especial = false;
+  /// with alternating rounds (external bench).
+  static void _escapeInto(StringBuffer b, String s) {
+    var special = false;
     for (var i = 0; i < s.length; i++) {
       final c = s.codeUnitAt(i);
       if (c < 0x20 || c == 0x22 || c == 0x5C) {
-        especial = true;
+        special = true;
         break;
       }
     }
     b.write('"');
-    if (!especial) {
+    if (!special) {
       b.write(s);
     } else {
       b.write(s
@@ -288,7 +288,7 @@ class Event {
   static String serialize(String pubkey, int createdAt, int kind,
       List<List<String>> tags, String content) {
     final b = StringBuffer('[0,');
-    _escaparEn(b, pubkey);
+    _escapeInto(b, pubkey);
     b.write(',$createdAt,$kind,[');
     for (var i = 0; i < tags.length; i++) {
       if (i > 0) b.write(',');
@@ -296,12 +296,12 @@ class Event {
       final t = tags[i];
       for (var j = 0; j < t.length; j++) {
         if (j > 0) b.write(',');
-        _escaparEn(b, t[j]);
+        _escapeInto(b, t[j]);
       }
       b.write(']');
     }
     b.write('],');
-    _escaparEn(b, content);
+    _escapeInto(b, content);
     b.write(']');
     return b.toString();
   }
@@ -314,7 +314,7 @@ class Event {
   /// string and re-scanning it with `utf8.encode`: that
   /// pair cost more than the hash itself on a typical
   /// note. Measured AOT with alternating rounds
-  /// (.tmp/bench_computeid_lib.dart): a 3-tag note went
+  /// (external bench): a 3-tag note went
   /// ~7.05 -> ~4.76 µs, no tags ~2.90 -> ~2.02 µs, 10 KB
   /// ~166 -> ~130 µs, unicode ~3.26 -> ~2.16 µs and
   /// escapes ~5.31 -> ~2.88 µs. The bytes are exactly
@@ -422,8 +422,8 @@ class Event {
     if (tags.any((t) => t.isEmpty)) {
       return 'invalid: tag vacío, debe tener al menos el nombre';
     }
-    final esperado = computeId(pubkey, createdAt, kind, tags, content);
-    if (esperado != id) return 'invalid: id no coincide con el hash';
+    final expected = computeId(pubkey, createdAt, kind, tags, content);
+    if (expected != id) return 'invalid: id no coincide con el hash';
     return null;
   }
 
@@ -442,15 +442,15 @@ class Event {
   /// the outer signature but re-verified the embedded one
   /// (~1.7 ms synchronous), and re-publishing it yielded
   /// 692 duplicates/s against ~4,340/s for the kind 1
-  /// duplicate (banco/bench_embebido.py). With the cache,
+  /// duplicate (external bench). With the cache,
   /// repeating the same embedded event pays only the id
   /// hash.
   // Own budget: half of [cache] verification_mb in
   // relay.toml, LRU eviction by bytes (id:sig key +
   // overhead).
-  static final _firmasVerificadas = CacheLruBytes<String, bool>(
+  static final _verifiedSignatures = CacheLruBytes<String, bool>(
     byteBudget: RelayConfig.current.signatureBytes,
-    estimateBytes: (clave, _) => clave.length + 64,
+    estimateBytes: (key, _) => key.length + 64,
   );
 
   /// The cached result of verifying [sig] over [id], or null
@@ -462,7 +462,7 @@ class Event {
   /// synchronous Schnorr check of [validate] on the main
   /// thread.
   static bool? signatureInCache(String id, String sig) =>
-      _firmasVerificadas['$id:$sig'];
+      _verifiedSignatures['$id:$sig'];
 
   /// Stores in the cache the result of verifying [sig] over
   /// [id] computed on another isolate (the pool), so
@@ -470,8 +470,8 @@ class Event {
   /// synchronously. Only valid after
   /// [validateWithoutSignature] on the owning event: the id
   /// must be the hash of its fields, as in [validate].
-  static void storeSignatureInCache(String id, String sig, bool verifica) =>
-      _firmasVerificadas.save('$id:$sig', verifica);
+  static void storeSignatureInCache(String id, String sig, bool verified) =>
+      _verifiedSignatures.save('$id:$sig', verified);
 
   /// Full validation: [validateWithoutSignature] plus BIP-340
   /// Schnorr signature verification (with an LRU cache,
@@ -480,15 +480,15 @@ class Event {
   /// signature is verified here, in the calling isolate
   /// (AUTH, RPC, embedded repost, tests).
   String? validate() {
-    final motivo = validateWithoutSignature();
-    if (motivo != null) return motivo;
-    final clave = '$id:$sig';
-    var verifica = _firmasVerificadas[clave];
-    if (verifica == null) {
-      verifica = verifySignature(pubkey, hexToBytes(id), sig);
-      _firmasVerificadas.save(clave, verifica);
+    final reason = validateWithoutSignature();
+    if (reason != null) return reason;
+    final key = '$id:$sig';
+    var verified = _verifiedSignatures[key];
+    if (verified == null) {
+      verified = verifySignature(pubkey, hexToBytes(id), sig);
+      _verifiedSignatures.save(key, verified);
     }
-    if (!verifica) {
+    if (!verified) {
       return 'invalid: firma Schnorr no verifica';
     }
     return null;
@@ -506,7 +506,7 @@ class Event {
 /// falls back to `jsonEncode` with exactly its old
 /// behavior, errors included. Session.send pays this once
 /// per control reply; measured AOT with alternating rounds
-/// (.tmp/bench_send1356_lib.dart): an OK went ~1.43 ->
+/// (external bench): an OK went ~1.43 ->
 /// ~0.42 µs, EOSE ~0.64 -> ~0.15 µs, EOSE with hints
 /// ~0.96 -> ~0.20 µs and a 4 KB NEG-MSG ~26.3 ->
 /// ~11.5 µs. A capacity pre-scan over the elements was

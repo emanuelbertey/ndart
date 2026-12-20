@@ -1,8 +1,8 @@
-/// Test NIP-70 por WebSocket: evento protegido (tag ["-"]) sin
-/// auth recibe desafío AUTH + OK auth-required y no se guarda;
-/// autenticado como otro tampoco entra; el autor autenticado
-/// (NIP-42) sí lo publica y queda en SQLite; un repost kind 6
-/// que embebe el protegido se rechaza. NIP-11 declara 70.
+/// NIP-70 test over WebSocket: protected event (["-"] tag) without
+/// auth receives AUTH challenge + OK auth-required and is not stored;
+/// authenticated as another does not get in either; the authenticated author
+/// (NIP-42) does publish it and it stays in SQLite; a kind 6 repost
+/// embedding the protected one is rejected. NIP-11 declares 70.
 import 'dart:convert';
 import 'dart:io';
 
@@ -13,129 +13,129 @@ import 'package:ndart/filter.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
-import 'cliente_ws.dart';
+import 'ws_client.dart';
 
-Event auth(NostrKeys claves, String desafio) =>
-    Event.create(claves, kind: 22242, content: '', tags: [
+Event auth(NostrKeys keys, String challenge) =>
+    Event.create(keys, kind: 22242, content: '', tags: [
       ['relay', 'ws://127.0.0.1'],
-      ['challenge', desafio],
+      ['challenge', challenge],
     ]);
 
-/// Publica esperando rechazo NIP-70: primero AUTH, después OK.
-/// Devuelve el desafío emitido.
-Future<String> publicarProtegidoRechazado(
-    ClienteWs cliente, Event evento) async {
-  cliente.enviar(['EVENT', evento.toJson()]);
-  final desafioMsg = await cliente.siguiente();
-  print('protegido sin autor autenticado -> $desafioMsg');
-  expect(desafioMsg[0], 'AUTH');
-  final ok = await cliente.siguiente();
+/// Publishes expecting NIP-70 rejection: first AUTH, then OK.
+/// Returns the issued challenge.
+Future<String> publishProtectedRejected(
+    WsClient client, Event event) async {
+  client.send(['EVENT', event.toJson()]);
+  final challengeMsg = await client.next();
+  print('protected without authenticated author -> $challengeMsg');
+  expect(challengeMsg[0], 'AUTH');
+  final ok = await client.next();
   print('  -> $ok');
   expect(ok[0], 'OK');
-  expect(ok[1], evento.id);
+  expect(ok[1], event.id);
   expect(ok[2], isFalse);
   expect(ok[3], startsWith('auth-required:'));
-  return desafioMsg[1] as String;
+  return challengeMsg[1] as String;
 }
 
-Future<void> autenticar(
-    ClienteWs cliente, NostrKeys claves, String desafio) async {
-  cliente.enviar(['AUTH', auth(claves, desafio).toJson()]);
-  final ok = await cliente.siguiente();
+Future<void> authenticate(
+    WsClient client, NostrKeys keys, String challenge) async {
+  client.send(['AUTH', auth(keys, challenge).toJson()]);
+  final ok = await client.next();
   print('AUTH -> $ok');
   expect(ok[0], 'OK');
   expect(ok[2], isTrue, reason: '$ok');
 }
 
 void main() {
-  test('NIP-70: protegido solo lo publica su autor autenticado', () async {
+  test('NIP-70: protected only published by its authenticated author', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nip70_test');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(almacen);
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final relay = RelayNostr(store);
     await relay.listen(port: 0);
     final url = 'ws://127.0.0.1:${relay.port}';
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final protegido =
+    final protected =
         Event.create(ana, kind: 1, content: 'solo para este relay', tags: [
       ['-']
     ]);
 
-    // Anónimo: AUTH + auth-required, y no queda guardado.
+    // Anonymous: AUTH + auth-required, and not stored.
     final wsAnon = await WebSocket.connect(url);
-    final anon = ClienteWs(wsAnon);
-    await publicarProtegidoRechazado(anon, protegido);
-    expect(almacen.totalCount, 0);
+    final anon = WsClient(wsAnon);
+    await publishProtectedRejected(anon, protected);
+    expect(store.totalCount, 0);
 
-    // Bypass con ["-", "x"]: también protegido, también rechazado.
-    final conExtra = Event.create(ana, kind: 1, content: 'bypass', tags: [
+    // Bypass with ["-", "x"]: also protected, also rejected.
+    final withExtra = Event.create(ana, kind: 1, content: 'bypass', tags: [
       ['-', 'x']
     ]);
-    await publicarProtegidoRechazado(anon, conExtra);
-    expect(almacen.totalCount, 0);
+    await publishProtectedRejected(anon, withExtra);
+    expect(store.totalCount, 0);
 
-    // Beto autenticado como Beto: sigue sin poder publicar lo de Ana.
+    // Beto authenticated as Beto: still cannot publish Ana stuff.
     final wsBeto = await WebSocket.connect(url);
-    final clienteBeto = ClienteWs(wsBeto);
-    final desafioBeto =
-        await publicarProtegidoRechazado(clienteBeto, protegido);
-    await autenticar(clienteBeto, beto, desafioBeto);
-    await publicarProtegidoRechazado(clienteBeto, protegido);
-    expect(almacen.totalCount, 0);
+    final clientBeto = WsClient(wsBeto);
+    final challengeBeto =
+        await publishProtectedRejected(clientBeto, protected);
+    await authenticate(clientBeto, beto, challengeBeto);
+    await publishProtectedRejected(clientBeto, protected);
+    expect(store.totalCount, 0);
 
-    // Ana: primer intento dispara AUTH, se autentica y republica.
+    // Ana: first attempt triggers AUTH, authenticates and re-publishes.
     final wsAna = await WebSocket.connect(url);
-    final clienteAna = ClienteWs(wsAna);
-    final desafioAna = await publicarProtegidoRechazado(clienteAna, protegido);
-    await autenticar(clienteAna, ana, desafioAna);
-    clienteAna.enviar(['EVENT', protegido.toJson()]);
-    var ok = await clienteAna.siguiente();
-    print('protegido por su autor autenticado -> $ok');
+    final clientAna = WsClient(wsAna);
+    final challengeAna = await publishProtectedRejected(clientAna, protected);
+    await authenticate(clientAna, ana, challengeAna);
+    clientAna.send(['EVENT', protected.toJson()]);
+    var ok = await clientAna.next();
+    print('protected by its authenticated author -> $ok');
     expect(ok[0], 'OK');
     expect(ok[2], isTrue, reason: '$ok');
-    expect(almacen.totalCount, 1);
+    expect(store.totalCount, 1);
     expect(
-        almacen.query([
+        store.query([
           Filter({
-            'ids': [protegido.id]
+            'ids': [protected.id]
           })
         ]).map((e) => e.id),
-        [protegido.id]);
+        [protected.id]);
 
-    // Repost kind 6 embebiendo el protegido: rechazado, no se guarda.
+    // Kind 6 repost embedding the protected one: rejected, not stored.
     final repost = Event.create(beto,
         kind: 6,
-        content: jsonEncode(protegido.toJson()),
+        content: jsonEncode(protected.toJson()),
         tags: [
-          ['e', protegido.id]
+          ['e', protected.id]
         ]);
-    clienteBeto.enviar(['EVENT', repost.toJson()]);
-    ok = await clienteBeto.siguiente();
-    print('repost con protegido embebido -> $ok');
+    clientBeto.send(['EVENT', repost.toJson()]);
+    ok = await clientBeto.next();
+    print('repost with embedded protected -> $ok');
     expect(ok[0], 'OK');
     expect(ok[2], isFalse);
     expect(ok[3], contains('NIP-70'));
-    expect(almacen.totalCount, 1);
+    expect(store.totalCount, 1);
 
-    // Control: nota común sin auth y su repost embebido sí entran.
-    final comun = Event.create(ana, kind: 1, content: 'nota común');
-    anon.enviar(['EVENT', comun.toJson()]);
-    ok = await anon.siguiente();
+    // Control: regular note without auth and its embedded repost do get in.
+    final common = Event.create(ana, kind: 1, content: 'nota común');
+    anon.send(['EVENT', common.toJson()]);
+    ok = await anon.next();
     expect(ok[2], isTrue, reason: '$ok');
-    final repostComun =
-        Event.create(beto, kind: 6, content: jsonEncode(comun.toJson()), tags: [
-      ['e', comun.id]
+    final repostCommon =
+        Event.create(beto, kind: 6, content: jsonEncode(common.toJson()), tags: [
+      ['e', common.id]
     ]);
-    clienteBeto.enviar(['EVENT', repostComun.toJson()]);
-    ok = await clienteBeto.siguiente();
-    print('repost común -> $ok');
+    clientBeto.send(['EVENT', repostCommon.toJson()]);
+    ok = await clientBeto.next();
+    print('regular repost -> $ok');
     expect(ok[2], isTrue, reason: '$ok');
-    expect(almacen.totalCount, 3);
+    expect(store.totalCount, 3);
 
     final http = HttpClient();
-    final respuesta =
+    final response =
         await (await http.get('127.0.0.1', relay.port, '/')).close();
-    final info = jsonDecode(await respuesta.transform(utf8.decoder).join());
+    final info = jsonDecode(await response.transform(utf8.decoder).join());
     print('NIP-11 supported_nips: ${info['supported_nips']}');
     expect(info['supported_nips'], contains(70));
 
@@ -143,7 +143,7 @@ void main() {
     await wsBeto.close();
     await wsAna.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 }

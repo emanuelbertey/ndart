@@ -1,7 +1,7 @@
-/// Configuración relay.toml: parser, precedencia env > toml >
-/// default, MB por cache con desalojo LRU por bytes e
-/// independientes, identidad NIP-11 desde TOML y enfriamiento
-/// de reconexión por IP solo tras abuso.
+/// relay.toml configuration: parser, precedence env > toml >
+/// default, MB per cache with LRU eviction by bytes and
+/// independent, NIP-11 identity from TOML and reconnect
+/// cooldown per IP only after abuse.
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,16 +11,16 @@ import 'package:ndart/relay_config.dart';
 import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
-Future<File> _toml(Directory dir, String contenido) async {
+Future<File> _toml(Directory dir, String content) async {
   final f = File('${dir.path}/relay.toml');
-  await f.writeAsString(contenido);
+  await f.writeAsString(content);
   return f;
 }
 
 void main() {
   group('parser TOML', () {
-    test('secciones, tipos y comentarios', () {
-      final tabla = parseToml('''
+    test('sections, types and comments', () {
+      final table = parseToml('''
 # comentario
 [server]
 name = "mi relay"  # comentario tras valor
@@ -29,32 +29,32 @@ admins = ["abc", "def"]
 max_message = 131_072
 reconnect_wait_seconds = 5
 ''');
-      expect(tabla['server']!['name'], 'mi relay');
-      expect(tabla['server']!['admins'], ['abc', 'def']);
-      expect(tabla['limits']!['max_message'], 131072);
+      expect(table['server']!['name'], 'mi relay');
+      expect(table['server']!['admins'], ['abc', 'def']);
+      expect(table['limits']!['max_message'], 131072);
     });
 
-    test('inválido tira FormatException con línea', () {
+    test('invalid throws FormatException with line', () {
       expect(() => parseToml('[cache]\ngroups_mb =\n'), throwsFormatException);
       expect(() => parseToml('esto no es toml'), throwsFormatException);
     });
   });
 
-  group('carga relay.toml', () {
+  group('relay.toml loading', () {
     late Directory dir;
     setUp(() async => dir = await Directory.systemTemp.createTemp('config'));
     tearDown(() => dir.delete(recursive: true));
 
-    test('sin archivo: defaults, sin avisos', () {
-      final (c, avisos) =
+    test('no file: defaults, no warnings', () {
+      final (c, notices) =
           RelayConfig.load(path: '${dir.path}/no.toml', environment: {});
-      // Ruta explícita inexistente avisa; los valores son default.
+      // Nonexistent explicit path warns; values are default.
       expect(c.name, 'ndart');
       expect(c.maxConnectionsPerIp, 100);
-      expect(avisos, isNotEmpty);
+      expect(notices, isNotEmpty);
     });
 
-    test('archivo válido aplica servidor, cache y límites', () async {
+    test('valid file applies server, cache and limits', () async {
       final f = await _toml(dir, '''
 [server]
 name = "xlbit"
@@ -67,8 +67,8 @@ verification_mb = 4
 max_connections_per_ip = 10
 max_message = 65536
 ''');
-      final (c, avisos) = RelayConfig.load(path: f.path, environment: {});
-      expect(avisos, isEmpty);
+      final (c, notices) = RelayConfig.load(path: f.path, environment: {});
+      expect(notices, isEmpty);
       expect(c.name, 'xlbit');
       expect(c.iconUrl, 'https://example.com/icon.png');
       expect(c.groupsCacheMb, 8);
@@ -77,11 +77,11 @@ max_message = 65536
       expect(c.maxMessage, 65536);
     });
 
-    test('claves en español de 0.0.1 siguen como alias; inglés gana', () async {
+    test('Spanish 0.0.1 keys remain as aliases; English wins', () async {
       final f = await _toml(dir,
           '[servidor]\nnombre = "viejo"\ndescripcion = "relay viejo"\nicono_url = "https://example.com/icon.png"\npow_minimo = 3\n[cache]\ngrupos_mb = 8\ncola_salida_mb = 4\n[limites]\nmax_mensaje = 65536\nmax_conexiones_por_ip = 10\nreconexion_espera_segundos = 5\n[publicacion]\nauto_push = true\nrelays = ["wss://relay.example.com"]\nintervalo_segundos = 60\n[server]\nname = "nuevo"\n');
-      final (c, avisos) = RelayConfig.load(path: f.path, environment: {});
-      expect(avisos, isEmpty);
+      final (c, notices) = RelayConfig.load(path: f.path, environment: {});
+      expect(notices, isEmpty);
       expect(c.name, 'nuevo'); // English wins over the alias
       expect(c.description, 'relay viejo');
       expect(c.iconUrl, 'https://example.com/icon.png');
@@ -96,58 +96,58 @@ max_message = 65536
       expect(c.publicationIntervalSeconds, 60);
     });
 
-    test('archivo inválido: aviso claro y defaults, no crash', () async {
+    test('invalid file: clear warning and defaults, no crash', () async {
       final f = await _toml(dir, '[cache]\ngroups_mb = "mucho"\n');
-      final (c, avisos) = RelayConfig.load(path: f.path, environment: {});
+      final (c, notices) = RelayConfig.load(path: f.path, environment: {});
       expect(c.groupsCacheMb, const RelayConfig().groupsCacheMb);
-      expect(avisos.join(), contains('groups_mb'));
+      expect(notices.join(), contains('groups_mb'));
     });
 
-    test('icono_url inválida se ignora con aviso', () async {
+    test('invalid icono_url is ignored with warning', () async {
       final f = await _toml(dir, '[server]\nicon_url = "no-es-url"\n');
-      final (c, avisos) = RelayConfig.load(path: f.path, environment: {});
+      final (c, notices) = RelayConfig.load(path: f.path, environment: {});
       expect(c.iconUrl, isNull);
-      expect(avisos.join(), contains('icon_url'));
+      expect(notices.join(), contains('icon_url'));
     });
 
-    test('icono/banner/url vacíos: no configurados, sin aviso', () async {
+    test('empty icon/banner/url: not configured, no warning', () async {
       final f = await _toml(
           dir, '[server]\nicon_url = ""\nbanner_url = ""\nurl = ""\n');
-      final (c, avisos) = RelayConfig.load(path: f.path, environment: {});
+      final (c, notices) = RelayConfig.load(path: f.path, environment: {});
       expect(c.iconUrl, isNull);
       expect(c.bannerUrl, isNull);
       expect(c.publicUrl, isNull);
-      expect(avisos, isEmpty);
+      expect(notices, isEmpty);
     });
 
-    test('entorno pisa al TOML; RELAY_RAM_MB reparte', () async {
+    test('environment overrides TOML; RELAY_RAM_MB splits', () async {
       final f = await _toml(dir, '[server]\nmin_pow = 8\n');
       final (c, _) =
           RelayConfig.load(path: f.path, environment: {'RELAY_MIN_POW': '12'});
       expect(c.minPow, 12);
-      final (chico, _) =
+      final (small, _) =
           RelayConfig.load(path: f.path, environment: {'RELAY_RAM_MB': '128'});
-      expect(chico.totalCacheMb, lessThan(160));
-      expect(chico.groupsCacheMb, lessThan(c.groupsCacheMb));
+      expect(small.totalCacheMb, lessThan(160));
+      expect(small.groupsCacheMb, lessThan(c.groupsCacheMb));
     });
   });
 
-  group('cache LRU por bytes', () {
-    test('desaloja el más viejo hasta entrar en su MB', () {
+  group('LRU cache by bytes', () {
+    test('evicts the oldest until it fits its MB', () {
       final cache = CacheLruBytes<String, String>(
         byteBudget: 100,
         estimateBytes: (k, v) => k.length + v.length,
       );
       cache.save('a', 'x' * 40);
       cache.save('b', 'x' * 40);
-      expect(cache['a'], isNotNull); // a queda reciente
-      cache.save('c', 'x' * 40); // desaloja b, el más viejo
+      expect(cache['a'], isNotNull); // a stays recent
+      cache.save('c', 'x' * 40); // evicts b, the oldest
       expect(cache.containsKey('b'), isFalse);
       expect(cache.containsKey('a'), isTrue);
       expect(cache.bytes, lessThanOrEqualTo(100));
     });
 
-    test('entrada más grande que el presupuesto no se guarda', () {
+    test('entry larger than the budget is not stored', () {
       final cache = CacheLruBytes<String, String>(
         byteBudget: 10,
         estimateBytes: (k, v) => k.length + v.length,
@@ -156,38 +156,38 @@ max_message = 65536
       expect(cache.length, 0);
     });
 
-    test('presupuestos independientes: llenar uno no desaloja otro', () {
-      CacheLruBytes<String, String> nuevo() => CacheLruBytes(
+    test('independent budgets: filling one does not evict another', () {
+      CacheLruBytes<String, String> fresh() => CacheLruBytes(
             byteBudget: 100,
             estimateBytes: (k, v) => k.length + v.length,
           );
-      final grupos = nuevo();
-      final verificacion = nuevo();
-      verificacion.save('firma', 'x' * 40);
+      final groups = fresh();
+      final verification = fresh();
+      verification.save('firma', 'x' * 40);
       for (var i = 0; i < 50; i++) {
-        grupos.save('g$i', 'x' * 40);
+        groups.save('g$i', 'x' * 40);
       }
-      expect(verificacion.containsKey('firma'), isTrue);
-      expect(grupos.bytes, lessThanOrEqualTo(100));
+      expect(verification.containsKey('firma'), isTrue);
+      expect(groups.bytes, lessThanOrEqualTo(100));
     });
   });
 
-  group('enfriamiento de reconexión por IP', () {
-    Future<({RelayNostr relay, SqliteStore store, Directory dir})> levantar(
+  group('reconnect cooldown per IP', () {
+    Future<({RelayNostr relay, SqliteStore store, Directory dir})> start(
         RelayConfig config) async {
       final dir = await Directory.systemTemp.createTemp('config_ws');
-      final almacen = SqliteStore.open('${dir.path}/relay.db', config);
-      final relay = RelayNostr(almacen, config: config);
+      final store = SqliteStore.open('${dir.path}/relay.db', config);
+      final relay = RelayNostr(store, config: config);
       await relay.listen(port: 0);
-      return (relay: relay, store: almacen, dir: dir);
+      return (relay: relay, store: store, dir: dir);
     }
 
-    test('abuso enfría, cierre normal no, espera=0 desactiva', () async {
-      // Abuso: tope 1 por IP, la segunda conexión se rechaza y
-      // marca la IP; al cerrar la primera, reconectar espera.
+    test('abuse cools down, normal close does not, wait=0 disables', () async {
+      // Abuse: cap 1 per IP, the second connection is rejected and
+      // marks the IP; on closing the first, reconnecting waits.
       final config =
           RelayConfig(maxConnectionsPerIp: 1, reconnectWaitSeconds: 5);
-      final r = await levantar(config);
+      final r = await start(config);
       addTearDown(() async {
         await r.relay.stop();
         r.store.close();
@@ -199,10 +199,10 @@ max_message = 65536
       await ws1.close();
       await Future<void>.delayed(const Duration(milliseconds: 100));
       await expectLater(WebSocket.connect(url), throwsA(anything),
-          reason: 'la IP abusiva sigue enfriando');
+          reason: 'the abusive IP is still cooling down');
 
-      // Honesto: cierra normal y reconecta al instante.
-      final r2 = await levantar(
+      // Honest: closes normally and reconnects instantly.
+      final r2 = await start(
           RelayConfig(maxConnectionsPerIp: 10, reconnectWaitSeconds: 5));
       addTearDown(() async {
         await r2.relay.stop();
@@ -216,8 +216,8 @@ max_message = 65536
       final ws3 = await WebSocket.connect(url2);
       await ws3.close();
 
-      // Espera 0: ni tras abuso hay enfriamiento.
-      final r3 = await levantar(
+      // Wait 0: no cooldown even after abuse.
+      final r3 = await start(
           RelayConfig(maxConnectionsPerIp: 1, reconnectWaitSeconds: 0));
       addTearDown(() async {
         await r3.relay.stop();
@@ -233,7 +233,7 @@ max_message = 65536
       await ws5.close();
     });
 
-    test('NIP-11 declara identidad e icono del TOML', () async {
+    test('NIP-11 declares identity and icon from TOML', () async {
       final config = RelayConfig(
         name: 'xlbit',
         software: 'spacebit',
@@ -242,19 +242,19 @@ max_message = 65536
         iconUrl: 'https://example.com/icon.png',
         maxConnectionsPerIp: 10,
       );
-      final r = await levantar(config);
+      final r = await start(config);
       addTearDown(() async {
         await r.relay.stop();
         r.store.close();
         await r.dir.delete(recursive: true);
       });
-      final cliente = HttpClient();
+      final client = HttpClient();
       final req =
-          await cliente.getUrl(Uri.parse('http://127.0.0.1:${r.relay.port}/'));
+          await client.getUrl(Uri.parse('http://127.0.0.1:${r.relay.port}/'));
       final resp = await req.close();
       final info = jsonDecode(await resp.transform(utf8.decoder).join())
           as Map<String, dynamic>;
-      cliente.close();
+      client.close();
       expect(info['name'], 'xlbit');
       expect(info['description'], 'mi relay');
       expect(info['icon'], 'https://example.com/icon.png');

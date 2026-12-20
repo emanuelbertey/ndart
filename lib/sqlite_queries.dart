@@ -67,7 +67,7 @@ class SqliteQueries {
   // client opening the same feed), and re-running the query
   // was most of a latest_100/latest_500 reply (~240/~1,160
   // us in process against Magnitude's in-memory answers,
-  // .tmp/bench_marcas.dart). An entry is valid only while
+  // an external bench). An entry is valid only while
   // the database generation (total_changes, data_version,
   // as in the count cache) is unchanged -- any insert,
   // deletion, replacement, vanish, moderation or purge on
@@ -112,7 +112,7 @@ class SqliteQueries {
   // a set of at most one needs no sort). Every hit paid
   // the jsonEncode, ~1.6-2.8 us of the ~13.5 us repeated
   // latest_1/miss hit, against ~0.6-0.8 us by hand
-  // (.tmp/bench_hit.dart, AOT).
+  // (external bench, AOT).
   static String _hotKey(List<Filter> filters, Set<String> authenticated,
       Set<String> hideGroups, Set<String> hideGroupMetadata) {
     final b = StringBuffer();
@@ -566,12 +566,12 @@ class SqliteQueries {
       // every id of every value with the where's `IN` — #t
       // [topic, other] with 30,000 matches each and limit=50
       // took 735 ms over WebSocket, x10 values 825 ms
-      // (banco/bench_tag_valores.py). With several letters
+      // (external bench). With several letters
       // the rarest drives (driver_tag.dart) and the others
       // are probed by primary key (driver_tag.dart):
       // `#t + #p` materialized both letters' ids (98-333 ms
       // over WebSocket with 60,000 events,
-      // banco/bench_tag_letras.py). The cap on the driver's
+      // an external bench). The cap on the driver's
       // values and on total parameters (each branch repeats
       // the rest of the query: large authors/gates/other
       // letters per branch would pass SQLite's variable
@@ -595,7 +595,7 @@ class SqliteQueries {
       // (kinds[7] without that tag, an author with few
       // events): walking the tag probed the rest over its
       // 30,000 rows (39.5-77.7 ms over WebSocket returning
-      // zero, banco/bench_tag_resto.py). If the rest,
+      // zero, an external bench). If the rest,
       // estimated by a bounded count, is rarer than the
       // driver, events drives through its index and the tag
       // is probed by primary key, sorting only the
@@ -622,7 +622,7 @@ class SqliteQueries {
       // unforced, at x500 the planner flips to scanning
       // idx_events_created probing the pubkey row by row —
       // 58 ms of SQL returning 51 rows, against 2.45
-      // forcing the index (banco/bench_authors_valores.py).
+      // forcing the index (external bench).
       // UNION ALL branches per author came out worse
       // (11.5 ms at x100: they materialize limit+1 rows per
       // author and sort the total). With several kinds this

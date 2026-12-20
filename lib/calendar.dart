@@ -31,7 +31,7 @@ import 'relay_url.dart';
 /// Whether [value] is empty after `trim`, scanned without
 /// copying it. The character set is exactly Dart's `trim`
 /// set, swept against `trim().isEmpty` over the whole BMP
-/// (.tmp/bench_calendar1843.dart).
+/// (external bench).
 bool _isBlank(String value) {
   for (var i = 0; i < value.length; i++) {
     final c = value.codeUnitAt(i);
@@ -332,7 +332,7 @@ String? _optionalReason(int count, List<String>? tag, int kind, String name) {
 /// hinted `a` ~11.5 -> ~2.3 us, a full RSVP ~5.2 ->
 /// ~1.1 us and a 31923 with ten hinted `p` ~24.0 ->
 /// ~4.0 us, AOT, alternating rounds
-/// (.tmp/bench_calendar1843.dart, which also sweeps old
+/// (external bench, which also sweeps old
 /// against new over 256,972 cases with the same reasons,
 /// including the whole BMP as blank title, hashtag and
 /// geohash).

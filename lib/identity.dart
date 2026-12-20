@@ -40,41 +40,41 @@ class RelayIdentity {
   /// key there with restricted permissions (600 on POSIX,
   /// current-user-only ACL on Windows) before writing it.
   static RelayIdentity loadOrCreate(String path) {
-    final archivo = File(path);
-    if (archivo.existsSync()) {
-      final privada = archivo.readAsStringSync().trim();
-      return RelayIdentity._(NostrKeys.fromPrivateKey(privada), path);
+    final file = File(path);
+    if (file.existsSync()) {
+      final storedPrivateKey = file.readAsStringSync().trim();
+      return RelayIdentity._(NostrKeys.fromPrivateKey(storedPrivateKey), path);
     }
-    final claves = NostrKeys.generate();
-    archivo.parent.createSync(recursive: true);
+    final keyPair = NostrKeys.generate();
+    file.parent.createSync(recursive: true);
     // Create it empty and restrict permissions before writing
     // the private key.
-    archivo.createSync();
-    _permisos600(path);
-    archivo.writeAsStringSync('${claves.privateKey}\n', flush: true);
-    _permisos600(path);
-    return RelayIdentity._(claves, path);
+    file.createSync();
+    _chmod600(path);
+    file.writeAsStringSync('${keyPair.privateKey}\n', flush: true);
+    _chmod600(path);
+    return RelayIdentity._(keyPair, path);
   }
 
-  static void _permisos600(String ruta) {
+  static void _chmod600(String path) {
     if (Platform.isWindows) {
       // Windows has no POSIX chmod: the icacls equivalent,
       // with no inheritance and access for the current user
       // only.
-      final usuario = Platform.environment['USERNAME'];
-      if (usuario == null || usuario.isEmpty) return;
-      final dominio = Platform.environment['USERDOMAIN'];
-      final quien =
-          (dominio == null || dominio.isEmpty) ? usuario : '$dominio\\$usuario';
+      final user = Platform.environment['USERNAME'];
+      if (user == null || user.isEmpty) return;
+      final domain = Platform.environment['USERDOMAIN'];
+      final accountName =
+          (domain == null || domain.isEmpty) ? user : '$domain\\$user';
       final r = Process.runSync(
-          'icacls', [ruta, '/inheritance:r', '/grant:r', '$quien:(F)']);
+          'icacls', [path, '/inheritance:r', '/grant:r', '$accountName:(F)']);
       if (r.exitCode != 0) {
         throw StateError(
             'no se pudo restringir el archivo de identidad con icacls');
       }
       return;
     }
-    final r = Process.runSync('chmod', ['600', ruta]);
+    final r = Process.runSync('chmod', ['600', path]);
     if (r.exitCode != 0) {
       throw StateError('no se pudo poner 600 en el archivo de identidad');
     }

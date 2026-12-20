@@ -122,7 +122,7 @@ String? invalidRepostReason(Event event) {
   // (e+p+k, empty content) cost ~3.66 us and a kind 16 with
   // a coordinate ~5.87 us, against ~0.38 and ~0.66 us for
   // the scan below (a quote q on a note ~3.1 -> ~0.32 us), AOT,
-  // alternating rounds (.tmp/bench_repost1556.dart, which
+  // alternating rounds (external bench, which
   // also sweeps old-vs-new cases). A q failure returns at
   // once: q outranks every other category, and the first
   // failing q in tag order is the one reported. The `a`

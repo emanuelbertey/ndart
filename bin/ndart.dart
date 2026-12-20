@@ -45,6 +45,14 @@ Future<void> main(List<String> args) async {
   }
 }
 
+/// Integer tuning knob from the environment: the English
+/// name wins, the original Spanish name is still accepted
+/// as a legacy alias so existing setups keep working.
+int? _envInt(String english, String legacySpanish) =>
+    int.tryParse(Platform.environment[english] ??
+        Platform.environment[legacySpanish] ??
+        '');
+
 Future<void> _run(List<String> args,
     {bool migratePlaintext = false, bool dev = false}) async {
   final port = args.isNotEmpty ? int.parse(args[0]) : 7777;
@@ -63,7 +71,7 @@ Future<void> _run(List<String> args,
       (Platform.environment['RELAY_CONFIG'] ?? '').isNotEmpty;
   var (config, warnings) = RelayConfig.load(path: hasToml ? tomlPath : null);
   for (final warning in warnings) {
-    stderr.writeln('aviso: $warning');
+    stderr.writeln('warning: $warning');
   }
   // --dev forces [server] private = false whatever the
   // TOML says: private kinds are served and accepted
@@ -85,8 +93,8 @@ Future<void> _run(List<String> args,
     config: config,
     databaseExists: databaseFileExists(path),
     migratePlaintext: migrate,
-    promptLabel: 'Contraseña de la base de datos: ',
-    confirmLabel: 'Repetí la contraseña de la base de datos: ',
+    promptLabel: 'Database passphrase: ',
+    confirmLabel: 'Repeat the database passphrase: ',
   );
   final store = passphrase != null
       ? SqliteStore.openEncrypted(path, DatabaseEncryption(passphrase),
@@ -96,76 +104,75 @@ Future<void> _run(List<String> args,
       identity: identity,
       config: config,
       publicUrl: publicUrl,
-      verificationWorkers: int.tryParse(
-          Platform.environment['RELAY_ISOLATES_VERIFICACION'] ?? ''),
+      verificationWorkers: _envInt(
+          'RELAY_VERIFICATION_ISOLATES', 'RELAY_ISOLATES_VERIFICACION'),
       verificationQueueCap:
-          int.tryParse(Platform.environment['RELAY_COLA_VERIFICACION'] ?? '') ??
+          _envInt('RELAY_VERIFICATION_QUEUE', 'RELAY_COLA_VERIFICACION') ??
               512,
       upgradeBurst:
-          int.tryParse(Platform.environment['RELAY_RAFAGA_UPGRADE'] ?? '') ??
-              120,
-      upgradesPerSecond:
-          int.tryParse(Platform.environment['RELAY_UPGRADES_POR_SEGUNDO'] ?? '') ??
-              20,
-      pendingClaimsCap:
-          int.tryParse(Platform.environment['RELAY_MAX_CLAIMS_PENDIENTES'] ?? '') ??
-              1000,
+          _envInt('RELAY_UPGRADE_BURST', 'RELAY_RAFAGA_UPGRADE') ?? 120,
+      upgradesPerSecond: _envInt(
+              'RELAY_UPGRADES_PER_SECOND', 'RELAY_UPGRADES_POR_SEGUNDO') ??
+          20,
+      pendingClaimsCap: _envInt(
+              'RELAY_MAX_PENDING_CLAIMS', 'RELAY_MAX_CLAIMS_PENDIENTES') ??
+          1000,
       negRecordsCap:
-          int.tryParse(Platform.environment['RELAY_MAX_REGISTROS_NEG'] ?? '') ??
+          _envInt('RELAY_MAX_NEG_RECORDS', 'RELAY_MAX_REGISTROS_NEG') ??
               50000,
       pingInterval: Duration(
           seconds: switch (
-              int.tryParse(Platform.environment['RELAY_PING_SEGUNDOS'] ?? '')) {
+              _envInt('RELAY_PING_SECONDS', 'RELAY_PING_SEGUNDOS')) {
         final s? when s > 0 => s,
         _ => 30,
       }),
       idleHttp: Duration(
-          seconds: switch (
-              int.tryParse(Platform.environment['RELAY_HTTP_IDLE_SEGUNDOS'] ?? '')) {
+          seconds: switch (_envInt(
+              'RELAY_HTTP_IDLE_SECONDS', 'RELAY_HTTP_IDLE_SEGUNDOS')) {
         final s? when s > 0 => s,
         _ => 15,
       }));
   await relay.listen(port: port, host: '0.0.0.0');
-  stdout.writeln('ndart escuchando ws://0.0.0.0:$port  sqlite=$path'
-      '${config.databaseEncrypted ? ' (cifrada ChaCha20, clave en ${config.databaseKeyEnv})' : ''}');
+  stdout.writeln('ndart listening on ws://0.0.0.0:$port  sqlite=$path'
+      '${config.databaseEncrypted ? ' (ChaCha20 encrypted, key in ${config.databaseKeyEnv})' : ''}');
   if (publicUrl != null) {
-    stdout.writeln('dirección pública: $publicUrl');
+    stdout.writeln('public address: $publicUrl');
   }
   stdout.writeln('config: ${config.name} (${config.software} '
-      '${config.version}), caches ${config.totalCacheMb} MB en total '
-      '(verificación ${config.verificationCacheMb}, grupos '
-      '${config.groupsCacheMb}, conteos ${config.countsCacheMb}, '
-      'preparadas ${config.preparedCacheMb}, sqlite '
-      '${config.sqliteCacheMb}), cola de salida '
-      '${config.outputQueueMb} MiB/conexión');
-  stdout.writeln('verificación Schnorr: '
+      '${config.version}), caches ${config.totalCacheMb} MB in total '
+      '(verification ${config.verificationCacheMb}, groups '
+      '${config.groupsCacheMb}, counts ${config.countsCacheMb}, '
+      'prepared ${config.preparedCacheMb}, sqlite '
+      '${config.sqliteCacheMb}), output queue '
+      '${config.outputQueueMb} MiB/connection');
+  stdout.writeln('Schnorr verification: '
       '${relay.session.verificationPool.workers} isolates, '
-      'cola máxima ${relay.session.verificationPool.queueCap}');
+      'max queue ${relay.session.verificationPool.queueCap}');
   stdout.writeln('WebSocket: ${relay.wsListeners} isolate(s) '
-      'escuchando (ws_workers=${config.wsWorkers})');
-  stdout.writeln('consultas REQ: '
-      '${relay.wsListeners > 1 ? 'cada isolate WS lee su SQLite de solo lectura' : relay.session.readerPool.active ? '${relay.session.readerPool.workers} isolates lectores (solo lectura), cola máxima ${relay.session.readerPool.queueCap}' : 'isolate principal'}'
-      '${relay.wsListeners > 1 && relay.session.readerPool.active ? ' + ${relay.session.readerPool.workers} lectores SQL' : ''}');
+      'listening (ws_workers=${config.wsWorkers})');
+  stdout.writeln('REQ queries: '
+      '${relay.wsListeners > 1 ? 'each WS isolate reads its own read-only SQLite' : relay.session.readerPool.active ? '${relay.session.readerPool.workers} reader isolates (read-only), max queue ${relay.session.readerPool.queueCap}' : 'main isolate'}'
+      '${relay.wsListeners > 1 && relay.session.readerPool.active ? ' + ${relay.session.readerPool.workers} SQL readers' : ''}');
   // Only the public key; the private one is never printed.
-  stdout.writeln('identidad del relay: ${identity.publicKey}');
+  stdout.writeln('relay identity: ${identity.publicKey}');
   stdout.writeln('npub: ${identity.npub}');
-  stdout.writeln('publicación propia NIP-65/66: '
-      '${config.autoPush ? 'ENCENDIDA (auto_push=true) hacia '
-          '${config.publicationRelays.join(', ')}' : 'apagada '
+  stdout.writeln('NIP-65/66 self-publication: '
+      '${config.autoPush ? 'ON (auto_push=true) to '
+          '${config.publicationRelays.join(', ')}' : 'off '
           '(auto_push=false)'}');
   if (!config.privateEvents) {
-    stdout.writeln('AVISO: private=false${dev ? ' (--dev)' : ''}: '
-        'los eventos privados se sirven y aceptan SIN AUTH; '
-        'solo para desarrollo/pruebas, no para un relay público');
+    stdout.writeln('WARNING: private=false${dev ? ' (--dev)' : ''}: '
+        'private events are served and accepted WITHOUT AUTH; '
+        'development/testing only, not for a public relay');
   }
-  stdout.writeln('Ctrl+C para detener.');
+  stdout.writeln('Ctrl+C to stop.');
   // Interactive console on stdin (help, ip_list, nip_list,
   // stats, npub_stats, ban_list, ban, unban): session data
   // in memory only. Only with a real terminal, so piped
   // runs and services behave exactly as before.
   final console = stdin.hasTerminal ? attachRelayConsole(relay.session) : null;
   if (console != null) {
-    stdout.writeln('consola: escribí help para ver los comandos');
+    stdout.writeln('console: type help to see the commands');
   }
   await ProcessSignal.sigint.watch().first;
   await console?.cancel();

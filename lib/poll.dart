@@ -26,7 +26,7 @@ import 'relay_url.dart';
 /// Whether [value] is empty after `trim`, scanned without
 /// copying it. The character set is exactly Dart's `trim`
 /// set, swept against the old `trim().isEmpty` over the
-/// whole BMP (.tmp/bench_poll1758.dart). Scanning stops
+/// whole BMP (external bench). Scanning stops
 /// at the first non-whitespace character, so an ordinary
 /// question costs one look.
 bool _isBlank(String value) {
@@ -78,7 +78,7 @@ bool _isOptionId(String value) {
 /// measured ~1.19 -> ~0.41 us, ten options and three
 /// relays ~4.28 -> ~1.44 us and a response with a hinted
 /// `e` ~2.11 -> ~0.24 us, AOT, alternating rounds
-/// (.tmp/bench_poll1758.dart, which also sweeps old
+/// (external bench, which also sweeps old
 /// against new over 141,764 cases with the same reasons).
 String? invalidPollReason(Event event) {
   if (event.kind == 1068) return _pollReason(event);

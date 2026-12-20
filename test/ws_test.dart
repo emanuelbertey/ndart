@@ -1,6 +1,6 @@
-/// Primer test WS: levanta el relay en puerto efímero, publica un
-/// evento firmado por WebSocket, lo pide con REQ, verifica EVENT+EOSE
-/// y que persiste en SQLite reabriendo la base.
+/// First WS test: starts the relay on an ephemeral port, publishes a
+/// signed event over WebSocket, requests it with REQ, verifies EVENT+EOSE
+/// and that it persists in SQLite reopening the database.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -9,102 +9,102 @@ import 'package:ndart/relay.dart';
 import 'package:ndart/keys.dart';
 import 'package:test/test.dart';
 
-import 'cliente_ws.dart';
+import 'ws_client.dart';
 
 void main() {
-  test('publicar por WS, leer con REQ y persistir en SQLite', () async {
+  test('publish over WS, read with REQ and persist in SQLite', () async {
     final dir = await Directory.systemTemp.createTemp('relay_nostr_test');
-    final rutaDb = '${dir.path}/relay.db';
-    var almacen = SqliteStore.open(rutaDb);
-    var relay = RelayNostr(almacen);
-    await relay.listen(port: 0); // efímero
+    final pathDb = '${dir.path}/relay.db';
+    var store = SqliteStore.open(pathDb);
+    var relay = RelayNostr(store);
+    await relay.listen(port: 0); // ephemeral
     final port = relay.port;
-    print('relay de test en ws://127.0.0.1:$port  sqlite=$rutaDb');
+    print('test relay at ws://127.0.0.1:$port  sqlite=$pathDb');
 
-    final claves = NostrKeys.generate();
-    final evento = Event.create(
-      claves,
+    final keys = NostrKeys.generate();
+    final event = Event.create(
+      keys,
       kind: 1,
       content: 'hola desde el primer test WS',
       tags: [
         ['t', 'test'],
       ],
     );
-    expect(evento.validate(), isNull, reason: 'firma BIP-340 válida');
+    expect(event.validate(), isNull, reason: 'valid BIP-340 signature');
 
     final ws = await WebSocket.connect('ws://127.0.0.1:$port');
-    final cliente = ClienteWs(ws);
+    final client = WsClient(ws);
 
-    // Publicar.
-    cliente.enviar(['EVENT', evento.toJson()]);
-    final ok = await cliente.siguiente();
-    print('respuesta a EVENT: $ok');
+    // Publish.
+    client.send(['EVENT', event.toJson()]);
+    final ok = await client.next();
+    print('response to EVENT: $ok');
     expect(ok[0], 'OK');
-    expect(ok[1], evento.id);
+    expect(ok[1], event.id);
     expect(ok[2], isTrue);
 
-    // Event con firma rota: rechazado.
-    final roto = Event(
-      id: evento.id,
-      pubkey: evento.pubkey,
-      createdAt: evento.createdAt,
+    // Event with broken signature: rejected.
+    final broken = Event(
+      id: event.id,
+      pubkey: event.pubkey,
+      createdAt: event.createdAt,
       kind: 1,
       tags: const [],
       content: 'contenido cambiado sin refirmar',
-      sig: evento.sig,
+      sig: event.sig,
     );
-    cliente.enviar(['EVENT', roto.toJson()]);
-    final okRoto = await cliente.siguiente();
-    print('respuesta a EVENT roto: $okRoto');
-    expect(okRoto[0], 'OK');
-    expect(okRoto[2], isFalse);
+    client.send(['EVENT', broken.toJson()]);
+    final okBroken = await client.next();
+    print('response to broken EVENT: $okBroken');
+    expect(okBroken[0], 'OK');
+    expect(okBroken[2], isFalse);
 
-    // Pedir con REQ por autor.
-    cliente.enviar([
+    // Request with REQ by author.
+    client.send([
       'REQ',
       'sub1',
       {
-        'authors': [claves.publicKey],
+        'authors': [keys.publicKey],
         'kinds': [1],
       },
     ]);
-    final recibido = await cliente.siguiente();
-    print('respuesta a REQ: ${recibido[0]} ${recibido[1]}');
-    expect(recibido[0], 'EVENT');
-    expect(recibido[1], 'sub1');
-    expect((recibido[2] as Map)['id'], evento.id);
-    expect((recibido[2] as Map)['content'], 'hola desde el primer test WS');
-    final eose = await cliente.siguiente();
-    print('cierre de REQ: $eose');
-    expect(eose, ['EOSE', 'sub1']); // completo: sin pista (0c7ef95)
+    final received = await client.next();
+    print('response to REQ: ${received[0]} ${received[1]}');
+    expect(received[0], 'EVENT');
+    expect(received[1], 'sub1');
+    expect((received[2] as Map)['id'], event.id);
+    expect((received[2] as Map)['content'], 'hola desde el primer test WS');
+    final eose = await client.next();
+    print('REQ close: $eose');
+    expect(eose, ['EOSE', 'sub1']); // complete: without hint (0c7ef95)
 
     await ws.close();
     await relay.stop();
-    almacen.close();
+    store.close();
 
-    // Persistencia: reabrir SQLite y el evento sigue.
-    almacen = SqliteStore.open(rutaDb);
-    expect(almacen.totalCount, 1);
-    relay = RelayNostr(almacen);
+    // Persistence: reopen SQLite and the event remains.
+    store = SqliteStore.open(pathDb);
+    expect(store.totalCount, 1);
+    relay = RelayNostr(store);
     await relay.listen(port: 0);
     final ws2 = await WebSocket.connect('ws://127.0.0.1:${relay.port}');
-    final cliente2 = ClienteWs(ws2);
-    cliente2.enviar([
+    final client2 = WsClient(ws2);
+    client2.send([
       'REQ',
       'sub2',
       {
         '#t': ['test'],
       },
     ]);
-    final trasReabrir = await cliente2.siguiente();
-    print('tras reabrir SQLite: ${trasReabrir[0]} '
-        '${(trasReabrir[2] as Map)['content']}');
-    expect((trasReabrir[2] as Map)['id'], evento.id);
-    expect(await cliente2.siguiente(), ['EOSE', 'sub2']);
+    final afterReopen = await client2.next();
+    print('after reopening SQLite: ${afterReopen[0]} '
+        '${(afterReopen[2] as Map)['content']}');
+    expect((afterReopen[2] as Map)['id'], event.id);
+    expect(await client2.next(), ['EOSE', 'sub2']);
 
     await ws2.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 }

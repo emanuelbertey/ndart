@@ -1,41 +1,41 @@
-/// Test NIP-C0 por WebSocket: fragmento de código kind
-/// 1337 del ejemplo de la spec en vivo, mínimo sin tags,
-/// multi-licencia con referencia + deps + repo coordenada
-/// NIP-34 con hint, lenguaje `c++` y filtro `#l` (el `l`
-/// acá es lenguaje, no etiqueta NIP-32: con un `L` de
-/// auto-reporte al lado igual entra). Rechazos sin
-/// guardar: content vacío, `l` en mayúscula/con
-/// espacios/repetido, `name` con ruta, `extension` con
-/// punto, `description`/`runtime` repetidos, `license`
-/// no SPDX/repetida/con referencia no http, `dep`
-/// vacío/repetido, `repo` que no es URL ni coordenada
-/// 30617, coordenada con pubkey corta o hint http y dos
-/// `repo`. NIP-11 declara C0 en extensiones (no 65/66).
+/// NIP-C0 test over WebSocket: spec example code snippet
+/// kind 1337 live, minimal without tags,
+/// multi-license with reference + deps + NIP-34 repo
+/// coordinate with hint, `c++` language and `#l` filter (the `l`
+/// here is language, not NIP-32 label: with a self-report `L`
+/// beside it still gets in). Rejections without
+/// storing: empty content, uppercase/with-spaces/
+/// repeated `l`, `name` with path, `extension` with
+/// dot, repeated `description`/`runtime`, non-SPDX/
+/// repeated `license`/with non-http reference, empty/
+/// repeated `dep`, `repo` that is neither URL nor 30617
+/// coordinate, coordinate with short pubkey or http hint and two
+/// `repo`. NIP-11 declares C0 in extensions (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-C0: fragmentos de código', () async {
-    final rt = await levantar();
+  test('NIP-C0: code snippets', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final dev = NostrKeys.generate();
-    final lector = await rt.conectar();
-    final cDev = await rt.conectar();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final reader = await rt.connect();
+    final cDev = await rt.connect();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    // Ejemplo de la spec, en vivo.
-    lector.enviar([
+    // Spec example, live.
+    reader.send([
       'REQ',
       'vivo',
       {
         'kinds': [1337]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
-    final ejemplo = Event.create(dev,
+    expect((await reader.next())[0], 'EOSE');
+    final example = Event.create(dev,
         kind: 1337,
         content: 'function helloWorld() {\n'
             "  console.log('Hello, Nostr!');\n"
@@ -53,22 +53,22 @@ void main() {
           ['license', 'MIT'],
           ['repo', 'https://github.com/nostr-protocol/nostr'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cDev, ejemplo))[2], isTrue);
-    var m = await lector.siguiente();
+        createdAt: now);
+    expect((await publish(cDev, example))[2], isTrue);
+    var m = await reader.next();
     expect(m[0], 'EVENT');
-    expect(m[2]['id'], ejemplo.id);
-    lector.enviar(['CLOSE', 'vivo']);
+    expect(m[2]['id'], example.id);
+    reader.send(['CLOSE', 'vivo']);
 
-    // Mínimo: solo código, sin tags opcionales.
-    final minimo = Event.create(dev,
-        kind: 1337, content: 'print("hola")', createdAt: ahora + 1);
-    expect((await publicar(cDev, minimo))[2], isTrue);
+    // Minimal: only code, without optional tags.
+    final minimum = Event.create(dev,
+        kind: 1337, content: 'print("hola")', createdAt: now + 1);
+    expect((await publish(cDev, minimum))[2], isTrue);
 
-    // Multi-licencia con referencia, deps y repo como
-    // coordenada NIP-34 con hint; L de auto-reporte al
-    // lado del l-lenguaje no lo convierte en etiqueta.
-    final completo = Event.create(dev,
+    // Multi-license with reference, deps and repo as
+    // NIP-34 coordinate with hint; self-report L beside
+    // the l-language does not turn it into a label.
+    final complete = Event.create(dev,
         kind: 1337,
         content: 'fn main() {}',
         tags: [
@@ -83,10 +83,10 @@ void main() {
           ['L', 'ugc'],
           ['t', 'rust'],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cDev, completo))[2], isTrue);
+        createdAt: now + 2);
+    expect((await publish(cDev, complete))[2], isTrue);
 
-    // Lenguaje con símbolos: c++ vale en minúscula.
+    // Language with symbols: c++ is valid in lowercase.
     final cpp = Event.create(dev,
         kind: 1337,
         content: 'int main() { return 0; }',
@@ -94,18 +94,18 @@ void main() {
           ['l', 'c++'],
           ['extension', 'cpp'],
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cDev, cpp))[2], isTrue);
+        createdAt: now + 3);
+    expect((await publish(cDev, cpp))[2], isTrue);
 
-    // Filter por lenguaje.
-    var r = await pedir(lector, 'q-rust', {
+    // Filter by language.
+    var r = await reqUntilEose(reader, 'q-rust', {
       'kinds': [1337],
       '#l': ['rust']
     });
-    expect(r.eventos.map((e) => e['id']), [completo.id]);
+    expect(r.events.map((e) => e['id']), [complete.id]);
 
-    final invalidos = <(String, String, List<List<String>>)>[
-      ('content vacío', '   ', []),
+    final invalid = <(String, String, List<List<String>>)>[
+      ('content empty', '   ', []),
       (
         'l en mayúscula',
         'x',
@@ -225,25 +225,25 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, contenido, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, content, tags) = invalid[i];
       final ev = Event.create(dev,
           kind: 1337,
-          content: contenido,
+          content: content,
           tags: tags,
-          createdAt: ahora + 10 + i);
-      final ok = await publicar(cDev, ev);
-      expect(ok[2], isFalse, reason: '$nombre: $ok');
-      expect(ok[3], contains('NIP-C0'), reason: '$nombre: $ok');
-      print('rechazo $nombre: ${ok[3]}');
+          createdAt: now + 10 + i);
+      final ok = await publish(cDev, ev);
+      expect(ok[2], isFalse, reason: '$name: $ok');
+      expect(ok[3], contains('NIP-C0'), reason: '$name: $ok');
+      print('rejection $name: ${ok[3]}');
     }
 
-    // Guardados solo los válidos.
-    r = await pedir(lector, 'q-todos', {
+    // Only the valid ones stored.
+    r = await reqUntilEose(reader, 'q-todos', {
       'kinds': [1337]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {ejemplo.id, minimo.id, completo.id, cpp.id});
+    expect(r.events.map((e) => e['id']).toSet(),
+        {example.id, minimum.id, complete.id, cpp.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']} '

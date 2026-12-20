@@ -1,10 +1,10 @@
-/// Portón NIP-29 de difusión (`groupGate`, resuelto una vez
-/// por evento en vez de por cliente conectado,
-/// banco/bench_porton_grupo.dart): la prueba por autenticados
-/// tiene que dar lo mismo que la regla de siempre — privado
-/// solo miembros, destinatario de 9000/9001 recibe su alta/baja,
-/// metadata oculta solo miembros, grupo abierto o inexistente
-/// para todos.
+/// NIP-29 broadcast gate (`groupGate`, resolved once
+/// per event instead of per connected client,
+/// banco/bench_porton_grupo.dart): the per-authenticated test
+/// must give the same as the usual rule — private
+/// members only, 9000/9001 recipient receives its join/leave,
+/// hidden metadata members only, open or nonexistent group
+/// for everyone.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -13,18 +13,18 @@ import 'package:ndart/nip29_group.dart';
 import 'package:ndart/session.dart';
 import 'package:test/test.dart';
 
-String hex(String semilla) => semilla.codeUnits
+String hex(String seed) => seed.codeUnits
     .fold(0, (a, c) => a * 31 + c)
     .toRadixString(16)
     .padLeft(64, '0');
 
 void main() {
-  test('groupGate: privado, destinatario 9000, oculto y abierto', () async {
-    final dir = await Directory.systemTemp.createTemp('porton_grupo');
+  test('groupGate: private, 9000 recipient, hidden and open', () async {
+    final dir = await Directory.systemTemp.createTemp('group_gate');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    addTearDown(almacen.close);
-    final session = Session(almacen, verificationWorkers: 0);
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final session = Session(store, verificationWorkers: 0);
 
     Event ev(String id, int kind, List<List<String>> tags) => Event(
           id: hex(id),
@@ -36,41 +36,41 @@ void main() {
           sig: hex('sig-$id') + hex('sig2-$id'),
         );
 
-    // Grupo privado y oculto creado por admin (miembro).
-    almacen.save(ev('crea', 9007, [
+    // Private hidden group created by admin (member).
+    store.save(ev('crea', 9007, [
       ['h', 'club'],
       ['private'],
       ['hidden'],
     ]));
     final admin = {hex('admin')};
-    final tercero = {hex('tercero')};
-    const anonimo = <String>{};
+    final third = {hex('tercero')};
+    const anonymous = <String>{};
 
-    final mensaje = ev('msg', 9, [
+    final message = ev('msg', 9, [
       ['h', 'club'],
     ]);
-    final porton = groupGate(session, mensaje);
-    expect(porton(admin), isTrue);
-    expect(porton(tercero), isFalse);
-    expect(porton(anonimo), isFalse);
-    expect(canReadGroup(session, mensaje, admin), isTrue);
+    final gate = groupGate(session, message);
+    expect(gate(admin), isTrue);
+    expect(gate(third), isFalse);
+    expect(gate(anonymous), isFalse);
+    expect(canReadGroup(session, message, admin), isTrue);
 
-    // Alta 9000: el destinatario la recibe aunque no sea miembro.
-    final alta = ev('alta', 9000, [
+    // Join 9000: the recipient receives it even if not a member.
+    final join = ev('alta', 9000, [
       ['h', 'club'],
       ['p', hex('tercero')],
     ]);
-    expect(groupGate(session, alta)(tercero), isTrue);
-    expect(groupGate(session, alta)(anonimo), isFalse);
+    expect(groupGate(session, join)(third), isTrue);
+    expect(groupGate(session, join)(anonymous), isFalse);
 
-    // Metadata 39000 de grupo oculto: solo miembros.
+    // Hidden group 39000 metadata: members only.
     final metadata = ev('meta', 39000, [
       ['d', 'club'],
     ]);
     expect(groupGate(session, metadata)(admin), isTrue);
-    expect(groupGate(session, metadata)(tercero), isFalse);
+    expect(groupGate(session, metadata)(third), isFalse);
 
-    // Sin h, con h inexistente y metadata sin d: para todos.
+    // Without h, with nonexistent h and metadata without d: for everyone.
     for (final e in [
       ev('sin-h', 1, [
         ['t', 'tema'],
@@ -80,7 +80,7 @@ void main() {
       ]),
       ev('meta-sin-d', 39000, []),
     ]) {
-      expect(groupGate(session, e)(anonimo), isTrue, reason: e.id);
+      expect(groupGate(session, e)(anonymous), isTrue, reason: e.id);
     }
   });
 }

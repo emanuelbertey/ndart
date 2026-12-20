@@ -49,7 +49,7 @@ GroupState? groupState(Session session, String id) {
 GroupState? rebuildGroup(Session session, String id) {
   // Both selects go through the prepared-statement cache:
   // `db.select` re-parsed their SQL on every cache-miss
-  // rebuild (measured AOT, .tmp/bench_group0756.dart,
+  // rebuild (measured AOT, an external bench,
   // in-memory DB with 5,200 events: the metas select
   // ~29 to ~18 us, the 200-row moderation select ~620 to
   // ~590 us, and with the direct tags decode in

@@ -131,7 +131,7 @@ class RelayEndpoint {
       // No keep-alive: if the connection stayed alive, flooding
       // would keep costing an HTTP parse plus a response per
       // request on the main thread even though nothing useful
-      // is served anymore (banco/bench_nip11_http.py: 10,307
+      // is served anymore (external bench: 10,307
       // rejections in 3 s over the same 8 connections). By
       // closing, every retry pays for a new connection and the
       // honest client that exceeded its burst reconnects when
@@ -278,9 +278,9 @@ class RelayEndpoint {
     // dart:io delivered the message already assembled with no
     // limit, so continuation frames without FIN accumulated in
     // memory before maxMessage could reject anything (30 MiB
-    // without FIN, RSS +40 MiB, banco/bench_fragmentos_ws.py),
+    // without FIN, RSS +40 MiB, an external bench),
     // and with permessage-deflate a 65 KB frame inflated to
-    // 64 MB (banco/deflate.py). Here no extension is negotiated
+    // 64 MB (external bench). Here no extension is negotiated
     // and the byte cap (3x maxMessage, see ws_connection.dart)
     // is decided in the frame header: 1009 without reading
     // the payload.

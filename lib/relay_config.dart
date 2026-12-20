@@ -324,9 +324,9 @@ class RelayConfig {
 
   /// The effective public URL: the configured server url
   /// as-is. Empty or absent means not configured (null).
-  String? effectivePublicUrl(int puerto) {
-    final explicita = publicUrl?.trim();
-    return (explicita == null || explicita.isEmpty) ? null : explicita;
+  String? effectivePublicUrl(int port) {
+    final explicit = publicUrl?.trim();
+    return (explicit == null || explicit.isEmpty) ? null : explicit;
   }
 
   static const _mb = 1024 * 1024;
@@ -495,40 +495,40 @@ class RelayConfig {
   static (RelayConfig, List<String>) load(
       {String? path, Map<String, String>? environment}) {
     final env = environment ?? Platform.environment;
-    final avisos = <String>[];
+    final warnings = <String>[];
     var config = const RelayConfig();
-    final camino = resolveConfigPath(
+    final configPath = resolveConfigPath(
       explicitPath: path,
       environment: env,
       currentDirectory: Directory.current.path,
       executablePath: Platform.resolvedExecutable,
       exists: (r) => File(r).existsSync(),
     );
-    final archivo = File(camino);
-    if (archivo.existsSync()) {
+    final file = File(configPath);
+    if (file.existsSync()) {
       try {
-        final tabla = parseToml(archivo.readAsStringSync());
-        config = _desdeTabla(_normalizarTabla(tabla), avisos,
-                baseDir: archivo.parent.path)
-            .copyWith(sourcePath: camino);
+        final table = parseToml(file.readAsStringSync());
+        config = _fromTable(_normalizeTable(table), warnings,
+                baseDir: file.parent.path)
+            .copyWith(sourcePath: configPath);
       } on FormatException catch (e) {
-        avisos.add('$camino is invalid (${e.message}); using defaults');
+        warnings.add('$configPath is invalid (${e.message}); using defaults');
       } catch (e) {
-        avisos.add('could not read $camino ($e); using defaults');
+        warnings.add('could not read $configPath ($e); using defaults');
       }
     } else if (path != null || (env['RELAY_CONFIG'] ?? '').isNotEmpty) {
-      avisos.add('$camino does not exist; using defaults');
+      warnings.add('$configPath does not exist; using defaults');
     }
-    config = _desdeEntorno(config, env, avisos);
-    return (config, avisos);
+    config = _fromEnvironment(config, env, warnings);
+    return (config, warnings);
   }
 
   /// Spanish keys from ndart 0.0.1 are accepted as aliases so
   /// an existing relay.toml keeps working. English wins when
   /// both spellings of a key (or section) are present.
-  static Map<String, Map<String, Object?>> _normalizarTabla(
-      Map<String, Map<String, Object?>> tabla) {
-    const secciones = {
+  static Map<String, Map<String, Object?>> _normalizeTable(
+      Map<String, Map<String, Object?>> table) {
+    const sections = {
       'servidor': 'server',
       'limites': 'limits',
       'publicacion': 'publication',
@@ -537,7 +537,7 @@ class RelayConfig {
       // Magnitude Relay spelling: [policy] banlist = "...".
       'policy': 'moderation',
     };
-    const claves = {
+    const keys = {
       'server': {
         'nombre': 'name',
         'descripcion': 'description',
@@ -588,57 +588,57 @@ class RelayConfig {
         'experimentales': 'experimental',
       },
     };
-    final salida = <String, Map<String, Object?>>{};
+    final output = <String, Map<String, Object?>>{};
     // Aliases first, English last so English wins.
-    for (final soloAlias in [true, false]) {
-      tabla.forEach((seccion, valores) {
-        final esAlias = secciones.containsKey(seccion);
-        if (esAlias != soloAlias) return;
-        final destino = secciones[seccion] ?? seccion;
-        final mapa = salida.putIfAbsent(destino, () => {});
-        valores.forEach((clave, valor) {
-          final claveDestino = claves[destino]?[clave] ?? clave;
-          if (soloAlias || claveDestino == clave) {
-            mapa[claveDestino] = valor;
-          } else if (!mapa.containsKey(claveDestino)) {
-            mapa[claveDestino] = valor;
+    for (final aliasOnly in [true, false]) {
+      table.forEach((section, values) {
+        final isAlias = sections.containsKey(section);
+        if (isAlias != aliasOnly) return;
+        final target = sections[section] ?? section;
+        final targetValues = output.putIfAbsent(target, () => {});
+        values.forEach((key, value) {
+          final targetKey = keys[target]?[key] ?? key;
+          if (aliasOnly || targetKey == key) {
+            targetValues[targetKey] = value;
+          } else if (!targetValues.containsKey(targetKey)) {
+            targetValues[targetKey] = value;
           }
         });
       });
     }
-    return salida;
+    return output;
   }
 
-  static RelayConfig _desdeTabla(
-      Map<String, Map<String, Object?>> tabla, List<String> avisos,
+  static RelayConfig _fromTable(
+      Map<String, Map<String, Object?>> table, List<String> warnings,
       {required String baseDir}) {
     var c = const RelayConfig();
-    int entero(String seccion, String clave, int actual,
+    int intValue(String section, String key, int fallback,
         {int min = 0, int? max}) {
-      final v = tabla[seccion]?[clave];
-      if (v == null) return actual;
+      final v = table[section]?[key];
+      if (v == null) return fallback;
       if (v is! int || v < min || (max != null && v > max)) {
-        avisos.add('[$seccion] $clave=$v is invalid (integer '
+        warnings.add('[$section] $key=$v is invalid (integer '
             '${max == null ? '>= $min' : 'entre $min y $max'}); '
-            'using $actual');
-        return actual;
+            'using $fallback');
+        return fallback;
       }
       return v;
     }
 
-    String texto(String seccion, String clave, String actual) {
-      final v = tabla[seccion]?[clave];
-      if (v == null) return actual;
+    String textValue(String section, String key, String fallback) {
+      final v = table[section]?[key];
+      if (v == null) return fallback;
       if (v is! String || v.isEmpty) {
-        avisos.add(
-            '[$seccion] $clave is invalid (non-empty text); using $actual');
-        return actual;
+        warnings.add(
+            '[$section] $key is invalid (non-empty text); using $fallback');
+        return fallback;
       }
       return v;
     }
 
-    String? urlHttp(String clave) {
-      final v = tabla['server']?[clave];
+    String? urlHttp(String key) {
+      final v = table['server']?[key];
       // Empty means not configured (as in the example):
       // stay silent, no warning.
       if (v == null || (v is String && v.trim().isEmpty)) return null;
@@ -646,72 +646,72 @@ class RelayConfig {
       if (uri == null ||
           !(uri.scheme == 'http' || uri.scheme == 'https') ||
           uri.host.isEmpty) {
-        avisos.add('[server] $clave="$v" is not an http(s) URL; ignoring it');
+        warnings.add('[server] $key="$v" is not an http(s) URL; ignoring it');
         return null;
       }
       return v as String;
     }
 
-    bool booleano(String seccion, String clave, bool actual) {
-      final v = tabla[seccion]?[clave];
-      if (v == null) return actual;
+    bool boolValue(String section, String key, bool fallback) {
+      final v = table[section]?[key];
+      if (v == null) return fallback;
       if (v is! bool) {
-        avisos.add('[$seccion] $clave=$v is invalid (true/false); '
-            'using $actual');
-        return actual;
+        warnings.add('[$section] $key=$v is invalid (true/false); '
+            'using $fallback');
+        return fallback;
       }
       return v;
     }
 
-    String? textoOpcional(String seccion, String clave) {
-      final v = tabla[seccion]?[clave];
+    String? optionalText(String section, String key) {
+      final v = table[section]?[key];
       if (v == null || (v is String && v.isEmpty)) return null;
       if (v is! String) {
-        avisos.add('[$seccion] $clave is invalid (text); ignoring it');
+        warnings.add('[$section] $key is invalid (text); ignoring it');
         return null;
       }
       return v;
     }
 
-    List<String> relaysSemilla() {
-      final v = tabla['publication']?['relays'];
+    List<String> seedRelays() {
+      final v = table['publication']?['relays'];
       if (v == null) return c.publicationRelays;
       if (v is! List) {
-        avisos.add('[publication] relays is invalid (list of '
+        warnings.add('[publication] relays is invalid (list of '
             'strings); ignoring it');
         return c.publicationRelays;
       }
-      final sanos = <String>[];
+      final validRelays = <String>[];
       for (final r in v.whereType<String>()) {
         final uri = Uri.tryParse(r);
         if (uri != null &&
             (uri.scheme == 'ws' || uri.scheme == 'wss') &&
             uri.host.isNotEmpty) {
-          if (!sanos.contains(r)) sanos.add(r);
+          if (!validRelays.contains(r)) validRelays.add(r);
         } else {
-          avisos.add('[publication] seed relay "$r" is not a ws(s) URL; '
+          warnings.add('[publication] seed relay "$r" is not a ws(s) URL; '
               'ignoring it');
         }
       }
-      return sanos;
+      return validRelays;
     }
 
-    String cifradoBase() {
-      final v = tabla['database']?['encryption'];
+    String encryptionSetting() {
+      final v = table['database']?['encryption'];
       if (v == null) return c.databaseEncryption;
       if (v is String && (v == 'none' || v == 'chacha20')) return v;
-      avisos.add('[database] encryption="$v" is invalid '
+      warnings.add('[database] encryption="$v" is invalid '
           '(none/chacha20); using ${c.databaseEncryption}');
       return c.databaseEncryption;
     }
 
-    Set<String> experimentales() {
+    Set<String> experimental() {
       // Under [server], or at the top of the file before any
       // section; [server] wins when both are present.
-      final v = tabla['server']?['experimental'] ?? tabla['']?['experimental'];
+      final v = table['server']?['experimental'] ?? table['']?['experimental'];
       if (v == null) return c.experimentalNips;
       if (v is! List) {
-        avisos.add('experimental is invalid (list of strings, '
+        warnings.add('experimental is invalid (list of strings, '
             'e.g. experimental = ["nip-0a"]); ignoring it');
         return c.experimentalNips;
       }
@@ -719,7 +719,7 @@ class RelayConfig {
       for (final raw in v) {
         final canonical = raw is String ? normalizeExperimentalName(raw) : null;
         if (canonical == null || !knownExperimentalNips.contains(canonical)) {
-          avisos.add('experimental "$raw" is unknown; ignoring it '
+          warnings.add('experimental "$raw" is unknown; ignoring it '
               '(known: ${knownExperimentalNips.map((n) => 'nip-${n.toLowerCase()}').join(', ')})');
         } else {
           enabled.add(canonical);
@@ -728,11 +728,11 @@ class RelayConfig {
       return enabled;
     }
 
-    Set<String> moderationIds(String clave, String bech32Type) {
-      final v = tabla['moderation']?[clave];
+    Set<String> moderationIds(String key, String bech32Type) {
+      final v = table['moderation']?[key];
       if (v == null) return const {};
       if (v is! List) {
-        avisos.add('[moderation] $clave is invalid (list of '
+        warnings.add('[moderation] $key is invalid (list of '
             '$bech32Type or hex strings); ignoring it');
         return const {};
       }
@@ -741,7 +741,7 @@ class RelayConfig {
         final hex =
             raw is String ? normalizeModerationId(raw, bech32Type) : null;
         if (hex == null) {
-          avisos.add('[moderation] $clave entry "$raw" is not a valid '
+          warnings.add('[moderation] $key entry "$raw" is not a valid '
               '$bech32Type or 64-char hex; ignoring it');
         } else {
           ids.add(hex);
@@ -751,10 +751,10 @@ class RelayConfig {
     }
 
     Set<int> moderationKinds() {
-      final v = tabla['moderation']?['disallowed_kinds'];
+      final v = table['moderation']?['disallowed_kinds'];
       if (v == null) return const {};
       if (v is! List) {
-        avisos.add('[moderation] disallowed_kinds is invalid '
+        warnings.add('[moderation] disallowed_kinds is invalid '
             '(list of integers); ignoring it');
         return const {};
       }
@@ -762,7 +762,7 @@ class RelayConfig {
       for (final raw in v) {
         final kind = raw is int ? raw : int.tryParse('$raw');
         if (kind == null || kind < 0 || kind > 100000) {
-          avisos.add('[moderation] disallowed_kinds entry "$raw" is '
+          warnings.add('[moderation] disallowed_kinds entry "$raw" is '
               'not a valid kind; ignoring it');
         } else {
           kinds.add(kind);
@@ -772,10 +772,10 @@ class RelayConfig {
     }
 
     Set<String> banlistIds() {
-      final v = tabla['moderation']?['banlist'];
+      final v = table['moderation']?['banlist'];
       if (v == null) return const {};
       if (v is! String || v.trim().isEmpty) {
-        avisos.add('[moderation] banlist is invalid (path to a '
+        warnings.add('[moderation] banlist is invalid (path to a '
             'text file, one npub or hex per line); ignoring it');
         return const {};
       }
@@ -786,74 +786,74 @@ class RelayConfig {
       final path = File(declared).isAbsolute
           ? declared
           : '$baseDir${Platform.pathSeparator}$declared';
-      return loadBanlistFile(path, avisos);
+      return loadBanlistFile(path, warnings);
     }
 
-    final adminsCrudos = tabla['server']?['admins'];
+    final rawAdmins = table['server']?['admins'];
     c = c.copyWith(
-      name: texto('server', 'name', c.name),
-      software: texto('server', 'software', c.software),
-      version: texto('server', 'version', c.version),
-      description: texto('server', 'description', c.description),
+      name: textValue('server', 'name', c.name),
+      software: textValue('server', 'software', c.software),
+      version: textValue('server', 'version', c.version),
+      description: textValue('server', 'description', c.description),
       iconUrl: urlHttp('icon_url'),
       bannerUrl: urlHttp('banner_url'),
-      contact: tabla['server']?['contact'] is String
-          ? tabla['server']!['contact'] as String
+      contact: table['server']?['contact'] is String
+          ? table['server']!['contact'] as String
           : c.contact,
       // An empty url means not configured.
-      publicUrl: textoOpcional('server', 'url') ?? c.publicUrl,
-      admins: adminsCrudos is List
-          ? adminsCrudos.whereType<String>().toSet()
-          : c.admins,
-      minPow: entero('server', 'min_pow', c.minPow),
-      wsWorkers: entero('server', 'ws_workers', c.wsWorkers, max: 64),
+      publicUrl: optionalText('server', 'url') ?? c.publicUrl,
+      admins:
+          rawAdmins is List ? rawAdmins.whereType<String>().toSet() : c.admins,
+      minPow: intValue('server', 'min_pow', c.minPow),
+      wsWorkers: intValue('server', 'ws_workers', c.wsWorkers, max: 64),
       sqlReaderWorkers:
-          entero('server', 'sql_reader_workers', c.sqlReaderWorkers, max: 64),
+          intValue('server', 'sql_reader_workers', c.sqlReaderWorkers, max: 64),
       sqlReaderWorkersExplicit:
-          tabla['server']?.containsKey('sql_reader_workers') ?? false,
+          table['server']?.containsKey('sql_reader_workers') ?? false,
       verificationCacheMb:
-          entero('cache', 'verification_mb', c.verificationCacheMb, min: 1),
-      groupsCacheMb: entero('cache', 'groups_mb', c.groupsCacheMb, min: 1),
-      countsCacheMb: entero('cache', 'counts_mb', c.countsCacheMb, min: 1),
-      queriesCacheMb: entero('cache', 'queries_mb', c.queriesCacheMb, min: 1),
-      cuckooCacheMb: entero('cache', 'cuckoo_mb', c.cuckooCacheMb, min: 1),
+          intValue('cache', 'verification_mb', c.verificationCacheMb, min: 1),
+      groupsCacheMb: intValue('cache', 'groups_mb', c.groupsCacheMb, min: 1),
+      countsCacheMb: intValue('cache', 'counts_mb', c.countsCacheMb, min: 1),
+      queriesCacheMb: intValue('cache', 'queries_mb', c.queriesCacheMb, min: 1),
+      cuckooCacheMb: intValue('cache', 'cuckoo_mb', c.cuckooCacheMb, min: 1),
       preparedCacheMb:
-          entero('cache', 'prepared_mb', c.preparedCacheMb, min: 1),
+          intValue('cache', 'prepared_mb', c.preparedCacheMb, min: 1),
       outputQueueMb:
-          entero('cache', 'output_queue_mb', c.outputQueueMb, min: 1),
-      sqliteCacheMb: entero('cache', 'sqlite_mb', c.sqliteCacheMb, min: 1),
-      maxMessage: entero('limits', 'max_message', c.maxMessage, min: 1024),
+          intValue('cache', 'output_queue_mb', c.outputQueueMb, min: 1),
+      sqliteCacheMb: intValue('cache', 'sqlite_mb', c.sqliteCacheMb, min: 1),
+      maxMessage: intValue('limits', 'max_message', c.maxMessage, min: 1024),
       maxSubscriptions:
-          entero('limits', 'max_subscriptions', c.maxSubscriptions, min: 1),
-      maxFilters: entero('limits', 'max_filters', c.maxFilters, min: 1),
+          intValue('limits', 'max_subscriptions', c.maxSubscriptions, min: 1),
+      maxFilters: intValue('limits', 'max_filters', c.maxFilters, min: 1),
       maxFilterValues:
-          entero('limits', 'max_filter_values', c.maxFilterValues, min: 1),
-      maxLimit: entero('limits', 'max_limit', c.maxLimit, min: 1),
-      maxTags: entero('limits', 'max_tags', c.maxTags, min: 1),
-      maxAuthenticatedPerConnection: entero('limits',
+          intValue('limits', 'max_filter_values', c.maxFilterValues, min: 1),
+      maxLimit: intValue('limits', 'max_limit', c.maxLimit, min: 1),
+      maxTags: intValue('limits', 'max_tags', c.maxTags, min: 1),
+      maxAuthenticatedPerConnection: intValue('limits',
           'max_authenticated_per_connection', c.maxAuthenticatedPerConnection,
           min: 1),
-      maxConnectionsPerIp: entero(
+      maxConnectionsPerIp: intValue(
           'limits', 'max_connections_per_ip', c.maxConnectionsPerIp,
           min: 1),
       maxConnections:
-          entero('limits', 'max_connections', c.maxConnections, min: 1),
-      messageBurst: entero('limits', 'message_burst', c.messageBurst, min: 1),
-      messagesPerSecond:
-          entero('limits', 'messages_per_second', c.messagesPerSecond, min: 1),
+          intValue('limits', 'max_connections', c.maxConnections, min: 1),
+      messageBurst: intValue('limits', 'message_burst', c.messageBurst, min: 1),
+      messagesPerSecond: intValue(
+          'limits', 'messages_per_second', c.messagesPerSecond,
+          min: 1),
       reconnectWaitSeconds:
-          entero('limits', 'reconnect_wait_seconds', c.reconnectWaitSeconds),
-      autoPush: booleano('publication', 'auto_push', c.autoPush),
-      publicationRelays: relaysSemilla(),
-      publicationIntervalSeconds: entero(
+          intValue('limits', 'reconnect_wait_seconds', c.reconnectWaitSeconds),
+      autoPush: boolValue('publication', 'auto_push', c.autoPush),
+      publicationRelays: seedRelays(),
+      publicationIntervalSeconds: intValue(
           'publication', 'interval_seconds', c.publicationIntervalSeconds,
           min: 1),
-      databaseEncryption: cifradoBase(),
-      databaseKeyEnv: texto('database', 'key_env', c.databaseKeyEnv),
-      databaseRaw: booleano('database', 'raw', c.databaseRaw),
-      databaseVacuum: booleano('database', 'vacuum', c.databaseVacuum),
-      experimentalNips: experimentales(),
-      privateEvents: booleano('server', 'private', c.privateEvents),
+      databaseEncryption: encryptionSetting(),
+      databaseKeyEnv: textValue('database', 'key_env', c.databaseKeyEnv),
+      databaseRaw: boolValue('database', 'raw', c.databaseRaw),
+      databaseVacuum: boolValue('database', 'vacuum', c.databaseVacuum),
+      experimentalNips: experimental(),
+      privateEvents: boolValue('server', 'private', c.privateEvents),
       bannedPubkeys: {
         ...moderationIds('banned_pubkeys', 'npub'),
         ...banlistIds(),
@@ -861,7 +861,7 @@ class RelayConfig {
       bannedEvents: moderationIds('banned_events', 'note'),
       disallowedKinds: moderationKinds(),
     );
-    const conocidas = {
+    const knownKeys = {
       'server': {
         'name',
         'software',
@@ -915,12 +915,12 @@ class RelayConfig {
     // Sections owned by an embedding layer (xlbit's [cli]
     // and [red]) are not the engine's business: ignore them
     // silently instead of warning on every startup.
-    const ajenas = {'cli', 'red'};
-    tabla.forEach((seccion, claves) {
-      if (ajenas.contains(seccion)) return;
-      for (final clave in claves.keys) {
-        if (!(conocidas[seccion]?.contains(clave) ?? false)) {
-          avisos.add('[$seccion] $clave is unknown; ignoring it');
+    const foreignSections = {'cli', 'red'};
+    table.forEach((section, keys) {
+      if (foreignSections.contains(section)) return;
+      for (final key in keys.keys) {
+        if (!(knownKeys[section]?.contains(key) ?? false)) {
+          warnings.add('[$section] $key is unknown; ignoring it');
         }
       }
     });
@@ -931,46 +931,46 @@ class RelayConfig {
   /// variables), and RELAY_RAM_MB remains as a shortcut: it
   /// splits that total among the caches in the proportion
   /// of the defaults.
-  static RelayConfig _desdeEntorno(
-      RelayConfig c, Map<String, String> env, List<String> avisos) {
+  static RelayConfig _fromEnvironment(
+      RelayConfig c, Map<String, String> env, List<String> warnings) {
     final ramMb = int.tryParse(env['RELAY_RAM_MB'] ?? '');
     if (env.containsKey('RELAY_RAM_MB') && ramMb == null) {
-      avisos.add('RELAY_RAM_MB="${env['RELAY_RAM_MB']}" no es un entero; '
-          'ignoring it');
+      warnings.add('RELAY_RAM_MB="${env['RELAY_RAM_MB']}" is not an '
+          'integer; ignoring it');
     }
     if (ramMb != null) {
       final total = ramMb.clamp(16, 65536);
       const base = RelayConfig();
-      int parte(int mb) =>
+      int share(int mb) =>
           (total * mb / base.totalCacheMb).round().clamp(1, 65536);
       c = c.copyWith(
-        verificationCacheMb: parte(base.verificationCacheMb),
-        groupsCacheMb: parte(base.groupsCacheMb),
-        countsCacheMb: parte(base.countsCacheMb),
-        queriesCacheMb: parte(base.queriesCacheMb),
-        cuckooCacheMb: parte(base.cuckooCacheMb),
-        preparedCacheMb: parte(base.preparedCacheMb),
-        sqliteCacheMb: parte(base.sqliteCacheMb),
+        verificationCacheMb: share(base.verificationCacheMb),
+        groupsCacheMb: share(base.groupsCacheMb),
+        countsCacheMb: share(base.countsCacheMb),
+        queriesCacheMb: share(base.queriesCacheMb),
+        cuckooCacheMb: share(base.cuckooCacheMb),
+        preparedCacheMb: share(base.preparedCacheMb),
+        sqliteCacheMb: share(base.sqliteCacheMb),
         outputQueueMb: (total / 32).round().clamp(1, 64),
       );
     }
-    int? enteroEnv(String clave) {
-      final crudo = env[clave];
-      if (crudo == null) return null;
-      final v = int.tryParse(crudo);
+    int? envInt(String key) {
+      final raw = env[key];
+      if (raw == null) return null;
+      final v = int.tryParse(raw);
       if (v == null) {
-        avisos.add('$clave="$crudo" is not an integer; ignoring it');
+        warnings.add('$key="$raw" is not an integer; ignoring it');
       }
       return v;
     }
 
-    final colaBytes = enteroEnv('RELAY_COLA_SALIDA_BYTES');
+    final queueBytes = envInt('RELAY_COLA_SALIDA_BYTES');
     final autoPushEnv = switch (env['RELAY_AUTO_PUSH']) {
       null => null,
       'true' || '1' => true,
       'false' || '0' => false,
-      final otro => () {
-          avisos.add('RELAY_AUTO_PUSH="$otro" is not true/false; '
+      final other => () {
+          warnings.add('RELAY_AUTO_PUSH="$other" is not true/false; '
               'ignoring it');
           return null;
         }(),
@@ -980,10 +980,10 @@ class RelayConfig {
       admins: env.containsKey('RELAY_ADMINS')
           ? env['RELAY_ADMINS']!.split(',').where((a) => a.isNotEmpty).toSet()
           : c.admins,
-      minPow: enteroEnv('RELAY_MIN_POW') ?? c.minPow,
-      outputQueueMb: colaBytes == null
+      minPow: envInt('RELAY_MIN_POW') ?? c.minPow,
+      outputQueueMb: queueBytes == null
           ? c.outputQueueMb
-          : (colaBytes / _mb).ceil().clamp(1, 65536),
+          : (queueBytes / _mb).ceil().clamp(1, 65536),
       autoPush: autoPushEnv ?? c.autoPush,
       publicationRelays: env.containsKey('RELAY_PUBLICACION_RELAYS')
           ? env['RELAY_PUBLICACION_RELAYS']!
@@ -991,8 +991,8 @@ class RelayConfig {
               .where((r) => r.isNotEmpty)
               .toList()
           : c.publicationRelays,
-      publicationIntervalSeconds: enteroEnv('RELAY_PUBLICACION_INTERVALO') ??
-          c.publicationIntervalSeconds,
+      publicationIntervalSeconds:
+          envInt('RELAY_PUBLICACION_INTERVALO') ?? c.publicationIntervalSeconds,
     );
   }
 }
@@ -1002,72 +1002,72 @@ class RelayConfig {
 /// single-quoted strings and string lists; `#` comments
 /// outside strings. Anything else is a FormatException
 /// carrying the line number.
-Map<String, Map<String, Object?>> parseToml(String texto) {
-  final tabla = <String, Map<String, Object?>>{};
-  var seccion = '';
-  final lineas = texto.split('\n');
-  for (var i = 0; i < lineas.length; i++) {
-    final linea = _sinComentario(lineas[i]).trim();
-    if (linea.isEmpty) continue;
-    if (linea.startsWith('[') && linea.endsWith(']')) {
-      seccion = linea.substring(1, linea.length - 1).trim();
-      if (seccion.isEmpty) {
+Map<String, Map<String, Object?>> parseToml(String textValue) {
+  final table = <String, Map<String, Object?>>{};
+  var section = '';
+  final lines = textValue.split('\n');
+  for (var i = 0; i < lines.length; i++) {
+    final line = _stripComment(lines[i]).trim();
+    if (line.isEmpty) continue;
+    if (line.startsWith('[') && line.endsWith(']')) {
+      section = line.substring(1, line.length - 1).trim();
+      if (section.isEmpty) {
         throw FormatException('línea ${i + 1}: sección vacía');
       }
-      tabla.putIfAbsent(seccion, () => {});
+      table.putIfAbsent(section, () => {});
       continue;
     }
-    final igual = linea.indexOf('=');
-    if (igual <= 0) {
+    final equals = line.indexOf('=');
+    if (equals <= 0) {
       throw FormatException('línea ${i + 1}: esperaba clave = valor');
     }
-    final clave = linea.substring(0, igual).trim();
-    final crudo = linea.substring(igual + 1).trim();
-    tabla.putIfAbsent(seccion, () => {})[clave] = _valorToml(crudo, i + 1);
+    final key = line.substring(0, equals).trim();
+    final raw = line.substring(equals + 1).trim();
+    table.putIfAbsent(section, () => {})[key] = _tomlValue(raw, i + 1);
   }
-  return tabla;
+  return table;
 }
 
-String _sinComentario(String linea) {
-  var enString = false;
-  var comilla = '';
-  for (var i = 0; i < linea.length; i++) {
-    final ch = linea[i];
-    if (enString) {
-      if (ch == comilla && (i == 0 || linea[i - 1] != '\\')) enString = false;
+String _stripComment(String line) {
+  var inString = false;
+  var quote = '';
+  for (var i = 0; i < line.length; i++) {
+    final ch = line[i];
+    if (inString) {
+      if (ch == quote && (i == 0 || line[i - 1] != '\\')) inString = false;
     } else if (ch == '"' || ch == "'") {
-      enString = true;
-      comilla = ch;
+      inString = true;
+      quote = ch;
     } else if (ch == '#') {
-      return linea.substring(0, i);
+      return line.substring(0, i);
     }
   }
-  return linea;
+  return line;
 }
 
-Object? _valorToml(String crudo, int linea) {
-  if (crudo == 'true') return true;
-  if (crudo == 'false') return false;
-  final entero = int.tryParse(crudo.replaceAll('_', ''));
-  if (entero != null) return entero;
-  if (crudo.length >= 2 &&
-      ((crudo.startsWith('"') && crudo.endsWith('"')) ||
-          (crudo.startsWith("'") && crudo.endsWith("'")))) {
-    return crudo.substring(1, crudo.length - 1);
+Object? _tomlValue(String raw, int line) {
+  if (raw == 'true') return true;
+  if (raw == 'false') return false;
+  final intValue = int.tryParse(raw.replaceAll('_', ''));
+  if (intValue != null) return intValue;
+  if (raw.length >= 2 &&
+      ((raw.startsWith('"') && raw.endsWith('"')) ||
+          (raw.startsWith("'") && raw.endsWith("'")))) {
+    return raw.substring(1, raw.length - 1);
   }
-  if (crudo.startsWith('[') && crudo.endsWith(']')) {
-    final dentro = crudo.substring(1, crudo.length - 1).trim();
-    if (dentro.isEmpty) return <String>[];
+  if (raw.startsWith('[') && raw.endsWith(']')) {
+    final inner = raw.substring(1, raw.length - 1).trim();
+    if (inner.isEmpty) return <String>[];
     return [
-      for (final parte in dentro.split(','))
-        if (parte.trim().isNotEmpty)
-          switch (_valorToml(parte.trim(), linea)) {
+      for (final share in inner.split(','))
+        if (share.trim().isNotEmpty)
+          switch (_tomlValue(share.trim(), line)) {
             final String s => s,
             final int n => n,
             _ => throw FormatException(
-                'línea $linea: la lista solo admite strings y enteros'),
+                'línea $line: la lista solo admite strings y enteros'),
           },
     ];
   }
-  throw FormatException('línea $linea: valor no soportado: $crudo');
+  throw FormatException('línea $line: valor no soportado: $raw');
 }

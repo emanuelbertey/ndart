@@ -1,10 +1,10 @@
-/// Ritmo de upgrades WS: el tope de conexiones es de
-/// concurrentes, no de ritmo, y conectar/cerrar en bucle
-/// liberaba el cupo al instante — una IP forzaba 2.036
-/// handshakes/s en el hilo principal (banco/bench_churn_ws.py).
-/// Ahora hay cubeta por IP (ráfaga mayor que el cupo
-/// concurrente, para que llenarlo de una vez siga andando) y
-/// una global contra la rotación de IPs.
+/// WS upgrade rate: the connection cap is on
+/// concurrent ones, not rate, and connect/close in a loop
+/// freed the slot instantly — one IP forced 2,036
+/// handshakes/s on the main thread (banco/bench_churn_ws.py).
+/// Now there is a per-IP bucket (burst larger than the concurrent
+/// cap, so filling it at once still works) and
+/// a global one against IP rotation.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -12,27 +12,27 @@ import 'package:ndart/relay.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('churn WS: la ráfaga entra, el exceso da 429 y recarga', () async {
+  test('WS churn: the burst gets in, excess gives 429 and refills', () async {
     final dir = await Directory.systemTemp.createTemp('relay_churn');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    // Ráfaga chica para no hacer 120 handshakes en el test;
-    // recarga 2/s para ver la recuperación en ~0,5 s.
-    final relay = RelayNostr(almacen, upgradeBurst: 3, upgradesPerSecond: 2);
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    // Small burst to avoid 120 handshakes in the test;
+    // refills 2/s to see recovery in ~0.5 s.
+    final relay = RelayNostr(store, upgradeBurst: 3, upgradesPerSecond: 2);
     await relay.listen(port: 0);
     final url = 'ws://127.0.0.1:${relay.port}';
-    // Conectar y cerrar libera el cupo concurrente: sin ritmo
-    // esto se podía repetir sin techo.
+    // Connect and close frees the concurrent slot: without rate
+    // this could repeat without ceiling.
     for (var i = 0; i < 3; i++) {
       final ws = await WebSocket.connect(url);
       await ws.close();
     }
     await expectLater(WebSocket.connect(url), throwsA(anything));
-    // La cubeta recarga: pasado ~0,5 s entra de nuevo.
+    // The bucket refills: after ~0.5 s it gets in again.
     await Future<void>.delayed(const Duration(milliseconds: 700));
     final ws = await WebSocket.connect(url);
     await ws.close();
     await relay.stop();
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 }

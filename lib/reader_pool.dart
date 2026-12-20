@@ -21,7 +21,7 @@
 /// instead of a message copy per event (packing them
 /// into a single buffer by hand first measured worse:
 /// latest_500 with 8 connections ~1,970 against ~1,320
-/// us/query, .tmp/bench_readers.dart).
+/// us/query, an external bench).
 ///
 /// Measured there (13,000 events, cold queries with the
 /// hot cache budget at zero, alternating rounds, 3
@@ -76,7 +76,7 @@ import 'sqlite_store.dart';
 /// reader: below it the query itself (latest_1, a miss)
 /// costs about as much as the isolate round trip and the
 /// bytes handoff, so the main isolate answers it
-/// directly. Measured in .tmp/bench_readers.dart (cold
+/// directly. Measured with an external bench (cold
 /// queries, hot cache budget zero, alternating rounds).
 const readerDispatchMinLimit = 32;
 

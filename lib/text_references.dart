@@ -45,10 +45,10 @@ class TextReference {
   final Nip19 entity;
 }
 
-bool _esAlfanumerico(int unidad) =>
-    (unidad >= 0x30 && unidad <= 0x39) || // 0-9
-    (unidad >= 0x41 && unidad <= 0x5a) || // A-Z
-    (unidad >= 0x61 && unidad <= 0x7a); // a-z
+bool _isAlphanumeric(int codeUnit) =>
+    (codeUnit >= 0x30 && codeUnit <= 0x39) || // 0-9
+    (codeUnit >= 0x41 && codeUnit <= 0x5a) || // A-Z
+    (codeUnit >= 0x61 && codeUnit <= 0x7a); // a-z
 
 /// Extracts the valid `nostr:` references from [text], in
 /// order of appearance and without overlap. Anything that
@@ -62,33 +62,33 @@ bool _esAlfanumerico(int unidad) =>
 /// invalidates the whole thing: it is a different code,
 /// not this one.
 List<TextReference> extractReferences(String text) {
-  final referencias = <TextReference>[];
-  final minusculas = text.toLowerCase();
-  var desde = 0;
+  final references = <TextReference>[];
+  final lowerText = text.toLowerCase();
+  var cursor = 0;
   while (true) {
-    final start = minusculas.indexOf('nostr:', desde);
+    final start = lowerText.indexOf('nostr:', cursor);
     if (start < 0) break;
     // Glued to a word (`xnostr:…`) it is not a standalone URI.
     // Glued to a word, it is not a standalone URI.
-    if (start > 0 && _esAlfanumerico(text.codeUnitAt(start - 1))) {
-      desde = start + 1;
+    if (start > 0 && _isAlphanumeric(text.codeUnitAt(start - 1))) {
+      cursor = start + 1;
       continue;
     }
     var end = start + 'nostr:'.length;
-    while (end < text.length && _esAlfanumerico(text.codeUnitAt(end))) {
+    while (end < text.length && _isAlphanumeric(text.codeUnitAt(end))) {
       end++;
     }
     final uri = text.substring(start, end);
     try {
-      referencias.add(TextReference(uri, start, end, decodeNostrUri(uri)));
-      desde = end;
+      references.add(TextReference(uri, start, end, decodeNostrUri(uri)));
+      cursor = end;
     } on FormatException {
       // Free text: keep scanning after the prefix, in case
       // a real reference follows inside or after it.
-      desde = start + 'nostr:'.length;
+      cursor = start + 'nostr:'.length;
     }
   }
-  return referencias;
+  return references;
 }
 
 /// Tags that notify the references in [text], deduplicated
@@ -102,9 +102,9 @@ List<TextReference> extractReferences(String text) {
 /// mention renders the same, it just does not notify.
 List<List<String>> tagsForReferences(String text) {
   final tags = <List<String>>[];
-  final vistos = <String>{};
-  void agregar(List<String> tag) {
-    if (vistos.add(tag.join('\x00'))) tags.add(tag);
+  final seen = <String>{};
+  void addTag(List<String> tag) {
+    if (seen.add(tag.join('\x00'))) tags.add(tag);
   }
 
   for (final ref in extractReferences(text)) {
@@ -112,11 +112,11 @@ List<List<String>> tagsForReferences(String text) {
     switch (e.type) {
       case 'npub':
       case 'nprofile':
-        agregar(['p', e.special]);
+        addTag(['p', e.special]);
       case 'note':
-        agregar(['q', e.special]);
+        addTag(['q', e.special]);
       case 'nevent':
-        agregar([
+        addTag([
           'q',
           e.special,
           if (e.relays.isNotEmpty || e.author != null)
@@ -124,7 +124,7 @@ List<List<String>> tagsForReferences(String text) {
           if (e.author != null) e.author!,
         ]);
       case 'naddr':
-        agregar([
+        addTag([
           'q',
           '${e.kind}:${e.author}:${e.special}',
           if (e.relays.isNotEmpty) e.relays.first,
@@ -140,15 +140,15 @@ List<List<String>> tagsForReferences(String text) {
 /// the text untouched, invalid mentions included.
 String replaceReferences(
     String text, String Function(TextReference) replacement) {
-  final referencias = extractReferences(text);
-  if (referencias.isEmpty) return text;
-  final salida = StringBuffer();
-  var desde = 0;
-  for (final ref in referencias) {
-    salida.write(text.substring(desde, ref.start));
-    salida.write(replacement(ref));
-    desde = ref.end;
+  final references = extractReferences(text);
+  if (references.isEmpty) return text;
+  final output = StringBuffer();
+  var cursor = 0;
+  for (final ref in references) {
+    output.write(text.substring(cursor, ref.start));
+    output.write(replacement(ref));
+    cursor = ref.end;
   }
-  salida.write(text.substring(desde));
-  return salida.toString();
+  output.write(text.substring(cursor));
+  return output.toString();
 }

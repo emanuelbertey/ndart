@@ -1,12 +1,12 @@
-/// NIP-27: referencias `nostr:` en el texto (ejemplo de la
-/// spec: `hello nostr:nprofile1…` con tag `p`), extracción con
-/// puntuación pegada, tags `p`/`q` sugeridos sin repetir,
-/// reemplazo para el cliente lector y lo que no es referencia
-/// (código pelado sin `nostr:`, checksum tocado, `nsec`, letra
-/// pegada). Por WebSocket: nota que menciona con tags en vivo y
-/// por `#p`, cita `nevent` por `#q`, mención sin tags (vale, no
-/// notifica), mención inválida como texto libre y artículo
-/// 30023 con mención. NIP-11 declara 27 (no 65/66).
+/// NIP-27: `nostr:` references in text (spec example:
+/// `hello nostr:nprofile1…` with `p` tag), extraction with
+/// attached punctuation, suggested `p`/`q` tags without repeats,
+/// replacement for the reading client and what is not a reference
+/// (bare code without `nostr:`, tampered checksum, `nsec`, attached
+/// letter). Over WebSocket: note mentioning with tags live and
+/// by `#p`, `nevent` quote by `#q`, mention without tags (valid, does not
+/// notify), invalid mention as free text and 30023
+/// article with mention. NIP-11 declares 27 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
@@ -14,63 +14,63 @@ import 'package:ndart/nip21.dart';
 import 'package:ndart/text_references.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
   const pub =
       '3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d';
-  const otra =
+  const other =
       '79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798';
 
-  test('ejemplo de la spec y extracción', () {
-    // El ejemplo de referencia/nips/27.md: nprofile de mattn con
-    // su tag p.
-    const texto = 'hello '
+  test('spec example and extraction', () {
+    // The referencia/nips/27.md example: mattn nprofile with
+    // its p tag.
+    const text = 'hello '
         'nostr:nprofile1qqszclxx9f5haga8sfjjrulaxncvkfekj097t6f3pu65f86rvg49ehqj6f9dh';
-    final refs = extractReferences(texto);
+    final refs = extractReferences(text);
     expect(refs, hasLength(1));
     expect(refs.single.entity.type, 'nprofile');
     expect(refs.single.entity.special,
         '2c7cc62a697ea3a7826521f3fd34f0cb273693cbe5e9310f35449f43622a5cdc');
     expect(
-        texto.substring(refs.single.start, refs.single.end), refs.single.uri);
-    expect(tagsForReferences(texto), [
+        text.substring(refs.single.start, refs.single.end), refs.single.uri);
+    expect(tagsForReferences(text), [
       ['p', refs.single.entity.special]
     ]);
 
-    // Puntuación y paréntesis pegados no entran en la URI; dos
-    // menciones al mismo perfil no duplican el tag.
-    final conPuntos = 'hola (${uriNpub(pub)}), y otra vez ${uriNpub(pub)}.';
-    expect(extractReferences(conPuntos), hasLength(2));
-    expect(tagsForReferences(conPuntos), [
+    // Attached punctuation and parentheses do not enter the URI; two
+    // mentions of the same profile do not duplicate the tag.
+    final withPoints = 'hola (${uriNpub(pub)}), y otra vez ${uriNpub(pub)}.';
+    expect(extractReferences(withPoints), hasLength(2));
+    expect(tagsForReferences(withPoints), [
       ['p', pub]
     ]);
     expect(
         replaceReferences(
-            conPuntos, (r) => '@${r.entity.special.substring(0, 4)}'),
+            withPoints, (r) => '@${r.entity.special.substring(0, 4)}'),
         'hola (@3bf0), y otra vez @3bf0.');
 
-    // Citas: note pelado, nevent con relay+autor, naddr como
-    // coordenada q, nrelay sin tag.
-    final cita = 'mirá ${uriNote(otra)} y '
+    // Quotes: bare note, nevent with relay+author, naddr as
+    // q coordinate, nrelay without tag.
+    final quote = 'mirá ${uriNote(other)} y '
         '${uriNevent(pub, relays: [
               'wss://r.x.com'
-            ], authorHex: otra, kind: 1)} '
+            ], authorHex: other, kind: 1)} '
         'y ${uriNaddr('mi-articulo', pub, 30023)} y '
         '${uriNostr(encodeNrelay('wss://r.x.com'))}';
-    expect(extractReferences(cita).map((r) => r.entity.type),
+    expect(extractReferences(quote).map((r) => r.entity.type),
         ['note', 'nevent', 'naddr', 'nrelay']);
-    expect(tagsForReferences(cita), [
-      ['q', otra],
-      ['q', pub, 'wss://r.x.com', otra],
+    expect(tagsForReferences(quote), [
+      ['q', other],
+      ['q', pub, 'wss://r.x.com', other],
       ['q', '30023:$pub:mi-articulo'],
     ]);
   });
 
-  test('lo que no es referencia queda texto libre', () {
+  test('what is not a reference stays free text', () {
     const nsec =
         'nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5';
-    for (final texto in [
+    for (final text in [
       'sin menciones',
       'código pelado ${encodeNpub(pub)} sin prefijo',
       'checksum tocado ${uriNpub(pub)}q',
@@ -79,102 +79,102 @@ void main() {
       'nostr:npub1ejemplo',
       'nostr:',
     ]) {
-      expect(extractReferences(texto), isEmpty, reason: texto);
-      expect(tagsForReferences(texto), isEmpty, reason: texto);
-      expect(replaceReferences(texto, (_) => '@x'), texto, reason: texto);
+      expect(extractReferences(text), isEmpty, reason: text);
+      expect(tagsForReferences(text), isEmpty, reason: text);
+      expect(replaceReferences(text, (_) => '@x'), text, reason: text);
     }
   });
 
-  test('NIP-27 por WebSocket: mención, cita y texto libre', () async {
-    final rt = await levantar();
+  test('NIP-27 over WebSocket: mention, quote and free text', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final autor = NostrKeys.generate();
-    final mencionado = NostrKeys.generate();
-    final lector = await rt.conectar();
-    final cAutor = await rt.conectar();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final author = NostrKeys.generate();
+    final mentioned = NostrKeys.generate();
+    final reader = await rt.connect();
+    final cAuthor = await rt.connect();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    lector.enviar([
+    reader.send([
       'REQ',
       'vivo',
       {
         'kinds': [1]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    // Mención con tags sugeridos: en vivo y por #p.
-    final textoMencion = 'hola ${uriNprofile(mencionado.publicKey)} !';
-    final mencion = Event.create(autor,
+    // Mention with suggested tags: live and by #p.
+    final textMention = 'hola ${uriNprofile(mentioned.publicKey)} !';
+    final mention = Event.create(author,
         kind: 1,
-        content: textoMencion,
-        tags: tagsForReferences(textoMencion),
-        createdAt: ahora);
-    expect((await publicar(cAutor, mencion))[2], isTrue);
-    var m = await lector.siguiente();
-    expect(m[2]['id'], mencion.id);
+        content: textMention,
+        tags: tagsForReferences(textMention),
+        createdAt: now);
+    expect((await publish(cAuthor, mention))[2], isTrue);
+    var m = await reader.next();
+    expect(m[2]['id'], mention.id);
     expect(m[2]['tags'], [
-      ['p', mencionado.publicKey]
+      ['p', mentioned.publicKey]
     ]);
-    var r = await pedir(lector, 'por-p', {
-      '#p': [mencionado.publicKey]
+    var r = await reqUntilEose(reader, 'por-p', {
+      '#p': [mentioned.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [mencion.id]);
+    expect(r.events.map((e) => e['id']), [mention.id]);
 
-    // Cita a la nota anterior con q: se sirve por #q.
-    final textoCita =
-        'esto ${uriNevent(mencion.id, authorHex: autor.publicKey, kind: 1)}';
-    final cita = Event.create(mencionado,
+    // Quote to the previous note with q: served by #q.
+    final textQuote =
+        'esto ${uriNevent(mention.id, authorHex: author.publicKey, kind: 1)}';
+    final quote = Event.create(mentioned,
         kind: 1,
-        content: textoCita,
-        tags: tagsForReferences(textoCita),
-        createdAt: ahora + 1);
-    expect((await publicar(cAutor, cita))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], cita.id);
-    r = await pedir(lector, 'por-q', {
-      '#q': [mencion.id]
+        content: textQuote,
+        tags: tagsForReferences(textQuote),
+        createdAt: now + 1);
+    expect((await publish(cAuthor, quote))[2], isTrue);
+    expect((await reader.next())[2]['id'], quote.id);
+    r = await reqUntilEose(reader, 'por-q', {
+      '#q': [mention.id]
     });
-    expect(r.eventos.map((e) => e['id']), [cita.id]);
+    expect(r.events.map((e) => e['id']), [quote.id]);
 
-    // Mención sin tags: vale igual, pero no notifica (#p no la
-    // trae) — la spec lo deja a elección del cliente.
-    final sinTags = Event.create(autor,
+    // Mention without tags: still valid, but does not notify (#p does not
+    // bring it) — the spec leaves it to the client.
+    final withoutTags = Event.create(author,
         kind: 1,
-        content: 'sin avisar ${uriNpub(mencionado.publicKey)}',
-        createdAt: ahora + 2);
-    expect((await publicar(cAutor, sinTags))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], sinTags.id);
-    r = await pedir(lector, 'por-p-2', {
-      '#p': [mencionado.publicKey]
+        content: 'sin avisar ${uriNpub(mentioned.publicKey)}',
+        createdAt: now + 2);
+    expect((await publish(cAuthor, withoutTags))[2], isTrue);
+    expect((await reader.next())[2]['id'], withoutTags.id);
+    r = await reqUntilEose(reader, 'por-p-2', {
+      '#p': [mentioned.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [mencion.id]);
+    expect(r.events.map((e) => e['id']), [mention.id]);
 
-    // Mención inválida: texto libre, entra y se guarda tal cual.
-    final invalida = Event.create(autor,
+    // Invalid mention: free text, gets in and is stored as is.
+    final invalid = Event.create(author,
         kind: 1,
         content: 'esto nostr:npub1ejemplo no es mención',
-        createdAt: ahora + 3);
-    expect((await publicar(cAutor, invalida))[2], isTrue);
-    m = await lector.siguiente();
-    expect(m[2]['content'], invalida.content);
-    lector.enviar(['CLOSE', 'vivo']);
+        createdAt: now + 3);
+    expect((await publish(cAuthor, invalid))[2], isTrue);
+    m = await reader.next();
+    expect(m[2]['content'], invalid.content);
+    reader.send(['CLOSE', 'vivo']);
 
-    // También en un artículo 30023 (content legible, spec).
-    final textoArticulo = 'gracias ${uriNpub(mencionado.publicKey)}';
-    final articulo = Event.create(autor,
+    // Also in a 30023 article (readable content, spec).
+    final textArticle = 'gracias ${uriNpub(mentioned.publicKey)}';
+    final article = Event.create(author,
         kind: 30023,
-        content: textoArticulo,
+        content: textArticle,
         tags: [
           ['d', 'con-mencion'],
-          ...tagsForReferences(textoArticulo),
+          ...tagsForReferences(textArticle),
         ],
-        createdAt: ahora + 4);
-    expect((await publicar(cAutor, articulo))[2], isTrue);
-    r = await pedir(lector, 'articulo', {
+        createdAt: now + 4);
+    expect((await publish(cAuthor, article))[2], isTrue);
+    r = await reqUntilEose(reader, 'articulo', {
       'kinds': [30023],
-      '#p': [mencionado.publicKey]
+      '#p': [mentioned.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [articulo.id]);
+    expect(r.events.map((e) => e['id']), [article.id]);
 
     final info = await rt.info11();
     print('NIP-11 supported_nips: ${info['supported_nips']}');

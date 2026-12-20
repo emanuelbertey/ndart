@@ -1,122 +1,122 @@
-/// Test NIP-20 por WebSocket: resultados de comando (hoy texto
-/// en NIP-01, NIP-20 quedó fusionado ahí, `final mandatory`).
-/// Todo EVENT recibe OK con 4 parámetros: true con mensaje
-/// vacío o `duplicate:`, false con prefijo máquina estandarizado
+/// NIP-20 test over WebSocket: command results (today text
+/// in NIP-01, NIP-20 merged there, `final mandatory`).
+/// Every EVENT gets OK with 4 parameters: true with empty
+/// message or `duplicate:`, false with standardized machine prefix
 /// (`duplicate|pow|blocked|rate-limited|invalid|restricted|
-/// mute|error`, más `auth-required` de NIP-42 y `unsupported`
-/// en CLOSED) seguido de `: ` y texto humano. REQ rechazado
-/// recibe CLOSED con el mismo formato. NIP-11 declara 20.
+/// mute|error`, plus `auth-required` from NIP-42 and `unsupported`
+/// in CLOSED) followed by `: ` and human text. Rejected REQ
+/// gets CLOSED with the same format. NIP-11 declares 20.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
-final _prefijo =
+final _prefix =
     RegExp(r'^(duplicate|pow|blocked|rate-limited|invalid|restricted|'
         r'mute|error|auth-required|unsupported): .+');
 
-void _okRechazado(List<dynamic> ok, String id, String prefijo) {
+void _okRejected(List<dynamic> ok, String id, String prefix) {
   expect(ok, hasLength(4), reason: '$ok');
   expect(ok[0], 'OK');
   expect(ok[1], id);
   expect(ok[2], isFalse, reason: '$ok');
-  expect(ok[3], startsWith('$prefijo: '), reason: '$ok');
-  expect(_prefijo.hasMatch(ok[3] as String), isTrue, reason: '$ok');
+  expect(ok[3], startsWith('$prefix: '), reason: '$ok');
+  expect(_prefix.hasMatch(ok[3] as String), isTrue, reason: '$ok');
 }
 
 void main() {
-  test('NIP-20: OK aceptado, duplicado, inválido y mal formado', () async {
-    final rt = await levantar();
+  test('NIP-20: OK accepted, duplicate, invalid and malformed', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
-    final c = await rt.conectar();
+    final c = await rt.connect();
 
-    final nota = Event.create(ana, kind: 1, content: 'hola nip20');
-    expect(await publicar(c, nota), ['OK', nota.id, true, '']);
-    // Duplicado exacto: true igual, con prefijo duplicate:.
-    final dup = await publicar(c, nota);
+    final note = Event.create(ana, kind: 1, content: 'hola nip20');
+    expect(await publish(c, note), ['OK', note.id, true, '']);
+    // Exact duplicate: true anyway, with duplicate: prefix.
+    final dup = await publish(c, note);
     expect(dup[2], isTrue, reason: '$dup');
     expect(dup[3], startsWith('duplicate: '), reason: '$dup');
 
-    // Firma que no verifica: false invalid:.
-    final otra = Event.create(ana, kind: 1, content: 'firma rota');
-    final rota = otra.toJson();
-    final sig = rota['sig'] as String;
-    rota['sig'] = (sig[0] == '0' ? '1' : '0') + sig.substring(1);
-    c.enviar(['EVENT', rota]);
-    _okRechazado(await c.siguiente(), otra.id, 'invalid');
+    // Signature that does not verify: false invalid:.
+    final other = Event.create(ana, kind: 1, content: 'firma rota');
+    final broken = other.toJson();
+    final sig = broken['sig'] as String;
+    broken['sig'] = (sig[0] == '0' ? '1' : '0') + sig.substring(1);
+    c.send(['EVENT', broken]);
+    _okRejected(await c.next(), other.id, 'invalid');
 
-    // Mal formado con id: OK false invalid: (no NOTICE pelado).
-    c.enviar([
+    // Malformed with id: OK false invalid: (not bare NOTICE).
+    c.send([
       'EVENT',
       {'id': 'a' * 64, 'kind': 'uno'}
     ]);
-    _okRechazado(await c.siguiente(), 'a' * 64, 'invalid');
+    _okRejected(await c.next(), 'a' * 64, 'invalid');
 
-    // Sin id no hay OK posible: NOTICE con prefijo error:.
-    c.enviar([
+    // Without id no OK is possible: NOTICE with error: prefix.
+    c.send([
       'EVENT',
       {'kind': 1}
     ]);
-    final aviso = await c.siguiente();
-    expect(aviso[0], 'NOTICE', reason: '$aviso');
-    expect(aviso[1], startsWith('error: '), reason: '$aviso');
+    final notice = await c.next();
+    expect(notice[0], 'NOTICE', reason: '$notice');
+    expect(notice[1], startsWith('error: '), reason: '$notice');
 
-    // Protegido sin auth: desafío AUTH y OK auth-required:.
-    final protegido = Event.create(ana, kind: 1, content: 'protegido', tags: [
+    // Protected without auth: AUTH challenge and OK auth-required:.
+    final protected = Event.create(ana, kind: 1, content: 'protegido', tags: [
       ['-']
     ]);
-    c.enviar(['EVENT', protegido.toJson()]);
-    final desafio = await c.siguiente();
-    expect(desafio[0], 'AUTH', reason: '$desafio');
-    _okRechazado(await c.siguiente(), protegido.id, 'auth-required');
+    c.send(['EVENT', protected.toJson()]);
+    final challenge = await c.next();
+    expect(challenge[0], 'AUTH', reason: '$challenge');
+    _okRejected(await c.next(), protected.id, 'auth-required');
 
-    // Deletion por su autor y republicado: false blocked:.
-    final borrado = Event.create(ana, kind: 5, content: '', tags: [
-      ['e', nota.id]
+    // Deletion by its author and re-published: false blocked:.
+    final deleted = Event.create(ana, kind: 5, content: '', tags: [
+      ['e', note.id]
     ]);
-    expect((await publicar(c, borrado))[2], isTrue);
-    _okRechazado(await publicar(c, nota), nota.id, 'blocked');
+    expect((await publish(c, deleted))[2], isTrue);
+    _okRejected(await publish(c, note), note.id, 'blocked');
 
-    // REQ rechazado: CLOSED con prefijo, no EOSE ni silencio.
-    c.enviar([
+    // Rejected REQ: CLOSED with prefix, not EOSE or silence.
+    c.send([
       'REQ',
       'malo1',
       {
         '#xx': ['a']
       }
     ]);
-    final cerrado1 = await c.siguiente();
-    expect(cerrado1[0], 'CLOSED', reason: '$cerrado1');
-    expect(cerrado1[1], 'malo1');
-    expect(cerrado1[2], startsWith('unsupported: '), reason: '$cerrado1');
-    c.enviar([
+    final closed1 = await c.next();
+    expect(closed1[0], 'CLOSED', reason: '$closed1');
+    expect(closed1[1], 'malo1');
+    expect(closed1[2], startsWith('unsupported: '), reason: '$closed1');
+    c.send([
       'REQ',
       'malo2',
       {
         'kinds': ['uno']
       }
     ]);
-    final cerrado2 = await c.siguiente();
-    expect(cerrado2[0], 'CLOSED', reason: '$cerrado2');
-    expect(cerrado2[2], startsWith('error: '), reason: '$cerrado2');
+    final closed2 = await c.next();
+    expect(closed2[0], 'CLOSED', reason: '$closed2');
+    expect(closed2[2], startsWith('error: '), reason: '$closed2');
 
     final info = await rt.info11();
     expect(info['supported_nips'], contains(20));
   });
 
-  test('NIP-20: sin PoW suficiente, false pow:', () async {
-    final rt = await levantar(minPowDifficulty: 8);
+  test('NIP-20: without enough PoW, false pow:', () async {
+    final rt = await start(minPowDifficulty: 8);
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
-    final c = await rt.conectar();
-    // Primer dígito hex no cero => dificultad < 4 < 8, seguro.
+    final c = await rt.connect();
+    // First hex digit non-zero => difficulty < 4 < 8, certain.
     var i = 0;
-    Event nota;
+    Event note;
     do {
-      nota = Event.create(ana, kind: 1, content: 'sin pow ${i++}');
-    } while (nota.id.startsWith('0'));
-    _okRechazado(await publicar(c, nota), nota.id, 'pow');
+      note = Event.create(ana, kind: 1, content: 'sin pow ${i++}');
+    } while (note.id.startsWith('0'));
+    _okRejected(await publish(c, note), note.id, 'pow');
   });
 }

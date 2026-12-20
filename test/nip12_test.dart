@@ -1,32 +1,32 @@
-/// Test NIP-12 por WebSocket: consultas por tag genérico
-/// `#<una letra>` (minúscula o mayúscula) sobre lo guardado en
-/// SQLite y en difusión en vivo. OR entre valores de una misma
-/// letra, AND entre letras distintas, valor exacto (no prefijo,
-/// sensible a mayúsculas), lista vacía no matchea nada, un tag
-/// de varias letras no se indexa como `#t` y un filtro `#xx` o
-/// `#1` se rechaza con CLOSED `unsupported:` en vez de
-/// ignorarse (matchearía todo). COUNT usa la misma semántica.
-/// NIP-11 declara 12 (no 65/66).
+/// NIP-12 test over WebSocket: generic tag queries
+/// `#<one letter>` (lowercase or uppercase) over stored stuff in
+/// SQLite and in live broadcast. OR between values of the same
+/// letter, AND between distinct letters, exact value (not prefix,
+/// case-sensitive), empty list matches nothing, a multi-letter
+/// tag is not indexed as `#t` and a `#xx` or `#1` filter
+/// is rejected with CLOSED `unsupported:` instead of
+/// being ignored (would match everything). COUNT uses the same semantics.
+/// NIP-11 declares 12 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-12: filtro #<letra> guardado, en vivo y COUNT', () async {
-    final rt = await levantar();
+  test('NIP-12: #<letter> filter stored, live and COUNT', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    // Ana: varias letras, mayúscula incluida, tag de varias
-    // letras y tag sin valor (no debe matchear ningún #x).
-    final deAna = Event.create(ana,
+    // Ana: several letters, uppercase included, multi-letter
+    // tag and valueless tag (must not match any #x).
+    final fromAna = Event.create(ana,
         kind: 1,
         content: 'nota con tags genéricos',
         tags: [
@@ -37,10 +37,10 @@ void main() {
           ['tema', 'nostr'],
           ['y'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, deAna))[2], isTrue);
-    // Beto: comparte #x, difiere en #g, sin #Z.
-    final deBeto = Event.create(beto,
+        createdAt: now);
+    expect((await publish(cAna, fromAna))[2], isTrue);
+    // Beto: shares #x, differs in #g, without #Z.
+    final fromBeto = Event.create(beto,
         kind: 1,
         content: 'otra nota',
         tags: [
@@ -48,32 +48,32 @@ void main() {
           ['g', 'ezjmg'],
           ['t', 'mate'],
         ],
-        createdAt: ahora + 10);
-    expect((await publicar(cBeto, deBeto))[2], isTrue);
+        createdAt: now + 10);
+    expect((await publish(cBeto, fromBeto))[2], isTrue);
 
-    Future<Set<String>> ids(Map<String, dynamic> filtro) async {
-      final r = await pedir(cLector, 'q-${filtro.hashCode}', filtro);
-      expect(r.eose[0], 'EOSE', reason: '$filtro -> ${r.eose}');
-      return {for (final e in r.eventos) e['id'] as String};
+    Future<Set<String>> ids(Map<String, dynamic> filter) async {
+      final r = await reqUntilEose(cReader, 'q-${filter.hashCode}', filter);
+      expect(r.eose[0], 'EOSE', reason: '$filter -> ${r.eose}');
+      return {for (final e in r.events) e['id'] as String};
     }
 
-    // Una letra cualquiera, no solo e/p/t: #x y #g.
+    // Any letter, not only e/p/t: #x and #g.
     expect(
         await ids({
           '#x': ['abc123']
         }),
-        {deAna.id, deBeto.id});
+        {fromAna.id, fromBeto.id});
     expect(
         await ids({
           '#g': ['u4pruy']
         }),
-        {deAna.id});
-    // Mayúscula es otra letra y el valor es sensible a caso.
+        {fromAna.id});
+    // Uppercase is another letter and the value is case-sensitive.
     expect(
         await ids({
           '#Z': ['Mayuscula']
         }),
-        {deAna.id});
+        {fromAna.id});
     expect(
         await ids({
           '#Z': ['mayuscula']
@@ -84,42 +84,42 @@ void main() {
           '#z': ['Mayuscula']
         }),
         isEmpty);
-    // OR entre valores de la misma letra.
+    // OR between values of the same letter.
     expect(
         await ids({
           '#t': ['nostr', 'mate']
         }),
-        {deAna.id, deBeto.id});
-    // AND entre letras distintas.
+        {fromAna.id, fromBeto.id});
+    // AND between distinct letters.
     expect(
         await ids({
           '#x': ['abc123'],
           '#g': ['ezjmg']
         }),
-        {deBeto.id});
+        {fromBeto.id});
     expect(
         await ids({
           '#x': ['abc123'],
           '#g': ['no-esta']
         }),
         isEmpty);
-    // Valor exacto: prefijo no alcanza; lista vacía, nada.
+    // Exact value: prefix is not enough; empty list, nothing.
     expect(
         await ids({
           '#x': ['abc']
         }),
         isEmpty);
     expect(await ids({'#x': <String>[]}), isEmpty);
-    // El tag ['y'] sin valor y ['tema', ...] no se indexan.
+    // The valueless ['y'] tag and ['tema', ...] are not indexed.
     expect(
         await ids({
           '#y': ['nostr']
         }),
         isEmpty);
-    print('filtros #x/#g/#Z/#t OR+AND exactos: OK');
+    print('#x/#g/#Z/#t filters OR+AND exact: OK');
 
-    // COUNT (NIP-45) con la misma semántica de tag genérico.
-    cLector.enviar([
+    // COUNT (NIP-45) with the same generic tag semantics.
+    cReader.send([
       'COUNT',
       'conteo',
       {
@@ -127,24 +127,24 @@ void main() {
         '#t': ['nostr', 'mate']
       }
     ]);
-    final conteo = await cLector.siguiente();
-    expect(conteo[0], 'COUNT');
-    expect((conteo[2] as Map)['count'], 2);
+    final count = await cReader.next();
+    expect(count[0], 'COUNT');
+    expect((count[2] as Map)['count'], 2);
 
-    // Filter que no es #<una letra>: CLOSED unsupported, no se
-    // ignora en silencio devolviendo todo.
-    for (final clave in ['#tema', '#1', '#']) {
-      final r = await pedir(cLector, 'malo-$clave', {
-        clave: ['nostr']
+    // Filter that is not #<one letter>: CLOSED unsupported, not
+    // silently ignored returning everything.
+    for (final key in ['#tema', '#1', '#']) {
+      final r = await reqUntilEose(cReader, 'malo-$key', {
+        key: ['nostr']
       });
-      expect(r.eose[0], 'CLOSED', reason: '$clave -> ${r.eose}');
+      expect(r.eose[0], 'CLOSED', reason: '$key -> ${r.eose}');
       expect(r.eose[2], contains('unsupported'));
-      expect(r.eventos, isEmpty);
+      expect(r.events, isEmpty);
     }
-    print('rechazo #tema/#1/# con CLOSED unsupported: OK');
+    print('#tema/#1/# rejection with CLOSED unsupported: OK');
 
-    // En vivo: solo llega lo que cumple todas las letras.
-    cLector.enviar([
+    // Live: only what meets every letter arrives.
+    cReader.send([
       'REQ',
       'vivo',
       {
@@ -152,36 +152,36 @@ void main() {
         '#g': ['u4pruy']
       }
     ]);
-    // Primero lo guardado que cumple (deAna), después EOSE.
-    var m = await cLector.siguiente();
+    // First the stored stuff that meets (fromAna), then EOSE.
+    var m = await cReader.next();
     expect(m[0], 'EVENT');
-    expect((m[2] as Map)['id'], deAna.id);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((m[2] as Map)['id'], fromAna.id);
+    expect((await cReader.next())[0], 'EOSE');
 
-    final noCumple = Event.create(beto,
+    final doesNotMeet = Event.create(beto,
         kind: 1,
         content: 'x sí, g no',
         tags: [
           ['x', 'abc123'],
           ['g', 'ezjmg'],
         ],
-        createdAt: ahora + 20);
-    expect((await publicar(cBeto, noCumple))[2], isTrue);
-    final cumple = Event.create(ana,
+        createdAt: now + 20);
+    expect((await publish(cBeto, doesNotMeet))[2], isTrue);
+    final meets = Event.create(ana,
         kind: 1,
         content: 'x y g sí',
         tags: [
           ['x', 'abc123'],
           ['g', 'u4pruy'],
         ],
-        createdAt: ahora + 30);
-    expect((await publicar(cAna, cumple))[2], isTrue);
-    m = await cLector.siguiente();
+        createdAt: now + 30);
+    expect((await publish(cAna, meets))[2], isTrue);
+    m = await cReader.next();
     expect(m[0], 'EVENT');
-    expect((m[2] as Map)['id'], cumple.id,
-        reason: 'el que no cumple #g no debió difundirse');
-    cLector.enviar(['CLOSE', 'vivo']);
-    print('difusión en vivo #x+#g: OK');
+    expect((m[2] as Map)['id'], meets.id,
+        reason: 'the one not meeting #g should not have been broadcast');
+    cReader.send(['CLOSE', 'vivo']);
+    print('live broadcast #x+#g: OK');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

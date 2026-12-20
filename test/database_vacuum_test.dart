@@ -1,8 +1,8 @@
-/// [database] vacuum = true: VACUUM de una sola vez al
-/// arrancar; al terminar reescribe el TOML a false
-/// preservando comentarios y el resto, la segunda
-/// apertura no repite, y un TOML no escribible avisa
-/// sin tumbar el arranque.
+/// [database] vacuum = true: one-time VACUUM at
+/// startup; when done it rewrites the TOML to false
+/// preserving comments and the rest, the second
+/// open does not repeat it, and an unwritable TOML warns
+/// without bringing startup down.
 library;
 
 import 'dart:io';
@@ -13,7 +13,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('parseo: default, true, alias e inválido', () async {
+  test('parsing: default, true, alias and invalid', () async {
     final dir = await Directory.systemTemp.createTemp('vacuum_parse');
     addTearDown(() => dir.delete(recursive: true));
     final toml = File('${dir.path}/relay.toml');
@@ -39,12 +39,12 @@ void main() {
   });
 
   test(
-      'arranque con vacuum=true: corre, reescribe a false, '
-      'segunda apertura normal', () async {
+      'startup with vacuum=true: runs, rewrites to false, '
+      'second open normal', () async {
     final dir = await Directory.systemTemp.createTemp('vacuum_run');
     addTearDown(() => dir.delete(recursive: true));
     final dbPath = '${dir.path}/relay.db';
-    // Base con páginas libres: tabla grande borrada.
+    // Database with free pages: large table dropped.
     final db = sqlite3.open(dbPath);
     db.execute('CREATE TABLE junk (x TEXT)');
     db.execute("INSERT INTO junk SELECT hex(randomblob(500)) "
@@ -81,12 +81,12 @@ void main() {
     expect(rewritten, contains('banned_pubkeys = []'));
     expect(File(dbPath).lengthSync(), lessThan(sizeBefore));
 
-    // Segunda apertura: el flag ya está en false.
+    // Second open: the flag is already false.
     final (config2, _) = RelayConfig.load(path: toml.path);
     expect(config2.databaseVacuum, isFalse);
   });
 
-  test('TOML no escribible: avisa y el relay abre igual', () async {
+  test('unwritable TOML: warns and the relay opens anyway', () async {
     // Root ignores the 444 mode below and rewrites the
     // file anyway, so the premise cannot be set up.
     final uid = Process.runSync('id', ['-u']).stdout.toString().trim();
@@ -107,7 +107,7 @@ void main() {
 
     final store = SqliteStore.open(dbPath, config);
     addTearDown(store.close);
-    // No se pudo reescribir: el flag sigue en true.
+    // Could not rewrite: the flag stays true.
     expect(toml.readAsStringSync(), contains('vacuum = true'));
   });
 }

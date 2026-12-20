@@ -1,185 +1,185 @@
-/// Test NIP-25 reacciones por WebSocket: like `+`, dislike `-` y
-/// emoji custom `:shortcode:` a una nota (e/p/k), reacción a
-/// direccionable con tag `a`, externa kind 17 con k/i, difusión
-/// en vivo por `#e`, REQ `#e`/`#a`/`#i` y rechazos (kind 7 sin e,
-/// e/p/k/a rotos, shortcode sin tag emoji, kind 17 sin i).
-/// NIP-11 declara 25.
+/// NIP-25 reactions test over WebSocket: like `+`, dislike `-` and
+/// custom emoji `:shortcode:` to a note (e/p/k), reaction to
+/// addressable with `a` tag, external kind 17 with k/i, live
+/// broadcast by `#e`, REQ `#e`/`#a`/`#i` and rejections (kind 7 without e,
+/// broken e/p/k/a, shortcode without emoji tag, kind 17 without i).
+/// NIP-11 declares 25.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-25: reacciones kind 7 y externa kind 17', () async {
-    final rt = await levantar();
+  test('NIP-25: kind 7 reactions and external kind 17', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final lector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final reader = await rt.connect();
 
-    final nota = Event.create(ana,
-        kind: 1, content: 'mate amargo para todos', createdAt: ahora);
-    expect((await publicar(cAna, nota))[2], isTrue);
+    final note = Event.create(ana,
+        kind: 1, content: 'mate amargo para todos', createdAt: now);
+    expect((await publish(cAna, note))[2], isTrue);
 
-    // Lector suscrito a reacciones a la nota: queda vivo.
-    lector.enviar([
+    // Reader subscribed to reactions to the note: stays alive.
+    reader.send([
       'REQ',
       'reacciones',
       {
         'kinds': [7],
-        '#e': [nota.id]
+        '#e': [note.id]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    Event reaccion(NostrKeys quien, String contenido, int dt,
+    Event reaction(NostrKeys who, String content, int dt,
             {List<List<String>> extra = const []}) =>
-        Event.create(quien,
+        Event.create(who,
             kind: 7,
-            content: contenido,
+            content: content,
             tags: [
-              ['e', nota.id, '', ana.publicKey],
+              ['e', note.id, '', ana.publicKey],
               ['p', ana.publicKey],
               ['k', '1'],
               ...extra,
             ],
-            createdAt: ahora + dt);
+            createdAt: now + dt);
 
-    final like = reaccion(beto, '+', 1);
-    expect((await publicar(cBeto, like))[2], isTrue);
-    final vivo = await lector.siguiente();
-    print('en vivo #e: ${vivo[0]} ${vivo[2]['content']}');
-    expect(vivo[2]['id'], like.id);
+    final like = reaction(beto, '+', 1);
+    expect((await publish(cBeto, like))[2], isTrue);
+    final live = await reader.next();
+    print('live #e: ${live[0]} ${live[2]['content']}');
+    expect(live[2]['id'], like.id);
 
-    final dislike = reaccion(carla, '-', 2);
-    expect((await publicar(await rt.conectar(), dislike))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], dislike.id);
+    final dislike = reaction(carla, '-', 2);
+    expect((await publish(await rt.connect(), dislike))[2], isTrue);
+    expect((await reader.next())[2]['id'], dislike.id);
 
-    final custom = reaccion(beto, ':mate:', 3, extra: [
+    final custom = reaction(beto, ':mate:', 3, extra: [
       ['emoji', 'mate', 'https://ejemplo.test/mate.png']
     ]);
-    expect((await publicar(cBeto, custom))[2], isTrue);
-    expect((await lector.siguiente())[2]['id'], custom.id);
-    lector.enviar(['CLOSE', 'reacciones']);
+    expect((await publish(cBeto, custom))[2], isTrue);
+    expect((await reader.next())[2]['id'], custom.id);
+    reader.send(['CLOSE', 'reacciones']);
 
-    // Direccionable kind 30023: reacción con a + e.
-    final articulo = Event.create(ana,
+    // Addressable kind 30023: reaction with a + e.
+    final article = Event.create(ana,
         kind: 30023,
         content: '# Mate',
         tags: [
           ['d', 'mate']
         ],
-        createdAt: ahora + 4);
-    expect((await publicar(cAna, articulo))[2], isTrue);
+        createdAt: now + 4);
+    expect((await publish(cAna, article))[2], isTrue);
     final coord = '30023:${ana.publicKey}:mate';
-    final aArticulo = Event.create(beto,
+    final aArticle = Event.create(beto,
         kind: 7,
         content: '🧉',
         tags: [
-          ['e', articulo.id],
+          ['e', article.id],
           ['a', coord],
           ['p', ana.publicKey],
           ['k', '30023'],
         ],
-        createdAt: ahora + 5);
-    expect((await publicar(cBeto, aArticulo))[2], isTrue);
+        createdAt: now + 5);
+    expect((await publish(cBeto, aArticle))[2], isTrue);
 
-    // Externa kind 17: k tipo + i identificador (NIP-73).
-    final externa = Event.create(carla,
+    // External kind 17: k type + i identifier (NIP-73).
+    final external = Event.create(carla,
         kind: 17,
         content: '⭐',
         tags: [
           ['k', 'web'],
           ['i', 'https://ejemplo.test/mate'],
         ],
-        createdAt: ahora + 6);
-    expect((await publicar(await rt.conectar(), externa))[2], isTrue);
+        createdAt: now + 6);
+    expect((await publish(await rt.connect(), external))[2], isTrue);
 
-    // REQ #e trae las tres a la nota; #a la del artículo; #i la externa.
-    var r = await pedir(lector, 'q-e', {
+    // REQ #e brings the three to the note; #a the article one; #i the external.
+    var r = await reqUntilEose(reader, 'q-e', {
       'kinds': [7],
-      '#e': [nota.id]
+      '#e': [note.id]
     });
-    print('reacciones a la nota: '
-        '${r.eventos.map((e) => e['content']).toList()}');
-    expect(r.eventos.map((e) => e['id']).toSet(),
+    print('reactions to the note: '
+        '${r.events.map((e) => e['content']).toList()}');
+    expect(r.events.map((e) => e['id']).toSet(),
         {like.id, dislike.id, custom.id});
-    r = await pedir(lector, 'q-a', {
+    r = await reqUntilEose(reader, 'q-a', {
       'kinds': [7],
       '#a': [coord]
     });
-    expect(r.eventos.map((e) => e['id']), [aArticulo.id]);
-    r = await pedir(lector, 'q-i', {
+    expect(r.events.map((e) => e['id']), [aArticle.id]);
+    r = await reqUntilEose(reader, 'q-i', {
       'kinds': [17],
       '#i': ['https://ejemplo.test/mate']
     });
-    expect(r.eventos.map((e) => e['id']), [externa.id]);
+    expect(r.events.map((e) => e['id']), [external.id]);
 
-    // Rechazos: no se guardan (OK false invalid ... NIP-25).
-    final rotas = <Event>[
-      Event.create(beto, kind: 7, content: '+', createdAt: ahora + 7),
+    // Rejections: not stored (OK false invalid ... NIP-25).
+    final brokenOnes = <Event>[
+      Event.create(beto, kind: 7, content: '+', createdAt: now + 7),
       Event.create(beto,
           kind: 7,
           content: '+',
           tags: [
             ['e', 'no-hex']
           ],
-          createdAt: ahora + 8),
+          createdAt: now + 8),
       Event.create(beto,
           kind: 7,
           content: '+',
           tags: [
-            ['e', nota.id],
+            ['e', note.id],
             ['p', 'no-hex']
           ],
-          createdAt: ahora + 9),
+          createdAt: now + 9),
       Event.create(beto,
           kind: 7,
           content: '+',
           tags: [
-            ['e', nota.id],
+            ['e', note.id],
             ['k', 'uno']
           ],
-          createdAt: ahora + 10),
+          createdAt: now + 10),
       Event.create(beto,
           kind: 7,
           content: '+',
           tags: [
-            ['e', nota.id],
+            ['e', note.id],
             ['a', 'sin-coordenada']
           ],
-          createdAt: ahora + 11),
+          createdAt: now + 11),
       Event.create(beto,
           kind: 7,
           content: ':mate:',
           tags: [
-            ['e', nota.id]
+            ['e', note.id]
           ],
-          createdAt: ahora + 12),
+          createdAt: now + 12),
       Event.create(beto,
           kind: 17,
           content: '+',
           tags: [
             ['k', 'web']
           ],
-          createdAt: ahora + 13),
+          createdAt: now + 13),
     ];
-    for (final rota in rotas) {
-      final ok = await publicar(cBeto, rota);
-      print('rechazada kind ${rota.kind}: $ok');
+    for (final broken in brokenOnes) {
+      final ok = await publish(cBeto, broken);
+      print('rejected kind ${broken.kind}: $ok');
       expect(ok[2], isFalse);
       expect(ok[3], contains('NIP-25'));
     }
-    r = await pedir(lector, 'q-todas', {
+    r = await reqUntilEose(reader, 'q-todas', {
       'kinds': [7, 17]
     });
-    expect(r.eventos, hasLength(5),
-        reason: 'solo las 5 reacciones válidas quedaron guardadas');
+    expect(r.events, hasLength(5),
+        reason: 'only the 5 valid reactions were stored');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

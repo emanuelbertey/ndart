@@ -1,10 +1,10 @@
-/// queryBytesWithMore (ids+bytes en una sola consulta, JSON
-/// armado por concatenación en SQL) debe dar exactamente los
-/// mismos eventos, en el mismo orden y con la misma pista
-/// hayMas que queryWithMore (Event en Dart), incluido
-/// contenido y tags con comillas, barras, controles y
-/// unicode; el gate privado y la expiración se aplican
-/// igual, y liveIds refleja borrados y vencidos.
+/// queryBytesWithMore (ids+bytes in a single query, JSON
+/// assembled by concatenation in SQL) must give exactly the
+/// same events, in the same order and with the same hasMore
+/// hint as queryWithMore (Event in Dart), including
+/// content and tags with quotes, slashes, controls and
+/// unicode; the private gate and expiration apply
+/// the same, and liveIds reflects deletions and expired.
 library;
 
 import 'dart:convert';
@@ -16,16 +16,16 @@ import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
 
-String hexDe(String s) => sha256.convert(utf8.encode(s)).toString();
+String hexFrom(String s) => sha256.convert(utf8.encode(s)).toString();
 
 void main() {
-  test('bytes en una consulta == eventos Dart, gates incluidos', () async {
+  test('bytes in one query == Dart events, gates included', () async {
     final dir = await Directory.systemTemp.createTemp('req_bytes');
     addTearDown(() => dir.delete(recursive: true));
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    final autor = hexDe('autor-bytes');
-    final destinatario = hexDe('destinatario-bytes');
-    final contenidos = [
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final author = hexFrom('autor-bytes');
+    final recipient = hexFrom('destinatario-bytes');
+    final contents = [
       'simple',
       'comillas "dobles" y \'simples\'',
       'barra invertida \\ y \\n literal',
@@ -33,48 +33,48 @@ void main() {
       'unicode ñandú 🦙 y control ',
       '{"json": "embebido", "tags": []}',
     ];
-    for (var i = 0; i < contenidos.length; i++) {
-      almacen.save(Event(
-        id: hexDe('bytes-$i'),
-        pubkey: autor,
+    for (var i = 0; i < contents.length; i++) {
+      store.save(Event(
+        id: hexFrom('bytes-$i'),
+        pubkey: author,
         createdAt: 1700000000 + i,
         kind: 1,
         tags: [
           ['t', 'tema"con\\escapes'],
-          ['p', autor],
+          ['p', author],
         ],
-        content: contenidos[i],
-        sig: hexDe('sig-$i') + hexDe('sig2-$i'),
+        content: contents[i],
+        sig: hexFrom('sig-$i') + hexFrom('sig2-$i'),
       ));
     }
-    // Gift wrap privado y evento vencido: ninguno se sirve
-    // sin AUTH / vencido, tampoco por el camino de bytes.
-    final wrapId = hexDe('wrap-bytes');
-    almacen.save(Event(
+    // Private gift wrap and expired event: neither is served
+    // without AUTH / expired, not through the bytes path either.
+    final wrapId = hexFrom('wrap-bytes');
+    store.save(Event(
       id: wrapId,
-      pubkey: autor,
+      pubkey: author,
       createdAt: 1700000100,
       kind: 1059,
       tags: [
-        ['p', destinatario]
+        ['p', recipient]
       ],
       content: 'secreto',
-      sig: hexDe('sig-wrap') + hexDe('sig-wrap2'),
+      sig: hexFrom('sig-wrap') + hexFrom('sig-wrap2'),
     ));
-    final vencidoId = hexDe('vencido-bytes');
-    almacen.save(Event(
-      id: vencidoId,
-      pubkey: autor,
+    final expiredId = hexFrom('vencido-bytes');
+    store.save(Event(
+      id: expiredId,
+      pubkey: author,
       createdAt: 1700000200,
       kind: 1,
       tags: [
         ['expiration', '1700000300']
       ],
       content: 'vencido',
-      sig: hexDe('sig-vencido') + hexDe('sig-vencido2'),
+      sig: hexFrom('sig-vencido') + hexFrom('sig-vencido2'),
     ));
 
-    for (final caso in <List<Map<String, dynamic>>>[
+    for (final testCase in <List<Map<String, dynamic>>>[
       [
         {
           'kinds': [1]
@@ -106,52 +106,52 @@ void main() {
         {'limit': 100}
       ],
     ]) {
-      final filtros = [for (final f in caso) Filter(f)];
-      final eventos = almacen.queryWithMore(filtros);
-      final bytes = almacen.queryBytesWithMore(filtros);
-      expect(bytes.hasMore, eventos.hasMore, reason: '$caso');
+      final filters = [for (final f in testCase) Filter(f)];
+      final events = store.queryWithMore(filters);
+      final bytes = store.queryBytesWithMore(filters);
+      expect(bytes.hasMore, events.hasMore, reason: '$testCase');
       expect([
         for (final e in bytes.events) e.id
       ], [
-        for (final e in eventos.events) e.id
-      ], reason: '$caso');
+        for (final e in events.events) e.id
+      ], reason: '$testCase');
       expect([
         for (final e in bytes.events) jsonDecode(utf8.decode(e.bytes))
       ], [
-        for (final e in eventos.events) e.toJson()
-      ], reason: '$caso');
-      // Sin AUTH el wrap no aparece ni en el amplio sin kinds.
+        for (final e in events.events) e.toJson()
+      ], reason: '$testCase');
+      // Without AUTH the wrap does not appear even in the broad one without kinds.
       expect(bytes.events.map((e) => e.id), isNot(contains(wrapId)),
-          reason: '$caso');
-      expect(bytes.events.map((e) => e.id), isNot(contains(vencidoId)),
-          reason: '$caso');
+          reason: '$testCase');
+      expect(bytes.events.map((e) => e.id), isNot(contains(expiredId)),
+          reason: '$testCase');
     }
 
-    // Con AUTH del destinatario, el wrap sí se sirve.
-    final conAuth = almacen.queryBytesWithMore([
+    // With recipient AUTH, the wrap is served.
+    final withAuth = store.queryBytesWithMore([
       Filter({
         'kinds': [1059],
         'limit': 10
       })
     ], authenticated: {
-      destinatario
+      recipient
     });
-    expect([for (final e in conAuth.events) e.id], [wrapId]);
-    final sinAuth = almacen.queryBytesWithMore([
+    expect([for (final e in withAuth.events) e.id], [wrapId]);
+    final withoutAuth = store.queryBytesWithMore([
       Filter({
         'kinds': [1059],
         'limit': 10
       })
     ]);
-    expect(sinAuth.events, isEmpty);
+    expect(withoutAuth.events, isEmpty);
 
-    // liveIds: vivo sí, vencido no, inexistente no; tras
-    // borrar la fila, tampoco.
-    final vivoId = hexDe('bytes-0');
-    expect(almacen.liveIds([vivoId, vencidoId, hexDe('nunca')]), {vivoId});
-    almacen.db.execute('DELETE FROM events WHERE id = ?', [vivoId]);
-    expect(almacen.liveIds([vivoId]), isEmpty);
-    expect(almacen.liveIds(const []), isEmpty);
-    almacen.close();
+    // liveIds: live yes, expired no, nonexistent no; after
+    // deleting the row, neither.
+    final liveId = hexFrom('bytes-0');
+    expect(store.liveIds([liveId, expiredId, hexFrom('nunca')]), {liveId});
+    store.db.execute('DELETE FROM events WHERE id = ?', [liveId]);
+    expect(store.liveIds([liveId]), isEmpty);
+    expect(store.liveIds(const []), isEmpty);
+    store.close();
   });
 }

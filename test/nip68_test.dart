@@ -1,48 +1,48 @@
-/// Test NIP-68 fotos por WebSocket: Ana publica un kind 20
-/// completo del ejemplo de la spec (dos `imeta` jpeg con
-/// thumbhash/blurhash/dim/alt/x/fallback y `annotate-user`,
-/// content-warning, p etiquetados, `m`/`x` sueltos espejo,
-/// t, location, g, L/l de idioma; llega en vivo), Beto una
-/// mínima webp sin tags sueltos y Carla una png con
-/// content-warning sin motivo; se consulta por `#m`/`#x`/
-/// `#t`/`#g`/`#p`. Rechazos sin guardar: sin/duplicado/vacío
-/// title, sin imeta, imeta sin m o m no aceptado (video,
-/// bmp), annotate-user roto/fuera de rango, thumbhash con
-/// espacios, m/x sueltos que no espejan o repetidos/rotos,
-/// p roto/repetido/hint roto, content-warning duplicado,
-/// location duplicada/vacía, g roto/repetido; NIP-11 declara
-/// 68 (no 65/66).
+/// NIP-68 photos test over WebSocket: Ana publishes a complete
+/// kind 20 from the spec example (two jpeg `imeta` with
+/// thumbhash/blurhash/dim/alt/x/fallback and `annotate-user`,
+/// content-warning, tagged p, loose mirror `m`/`x`,
+/// t, location, g, language L/l; arrives live), Beto a
+/// minimal webp without loose tags and Carla a png with
+/// content-warning without reason; queried by `#m`/`#x`/
+/// `#t`/`#g`/`#p`. Rejections without storing: without/duplicate/empty
+/// title, without imeta, imeta without m or unaccepted m (video,
+/// bmp), broken/out-of-range annotate-user, thumbhash with
+/// spaces, loose m/x not mirroring or repeated/broken,
+/// broken/repeated p/broken hint, duplicate content-warning,
+/// duplicate/empty location, broken/repeated g; NIP-11 declares
+/// 68 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-68: foto completa, mínima y filtros #m/#x/#t/#g/#p', () async {
-    final rt = await levantar();
+  test('NIP-68: complete photo, minimal and #m/#x/#t/#g/#p filters', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
     final hash1 = 'a' * 64;
     final hash2 = 'b' * 64;
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'fotos',
       {
         'kinds': [20]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // 1) Completa, forma del ejemplo de la spec.
-    final completa = Event.create(ana,
+    // 1) Complete, spec example shape.
+    final complete = Event.create(ana,
         kind: 20,
         content: 'La costa al amanecer',
         tags: [
@@ -82,16 +82,16 @@ void main() {
           ['L', 'ISO-639-1'],
           ['l', 'es', 'ISO-639-1'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, completa))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], completa.id);
-    print('en vivo foto 20: ${vivo[2]['content']}');
-    cLector.enviar(['CLOSE', 'fotos']);
+        createdAt: now);
+    expect((await publish(cAna, complete))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], complete.id);
+    print('live photo 20: ${live[2]['content']}');
+    cReader.send(['CLOSE', 'fotos']);
 
-    // 2) Mínima webp sin tags sueltos y png con aviso sin motivo.
-    final minima = Event.create(beto,
+    // 2) Minimal webp without loose tags and png with warning without reason.
+    final minimum = Event.create(beto,
         kind: 20,
         content: '',
         tags: [
@@ -102,9 +102,9 @@ void main() {
             'm image/webp',
           ],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, minima))[2], isTrue);
-    final conAviso = Event.create(carla,
+        createdAt: now + 1);
+    expect((await publish(cBeto, minimum))[2], isTrue);
+    final withNotice = Event.create(carla,
         kind: 20,
         content: 'dibujo',
         tags: [
@@ -118,38 +118,38 @@ void main() {
           ['content-warning'],
           ['t', 'costa'],
         ],
-        createdAt: ahora + 2);
-    final cCarla = await rt.conectar();
-    expect((await publicar(cCarla, conAviso))[2], isTrue);
+        createdAt: now + 2);
+    final cCarla = await rt.connect();
+    expect((await publish(cCarla, withNotice))[2], isTrue);
 
-    var r = await pedir(cLector, 'q1', {
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [20],
       '#m': ['image/jpeg']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {completa.id});
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(), {complete.id});
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [20],
       '#x': [hash2]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {completa.id});
-    r = await pedir(cLector, 'q3', {
+    expect(r.events.map((e) => e['id']).toSet(), {complete.id});
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [20],
       '#t': ['costa']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {completa.id, conAviso.id});
-    r = await pedir(cLector, 'q4', {
+    expect(r.events.map((e) => e['id']).toSet(), {complete.id, withNotice.id});
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [20],
       '#g': ['d1r0']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {completa.id});
-    r = await pedir(cLector, 'q5', {
+    expect(r.events.map((e) => e['id']).toSet(), {complete.id});
+    r = await reqUntilEose(cReader, 'q5', {
       'kinds': [20],
       '#p': [carla.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {completa.id});
-    print('filtros #m/#x/#t/#g/#p: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {complete.id});
+    print('#m/#x/#t/#g/#p filters: OK');
 
-    // 3) Rechazos: forma inválida no se guarda.
+    // 3) Rejections: invalid shape is not stored.
     List<List<String>> base() => [
           ['title', 'Foto'],
           [
@@ -159,36 +159,36 @@ void main() {
             'x ${'1' * 64}',
           ],
         ];
-    List<List<String>> sin(String nombre) => [
+    List<List<String>> withoutTag(String name) => [
           for (final t in base())
-            if (t[0] != nombre) t
+            if (t[0] != name) t
         ];
-    List<List<String>> con(List<String> tag) => [...base(), tag];
-    List<List<String>> imetaCon(List<String> imeta) => [
+    List<List<String>> withTag(List<String> tag) => [...base(), tag];
+    List<List<String>> imetaWith(List<String> imeta) => [
           ['title', 'Foto'],
           imeta,
         ];
 
-    final invalidos = <(String, List<List<String>>)>[
-      ('sin title', sin('title')),
-      ('title vacío', con(['title', '  '])..removeAt(0)),
-      ('title duplicado', con(['title', 'Otro'])),
-      ('sin imeta', sin('imeta')),
+    final invalid = <(String, List<List<String>>)>[
+      ('without title', withoutTag('title')),
+      ('title empty', withTag(['title', '  '])..removeAt(0)),
+      ('title duplicado', withTag(['title', 'Otro'])),
+      ('without imeta', withoutTag('imeta')),
       (
         'imeta sin m',
-        imetaCon(['imeta', 'url https://example.com/x.jpg', 'x ${'1' * 64}'])
+        imetaWith(['imeta', 'url https://example.com/x.jpg', 'x ${'1' * 64}'])
       ),
       (
         'm de video',
-        imetaCon(['imeta', 'url https://example.com/x.mp4', 'm video/mp4'])
+        imetaWith(['imeta', 'url https://example.com/x.mp4', 'm video/mp4'])
       ),
       (
         'm bmp no aceptado',
-        imetaCon(['imeta', 'url https://example.com/x.bmp', 'm image/bmp'])
+        imetaWith(['imeta', 'url https://example.com/x.bmp', 'm image/bmp'])
       ),
       (
         'annotate-user pubkey rota',
-        imetaCon([
+        imetaWith([
           'imeta',
           'url https://example.com/x.jpg',
           'm image/jpeg',
@@ -197,7 +197,7 @@ void main() {
       ),
       (
         'annotate-user fuera de rango',
-        imetaCon([
+        imetaWith([
           'imeta',
           'url https://example.com/x.jpg',
           'm image/jpeg',
@@ -206,7 +206,7 @@ void main() {
       ),
       (
         'annotate-user sin posición',
-        imetaCon([
+        imetaWith([
           'imeta',
           'url https://example.com/x.jpg',
           'm image/jpeg',
@@ -215,28 +215,28 @@ void main() {
       ),
       (
         'thumbhash con espacios',
-        imetaCon([
+        imetaWith([
           'imeta',
           'url https://example.com/x.jpg',
           'm image/jpeg',
           'thumbhash abc def'
         ])
       ),
-      ('m suelto no espeja', con(['m', 'image/png'])),
-      ('m suelto no aceptado', con(['m', 'image/bmp'])),
+      ('loose m does not mirror', withTag(['m', 'image/png'])),
+      ('loose m not accepted', withTag(['m', 'image/bmp'])),
       (
         'm suelto repetido',
         [
-          ...con(['m', 'image/jpeg']),
+          ...withTag(['m', 'image/jpeg']),
           ['m', 'image/jpeg']
         ]
       ),
-      ('x suelto no espeja', con(['x', '2' * 64])),
-      ('x suelto roto', con(['x', 'xyz'])),
+      ('loose x does not mirror', withTag(['x', '2' * 64])),
+      ('broken loose x', withTag(['x', 'xyz'])),
       (
         'x suelto repetido',
         [
-          ...con(['x', '1' * 64]),
+          ...withTag(['x', '1' * 64]),
           ['x', '1' * 64]
         ]
       ),
@@ -248,57 +248,57 @@ void main() {
           ['x', '1' * 64],
         ]
       ),
-      ('p roto', con(['p', 'xyz'])),
+      ('p broken', withTag(['p', 'xyz'])),
       (
         'p repetido',
         [
-          ...con(['p', carla.publicKey]),
+          ...withTag(['p', carla.publicKey]),
           ['p', carla.publicKey]
         ]
       ),
-      ('p hint roto', con(['p', carla.publicKey, 'https://relay.example.com'])),
+      ('p hint broken', withTag(['p', carla.publicKey, 'https://relay.example.com'])),
       (
         'content-warning duplicado',
         [
-          ...con(['content-warning', 'a']),
+          ...withTag(['content-warning', 'a']),
           ['content-warning', 'b']
         ]
       ),
       (
         'location duplicada',
         [
-          ...con(['location', 'Montevideo']),
+          ...withTag(['location', 'Montevideo']),
           ['location', 'Salto']
         ]
       ),
-      ('location vacía', con(['location', '  '])),
-      ('g roto', con(['g', 'D1R0!'])),
+      ('location empty', withTag(['location', '  '])),
+      ('g broken', withTag(['g', 'D1R0!'])),
       (
         'g repetido',
         [
-          ...con(['g', 'd1r0']),
+          ...withTag(['g', 'd1r0']),
           ['g', 'd1r0']
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, tags) = invalid[i];
       final ev = Event.create(ana,
           kind: 20,
           content: 'foto rota',
           tags: tags,
-          createdAt: ahora + 10 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-68'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          createdAt: now + 10 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-68'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q6', {
+    r = await reqUntilEose(cReader, 'q6', {
       'kinds': [20]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {completa.id, minima.id, conAviso.id});
+    expect(r.events.map((e) => e['id']).toSet(),
+        {complete.id, minimum.id, withNotice.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

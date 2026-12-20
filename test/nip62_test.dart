@@ -1,86 +1,86 @@
-/// NIP-62 vanish: borra autor + 1059 dirigido, anti-rebroadcast,
-/// vanish ajeno no aplica, URL propia sí, sin tag relay inválido.
+/// NIP-62 vanish: deletes author + directed 1059, anti-rebroadcast,
+/// foreign vanish does not apply, own URL does, without relay tag invalid.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
   test('NIP-62 ALL_RELAYS', () async {
-    final t = await levantar(publicUrl: 'ws://127.0.0.1:7777');
-    final yo = NostrKeys.generate();
-    final otro = NostrKeys.generate();
-    final cli = await t.conectar();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final t = await start(publicUrl: 'ws://127.0.0.1:7777');
+    final me = NostrKeys.generate();
+    final other = NostrKeys.generate();
+    final cli = await t.connect();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    final nota = Event.create(yo, kind: 1, content: 'borrame');
-    expect((await publicar(cli, nota))[2], isTrue);
-    final notaOtro = Event.create(otro, kind: 1, content: 'quedate');
-    expect((await publicar(cli, notaOtro))[2], isTrue);
-    final wrap = Event.create(otro,
+    final note = Event.create(me, kind: 1, content: 'borrame');
+    expect((await publish(cli, note))[2], isTrue);
+    final noteOther = Event.create(other, kind: 1, content: 'quedate');
+    expect((await publish(cli, noteOther))[2], isTrue);
+    final wrap = Event.create(other,
         kind: 1059,
         content:
             'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
         tags: [
-          ['p', yo.publicKey]
+          ['p', me.publicKey]
         ]);
-    expect((await publicar(cli, wrap))[2], isTrue);
+    expect((await publish(cli, wrap))[2], isTrue);
 
-    // Vanish para otro relay: no borra acá.
-    final ajeno =
-        Event.create(yo, kind: 62, content: '', createdAt: ahora, tags: [
+    // Vanish for another relay: does not delete here.
+    final foreign =
+        Event.create(me, kind: 62, content: '', createdAt: now, tags: [
       ['relay', 'wss://otro.example']
     ]);
-    expect((await publicar(cli, ajeno))[2], isTrue);
-    var r = await pedir(cli, 'a', {
-      'authors': [yo.publicKey],
+    expect((await publish(cli, foreign))[2], isTrue);
+    var r = await reqUntilEose(cli, 'a', {
+      'authors': [me.publicKey],
       'kinds': [1]
     });
-    expect(r.eventos, hasLength(1));
+    expect(r.events, hasLength(1));
 
     final vanish =
-        Event.create(yo, kind: 62, content: '', createdAt: ahora + 10, tags: [
+        Event.create(me, kind: 62, content: '', createdAt: now + 10, tags: [
       ['relay', 'ALL_RELAYS']
     ]);
-    expect((await publicar(cli, vanish))[2], isTrue);
-    r = await pedir(cli, 'b', {
+    expect((await publish(cli, vanish))[2], isTrue);
+    r = await reqUntilEose(cli, 'b', {
       'kinds': [1]
     });
-    expect(r.eventos.map((e) => e['id']), [notaOtro.id]);
-    r = await pedir(cli, 'c', {
+    expect(r.events.map((e) => e['id']), [noteOther.id]);
+    r = await reqUntilEose(cli, 'c', {
       'kinds': [1059]
     });
-    expect(r.eventos, isEmpty);
+    expect(r.events, isEmpty);
 
-    final re = await publicar(cli, nota);
+    final re = await publish(cli, note);
     expect(re[2], isFalse);
     expect(re[3] as String, startsWith('blocked:'));
 
-    final nuevo =
-        Event.create(yo, kind: 1, content: 'volví', createdAt: ahora + 100);
-    expect((await publicar(cli, nuevo))[2], isTrue);
+    final fresh =
+        Event.create(me, kind: 1, content: 'volví', createdAt: now + 100);
+    expect((await publish(cli, fresh))[2], isTrue);
 
-    final sinTag = Event.create(otro, kind: 62, content: '');
-    expect((await publicar(cli, sinTag))[2], isFalse);
+    final withoutTag = Event.create(other, kind: 62, content: '');
+    expect((await publish(cli, withoutTag))[2], isFalse);
     expect((await t.info11())['supported_nips'], contains(62));
     await t.close();
   });
 
-  test('NIP-62 por URL propia', () async {
-    final t = await levantar(publicUrl: 'ws://127.0.0.1:7777');
-    final yo = NostrKeys.generate();
-    final cli = await t.conectar();
-    expect((await publicar(cli, Event.create(yo, kind: 1, content: 'x')))[2],
+  test('NIP-62 by own URL', () async {
+    final t = await start(publicUrl: 'ws://127.0.0.1:7777');
+    final me = NostrKeys.generate();
+    final cli = await t.connect();
+    expect((await publish(cli, Event.create(me, kind: 1, content: 'x')))[2],
         isTrue);
-    final v = Event.create(yo, kind: 62, content: '', tags: [
+    final v = Event.create(me, kind: 62, content: '', tags: [
       ['relay', 'ws://127.0.0.1:7777']
     ]);
-    expect((await publicar(cli, v))[2], isTrue);
-    final r = await pedir(cli, 'a', {
+    expect((await publish(cli, v))[2], isTrue);
+    final r = await reqUntilEose(cli, 'a', {
       'kinds': [1]
     });
-    expect(r.eventos, isEmpty);
+    expect(r.events, isEmpty);
     await t.close();
   });
 }

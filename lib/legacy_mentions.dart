@@ -20,7 +20,7 @@
 library;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
-final _mencion = RegExp(r'#\[([0-9]+)\]');
+final _mentionPattern = RegExp(r'#\[([0-9]+)\]');
 
 /// `text.substring(start, end) == '#[$tagIndex]'`.
 ///
@@ -54,22 +54,22 @@ class LegacyMention {
 /// tag is not `e`/`p`, or its value is not lowercase hex64.
 List<LegacyMention> extractLegacyMentions(
     String content, List<List<String>> tags) {
-  final menciones = <LegacyMention>[];
-  for (final m in _mencion.allMatches(content)) {
-    final digitos = m.group(1)!;
+  final mentions = <LegacyMention>[];
+  for (final m in _mentionPattern.allMatches(content)) {
+    final digits = m.group(1)!;
     // Canonical form: no leading zeros (except 0 itself) and no
     // int overflow when parsing an absurd index.
-    if (digitos.length > 9 || (digitos.length > 1 && digitos.startsWith('0'))) {
+    if (digits.length > 9 || (digits.length > 1 && digits.startsWith('0'))) {
       continue;
     }
-    final indice = int.parse(digitos);
-    if (indice >= tags.length) continue;
-    final tag = tags[indice];
+    final index = int.parse(digits);
+    if (index >= tags.length) continue;
+    final tag = tags[index];
     if (tag.length < 2 || (tag[0] != 'e' && tag[0] != 'p')) continue;
     if (!_hex64.hasMatch(tag[1])) continue;
-    menciones.add(LegacyMention(indice, m.start, m.end, tag[0], tag[1]));
+    mentions.add(LegacyMention(index, m.start, m.end, tag[0], tag[1]));
   }
-  return menciones;
+  return mentions;
 }
 
 /// Replaces each valid mention with whatever [replacement]
@@ -78,21 +78,19 @@ List<LegacyMention> extractLegacyMentions(
 /// included as text.
 String replaceLegacyMentions(String content, List<List<String>> tags,
     String Function(LegacyMention) replacement) {
-  final menciones = extractLegacyMentions(content, tags);
-  if (menciones.isEmpty) return content;
-  final salida = StringBuffer();
-  var desde = 0;
-  for (final mencion in menciones) {
-    salida.write(content.substring(desde, mencion.start));
-    salida.write(replacement(mencion));
-    desde = mencion.end;
+  final mentions = extractLegacyMentions(content, tags);
+  if (mentions.isEmpty) return content;
+  final output = StringBuffer();
+  var cursor = 0;
+  for (final mention in mentions) {
+    output.write(content.substring(cursor, mention.start));
+    output.write(replacement(mention));
+    cursor = mention.end;
   }
-  salida.write(content.substring(desde));
-  return salida.toString();
+  output.write(content.substring(cursor));
+  return output.toString();
 }
 
-/// llama, no text libre: ArgumentError.
-///
 /// Creator side: prepares the mention of [value] (a pubkey if
 /// [type] is `p`, an event id if it is `e`) over [tags].
 /// Returns the `#[index]` text to put in the content and the

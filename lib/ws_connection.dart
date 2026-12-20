@@ -120,7 +120,7 @@ class WsConnection {
   // on the main thread). Nor is it consumed with removeAt(0):
   // that shifts the whole list per chunk and the same drip
   // made consumption quadratic when the frame completed
-  // (measured with banco/bench_goteo_ws.py: a 96 KiB frame
+  // (measured with an external bench: a 96 KiB frame
   // 1 byte at a time, 34.6 s stall after the last byte and an
   // honest parallel GET dead by timeout). The index advances
   // and the list is compacted now and then; if live chunks
@@ -230,7 +230,7 @@ class WsConnection {
   /// microtask hops per outgoing message (every REQ event,
   /// every broadcast copy, every OK) against about 0.04 us
   /// for the direct loop, AOT, burst of 100,000 messages,
-  /// median of 7 rounds (.tmp/bench_pump1156.dart). Same
+  /// median of 7 rounds (external bench). Same
   /// frames, same order, same flush points.
   Future<void>? writeTextFrame(Uint8List bytes) {
     final remote = _onSendBytes;

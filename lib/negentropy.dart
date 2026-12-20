@@ -21,7 +21,7 @@
 /// A [Negentropy] instance is one reconciliation session over
 /// a fixed set of records (see [Negentropy.reset] to reuse
 /// it). The Python mirror with the same semantics and test
-/// vectors is banco/negentropy_proto.py.
+/// vectors is an external Python prototype.
 library;
 
 import 'dart:typed_data';
@@ -96,7 +96,7 @@ Uint8List encodeVarintNegentropy(int n) {
 /// not BigInt: building each id with 32 BigInt shifts/ors
 /// and a 256-bit add cost ~208 ms per NEG-MSG over the
 /// maximum 50,000-record set on the main thread
-/// (banco/bench_neg_huella.py), and the rate limit allows
+/// (external bench), and the rate limit allows
 /// 20/s, so one connection repeating the opening message
 /// saturated the relay. With limbs each id is 8 small-integer
 /// adds and the result is identical (same vectors as the
@@ -204,9 +204,9 @@ class _Reader {
     throw const FormatException('varint demasiado largo');
   }
 
-  Uint8List readBytes(int n, String que) {
+  Uint8List readBytes(int n, String what) {
     if (pos + n > msg.length) {
-      throw FormatException('mensaje truncado ($que)');
+      throw FormatException('mensaje truncado ($what)');
     }
     final out = msg.sublist(pos, pos + n);
     pos += n;
@@ -230,7 +230,7 @@ class Negentropy {
   /// and varying the bound each message (~40,000 ids plus
   /// bucket splitting, which sums everything again) 9.1 ms,
   /// repeatable 20 times/s per connection
-  /// (banco/bench_neg_huella.py); a per-range cache does not
+  /// (external bench); a per-range cache does not
   /// help because a varying bound never repeats a range.
   /// Building the sums costs one O(n) pass when the session
   /// is created (what the first fingerprint used to cost, and
@@ -313,7 +313,7 @@ class Negentropy {
       // from SQLite: detecting that on the fly saves
       // re-sorting 50,000 records and the hex key set used to
       // deduplicate before (maximum NEG-OPEN 601.1 -> 174.2 ms
-      // median with banco/bench_neg_huella.py, together with
+      // median with an external bench, together with
       // the limb fingerprint and nibble-wise hexToBytes).
       // Unsorted input is still sorted as always.
       if (sorted && items.isNotEmpty && _compareRecords(items.last, item) > 0) {
@@ -448,8 +448,8 @@ class Negentropy {
           // foreign id, and building both sides' hex sets
           // (each local id converted twice) cost 61.9 ms
           // median per repeated NEG-MSG on the main thread
-          // (banco/bench_neg_idlist.dart; over WS,
-          // banco/bench_neg_idlist.py), repeatable 20 times/s.
+          // (external benches; over WS), repeatable
+          // 20 times/s.
           // Their unique ids (first-appearance order, as need
           // always was) go into [_idKey] buckets and local ids
           // are probed against them: have is a local id that is

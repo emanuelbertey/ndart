@@ -1,63 +1,63 @@
-/// Test NIP-A0 por WebSocket: mensaje de voz kind 1222
-/// (ejemplo de la spec con imeta waveform/duration, voz sin
-/// imeta con t/g) y respuesta kind 1244 con estructura
-/// NIP-22 (primer nivel raíz=padre y anidada sobre otra
-/// 1244), en vivo y por REQ, hilo por `#E` y respuestas
-/// directas por `#e`. Rechazos sin guardar: content que no
-/// es URL directa, imeta de otro audio o con m no de audio,
-/// 1244 sin raíz/padre/K/P, padre ajeno que no es voz ni
-/// comentario. NIP-11 declara A0 en supported_nip_extensions
-/// (no es número; 65/66 no).
+/// NIP-A0 test over WebSocket: voice message kind 1222
+/// (spec example with imeta waveform/duration, voice without
+/// imeta with t/g) and reply kind 1244 with NIP-22
+/// structure (first level root=parent and nested over another
+/// 1244), live and by REQ, thread by `#E` and direct
+/// replies by `#e`. Rejections without storing: content that is not
+/// a direct URL, imeta from another audio or with non-audio m,
+/// 1244 without root/parent/K/P, foreign parent that is neither voice nor
+/// comment. NIP-11 declares A0 in supported_nip_extensions
+/// (not a number; not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-A0: voz 1222 y respuesta 1244 (NIP-22)', () async {
-    final rt = await levantar();
+  test('NIP-A0: voice 1222 and reply 1244 (NIP-22)', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'vivo',
       {
         'kinds': [1222, 1244]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // Ejemplo de la spec: content URL .mp4 + imeta con la
-    // misma url, waveform y duration.
-    const urlRaiz =
+    // Spec example: content .mp4 URL + imeta with the
+    // same url, waveform and duration.
+    const urlRoot =
         'https://blossom.primal.net/5fe7df0e46ee6b14b5a8b8b92939e84e3ca5e3950eb630299742325d5ed9891b.mp4';
-    final raiz = Event.create(ana,
+    final root = Event.create(ana,
         kind: 1222,
-        content: urlRaiz,
+        content: urlRoot,
         tags: [
           [
             'imeta',
-            'url $urlRaiz',
+            'url $urlRoot',
             'm audio/mp4',
             'waveform 0 7 35 8 100 100 49 8 4 16 8 10 7 2 20 10',
             'duration 8',
           ],
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, raiz))[2], isTrue);
-    var m = await cLector.siguiente();
+        createdAt: now);
+    expect((await publish(cAna, root))[2], isTrue);
+    var m = await cReader.next();
     expect(m[0], 'EVENT');
-    expect(m[2]['id'], raiz.id);
-    expect(m[2]['content'], urlRaiz);
+    expect(m[2]['id'], root.id);
+    expect(m[2]['content'], urlRoot);
 
-    // Sin imeta también vale; tags de otros NIP (t/g) pasan.
+    // Without imeta is also valid; other NIP tags (t/g) pass.
     final simple = Event.create(beto,
         kind: 1222,
         content: 'https://example.com/voz.ogg',
@@ -65,39 +65,39 @@ void main() {
           ['t', 'saludo'],
           ['g', 'u4pruydqqvj'],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, simple))[2], isTrue);
-    m = await cLector.siguiente();
+        createdAt: now + 1);
+    expect((await publish(cBeto, simple))[2], isTrue);
+    m = await cReader.next();
     expect(m[2]['id'], simple.id);
 
-    // Respuesta 1244 de primer nivel: raíz = padre = la voz
-    // de Ana, mayúsculas y minúsculas (NIP-22).
-    final respuesta = Event.create(beto,
+    // First-level reply 1244: root = parent = Ana
+    // voice, uppercase and lowercase (NIP-22).
+    final response = Event.create(beto,
         kind: 1244,
         content: 'https://example.com/respuesta.m4a',
         tags: [
-          ['E', raiz.id, '', ana.publicKey],
+          ['E', root.id, '', ana.publicKey],
           ['K', '1222'],
           ['P', ana.publicKey],
-          ['e', raiz.id, '', ana.publicKey],
+          ['e', root.id, '', ana.publicKey],
           ['k', '1222'],
           ['p', ana.publicKey],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cBeto, respuesta))[2], isTrue);
-    m = await cLector.siguiente();
-    expect(m[2]['id'], respuesta.id);
+        createdAt: now + 2);
+    expect((await publish(cBeto, response))[2], isTrue);
+    m = await cReader.next();
+    expect(m[2]['id'], response.id);
 
-    // Anidada: raíz sigue siendo la voz de Ana, padre es la
-    // respuesta 1244 de Beto.
-    final anidada = Event.create(ana,
+    // Nested: root is still Ana voice, parent is
+    // Beto 1244 reply.
+    final nested = Event.create(ana,
         kind: 1244,
         content: 'https://example.com/otra.m4a',
         tags: [
-          ['E', raiz.id, '', ana.publicKey],
+          ['E', root.id, '', ana.publicKey],
           ['K', '1222'],
           ['P', ana.publicKey],
-          ['e', respuesta.id, '', beto.publicKey],
+          ['e', response.id, '', beto.publicKey],
           ['k', '1244'],
           ['p', beto.publicKey],
           [
@@ -106,37 +106,37 @@ void main() {
             'duration 3',
           ],
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cAna, anidada))[2], isTrue);
-    m = await cLector.siguiente();
-    expect(m[2]['id'], anidada.id);
-    cLector.enviar(['CLOSE', 'vivo']);
-    print('en vivo: raíz spec, simple, respuesta y anidada');
+        createdAt: now + 3);
+    expect((await publish(cAna, nested))[2], isTrue);
+    m = await cReader.next();
+    expect(m[2]['id'], nested.id);
+    cReader.send(['CLOSE', 'vivo']);
+    print('live: spec root, simple, reply and nested');
 
-    // Hilo completo por #E; directas a la raíz por #e.
-    var r = await pedir(cLector, 'q1', {
+    // Whole thread by #E; direct to the root by #e.
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [1244],
-      '#E': [raiz.id]
+      '#E': [root.id]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {respuesta.id, anidada.id});
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(), {response.id, nested.id});
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [1244],
-      '#e': [raiz.id]
+      '#e': [root.id]
     });
-    expect(r.eventos.map((e) => e['id']), [respuesta.id]);
-    r = await pedir(cLector, 'q3', {
+    expect(r.events.map((e) => e['id']), [response.id]);
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [1222, 1244]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {raiz.id, simple.id, respuesta.id, anidada.id});
-    print('REQ #E hilo: 2; #e directas: 1; kinds: 4');
+    expect(r.events.map((e) => e['id']).toSet(),
+        {root.id, simple.id, response.id, nested.id});
+    print('REQ #E thread: 2; #e direct: 1; kinds: 4');
 
-    // Forma inválida: no entra ni se guarda.
-    final invalidos = <(String, int, String, List<List<String>>)>[
+    // Invalid shape: neither gets in nor is stored.
+    final invalid = <(String, int, String, List<List<String>>)>[
       ('content texto', 1222, 'escuchá esto', []),
-      ('content vacío', 1222, '', []),
-      ('content URL con texto', 1222, 'mirá https://example.com/voz.m4a', []),
-      ('content no http', 1222, 'ftp://example.com/voz.m4a', []),
+      ('content empty', 1222, '', []),
+      ('content URL with text', 1222, 'mirá https://example.com/voz.m4a', []),
+      ('content not http', 1222, 'ftp://example.com/voz.m4a', []),
       (
         'imeta de otro audio',
         1222,
@@ -166,7 +166,7 @@ void main() {
         1244,
         'https://example.com/r.m4a',
         [
-          ['e', raiz.id, '', ana.publicKey],
+          ['e', root.id, '', ana.publicKey],
           ['k', '1222'],
           ['p', ana.publicKey],
         ]
@@ -176,7 +176,7 @@ void main() {
         1244,
         'https://example.com/r.m4a',
         [
-          ['E', raiz.id, '', ana.publicKey],
+          ['E', root.id, '', ana.publicKey],
           ['K', '1222'],
           ['P', ana.publicKey],
         ]
@@ -186,9 +186,9 @@ void main() {
         1244,
         'https://example.com/r.m4a',
         [
-          ['E', raiz.id, '', ana.publicKey],
+          ['E', root.id, '', ana.publicKey],
           ['P', ana.publicKey],
-          ['e', raiz.id, '', ana.publicKey],
+          ['e', root.id, '', ana.publicKey],
           ['k', '1222'],
           ['p', ana.publicKey],
         ]
@@ -198,9 +198,9 @@ void main() {
         1244,
         'https://example.com/r.m4a',
         [
-          ['E', raiz.id],
+          ['E', root.id],
           ['K', '1222'],
-          ['e', raiz.id, '', ana.publicKey],
+          ['e', root.id, '', ana.publicKey],
           ['k', '1222'],
           ['p', ana.publicKey],
         ]
@@ -210,7 +210,7 @@ void main() {
         1244,
         'https://example.com/r.m4a',
         [
-          ['E', raiz.id, '', ana.publicKey],
+          ['E', root.id, '', ana.publicKey],
           ['K', '1222'],
           ['P', ana.publicKey],
           ['e', simple.id, '', beto.publicKey],
@@ -223,7 +223,7 @@ void main() {
         1244,
         'https://example.com/r.m4a',
         [
-          ['E', raiz.id, '', ana.publicKey],
+          ['E', root.id, '', ana.publicKey],
           ['K', '1222'],
           ['P', ana.publicKey],
           ['e', 'no-es-id'],
@@ -232,22 +232,22 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, kind, content, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, kind, content, tags) = invalid[i];
       final ev = Event.create(ana,
-          kind: kind, content: content, tags: tags, createdAt: ahora + 10 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-A0'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          kind: kind, content: content, tags: tags, createdAt: now + 10 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-A0'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q4', {
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [1222, 1244]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {raiz.id, simple.id, respuesta.id, anidada.id});
-    print('guardados solo los 4 válidos');
+    expect(r.events.map((e) => e['id']).toSet(),
+        {root.id, simple.id, response.id, nested.id});
+    print('only the 4 valid ones stored');
 
     final info = await rt.info11();
     print('supported_nip_extensions: '

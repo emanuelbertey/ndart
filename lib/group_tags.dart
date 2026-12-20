@@ -44,7 +44,7 @@ String? groupTagValue(Event e, String name) {
 /// is exactly that stringifying decode, while the stored
 /// array-of-string-arrays shape is scanned directly instead
 /// of `jsonDecode` building every list and string (measured
-/// AOT, .tmp/bench_group0756.dart, 200 moderation rows:
+/// AOT, an external bench, 200 moderation rows:
 /// ~261 to ~170 us for the row-to-event pass of a group
 /// rebuild). The event is not re-validated here; callers
 /// that need that check [Event.validate] themselves.

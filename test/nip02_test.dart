@@ -1,41 +1,41 @@
-/// Test NIP-02 seguir / dejar de seguir por WebSocket: Ana publica
-/// perfil kind 0 y notas kind 1; Beto se suscribe (REQ authors),
-/// recibe historial y en vivo, publica kind 3 siguiendo a Ana;
-/// después kind 3 nuevo sin Ana (reemplazable) + CLOSE, y la nota
-/// siguiente de Ana ya no le llega en vivo. REQ kind 3 de Beto
-/// devuelve solo la lista sin Ana.
+/// NIP-02 follow / unfollow test over WebSocket: Ana publishes
+/// kind 0 profile and kind 1 notes; Beto subscribes (REQ authors),
+/// receives history and live, publishes kind 3 following Ana;
+/// then new kind 3 without Ana (replaceable) + CLOSE, and Ana's next
+/// note no longer reaches him live. Beto's kind 3 REQ
+/// returns only the list without Ana.
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-02: publicar, suscribirse y dejar de seguir', () async {
-    final rt = await levantar();
+  test('NIP-02: publish, subscribe and unfollow', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
 
-    final perfil = Event.create(ana,
+    final profile = Event.create(ana,
         kind: 0,
         content: jsonEncode({'name': 'ana', 'about': 'primera usuaria'}),
-        createdAt: ahora);
-    final nota1 = Event.create(ana,
-        kind: 1, content: 'hola, soy ana', createdAt: ahora + 1);
-    final nota2 = Event.create(ana,
-        kind: 1, content: 'segunda nota de ana', createdAt: ahora + 2);
-    for (final e in [perfil, nota1, nota2]) {
-      expect((await publicar(cAna, e))[2], isTrue);
+        createdAt: now);
+    final note1 = Event.create(ana,
+        kind: 1, content: 'hola, soy ana', createdAt: now + 1);
+    final note2 = Event.create(ana,
+        kind: 1, content: 'segunda nota de ana', createdAt: now + 2);
+    for (final e in [profile, note1, note2]) {
+      expect((await publish(cAna, e))[2], isTrue);
     }
 
-    // Beto se suscribe a Ana: historial hasta EOSE, sub queda viva.
-    cBeto.enviar([
+    // Beto subscribes to Ana: history until EOSE, sub stays alive.
+    cBeto.send([
       'REQ',
       'sigue-a',
       {
@@ -43,57 +43,57 @@ void main() {
         'kinds': [0, 1]
       }
     ]);
-    final historial = <Map<String, dynamic>>[];
+    final history = <Map<String, dynamic>>[];
     while (true) {
-      final m = await cBeto.siguiente();
+      final m = await cBeto.next();
       if (m[0] == 'EOSE') break;
       expect(m[0], 'EVENT');
       expect(m[1], 'sigue-a');
-      historial.add((m[2] as Map).cast<String, dynamic>());
+      history.add((m[2] as Map).cast<String, dynamic>());
     }
-    print('historial de Ana para Beto: '
-        '${historial.map((e) => e['content']).toList()}');
-    expect(historial.map((e) => e['id']), [nota2.id, nota1.id, perfil.id]);
+    print('Ana history for Beto: '
+        '${history.map((e) => e['content']).toList()}');
+    expect(history.map((e) => e['id']), [note2.id, note1.id, profile.id]);
 
-    // Beto sigue a Ana: kind 3 con tag p.
-    final sigue = Event.create(beto,
+    // Beto follows Ana: kind 3 with p tag.
+    final continues = Event.create(beto,
         kind: 3,
         content: '',
         tags: [
           ['p', ana.publicKey, '', 'ana']
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cBeto, sigue))[2], isTrue);
-    var r = await pedir(cBeto, 'q-kind3', {
+        createdAt: now + 3);
+    expect((await publish(cBeto, continues))[2], isTrue);
+    var r = await reqUntilEose(cBeto, 'q-kind3', {
       'authors': [beto.publicKey],
       'kinds': [3]
     });
-    expect(r.eventos.map((e) => e['id']), [sigue.id]);
-    expect((r.eventos.single['tags'] as List).first[1], ana.publicKey);
+    expect(r.events.map((e) => e['id']), [continues.id]);
+    expect((r.events.single['tags'] as List).first[1], ana.publicKey);
 
-    // En vivo por la suscripción abierta.
-    final nota3 = Event.create(ana,
-        kind: 1, content: 'nota en vivo', createdAt: ahora + 4);
-    expect((await publicar(cAna, nota3))[2], isTrue);
-    final vivo = await cBeto.siguiente();
-    print('en vivo para Beto: ${vivo[0]} ${vivo[1]} ${vivo[2]['content']}');
-    expect(vivo[0], 'EVENT');
-    expect(vivo[1], 'sigue-a');
-    expect(vivo[2]['id'], nota3.id);
+    // Live through the open subscription.
+    final note3 = Event.create(ana,
+        kind: 1, content: 'nota en vivo', createdAt: now + 4);
+    expect((await publish(cAna, note3))[2], isTrue);
+    final live = await cBeto.next();
+    print('live for Beto: ${live[0]} ${live[1]} ${live[2]['content']}');
+    expect(live[0], 'EVENT');
+    expect(live[1], 'sigue-a');
+    expect(live[2]['id'], note3.id);
 
-    // Deja de seguir: kind 3 nuevo sin Ana + CLOSE.
-    final deja = Event.create(beto, kind: 3, content: '', createdAt: ahora + 5);
-    expect((await publicar(cBeto, deja))[2], isTrue);
-    cBeto.enviar(['CLOSE', 'sigue-a']);
+    // Unfollows: new kind 3 without Ana + CLOSE.
+    final leaves = Event.create(beto, kind: 3, content: '', createdAt: now + 5);
+    expect((await publish(cBeto, leaves))[2], isTrue);
+    cBeto.send(['CLOSE', 'sigue-a']);
 
-    final nota4 = Event.create(ana,
-        kind: 1, content: 'ya no me seguís', createdAt: ahora + 6);
-    expect((await publicar(cAna, nota4))[2], isTrue);
+    final note4 = Event.create(ana,
+        kind: 1, content: 'ya no me seguís', createdAt: now + 6);
+    expect((await publish(cAna, note4))[2], isTrue);
 
-    // La nota quedó guardada, pero nada llegó en vivo por la sub
-    // cerrada: si siguiera viva, el EVENT 'sigue-a' estaría encolado
-    // antes que la respuesta de este REQ nuevo.
-    cBeto.enviar([
+    // The note was stored, but nothing arrived live through the closed
+    // sub: if it were still alive, the 'sigue-a' EVENT would be queued
+    // before this new REQ's response.
+    cBeto.send([
       'REQ',
       'q-notas',
       {
@@ -101,40 +101,40 @@ void main() {
         'kinds': [1]
       }
     ]);
-    final notas = <Map<String, dynamic>>[];
+    final notes = <Map<String, dynamic>>[];
     while (true) {
-      final m = await cBeto.siguiente();
+      final m = await cBeto.next();
       expect(m[1], isNot('sigue-a'),
-          reason: 'llegó en vivo tras dejar de seguir: $m');
+          reason: 'arrived live after unfollowing: $m');
       if (m[0] == 'EOSE') break;
-      notas.add((m[2] as Map).cast<String, dynamic>());
+      notes.add((m[2] as Map).cast<String, dynamic>());
     }
-    cBeto.enviar(['CLOSE', 'q-notas']);
-    print('Beto no recibió nada en vivo tras el CLOSE; '
-        'historial: ${notas.map((e) => e['content']).toList()}');
-    expect(notas.map((e) => e['id']), contains(nota4.id));
-    r = await pedir(cBeto, 'q-kind3-final', {
+    cBeto.send(['CLOSE', 'q-notas']);
+    print('Beto received nothing live after the CLOSE; '
+        'history: ${notes.map((e) => e['content']).toList()}');
+    expect(notes.map((e) => e['id']), contains(note4.id));
+    r = await reqUntilEose(cBeto, 'q-kind3-final', {
       'authors': [beto.publicKey],
       'kinds': [3]
     });
-    expect(r.eventos, hasLength(1));
-    expect(r.eventos.single['id'], deja.id);
-    expect(r.eventos.single['tags'], isEmpty);
-    print('kind 3 final de Beto: tags=${r.eventos.single['tags']} (sin Ana)');
+    expect(r.events, hasLength(1));
+    expect(r.events.single['id'], leaves.id);
+    expect(r.events.single['tags'], isEmpty);
+    print('Beto final kind 3: tags=${r.events.single['tags']} (without Ana)');
   });
 
-  test('NIP-02: forma inválida se rechaza y no se guarda', () async {
-    final rt = await levantar();
+  test('NIP-02: invalid shape is rejected and not stored', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final beto = NostrKeys.generate();
     final ana = NostrKeys.generate();
     final carla = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final c = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final c = await rt.connect();
 
-    // Válida completa: relay hint + petname + content histórico
-    // JSON de relays read/write.
-    final valida = Event.create(beto,
+    // Complete valid: relay hint + petname + historical content
+    // relay read/write JSON.
+    final valid = Event.create(beto,
         kind: 3,
         content: jsonEncode({
           'wss://relay.example.com': {'read': true, 'write': false}
@@ -143,24 +143,24 @@ void main() {
           ['p', ana.publicKey, 'wss://relay.example.com', 'ana'],
           ['p', carla.publicKey],
         ],
-        createdAt: ahora);
-    expect((await publicar(c, valida))[2], isTrue);
-    var r = await pedir(c, 'q-p', {
+        createdAt: now);
+    expect((await publish(c, valid))[2], isTrue);
+    var r = await reqUntilEose(c, 'q-p', {
       'kinds': [3],
       '#p': [carla.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [valida.id]);
+    expect(r.events.map((e) => e['id']), [valid.id]);
 
-    final invalidas = <Event>[
-      // p que no es pubkey hex64.
+    final invalid = <Event>[
+      // p that is not hex64 pubkey.
       Event.create(beto,
           kind: 3,
           content: '',
           tags: [
             ['p', 'ana']
           ],
-          createdAt: ahora + 1),
-      // Pubkey repetida.
+          createdAt: now + 1),
+      // Repeated pubkey.
       Event.create(beto,
           kind: 3,
           content: '',
@@ -168,36 +168,36 @@ void main() {
             ['p', ana.publicKey],
             ['p', ana.publicKey, '', 'otra vez'],
           ],
-          createdAt: ahora + 2),
-      // Relay hint que no es ws/wss.
+          createdAt: now + 2),
+      // Relay hint that is not ws/wss.
       Event.create(beto,
           kind: 3,
           content: '',
           tags: [
             ['p', ana.publicKey, 'https://relay.example.com']
           ],
-          createdAt: ahora + 3),
-      // Content que no es vacío ni JSON de relays.
-      Event.create(beto, kind: 3, content: 'sigo a ana', createdAt: ahora + 4),
+          createdAt: now + 3),
+      // Content that is neither empty nor relay JSON.
+      Event.create(beto, kind: 3, content: 'sigo a ana', createdAt: now + 4),
       Event.create(beto,
           kind: 3,
           content: jsonEncode({
             'wss://relay.example.com': {'read': 'sí'}
           }),
-          createdAt: ahora + 5),
+          createdAt: now + 5),
     ];
-    for (final e in invalidas) {
-      final ok = await publicar(c, e);
-      print('kind 3 inválida -> $ok');
+    for (final e in invalid) {
+      final ok = await publish(c, e);
+      print('invalid kind 3 -> $ok');
       expect(ok[2], isFalse);
       expect(ok[3], contains('NIP-02'));
     }
-    // Ninguna inválida pisó la válida (reemplazable: sigue esa).
-    r = await pedir(c, 'q-final', {
+    // No invalid one clobbered the valid one (replaceable: it stays).
+    r = await reqUntilEose(c, 'q-final', {
       'authors': [beto.publicKey],
       'kinds': [3]
     });
-    expect(r.eventos.map((e) => e['id']), [valida.id]);
+    expect(r.events.map((e) => e['id']), [valid.id]);
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

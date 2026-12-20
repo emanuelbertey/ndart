@@ -1,6 +1,6 @@
 /// The relay's own limits (security/concurrency): without caps,
 /// a single client blocks the whole isolate — measured with
-/// banco/limites.py: a 5,000-author filter took 2,596 ms to
+/// an external bench: a 5,000-author filter took 2,596 ms to
 /// build the SQL, a 200 KB event got in and was stored, and 30
 /// subscriptions had no cap. They are declared in NIP-11
 /// (`limitation`) and applied before the expensive work
@@ -26,7 +26,7 @@ const maxMessage = 131072; // 128 KiB
 /// chunk in the assembler, so with no count cap a raw client
 /// piled up memory without limit without ever completing the
 /// message (and without going through the per-message rate
-/// limit) — measured with banco/bench_fragmentos_vacios.py:
+/// limit) — measured with an external bench:
 /// 10 million empty continuations raised RSS from 294 to
 /// 828 MiB with no cut. 4,096 fragments for a 128 KiB message
 /// averages 32 bytes per fragment: no honest client fragments
@@ -38,7 +38,7 @@ const maxMessageFragments = 4096;
 /// byte cap is not enough: 128 KiB fits about 60,000 levels
 /// of `[[[[...]]]]` and `jsonDecode` materializes them as
 /// 60,000 lists on the main thread — measured with
-/// banco/bench_json_profundo.py: about 30 ms of decode per
+/// an external bench: about 30 ms of decode per
 /// deep message (50-70 ms response over WS), so at the
 /// allowed 20 messages/s a single connection burns about
 /// 0.6 s of CPU per second and a few saturate the relay for
@@ -50,7 +50,7 @@ const maxMessageFragments = 4096;
 /// content got through and the profile validator decoded it
 /// whole on the main thread before rejecting it: about 19 ms
 /// of decode per event against 0.004 ms for the bounded
-/// rejection, and in banco/bench_contenido_profundo.py (200
+/// rejection, and in an external bench (200
 /// deep kind 0 events, 4 bursting connections) the median to
 /// the last OK dropped from 5,476 to 2,828 ms and an honest
 /// REQ mid-flood from 121 to 37 ms. That is why every decode
@@ -79,7 +79,7 @@ bool jsonTooDeep(String text) {
       // message is string (ids, sig, content), and the walk
       // cost ~1.56 us on a typical EVENT and ~23.6 us at
       // 10 KB, against ~0.76 and ~8.1 us this way, AOT,
-      // alternating rounds (.tmp/bench_jsondeep_lib.dart). A
+      // alternating rounds (external bench). A
       // quote closes the string iff an even number of
       // consecutive backslashes precedes it; an unterminated
       // string swallows the rest, as the walk did.
@@ -134,7 +134,7 @@ dynamic boundedJsonDecode(String text) {
 /// out honest recent notes, and a future replaceable/addressable
 /// event blocks any later update from that author (the store
 /// loses against the larger date) — measured with
-/// banco/bench_futuro.py: 20 future notes took 20/20 of a
+/// an external bench: 20 future notes took 20/20 of a
 /// REQ limit=20 with 20 honest ones seeded, and the future
 /// kind 0 profile left the honest update as `duplicate` while
 /// serving the future profile. 900 s absorbs an honest client's
@@ -151,7 +151,7 @@ const maxSubscriptions = 20;
 /// Authenticated pubkeys (NIP-42) per connection. The challenge
 /// never expires and is reused, so without a cap one connection
 /// authenticates new keys at 20/s forever: measured with
-/// banco/bench_auth_muchas.py, 40 distinct keys accepted on a
+/// an external bench, 40 distinct keys accepted on a
 /// single connection in 99 ms. Each pubkey stays in the
 /// connection's set and every REQ/COUNT/NEG-OPEN sorts and joins
 /// it as the hidden-groups cache key and builds an
@@ -169,7 +169,7 @@ const maxAuthenticatedPerConnection = 16;
 /// number of elements. The legitimate one carries empty content
 /// and 2-3 short tags (relay/challenge, u/method/payload), but
 /// without its own cap the whole maxMessage applied: measured
-/// with banco/bench_auth_grande.py, 10 connections x 40 AUTH of
+/// with an external bench, 10 connections x 40 AUTH of
 /// 110 KB with the right challenge all authenticated and an
 /// honest REQ waited 1,093 ms for its EOSE (drain 1,907 ms),
 /// because each one paid serializing + SHA-256 of 110 KB on the
@@ -240,7 +240,7 @@ const wsPingInterval = Duration(seconds: 30);
 /// in ws_connection.dart without going through it, and each ping
 /// is answered with a pong written straight to the socket,
 /// outside the bounded output queue. Measured with
-/// banco/bench_ping_ws.py: a single connection sent 200,000
+/// an external bench: a single connection sent 200,000
 /// pipelined pings and received 200,000 pongs in 3.41 s
 /// (58,670/s) with no cut at all — frame-by-frame parsing and
 /// one write per pong on the main thread, against the
@@ -261,7 +261,7 @@ const wsControlPerSecond = 10;
 /// the connection cap is WS-only, after the upgrade, so a TCP
 /// connection that sends half an HTTP header and goes quiet
 /// never reaches the handler, counts towards no cap and holds a
-/// descriptor — measured with banco/bench_slowloris_http.py:
+/// descriptor — measured with an external bench:
 /// 300 half-open sockets in about 1 s, all 300 still open at
 /// 8 s. dart:io only cuts them via `HttpServer.idleTimeout`
 /// (default 120 s, and the idle-marked connection drops only on
@@ -279,7 +279,7 @@ const httpIdleInterval = Duration(seconds: 15);
 /// Maximum echo of client text in a rejection reply. Unbounded,
 /// an id/subId/type/filter key of about 100 KB (it fits in
 /// maxMessage) came back whole in the OK/CLOSED/NOTICE/NEG-ERR:
-/// measured with banco/bench_eco.py, each rejection returned
+/// measured with an external bench, each rejection returned
 /// about 100 KB and a burst of 50 within the rate limit, 5 MB
 /// of output with text the client chooses, storing nothing. A
 /// valid id is 64 long and a valid subId at most 64, so
@@ -343,7 +343,7 @@ const maxReaderQueue = 32;
 /// and entered the chain directly with no cap: flooding expensive
 /// duplicates (1,500 tags, 67 KB) from 20 connections at the pace
 /// the rate limit lets through left a backlog of 4,031 events
-/// and the honest OK at 19.5 s (banco/bench_duplicado_cadena.py);
+/// and the honest OK at 19.5 s (external bench);
 /// the backlog — work and events held in memory — grew without a
 /// ceiling while the flood lasted. With the cap, the excess is
 /// rejected at once with `rate-limited` (the duplicate is already
@@ -358,7 +358,7 @@ const maxEventChain = 1024;
 /// delivery to the socket (output_queue.dart). Without a cap, a
 /// client that subscribes and stops reading piled up everything
 /// broadcast in dart:io's buffer: measured with
-/// banco/bench_consumidor_lento.py, 150 ephemeral 90 KB events
+/// an external bench, 150 ephemeral 90 KB events
 /// broadcast x20 subscriptions to the slow one (257 MB) raised
 /// the relay RSS from 278 to 556 MB, and ephemeral events are
 /// not even stored — the growth had no ceiling. With the queue
@@ -368,7 +368,7 @@ const maxEventChain = 1024;
 /// batches waiting for drain. Real UTF-8 bytes are counted (the
 /// queue enqueues bytes, output_queue.dart), not characters: with
 /// String.length, CJK content piled up about 3x the cap before
-/// the cut (banco/bench_cola_utf8.py). 16 MiB is plenty for a
+/// the cut (external bench). 16 MiB is plenty for a
 /// broadcast burst (a maximum event x20 subs = 2.5 MiB) and
 /// bounds each slow connection to about 16 MiB + the socket's
 /// internal buffer (about 2.6 MB measured). It is the default of
@@ -379,7 +379,7 @@ const maxOutputQueueBytes = 16 * 1024 * 1024;
 
 /// Pending (unused) NIP-43 invite claims in total. Asking for
 /// kind 28935 by REQ mints a claim: without a cap, measured with
-/// banco/bench_invitaciones.py, 20 anonymous connections minted
+/// an external bench, 20 anonymous connections minted
 /// 500 distinct claims in 0.83 s (600 Schnorr signatures/s on
 /// the main thread, an honest REQ at 23.4 ms median) and each
 /// claim stays as a permanent SQLite row until someone uses it
@@ -397,7 +397,7 @@ const maxPendingClaims = 1000;
 /// summing all its live sessions. The per-reconciliation cap
 /// (50,000, neg_handler.dart) and the sessions-per-connection cap
 /// (maxSubscriptions) did not bound the product: measured with
-/// banco/bench_neg_sesiones.py seeding 50,000 kind 1, one
+/// an external bench seeding 50,000 kind 1, one
 /// connection opened 20 NEG-OPEN with the same broad filter and
 /// RSS rose from 304 to 413 MiB (+109 MiB for 1,000,000 retained
 /// records: object + 32-byte Uint8List per record), and a second
@@ -434,9 +434,9 @@ const messagesPerSecond = 20;
 /// honest client may reconnect in a burst). The message rate
 /// limit is per WS connection, so HTTP was left uncapped and
 /// competes for the same main thread: measured with
-/// banco/bench_nip11_http.py, 8 keep-alive connections made
+/// an external bench, 8 keep-alive connections made
 /// 4,084 GET/s of the info and an honest REQ went from 0.36 to
-/// 2.35 ms median; with banco/bench_rpc_firma.py, RPC POSTs
+/// 2.35 ms median; with an external bench, RPC POSTs
 /// without valid auth forced 276 Schnorr verifications/s in the
 /// pool and the honest REQ from 0.7 to 4.5 ms. An honest client
 /// asks for the info once per session and RPC is admin-only:
@@ -455,7 +455,7 @@ const httpPerIpPerSecond = 20;
 /// forced handshakes without a ceiling (HTTP parsing + SHA-1 of
 /// the accept + session registration + output pump + ping timer
 /// per connection) on the main thread — measured with
-/// banco/bench_churn_ws.py: 2,036 handshakes/s from one IP and
+/// an external bench: 2,036 handshakes/s from one IP and
 /// an honest REQ from 0.35 to 2.43 ms median. The per-IP burst
 /// (120) exceeds the per-IP concurrent quota (100): filling the
 /// quota at once still works, with 20 to spare for reconnects;
@@ -567,9 +567,9 @@ bool _isLetterTag(String key) {
 /// blow up in Filter's getters instead of answering CLOSED.
 String? invalidFilterReason(Map<dynamic, dynamic> raw,
     [int maxValues = maxFilterValues]) {
-  // Sin RegExp por filtro: corre por cada REQ/COUNT en el hilo
-  // principal y un filtro puede traer 1.000 values hex64
-  // (ver hex.dart, isLowercaseHex).
+  // No RegExp per filter: this runs for every REQ/COUNT on
+  // the main thread and a filter can carry 1,000 hex64
+  // values (see hex.dart, isLowercaseHex).
   var values = 0;
   for (final entry in raw.entries) {
     final key = entry.key;

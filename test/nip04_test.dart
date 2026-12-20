@@ -1,68 +1,68 @@
-/// Test NIP-04 por WebSocket: DM cifrado legacy kind 4.
+/// NIP-04 test over WebSocket: legacy encrypted DM kind 4.
 ///
-/// La spec está deprecada en favor de NIP-17, pero su aviso de
-/// seguridad pide relays con AUTH que restrinjan quién baja los
-/// kind 4: acá se guarda y solo se sirve a autor/destinatario
-/// autenticados (NIP-42) —en vivo, REQ, COUNT y NEG—, pedirlo
-/// sin auth es auth-required y el filtro amplio anónimo no lo ve
-/// (EOSE con pista `auth` NIP-67). Un espía autenticado como
-/// tercero tampoco. Entra el evento kind 4 real de ejemplo de
-/// rust-nostr (el mismo de interop_test) y un DM a uno mismo.
-/// Rechazos sin guardar: content en claro, sin `?iv=`, iv corto,
-/// cifrado no múltiplo de 16, base64 no canónico, sin `p`, dos
-/// `p`, `p` no hex, hint http, dos `e`, `e` no hex y tags que
-/// filtran (`t`, `subject`). NIP-11 declara 4 (no 65/66).
+/// The spec is deprecated in favor of NIP-17, but its security
+/// notice asks for AUTH relays restricting who downloads
+/// kind 4: here it is stored and only served to authenticated
+/// author/recipient (NIP-42) —live, REQ, COUNT and NEG—, asking
+/// without auth is auth-required and the anonymous broad filter does not see it
+/// (EOSE with NIP-67 `auth` hint). A spy authenticated as a
+/// third party does not either. The real rust-nostr example kind 4 event
+/// gets in (same as interop_test) and a DM to oneself.
+/// Rejections without storing: plaintext content, without `?iv=`, short iv,
+/// ciphertext not multiple of 16, non-canonical base64, without `p`, two
+/// `p`, non-hex `p`, http hint, two `e`, non-hex `e` and leaking
+/// tags (`t`, `subject`). NIP-11 declares 4 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-04: kind 4 solo para autor/destinatario auth', () async {
-    final rt = await levantar();
+  test('NIP-04: kind 4 only for auth author/recipient', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final espia = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cEspia = await rt.conectar();
-    final cCurioso = await rt.conectar();
+    final spy = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cSpy = await rt.connect();
+    final cCurious = await rt.connect();
 
-    // Payload con forma NIP-04: cifrado 32 bytes + iv 16, b64
-    // canónico. El relay no descifra: la forma es lo que valida.
-    String payload(int semilla) => '${base64.encode(List.filled(32, semilla))}'
-        '?iv=${base64.encode(List.filled(16, semilla + 1))}';
+    // NIP-04-shaped payload: 32-byte ciphertext + 16 iv, canonical
+    // b64. The relay does not decrypt: shape is what it validates.
+    String payload(int seed) => '${base64.encode(List.filled(32, seed))}'
+        '?iv=${base64.encode(List.filled(16, seed + 1))}';
 
-    // Pedir kind 4 sin autenticar: AUTH + CLOSED auth-required
-    // en REQ, COUNT y NEG-OPEN.
-    cCurioso.enviar([
+    // Asking kind 4 without authenticating: AUTH + CLOSED auth-required
+    // in REQ, COUNT and NEG-OPEN.
+    cCurious.send([
       'REQ',
       'sin-auth',
       {
         'kinds': [4]
       }
     ]);
-    expect((await cCurioso.siguiente())[0], 'AUTH');
-    var m = await cCurioso.siguiente();
+    expect((await cCurious.next())[0], 'AUTH');
+    var m = await cCurious.next();
     expect(m[0], 'CLOSED');
     expect(m[2], contains('auth-required'));
-    cCurioso.enviar([
+    cCurious.send([
       'COUNT',
       'c1',
       {
         'kinds': [4]
       }
     ]);
-    expect((await cCurioso.siguiente())[0], 'AUTH');
-    m = await cCurioso.siguiente();
+    expect((await cCurious.next())[0], 'AUTH');
+    m = await cCurious.next();
     expect(m[0], 'CLOSED');
     expect(m[2], contains('auth-required'));
-    cCurioso.enviar([
+    cCurious.send([
       'NEG-OPEN',
       'n1',
       {
@@ -70,59 +70,59 @@ void main() {
       },
       '61'
     ]);
-    expect((await cCurioso.siguiente())[0], 'AUTH');
-    m = await cCurioso.siguiente();
+    expect((await cCurious.next())[0], 'AUTH');
+    m = await cCurious.next();
     expect(m[0], 'NEG-ERR');
     expect(m[2], contains('auth-required'));
-    print('REQ/COUNT/NEG kind 4 sin auth: auth-required');
+    print('REQ/COUNT/NEG kind 4 without auth: auth-required');
 
-    // Curioso amplio sin auth y espía autenticado como tercero
-    // escuchan kind 4 + notas: ninguno debe recibir el DM.
-    cCurioso.enviar(['REQ', 'amplio', <String, dynamic>{}]);
-    expect((await cCurioso.siguiente())[0], 'EOSE');
-    await autenticar(cEspia, espia);
-    cEspia.enviar([
+    // Broad curious without auth and spy authenticated as third party
+    // listen to kind 4 + notes: neither must receive the DM.
+    cCurious.send(['REQ', 'amplio', <String, dynamic>{}]);
+    expect((await cCurious.next())[0], 'EOSE');
+    await authenticate(cSpy, spy);
+    cSpy.send([
       'REQ',
       'espia',
       {
         'kinds': [4, 1]
       }
     ]);
-    expect((await cEspia.siguiente())[0], 'EOSE');
+    expect((await cSpy.next())[0], 'EOSE');
 
-    // Ana (autora) y Beto (destinatario) autenticados escuchan.
-    await autenticar(cAna, ana);
-    cAna.enviar([
+    // Ana (author) and Beto (recipient) authenticated listen.
+    await authenticate(cAna, ana);
+    cAna.send([
       'REQ',
       'ana',
       {
         'kinds': [4]
       }
     ]);
-    expect((await cAna.siguiente())[0], 'EOSE');
-    await autenticar(cBeto, beto);
-    cBeto.enviar([
+    expect((await cAna.next())[0], 'EOSE');
+    await authenticate(cBeto, beto);
+    cBeto.send([
       'REQ',
       'beto',
       {
         'kinds': [4]
       }
     ]);
-    expect((await cBeto.siguiente())[0], 'EOSE');
+    expect((await cBeto.next())[0], 'EOSE');
 
-    // DM ana -> beto, y respuesta beto -> ana con e anterior.
+    // DM ana -> beto, and reply beto -> ana with previous e.
     final dm1 = Event.create(ana,
         kind: 4,
         content: payload(7),
         tags: [
           ['p', beto.publicKey, 'wss://relay.example.com']
         ],
-        createdAt: ahora);
-    expect((await publicar(cAna, dm1))[2], isTrue);
-    m = await cBeto.siguiente();
-    expect(m[2]['id'], dm1.id, reason: 'destinatario auth lo recibe en vivo');
-    m = await cAna.siguiente();
-    expect(m[2]['id'], dm1.id, reason: 'autora auth también');
+        createdAt: now);
+    expect((await publish(cAna, dm1))[2], isTrue);
+    m = await cBeto.next();
+    expect(m[2]['id'], dm1.id, reason: 'auth recipient receives it live');
+    m = await cAna.next();
+    expect(m[2]['id'], dm1.id, reason: 'auth author too');
     final dm2 = Event.create(beto,
         kind: 4,
         content: payload(9),
@@ -130,67 +130,67 @@ void main() {
           ['p', ana.publicKey],
           ['e', dm1.id]
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, dm2))[2], isTrue);
-    m = await cAna.siguiente();
+        createdAt: now + 1);
+    expect((await publish(cBeto, dm2))[2], isTrue);
+    m = await cAna.next();
     expect(m[2]['id'], dm2.id);
-    m = await cBeto.siguiente();
+    m = await cBeto.next();
     expect(m[2]['id'], dm2.id);
-    print('DM ida y vuelta solo entre autora y destinatario');
+    print('DM round trip only between author and recipient');
 
-    // Nota marcador: si el DM se filtró al espía/curioso,
-    // llegaría antes que la nota en su cola.
-    final marcador =
-        Event.create(ana, kind: 1, content: 'marcador', createdAt: ahora + 2);
-    expect((await publicar(cAna, marcador))[2], isTrue);
-    m = await cEspia.siguiente();
-    expect(m[2]['id'], marcador.id, reason: 'espía no ve el kind 4');
-    m = await cCurioso.siguiente();
-    expect(m[2]['id'], marcador.id, reason: 'curioso no ve el kind 4');
+    // Marker note: if the DM leaked to the spy/curious,
+    // it would arrive before the note in their queue.
+    final marker =
+        Event.create(ana, kind: 1, content: 'marcador', createdAt: now + 2);
+    expect((await publish(cAna, marker))[2], isTrue);
+    m = await cSpy.next();
+    expect(m[2]['id'], marker.id, reason: 'spy does not see kind 4');
+    m = await cCurious.next();
+    expect(m[2]['id'], marker.id, reason: 'curious does not see kind 4');
 
-    // Guardado: Beto baja los suyos, Ana los suyos, el espía
-    // autenticado no baja ninguno y el curioso amplio solo ve
-    // la nota, sin pista auth (REQ amplio, ver nip67).
-    var r = await pedir(cBeto, 'b1', {
+    // Stored: Beto downloads his, Ana hers, the authenticated spy
+    // downloads none and the broad curious only sees
+    // the note, without auth hint (broad REQ, see nip67).
+    var r = await reqUntilEose(cBeto, 'b1', {
       'kinds': [4],
       '#p': [beto.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [dm1.id]);
-    r = await pedir(cAna, 'a1', {
+    expect(r.events.map((e) => e['id']), [dm1.id]);
+    r = await reqUntilEose(cAna, 'a1', {
       'kinds': [4],
       'authors': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [dm1.id]);
-    r = await pedir(cEspia, 'e1', {
+    expect(r.events.map((e) => e['id']), [dm1.id]);
+    r = await reqUntilEose(cSpy, 'e1', {
       'kinds': [4]
     });
-    expect(r.eventos, isEmpty, reason: 'tercero auth no baja DM ajenos');
-    r = await pedir(cCurioso, 'cur1', <String, dynamic>{});
-    expect(r.eventos.map((e) => e['id']), [marcador.id]);
+    expect(r.events, isEmpty, reason: 'auth third party downloads no foreign DMs');
+    r = await reqUntilEose(cCurious, 'cur1', <String, dynamic>{});
+    expect(r.events.map((e) => e['id']), [marker.id]);
     expect(r.eose, hasLength(2),
-        reason: 'REQ amplio sin desafio ni pista auth (auditoria)');
-    print('REQ guardado: solo autora/destinatario; EOSE auth');
+        reason: 'broad REQ without challenge or auth hint (audit)');
+    print('stored REQ: only author/recipient; EOSE auth');
 
-    // COUNT autenticado: Beto cuenta el suyo, espía cero.
-    Future<int> contar(dynamic c, String id) async {
-      c.enviar([
+    // Authenticated COUNT: Beto counts his, spy zero.
+    Future<int> count(dynamic c, String id) async {
+      c.send([
         'COUNT',
         id,
         {
           'kinds': [4]
         }
       ]);
-      final resp = await c.siguiente();
+      final resp = await c.next();
       expect(resp[0], 'COUNT');
       return (resp[2] as Map)['count'] as int;
     }
 
-    expect(await contar(cBeto, 'cb'), 2, reason: 'dm1 recibido + dm2 propio');
-    expect(await contar(cEspia, 'ce'), 0);
+    expect(await count(cBeto, 'cb'), 2, reason: 'dm1 received + dm2 own');
+    expect(await count(cSpy, 'ce'), 0);
 
-    // Event kind 4 real de ejemplo (rust-nostr, interop_test):
-    // entra sin auth al publicar y queda guardado tras el portón.
-    final ejemplo = Event(
+    // Real example kind 4 event (rust-nostr, interop_test):
+    // gets in without auth when publishing and stays stored behind the gate.
+    final example = Event(
       id: '2be17aa3031bdcb006f0fce80c146dea9c1c0268b0af2398bb673365c6444d45',
       pubkey:
           'f86c44a2de95d9149b51c6a29afeabba264c18e2fa7c49de93424a0c56947785',
@@ -206,25 +206,25 @@ void main() {
       sig:
           'a5d9290ef9659083c490b303eb7ee41356d8778ff19f2f91776c8dc4443388a64ffcf336e61af4c25c05ac3ae952d1ced889ed655b67790891222aaa15b99fdd',
     );
-    expect((await publicar(cCurioso, ejemplo))[2], isTrue,
-        reason: 'kind 4 real de otro cliente entra');
-    expect(await contar(cEspia, 'ce2'), 0,
-        reason: 'y sigue tras el portón para terceros');
+    expect((await publish(cCurious, example))[2], isTrue,
+        reason: 'real kind 4 from another client gets in');
+    expect(await count(cSpy, 'ce2'), 0,
+        reason: 'and stays behind the gate for third parties');
 
-    // DM a uno mismo (nota legacy): válido, solo lo ve Ana.
-    final propio = Event.create(ana,
+    // DM to oneself (legacy note): valid, only Ana sees it.
+    final own = Event.create(ana,
         kind: 4,
         content: payload(11),
         tags: [
           ['p', ana.publicKey]
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cAna, propio))[2], isTrue);
-    m = await cAna.siguiente();
-    expect(m[2]['id'], propio.id);
+        createdAt: now + 3);
+    expect((await publish(cAna, own))[2], isTrue);
+    m = await cAna.next();
+    expect(m[2]['id'], own.id);
 
-    // Rechazos: forma inválida no entra ni se guarda.
-    final invalidos = <(String, String, List<List<String>>)>[
+    // Rejections: invalid shape neither gets in nor is stored.
+    final invalid = <(String, String, List<List<String>>)>[
       (
         'content en claro',
         'hola beto',
@@ -263,13 +263,13 @@ void main() {
           ['p', beto.publicKey]
         ]
       ),
-      ('sin p', payload(21), []),
+      ('without p', payload(21), []),
       (
         'dos p',
         payload(22),
         [
           ['p', beto.publicKey],
-          ['p', espia.publicKey]
+          ['p', spy.publicKey]
         ]
       ),
       (
@@ -320,17 +320,17 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, content, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, content, tags) = invalid[i];
       final ev = Event.create(ana,
-          kind: 4, content: content, tags: tags, createdAt: ahora + 10 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-04'), reason: nombre);
-      print('  rechazo $nombre: ${ok[3]}');
+          kind: 4, content: content, tags: tags, createdAt: now + 10 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-04'), reason: name);
+      print('  rejection $name: ${ok[3]}');
     }
-    // Nada de lo rechazado quedó guardado para Beto.
-    expect(await contar(cBeto, 'cb2'), 2);
+    // Nothing rejected was stored for Beto.
+    expect(await count(cBeto, 'cb2'), 2);
 
     final info = await rt.info11();
     print('NIP-11 supported_nips: ${info['supported_nips']}');

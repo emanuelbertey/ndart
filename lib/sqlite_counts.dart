@@ -188,13 +188,13 @@ class SqliteCounts {
   /// where's `id IN (SELECT ...)`, which materializes every
   /// tag id even when the result is empty. REQ already
   /// chose sides this way (driver_tag.dart,
-  /// banco/bench_tag_resto.py), but COUNT and records
+  /// an external bench), but COUNT and records
   /// (NEG-OPEN) did not: with 60,000 kind 1 and #t topic in
   /// 30,000, COUNT kinds[7] + #t took 70.4 ms over
   /// WebSocket returning zero, authors with 30 events + #t
   /// 33.1-33.8 and #t [topic, other] + kinds[7] 143.7
   /// (varying `since` to dodge the count cache;
-  /// banco/bench_count_tag_resto.py). EXISTS and not JOIN:
+  /// an external bench). EXISTS and not JOIN:
   /// an event with two accepted values is not duplicated,
   /// so COUNT needs no DISTINCT and records no GROUP BY
   /// (the GROUP BY also scanned the whole primary key in
@@ -251,7 +251,7 @@ class SqliteCounts {
     // created_at) index and probed the filter against every
     // candidate — with common search over 60,000 events
     // that was ~51 ms for this hint alone
-    // (banco/bench_busqueda.py), against ~0 with no private
+    // (external bench), against ~0 with no private
     // events entering through the kind index.
     // A single filter with tag letters: JOIN against
     // event_tags instead of the where's
@@ -260,11 +260,11 @@ class SqliteCounts {
     // matches and no kinds (the hint runs because it could
     // match a 1059) paid 160-324 ms in this existence check
     // alone, with the event query already resolved through
-    // the tag index (banco/bench_tag_comun.py), with two
+    // the tag index (external bench), with two
     // common values as much again
-    // (banco/bench_tag_valores.py) and with two letters
+    // (external bench) and with two letters
     // (`#t + #p`) its own share
-    // (banco/bench_tag_letras.py). The rarest letter drives
+    // (external bench). The rarest letter drives
     // (driver_tag.dart) and the others are probed by
     // primary key. With the JOIN the planner drives from
     // the private kind probing the tag by primary key
@@ -328,7 +328,7 @@ class SqliteCounts {
       // ones: the feed of 100 prolific accounts (600 events
       // each) paid ~173 ms of SQL for this hint alone
       // (46.8 ms the whole REQ over WebSocket,
-      // banco/bench_authors_valores.py), even with no
+      // an external bench), even with no
       // private event. INDEXED BY on the kind index leaves
       // it at 7 lookups (0.02 ms); if there are many private
       // ones, it walks them probing the filter, just as the
@@ -366,7 +366,7 @@ class SqliteCounts {
     // Unary `+` as in sql_query.dart: same count, but the
     // scan stays on the covering expiration index instead
     // of the MULTI-INDEX OR (~865 -> ~495 us over 13,000
-    // events, .tmp/diag_or.dart).
+    // events, an external bench).
     return _prepared.selectPrepared(
         'SELECT COUNT(*) AS c FROM events WHERE +expiration IS NULL '
         'OR expiration >= ?',

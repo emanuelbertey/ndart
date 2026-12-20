@@ -60,7 +60,7 @@ import 'limits.dart';
 /// check on a typical note: `contains` on it cost ~0.5 us
 /// for a short hashtag and ~9.3 us for a 100-character one,
 /// against ~0.03 and ~0.3 us for this scan, AOT, alternating
-/// rounds (.tmp/bench_profile1356.dart, which also sweeps
+/// rounds (external bench, which also sweeps
 /// the whole BMP against the RegExp). Every `t` tag of
 /// every event pays this.
 bool _hasWhitespace(String value) {
@@ -83,7 +83,7 @@ bool _hasWhitespace(String value) {
   return false;
 }
 
-const _camposTexto = {
+const _textFields = {
   'name',
   'display_name',
   'displayName', // deprecated, see above
@@ -97,10 +97,10 @@ const _camposTexto = {
   'lud06',
 };
 
-const _camposUrl = {'picture', 'website', 'banner'};
+const _urlFields = {'picture', 'website', 'banner'};
 
-bool _urlWebValida(String valor) {
-  final uri = Uri.tryParse(valor);
+bool _isValidWebUrl(String value) {
+  final uri = Uri.tryParse(value);
   return uri != null &&
       (uri.scheme == 'http' || uri.scheme == 'https') &&
       uri.host.isNotEmpty;
@@ -114,8 +114,8 @@ bool _urlWebValida(String valor) {
 /// different meaning (see the library documentation).
 String? invalidProfileReason(Event event) {
   if (event.kind == 0) {
-    final motivo = _motivoKind0(event);
-    if (motivo != null) return motivo;
+    final reason = _kind0Reason(event);
+    if (reason != null) return reason;
   }
   if (!event.hasTag('t') && !event.hasTag('r')) {
     return null;
@@ -141,7 +141,7 @@ String? invalidProfileReason(Event event) {
             '(NIP-24)';
       }
     } else if (rApplies && t[0] == 'r') {
-      if (t.length < 2 || !_urlWebValida(t[1])) {
+      if (t.length < 2 || !_isValidWebUrl(t[1])) {
         return 'invalid: tag r debe ser URL web http(s) '
             '(NIP-24)';
       }
@@ -150,70 +150,70 @@ String? invalidProfileReason(Event event) {
   return null;
 }
 
-String? _motivoKind0(Event event) {
-  Object? datos;
+String? _kind0Reason(Event event) {
+  Object? data;
   try {
-    datos = boundedJsonDecode(event.content);
+    data = boundedJsonDecode(event.content);
   } catch (_) {
     return 'invalid: metadata kind 0 no es JSON (NIP-24)';
   }
-  if (datos is! Map<String, dynamic>) {
+  if (data is! Map<String, dynamic>) {
     return 'invalid: metadata kind 0 debe ser un objeto JSON '
         '(NIP-24)';
   }
-  for (final campo in _camposTexto) {
-    final valor = datos[campo];
-    if (valor == null) continue;
-    if (valor is! String) {
-      return 'invalid: campo $campo de metadata kind 0 debe '
+  for (final field in _textFields) {
+    final value = data[field];
+    if (value == null) continue;
+    if (value is! String) {
+      return 'invalid: campo $field de metadata kind 0 debe '
           'ser string (NIP-24)';
     }
-    if (_camposUrl.contains(campo) &&
-        valor.isNotEmpty &&
-        !_urlWebValida(valor)) {
-      return 'invalid: campo $campo de metadata kind 0 no es '
+    if (_urlFields.contains(field) &&
+        value.isNotEmpty &&
+        !_isValidWebUrl(value)) {
+      return 'invalid: campo $field de metadata kind 0 no es '
           'URL http(s) (NIP-24)';
     }
   }
-  final bot = datos['bot'];
+  final bot = data['bot'];
   if (bot != null && bot is! bool) {
     return 'invalid: campo bot de metadata kind 0 debe ser '
         'booleano (NIP-24)';
   }
-  final cumple = datos['birthday'];
-  if (cumple != null) {
-    if (cumple is! Map<String, dynamic>) {
+  final birthday = data['birthday'];
+  if (birthday != null) {
+    if (birthday is! Map<String, dynamic>) {
       return 'invalid: campo birthday de metadata kind 0 debe '
           'ser objeto {year, month, day} (NIP-24)';
     }
-    for (final clave in cumple.keys) {
-      if (!const {'year', 'month', 'day'}.contains(clave)) {
+    for (final key in birthday.keys) {
+      if (!const {'year', 'month', 'day'}.contains(key)) {
         return 'invalid: birthday con clave desconocida '
-            '"$clave", solo year/month/day (NIP-24)';
+            '"$key", solo year/month/day (NIP-24)';
       }
     }
-    int? parte(String clave, int minimo, int maximo) {
-      final valor = cumple[clave];
-      if (valor == null) return null;
+    int? partValue(String key, int min, int max) {
+      final value = birthday[key];
+      if (value == null) return null;
       // JSON may carry 1990.0: valid if it is an exact integer.
       // JSON may carry 1990.0: fine if it is an exact integer.
-      if (valor is! num || valor != valor.roundToDouble()) {
+      if (value is! num || value != value.roundToDouble()) {
         return -1;
       }
-      final entero = valor.toInt();
-      return entero >= minimo && entero <= maximo ? entero : -1;
+      final intValue = value.toInt();
+      return intValue >= min && intValue <= max ? intValue : -1;
     }
 
-    final anio = parte('year', 0, 9999);
-    final mes = parte('month', 1, 12);
-    final dia = parte('day', 1, 31);
-    if (anio == -1 || mes == -1 || dia == -1) {
+    final year = partValue('year', 0, 9999);
+    final month = partValue('month', 1, 12);
+    final day = partValue('day', 1, 31);
+    if (year == -1 || month == -1 || day == -1) {
       return 'invalid: birthday fuera de rango, year 0-9999, '
           'month 1-12, day 1-31 enteros (NIP-24)';
     }
-    if (anio != null && mes != null && dia != null) {
-      final fecha = DateTime.utc(anio, mes, dia);
-      if (fecha.year != anio || fecha.month != mes || fecha.day != dia) {
+    if (year != null && month != null && day != null) {
+      final date = DateTime.utc(year, month, day);
+      if (date.year != year || date.month != month || date.day != day) {
         return 'invalid: birthday no es una fecha real (NIP-24)';
       }
     }

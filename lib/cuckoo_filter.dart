@@ -11,8 +11,8 @@
 /// Keys are 64-hex ids/pubkeys, already SHA256 output, so
 /// their own bytes are the hash: the first 8 bytes pick the
 /// bucket and the next 2 are the fingerprint, with no
-/// re-hashing. Measured AOT against variants (.tmp/
-/// bench_cuckoo_variants.dart, 500k keys): bucket 4 direct
+/// re-hashing. Measured AOT against variants (external
+/// bench, 500k keys): bucket 4 direct
 /// bytes add ~48 ns, hit ~39, miss ~26, false positives
 /// 26/500k (0.005%); re-hashing with splitmix64 cost more
 /// (51/42/28), bucket 8 was slower and dirtier (54/43/38,

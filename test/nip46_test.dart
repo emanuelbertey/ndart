@@ -1,17 +1,17 @@
-/// Test NIP-46 por WebSocket: firma remota kind 24133.
+/// NIP-46 test over WebSocket: remote signing kind 24133.
 ///
-/// Cliente (clave descartable) y firmante se hablan cifrado
-/// NIP-44 de verdad: `connect` y `sign_event` van, `ack` y el
-/// evento firmado vuelven, y cada lado descifra lo suyo. El
-/// relay solo rutea: difunde en vivo únicamente al destinatario
-/// autenticado (NIP-42) —un espía autenticado como tercero y un
-/// suscripto amplio sin autenticar no reciben nada, probado con
-/// una nota marcador que llega después— y no guarda el efímero
-/// (REQ posterior vacío, COUNT 0). Pedir 24133 sin auth es
-/// auth-required en REQ y COUNT. Rechazos sin difundir: content
-/// en texto plano o NIP-44 de mentira, sin `p`, dos `p`, `p` no
-/// hex, `p` al propio autor, hint http y tag `e` que filtra.
-/// NIP-11 declara 46 (no 65/66).
+/// Client (disposable key) and signer talk really NIP-44
+/// encrypted: `connect` and `sign_event` go, `ack` and the
+/// signed event come back, and each side decrypts its own. The
+/// relay only routes: broadcasts live only to the authenticated
+/// recipient (NIP-42) —a spy authenticated as third party and a
+/// broad unauthenticated subscriber receive nothing, proven with
+/// a marker note arriving afterwards— and does not store the ephemeral
+/// (later REQ empty, COUNT 0). Asking 24133 without auth is
+/// auth-required in REQ and COUNT. Rejections without broadcasting: plaintext
+/// content or fake NIP-44, without `p`, two `p`, non-hex `p`,
+/// `p` to the author itself, http hint and leaking `e` tag.
+/// NIP-11 declares 46 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -19,228 +19,228 @@ import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-46: firma remota 24133 solo al destinatario auth', () async {
-    final rt = await levantar();
+  test('NIP-46: remote signing 24133 only to auth recipient', () async {
+    final rt = await start();
     addTearDown(rt.close);
-    final cliente = NostrKeys.generate(); // clave descartable
-    final firmante = NostrKeys.generate(); // bunker
-    final espia = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cCliente = await rt.conectar();
-    final cFirmante = await rt.conectar();
-    final cEspia = await rt.conectar();
-    final cCurioso = await rt.conectar();
+    final client = NostrKeys.generate(); // disposable key
+    final signer = NostrKeys.generate(); // bunker
+    final spy = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cClient = await rt.connect();
+    final cSigner = await rt.connect();
+    final cSpy = await rt.connect();
+    final cCurious = await rt.connect();
 
-    String cifrar(NostrKeys de, NostrKeys para, Object pedido) =>
-        encryptForNip44(jsonEncode(pedido), de.privateKey, para.publicKey);
-    Map<String, dynamic> descifrar(
-            NostrKeys yo, NostrKeys otro, String payload) =>
-        jsonDecode(decryptFromNip44(payload, yo.privateKey, otro.publicKey))
+    String encrypt(NostrKeys from, NostrKeys to, Object request) =>
+        encryptForNip44(jsonEncode(request), from.privateKey, to.publicKey);
+    Map<String, dynamic> decrypt(
+            NostrKeys me, NostrKeys other, String payload) =>
+        jsonDecode(decryptFromNip44(payload, me.privateKey, other.publicKey))
             as Map<String, dynamic>;
 
-    // Pedir 24133 sin autenticar: AUTH + CLOSED auth-required.
-    cCurioso.enviar([
+    // Asking 24133 without authenticating: AUTH + CLOSED auth-required.
+    cCurious.send([
       'REQ',
       'sin-auth',
       {
         'kinds': [24133]
       }
     ]);
-    expect((await cCurioso.siguiente())[0], 'AUTH');
-    var m = await cCurioso.siguiente();
+    expect((await cCurious.next())[0], 'AUTH');
+    var m = await cCurious.next();
     expect(m[0], 'CLOSED');
     expect(m[2], contains('auth-required'));
-    // COUNT sin auth, igual.
-    cCurioso.enviar([
+    // COUNT without auth, same.
+    cCurious.send([
       'COUNT',
       'c1',
       {
         'kinds': [24133]
       }
     ]);
-    expect((await cCurioso.siguiente())[0], 'AUTH');
-    m = await cCurioso.siguiente();
+    expect((await cCurious.next())[0], 'AUTH');
+    m = await cCurious.next();
     expect(m[0], 'CLOSED');
     expect(m[2], contains('auth-required'));
 
-    // El curioso se suscribe amplio (sin kinds) y el espía se
-    // autentica como tercero y pide 24133 + notas: ninguno de
-    // los dos es destinatario, ninguno debe recibir el 24133.
-    cCurioso.enviar(['REQ', 'amplio', <String, dynamic>{}]);
-    expect((await cCurioso.siguiente())[0], 'EOSE');
-    await autenticar(cEspia, espia);
-    cEspia.enviar([
+    // The curious subscribes broad (without kinds) and the spy
+    // authenticates as third party and asks 24133 + notes: neither of
+    // the two is recipient, neither must receive the 24133.
+    cCurious.send(['REQ', 'amplio', <String, dynamic>{}]);
+    expect((await cCurious.next())[0], 'EOSE');
+    await authenticate(cSpy, spy);
+    cSpy.send([
       'REQ',
       'espia',
       {
         'kinds': [24133, 1]
       }
     ]);
-    expect((await cEspia.siguiente())[0], 'EOSE');
+    expect((await cSpy.next())[0], 'EOSE');
 
-    // Firmante y cliente se autentican y escuchan su 24133.
-    await autenticar(cFirmante, firmante);
-    cFirmante.enviar([
+    // Signer and client authenticate and listen to their 24133.
+    await authenticate(cSigner, signer);
+    cSigner.send([
       'REQ',
       'firmante',
       {
         'kinds': [24133],
-        '#p': [firmante.publicKey]
+        '#p': [signer.publicKey]
       }
     ]);
-    expect((await cFirmante.siguiente())[0], 'EOSE');
-    await autenticar(cCliente, cliente);
-    cCliente.enviar([
+    expect((await cSigner.next())[0], 'EOSE');
+    await authenticate(cClient, client);
+    cClient.send([
       'REQ',
       'cliente',
       {
         'kinds': [24133],
-        '#p': [cliente.publicKey]
+        '#p': [client.publicKey]
       }
     ]);
-    expect((await cCliente.siguiente())[0], 'EOSE');
+    expect((await cClient.next())[0], 'EOSE');
 
-    // connect: cliente -> firmante, cifrado NIP-44 de verdad.
-    final connect = Event.create(cliente,
+    // connect: client -> signer, really NIP-44 encrypted.
+    final connect = Event.create(client,
         kind: 24133,
-        content: cifrar(cliente, firmante, {
+        content: encrypt(client, signer, {
           'id': 'req-1',
           'method': 'connect',
-          'params': [firmante.publicKey, 'secreto-1', 'sign_event:1'],
+          'params': [signer.publicKey, 'secreto-1', 'sign_event:1'],
         }),
         tags: [
-          ['p', firmante.publicKey]
+          ['p', signer.publicKey]
         ],
-        createdAt: ahora);
-    expect((await publicar(cCliente, connect))[2], isTrue);
-    m = await cFirmante.siguiente();
+        createdAt: now);
+    expect((await publish(cClient, connect))[2], isTrue);
+    m = await cSigner.next();
     expect(m[0], 'EVENT');
     expect(m[2]['id'], connect.id);
-    final pedido = descifrar(firmante, cliente, m[2]['content'] as String);
-    expect(pedido['method'], 'connect');
-    expect(pedido['id'], 'req-1');
-    print('connect descifrado por el firmante: $pedido');
+    final request = decrypt(signer, client, m[2]['content'] as String);
+    expect(request['method'], 'connect');
+    expect(request['id'], 'req-1');
+    print('connect decrypted by the signer: $request');
 
-    // Nota marcador: si el 24133 se hubiera filtrado al espía o
-    // al curioso, llegaría antes que la nota en su cola.
-    final marcador = Event.create(cliente,
-        kind: 1, content: 'marcador', createdAt: ahora + 1);
-    expect((await publicar(cCliente, marcador))[2], isTrue);
-    m = await cEspia.siguiente();
-    expect(m[2]['id'], marcador.id, reason: 'espía no ve el 24133');
-    m = await cCurioso.siguiente();
-    expect(m[2]['id'], marcador.id, reason: 'curioso no ve el 24133');
-    print('espía y curioso solo vieron la nota marcador');
+    // Marker note: if the 24133 had leaked to the spy or
+    // the curious, it would arrive before the note in their queue.
+    final marker = Event.create(client,
+        kind: 1, content: 'marcador', createdAt: now + 1);
+    expect((await publish(cClient, marker))[2], isTrue);
+    m = await cSpy.next();
+    expect(m[2]['id'], marker.id, reason: 'spy does not see the 24133');
+    m = await cCurious.next();
+    expect(m[2]['id'], marker.id, reason: 'curious does not see the 24133');
+    print('spy and curious only saw the marker note');
 
-    // ack: firmante -> cliente.
-    final ack = Event.create(firmante,
+    // ack: signer -> client.
+    final ack = Event.create(signer,
         kind: 24133,
-        content: cifrar(firmante, cliente, {'id': 'req-1', 'result': 'ack'}),
+        content: encrypt(signer, client, {'id': 'req-1', 'result': 'ack'}),
         tags: [
-          ['p', cliente.publicKey]
+          ['p', client.publicKey]
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cFirmante, ack))[2], isTrue);
-    m = await cCliente.siguiente();
+        createdAt: now + 2);
+    expect((await publish(cSigner, ack))[2], isTrue);
+    m = await cClient.next();
     expect(m[2]['id'], ack.id);
-    expect(descifrar(cliente, firmante, m[2]['content'] as String),
+    expect(decrypt(client, signer, m[2]['content'] as String),
         {'id': 'req-1', 'result': 'ack'});
 
-    // sign_event: el firmante firma la nota pedida y la devuelve
-    // cifrada; el cliente la descifra y la publica como suya.
-    final borrador = {
+    // sign_event: the signer signs the requested note and returns it
+    // encrypted; the client decrypts it and publishes it as its own.
+    final draft = {
       'kind': 1,
       'content': 'firmado por el bunker',
       'tags': <List<String>>[],
-      'created_at': ahora + 3,
+      'created_at': now + 3,
     };
-    final signEvent = Event.create(cliente,
+    final signEvent = Event.create(client,
         kind: 24133,
-        content: cifrar(cliente, firmante, {
+        content: encrypt(client, signer, {
           'id': 'req-2',
           'method': 'sign_event',
-          'params': [jsonEncode(borrador)],
+          'params': [jsonEncode(draft)],
         }),
         tags: [
-          ['p', firmante.publicKey, 'wss://relay.example.com']
+          ['p', signer.publicKey, 'wss://relay.example.com']
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cCliente, signEvent))[2], isTrue);
-    m = await cFirmante.siguiente();
+        createdAt: now + 3);
+    expect((await publish(cClient, signEvent))[2], isTrue);
+    m = await cSigner.next();
     expect(m[2]['id'], signEvent.id);
-    final pedido2 = descifrar(firmante, cliente, m[2]['content'] as String);
-    final aFirmar = jsonDecode((pedido2['params'] as List).single as String)
+    final request2 = decrypt(signer, client, m[2]['content'] as String);
+    final aSign = jsonDecode((request2['params'] as List).single as String)
         as Map<String, dynamic>;
-    final firmada = Event.create(firmante,
-        kind: aFirmar['kind'] as int,
-        content: aFirmar['content'] as String,
-        createdAt: aFirmar['created_at'] as int);
-    final respuesta = Event.create(firmante,
+    final signed = Event.create(signer,
+        kind: aSign['kind'] as int,
+        content: aSign['content'] as String,
+        createdAt: aSign['created_at'] as int);
+    final response = Event.create(signer,
         kind: 24133,
-        content: cifrar(firmante, cliente,
-            {'id': 'req-2', 'result': jsonEncode(firmada.toJson())}),
+        content: encrypt(signer, client,
+            {'id': 'req-2', 'result': jsonEncode(signed.toJson())}),
         tags: [
-          ['p', cliente.publicKey]
+          ['p', client.publicKey]
         ],
-        createdAt: ahora + 4);
-    expect((await publicar(cFirmante, respuesta))[2], isTrue);
-    m = await cCliente.siguiente();
-    final resultado = descifrar(cliente, firmante, m[2]['content'] as String);
-    final recibida =
-        jsonDecode(resultado['result'] as String) as Map<String, dynamic>;
-    expect(recibida['id'], firmada.id);
-    expect(recibida['pubkey'], firmante.publicKey);
-    print('sign_event ida y vuelta, nota firmada ${firmada.id}');
+        createdAt: now + 4);
+    expect((await publish(cSigner, response))[2], isTrue);
+    m = await cClient.next();
+    final outcome = decrypt(client, signer, m[2]['content'] as String);
+    final received =
+        jsonDecode(outcome['result'] as String) as Map<String, dynamic>;
+    expect(received['id'], signed.id);
+    expect(received['pubkey'], signer.publicKey);
+    print('sign_event round trip, signed note ${signed.id}');
 
-    // Efímero: nada quedó guardado. REQ autenticado vacío y
-    // COUNT autenticado en 0.
-    final r = await pedir(cFirmante, 'despues', {
+    // Ephemeral: nothing was stored. Authenticated REQ empty and
+    // authenticated COUNT at 0.
+    final r = await reqUntilEose(cSigner, 'despues', {
       'kinds': [24133]
     });
-    expect(r.eventos, isEmpty, reason: '24133 no se guarda');
-    cFirmante.enviar([
+    expect(r.events, isEmpty, reason: '24133 is not stored');
+    cSigner.send([
       'COUNT',
       'c2',
       {
         'kinds': [24133]
       }
     ]);
-    m = await cFirmante.siguiente();
+    m = await cSigner.next();
     expect(m[0], 'COUNT');
     expect((m[2] as Map)['count'], 0);
-    print('REQ posterior vacío y COUNT 0: efímero no guardado');
+    print('later REQ empty and COUNT 0: ephemeral not stored');
 
-    // Rechazos: forma inválida no entra ni se difunde (el
-    // firmante no recibe ninguno; se prueba al final con otro
-    // marcador... la suscripción del firmante es solo 24133, así
-    // que basta que el próximo válido sea el que sigue).
-    final payload = cifrar(
-        cliente, firmante, {'id': 'x', 'method': 'ping', 'params': <String>[]});
-    final invalidos = <(String, String, List<List<String>>)>[
+    // Rejections: invalid shape neither gets in nor is broadcast (the
+    // signer receives none; proven at the end with another
+    // marker... the signer subscription is only 24133, so
+    // it is enough that the next valid one is the one that follows).
+    final payload = encrypt(
+        client, signer, {'id': 'x', 'method': 'ping', 'params': <String>[]});
+    final invalid = <(String, String, List<List<String>>)>[
       (
         'content en texto plano',
         '{"id":"x","method":"ping","params":[]}',
         [
-          ['p', firmante.publicKey]
+          ['p', signer.publicKey]
         ]
       ),
       (
         'content NIP-44 de mentira',
         'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
         [
-          ['p', firmante.publicKey]
+          ['p', signer.publicKey]
         ]
       ),
-      ('sin tag p', payload, []),
+      ('without p tag', payload, []),
       (
         'dos tag p',
         payload,
         [
-          ['p', firmante.publicKey],
-          ['p', espia.publicKey]
+          ['p', signer.publicKey],
+          ['p', spy.publicKey]
         ]
       ),
       (
@@ -254,45 +254,45 @@ void main() {
         'p al propio autor',
         payload,
         [
-          ['p', cliente.publicKey]
+          ['p', client.publicKey]
         ]
       ),
       (
         'hint http',
         payload,
         [
-          ['p', firmante.publicKey, 'https://relay.example.com']
+          ['p', signer.publicKey, 'https://relay.example.com']
         ]
       ),
       (
         'tag e que filtra',
         payload,
         [
-          ['p', firmante.publicKey],
-          ['e', marcador.id]
+          ['p', signer.publicKey],
+          ['e', marker.id]
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, content, tags) = invalidos[i];
-      final ev = Event.create(cliente,
-          kind: 24133, content: content, tags: tags, createdAt: ahora + 10 + i);
-      final ok = await publicar(cCliente, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-46'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, content, tags) = invalid[i];
+      final ev = Event.create(client,
+          kind: 24133, content: content, tags: tags, createdAt: now + 10 + i);
+      final ok = await publish(cClient, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-46'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
-    // El próximo 24133 que recibe el firmante es este ping
-    // válido: ninguno de los rechazados se difundió.
-    final ping = Event.create(cliente,
+    // The next 24133 the signer receives is this valid ping:
+    // none of the rejected ones was broadcast.
+    final ping = Event.create(client,
         kind: 24133,
         content: payload,
         tags: [
-          ['p', firmante.publicKey]
+          ['p', signer.publicKey]
         ],
-        createdAt: ahora + 30);
-    expect((await publicar(cCliente, ping))[2], isTrue);
-    m = await cFirmante.siguiente();
+        createdAt: now + 30);
+    expect((await publish(cClient, ping))[2], isTrue);
+    m = await cSigner.next();
     expect(m[2]['id'], ping.id);
 
     final info = await rt.info11();

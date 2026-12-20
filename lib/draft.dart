@@ -92,7 +92,7 @@ int _draftKindValue(String value) {
 /// sublist first, and repeats are tracked by value (the
 /// common single `k` allocates no set): a 31234 with ten
 /// `k` tags paid ~5.8 us of validation against ~2.0 us,
-/// AOT, alternating rounds (.tmp/bench_draft1828.dart,
+/// AOT, alternating rounds (external bench,
 /// which also sweeps old against new over 61,482 cases).
 String? _kTagsReason(Event event, {required bool required}) {
   var count = 0;

@@ -31,28 +31,28 @@ final _taggedHashPrefixes = <String, Uint8List>{};
 const _maxCachedPrefixes = 32;
 
 /// BIP-340 tagged hash: SHA-256 of the tag hash repeated
-/// twice followed by [partes] concatenated. The tag (for
+/// twice followed by [parts] concatenated. The tag (for
 /// example `BIP0340/challenge`) domain-separates each use,
 /// so a hash made for one purpose can never be replayed as
 /// another. Returns the 32 raw hash bytes.
-Uint8List taggedHash(String etiqueta, List<List<int>> partes) {
-  var prefix = _taggedHashPrefixes[etiqueta];
+Uint8List taggedHash(String tag, List<List<int>> parts) {
+  var prefix = _taggedHashPrefixes[tag];
   if (prefix == null) {
-    final tagHash = sha256.convert(utf8.encode(etiqueta)).bytes;
+    final tagHash = sha256.convert(utf8.encode(tag)).bytes;
     prefix = Uint8List(64)
       ..setRange(0, 32, tagHash)
       ..setRange(32, 64, tagHash);
     if (_taggedHashPrefixes.length < _maxCachedPrefixes) {
-      _taggedHashPrefixes[etiqueta] = prefix;
+      _taggedHashPrefixes[tag] = prefix;
     }
   }
   var total = 64;
-  for (final part in partes) {
+  for (final part in parts) {
     total += part.length;
   }
   final data = Uint8List(total)..setRange(0, 64, prefix);
   var offset = 64;
-  for (final part in partes) {
+  for (final part in parts) {
     data.setRange(offset, offset + part.length, part);
     offset += part.length;
   }
@@ -95,10 +95,10 @@ class NostrKeys {
           Uint8List.fromList(List.generate(32, (_) => rnd.nextInt(256)));
       final d = toInt(bytes);
       if (d == BigInt.zero || d >= n) continue;
-      final punto = multiply(d, generator)!;
-      final dEfectiva = punto.$2.isOdd ? n - d : d;
+      final point = multiply(d, generator)!;
+      final effectiveD = point.$2.isOdd ? n - d : d;
       return NostrKeys(
-          bytesToHex(toBytes(dEfectiva)), bytesToHex(toBytes(punto.$1)));
+          bytesToHex(toBytes(effectiveD)), bytesToHex(toBytes(point.$1)));
     }
   }
 
@@ -118,10 +118,10 @@ class NostrKeys {
     if (d == BigInt.zero || d >= n) {
       throw FormatException('clave privada fuera de rango');
     }
-    final punto = multiply(d, generator)!;
-    final dEfectiva = punto.$2.isOdd ? n - d : d;
+    final point = multiply(d, generator)!;
+    final effectiveD = point.$2.isOdd ? n - d : d;
     return NostrKeys(
-        bytesToHex(toBytes(dEfectiva)), bytesToHex(toBytes(punto.$1)));
+        bytesToHex(toBytes(effectiveD)), bytesToHex(toBytes(point.$1)));
   }
 
   /// BIP-340 Schnorr signature over a 32-byte message (in

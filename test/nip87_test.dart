@@ -1,45 +1,45 @@
-/// Test NIP-87 descubrimiento de mints ecash por WebSocket:
-/// un mint Cashu publica su anuncio 38172 (d = pubkey del mint,
-/// u https, nuts, n mainnet, metadata JSON) y una federación
-/// su 38173 (d = id de federación, dos invitaciones fed11,
-/// modules, n signet, content vacío, alt desconocido que
-/// pasa); Ana recomienda el Cashu y Beto el Fedimint con
-/// 38000 (k + d + u con marca + a a la coordenada con hint y
-/// marca, reseña en content). Llega en vivo y se consulta por
-/// `#k`, `#d` y `#u` (el flujo de la spec: recomendaciones de
-/// tu red y de ahí al anuncio). Anuncio y recomendación se
-/// reemplazan por autor+kind+d. Rechazos sin guardar ni pisar
-/// lo válido: sin d / d duplicado / d con espacios, anuncio
-/// sin u, u de la otra forma (fed11 en Cashu, https en
-/// Fedimint), marca cruzada, u repetido, nuts con espacios /
-/// repetido / cero, modules en Cashu, nuts en Fedimint, red
-/// desconocida o duplicada, content que no es objeto JSON,
-/// recomendación sin k / k de otro kind / k duplicado, a de
-/// otro kind / otro d / pubkey no hex / hint http / marca
-/// cruzada. NIP-11 declara 87 (no 65/66).
+/// NIP-87 ecash mint discovery test over WebSocket:
+/// a Cashu mint publishes its 38172 announcement (d = mint pubkey,
+/// https u, nuts, n mainnet, JSON metadata) and a federation
+/// its 38173 (d = federation id, two fed11 invitations,
+/// modules, n signet, empty content, unknown alt that
+/// passes); Ana recommends the Cashu and Beto the Fedimint with
+/// 38000 (k + d + marked u + a to the coordinate with hint and
+/// mark, review in content). Arrives live and is queried by
+/// `#k`, `#d` and `#u` (the spec flow: recommendations from
+/// your network and from there to the announcement). Announcement and recommendation
+/// replace by author+kind+d. Rejections without storing or clobbering
+/// the valid: without d / duplicate d / d with spaces, announcement
+/// without u, u of the other shape (fed11 in Cashu, https in
+/// Fedimint), crossed mark, repeated u, nuts with spaces /
+/// repeated / zero, modules in Cashu, nuts in Fedimint, unknown
+/// or duplicate network, content that is not a JSON object,
+/// recommendation without k / k from another kind / duplicate k, a from
+/// another kind / another d / non-hex pubkey / http hint / crossed
+/// mark. NIP-11 declares 87 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-87: anuncios 38172/38173, recomendaciones 38000 y filtros',
+  test('NIP-87: announcements 38172/38173, recommendations 38000 and filters',
       () async {
-    final rt = await levantar();
+    final rt = await start();
     addTearDown(rt.close);
     final mintCashu = NostrKeys.generate();
-    final federacion = NostrKeys.generate();
+    final federation = NostrKeys.generate();
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cMint = await rt.conectar();
-    final cFed = await rt.conectar();
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cMint = await rt.connect();
+    final cFed = await rt.connect();
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
     const dCashu =
         '02abababababababababababababababababababababababababababababababab';
@@ -47,17 +47,17 @@ void main() {
         'cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd';
     const urlCashu = 'https://cashu.example.com';
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'mints',
       {
         'kinds': [38000, 38172, 38173]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // Anuncio Cashu de la spec, con metadata en content.
-    final anuncioCashu = Event.create(mintCashu,
+    // Spec Cashu announcement, with metadata in content.
+    final announcementCashu = Event.create(mintCashu,
         kind: 38172,
         content: jsonEncode({'name': 'Mint de ejemplo'}),
         tags: [
@@ -66,16 +66,16 @@ void main() {
           ['nuts', '1,2,3,4,5,6,7'],
           ['n', 'mainnet'],
         ],
-        createdAt: ahora);
-    expect((await publicar(cMint, anuncioCashu))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], anuncioCashu.id);
-    print('en vivo anuncio Cashu 38172: OK');
-    cLector.enviar(['CLOSE', 'mints']);
+        createdAt: now);
+    expect((await publish(cMint, announcementCashu))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], announcementCashu.id);
+    print('live Cashu announcement 38172: OK');
+    cReader.send(['CLOSE', 'mints']);
 
-    // Anuncio Fedimint: dos invitaciones, content vacío.
-    final anuncioFed = Event.create(federacion,
+    // Fedimint announcement: two invitations, empty content.
+    final announcementFed = Event.create(federation,
         kind: 38173,
         content: '',
         tags: [
@@ -86,10 +86,10 @@ void main() {
           ['n', 'signet'],
           ['alt', 'Federación de ejemplo'],
         ],
-        createdAt: ahora + 10);
-    expect((await publicar(cFed, anuncioFed))[2], isTrue);
+        createdAt: now + 10);
+    expect((await publish(cFed, announcementFed))[2], isTrue);
 
-    // Recomendaciones con u/a marcados como en la spec.
+    // Recommendations with marked u/a as in the spec.
     final recAna = Event.create(ana,
         kind: 38000,
         content: 'Confío en este mint',
@@ -104,8 +104,8 @@ void main() {
             'cashu'
           ],
         ],
-        createdAt: ahora + 20);
-    expect((await publicar(cAna, recAna))[2], isTrue);
+        createdAt: now + 20);
+    expect((await publish(cAna, recAna))[2], isTrue);
     final recBeto = Event.create(beto,
         kind: 38000,
         content: '',
@@ -113,30 +113,30 @@ void main() {
           ['k', '38173'],
           ['d', dFed],
           ['u', 'fed11abc123', 'fedimint'],
-          ['a', '38173:${federacion.publicKey}:$dFed'],
+          ['a', '38173:${federation.publicKey}:$dFed'],
         ],
-        createdAt: ahora + 30);
-    expect((await publicar(cBeto, recBeto))[2], isTrue);
+        createdAt: now + 30);
+    expect((await publish(cBeto, recBeto))[2], isTrue);
 
-    // Flujo de la spec: recomendaciones por #k, anuncio por #d.
-    var r = await pedir(cLector, 'q1', {
+    // Spec flow: recommendations by #k, announcement by #d.
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [38000],
       '#k': ['38173']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {recBeto.id});
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(), {recBeto.id});
+    r = await reqUntilEose(cReader, 'q2', {
       '#d': [dCashu]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {anuncioCashu.id, recAna.id});
-    r = await pedir(cLector, 'q3', {
+    expect(r.events.map((e) => e['id']).toSet(), {announcementCashu.id, recAna.id});
+    r = await reqUntilEose(cReader, 'q3', {
       '#u': [urlCashu]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {anuncioCashu.id, recAna.id});
-    print('filtros #k, #d y #u: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {announcementCashu.id, recAna.id});
+    print('#k, #d and #u filters: OK');
 
-    // Reemplazo direccionable: anuncio y recomendación nuevos
-    // pisan a los anteriores con el mismo d.
-    final anuncioCashu2 = Event.create(mintCashu,
+    // Addressable replacement: new announcement and recommendation
+    // clobber the previous ones with the same d.
+    final announcementCashu2 = Event.create(mintCashu,
         kind: 38172,
         content: '',
         tags: [
@@ -145,8 +145,8 @@ void main() {
           ['nuts', '1,2,3,4,5,6,7,8,9,10,11,12'],
           ['n', 'mainnet'],
         ],
-        createdAt: ahora + 40);
-    expect((await publicar(cMint, anuncioCashu2))[2], isTrue);
+        createdAt: now + 40);
+    expect((await publish(cMint, announcementCashu2))[2], isTrue);
     final recAna2 = Event.create(ana,
         kind: 38000,
         content: 'Sigue andando bien',
@@ -155,17 +155,17 @@ void main() {
           ['d', dCashu],
           ['a', '38172:${mintCashu.publicKey}:$dCashu'],
         ],
-        createdAt: ahora + 50);
-    expect((await publicar(cAna, recAna2))[2], isTrue);
-    r = await pedir(cLector, 'q4', {
+        createdAt: now + 50);
+    expect((await publish(cAna, recAna2))[2], isTrue);
+    r = await reqUntilEose(cReader, 'q4', {
       '#d': [dCashu]
     });
     expect(
-        r.eventos.map((e) => e['id']).toSet(), {anuncioCashu2.id, recAna2.id});
-    print('reemplazo por autor+kind+d: OK');
+        r.events.map((e) => e['id']).toSet(), {announcementCashu2.id, recAna2.id});
+    print('replacement by author+kind+d: OK');
 
-    // Rechazos: forma inválida no se guarda ni pisa lo válido.
-    final invalidos = <(String, NostrKeys, int, String, List<List<String>>)>[
+    // Rejections: invalid shape neither stored nor clobbers the valid.
+    final invalid = <(String, NostrKeys, int, String, List<List<String>>)>[
       (
         'anuncio sin d',
         mintCashu,
@@ -228,7 +228,7 @@ void main() {
       ),
       (
         'u Fedimint es https',
-        federacion,
+        federation,
         38173,
         '',
         [
@@ -248,7 +248,7 @@ void main() {
       ),
       (
         'u repetido',
-        federacion,
+        federation,
         38173,
         '',
         [
@@ -303,7 +303,7 @@ void main() {
       ),
       (
         'nuts en Fedimint',
-        federacion,
+        federation,
         38173,
         '',
         [
@@ -473,28 +473,28 @@ void main() {
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, claves, kind, content, tags) = invalidos[i];
-      final ev = Event.create(claves,
-          kind: kind, content: content, tags: tags, createdAt: ahora + 100 + i);
-      final cliente = claves == mintCashu
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, keys, kind, content, tags) = invalid[i];
+      final ev = Event.create(keys,
+          kind: kind, content: content, tags: tags, createdAt: now + 100 + i);
+      final client = keys == mintCashu
           ? cMint
-          : claves == federacion
+          : keys == federation
               ? cFed
-              : claves == ana
+              : keys == ana
                   ? cAna
                   : cBeto;
-      final ok = await publicar(cliente, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-87'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+      final ok = await publish(client, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-87'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
-    r = await pedir(cLector, 'q5', {
+    r = await reqUntilEose(cReader, 'q5', {
       'kinds': [38000, 38172, 38173]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {anuncioCashu2.id, anuncioFed.id, recAna2.id, recBeto.id});
-    print('los inválidos no se guardaron ni pisaron lo válido: OK');
+    expect(r.events.map((e) => e['id']).toSet(),
+        {announcementCashu2.id, announcementFed.id, recAna2.id, recBeto.id});
+    print('the invalid ones were neither stored nor clobbered the valid: OK');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

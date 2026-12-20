@@ -64,7 +64,7 @@ class Deletion {
   /// 1,200 copies of the same coordinate took 13.0 ms per
   /// OK on every duplicate re-publication -- which skips
   /// Schnorr but re-applies the deletion -- versus 5.2 ms
-  /// deduplicated (banco/bench_borrado_coords.py). The
+  /// deduplicated (external bench). The
   /// semantics are set-like: one copy's tombstone and
   /// candidates are every copy's.
   factory Deletion.fromEvent(Event e) {

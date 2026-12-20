@@ -1,9 +1,9 @@
-/// Poda amortizada de cubetas HTTP por IP: al pasar 4.096 IPs
-/// cada pedido escaneaba el mapa entero buscando inactivas, y
-/// rotando IPs (banco/bench_http_ips.py) ese escaneo O(n) por
-/// GET competía con los REQ honestos en el hilo principal.
-/// Ahora se escanea a lo sumo una vez por segundo; podar tarde
-/// no cambia decisiones (cubeta recargada = cubeta nueva).
+/// Amortized pruning of HTTP buckets per IP: past 4,096 IPs
+/// every request scanned the whole map looking for inactive ones, and
+/// rotating IPs (banco/bench_http_ips.py) that O(n) scan per
+/// GET competed with honest REQs on the main thread.
+/// Now it scans at most once per second; pruning late
+/// does not change decisions (refilled bucket = new bucket).
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -11,44 +11,44 @@ import 'package:ndart/session.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('la poda de cubetas HTTP se amortiza y al final poda', () async {
+  test('HTTP bucket pruning is amortized and prunes at the end', () async {
     final dir = await Directory.systemTemp.createTemp('relay_http_ips');
-    final almacen = SqliteStore.open('${dir.path}/relay.db');
-    // Inactividad = ráfaga/porSegundo = 2 s. Con 20 ms (2/100)
-    // el test era una carrera: llenar 5.000 IPs con un expect
-    // por vuelta tarda más que eso en una VM cargada, la poda
-    // amortizada corría en pleno llenado y borraba las primeras
-    // (quedaban 1.764-4.086, no >4.096). Con 2 s el llenado
-    // entra entero y la poda final solo espera ese plazo.
-    final session = Session(almacen,
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    // Inactivity = burst/perSecond = 2 s. With 20 ms (2/100)
+    // the test was a race: filling 5,000 IPs with an expect
+    // per lap takes longer than that on a loaded VM, the amortized
+    // pruning ran mid-fill and deleted the first ones
+    // (1,764-4,086 remained, not >4,096). With 2 s the fill
+    // goes in whole and the final pruning only waits that long.
+    final session = Session(store,
         verificationWorkers: 0, httpBurst: 2, httpPerSecond: 1);
     for (var i = 0; i < 5000; i++) {
       expect(session.allowHttp('10.${i >> 8}.${i & 255}.1'), isTrue);
     }
-    final trasLlenar = session.httpBucketCount;
-    expect(trasLlenar, greaterThan(4096));
+    final afterFill = session.httpBucketCount;
+    expect(afterFill, greaterThan(4096));
 
-    // Recién llenado: ninguna cubeta llegó a los 2 s de
-    // inactividad, así que aunque toque escanear no sale
-    // ninguna; la IP nueva se suma.
+    // Just filled: no bucket reached 2 s of
+    // inactivity, so even if a scan is due none leaves;
+    // the new IP is added.
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(session.allowHttp('10.250.0.1'), isTrue);
-    expect(session.httpBucketCount, trasLlenar + 1);
+    expect(session.httpBucketCount, afterFill + 1);
 
-    // Pasados los 2 s de inactividad (y el segundo de
-    // amortización desde la última poda), el próximo pedido
-    // sí poda: quedan solo las IPs recientes.
+    // After the 2 s of inactivity (and the amortization second
+    // since the last pruning), the next request
+    // does prune: only recent IPs remain.
     await Future<void>.delayed(const Duration(milliseconds: 2100));
     expect(session.allowHttp('10.251.0.1'), isTrue);
     expect(session.httpBucketCount, lessThan(10));
 
-    // Y la cubeta de una IP conocida sigue limitando igual:
-    // ráfaga 2, el tercero seguido no entra.
+    // And a known IP's bucket still limits the same:
+    // burst 2, the third in a row does not get in.
     expect(session.allowHttp('10.252.0.1'), isTrue);
     expect(session.allowHttp('10.252.0.1'), isTrue);
     expect(session.allowHttp('10.252.0.1'), isFalse);
 
-    almacen.close();
+    store.close();
     await dir.delete(recursive: true);
   });
 }

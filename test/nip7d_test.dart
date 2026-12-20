@@ -1,73 +1,73 @@
-/// Test NIP-7D por WebSocket: hilos de foro kind 11.
-/// Ejemplo de la spec (title + content) en vivo, hilo sin
-/// title (es SHOULD, entra igual), hilo con hashtag `t` y
-/// mención `p`, respuestas NIP-22 kind 1111 con raíz
-/// `E`/`K=11`/`P` y padre igual a la raíz, respuesta
-/// anidada sobre otro comentario (padre k=1111, raíz sigue
-/// el hilo), REQ por `kinds: [11]`, por `#E` (todo el hilo)
-/// y por `#t`. Rechazos sin guardar: content vacío/blanco,
-/// title duplicado / vacío / blanco / con salto / con
-/// control / con elementos de más / sin valor. Un kind 1
-/// con title multilínea no lo toca este validador.
-/// NIP-11 declara 7D en extensiones (no 65/66).
+/// NIP-7D test over WebSocket: forum threads kind 11.
+/// Spec example (title + content) live, thread without
+/// title (it is SHOULD, gets in anyway), thread with `t` hashtag and
+/// `p` mention, NIP-22 kind 1111 replies with root
+/// `E`/`K=11`/`P` and parent equal to the root, nested
+/// reply over another comment (parent k=1111, root stays
+/// the thread), REQ by `kinds: [11]`, by `#E` (whole thread)
+/// and by `#t`. Rejections without storing: empty/blank content,
+/// duplicate / empty / blank title / with newline / with
+/// control / with extra elements / without value. A kind 1
+/// with multiline title is untouched by this validator.
+/// NIP-11 declares 7D in extensions (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-7D: hilos de foro kind 11', () async {
-    final rt = await levantar();
+  test('NIP-7D: forum threads kind 11', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final carla = NostrKeys.generate();
-    final lector = await rt.conectar();
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cCarla = await rt.conectar();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final reader = await rt.connect();
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cCarla = await rt.connect();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    lector.enviar([
+    reader.send([
       'REQ',
       'vivo',
       {
         'kinds': [11, 1111]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    Future<Event> enVivo(Event ev, dynamic conn) async {
-      expect((await publicar(conn, ev))[2], isTrue, reason: ev.content);
-      final m = await lector.siguiente();
+    Future<Event> liveReceived(Event ev, dynamic conn) async {
+      expect((await publish(conn, ev))[2], isTrue, reason: ev.content);
+      final m = await reader.next();
       expect(m[0], 'EVENT');
       expect(m[2]['id'], ev.id);
       return ev;
     }
 
-    // Ejemplo de la spec.
-    final hilo = await enVivo(
+    // Spec example.
+    final thread = await liveReceived(
         Event.create(ana,
             kind: 11,
             content: 'Good morning',
             tags: [
               ['title', 'GM'],
             ],
-            createdAt: ahora),
+            createdAt: now),
         cAna);
 
-    // Sin title: SHOULD, no MUST, entra igual.
-    final sinTitulo = await enVivo(
+    // Without title: SHOULD, not MUST, gets in anyway.
+    final withoutTitle = await liveReceived(
         Event.create(beto,
             kind: 11,
             content: '¿Alguien probó el relay nuevo?',
             tags: [],
-            createdAt: ahora + 1),
+            createdAt: now + 1),
         cBeto);
 
-    // Con hashtag y mención.
-    final conTags = await enVivo(
+    // With hashtag and mention.
+    final withTags = await liveReceived(
         Event.create(ana,
             kind: 11,
             content: 'Beto, contá cómo te fue con el foro.',
@@ -76,130 +76,130 @@ void main() {
               ['t', 'nostr'],
               ['p', beto.publicKey],
             ],
-            createdAt: ahora + 2),
+            createdAt: now + 2),
         cAna);
 
-    // Respuesta de primer nivel: raíz = padre = el hilo.
-    List<List<String>> ambito(Event raiz, NostrKeys autorRaiz,
-            {Event? padre, NostrKeys? autorPadre}) =>
+    // First-level reply: root = parent = the thread.
+    List<List<String>> scope(Event root, NostrKeys authorRoot,
+            {Event? parent, NostrKeys? authorParent}) =>
         [
-          ['E', raiz.id, 'wss://relay.example', autorRaiz.publicKey],
+          ['E', root.id, 'wss://relay.example', authorRoot.publicKey],
           ['K', '11'],
-          ['P', autorRaiz.publicKey],
+          ['P', authorRoot.publicKey],
           [
             'e',
-            (padre ?? raiz).id,
+            (parent ?? root).id,
             'wss://relay.example',
-            (autorPadre ?? autorRaiz).publicKey
+            (authorParent ?? authorRoot).publicKey
           ],
-          ['k', padre == null ? '11' : '1111'],
-          ['p', (autorPadre ?? autorRaiz).publicKey],
+          ['k', parent == null ? '11' : '1111'],
+          ['p', (authorParent ?? authorRoot).publicKey],
         ];
 
-    final respuesta = await enVivo(
+    final response = await liveReceived(
         Event.create(beto,
             kind: 1111,
             content: 'Cool beans',
-            tags: ambito(hilo, ana),
-            createdAt: ahora + 3),
+            tags: scope(thread, ana),
+            createdAt: now + 3),
         cBeto);
 
-    // Anidada: padre es el comentario anterior, raíz el hilo.
-    final anidada = await enVivo(
+    // Nested: parent is the previous comment, root the thread.
+    final nested = await liveReceived(
         Event.create(carla,
             kind: 1111,
             content: 'Totalmente de acuerdo.',
-            tags: ambito(hilo, ana, padre: respuesta, autorPadre: beto),
-            createdAt: ahora + 4),
+            tags: scope(thread, ana, parent: response, authorParent: beto),
+            createdAt: now + 4),
         cCarla);
-    lector.enviar(['CLOSE', 'vivo']);
+    reader.send(['CLOSE', 'vivo']);
 
-    // Lista de hilos y todo el hilo por #E.
-    var r = await pedir(lector, 'hilos', {
+    // Thread list and whole thread by #E.
+    var r = await reqUntilEose(reader, 'hilos', {
       'kinds': [11]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {hilo.id, sinTitulo.id, conTags.id});
-    r = await pedir(lector, 'hilo-gm', {
+    expect(r.events.map((e) => e['id']).toSet(),
+        {thread.id, withoutTitle.id, withTags.id});
+    r = await reqUntilEose(reader, 'hilo-gm', {
       'kinds': [1111],
-      '#E': [hilo.id]
+      '#E': [thread.id]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {respuesta.id, anidada.id});
-    r = await pedir(lector, 'por-t', {
+    expect(r.events.map((e) => e['id']).toSet(), {response.id, nested.id});
+    r = await reqUntilEose(reader, 'por-t', {
       'kinds': [11],
       '#t': ['nostr']
     });
-    expect(r.eventos.map((e) => e['id']), [conTags.id]);
+    expect(r.events.map((e) => e['id']), [withTags.id]);
 
-    final invalidos = <(String, Event)>[];
-    var t = ahora + 10;
-    void mal(String nombre, List<List<String>> tags,
+    final invalid = <(String, Event)>[];
+    var t = now + 10;
+    void bad(String name, List<List<String>> tags,
         {String content = 'texto del hilo'}) {
-      invalidos.add((
-        nombre,
+      invalid.add((
+        name,
         Event.create(ana,
             kind: 11, content: content, tags: tags, createdAt: t++)
       ));
     }
 
-    mal(
+    bad(
         'content vacío',
         [
           ['title', 'GM']
         ],
         content: '');
-    mal(
+    bad(
         'content blanco',
         [
           ['title', 'GM']
         ],
         content: '  \n ');
-    mal('title duplicado', [
+    bad('title duplicado', [
       ['title', 'Uno'],
       ['title', 'Dos'],
     ]);
-    mal('title vacío', [
+    bad('title empty', [
       ['title', '']
     ]);
-    mal('title blanco', [
+    bad('title blanco', [
       ['title', '   ']
     ]);
-    mal('title con salto', [
+    bad('title with line break', [
       ['title', 'Primera\nsegunda']
     ]);
-    mal('title con control', [
+    bad('title with control', [
       ['title', 'Con\x01control']
     ]);
-    mal('title con elementos de más', [
+    bad('title with extra elements', [
       ['title', 'GM', 'extra']
     ]);
-    mal('title sin valor', [
+    bad('title without value', [
       ['title']
     ]);
 
-    for (final (nombre, ev) in invalidos) {
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-7D'), reason: nombre);
-      print('  rechazo $nombre: ${ok[3]}');
+    for (final (name, ev) in invalid) {
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-7D'), reason: name);
+      print('  rejection $name: ${ok[3]}');
     }
 
-    // El title multilínea de otro kind no es asunto de 7D.
-    final nota = Event.create(ana,
+    // The multiline title of another kind is not 7D business.
+    final note = Event.create(ana,
         kind: 1,
         content: 'Nota común.',
         tags: [
           ['title', 'Primera\nsegunda']
         ],
-        createdAt: ahora + 30);
-    expect((await publicar(cAna, nota))[2], isTrue);
+        createdAt: now + 30);
+    expect((await publish(cAna, note))[2], isTrue);
 
-    // Solo quedaron los hilos válidos.
-    r = await pedir(lector, 'todos', {
+    // Only the valid threads remained.
+    r = await reqUntilEose(reader, 'todos', {
       'kinds': [11]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {hilo.id, sinTitulo.id, conTags.id});
+    expect(r.events.map((e) => e['id']).toSet(),
+        {thread.id, withoutTitle.id, withTags.id});
 
     final info = await rt.info11();
     print('supported_nip_extensions: '

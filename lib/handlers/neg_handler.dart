@@ -35,7 +35,7 @@ void _err(Session session, WsConnection ws, String subId, String reason,
 // regex cost 731 µs on the main thread with valid hex and
 // 1.63 ms with an invalid character at the end (`$` retries),
 // repeatable 20 times/s per connection; the manual scan drops
-// to ~132 µs in both cases (banco/bench_neg_hex.dart,
+// to ~132 µs in both cases (external bench,
 // alternating rounds). Same semantics: even length, only
 // 0-9a-f, empty is valid. Validated before loading records or
 // reconciling, as before.

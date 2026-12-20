@@ -1,8 +1,8 @@
-/// Columna raw (JSON pre-serializado al insertar): los bytes
-/// servidos son los mismos que armaba la concatenación SQL,
-/// una fila con raw NULL (binario viejo) se sirve igual por
-/// el fallback, y al reabrir una base anterior a la columna
-/// (user_version 4) el backfill la llena sin cambiar bytes.
+/// Raw column (JSON pre-serialized on insert): the served
+/// bytes are the same the SQL concatenation assembled,
+/// a row with raw NULL (old binary) is served the same by
+/// the fallback, and on reopening a database prior to the column
+/// (user_version 4) the backfill fills it without changing bytes.
 library;
 
 import 'dart:convert';
@@ -15,68 +15,68 @@ import 'package:ndart/relay_config.dart';
 import 'package:ndart/sqlite_store.dart';
 import 'package:test/test.dart';
 
-String hexDe(String s) => sha256.convert(utf8.encode(s)).toString();
+String hexFrom(String s) => sha256.convert(utf8.encode(s)).toString();
 
 void main() {
-  test('raw == fallback == backfill, byte a byte', () async {
+  test('raw == fallback == backfill, byte by byte', () async {
     final dir = await Directory.systemTemp.createTemp('raw_column');
     addTearDown(() => dir.delete(recursive: true));
     final path = '${dir.path}/relay.db';
-    var almacen = SqliteStore.open(path, const RelayConfig(databaseRaw: true));
-    final autor = hexDe('autor-raw');
-    final eventos = <Event>[
+    var store = SqliteStore.open(path, const RelayConfig(databaseRaw: true));
+    final author = hexFrom('autor-raw');
+    final events = <Event>[
       for (var i = 0; i < 5; i++)
         Event(
-          id: hexDe('raw-$i'),
-          pubkey: autor,
+          id: hexFrom('raw-$i'),
+          pubkey: author,
           createdAt: 1700000000 + i,
           kind: 1,
           tags: [
             ['t', 'tema"con\\escapes\u0001'],
-            ['p', autor],
+            ['p', author],
           ],
           content: 'contenido $i ñandú 🦙 "comillas" \\ \n \u0001',
-          sig: hexDe('sig-raw-$i') + hexDe('sig2-raw-$i'),
+          sig: hexFrom('sig-raw-$i') + hexFrom('sig2-raw-$i'),
         ),
     ];
-    for (final e in eventos) {
-      expect(almacen.save(e), isTrue);
+    for (final e in events) {
+      expect(store.save(e), isTrue);
     }
-    final filtro = [
+    final filter = [
       Filter({
         'kinds': [1],
         'limit': 100
       })
     ];
     List<List<int>> bytes() =>
-        [for (final e in almacen.queryBytesWithMore(filtro).events) e.bytes];
-    final conRaw = bytes();
-    expect(conRaw.length, eventos.length);
-    // Parseado == el evento guardado.
-    for (final b in conRaw) {
+        [for (final e in store.queryBytesWithMore(filter).events) e.bytes];
+    final withRaw = bytes();
+    expect(withRaw.length, events.length);
+    // Parsed == the stored event.
+    for (final b in withRaw) {
       final parsed = jsonDecode(utf8.decode(b)) as Map<String, dynamic>;
-      final original = eventos.singleWhere((e) => e.id == parsed['id']);
+      final original = events.singleWhere((e) => e.id == parsed['id']);
       expect(parsed, original.toJson());
     }
-    // textos y tandas dan lo mismo que la consulta única.
-    expect(almacen.queryTextsWithMore(filtro).texts,
-        [for (final b in conRaw) utf8.decode(b)]);
-    final ids = almacen.queryIdsWithMore(filtro).ids;
+    // texts and batches give the same as the single query.
+    expect(store.queryTextsWithMore(filter).texts,
+        [for (final b in withRaw) utf8.decode(b)]);
+    final ids = store.queryIdsWithMore(filter).ids;
     expect([
-      for (final id in ids) almacen.bytesByIds([id])[id]
-    ], conRaw);
-    // Fallback: raw NULL se arma por concatenación, mismos bytes.
-    almacen.prepared.executePrepared('UPDATE events SET raw = NULL', []);
-    expect(bytes(), conRaw);
-    // Backfill: base "vieja" (user_version 4) al reabrir.
-    almacen.prepared.executePrepared('PRAGMA user_version = 4', []);
-    almacen.close();
-    almacen = SqliteStore.open(path, const RelayConfig(databaseRaw: true));
-    addTearDown(almacen.close);
-    final nulos = almacen.prepared.selectPrepared(
+      for (final id in ids) store.bytesByIds([id])[id]
+    ], withRaw);
+    // Fallback: raw NULL is assembled by concatenation, same bytes.
+    store.prepared.executePrepared('UPDATE events SET raw = NULL', []);
+    expect(bytes(), withRaw);
+    // Backfill: "old" database (user_version 4) on reopening.
+    store.prepared.executePrepared('PRAGMA user_version = 4', []);
+    store.close();
+    store = SqliteStore.open(path, const RelayConfig(databaseRaw: true));
+    addTearDown(store.close);
+    final nulls = store.prepared.selectPrepared(
         'SELECT count(*) AS c FROM events WHERE raw IS NULL', []).first['c'];
-    expect(nulos, 0);
-    expect(bytes(), conRaw);
+    expect(nulls, 0);
+    expect(bytes(), withRaw);
   });
 
   test('raw=false (default): no fill, same bytes; toggle clears/refills',
@@ -84,22 +84,22 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('raw_off');
     addTearDown(() => dir.delete(recursive: true));
     final path = '${dir.path}/relay.db';
-    final autor = hexDe('autor-raw-off');
-    final eventos = <Event>[
+    final author = hexFrom('autor-raw-off');
+    final events = <Event>[
       for (var i = 0; i < 3; i++)
         Event(
-          id: hexDe('raw-off-$i'),
-          pubkey: autor,
+          id: hexFrom('raw-off-$i'),
+          pubkey: author,
           createdAt: 1700000000 + i,
           kind: 1,
           tags: [
             ['t', 'tema']
           ],
           content: 'contenido $i ñandú',
-          sig: hexDe('sig-off-$i') + hexDe('sig2-off-$i'),
+          sig: hexFrom('sig-off-$i') + hexFrom('sig2-off-$i'),
         ),
     ];
-    final filtro = [
+    final filter = [
       Filter({
         'kinds': [1],
         'limit': 100
@@ -110,30 +110,30 @@ void main() {
         []).first['c'] as int;
 
     // Default: inserts leave raw NULL, bytes assembled.
-    var almacen = SqliteStore.open(path);
-    for (final e in eventos) {
-      expect(almacen.save(e), isTrue);
+    var store = SqliteStore.open(path);
+    for (final e in events) {
+      expect(store.save(e), isTrue);
     }
-    expect(rawCount(almacen, 'NOT NULL'), 0);
-    final sinRaw = [
-      for (final e in almacen.queryBytesWithMore(filtro).events) e.bytes
+    expect(rawCount(store, 'NOT NULL'), 0);
+    final withoutRaw = [
+      for (final e in store.queryBytesWithMore(filter).events) e.bytes
     ];
-    expect(sinRaw.length, eventos.length);
-    almacen.close();
+    expect(withoutRaw.length, events.length);
+    store.close();
 
     // raw=true on reopen backfills; same bytes.
-    almacen = SqliteStore.open(path, const RelayConfig(databaseRaw: true));
-    expect(rawCount(almacen, 'NULL'), 0);
-    expect([for (final e in almacen.queryBytesWithMore(filtro).events) e.bytes],
-        sinRaw);
-    almacen.close();
+    store = SqliteStore.open(path, const RelayConfig(databaseRaw: true));
+    expect(rawCount(store, 'NULL'), 0);
+    expect([for (final e in store.queryBytesWithMore(filter).events) e.bytes],
+        withoutRaw);
+    store.close();
 
     // Back to the default: column cleared, same bytes.
-    almacen = SqliteStore.open(path);
-    addTearDown(almacen.close);
-    expect(rawCount(almacen, 'NOT NULL'), 0);
-    expect([for (final e in almacen.queryBytesWithMore(filtro).events) e.bytes],
-        sinRaw);
+    store = SqliteStore.open(path);
+    addTearDown(store.close);
+    expect(rawCount(store, 'NOT NULL'), 0);
+    expect([for (final e in store.queryBytesWithMore(filter).events) e.bytes],
+        withoutRaw);
   });
 
   test('TOML [database] raw: default false, true, alias, invalid', () async {

@@ -33,7 +33,7 @@ void runStartupVacuum(Database db, RelayConfig config, String dbPath,
     // first; truncate it so the size report is real.
     db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
   } catch (e) {
-    say('aviso: VACUUM failed ($e); [database] vacuum stays '
+    say('warning: VACUUM failed ($e); [database] vacuum stays '
         'true so the next start retries it');
     return;
   }
@@ -41,7 +41,7 @@ void runStartupVacuum(Database db, RelayConfig config, String dbPath,
   say('vacuum: database rebuilt, $before -> $after bytes');
   final toml = config.sourcePath;
   if (toml == null) {
-    say('aviso: vacuum done but no relay.toml to update; '
+    say('warning: vacuum done but no relay.toml to update; '
         'set [database] vacuum = false by hand or it runs '
         'again on the next start');
     return;
@@ -50,12 +50,12 @@ void runStartupVacuum(Database db, RelayConfig config, String dbPath,
     if (rewriteVacuumFlag(toml)) {
       say('vacuum: [database] vacuum set back to false in $toml');
     } else {
-      say('aviso: vacuum done but no vacuum = true line found '
+      say('warning: vacuum done but no vacuum = true line found '
           'in $toml; set [database] vacuum = false by hand '
           'or it runs again on the next start');
     }
   } catch (e) {
-    say('aviso: vacuum done but $toml could not be rewritten '
+    say('warning: vacuum done but $toml could not be rewritten '
         '($e); set [database] vacuum = false by hand or it '
         'runs again on the next start');
   }

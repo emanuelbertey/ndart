@@ -311,13 +311,13 @@ String? _foundLogReason(Event event) {
     return null;
   }
   final value = references.single[1];
-  final corte = value.indexOf(':');
-  if (corte < 0) return null;
-  final finder = value.substring(0, corte);
+  final colon = value.indexOf(':');
+  if (colon < 0) return null;
+  final finder = value.substring(0, colon);
   if (!_hex64.hasMatch(finder)) return null;
   Nip19 target;
   try {
-    target = decodeNip19(value.substring(corte + 1));
+    target = decodeNip19(value.substring(colon + 1));
   } catch (_) {
     return null;
   }

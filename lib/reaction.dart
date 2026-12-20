@@ -110,7 +110,7 @@ bool _isNumericKind(String value) {
 /// (e+p+k, `+`) cost ~3.79 us and one with a coordinate
 /// and a custom emoji ~8.45 us, against ~0.31 and ~0.67
 /// us for this scan, AOT, alternating rounds
-/// (.tmp/bench_reaction1456.dart, which also sweeps
+/// (external bench, which also sweeps
 /// 1,156 old-vs-new cases). Reactions are among the most
 /// common events a relay receives.
 String? invalidReactionReason(Event event) {

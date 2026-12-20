@@ -90,7 +90,7 @@ String dIdentifierFromStoredTags(String text) {
 /// list and string just to compare them cost ~0.94 us on a
 /// 3-tag note, ~6.5 us at 20 tags and ~60 us at 200, against
 /// ~0.49, ~4.1 and ~40 us for this scan (AOT, same binary,
-/// .tmp/bench_dup2356.dart; decoding through
+/// external bench; decoding through
 /// [decodeStoredTags] and comparing, and serializing with
 /// `Event.tagsJson` for a string equality, were both slower
 /// than this scan, and comparing value by value with a
@@ -394,7 +394,7 @@ String? _decodeEscaped(String s, int start, int end) {
 /// only runs when the current character could be whitespace:
 /// the stored column has none, and calling it at every
 /// boundary cost about a fifth of the decode (measured AOT,
-/// .tmp/bench_decode0656.dart, alternating rounds: 3 tags
+/// external bench, alternating rounds: 3 tags
 /// ~1.40 to ~1.10 us, 20 tags ~8.88 to ~7.03 us and 200
 /// ~84.4 to ~78.5 us per stored event a REQ returns), the
 /// same guard the two scans above already use.

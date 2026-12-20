@@ -64,7 +64,7 @@ void createEventTables(Database db) {
   // Without it, `id IN (SELECT ...)` materialized every id
   // of the tag and sorted before the LIMIT: a #t with 30,000
   // matches and limit=50 took 160-324 ms per WebSocket
-  // (banco/bench_tag_comun.py), and the inverse EXISTS
+  // (external bench), and the inverse EXISTS
   // scanned the whole table for a rare tag (57 ms of SQL
   // with 60,000 events against 0.04 entering by the index).
   // The new index also covers the old (name, value) uses —

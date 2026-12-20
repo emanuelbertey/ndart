@@ -12,7 +12,7 @@
 /// EVENT (fake ids, values up to ~128 KiB) and the hidden one
 /// with every new authenticated set, copying the whole private
 /// group set per entry. Measured with
-/// banco/bench_cache_grupos.dart: 20,000 fake 256-character ids
+/// an external bench: 20,000 fake 256-character ids
 /// = 20,000 entries and RSS +39.4 MB; 1,000 authenticated sets
 /// with 1,000 private groups = RSS +53.2 MB. Evicting is safe:
 /// state is rebuilt from the stored events and the hidden
@@ -57,7 +57,7 @@ class GroupCache {
   /// REQ, COUNT and NEG-OPEN, and without a cache each request
   /// paid two SELECT DISTINCT scans plus a walk over every
   /// group (5,000 private/hidden groups: REQ kinds[1] limit=1
-  /// 48.1 ms median, banco/bench_grupos.py).
+  /// 48.1 ms median, an external bench).
   final CacheLruBytes<String, ({Set<String> messages, Set<String> metadata})>
       hidden;
 

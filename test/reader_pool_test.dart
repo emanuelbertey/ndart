@@ -21,7 +21,7 @@ import 'package:ndart/session.dart';
 import 'package:ndart/sqlite_store.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 String hexOf(String s) => sha256.convert(utf8.encode(s)).toString();
 
@@ -264,20 +264,20 @@ void main() {
   });
 
   test('REQ over WebSocket with readers active', () async {
-    final r = await levantar();
+    final r = await start();
     addTearDown(r.close);
     expect(
         r.relay.session.readerPool.ready, r.relay.session.readerPool.workers);
     for (var i = 0; i < 50; i++) {
       r.store.save(ev('ws-$i', createdAt: 1700000000 + i));
     }
-    final c = await r.conectar();
-    final reply = await pedir(c, 'sub', {
+    final c = await r.connect();
+    final reply = await reqUntilEose(c, 'sub', {
       'kinds': [1],
       'limit': 100
     });
-    expect(reply.eventos, hasLength(50));
-    expect(reply.eventos.first['id'], hexOf('ws-49'));
+    expect(reply.events, hasLength(50));
+    expect(reply.events.first['id'], hexOf('ws-49'));
     expect(reply.eose[0], 'EOSE');
     await c.ws.close();
   });

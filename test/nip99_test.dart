@@ -1,49 +1,49 @@
-/// Test NIP-99 clasificados por WebSocket: Ana publica un
-/// kind 30402 completo del ejemplo de la spec (d, title,
-/// summary, published_at, t, image con dimensión, location,
-/// price USD, status active, g, referencias e/a; llega en
-/// vivo), lo edita a sold con el mismo `d` y reemplaza, una
-/// versión vieja no pisa, Beto publica uno mínimo con price
-/// recurrente en btc y un borrador 30403 incompleto; se
-/// consulta por `#d`/`#t`/`#g`. Rechazos sin guardar: sin
-/// descripción/title/d, d duplicado/vacío, title/summary/
-/// location duplicados o vacíos, published_at roto/futuro/
-/// duplicado, price duplicado/corto/monto no numérico/
-/// moneda rota/frecuencia con espacios, status roto/
-/// duplicado, image rota/dimensión rota/repetida, g roto/
-/// repetido, e/a rotos o repetidos; NIP-11 declara 99
-/// (no 65/66).
+/// NIP-99 classifieds test over WebSocket: Ana publishes a
+/// complete kind 30402 from the spec example (d, title,
+/// summary, published_at, t, image with dimension, location,
+/// price USD, status active, g, e/a references; arrives
+/// live), edits it to sold with the same `d` and replaces, an
+/// old version does not clobber, Beto publishes a minimal one with
+/// recurring price in btc and an incomplete 30403 draft;
+/// queried by `#d`/`#t`/`#g`. Rejections without storing: without
+/// description/title/d, duplicate/empty d, duplicate or empty
+/// title/summary/location, broken/future/duplicate
+/// published_at, duplicate/short price/non-numeric amount/
+/// broken currency/frequency with spaces, broken/duplicate
+/// status, broken image/broken/repeated dimension, broken/
+/// repeated g, broken or repeated e/a; NIP-11 declares 99
+/// (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-99: clasificado completo, sold reemplaza, filtros', () async {
-    final rt = await levantar();
+  test('NIP-99: complete classified, sold replaces, filters', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'avisos',
       {
         'kinds': [30402]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
     List<List<String>> tagsAna(String status) => [
           ['d', 'bici-rodado-29'],
           ['title', 'Bicicleta rodado 29'],
           ['summary', 'Poco uso, service al día'],
-          ['published_at', '${ahora - 3600}'],
+          ['published_at', '${now - 3600}'],
           ['t', 'bicicletas'],
           ['image', 'https://example.com/bici.jpg', '256x256'],
           ['image', 'https://example.com/bici-2.jpg'],
@@ -59,37 +59,37 @@ void main() {
           ],
         ];
 
-    final completo = Event.create(ana,
+    final complete = Event.create(ana,
         kind: 30402,
         content: 'Vendo **bicicleta** rodado 29, poco uso.',
         tags: tagsAna('active'),
-        createdAt: ahora);
-    expect((await publicar(cAna, completo))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], completo.id);
-    print('en vivo clasificado 30402: ${vivo[2]['content']}');
-    cLector.enviar(['CLOSE', 'avisos']);
+        createdAt: now);
+    expect((await publish(cAna, complete))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], complete.id);
+    print('live classified 30402: ${live[2]['content']}');
+    cReader.send(['CLOSE', 'avisos']);
 
-    // Edición a sold con el mismo d: reemplaza en SQLite.
-    final vendido = Event.create(ana,
+    // Edit to sold with the same d: replaces in SQLite.
+    final sold = Event.create(ana,
         kind: 30402,
         content: 'Vendo **bicicleta** rodado 29. VENDIDA.',
         tags: tagsAna('sold'),
-        createdAt: ahora + 10);
-    expect((await publicar(cAna, vendido))[2], isTrue);
+        createdAt: now + 10);
+    expect((await publish(cAna, sold))[2], isTrue);
 
-    // Versión vieja (created_at menor) no pisa la sold.
-    final vieja = Event.create(ana,
+    // Old version (smaller created_at) does not clobber the sold one.
+    final old = Event.create(ana,
         kind: 30402,
         content: 'Versión vieja que no debe pisar.',
         tags: tagsAna('active'),
-        createdAt: ahora + 5);
-    await publicar(cAna, vieja);
+        createdAt: now + 5);
+    await publish(cAna, old);
 
-    // Beto: mínimo con precio recurrente en btc (moneda
-    // ISO-like minúscula de la spec) y borrador incompleto.
-    final alquiler = Event.create(beto,
+    // Beto: minimal with recurring price in btc (spec
+    // lowercase ISO-like currency) and incomplete draft.
+    final rental = Event.create(beto,
         kind: 30402,
         content: 'Alquilo cuarto cerca de la rambla.',
         tags: [
@@ -98,172 +98,172 @@ void main() {
           ['price', '0.005', 'btc', 'month'],
           ['t', 'alquileres'],
         ],
-        createdAt: ahora + 20);
-    expect((await publicar(cBeto, alquiler))[2], isTrue);
-    final borrador = Event.create(beto,
+        createdAt: now + 20);
+    expect((await publish(cBeto, rental))[2], isTrue);
+    final draft = Event.create(beto,
         kind: 30403,
         content: '',
         tags: [
           ['d', 'aviso-en-preparacion'],
         ],
-        createdAt: ahora + 21);
-    expect((await publicar(cBeto, borrador))[2], isTrue);
+        createdAt: now + 21);
+    expect((await publish(cBeto, draft))[2], isTrue);
 
-    var r = await pedir(cLector, 'q1', {
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [30402],
       '#d': ['bici-rodado-29']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {vendido.id});
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(), {sold.id});
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [30402],
       '#t': ['bicicletas']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {vendido.id});
-    r = await pedir(cLector, 'q3', {
+    expect(r.events.map((e) => e['id']).toSet(), {sold.id});
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [30402],
       '#g': ['6gydj']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {vendido.id});
-    r = await pedir(cLector, 'q4', {
+    expect(r.events.map((e) => e['id']).toSet(), {sold.id});
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [30403]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {borrador.id});
-    print('filtros #d/#t/#g y borrador 30403: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {draft.id});
+    print('#d/#t/#g filters and 30403 draft: OK');
 
-    // Rechazos: forma inválida no se guarda.
+    // Rejections: invalid shape is not stored.
     List<List<String>> base() => [
           ['d', 'aviso-roto'],
           ['title', 'Aviso'],
           ['price', '50', 'USD'],
         ];
-    List<List<String>> sin(String nombre) => [
+    List<List<String>> withoutTag(String name) => [
           for (final t in base())
-            if (t[0] != nombre) t
+            if (t[0] != name) t
         ];
-    List<List<String>> con(List<String> tag) => [...base(), tag];
-    List<List<String>> reemplazando(String nombre, List<String> tag) => [
+    List<List<String>> withTag(List<String> tag) => [...base(), tag];
+    List<List<String>> replacing(String name, List<String> tag) => [
           for (final t in base())
-            if (t[0] == nombre) tag else t
+            if (t[0] == name) tag else t
         ];
 
-    final invalidos = <(String, String, List<List<String>>)>[
-      ('sin descripción', '', base()),
-      ('sin title', 'texto', sin('title')),
-      ('sin d', 'texto', sin('d')),
-      ('d duplicado', 'texto', con(['d', 'otro'])),
-      ('d vacío', 'texto', reemplazando('d', ['d', ''])),
-      ('title duplicado', 'texto', con(['title', 'Otro'])),
-      ('title vacío', 'texto', reemplazando('title', ['title', '  '])),
+    final invalid = <(String, String, List<List<String>>)>[
+      ('without description', '', base()),
+      ('without title', 'texto', withoutTag('title')),
+      ('without d', 'texto', withoutTag('d')),
+      ('d duplicado', 'texto', withTag(['d', 'otro'])),
+      ('d empty', 'texto', replacing('d', ['d', ''])),
+      ('title duplicado', 'texto', withTag(['title', 'Otro'])),
+      ('title empty', 'texto', replacing('title', ['title', '  '])),
       (
         'summary duplicado',
         'texto',
         [
-          ...con(['summary', 'a']),
+          ...withTag(['summary', 'a']),
           ['summary', 'b']
         ]
       ),
-      ('location vacía', 'texto', con(['location', '  '])),
-      ('published_at roto', 'texto', con(['published_at', 'ayer'])),
+      ('location empty', 'texto', withTag(['location', '  '])),
+      ('published_at broken', 'texto', withTag(['published_at', 'ayer'])),
       (
         'published_at futuro',
         'texto',
-        con(['published_at', '${ahora + 99999}'])
+        withTag(['published_at', '${now + 99999}'])
       ),
       (
         'published_at duplicado',
         'texto',
         [
-          ...con(['published_at', '$ahora']),
-          ['published_at', '$ahora']
+          ...withTag(['published_at', '$now']),
+          ['published_at', '$now']
         ]
       ),
-      ('price duplicado', 'texto', con(['price', '60', 'USD'])),
-      ('price sin moneda', 'texto', reemplazando('price', ['price', '50'])),
+      ('price duplicado', 'texto', withTag(['price', '60', 'USD'])),
+      ('price without currency', 'texto', replacing('price', ['price', '50'])),
       (
         'price monto no numérico',
         'texto',
-        reemplazando('price', ['price', 'cincuenta', 'USD'])
+        replacing('price', ['price', 'cincuenta', 'USD'])
       ),
       (
         'price monto negativo',
         'texto',
-        reemplazando('price', ['price', '-50', 'USD'])
+        replacing('price', ['price', '-50', 'USD'])
       ),
       (
         'price moneda rota',
         'texto',
-        reemplazando('price', ['price', '50', 'US'])
+        replacing('price', ['price', '50', 'US'])
       ),
       (
         'price frecuencia con espacios',
         'texto',
-        reemplazando('price', ['price', '50', 'USD', 'por mes'])
+        replacing('price', ['price', '50', 'USD', 'por mes'])
       ),
-      ('status roto', 'texto', con(['status', 'pending'])),
+      ('status broken', 'texto', withTag(['status', 'pending'])),
       (
         'status duplicado',
         'texto',
         [
-          ...con(['status', 'active']),
+          ...withTag(['status', 'active']),
           ['status', 'sold']
         ]
       ),
-      ('image rota', 'texto', con(['image', 'ftp://example.com/x.jpg'])),
+      ('image broken', 'texto', withTag(['image', 'ftp://example.com/x.jpg'])),
       (
         'image dimensión rota',
         'texto',
-        con(['image', 'https://example.com/x.jpg', 'grande'])
+        withTag(['image', 'https://example.com/x.jpg', 'grande'])
       ),
       (
         'image repetida',
         'texto',
         [
-          ...con(['image', 'https://example.com/x.jpg']),
+          ...withTag(['image', 'https://example.com/x.jpg']),
           ['image', 'https://example.com/x.jpg']
         ]
       ),
-      ('g roto', 'texto', con(['g', '6GYDJ!'])),
+      ('g broken', 'texto', withTag(['g', '6GYDJ!'])),
       (
         'g repetido',
         'texto',
         [
-          ...con(['g', '6gydj']),
+          ...withTag(['g', '6gydj']),
           ['g', '6gydj']
         ]
       ),
-      ('e roto', 'texto', con(['e', 'xyz'])),
+      ('e broken', 'texto', withTag(['e', 'xyz'])),
       (
         'e hint roto',
         'texto',
-        con(['e', 'b' * 64, 'https://relay.example.com'])
+        withTag(['e', 'b' * 64, 'https://relay.example.com'])
       ),
-      ('a roto', 'texto', con(['a', 'sin-coordenada'])),
+      ('a broken', 'texto', withTag(['a', 'sin-coordenada'])),
       (
         'a repetido',
         'texto',
         [
-          ...con(['a', '30023:${beto.publicKey}:guia']),
+          ...withTag(['a', '30023:${beto.publicKey}:guia']),
           ['a', '30023:${beto.publicKey}:guia']
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, content, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, content, tags) = invalid[i];
       final ev = Event.create(ana,
           kind: 30402,
           content: content,
           tags: tags,
-          createdAt: ahora + 100 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-99'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          createdAt: now + 100 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-99'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    r = await pedir(cLector, 'q5', {
+    r = await reqUntilEose(cReader, 'q5', {
       'kinds': [30402]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {vendido.id, alquiler.id});
+    expect(r.events.map((e) => e['id']).toSet(), {sold.id, rental.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

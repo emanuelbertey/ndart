@@ -345,7 +345,7 @@ class Session {
   /// testing every event against every live subscription
   /// cost O(connections x 20 subs x 10 filters) on the
   /// main thread — measured with
-  /// banco/bench_difusion_kinds.py, 90 connections with
+  /// an external bench, 90 connections with
   /// 18,000 filters of foreign kinds raised a kind 1 OK
   /// from 3.83 to 4.92 ms median, and at the 1,000
   /// connection cap it would be 200,000 filters per event.
@@ -368,7 +368,7 @@ class Session {
   /// kinds (200,000 references per connection with its 20
   /// subs), retained while it lived and walked whole on
   /// put/remove — measured with
-  /// banco/bench_difusion_kinds_grande.py, 30 connections
+  /// an external bench, 30 connections
   /// x 20 such subs took 20.7 s to build and raised RSS
   /// from 348 to 676 MB; with the cap, 11.4 s and 351 to
   /// 504 MB (what remains is the kind list the client
@@ -389,8 +389,7 @@ class Session {
   /// event, hashing every candidate even with no possible
   /// overlap, costing ~1.9 ms/event with 1,800 kinds[1]
   /// candidates of a foreign author
-  /// (banco/bench_candidatas.dart; over WS with Python
-  /// users, banco/bench_candidatas.py).
+  /// (external benches; over WS with Python users).
   final _mixedSubs = <Subscription>{};
 
   /// Index by id for live broadcast: a subscription
@@ -402,9 +401,8 @@ class Session {
   /// waiting on one specific event) fell into
   /// [_subsWithoutKinds] and were 1,800 candidates tested
   /// with matches on every honest event (~90 µs/event on
-  /// the main thread, banco/bench_difusion_id.dart; WS
-  /// controls with Python users,
-  /// banco/bench_difusion_id.py; at the 1,000 connection
+  /// the main thread, external benches; WS controls
+  /// with Python users; at the 1,000 connection
   /// cap it would be 20,000, ~1 ms/event). The per-sub id
   /// cap bounds the references the index multiplies: a
   /// large list still goes by kind/without kinds, as
@@ -424,9 +422,8 @@ class Session {
   /// [_subsWithoutKinds]. Without this, 90 connections x
   /// 20 kinds[1] subs of a foreign author were 1,800
   /// candidates tested with matches on every honest kind
-  /// 1 (~89 µs/event on the main thread,
-  /// banco/bench_difusion_autor.dart; WS controls with
-  /// Python users, banco/bench_difusion_autor.py; at the
+  /// 1 (~89 µs/event on the main thread, external
+  /// benches; WS controls with Python users; at the
   /// 1,000 connection cap it would be 20,000, ~1
   /// ms/event). The per-sub author cap bounds the
   /// references the index multiplies: a large follow list
@@ -447,9 +444,8 @@ class Session {
   /// [_subsWithoutKinds]. Without this, 90 connections x
   /// 20 subs kinds[1] #t[foreign] were 1,800 candidates
   /// tested with matches on every honest kind 1 (~336
-  /// µs/event on the main thread,
-  /// banco/bench_difusion_tag.dart; WS controls with
-  /// Python users, banco/bench_difusion_tag.py; at the
+  /// µs/event on the main thread, external benches;
+  /// WS controls with Python users; at the
   /// 1,000 connection cap it would be 20,000, ~3.7
   /// ms/event). The per-sub value cap bounds the
   /// references the index multiplies: a large list still
@@ -939,7 +935,7 @@ class Session {
   /// Re-sending the same one does not change semantics
   /// (the client that missed it receives it anyway) and
   /// the per-request cost stays at the AUTH jsonEncode.
-  /// Measured with banco/bench_desafio_auth.py: 50 REQ on
+  /// Measured with an external bench: 50 REQ on
   /// one connection used to mint 50 distinct challenges
   /// and the AUTH with the first was rejected for a
   /// mismatched challenge; generating one cost ~60-90 µs

@@ -1,17 +1,17 @@
-/// Test NIP-60 billetera Cashu por WebSocket: Ana cifra a su
-/// propia clave (NIP-44 real) la billetera 17375 (privkey de
-/// billetera + dos mint adentro), un token 7375 con proofs de
-/// la spec, historial 7376 con e redeemed público y un quote
-/// 7374 con mint+expiration. Llega en vivo, se pide por
-/// authors+kinds como manda la spec y lo servido descifra a lo
-/// cifrado. La billetera se reemplaza (17375 reemplazable) y
-/// una versión vieja no pisa la nueva; gastar borra el token
-/// con kind 5 + k 7375 y la tumba impide que resucite.
-/// Rechazos sin guardar: content en texto plano en los cuatro
-/// kinds, tag privkey/mint público en 17375, tag mint en 7375,
-/// e created/destroyed público o redeemed mal formado en 7376,
-/// quote sin mint / mint no http(s) / mint repetido / sin
-/// expiration / con tag que filtra. NIP-11 declara 60 (no
+/// NIP-60 Cashu wallet test over WebSocket: Ana encrypts to her
+/// own key (real NIP-44) the 17375 wallet (wallet privkey
+/// + two mints inside), a 7375 token with spec proofs,
+/// 7376 history with public e redeemed and a 7374 quote
+/// with mint+expiration. Arrives live, is asked by
+/// authors+kinds as the spec mandates and what is served decrypts to what was
+/// encrypted. The wallet is replaced (17375 replaceable) and
+/// an old version does not clobber the new one; spending deletes the token
+/// with kind 5 + k 7375 and the tombstone prevents resurrection.
+/// Rejections without storing: plaintext content in the four
+/// kinds, public privkey/mint tag in 17375, mint tag in 7375,
+/// public e created/destroyed or malformed redeemed in 7376,
+/// quote without mint / non-http(s) mint / repeated mint / without
+/// expiration / with leaking tag. NIP-11 declares 60 (not
 /// 65/66).
 import 'dart:convert';
 
@@ -20,46 +20,46 @@ import 'package:ndart/event.dart';
 import 'package:ndart/nip44.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-60: billetera 17375, token 7375, historial 7376, quote 7374',
+  test('NIP-60: wallet 17375, token 7375, history 7376, quote 7374',
       () async {
-    final rt = await levantar();
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cReader = await rt.connect();
 
-    String cifrar(String texto) =>
-        encryptForNip44(texto, ana.privateKey, ana.publicKey);
+    String encrypt(String text) =>
+        encryptForNip44(text, ana.privateKey, ana.publicKey);
 
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'cashu',
       {
         'kinds': [17375, 7375, 7376, 7374]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // Billetera de la spec: privkey + mints adentro del cifrado.
-    final billeteraJson = jsonEncode([
+    // Spec wallet: privkey + mints inside the encryption.
+    final walletJson = jsonEncode([
       ['privkey', 'ab' * 32],
       ['mint', 'https://mint1.example.com'],
       ['mint', 'https://mint2.example.com'],
     ]);
-    final billetera = Event.create(ana,
-        kind: 17375, content: cifrar(billeteraJson), createdAt: ahora);
-    expect((await publicar(cAna, billetera))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect((vivo[2] as Map)['id'], billetera.id);
-    // Lo difundido es cifrado: la privkey no viaja en claro.
-    expect((vivo[2] as Map)['content'], isNot(contains('ab' * 32)));
+    final wallet = Event.create(ana,
+        kind: 17375, content: encrypt(walletJson), createdAt: now);
+    expect((await publish(cAna, wallet))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect((live[2] as Map)['id'], wallet.id);
+    // What is broadcast is encrypted: the privkey does not travel in clear.
+    expect((live[2] as Map)['content'], isNot(contains('ab' * 32)));
 
-    // Token con el proof de ejemplo de la spec.
+    // Token with the spec example proof.
     final tokenJson = jsonEncode({
       'mint': 'https://stablenut.example.com',
       'unit': 'sat',
@@ -75,16 +75,16 @@ void main() {
       'del': ['cd' * 32],
     });
     final token = Event.create(ana,
-        kind: 7375, content: cifrar(tokenJson), createdAt: ahora + 1);
-    expect((await publicar(cAna, token))[2], isTrue);
-    expect(((await cLector.siguiente())[2] as Map)['id'], token.id);
+        kind: 7375, content: encrypt(tokenJson), createdAt: now + 1);
+    expect((await publish(cAna, token))[2], isTrue);
+    expect(((await cReader.next())[2] as Map)['id'], token.id);
 
-    // Historial: direction/amount/e created adentro, e redeemed
-    // público (el nutzap cobrado, id inventado pero hex64).
+    // History: direction/amount/e created inside, e redeemed
+    // public (the collected nutzap, made-up but hex64 id).
     final nutzapId = 'ef' * 32;
-    final historial = Event.create(ana,
+    final history = Event.create(ana,
         kind: 7376,
-        content: cifrar(jsonEncode([
+        content: encrypt(jsonEncode([
           ['direction', 'in'],
           ['amount', '1'],
           ['unit', 'sat'],
@@ -93,223 +93,223 @@ void main() {
         tags: [
           ['e', nutzapId, 'wss://relay.example.com', 'redeemed']
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cAna, historial))[2], isTrue);
-    expect(((await cLector.siguiente())[2] as Map)['id'], historial.id);
+        createdAt: now + 2);
+    expect((await publish(cAna, history))[2], isTrue);
+    expect(((await cReader.next())[2] as Map)['id'], history.id);
 
-    // Quote pendiente con mint + expiration a 2 semanas.
+    // Pending quote with mint + expiration in 2 weeks.
     final quote = Event.create(ana,
         kind: 7374,
-        content: cifrar('quote-id-de-ejemplo'),
+        content: encrypt('quote-id-de-ejemplo'),
         tags: [
-          ['expiration', '${ahora + 14 * 24 * 3600}'],
+          ['expiration', '${now + 14 * 24 * 3600}'],
           ['mint', 'https://mint1.example.com'],
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cAna, quote))[2], isTrue);
-    expect(((await cLector.siguiente())[2] as Map)['id'], quote.id);
-    cLector.enviar(['CLOSE', 'cashu']);
+        createdAt: now + 3);
+    expect((await publish(cAna, quote))[2], isTrue);
+    expect(((await cReader.next())[2] as Map)['id'], quote.id);
+    cReader.send(['CLOSE', 'cashu']);
 
-    // Flujo de la spec: authors + kinds, sin AUTH. Lo servido
-    // descifra con la clave de Ana a lo que cifró.
-    final pedido = await pedir(cAna, 'mi-billetera', {
+    // Spec flow: authors + kinds, without AUTH. What is served
+    // decrypts with Ana key to what she encrypted.
+    final request = await reqUntilEose(cAna, 'mi-billetera', {
       'kinds': [17375, 7375],
       'authors': [ana.publicKey],
     });
-    expect(pedido.eventos.map((e) => e['id']),
-        containsAll([billetera.id, token.id]));
-    final servida = pedido.eventos.firstWhere((e) => e['id'] == billetera.id);
+    expect(request.events.map((e) => e['id']),
+        containsAll([wallet.id, token.id]));
+    final served = request.events.firstWhere((e) => e['id'] == wallet.id);
     expect(
         decryptFromNip44(
-            servida['content'] as String, ana.privateKey, ana.publicKey),
-        billeteraJson);
+            served['content'] as String, ana.privateKey, ana.publicKey),
+        walletJson);
 
-    // El e redeemed público se filtra por #e.
-    final porRedeemed = await pedir(cAna, 'redeemed', {
+    // The public e redeemed is filtered by #e.
+    final byRedeemed = await reqUntilEose(cAna, 'redeemed', {
       'kinds': [7376],
       '#e': [nutzapId],
     });
-    expect(porRedeemed.eventos.single['id'], historial.id);
+    expect(byRedeemed.events.single['id'], history.id);
 
-    // Reemplazo de billetera: la nueva pisa, la vieja tardía no.
-    final billetera2 = Event.create(ana,
+    // Wallet replacement: the new one clobbers, the late old one does not.
+    final wallet2 = Event.create(ana,
         kind: 17375,
-        content: cifrar(jsonEncode([
+        content: encrypt(jsonEncode([
           ['privkey', 'ab' * 32],
           ['mint', 'https://mint3.example.com'],
         ])),
-        createdAt: ahora + 10);
-    expect((await publicar(cAna, billetera2))[2], isTrue);
-    final vieja = Event.create(ana,
-        kind: 17375, content: cifrar(billeteraJson), createdAt: ahora + 5);
-    final okVieja = await publicar(cAna, vieja);
-    expect(okVieja[2], isTrue);
-    expect(okVieja[3], contains('duplicate'));
-    final trasReemplazo = await pedir(cAna, 'billetera-actual', {
+        createdAt: now + 10);
+    expect((await publish(cAna, wallet2))[2], isTrue);
+    final old = Event.create(ana,
+        kind: 17375, content: encrypt(walletJson), createdAt: now + 5);
+    final okOld = await publish(cAna, old);
+    expect(okOld[2], isTrue);
+    expect(okOld[3], contains('duplicate'));
+    final afterReplacement = await reqUntilEose(cAna, 'billetera-actual', {
       'kinds': [17375],
       'authors': [ana.publicKey],
     });
-    expect(trasReemplazo.eventos.single['id'], billetera2.id);
+    expect(afterReplacement.events.single['id'], wallet2.id);
 
-    // Gastar: kind 5 con k 7375 borra el token y no resucita.
-    final borrado = Event.create(ana,
+    // Spending: kind 5 with k 7375 deletes the token and it does not resurrect.
+    final deleted = Event.create(ana,
         kind: 5,
         content: '',
         tags: [
           ['e', token.id],
           ['k', '7375'],
         ],
-        createdAt: ahora + 20);
-    expect((await publicar(cAna, borrado))[2], isTrue);
-    final trasGasto = await pedir(cAna, 'tokens', {
+        createdAt: now + 20);
+    expect((await publish(cAna, deleted))[2], isTrue);
+    final afterSpend = await reqUntilEose(cAna, 'tokens', {
       'kinds': [7375],
       'authors': [ana.publicKey],
     });
-    expect(trasGasto.eventos, isEmpty);
-    final okZombie = await publicar(cAna, token);
+    expect(afterSpend.events, isEmpty);
+    final okZombie = await publish(cAna, token);
     expect(okZombie[2], isFalse);
     expect(okZombie[3], contains('NIP-09'));
 
-    // Rechazos: forma rota no entra ni se guarda.
-    final cifrado = cifrar('lo que sea');
-    final rechazos = <(int, String, List<List<String>>)>[
-      // Texto plano en los cuatro kinds (privkey/proofs en claro).
-      (17375, billeteraJson, []),
+    // Rejections: broken shape neither gets in nor is stored.
+    final encrypted = encrypt('lo que sea');
+    final rejections = <(int, String, List<List<String>>)>[
+      // Plaintext in the four kinds (privkey/proofs in clear).
+      (17375, walletJson, []),
       (7375, tokenJson, []),
       (7376, '[["direction","out"],["amount","4"]]', []),
       (
         7374,
         'quote-id-en-claro',
         [
-          ['expiration', '${ahora + 3600}'],
+          ['expiration', '${now + 3600}'],
           ['mint', 'https://mint1.example.com'],
         ]
       ),
-      // Tags públicos que filtran lo cifrado.
+      // Public tags leaking the encrypted stuff.
       (
         17375,
-        cifrado,
+        encrypted,
         [
           ['privkey', 'ab' * 32]
         ]
       ),
       (
         17375,
-        cifrado,
+        encrypted,
         [
           ['mint', 'https://mint1.example.com']
         ]
       ),
       (
         7375,
-        cifrado,
+        encrypted,
         [
           ['mint', 'https://mint1.example.com']
         ]
       ),
       (
         7376,
-        cifrado,
+        encrypted,
         [
           ['e', token.id, '', 'created']
         ]
       ),
       (
         7376,
-        cifrado,
+        encrypted,
         [
           ['e', token.id, '', 'destroyed']
         ]
       ),
       (
         7376,
-        cifrado,
+        encrypted,
         [
           ['direction', 'out']
         ]
       ),
-      // e redeemed mal formado: sin marca, id no hex, hint http.
+      // Malformed e redeemed: without mark, non-hex id, http hint.
       (
         7376,
-        cifrado,
+        encrypted,
         [
           ['e', nutzapId]
         ]
       ),
       (
         7376,
-        cifrado,
+        encrypted,
         [
           ['e', 'no-hex', '', 'redeemed']
         ]
       ),
       (
         7376,
-        cifrado,
+        encrypted,
         [
           ['e', nutzapId, 'https://relay.example.com', 'redeemed']
         ]
       ),
-      // Quote: sin mint, mint no http(s), mint repetido, sin
-      // expiration, tag que filtra el quote-id.
+      // Quote: without mint, non-http(s) mint, repeated mint, without
+      // expiration, tag leaking the quote-id.
       (
         7374,
-        cifrado,
+        encrypted,
         [
-          ['expiration', '${ahora + 3600}']
+          ['expiration', '${now + 3600}']
         ]
       ),
       (
         7374,
-        cifrado,
+        encrypted,
         [
-          ['expiration', '${ahora + 3600}'],
+          ['expiration', '${now + 3600}'],
           ['mint', 'ftp://mint.example.com'],
         ]
       ),
       (
         7374,
-        cifrado,
+        encrypted,
         [
-          ['expiration', '${ahora + 3600}'],
+          ['expiration', '${now + 3600}'],
           ['mint', 'https://mint1.example.com'],
           ['mint', 'https://mint2.example.com'],
         ]
       ),
       (
         7374,
-        cifrado,
+        encrypted,
         [
           ['mint', 'https://mint1.example.com']
         ]
       ),
       (
         7374,
-        cifrado,
+        encrypted,
         [
-          ['expiration', '${ahora + 3600}'],
+          ['expiration', '${now + 3600}'],
           ['mint', 'https://mint1.example.com'],
           ['quote', 'quote-id-en-claro'],
         ]
       ),
     ];
-    for (var i = 0; i < rechazos.length; i++) {
-      final (kind, content, tags) = rechazos[i];
+    for (var i = 0; i < rejections.length; i++) {
+      final (kind, content, tags) = rejections[i];
       final e = Event.create(ana,
-          kind: kind, content: content, tags: tags, createdAt: ahora + 30 + i);
-      final ok = await publicar(cAna, e);
-      expect(ok[2], isFalse, reason: 'rechazo $i kind $kind: $ok');
-      expect(ok[3], contains('NIP-60'), reason: 'rechazo $i: $ok');
+          kind: kind, content: content, tags: tags, createdAt: now + 30 + i);
+      final ok = await publish(cAna, e);
+      expect(ok[2], isFalse, reason: 'rejection $i kind $kind: $ok');
+      expect(ok[3], contains('NIP-60'), reason: 'rejection $i: $ok');
     }
-    // Nada de lo rechazado quedó guardado: quedan billetera2,
-    // historial y quote.
-    final quedan = await pedir(cAna, 'quedan', {
+    // Nothing rejected was stored: wallet2,
+    // history and quote remain.
+    final remain = await reqUntilEose(cAna, 'quedan', {
       'kinds': [17375, 7375, 7376, 7374],
       'authors': [ana.publicKey],
     });
-    expect(quedan.eventos.map((e) => e['id']),
-        containsAll([billetera2.id, historial.id, quote.id]));
-    expect(quedan.eventos, hasLength(3));
+    expect(remain.events.map((e) => e['id']),
+        containsAll([wallet2.id, history.id, quote.id]));
+    expect(remain.events, hasLength(3));
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

@@ -1,38 +1,38 @@
-/// Test NIP-35 torrents por WebSocket: Ana publica un índice
-/// kind 2003 completo (title, x info hash v1, file con path y
-/// tamaño, tracker udp/http, categorías t movie/HD/4k y
-/// referencias i tcat/newznab/imdb/tmdb/ttvdb/mal/anilist),
-/// llega en vivo por `#x` y se consulta por `#t`/`#i`; Beto
-/// comenta kind 2004 con e root al torrent, Ana responde con
-/// root+reply y otro comentario posicional sin marcadores.
-/// Rechazos sin guardar: sin title/x/file, title/x repetidos,
-/// x que no es SHA-1 hex40, file sin tamaño/tamaño roto o con
-/// ceros a la izquierda/path absoluto o con ../path repetido,
-/// tracker roto o repetido, categoría t con espacios o
-/// repetida, i de catálogo roto (prefijo fuera de la spec,
-/// imdb sin tt, tmdb tipo roto, tcat con vacío, newznab 0) o
-/// repetido, comentario sin contenido/sin e/e roto/marcador
-/// roto/dos root/dos reply/reply sin root/p roto. NIP-11
-/// declara 35 (no 65/66).
+/// NIP-35 torrents test over WebSocket: Ana publishes a complete
+/// kind 2003 index (title, x info hash v1, file with path and
+/// size, udp/http tracker, t categories movie/HD/4k and
+/// i references tcat/newznab/imdb/tmdb/ttvdb/mal/anilist),
+/// arrives live by `#x` and is queried by `#t`/`#i`; Beto
+/// comments kind 2004 with e root to the torrent, Ana replies with
+/// root+reply and another positional comment without markers.
+/// Rejections without storing: without title/x/file, repeated title/x,
+/// x that is not SHA-1 hex40, file without size/broken size or with
+/// leading zeros/absolute path or with ../repeated path,
+/// broken or repeated tracker, t category with spaces or
+/// repeated, broken catalog i (prefix outside the spec,
+/// imdb without tt, tmdb broken type, tcat with empty, newznab 0) or
+/// repeated, comment without content/without e/broken e/broken
+/// marker/two root/two reply/reply without root/broken p. NIP-11
+/// declares 35 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-35: torrent 2003, comentario 2004 y rechazos', () async {
-    final rt = await levantar();
+  test('NIP-35: torrent 2003, comment 2004 and rejections', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cReader = await rt.connect();
 
     const infoHash = 'da39a3ee5e6b4b0d3255bfef95601890afd80709';
-    cLector.enviar([
+    cReader.send([
       'REQ',
       'torrents',
       {
@@ -40,7 +40,7 @@ void main() {
         '#x': [infoHash]
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
     List<List<String>> tagsTorrent() => [
           ['title', 'Película de ejemplo (2026)'],
@@ -64,16 +64,16 @@ void main() {
         kind: 2003,
         content: 'Descripción larga del torrent.',
         tags: tagsTorrent(),
-        createdAt: ahora);
-    expect((await publicar(cAna, torrent))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], torrent.id);
-    cLector.enviar(['CLOSE', 'torrents']);
-    print('torrent 2003 completo en vivo por #x: OK');
+        createdAt: now);
+    expect((await publish(cAna, torrent))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], torrent.id);
+    cReader.send(['CLOSE', 'torrents']);
+    print('complete torrent 2003 live by #x: OK');
 
-    // Mínimo: sin tracker/categoría/catálogo, content vacío.
-    final minimo = Event.create(beto,
+    // Minimum: without tracker/category/catalog, empty content.
+    final minimum = Event.create(beto,
         kind: 2003,
         content: '',
         tags: [
@@ -81,117 +81,117 @@ void main() {
           ['x', '0123456789abcdef0123456789abcdef01234567'],
           ['file', 'datos.zip', '0'],
         ],
-        createdAt: ahora + 1);
-    expect((await publicar(cBeto, minimo))[2], isTrue);
+        createdAt: now + 1);
+    expect((await publish(cBeto, minimum))[2], isTrue);
 
-    var r = await pedir(cLector, 'q1', {
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [2003],
       '#t': ['HD']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {torrent.id});
-    r = await pedir(cLector, 'q2', {
+    expect(r.events.map((e) => e['id']).toSet(), {torrent.id});
+    r = await reqUntilEose(cReader, 'q2', {
       '#i': ['imdb:tt15239678']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {torrent.id});
-    print('filtros #t categoría y #i catálogo: OK');
+    expect(r.events.map((e) => e['id']).toSet(), {torrent.id});
+    print('#t category and #i catalog filters: OK');
 
-    // Comentarios 2004: root al torrent, root+reply, posicional.
-    final comentario = Event.create(beto,
+    // 2004 comments: root to the torrent, root+reply, positional.
+    final comment = Event.create(beto,
         kind: 2004,
         content: 'se baja rápido, gracias',
         tags: [
           ['e', torrent.id, 'wss://relay.example.com', 'root', ana.publicKey],
           ['p', ana.publicKey],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cBeto, comentario))[2], isTrue);
-    final respuesta = Event.create(ana,
+        createdAt: now + 2);
+    expect((await publish(cBeto, comment))[2], isTrue);
+    final response = Event.create(ana,
         kind: 2004,
         content: 'de nada',
         tags: [
           ['e', torrent.id, '', 'root'],
-          ['e', comentario.id, '', 'reply', beto.publicKey],
+          ['e', comment.id, '', 'reply', beto.publicKey],
           ['p', beto.publicKey],
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cAna, respuesta))[2], isTrue);
-    final posicional = Event.create(beto,
+        createdAt: now + 3);
+    expect((await publish(cAna, response))[2], isTrue);
+    final positional = Event.create(beto,
         kind: 2004,
         content: 'otro comentario a la vieja usanza',
         tags: [
           ['e', torrent.id],
         ],
-        createdAt: ahora + 4);
-    expect((await publicar(cBeto, posicional))[2], isTrue);
-    r = await pedir(cLector, 'q3', {
+        createdAt: now + 4);
+    expect((await publish(cBeto, positional))[2], isTrue);
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [2004],
       '#e': [torrent.id]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {comentario.id, respuesta.id, posicional.id});
-    print('comentarios 2004 root/root+reply/posicional por #e: OK');
+    expect(r.events.map((e) => e['id']).toSet(),
+        {comment.id, response.id, positional.id});
+    print('2004 comments root/root+reply/positional by #e: OK');
 
-    List<List<String>> sin(String nombre) =>
-        tagsTorrent().where((t) => t[0] != nombre).toList();
-    List<List<String>> con(List<String> tag) => [...tagsTorrent(), tag];
-    List<List<String>> reemplaza(String nombre, List<String> tag) =>
-        [...sin(nombre), tag];
+    List<List<String>> withoutTag(String name) =>
+        tagsTorrent().where((t) => t[0] != name).toList();
+    List<List<String>> withTag(List<String> tag) => [...tagsTorrent(), tag];
+    List<List<String>> replaces(String name, List<String> tag) =>
+        [...withoutTag(name), tag];
 
-    final invalidos = <(String, int, String, List<List<String>>)>[
-      ('sin title', 2003, 'x', sin('title')),
-      ('title vacío', 2003, 'x', reemplaza('title', ['title', '  '])),
-      ('title repetido', 2003, 'x', con(['title', 'otro'])),
-      ('sin x', 2003, 'x', sin('x')),
-      ('x repetido', 2003, 'x', con(['x', infoHash])),
-      ('x no SHA-1', 2003, 'x', reemplaza('x', ['x', 'abc123'])),
+    final invalid = <(String, int, String, List<List<String>>)>[
+      ('without title', 2003, 'x', withoutTag('title')),
+      ('title empty', 2003, 'x', replaces('title', ['title', '  '])),
+      ('title repetido', 2003, 'x', withTag(['title', 'otro'])),
+      ('without x', 2003, 'x', withoutTag('x')),
+      ('x repetido', 2003, 'x', withTag(['x', infoHash])),
+      ('x not SHA-1', 2003, 'x', replaces('x', ['x', 'abc123'])),
       (
         'x en mayúscula',
         2003,
         'x',
-        reemplaza('x', ['x', infoHash.toUpperCase()])
+        replaces('x', ['x', infoHash.toUpperCase()])
       ),
-      ('sin file', 2003, 'x', sin('file')),
-      ('file sin tamaño', 2003, 'x', reemplaza('file', ['file', 'a.mkv'])),
+      ('without file', 2003, 'x', withoutTag('file')),
+      ('file without size', 2003, 'x', replaces('file', ['file', 'a.mkv'])),
       (
         'file tamaño roto',
         2003,
         'x',
-        reemplaza('file', ['file', 'a.mkv', 'mucho'])
+        replaces('file', ['file', 'a.mkv', 'mucho'])
       ),
       (
         'file tamaño con ceros',
         2003,
         'x',
-        reemplaza('file', ['file', 'a.mkv', '007'])
+        replaces('file', ['file', 'a.mkv', '007'])
       ),
       (
         'file path absoluto',
         2003,
         'x',
-        reemplaza('file', ['file', '/etc/passwd', '10'])
+        replaces('file', ['file', '/etc/passwd', '10'])
       ),
       (
         'file path con ..',
         2003,
         'x',
-        reemplaza('file', ['file', '../fuera.mkv', '10'])
+        replaces('file', ['file', '../fuera.mkv', '10'])
       ),
-      ('file repetido', 2003, 'x', con(['file', 'pelicula/pelicula.mkv', '1'])),
-      ('tracker roto', 2003, 'x', con(['tracker', 'tracker.example.com'])),
+      ('file repetido', 2003, 'x', withTag(['file', 'pelicula/pelicula.mkv', '1'])),
+      ('tracker broken', 2003, 'x', withTag(['tracker', 'tracker.example.com'])),
       (
         'tracker repetido',
         2003,
         'x',
-        con(['tracker', 'udp://tracker.example.com:1337/announce'])
+        withTag(['tracker', 'udp://tracker.example.com:1337/announce'])
       ),
-      ('categoría con espacios', 2003, 'x', con(['t', 'ciencia ficción'])),
-      ('categoría repetida', 2003, 'x', con(['t', 'movie'])),
-      ('i prefijo fuera de spec', 2003, 'x', con(['i', 'github:alguien'])),
-      ('i imdb sin tt', 2003, 'x', con(['i', 'imdb:15239678'])),
-      ('i tmdb tipo roto', 2003, 'x', con(['i', 'tmdb:libro:123'])),
-      ('i tcat con vacío', 2003, 'x', con(['i', 'tcat:video,,4k'])),
-      ('i newznab cero', 2003, 'x', con(['i', 'newznab:0'])),
-      ('i repetido', 2003, 'x', con(['i', 'imdb:tt15239678'])),
+      ('category with spaces', 2003, 'x', withTag(['t', 'ciencia ficción'])),
+      ('repeated category', 2003, 'x', withTag(['t', 'movie'])),
+      ('i prefix outside spec', 2003, 'x', withTag(['i', 'github:alguien'])),
+      ('i imdb without tt', 2003, 'x', withTag(['i', 'imdb:15239678'])),
+      ('i tmdb broken type', 2003, 'x', withTag(['i', 'tmdb:libro:123'])),
+      ('i tcat with empty', 2003, 'x', withTag(['i', 'tcat:video,,4k'])),
+      ('i newznab cero', 2003, 'x', withTag(['i', 'newznab:0'])),
+      ('i repetido', 2003, 'x', withTag(['i', 'imdb:tt15239678'])),
       (
         'comentario sin contenido',
         2004,
@@ -200,7 +200,7 @@ void main() {
           ['e', torrent.id, '', 'root']
         ]
       ),
-      ('comentario sin e', 2004, 'hola', []),
+      ('comentario without e', 2004, 'hola', []),
       (
         'comentario e roto',
         2004,
@@ -223,7 +223,7 @@ void main() {
         'hola',
         [
           ['e', torrent.id, '', 'root'],
-          ['e', minimo.id, '', 'root'],
+          ['e', minimum.id, '', 'root'],
         ]
       ),
       (
@@ -231,7 +231,7 @@ void main() {
         2004,
         'hola',
         [
-          ['e', comentario.id, '', 'reply']
+          ['e', comment.id, '', 'reply']
         ]
       ),
       (
@@ -240,8 +240,8 @@ void main() {
         'hola',
         [
           ['e', torrent.id, '', 'root'],
-          ['e', comentario.id, '', 'reply'],
-          ['e', posicional.id, '', 'reply'],
+          ['e', comment.id, '', 'reply'],
+          ['e', positional.id, '', 'reply'],
         ]
       ),
       (
@@ -254,25 +254,25 @@ void main() {
         ]
       ),
     ];
-    for (var n = 0; n < invalidos.length; n++) {
-      final (nombre, kind, contenido, tags) = invalidos[n];
+    for (var n = 0; n < invalid.length; n++) {
+      final (name, kind, content, tags) = invalid[n];
       final ev = Event.create(ana,
           kind: kind,
-          content: contenido,
+          content: content,
           tags: tags,
-          createdAt: ahora + 100 + n);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-35'), reason: nombre);
-      print('  rechazo $nombre: ${ok[3]}');
+          createdAt: now + 100 + n);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-35'), reason: name);
+      print('  rejection $name: ${ok[3]}');
     }
 
-    // Nada de lo rechazado quedó guardado.
-    r = await pedir(cLector, 'q4', {
+    // Nothing rejected was stored.
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [2003, 2004]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {torrent.id, minimo.id, comentario.id, respuesta.id, posicional.id});
+    expect(r.events.map((e) => e['id']).toSet(),
+        {torrent.id, minimum.id, comment.id, response.id, positional.id});
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

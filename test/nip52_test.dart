@@ -1,56 +1,56 @@
-/// Test NIP-52 calendario por WebSocket: Ana publica evento
-/// por hora 31923 (llega en vivo por `#D`), lo edita con el
-/// mismo `d` y reemplaza; evento por fecha 31922 y otro solo
-/// con `name` deprecado; calendario 31924 que los colecciona
-/// por `#a`; evento de Beto pidiendo entrar a ese calendario;
-/// RSVP 31925 accepted/declined consultados por `#a`/`#p`;
-/// rechazos sin guardar (sin d/title, fechas irreales o end
-/// no posterior, start/end no unix, D ausente/fuera/repetido,
-/// tzid roto, geohash roto, participante roto/repetido, `a`
-/// a kind equivocado/repetido, status/fb rotos, p de RSVP que
-/// no es el autor); NIP-11 declara 52 (no 65/66).
+/// NIP-52 calendar test over WebSocket: Ana publishes a time-based
+/// event 31923 (arrives live by `#D`), edits it with the
+/// same `d` and replaces; date-based event 31922 and another only
+/// with deprecated `name`; calendar 31924 collecting them
+/// by `#a`; Beto event asking to enter that calendar;
+/// RSVP 31925 accepted/declined queried by `#a`/`#p`;
+/// rejections without storing (without d/title, unreal dates or end
+/// not later, non-unix start/end, D absent/outside/repeated,
+/// broken tzid, broken geohash, broken/repeated participant, `a`
+/// to wrong kind/repeated, broken status/fb, RSVP p that
+/// is not the author); NIP-11 declares 52 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-52: calendario 31922/31923/31924 y RSVP 31925', () async {
-    final rt = await levantar();
+  test('NIP-52: calendar 31922/31923/31924 and RSVP 31925', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
     final caro = NostrKeys.generate();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final cCaro = await rt.conectar();
-    final cLector = await rt.conectar();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final cCaro = await rt.connect();
+    final cReader = await rt.connect();
 
-    final inicio = ahora + 3600;
-    final dia = inicio ~/ 86400;
-    cLector.enviar([
+    final startAt = now + 3600;
+    final day = startAt ~/ 86400;
+    cReader.send([
       'REQ',
       'hoy',
       {
         'kinds': [31923],
-        '#D': ['$dia']
+        '#D': ['$day']
       }
     ]);
-    expect((await cLector.siguiente())[0], 'EOSE');
+    expect((await cReader.next())[0], 'EOSE');
 
-    // 1) Event por hora con participantes, lugar y temas.
-    List<List<String>> tagsHora(String titulo) => [
+    // 1) Time-based event with participants, place and topics.
+    List<List<String>> tagsTime(String title) => [
           ['d', 'asado-1'],
-          ['title', titulo],
+          ['title', title],
           ['summary', 'Asado de fin de año'],
           ['image', 'https://example.com/asado.png'],
-          ['start', '$inicio'],
-          ['end', '${inicio + 7200}'],
-          ['D', '$dia'],
-          if ((inicio + 7200) ~/ 86400 != dia)
-            ['D', '${(inicio + 7200) ~/ 86400}'],
+          ['start', '$startAt'],
+          ['end', '${startAt + 7200}'],
+          ['D', '$day'],
+          if ((startAt + 7200) ~/ 86400 != day)
+            ['D', '${(startAt + 7200) ~/ 86400}'],
           ['start_tzid', 'America/Montevideo'],
           ['location', 'Casa de Ana'],
           ['g', '6g6c'],
@@ -59,35 +59,35 @@ void main() {
           ['t', 'asado'],
           ['r', 'https://example.com/asado'],
         ];
-    final asado = Event.create(ana,
+    final barbecue = Event.create(ana,
         kind: 31923,
         content: 'Traer ensalada',
-        tags: tagsHora('Asado'),
-        createdAt: ahora);
-    expect((await publicar(cAna, asado))[2], isTrue);
-    final vivo = await cLector.siguiente();
-    expect(vivo[0], 'EVENT');
-    expect(vivo[2]['id'], asado.id);
-    print('en vivo por #D: $dia ${vivo[2]['tags']}');
-    cLector.enviar(['CLOSE', 'hoy']);
+        tags: tagsTime('Asado'),
+        createdAt: now);
+    expect((await publish(cAna, barbecue))[2], isTrue);
+    final live = await cReader.next();
+    expect(live[0], 'EVENT');
+    expect(live[2]['id'], barbecue.id);
+    print('live by #D: $day ${live[2]['tags']}');
+    cReader.send(['CLOSE', 'hoy']);
 
-    // 2) Edición con mismo d: reemplaza, no duplica.
-    final asadoEditado = Event.create(ana,
+    // 2) Edit with same d: replaces, does not duplicate.
+    final barbecueEdited = Event.create(ana,
         kind: 31923,
         content: 'Traer ensalada y pan',
-        tags: tagsHora('Asado (editado)'),
-        createdAt: ahora + 1);
-    expect((await publicar(cAna, asadoEditado))[2], isTrue);
-    var r = await pedir(cLector, 'q1', {
+        tags: tagsTime('Asado (editado)'),
+        createdAt: now + 1);
+    expect((await publish(cAna, barbecueEdited))[2], isTrue);
+    var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [31923],
       'authors': [ana.publicKey],
       '#d': ['asado-1']
     });
-    expect(r.eventos.map((e) => e['id']), [asadoEditado.id]);
-    print('reemplazo por d: 1 evento, el editado');
+    expect(r.events.map((e) => e['id']), [barbecueEdited.id]);
+    print('replacement by d: 1 event, the edited one');
 
-    // 3) Event por fecha y otro solo con name deprecado.
-    final vacaciones = Event.create(ana,
+    // 3) Date-based event and another only with deprecated name.
+    final vacation = Event.create(ana,
         kind: 31922,
         content: 'Descanso',
         tags: [
@@ -97,9 +97,9 @@ void main() {
           ['end', '2026-12-27'],
           ['location', 'Piriápolis'],
         ],
-        createdAt: ahora + 2);
-    expect((await publicar(cAna, vacaciones))[2], isTrue);
-    final cumple = Event.create(ana,
+        createdAt: now + 2);
+    expect((await publish(cAna, vacation))[2], isTrue);
+    final meets = Event.create(ana,
         kind: 31922,
         content: '',
         tags: [
@@ -107,140 +107,140 @@ void main() {
           ['name', 'Cumpleaños'],
           ['start', '2027-01-15'],
         ],
-        createdAt: ahora + 3);
-    expect((await publicar(cAna, cumple))[2], isTrue);
+        createdAt: now + 3);
+    expect((await publish(cAna, meets))[2], isTrue);
 
-    // 4) Calendario 31924 coleccionando ambos por coordenada.
-    final coordAsado = '31923:${ana.publicKey}:asado-1';
-    final coordVacaciones = '31922:${ana.publicKey}:vacaciones';
-    final calendario = Event.create(ana,
+    // 4) Calendar 31924 collecting both by coordinate.
+    final coordBarbecue = '31923:${ana.publicKey}:asado-1';
+    final coordVacation = '31922:${ana.publicKey}:vacaciones';
+    final calendar = Event.create(ana,
         kind: 31924,
         content: 'Mi calendario',
         tags: [
           ['d', 'personal'],
           ['title', 'Personal'],
-          ['a', coordAsado, rt.url],
-          ['a', coordVacaciones],
+          ['a', coordBarbecue, rt.url],
+          ['a', coordVacation],
         ],
-        createdAt: ahora + 4);
-    expect((await publicar(cAna, calendario))[2], isTrue);
-    r = await pedir(cLector, 'q2', {
+        createdAt: now + 4);
+    expect((await publish(cAna, calendar))[2], isTrue);
+    r = await reqUntilEose(cReader, 'q2', {
       'kinds': [31924],
-      '#a': [coordAsado]
+      '#a': [coordBarbecue]
     });
-    expect(r.eventos.map((e) => e['id']), [calendario.id]);
-    print('calendario por #a: ${r.eventos.length}');
+    expect(r.events.map((e) => e['id']), [calendar.id]);
+    print('calendar by #a: ${r.events.length}');
 
-    // 5) Beto pide entrar al calendario de Ana con un a a 31924.
-    final coordCalendario = '31924:${ana.publicKey}:personal';
-    final partido = Event.create(beto,
+    // 5) Beto asks to enter Ana calendar with an a to 31924.
+    final coordCalendar = '31924:${ana.publicKey}:personal';
+    final match = Event.create(beto,
         kind: 31922,
         content: 'Fútbol 5',
         tags: [
           ['d', 'partido'],
           ['title', 'Partido'],
           ['start', '2026-12-20'],
-          ['a', coordCalendario],
+          ['a', coordCalendar],
         ],
-        createdAt: ahora + 5);
-    expect((await publicar(cBeto, partido))[2], isTrue);
-    r = await pedir(cLector, 'q3', {
+        createdAt: now + 5);
+    expect((await publish(cBeto, match))[2], isTrue);
+    r = await reqUntilEose(cReader, 'q3', {
       'kinds': [31922],
-      '#a': [coordCalendario]
+      '#a': [coordCalendar]
     });
-    expect(r.eventos.map((e) => e['id']), [partido.id]);
-    print('pedido de inclusión por #a: ${r.eventos.length}');
+    expect(r.events.map((e) => e['id']), [match.id]);
+    print('inclusion request by #a: ${r.events.length}');
 
-    // 6) RSVP: Beto acepta (con e y p al autor), Caro declina.
+    // 6) RSVP: Beto accepts (with e and p to the author), Caro declines.
     final rsvpBeto = Event.create(beto,
         kind: 31925,
         content: 'Llevo postre',
         tags: [
           ['d', 'rsvp-asado'],
-          ['a', coordAsado, rt.url],
-          ['e', asadoEditado.id, rt.url],
+          ['a', coordBarbecue, rt.url],
+          ['e', barbecueEdited.id, rt.url],
           ['status', 'accepted'],
           ['fb', 'busy'],
           ['p', ana.publicKey],
         ],
-        createdAt: ahora + 6);
-    expect((await publicar(cBeto, rsvpBeto))[2], isTrue);
+        createdAt: now + 6);
+    expect((await publish(cBeto, rsvpBeto))[2], isTrue);
     final rsvpCaro = Event.create(caro,
         kind: 31925,
         content: 'No puedo',
         tags: [
           ['d', 'rsvp-asado'],
-          ['a', coordAsado],
+          ['a', coordBarbecue],
           ['status', 'declined'],
         ],
-        createdAt: ahora + 7);
-    expect((await publicar(cCaro, rsvpCaro))[2], isTrue);
-    r = await pedir(cLector, 'q4', {
+        createdAt: now + 7);
+    expect((await publish(cCaro, rsvpCaro))[2], isTrue);
+    r = await reqUntilEose(cReader, 'q4', {
       'kinds': [31925],
-      '#a': [coordAsado]
+      '#a': [coordBarbecue]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {rsvpBeto.id, rsvpCaro.id});
-    r = await pedir(cLector, 'q5', {
+    expect(r.events.map((e) => e['id']).toSet(), {rsvpBeto.id, rsvpCaro.id});
+    r = await reqUntilEose(cReader, 'q5', {
       'kinds': [31925],
       '#p': [ana.publicKey]
     });
-    expect(r.eventos.map((e) => e['id']), [rsvpBeto.id]);
-    print('RSVP por #a: 2, por #p autor: 1');
+    expect(r.events.map((e) => e['id']), [rsvpBeto.id]);
+    print('RSVP by #a: 2, by author #p: 1');
 
-    // Rechazos: ninguno se guarda.
-    List<List<String>> baseFecha() => [
+    // Rejections: none is stored.
+    List<List<String>> baseDate() => [
           ['d', 'x'],
           ['title', 'X'],
           ['start', '2026-12-24'],
         ];
-    List<List<String>> baseHora() => [
+    List<List<String>> baseTime() => [
           ['d', 'x'],
           ['title', 'X'],
-          ['start', '$inicio'],
-          ['D', '$dia'],
+          ['start', '$startAt'],
+          ['D', '$day'],
         ];
-    final invalidos = <(String, int, List<List<String>>)>[
-      ('fecha sin d', 31922, baseFecha()..removeAt(0)),
-      ('fecha sin title ni name', 31922, baseFecha()..removeAt(1)),
-      ('title duplicado', 31922, baseFecha()..add(['title', 'Otro'])),
-      ('start no ISO', 31922, baseFecha()..[2] = ['start', '24/12/2026']),
-      ('start fecha irreal', 31922, baseFecha()..[2] = ['start', '2026-02-30']),
-      ('end no posterior', 31922, baseFecha()..add(['end', '2026-12-24'])),
+    final invalid = <(String, int, List<List<String>>)>[
+      ('date without d', 31922, baseDate()..removeAt(0)),
+      ('date without title nor name', 31922, baseDate()..removeAt(1)),
+      ('title duplicado', 31922, baseDate()..add(['title', 'Otro'])),
+      ('start not ISO', 31922, baseDate()..[2] = ['start', '24/12/2026']),
+      ('start fecha irreal', 31922, baseDate()..[2] = ['start', '2026-02-30']),
+      ('end not later', 31922, baseDate()..add(['end', '2026-12-24'])),
       (
         'image no http',
         31922,
-        baseFecha()..add(['image', 'ftp://example.com/x.png'])
+        baseDate()..add(['image', 'ftp://example.com/x.png'])
       ),
-      ('geohash roto', 31922, baseFecha()..add(['g', 'ailo'])),
-      ('participante roto', 31922, baseFecha()..add(['p', 'xyz'])),
+      ('geohash broken', 31922, baseDate()..add(['g', 'ailo'])),
+      ('broken participant', 31922, baseDate()..add(['p', 'xyz'])),
       (
         'participante repetido',
         31922,
-        baseFecha()
+        baseDate()
           ..add(['p', beto.publicKey])
           ..add(['p', beto.publicKey, '', 'otro rol'])
       ),
-      ('a a evento, no calendario', 31922, baseFecha()..add(['a', coordAsado])),
-      ('t con espacio', 31922, baseFecha()..add(['t', 'fin de año'])),
-      ('r no http', 31922, baseFecha()..add(['r', 'example.com'])),
-      ('hora sin start', 31923, baseHora()..removeAt(2)),
-      ('start no unix', 31923, baseHora()..[2] = ['start', '2026-12-14T20:00']),
-      ('end no posterior', 31923, baseHora()..add(['end', '$inicio'])),
-      ('sin D', 31923, baseHora()..removeAt(3)),
-      ('D no cubre inicio', 31923, baseHora()..[3] = ['D', '${dia + 1}']),
-      ('D fuera de tramo', 31923, baseHora()..add(['D', '${dia + 30}'])),
-      ('D repetido', 31923, baseHora()..add(['D', '$dia'])),
+      ('a a to event, not calendar', 31922, baseDate()..add(['a', coordBarbecue])),
+      ('t with space', 31922, baseDate()..add(['t', 'fin de año'])),
+      ('r not http', 31922, baseDate()..add(['r', 'example.com'])),
+      ('time without start', 31923, baseTime()..removeAt(2)),
+      ('start not unix', 31923, baseTime()..[2] = ['start', '2026-12-14T20:00']),
+      ('end not later', 31923, baseTime()..add(['end', '$startAt'])),
+      ('without D', 31923, baseTime()..removeAt(3)),
+      ('D does not cover start', 31923, baseTime()..[3] = ['D', '${day + 1}']),
+      ('D out of span', 31923, baseTime()..add(['D', '${day + 30}'])),
+      ('D repetido', 31923, baseTime()..add(['D', '$day'])),
       (
         'tzid roto',
         31923,
-        baseHora()..add(['start_tzid', 'America Montevideo'])
+        baseTime()..add(['start_tzid', 'America Montevideo'])
       ),
       (
         'calendario sin title',
         31924,
         [
           ['d', 'x'],
-          ['a', coordAsado],
+          ['a', coordBarbecue],
         ]
       ),
       (
@@ -258,8 +258,8 @@ void main() {
         [
           ['d', 'x'],
           ['title', 'X'],
-          ['a', coordAsado],
-          ['a', coordAsado],
+          ['a', coordBarbecue],
+          ['a', coordBarbecue],
         ]
       ),
       (
@@ -268,7 +268,7 @@ void main() {
         [
           ['d', 'x'],
           ['title', 'X'],
-          ['a', coordAsado, 'https://example.com'],
+          ['a', coordBarbecue, 'https://example.com'],
         ]
       ),
       (
@@ -284,8 +284,8 @@ void main() {
         31925,
         [
           ['d', 'x'],
-          ['a', coordAsado],
-          ['a', coordVacaciones],
+          ['a', coordBarbecue],
+          ['a', coordVacation],
           ['status', 'accepted'],
         ]
       ),
@@ -294,7 +294,7 @@ void main() {
         31925,
         [
           ['d', 'x'],
-          ['a', coordCalendario],
+          ['a', coordCalendar],
           ['status', 'accepted'],
         ]
       ),
@@ -303,7 +303,7 @@ void main() {
         31925,
         [
           ['d', 'x'],
-          ['a', coordAsado],
+          ['a', coordBarbecue],
         ]
       ),
       (
@@ -311,7 +311,7 @@ void main() {
         31925,
         [
           ['d', 'x'],
-          ['a', coordAsado],
+          ['a', coordBarbecue],
           ['status', 'maybe'],
         ]
       ),
@@ -320,7 +320,7 @@ void main() {
         31925,
         [
           ['d', 'x'],
-          ['a', coordAsado],
+          ['a', coordBarbecue],
           ['status', 'tentative'],
           ['fb', 'ocupado'],
         ]
@@ -330,7 +330,7 @@ void main() {
         31925,
         [
           ['d', 'x'],
-          ['a', coordAsado],
+          ['a', coordBarbecue],
           ['e', 'xyz'],
           ['status', 'accepted'],
         ]
@@ -340,33 +340,33 @@ void main() {
         31925,
         [
           ['d', 'x'],
-          ['a', coordAsado],
+          ['a', coordBarbecue],
           ['status', 'accepted'],
           ['p', caro.publicKey],
         ]
       ),
     ];
-    for (var i = 0; i < invalidos.length; i++) {
-      final (nombre, kind, tags) = invalidos[i];
+    for (var i = 0; i < invalid.length; i++) {
+      final (name, kind, tags) = invalid[i];
       final ev = Event.create(ana,
-          kind: kind, content: 'x', tags: tags, createdAt: ahora + 10 + i);
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-52'), reason: nombre);
-      print('rechazo $nombre: ${ok[3]}');
+          kind: kind, content: 'x', tags: tags, createdAt: now + 10 + i);
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-52'), reason: name);
+      print('rejection $name: ${ok[3]}');
     }
 
-    // Lo válido sigue intacto tras los rechazos (el asado
-    // original ya fue reemplazado por la edición).
-    r = await pedir(cLector, 'q6', {
+    // The valid stuff stays intact after the rejections (the original
+    // barbecue was already replaced by the edit).
+    r = await reqUntilEose(cReader, 'q6', {
       'kinds': [31922, 31923, 31924, 31925]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {
-      asadoEditado.id,
-      vacaciones.id,
-      cumple.id,
-      calendario.id,
-      partido.id,
+    expect(r.events.map((e) => e['id']).toSet(), {
+      barbecueEdited.id,
+      vacation.id,
+      meets.id,
+      calendar.id,
+      match.id,
       rsvpBeto.id,
       rsvpCaro.id,
     });

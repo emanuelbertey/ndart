@@ -1,67 +1,67 @@
-/// Test NIP-B0 por WebSocket: marcador web 39701 de la
-/// spec (d sin https, title/published_at/t) en vivo,
-/// edición con mismo d reemplaza conservando
-/// published_at, marcador http con esquema completo,
-/// mínimo con content vacío, otro autor con el mismo d
-/// coexiste, comentario 1111 raíz A/K=39701, filtros
-/// #d/#t. Rechazos sin guardar ni pisar lo válido:
-/// d con https://, d con //, host en mayúscula, d con
-/// credenciales, d sin host, puerto inválido, sin d,
-/// dos d, title repetido/vacío, published_at no
-/// numérico / futuro, t repetido. NIP-11 declara B0 en
-/// extensiones (no 65/66).
+/// NIP-B0 test over WebSocket: spec web bookmark 39701
+/// (d without https, title/published_at/t) live,
+/// edit with same d replaces keeping
+/// published_at, http bookmark with full scheme,
+/// minimal with empty content, another author with the same d
+/// coexists, comment 1111 root A/K=39701, #d/#t
+/// filters. Rejections without storing or clobbering the valid:
+/// d with https://, d with //, uppercase host, d with
+/// credentials, d without host, invalid port, without d,
+/// two d, repeated/empty title, non-numeric / future
+/// published_at, repeated t. NIP-11 declares B0 in
+/// extensions (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
-import 'ayuda_relay.dart';
+import 'relay_helper.dart';
 
 void main() {
-  test('NIP-B0: marcadores web 39701', () async {
-    final rt = await levantar();
+  test('NIP-B0: web bookmarks 39701', () async {
+    final rt = await start();
     addTearDown(rt.close);
     final ana = NostrKeys.generate();
     final beto = NostrKeys.generate();
-    final lector = await rt.conectar();
-    final cAna = await rt.conectar();
-    final cBeto = await rt.conectar();
-    final ahora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final reader = await rt.connect();
+    final cAna = await rt.connect();
+    final cBeto = await rt.connect();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    lector.enviar([
+    reader.send([
       'REQ',
       'vivo',
       {
         'kinds': [39701, 1111]
       }
     ]);
-    expect((await lector.siguiente())[0], 'EOSE');
+    expect((await reader.next())[0], 'EOSE');
 
-    Future<Event> enVivo(Event ev, dynamic conn) async {
-      expect((await publicar(conn, ev))[2], isTrue);
-      final m = await lector.siguiente();
+    Future<Event> liveReceived(Event ev, dynamic conn) async {
+      expect((await publish(conn, ev))[2], isTrue);
+      final m = await reader.next();
       expect(m[0], 'EVENT');
       expect(m[2]['id'], ev.id);
       return ev;
     }
 
-    // Ejemplo de la spec: https implícito en el d.
-    final marcador = await enVivo(
+    // Spec example: implicit https in the d.
+    final marker = await liveReceived(
         Event.create(ana,
             kind: 39701,
             content: 'A marvelous insight by Alice about the '
                 'nature of blogs and posts.',
             tags: [
               ['d', 'alice.blog/post'],
-              ['published_at', '${ahora - 3600}'],
+              ['published_at', '${now - 3600}'],
               ['title', 'Blog insights by Alice'],
               ['t', 'post'],
               ['t', 'insight'],
             ],
-            createdAt: ahora),
+            createdAt: now),
         cAna);
 
-    // Otro esquema conserva la URI completa.
-    final http = await enVivo(
+    // Another scheme keeps the full URI.
+    final http = await liveReceived(
         Event.create(ana,
             kind: 39701,
             content: '',
@@ -69,22 +69,22 @@ void main() {
               ['d', 'http://example.com:8080/viejo?x=1#seccion'],
               ['t', 'archivo'],
             ],
-            createdAt: ahora + 1),
+            createdAt: now + 1),
         cAna);
 
-    // Mínimo: solo d, content vacío (la spec lo permite).
-    final minimo = await enVivo(
+    // Minimal: only d, empty content (the spec allows it).
+    final minimum = await liveReceived(
         Event.create(beto,
             kind: 39701,
             content: '',
             tags: [
               ['d', 'example.org']
             ],
-            createdAt: ahora + 2),
+            createdAt: now + 2),
         cBeto);
 
-    // Mismo d, otro autor: direccionable por autor, coexiste.
-    final deBeto = await enVivo(
+    // Same d, another author: addressable by author, coexists.
+    final fromBeto = await liveReceived(
         Event.create(beto,
             kind: 39701,
             content: 'También lo guardé',
@@ -92,134 +92,134 @@ void main() {
               ['d', 'alice.blog/post'],
               ['t', 'post'],
             ],
-            createdAt: ahora + 3),
+            createdAt: now + 3),
         cBeto);
 
-    // Respuesta: comentario NIP-22 raíz A/K=39701.
-    final coordenada = '39701:${ana.publicKey}:alice.blog/post';
-    final comentario = await enVivo(
+    // Reply: NIP-22 comment root A/K=39701.
+    final coordinate = '39701:${ana.publicKey}:alice.blog/post';
+    final comment = await liveReceived(
         Event.create(beto,
             kind: 1111,
             content: 'Buenísimo',
             tags: [
-              ['A', coordenada],
+              ['A', coordinate],
               ['K', '39701'],
               ['P', ana.publicKey],
-              ['a', coordenada],
+              ['a', coordinate],
               ['k', '39701'],
               ['p', ana.publicKey],
             ],
-            createdAt: ahora + 4),
+            createdAt: now + 4),
         cBeto);
-    lector.enviar(['CLOSE', 'vivo']);
+    reader.send(['CLOSE', 'vivo']);
 
-    // Editar (mismo d, más nuevo) reemplaza; published_at
-    // queda el de la primera publicación.
-    final editado = Event.create(ana,
+    // Editing (same d, newer) replaces; published_at
+    // stays the first publication one.
+    final edited = Event.create(ana,
         kind: 39701,
         content: 'Descripción corregida',
         tags: [
           ['d', 'alice.blog/post'],
-          ['published_at', '${ahora - 3600}'],
+          ['published_at', '${now - 3600}'],
           ['title', 'Blog insights by Alice'],
           ['t', 'post'],
         ],
-        createdAt: ahora + 5);
-    expect((await publicar(cAna, editado))[2], isTrue);
+        createdAt: now + 5);
+    expect((await publish(cAna, edited))[2], isTrue);
 
-    var r = await pedir(lector, 'por-d', {
+    var r = await reqUntilEose(reader, 'por-d', {
       'kinds': [39701],
       '#d': ['alice.blog/post']
     });
-    expect(r.eventos.map((e) => e['id']).toSet(), {editado.id, deBeto.id});
-    r = await pedir(lector, 'por-t', {
+    expect(r.events.map((e) => e['id']).toSet(), {edited.id, fromBeto.id});
+    r = await reqUntilEose(reader, 'por-t', {
       'kinds': [39701],
       '#t': ['archivo']
     });
-    expect(r.eventos.map((e) => e['id']), [http.id]);
-    r = await pedir(lector, 'hilo', {
+    expect(r.events.map((e) => e['id']), [http.id]);
+    r = await reqUntilEose(reader, 'hilo', {
       'kinds': [1111],
-      '#A': [coordenada]
+      '#A': [coordinate]
     });
-    expect(r.eventos.map((e) => e['id']), [comentario.id]);
+    expect(r.events.map((e) => e['id']), [comment.id]);
 
-    final invalidos = <(String, Event)>[];
-    var t = ahora + 10;
-    void mal(String nombre, List<List<String>> tags,
-        {String content = 'x', int? creado}) {
-      invalidos.add((
-        nombre,
+    final invalid = <(String, Event)>[];
+    var t = now + 10;
+    void bad(String name, List<List<String>> tags,
+        {String content = 'x', int? created}) {
+      invalid.add((
+        name,
         Event.create(ana,
-            kind: 39701, content: content, tags: tags, createdAt: creado ?? t++)
+            kind: 39701, content: content, tags: tags, createdAt: created ?? t++)
       ));
     }
 
-    mal('d con https://', [
+    bad('d with https://', [
       ['d', 'https://alice.blog/post']
     ]);
-    mal('d con //', [
+    bad('d with //', [
       ['d', '//alice.blog/post']
     ]);
-    mal('host en mayúscula', [
+    bad('uppercase host', [
       ['d', 'Alice.Blog/post']
     ]);
-    mal('d con credenciales', [
+    bad('d with credentials', [
       ['d', 'http://ana:secreto@example.com/']
     ]);
-    mal('d sin host', [
+    bad('d without host', [
       ['d', '/solo/ruta']
     ]);
-    mal('d palabra suelta con guión inicial', [
+    bad('d loose word with leading hyphen', [
       ['d', '-no-es-host.example/post']
     ]);
-    mal('puerto inválido', [
+    bad('invalid port', [
       ['d', 'example.com:99999/post']
     ]);
-    mal('sin d', [
+    bad('without d', [
       ['title', 'Sin URI']
     ]);
-    mal('dos d', [
+    bad('dos d', [
       ['d', 'example.com/a'],
       ['d', 'example.com/b'],
     ]);
-    mal('title repetido', [
+    bad('title repetido', [
       ['d', 'example.com/a'],
       ['title', 'Uno'],
       ['title', 'Dos'],
     ]);
-    mal('title vacío', [
+    bad('title empty', [
       ['d', 'example.com/a'],
       ['title', '  '],
     ]);
-    mal('published_at no numérico', [
+    bad('published_at not numeric', [
       ['d', 'example.com/a'],
       ['published_at', 'ayer'],
     ]);
-    mal('published_at futuro', [
+    bad('published_at futuro', [
       ['d', 'example.com/a'],
-      ['published_at', '${ahora + 7200}'],
+      ['published_at', '${now + 7200}'],
     ]);
-    mal('t repetido', [
+    bad('t repetido', [
       ['d', 'example.com/a'],
       ['t', 'post'],
       ['t', 'post'],
     ]);
 
-    for (final (nombre, ev) in invalidos) {
-      final ok = await publicar(cAna, ev);
-      expect(ok[2], isFalse, reason: nombre);
-      expect(ok[3], contains('NIP-B0'), reason: nombre);
-      print('  rechazo $nombre: ${ok[3]}');
+    for (final (name, ev) in invalid) {
+      final ok = await publish(cAna, ev);
+      expect(ok[2], isFalse, reason: name);
+      expect(ok[3], contains('NIP-B0'), reason: name);
+      print('  rejection $name: ${ok[3]}');
     }
 
-    // Solo quedaron los válidos vigentes (el marcador
-    // original fue reemplazado por la edición).
-    r = await pedir(lector, 'todos', {
+    // Only the current valid ones remained (the original
+    // bookmark was replaced by the edit).
+    r = await reqUntilEose(reader, 'todos', {
       'kinds': [39701]
     });
-    expect(r.eventos.map((e) => e['id']).toSet(),
-        {editado.id, http.id, minimo.id, deBeto.id});
-    expect(r.eventos.map((e) => e['id']), isNot(contains(marcador.id)));
+    expect(r.events.map((e) => e['id']).toSet(),
+        {edited.id, http.id, minimum.id, fromBeto.id});
+    expect(r.events.map((e) => e['id']), isNot(contains(marker.id)));
 
     final info = await rt.info11();
     print('supported_nip_extensions: '

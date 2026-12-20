@@ -118,7 +118,7 @@ class _Scope {
 /// numeric kind and the external type with RegExps; a
 /// top-level comment paid ~12 us for that, against ~1 us for
 /// this single pass with hand scans, AOT, alternating rounds
-/// (.tmp/bench_comment1614.dart, which also sweeps old vs
+/// (external bench, which also sweeps old vs
 /// new over tens of thousands of cases). Rejection
 /// precedence and reasons are unchanged: collection has no
 /// observable effect, and the root is still judged in full

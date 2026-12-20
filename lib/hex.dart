@@ -39,7 +39,7 @@ final _pairs = () {
 /// string, and with the pair table above that measured
 /// ~0.80 -> ~0.31 µs at 32 bytes and ~1.51 -> ~0.61 µs
 /// at 64 (the signature size), AOT, alternating rounds
-/// (.tmp/bench_bytestohex.dart). Values are masked to a
+/// (external bench). Values are masked to a
 /// byte, as before.
 String bytesToHex(List<int> bytes) {
   final units = Uint8List(bytes.length * 2);
@@ -58,7 +58,7 @@ String bytesToHex(List<int> bytes) {
 /// and two table loads per byte; this measured ~0.23 ->
 /// ~0.15 us at 64 characters (id/pubkey) and ~0.44 ->
 /// ~0.30 us at 128 (sig), AOT, alternating rounds
-/// (.tmp/bench_hex_actual.dart). An odd length drops the last
+/// (external bench). An odd length drops the last
 /// character, as before. A non-hex character throws a
 /// [FormatException] naming the first invalid one.
 Uint8List hexToBytes(String hex) {

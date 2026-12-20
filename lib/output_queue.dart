@@ -11,10 +11,10 @@
 /// in real bytes (a CJK character is 1 UTF-16 code unit and 3
 /// bytes, an emoji 2 and 4; counting characters a slow
 /// consumer piled up to about 3x the cap before being cut,
-/// banco/bench_cola_utf8.py) and broadcast shares the same
+/// an external bench) and broadcast shares the same
 /// bytes across subscribers with the same subId instead of
 /// each pump encoding the same text (broadcast.dart,
-/// banco/bench_difusion_utf8.py).
+/// an external bench).
 library;
 
 import 'dart:async';
@@ -67,7 +67,7 @@ class OutputQueue {
   /// paid about 0.4 us of microtask hops per outgoing
   /// message against about 0.04 us here, AOT, burst of
   /// 100,000 messages, median of 7 rounds
-  /// (.tmp/bench_pump1156.dart). Same accounting (bytes leave
+  /// (external bench). Same accounting (bytes leave
   /// [_bytes] when handed to the socket), same flush points
   /// (WsConnection.writeTextFrame) and same ending: a final
   /// flush only when the connection is still open.

@@ -118,7 +118,7 @@ class SqliteDeletions {
     // Through the prepared-SELECT cache, not an unprepared select:
     // this runs on every replaceable/addressable save and
     // re-parsing the SQL cost most of it. Measured with
-    // .tmp/bench_coord2156.dart (in-memory DB, 2,100 events,
+    // an external bench (in-memory DB, 2,100 events,
     // alternating rounds, median): addressable ~20.9 ->
     // ~3.7 us, replaceable ~28.3 -> ~19.8 us, empty d (two
     // queries) ~71.6 -> ~39.4 us. Same SQL, same rows.
@@ -229,7 +229,7 @@ class SqliteDeletions {
   bool isDeleted(Event e) {
     // Prepared: every EVENT in the handler pays this (and so
     // does save); unprepared it was ~9 µs of SQL parsing per
-    // event (banco/bench_guardar.dart).
+    // event (external bench).
     if (_prepared.deletionById.select([e.id, e.pubkey]).isNotEmpty) return true;
     // NIP-59: the recipient who deleted the 1059 wrap that
     // p-tags them leaves a tombstone in their name; if the
@@ -238,7 +238,7 @@ class SqliteDeletions {
     // carry ~1,800 recipients in the 128 KiB message and the
     // exact duplicate (which skips Schnorr) repeated those
     // ~1,800 selects on the main thread — 17.1 ms/op measured
-    // with banco/bench_wrap_borrado.dart. Tombstones for one
+    // with an external bench. Tombstones for one
     // id are normally zero or one, so they are fetched by PK
     // (cap 65) and crossed with the p tags in Dart; only if
     // someone planted more than 64 tombstones for the same id
@@ -293,7 +293,7 @@ class SqliteDeletions {
     // In batches, not per id: a kind 5 can carry ~1,000 ids
     // in one message (128 KiB cap) and the old path ran three
     // unprepared statements per id — 36 ms median on the main
-    // thread with banco/bench_borrado_masivo.dart, repeatable
+    // thread with an external bench, repeatable
     // 20 times/s per connection. The semantics are the same:
     // first validate that no target is foreign (if one is,
     // nothing applies), then tombstones and deletion in one
@@ -389,7 +389,7 @@ class SqliteDeletions {
   /// `created_at <= until`. Grouped, not one query per
   /// coordinate: 1,200 distinct coordinates from the same
   /// author paid 1,200 unprepared SELECTs on the main thread
-  /// (25.5 ms per duplicate OK, banco/bench_borrado_coords.py;
+  /// (25.5 ms per duplicate OK, an external bench;
   /// grouped it drops to 9.6 ms, the same as the repeats that
   /// deletion.dart deduplicates). Replaceables: one query per
   /// (kind, pubkey), the `d` does not identify them.
