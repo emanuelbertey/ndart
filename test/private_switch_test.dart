@@ -82,6 +82,61 @@ void main() {
     expect((m[2] as Map)['count'], 1);
   });
 
+  test(
+      '--dev only: gift wrap with invalid NIP-44 payload is stored, '
+      'served and broadcast; private=false alone still rejects it', () async {
+    final wrapper = NostrKeys.generate();
+    final recipient = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    // Synthetic wrap, like the Magnitude bench dataset:
+    // signed correctly, p recipient present, but the
+    // content is not a NIP-44 v2 payload.
+    final wrap = Event.create(wrapper,
+        kind: 1059,
+        content: 'synthetic bench payload, not nip44',
+        tags: [
+          ['p', recipient.publicKey]
+        ],
+        createdAt: now);
+
+    // private = false without --dev: validation unchanged.
+    final plain = await start(
+        config: const RelayConfig(privateEvents: false, wsWorkers: 1));
+    addTearDown(plain.close);
+    final c1 = await plain.connect();
+    final rejected = await publish(c1, wrap);
+    expect(rejected[2], isFalse, reason: '$rejected');
+    expect(rejected[3], contains('NIP-44'));
+
+    // --dev (private=false + devMode): accepted, stored,
+    // returned by REQ and delivered live.
+    final dev = await start(
+        config: const RelayConfig(
+            privateEvents: false, devMode: true, wsWorkers: 1));
+    addTearDown(dev.close);
+    final sub = await dev.connect();
+    sub.send([
+      'REQ',
+      'live',
+      {
+        'kinds': [1059]
+      }
+    ]);
+    var m = await sub.next();
+    expect(m[0], 'EOSE');
+    final pub = await dev.connect();
+    final ok = await publish(pub, wrap);
+    expect(ok[2], isTrue, reason: '$ok');
+    m = await sub.next();
+    expect(m[0], 'EVENT');
+    expect((m[2] as Map)['id'], wrap.id);
+    final anon = await dev.connect();
+    final r = await reqUntilEose(anon, 'q-wrap', {
+      'kinds': [1059]
+    });
+    expect(r.events.map((e) => e['id']), [wrap.id]);
+  });
+
   test('private=true (default): same flow still needs AUTH', () async {
     final rt = await start();
     addTearDown(rt.close);

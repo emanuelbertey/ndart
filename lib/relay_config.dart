@@ -73,6 +73,7 @@ class RelayConfig {
     this.sourcePath,
     this.experimentalNips = const {},
     this.privateEvents = true,
+    this.devMode = false,
     this.bannedPubkeys = const {},
     this.bannedEvents = const {},
     this.disallowedKinds = const {},
@@ -327,6 +328,25 @@ class RelayConfig {
   /// can then read who receives private events and when.
   final bool privateEvents;
 
+  /// Development mode, set ONLY by the executable's
+  /// `--dev` flag (never from relay.toml: there is no
+  /// TOML key for it, so a production config file cannot
+  /// turn it on by accident). It implies
+  /// [privateEvents] = false and additionally relaxes
+  /// exactly one validation: a gift wrap (1059/21059)
+  /// whose content is not a valid NIP-44 v2 payload is
+  /// accepted and stored anyway, so benchmark datasets
+  /// with synthetic wraps (Magnitude's relay-bench
+  /// generates 1059 content that is not real NIP-44)
+  /// measure fanout/vector/count/neg over stored data
+  /// instead of empty replies. Everything else is
+  /// validated as always: signature and id, the `p`
+  /// recipient shape, and every other NIP rule.
+  /// `private = false` in relay.toml alone does NOT
+  /// relax any validation. Local benchmarks only, never
+  /// a public relay.
+  final bool devMode;
+
   // [moderation]
   /// Pubkeys (hex) banned from relay.toml: the inline
   /// `banned_pubkeys` list joined with the `banlist` text
@@ -449,6 +469,7 @@ class RelayConfig {
     String? sourcePath,
     Set<String>? experimentalNips,
     bool? privateEvents,
+    bool? devMode,
     Set<String>? bannedPubkeys,
     Set<String>? bannedEvents,
     Set<int>? disallowedKinds,
@@ -503,6 +524,7 @@ class RelayConfig {
         sourcePath: sourcePath ?? this.sourcePath,
         experimentalNips: experimentalNips ?? this.experimentalNips,
         privateEvents: privateEvents ?? this.privateEvents,
+        devMode: devMode ?? this.devMode,
         bannedPubkeys: bannedPubkeys ?? this.bannedPubkeys,
         bannedEvents: bannedEvents ?? this.bannedEvents,
         disallowedKinds: disallowedKinds ?? this.disallowedKinds,

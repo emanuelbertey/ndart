@@ -49,7 +49,10 @@ import '../video.dart';
 /// a shared topic, not a hashtag. The detailed shape
 /// rules live in each NIP's own validator; this function
 /// only chains them.
-String? invalidMediaReason(Event event) {
+/// With [devMode] (the executable's --dev flag only) the
+/// gift wrap NIP-44 payload shape check is relaxed; see
+/// invalidGiftWrapReason. Nothing else changes.
+String? invalidMediaReason(Event event, {bool devMode = false}) {
   // NIP-94: file metadata kind 1063 well formed (url/m/x/ox required;
   // size/dim/magnet/i/thumb/fallback).
   final fileReason = invalidFileReason(event);
@@ -81,7 +84,8 @@ String? invalidMediaReason(Event event) {
   // payload in valid shape + p recipient) well formed. The seal is an
   // inner layer: publishing it loose would reveal the real author, so
   // it does not enter over WebSocket.
-  final giftWrapReason = invalidGiftWrapReason(event);
+  final giftWrapReason =
+      invalidGiftWrapReason(event, allowInvalidPayload: devMode);
   if (giftWrapReason != null) return giftWrapReason;
   if (event.kind == 13) {
     return 'invalid: sello kind 13 es capa interna del gift wrap, '

@@ -318,6 +318,15 @@ Notes:
   `--dev`, serves and accepts them without AUTH like
   relays that do not gate them; that is for development
   and fair benchmarking, not for a public relay.
+  `--dev` goes one step further, and only `--dev` (there
+  is no TOML key for it): a gift wrap (kind 1059/21059)
+  whose content is not a valid NIP-44 v2 payload is
+  accepted and stored anyway, so benchmark datasets with
+  synthetic wraps measure fanout and private-kind queries
+  over stored data instead of empty replies. Signature,
+  id, the `p` recipient shape and every other validation
+  stay on; `private = false` in `relay.toml` alone
+  relaxes no validation at all.
 - Any other kind is still accepted, stored and relayed as a
   generic signed event, following the regular / replaceable /
   ephemeral / addressable range rules.

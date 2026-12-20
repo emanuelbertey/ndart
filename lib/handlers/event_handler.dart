@@ -318,7 +318,7 @@ void _process(Session session, WsConnection ws, Event event,
   }
   if (!exactDuplicate) {
     final restReason = invalidSocialReason(event) ??
-        invalidMediaReason(event) ??
+        invalidMediaReason(event, devMode: session.config.devMode) ??
         invalidListsReason(event);
     if (restReason != null) {
       session.send(ws, ['OK', event.id, false, restReason]);

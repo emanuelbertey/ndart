@@ -48,10 +48,8 @@ Future<void> main(List<String> args) async {
 /// Integer tuning knob from the environment: the English
 /// name wins, the original Spanish name is still accepted
 /// as a legacy alias so existing setups keep working.
-int? _envInt(String english, String legacySpanish) =>
-    int.tryParse(Platform.environment[english] ??
-        Platform.environment[legacySpanish] ??
-        '');
+int? _envInt(String english, String legacySpanish) => int.tryParse(
+    Platform.environment[english] ?? Platform.environment[legacySpanish] ?? '');
 
 Future<void> _run(List<String> args,
     {bool migratePlaintext = false, bool dev = false}) async {
@@ -76,8 +74,14 @@ Future<void> _run(List<String> args,
   // --dev forces [server] private = false whatever the
   // TOML says: private kinds are served and accepted
   // without AUTH, for development and fair benchmarking
-  // against relays that do not gate them.
-  if (dev) config = config.copyWith(privateEvents: false);
+  // against relays that do not gate them. It also sets
+  // devMode, which relaxes exactly one validation: a
+  // gift wrap whose content is not a valid NIP-44 v2
+  // payload is accepted and stored, so benchmark
+  // datasets with synthetic wraps measure over stored
+  // data. private = false in relay.toml alone relaxes
+  // nothing. Local benchmarks only, never production.
+  if (dev) config = config.copyWith(privateEvents: false, devMode: true);
   final publicUrl = config.effectivePublicUrl(port);
   if (publicUrl != null) config = config.copyWith(publicUrl: publicUrl);
   // [database] encryption = "chacha20": the passphrase
@@ -104,22 +108,20 @@ Future<void> _run(List<String> args,
       identity: identity,
       config: config,
       publicUrl: publicUrl,
-      verificationWorkers: _envInt(
-          'RELAY_VERIFICATION_ISOLATES', 'RELAY_ISOLATES_VERIFICACION'),
+      verificationWorkers:
+          _envInt('RELAY_VERIFICATION_ISOLATES', 'RELAY_ISOLATES_VERIFICACION'),
       verificationQueueCap:
-          _envInt('RELAY_VERIFICATION_QUEUE', 'RELAY_COLA_VERIFICACION') ??
-              512,
+          _envInt('RELAY_VERIFICATION_QUEUE', 'RELAY_COLA_VERIFICACION') ?? 512,
       upgradeBurst:
           _envInt('RELAY_UPGRADE_BURST', 'RELAY_RAFAGA_UPGRADE') ?? 120,
-      upgradesPerSecond: _envInt(
-              'RELAY_UPGRADES_PER_SECOND', 'RELAY_UPGRADES_POR_SEGUNDO') ??
-          20,
-      pendingClaimsCap: _envInt(
-              'RELAY_MAX_PENDING_CLAIMS', 'RELAY_MAX_CLAIMS_PENDIENTES') ??
-          1000,
+      upgradesPerSecond:
+          _envInt('RELAY_UPGRADES_PER_SECOND', 'RELAY_UPGRADES_POR_SEGUNDO') ??
+              20,
+      pendingClaimsCap:
+          _envInt('RELAY_MAX_PENDING_CLAIMS', 'RELAY_MAX_CLAIMS_PENDIENTES') ??
+              1000,
       negRecordsCap:
-          _envInt('RELAY_MAX_NEG_RECORDS', 'RELAY_MAX_REGISTROS_NEG') ??
-              50000,
+          _envInt('RELAY_MAX_NEG_RECORDS', 'RELAY_MAX_REGISTROS_NEG') ?? 50000,
       pingInterval: Duration(
           seconds: switch (
               _envInt('RELAY_PING_SECONDS', 'RELAY_PING_SEGUNDOS')) {
@@ -127,8 +129,8 @@ Future<void> _run(List<String> args,
         _ => 30,
       }),
       idleHttp: Duration(
-          seconds: switch (_envInt(
-              'RELAY_HTTP_IDLE_SECONDS', 'RELAY_HTTP_IDLE_SEGUNDOS')) {
+          seconds: switch (
+              _envInt('RELAY_HTTP_IDLE_SECONDS', 'RELAY_HTTP_IDLE_SEGUNDOS')) {
         final s? when s > 0 => s,
         _ => 15,
       }));
@@ -162,7 +164,8 @@ Future<void> _run(List<String> args,
           '(auto_push=false)'}');
   if (!config.privateEvents) {
     stdout.writeln('WARNING: private=false${dev ? ' (--dev)' : ''}: '
-        'private events are served and accepted WITHOUT AUTH; '
+        'private events are served and accepted WITHOUT AUTH'
+        '${dev ? ', and gift wraps with invalid NIP-44 payloads are accepted and stored' : ''}; '
         'development/testing only, not for a public relay');
   }
   stdout.writeln('Ctrl+C to stop.');

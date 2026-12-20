@@ -69,7 +69,14 @@ List<String> giftWrapRecipients(Event event) => [
 /// least one `p` tag holding a hex64 recipient pubkey, with
 /// no repeated recipient and, when present, a ws/wss relay
 /// hint. The relay never decrypts: it has no keys for this.
-String? invalidGiftWrapReason(Event event) {
+///
+/// With [allowInvalidPayload] (the executable's --dev
+/// mode only, RelayConfig.devMode) the NIP-44 payload
+/// shape check on the wrap itself is skipped, so
+/// benchmark datasets with synthetic wraps are stored
+/// and served like any event; the `p` recipient rules
+/// and the seal rules stay exactly as they are.
+String? invalidGiftWrapReason(Event event, {bool allowInvalidPayload = false}) {
   String invalid(String detail) => 'invalid: $detail (NIP-59)';
   if (event.kind == 13) {
     if (event.tags.isNotEmpty) {
@@ -81,7 +88,7 @@ String? invalidGiftWrapReason(Event event) {
     return null;
   }
   if (!isGiftWrap(event.kind)) return null;
-  if (!isValidNip44Payload(event.content)) {
+  if (!allowInvalidPayload && !isValidNip44Payload(event.content)) {
     return invalid('gift wrap kind ${event.kind} sin payload NIP-44 v2 válido');
   }
   final recipients = <String>{};

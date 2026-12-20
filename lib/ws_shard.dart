@@ -178,6 +178,7 @@ Map<String, Object?> configToMap(RelayConfig c) => {
       'reconnectWaitSeconds': c.reconnectWaitSeconds,
       'experimentalNips': c.experimentalNips.toList(),
       'privateEvents': c.privateEvents,
+      'devMode': c.devMode,
     };
 
 /// Inverse of [configToMap].
@@ -218,4 +219,5 @@ RelayConfig configFromMap(Map<String, Object?> m) => RelayConfig(
       reconnectWaitSeconds: m['reconnectWaitSeconds'] as int,
       experimentalNips: (m['experimentalNips'] as List).cast<String>().toSet(),
       privateEvents: m['privateEvents'] as bool,
+      devMode: m['devMode'] as bool,
     );
