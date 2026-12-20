@@ -260,6 +260,26 @@ class SqliteSchema {
     }
   }
 
+  /// The expiration purge index as a partial index, once
+  /// (`user_version` 8): almost every event has
+  /// `expiration IS NULL`, and the full index still took
+  /// an entry (and a dirtied B-tree page in every write
+  /// batch's WAL) for each of them. The partial index
+  /// only carries events that actually expire; every
+  /// purge/probe query already says
+  /// `expiration IS NOT NULL`, so the planner keeps
+  /// using it (verified with EXPLAIN QUERY PLAN).
+  void migratePartialExpirationIndex() {
+    final version = _db.select('PRAGMA user_version').first.values.first as int;
+    if (version >= 8) return;
+    _db.execute('''
+      DROP INDEX IF EXISTS idx_events_expiration;
+      CREATE INDEX idx_events_expiration
+        ON events(expiration) WHERE expiration IS NOT NULL;
+    ''');
+    _db.execute('PRAGMA user_version = 8');
+  }
+
   /// Backfills `event_tags.created_at` on databases from
   /// before that column existed (see [createEventTables]),
   /// once (`user_version` 3, after the 2 from

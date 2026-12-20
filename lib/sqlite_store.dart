@@ -317,6 +317,7 @@ class SqliteStore {
     schema.migrateRaw(enabled: store.config.databaseRaw);
     schema.migratePubkeyKindIndex();
     schema.migrateSearch();
+    schema.migratePartialExpirationIndex();
     // Indexing queued by a previous run that died before
     // its flush: the queue persisted in the database, so
     // it lands now instead of waiting for a new write.
