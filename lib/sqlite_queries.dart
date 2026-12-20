@@ -96,23 +96,48 @@ class SqliteQueries {
 
   // SQL text of the by-ids batch fetches (liveIds,
   // textsByIds, bytesByIds) by batch length: the shape
-  // depends only on how many placeholders the IN list
-  // carries, and rebuilding the placeholder join plus the
+  // depends only on how many rows the VALUES list
+  // carries, and rebuilding the row join plus the
   // interpolated statement cost ~17 us at 250 ids and
   // ~34 at 500 of an ~860/~2,180 us fetch, before the
   // prepared-statement cache even hashed the result
   // (.tmp/bench_tail2.dart, 2,000 events). Keyed by
   // (shape, length), cleared whole when full; batch
   // lengths above the handler's 1,000 cap are not cached.
+  //
+  // The batch enters as a VALUES co-routine joined
+  // against the events primary key, not as an IN list:
+  // SQLite materializes an IN list into an ephemeral
+  // B-tree and inserts every id into it before probing,
+  // which at 500 ids cost more than the probes
+  // themselves, while the VALUES rows probe the primary
+  // key directly in batch order. CROSS JOIN pins that
+  // order, so the planner can never flip to scanning
+  // events and probing the batch. A duplicated id in
+  // the batch probes twice and the map/set the caller
+  // builds deduplicates it, exactly as the IN list's
+  // ephemeral index did; expired and missing ids stay
+  // absent either way. Measured in process, 2,000
+  // kind-1 events, before/after AOT binaries alternated
+  // x3 (.tmp/bench_tail_values.dart, sink identical):
+  // bytesByIds 32 ids ~97-100 to ~89-92 us, 100 ~298-316
+  // to ~271-290, 250 ~797-806 to ~714-725, 500
+  // ~2,039-2,065 to ~1,409-1,457, 1,000 ~3,555-3,613
+  // to ~2,886-2,947; liveIds 250 ~489-502 to ~416-431,
+  // 500 ~1,388-1,420 to ~832-844. Sorting the batch
+  // first was measured in the same bench and rejected:
+  // the sort (~61 us at 250 ids) costs more than the
+  // probe locality it buys, and group_concat of the
+  // payloads lost outright (~1,278 us at 250 ids).
   final _byIdsSql = <(int, int), String>{};
 
   String _byIdsStatement(int shape, int count, String Function(String) build) {
-    if (count > 1000) return build(List.filled(count, '?').join(', '));
+    if (count > 1000) return build(List.filled(count, '(?)').join(', '));
     final key = (shape, count);
     final cached = _byIdsSql[key];
     if (cached != null) return cached;
     if (_byIdsSql.length >= 64) _byIdsSql.clear();
-    return _byIdsSql[key] = build(List.filled(count, '?').join(', '));
+    return _byIdsSql[key] = build(List.filled(count, '(?)').join(', '));
   }
 
   final SqliteGates _gates;
@@ -702,9 +727,11 @@ class SqliteQueries {
         _byIdsStatement(
             0,
             ids.length,
-            (placeholders) => 'SELECT events.id AS id FROM events '
-                'WHERE events.id IN ($placeholders) '
-                'AND (events.expiration IS NULL OR events.expiration >= ?)'),
+            (values) => 'WITH want(id) AS (VALUES $values) '
+                'SELECT events.id AS id FROM want '
+                'CROSS JOIN events ON events.id = want.id '
+                'WHERE (events.expiration IS NULL '
+                'OR events.expiration >= ?)'),
         [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);
     return {for (final f in rows) f.columnAt(0) as String};
   }
@@ -765,10 +792,11 @@ class SqliteQueries {
         _byIdsStatement(
             blob ? 1 : 2,
             ids.length,
-            (placeholders) =>
+            (values) => 'WITH want(id) AS (VALUES $values) '
                 'SELECT ${blob ? _eventBytes : _eventJson} AS text '
-                'FROM events WHERE events.id IN ($placeholders) '
-                'AND (events.expiration IS NULL OR events.expiration >= ?)'),
+                'FROM want CROSS JOIN events ON events.id = want.id '
+                'WHERE (events.expiration IS NULL '
+                'OR events.expiration >= ?)'),
         [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);
     if (blob) {
       final result = <String, T>{};

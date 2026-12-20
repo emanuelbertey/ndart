@@ -206,6 +206,10 @@ void main() {
       [...ids, oddId, expiredId, hexFrom('nunca-ids')],
       [oddId],
       ids.sublist(0, 7),
+      // Duplicated ids in one batch: the VALUES join
+      // probes each copy, the map/set must still carry
+      // each live id once and the expired one never.
+      [ids[0], ids[0], ids[1], oddId, oddId, expiredId, expiredId],
     ]) {
       final expected = {
         for (final id in batch)
