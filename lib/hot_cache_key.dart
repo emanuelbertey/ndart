@@ -123,6 +123,15 @@ Object hotCacheKey(List<Filter> filters, Set<String> authenticated,
   return _stringKey(filters, authenticated, hideGroups, hideGroupMetadata);
 }
 
+/// The [BigHotKey] form unconditionally: the count cache
+/// (sqlite_counts.dart) decides "big" by the total values
+/// across every filter, so several medium lists that no
+/// single-list threshold catches still key as an object
+/// there instead of one long encoded string.
+BigHotKey bigHotCacheKey(List<Filter> filters, Set<String> authenticated,
+        Set<String> hideGroups, Set<String> hideGroupMetadata) =>
+    _bigKey(filters, authenticated, hideGroups, hideGroupMetadata);
+
 bool _isBig(List<Filter> filters, Set<String> authenticated) {
   if (authenticated.length > _bigListLength) return true;
   for (final f in filters) {

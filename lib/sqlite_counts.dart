@@ -6,6 +6,7 @@ library;
 import 'dart:convert';
 
 import 'cache_lru.dart';
+import 'hot_cache_key.dart';
 import 'sql_query.dart';
 import 'filter.dart';
 import 'limits.dart' show expiredPurgeBatch;
@@ -34,10 +35,12 @@ class SqliteCounts {
   /// estimated bytes.
   final RelayConfig config;
 
-  late final _countsCache = CacheLruBytes<String, (int, int, int)>(
+  late final _countsCache = CacheLruBytes<Object, (int, int, int)>(
     byteBudget: config.countBytes,
-    // Key (translated query) + 3 integers + overhead.
-    estimateBytes: (key, _) => key.length + 64,
+    // Key (translated query, or the big-list object key's
+    // parts) + 3 integers + overhead.
+    estimateBytes: (key, _) =>
+        (key is String ? key.length : (key as _BigCountKey).approxBytes) + 64,
   );
 
   final PreparedStatements _prepared;
@@ -83,16 +86,32 @@ class SqliteCounts {
         authenticated: authenticated,
         hideGroups: hideGroups,
         hideGroupMetadata: hideGroupMetadata);
-    final queries = k.queries;
-    final gate = k.gate;
-    final gateParams = k.gateParams;
-    final groupGate = k.groupGate;
-    final groupGateParams = k.groupGateParams;
-    final (changes, version) = _prepared.generation();
+    var (changes, version) = _prepared.generation();
     final cached = _countsCache[k.key];
     if (cached != null && cached.$1 == changes && cached.$2 == version) {
       return cached.$3;
     }
+    // A big-list key arrives without its translation (see
+    // _countKey): build it now, on the miss that needs it.
+    // Materializing the hidden groups writes the temp
+    // table, which moves total_changes, so the generation
+    // the entry is saved under is re-read after it -- the
+    // same value the small path reads after materializing
+    // inside _countKey. Only this connection's own temp
+    // writes can have moved it; the purge already ran.
+    final t = k.translation ??
+        _translate(filters,
+            authenticated: authenticated,
+            hideGroups: hideGroups,
+            hideGroupMetadata: hideGroupMetadata);
+    if (k.translation == null) {
+      (changes, version) = _prepared.generation();
+    }
+    final queries = t.queries;
+    final gate = t.gate;
+    final gateParams = t.gateParams;
+    final groupGate = t.groupGate;
+    final groupGateParams = t.groupGateParams;
     final (where, whereParams, branches) =
         _whereForFilters(filters, queries, gate, gateParams);
     // With every filter by rest, one UNION branch per
@@ -250,31 +269,132 @@ class SqliteCounts {
     return null;
   }
 
-  // The translated query, its gates and the cache key
-  // over them, shared by [count] and [cachedCount] so
-  // both name the same entry. The key is the already
-  // translated query (where + params + gates): two
-  // filters that translate the same count the same, and
-  // the hidden groups go explicitly because they travel
+  // The cache key for a count, shared by [count] and
+  // [cachedCount] so both name the same entry, plus the
+  // translated query and gates when building the key
+  // already produced them.
+  //
+  // The usual key is the already translated query (where
+  // + params + gates) as one JSON string: two filters
+  // that translate the same count the same, and the
+  // hidden groups go explicitly because they travel
   // through the temporary table, not through params.
   // The hidden sets enter as memoized tokens, not a
   // fresh sort of every hidden id per count (see
   // gateSetToken in sqlite_gates.dart); a set of at most
   // one id stays inline, a shape no token can collide
-  // with in the JSON encoding.
+  // with in the JSON encoding. The params carry the
+  // current second (the NIP-40 expiration bound), so an
+  // entry only ever answers within the second it was
+  // computed in.
+  //
+  // A count naming many values -- a feed's 1,000 authors,
+  // 1,000 ids -- breaks that string key the way it broke
+  // the hot cache's (hot_cache_key.dart), only worse:
+  // jsonEncode over the params built a 70 KB string
+  // (~700 us) and hashing it for the map walked it again
+  // (~200), so a repeated 1,000-author COUNT hit cost
+  // ~1,011-1,021 us, a fifth of its ~4,970-5,119 us cold
+  // scan, while a small count hit is ~10; keyed as an
+  // object the hit is ~76-84 us and the cold count also
+  // drops the encode, ~3,896-3,980 (500 authors hit
+  // ~435-445 -> ~42-46, 1,000 ids ~1,002-1,021 -> ~73-75,
+  // small unchanged; .tmp/bench_count_key.dart, 20,000
+  // seeded events, before/after AOT binaries alternated
+  // x3, sink identical). Those counts key by the
+  // same BigHotKey object the hot cache uses -- canonical
+  // filter/gate parts copied once, cheap hash, exact
+  // element-by-element equality -- plus the current
+  // second, keeping the expiration distinction the params
+  // carried. Its distinctions are at least the string
+  // key's (null against empty, order, kinds, bounds,
+  // search, the authenticated set in full and the
+  // hidden-group tokens; a filter's limit also
+  // distinguishes, which only splits an entry a count
+  // ignores), so no count can cross to a different
+  // filter or gate set. The translation is skipped
+  // entirely on this path and built only on a miss
+  // (count), so a hit also saves filterToSql and the
+  // gates; nothing is materialized for a hit that runs
+  // no query.
   ({
-    String key,
+    Object key,
+    ({
+      List<SqlQuery> queries,
+      String gate,
+      List<Object?> gateParams,
+      String groupGate,
+      List<Object?> groupGateParams
+    })? translation
+  }) _countKey(List<Filter> filters,
+      {required Set<String> authenticated,
+      required Set<String> hideGroups,
+      required Set<String> hideGroupMetadata}) {
+    if (_isBigCount(filters, authenticated)) {
+      return (
+        key: _BigCountKey(
+            bigHotCacheKey(
+                filters, authenticated, hideGroups, hideGroupMetadata),
+            DateTime.now().millisecondsSinceEpoch ~/ 1000),
+        translation: null,
+      );
+    }
+    final t = _translate(filters,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata);
+    final (orWhere, params) = orWhereOfQueries(t.queries);
+    Object hiddenKey(Set<String> xs) =>
+        xs.length <= 1 ? xs.toList() : gateSetToken(xs);
+    return (
+      key: jsonEncode([
+        orWhere,
+        params,
+        t.gate,
+        t.gateParams,
+        t.groupGate,
+        hiddenKey(hideGroups),
+        hiddenKey(hideGroupMetadata),
+      ]),
+      translation: t,
+    );
+  }
+
+  /// Whether a count names enough values for the object
+  /// key: over 32 across every filter's ids, authors,
+  /// kinds and tag values plus the authenticated set, or
+  /// a long search -- past that the JSON string and its
+  /// hash cost more than copying and comparing parts.
+  bool _isBigCount(List<Filter> filters, Set<String> authenticated) {
+    var values = authenticated.length;
+    if (values > 32) return true;
+    for (final f in filters) {
+      if ((f.search?.length ?? 0) > 2048) return true;
+      values += (f.ids?.length ?? 0) +
+          (f.authors?.length ?? 0) +
+          (f.kinds?.length ?? 0);
+      for (final v in f.tagFilters.values) {
+        values += v.length;
+      }
+      if (values > 32) return true;
+    }
+    return false;
+  }
+
+  /// The translated queries and gates for a count: what
+  /// [count] runs on a miss, and what the small key is
+  /// encoded from.
+  ({
     List<SqlQuery> queries,
     String gate,
     List<Object?> gateParams,
     String groupGate,
     List<Object?> groupGateParams
-  }) _countKey(List<Filter> filters,
+  }) _translate(List<Filter> filters,
       {required Set<String> authenticated,
       required Set<String> hideGroups,
       required Set<String> hideGroupMetadata}) {
     final queries = [for (final f in filters) filterToSql(f)];
-    final (orWhere, params) = orWhereOfQueries(queries);
     // The gate ANDs outside the OR of filters, so it can
     // narrow by the union of kinds only when every filter
     // names its kinds (sqlite_gates.dart, privateGate).
@@ -284,18 +404,7 @@ class SqliteCounts {
             : null);
     final (groupGate, groupGateParams) =
         _gates.groupsGate(hideGroups, hideGroupMetadata);
-    Object hiddenKey(Set<String> xs) =>
-        xs.length <= 1 ? xs.toList() : gateSetToken(xs);
     return (
-      key: jsonEncode([
-        orWhere,
-        params,
-        gate,
-        gateParams,
-        groupGate,
-        hiddenKey(hideGroups),
-        hiddenKey(hideGroupMetadata),
-      ]),
       queries: queries,
       gate: gate,
       gateParams: gateParams,
@@ -677,4 +786,31 @@ class SqliteCounts {
         (f.columnAt(0) as int, f.columnAt(1) as String),
     ];
   }
+}
+
+/// A big-list count-cache key: the hot cache's
+/// [BigHotKey] over the filters and gates, plus the
+/// second the count is computed in -- the distinction
+/// the translated params carried through the NIP-40
+/// expiration bound, so an entry never answers in a
+/// later second when an event may have expired without
+/// a write moving the generation.
+class _BigCountKey {
+  _BigCountKey(this._inner, this._second);
+
+  final BigHotKey _inner;
+  final int _second;
+
+  /// Estimated retained bytes of the parts, for the
+  /// cache byte budget (cache_lru.dart).
+  int get approxBytes => _inner.approxBytes + 32;
+
+  @override
+  int get hashCode => Object.hash(_inner.hashCode, _second);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _BigCountKey &&
+      other._second == _second &&
+      other._inner == _inner;
 }

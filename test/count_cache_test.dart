@@ -23,8 +23,7 @@ void main() {
     var ts = now - 1000;
     Event note(NostrKeys c, String text,
             {int kind = 1, List<List<String>> tags = const []}) =>
-        Event.create(c,
-            kind: kind, content: text, tags: tags, createdAt: ts++);
+        Event.create(c, kind: kind, content: text, tags: tags, createdAt: ts++);
     int countKind1() => store.count([
           Filter({
             'kinds': [1]
@@ -104,10 +103,90 @@ void main() {
     expect(store.count(all), 1); // the cache does not mix keys
     expect(store.count(all, hideGroups: {'grupo1'}), 0);
     expect(
-        store.count(all,
-            authenticated: {ana.publicKey}, hideGroups: {'grupo1'}),
+        store
+            .count(all, authenticated: {ana.publicKey}, hideGroups: {'grupo1'}),
         1);
     expect(store.count(all), 1);
+    store.close();
+    await dir.delete(recursive: true);
+  });
+
+  test('big-list count key: exact parts, gates, invalidation', () async {
+    final dir = await Directory.systemTemp.createTemp('relay_count_cache3');
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    final ana = NostrKeys.generate();
+    final beto = NostrKeys.generate();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    var ts = now - 1000;
+    void save(NostrKeys c, int kind, [List<List<String>> tags = const []]) =>
+        store.save(Event.create(c,
+            kind: kind, content: 'x', tags: tags, createdAt: ts++));
+    save(ana, 1);
+    save(ana, 1);
+    save(beto, 1);
+    save(beto, 1);
+    save(beto, 1);
+    save(ana, 78); // private: only authenticated ana counts it
+    save(ana, 9, [
+      ['h', 'grupo1']
+    ]); // private group message
+    // 101 authors: ana first, beto in the middle, absent
+    // hex64 everywhere else, an absent author last.
+    String absent(int i) => i.toRadixString(16).padLeft(64, '0');
+    final authors = [
+      ana.publicKey,
+      for (var i = 1; i < 50; i++) absent(i),
+      beto.publicKey,
+      for (var i = 50; i < 99; i++) absent(i),
+      absent(999),
+    ];
+    // Same length, same first/last, middle author swapped
+    // for an absent one: a key hashed by ends alone would
+    // serve the first count for the second.
+    final swapped = [...authors]..[50] = absent(500);
+    List<Filter> feed(List<String> a, List<int> kinds) => [
+          Filter({'authors': a, 'kinds': kinds})
+        ];
+    expect(store.count(feed(authors, [1])), 5);
+    expect(store.count(feed(authors, [1])), 5); // repeated: cache
+    // cachedCount names the same entry, and only it: the
+    // swapped feed was never counted, so it has no entry
+    // to answer from (the entry answers within its second,
+    // so retry a boundary crossing instead of flaking).
+    var named = false;
+    for (var attempt = 0; attempt < 3 && !named; attempt++) {
+      store.count(feed(authors, [1]));
+      if (store.cachedCount(feed(authors, [1])) == 5) {
+        expect(store.cachedCount(feed(swapped, [1])), isNull);
+        named = true;
+      }
+    }
+    expect(named, isTrue);
+    expect(store.count(feed(swapped, [1])), 2);
+    expect(store.count(feed(authors, [1])), 5);
+    // Empty ids against absent ids under the big key.
+    expect(
+        store.count([
+          Filter({
+            'authors': authors,
+            'kinds': [1],
+            'ids': <String>[]
+          })
+        ]),
+        0);
+    expect(store.count(feed(authors, [1])), 5);
+    // The private gate does not cross under the big key.
+    expect(store.count(feed(authors, [78])), 0);
+    expect(store.count(feed(authors, [78]), authenticated: {ana.publicKey}), 1);
+    expect(store.count(feed(authors, [78])), 0);
+    // Nor the hidden-group gate.
+    expect(store.count(feed(authors, [9])), 1);
+    expect(store.count(feed(authors, [9]), hideGroups: {'grupo1'}), 0);
+    expect(store.count(feed(authors, [9])), 1);
+    // A write invalidates the big entry like any other.
+    save(ana, 1);
+    expect(store.count(feed(authors, [1])), 6);
+    expect(store.count(feed(swapped, [1])), 3);
     store.close();
     await dir.delete(recursive: true);
   });
