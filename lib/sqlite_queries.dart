@@ -178,22 +178,128 @@ class SqliteQueries {
   // the jsonEncode, ~1.6-2.8 us of the ~13.5 us repeated
   // latest_1/miss hit, against ~0.6-0.8 us by hand
   // (external bench, AOT).
+  //
+  // The common single-filter shapes (one kind, one author
+  // with one kind, one kind with one tag value, no
+  // ids/since/until/search) build the filter part as one
+  // interpolated string instead of dozens of StringBuffer
+  // writes through closures: ~0.85 to ~0.14 us for the
+  // kinds-only key and ~1.08 to ~0.3 for author+kind
+  // (.tmp/bench_key.dart, AOT, keys byte-identical). The
+  // gate suffix is appended exactly as the general path
+  // encodes it, so a fast-path key equals the key the
+  // general path would build for the same query. The
+  // general path collects pieces and joins them once,
+  // which also beat the StringBuffer writes on the
+  // measured shapes.
   static String _hotKey(List<Filter> filters, Set<String> authenticated,
       Set<String> hideGroups, Set<String> hideGroupMetadata) {
-    final b = StringBuffer();
+    if (filters.length == 1) {
+      final f = filters[0];
+      if (f.ids == null &&
+          f.since == null &&
+          f.until == null &&
+          f.search == null) {
+        final kinds = f.kinds;
+        final limit = f.limit ?? '-';
+        String? head;
+        if (f.authors == null && f.tagFilters.isEmpty) {
+          if (kinds == null) {
+            head = '1:---;-;-;$limit;-0:';
+          } else if (kinds.length == 1) {
+            head = '1:--1:${kinds[0]},-;-;$limit;-0:';
+          } else if (kinds.isEmpty) {
+            head = '1:--0:-;-;$limit;-0:';
+          }
+        } else if (kinds != null && kinds.length == 1) {
+          final authors = f.authors;
+          if (authors != null && authors.length == 1 && f.tagFilters.isEmpty) {
+            final a = authors[0];
+            head = '1:-1:${a.length}:$a'
+                '1:${kinds[0]},-;-;$limit;-0:';
+          } else if (authors == null && f.tagFilters.length == 1) {
+            final letter = f.tagFilters.keys.first;
+            final values = f.tagFilters[letter]!;
+            if (values.length == 1) {
+              final v = values[0];
+              head = '1:--1:${kinds[0]},-;-;$limit;-'
+                  '1:$letter'
+                  '1:${v.length}:$v';
+            }
+          }
+        }
+        if (head != null) {
+          if (authenticated.isEmpty &&
+              hideGroups.isEmpty &&
+              hideGroupMetadata.isEmpty) {
+            return '${head}0:0:0:';
+          }
+          return head +
+              _hotGateSuffix(authenticated, hideGroups, hideGroupMetadata);
+        }
+      }
+    }
+    final parts = <String>['${filters.length}:'];
     void strings(List<String>? xs) {
       if (xs == null) {
-        b.write('-');
+        parts.add('-');
         return;
       }
-      b
-        ..write(xs.length)
-        ..write(':');
+      parts.add('${xs.length}:');
       for (final x in xs) {
-        b
-          ..write(x.length)
-          ..write(':')
-          ..write(x);
+        parts.add('${x.length}:');
+        parts.add(x);
+      }
+    }
+
+    for (final f in filters) {
+      strings(f.ids);
+      strings(f.authors);
+      final kinds = f.kinds;
+      if (kinds == null) {
+        parts.add('-');
+      } else {
+        parts.add('${kinds.length}:');
+        for (final k in kinds) {
+          parts.add('$k,');
+        }
+      }
+      parts.add('${f.since ?? '-'};${f.until ?? '-'};${f.limit ?? '-'};');
+      final search = f.search;
+      parts.add(search == null ? '-' : '${search.length}:$search');
+      final tags = f.tagFilters;
+      if (tags.isEmpty) {
+        parts.add('0:');
+      } else {
+        final letters = tags.keys.toList();
+        if (letters.length > 1) letters.sort();
+        parts.add('${letters.length}:');
+        for (final letter in letters) {
+          parts.add(letter);
+          strings(tags[letter]);
+        }
+      }
+    }
+    parts.add(_hotGateSuffix(authenticated, hideGroups, hideGroupMetadata));
+    return parts.join();
+  }
+
+  // The gate part of the hot key: the authenticated set
+  // encoded in full (it is mutated in place on AUTH), then
+  // the hidden-groups sets. Those can hold every private
+  // group on the relay and are shared immutable (see
+  // gateSetToken), so they enter as a short memoized token
+  // instead of a fresh sort and copy of every id per
+  // lookup; a set of at most one id encodes inline, which
+  // the '#' token form can never collide with.
+  static String _hotGateSuffix(Set<String> authenticated,
+      Set<String> hideGroups, Set<String> hideGroupMetadata) {
+    final parts = <String>[];
+    void strings(List<String> xs) {
+      parts.add('${xs.length}:');
+      for (final x in xs) {
+        parts.add('${x.length}:');
+        parts.add(x);
       }
     }
 
@@ -205,74 +311,15 @@ class SqliteQueries {
       }
     }
 
-    b
-      ..write(filters.length)
-      ..write(':');
-    for (final f in filters) {
-      strings(f.ids);
-      strings(f.authors);
-      final kinds = f.kinds;
-      if (kinds == null) {
-        b.write('-');
-      } else {
-        b
-          ..write(kinds.length)
-          ..write(':');
-        for (final k in kinds) {
-          b
-            ..write(k)
-            ..write(',');
-        }
-      }
-      b
-        ..write(f.since ?? '-')
-        ..write(';')
-        ..write(f.until ?? '-')
-        ..write(';')
-        ..write(f.limit ?? '-')
-        ..write(';');
-      final search = f.search;
-      if (search == null) {
-        b.write('-');
-      } else {
-        b
-          ..write(search.length)
-          ..write(':')
-          ..write(search);
-      }
-      final letters = f.tagFilters.keys.toList();
-      if (letters.length > 1) letters.sort();
-      b
-        ..write(letters.length)
-        ..write(':');
-      for (final letter in letters) {
-        b.write(letter);
-        strings(f.tagFilters[letter]);
-      }
-    }
     gate(authenticated);
-    // The hidden-groups sets can hold every private group
-    // on the relay and are shared immutable (see
-    // gateSetToken), so they enter the key as a short
-    // memoized token instead of a fresh sort and copy of
-    // every id per lookup; the authenticated set above is
-    // mutated in place on AUTH and stays encoded in full.
-    // A set of at most one id encodes inline as before,
-    // which the '#' token form can never collide with.
-    void hidden(Set<String> xs) {
+    for (final xs in [hideGroups, hideGroupMetadata]) {
       if (xs.length <= 1) {
         gate(xs);
       } else {
-        b
-          ..write('#')
-          ..write(gateSetToken(xs))
-          ..write(';');
+        parts.add('#${gateSetToken(xs)};');
       }
     }
-
-    hidden(hideGroups);
-    hidden(hideGroupMetadata);
-    return b.toString();
+    return parts.join();
   }
 
   /// Queries with [filters], all in SQL: one indexed SELECT

@@ -578,4 +578,117 @@ void main() {
     expect(afterForeign.$1, afterOwn.$1);
     expect(afterForeign.$2, greaterThan(afterOwn.$2));
   });
+
+  test('hot cache: common single-filter shapes never share an entry', () async {
+    final dir = await Directory.systemTemp.createTemp('hot_shapes');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final alice = hexOf('alice-shapes');
+    final bob = hexOf('bob-shapes');
+    store.save(ev('a1', author: alice, createdAt: 1700000001, tags: [
+      ['t', 'nostr']
+    ]));
+    store.save(ev('a2', author: alice, createdAt: 1700000002));
+    store.save(ev('b1', author: bob, createdAt: 1700000003, tags: [
+      ['t', 'other']
+    ]));
+    store.save(ev('k2', author: bob, kind: 2, createdAt: 1700000004));
+
+    // Each shape below takes (or nearly takes) the
+    // interpolated-key fast path; interleaved repeats must
+    // keep serving their own rows, never a neighbour's
+    // cached reply.
+    final cases = <(Map<String, dynamic>, List<String>)>[
+      (
+        {
+          'kinds': [1],
+          'limit': 1
+        },
+        [hexOf('b1')]
+      ),
+      (
+        {
+          'kinds': [1],
+          'limit': 2
+        },
+        [hexOf('b1'), hexOf('a2')]
+      ),
+      (
+        {
+          'kinds': [2],
+          'limit': 1
+        },
+        [hexOf('k2')]
+      ),
+      ({'limit': 1}, [hexOf('k2')]),
+      ({'kinds': <int>[], 'limit': 1}, []),
+      (
+        {
+          'authors': [alice],
+          'kinds': [1],
+          'limit': 10
+        },
+        [hexOf('a2'), hexOf('a1')]
+      ),
+      (
+        {
+          'authors': [bob],
+          'kinds': [1],
+          'limit': 10
+        },
+        [hexOf('b1')]
+      ),
+      (
+        {
+          'kinds': [1],
+          '#t': ['nostr'],
+          'limit': 10
+        },
+        [hexOf('a1')]
+      ),
+      (
+        {
+          'kinds': [1],
+          '#t': ['other'],
+          'limit': 10
+        },
+        [hexOf('b1')]
+      ),
+    ];
+    for (var round = 0; round < 3; round++) {
+      for (final (raw, ids) in cases) {
+        final r = store.queryBytesWithMore([Filter(raw)]);
+        expect([for (final e in r.events) e.id], ids,
+            reason: 'round $round filter $raw');
+      }
+      // Same fast shape under different gates.
+      final anon = store.queryBytesWithMore([
+        Filter({
+          'kinds': [1],
+          'limit': 1
+        })
+      ]);
+      final authed = store.queryBytesWithMore([
+        Filter({
+          'kinds': [1],
+          'limit': 1
+        })
+      ], authenticated: {
+        alice
+      });
+      final hidden = store.queryBytesWithMore([
+        Filter({
+          'kinds': [1],
+          'limit': 1
+        })
+      ], hideGroups: {
+        'group-x',
+        'group-y'
+      });
+      expect(anon.events.single.id, hexOf('b1'));
+      expect(authed.events.single.id, hexOf('b1'));
+      expect(hidden.events.single.id, hexOf('b1'));
+    }
+  });
 }
