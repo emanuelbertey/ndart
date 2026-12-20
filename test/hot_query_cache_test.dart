@@ -321,4 +321,61 @@ void main() {
     expect(fresh.events, hasLength(2));
     expect(store.queryBytesCacheLookup([filter]).hit, isNotNull);
   });
+
+  test('cold bytes: slim columns and untracked expiration agree', () async {
+    final dir = await Directory.systemTemp.createTemp('hot_cache_slim');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final expires = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
+    store.save(ev('plain', createdAt: 1700000001, tags: [
+      ['t', 'a'],
+      ['t', 'b'],
+    ]));
+    store.save(ev('expiring', createdAt: 1700000002, tags: [
+      ['expiration', '$expires'],
+      ['t', 'a'],
+    ]));
+    store.save(ev('other-kind', kind: 2, createdAt: 1700000003));
+
+    // Slim shape (one kind, no tags): tracking the
+    // expiration reports it, skipping it reports null,
+    // and the reply is byte-identical either way.
+    final slim = Filter({
+      'kinds': [1],
+      'limit': 10,
+    });
+    final tracked = store.queryBytesCold([slim]);
+    final untracked = store.queryBytesCold([slim], trackExpiration: false);
+    expect(tracked.minExpiration, expires);
+    expect(untracked.minExpiration, isNull);
+    expect([for (final e in untracked.events) e.id],
+        [for (final e in tracked.events) e.id]);
+    expect([for (final e in untracked.events) utf8.decode(e.bytes)],
+        [for (final e in tracked.events) utf8.decode(e.bytes)]);
+    expect(untracked.hasMore, tracked.hasMore);
+
+    // Shapes whose UNION/GROUP BY wrappers order by
+    // created_at in the outer query (several kinds,
+    // several tag values) keep the full column list and
+    // answer the same with and without tracking.
+    for (final filter in [
+      Filter({
+        'kinds': [1, 2],
+        'limit': 10,
+      }),
+      Filter({
+        '#t': ['a', 'b'],
+        'limit': 10,
+      }),
+    ]) {
+      final full = store.queryBytesCold([filter]);
+      final skipped = store.queryBytesCold([filter], trackExpiration: false);
+      expect(full.minExpiration, expires);
+      expect(skipped.minExpiration, isNull);
+      expect([for (final e in skipped.events) e.id],
+          [for (final e in full.events) e.id]);
+      expect(skipped.hasMore, full.hasMore);
+    }
+  });
 }

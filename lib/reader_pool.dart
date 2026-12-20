@@ -195,7 +195,8 @@ class ReaderPool {
   Future<ReaderReply?> queryBytes(List<Filter> filters,
       {Set<String> authenticated = const {},
       Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {}}) {
+      Set<String> hideGroupMetadata = const {},
+      bool trackExpiration = true}) {
     if (!active || _inFlight >= workers + queueCap) {
       return Future.value(null);
     }
@@ -205,6 +206,7 @@ class ReaderPool {
       authenticated.toList(),
       hideGroups.toList(),
       hideGroupMetadata.toList(),
+      trackExpiration,
     ]);
     _queue.add(job);
     _startLazily();
@@ -484,6 +486,7 @@ void _reader(List<Object?> args) {
         authenticated: (m[2] as List).cast<String>().toSet(),
         hideGroups: (m[3] as List).cast<String>().toSet(),
         hideGroupMetadata: (m[4] as List).cast<String>().toSet(),
+        trackExpiration: m[5] as bool,
       );
       mainPort.send([
         m[0],

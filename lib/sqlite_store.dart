@@ -395,12 +395,14 @@ class SqliteStore {
           {Set<String> authenticated = const {},
           Set<String> hideGroups = const {},
           Set<String> hideGroupMetadata = const {},
-          int? knownTotalChanges}) =>
+          int? knownTotalChanges,
+          bool trackExpiration = true}) =>
       _queries.queryBytesCold(filters,
           authenticated: authenticated,
           hideGroups: hideGroups,
           hideGroupMetadata: hideGroupMetadata,
-          knownTotalChanges: knownTotalChanges);
+          knownTotalChanges: knownTotalChanges,
+          trackExpiration: trackExpiration);
 
   /// Stores a cold reply in the hot cache under the
   /// database generation from the lookup

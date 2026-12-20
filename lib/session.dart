@@ -248,7 +248,8 @@ class Session {
       final reply = await readerPool.queryBytes(filters,
           authenticated: authenticated,
           hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata);
+          hideGroupMetadata: hideGroupMetadata,
+          trackExpiration: lookup.admit);
       if (reply != null) {
         store.queryBytesCacheStore(lookup.key, lookup.generation, reply.events,
             reply.hasMore, reply.minExpiration,
@@ -266,7 +267,8 @@ class Session {
         authenticated: authenticated,
         hideGroups: hideGroups,
         hideGroupMetadata: hideGroupMetadata,
-        knownTotalChanges: awaited ? null : lookup.generation.$1);
+        knownTotalChanges: awaited ? null : lookup.generation.$1,
+        trackExpiration: lookup.admit);
     store.queryBytesCacheStore(lookup.key, lookup.generation, cold.events,
         cold.hasMore, cold.minExpiration,
         admit: lookup.admit);

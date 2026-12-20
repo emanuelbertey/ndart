@@ -313,7 +313,8 @@ class SqliteQueries {
         authenticated: authenticated,
         hideGroups: hideGroups,
         hideGroupMetadata: hideGroupMetadata,
-        knownTotalChanges: lookup.generation.$1);
+        knownTotalChanges: lookup.generation.$1,
+        trackExpiration: lookup.admit);
     queryBytesCacheStore(
         lookup.key, lookup.generation, r.events, r.hasMore, r.minExpiration,
         admit: lookup.admit);
@@ -387,7 +388,21 @@ class SqliteQueries {
   /// where its purge callback is a no-op: expired events
   /// are filtered in SQL either way, and the physical
   /// purge keeps running on the main isolate's queries
-  /// and counts.
+  /// and counts. [trackExpiration] is false when the
+  /// caller will not store the reply (first sight of the
+  /// key, see _hotGhost): the earliest expiration only
+  /// bounds a cached entry's life, so the column is not
+  /// even selected then, and minExpiration comes back
+  /// null. A single filter without search, tags or
+  /// several kinds also skips created_at: SQL already
+  /// returns it ordered, the final sort never runs, and
+  /// nothing else reads the date. Tag and multi-kind
+  /// shapes keep it because their UNION/GROUP BY
+  /// wrappers order by it in the outer query. Every
+  /// cold latest_100/500 reply paid materializing both
+  /// columns per row (plus a separate expiration pass
+  /// over the rows) for values only the cache admission
+  /// and the multi-filter sort use.
   ({
     List<({String id, Uint8List bytes})> events,
     bool? hasMore,
@@ -396,18 +411,35 @@ class SqliteQueries {
       {Set<String> authenticated = const {},
       Set<String> hideGroups = const {},
       Set<String> hideGroupMetadata = const {},
-      int? knownTotalChanges}) {
+      int? knownTotalChanges,
+      bool trackExpiration = true}) {
+    final single = filters.length == 1 &&
+        searchTerms(filters.single.search).isEmpty &&
+        filters.single.tagFilters.isEmpty &&
+        (filters.single.kinds?.length ?? 0) <= 1;
     final r = _queryWithMore<(String, int, Uint8List)>(filters,
-        columns: 'events.id, events.created_at, $_eventBytes AS text, '
-            'events.expiration',
-        fromRow: (f) => (
-              f.columnAt(0) as String,
-              f.columnAt(1) as int,
-              f.columnAt(2) as Uint8List
-            ),
+        columns: single
+            ? 'events.id, $_eventBytes AS text'
+                '${trackExpiration ? ', events.expiration' : ''}'
+            : 'events.id, events.created_at, $_eventBytes AS text'
+                '${trackExpiration ? ', events.expiration' : ''}',
+        fromRow: single
+            ? (f) => (
+                  f.columnAt(0) as String,
+                  // No date: this shape never reaches
+                  // the final sort (see above).
+                  0,
+                  f.columnAt(1) as Uint8List
+                )
+            : (f) => (
+                  f.columnAt(0) as String,
+                  f.columnAt(1) as int,
+                  f.columnAt(2) as Uint8List
+                ),
         idOf: (e) => e.$1,
         dateOf: (e) => e.$2,
-        expirationOf: (f) => f.columnAt(3) as int?,
+        expirationOf:
+            !trackExpiration ? null : (f) => f.columnAt(single ? 2 : 3) as int?,
         authenticated: authenticated,
         hideGroups: hideGroups,
         hideGroupMetadata: hideGroupMetadata,
@@ -564,9 +596,11 @@ class SqliteQueries {
     // bench against ~154 µs for the raw select read by
     // column index, .tmp/diag11.dart). Rows are read by
     // column index everywhere below: every column list
-    // here starts with events.id, then created_at, then
-    // the payload, and the UNION/GROUP BY wrappers and the
-    // search window preserve that order. With search the
+    // here starts with events.id, then created_at (except
+    // the slim byte shape in queryBytesCold, which no
+    // wrapper path can take), then the payload, and the
+    // UNION/GROUP BY wrappers and the search window
+    // preserve that order. With search the
     // relevance order and the window keep the general path.
     final single =
         filters.length == 1 && searchTerms(filters.single.search).isEmpty;
@@ -865,18 +899,25 @@ class SqliteQueries {
                                   limit + 1,
                                 ],
                         ));
-      if (expirationOf != null) {
-        for (final f in rows) {
+      // One pass over the rows: the earliest expiration
+      // (served rows and the extra one alike) and the
+      // served rows themselves. A separate expiration
+      // pass plus rows.take(limit) walked the result set
+      // twice more per cold reply.
+      final served = rows.length > limit ? limit : rows.length;
+      for (var i = 0; i < rows.length; i++) {
+        final f = rows[i];
+        if (expirationOf != null) {
           final expiration = expirationOf(f);
           if (expiration != null &&
               (minExpiration == null || expiration < minExpiration)) {
             minExpiration = expiration;
           }
         }
-      }
-      for (final f in rows.take(limit)) {
-        final e = fromRow(f);
-        if (single || seen.add(idOf(e))) output.add(e);
+        if (i < served) {
+          final e = fromRow(f);
+          if (single || seen.add(idOf(e))) output.add(e);
+        }
       }
       if (rows.length > limit) extras.add(rows[limit].columnAt(0) as String);
     }
