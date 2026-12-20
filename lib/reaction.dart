@@ -1,6 +1,7 @@
 /// NIP-25 reactions, relay side: kind 7 reacts to a Nostr
-/// event (an `e` tag is required and the last one is the
-/// target; `p` is the author, `a` the coordinate when the
+/// event (an `e` tag is required by the spec and the last
+/// one is the target; `p` is the author, `a` the
+/// coordinate when the
 /// target is addressable, and `k` the reacted-to kind),
 /// while kind 17 reacts to external content (`k` type and
 /// `i` id tags, NIP-73). The content `+` or empty means a
@@ -92,7 +93,16 @@ bool _isNumericKind(String value) {
 /// well formed, and the rejection reason otherwise.
 ///
 /// Kind 7 needs at least one `e` tag holding a hex64 event
-/// id (plus a hex64 pubkey hint when present); any `p` tag
+/// id (plus a hex64 pubkey hint when present) — or, as a
+/// deliberate leniency of this relay, a non-empty `t`
+/// hashtag tag instead: NIP-25 says there MUST always be
+/// an `e` tag and `t` does not substitute it officially,
+/// but some clients and datasets react to a topic with
+/// only `t`, and accepting those breaks nothing (the
+/// event is stored and indexed by its `t` like any
+/// other). With neither `e` nor `t` the reaction is
+/// rejected as before, and a malformed `e` is still
+/// rejected even next to a good `t`. Any `p` tag
 /// must hold a hex64 pubkey, any `a` tag a
 /// `kind:pubkey:d` coordinate, and any `k` tag a
 /// non-negative numeric kind. Kind 17 instead needs
@@ -120,6 +130,7 @@ String? invalidReactionReason(Event event) {
   String? emojiName;
   var emojiBad = false;
   var hasE = false;
+  var hasT = false;
   String? eReason;
   var pBad = false;
   var aBad = false;
@@ -153,6 +164,8 @@ String? invalidReactionReason(Event event) {
                 'hex64 (NIP-25)';
           }
         }
+      case 't':
+        if (t.length >= 2 && t[1].isNotEmpty) hasT = true;
       case 'p':
         if (t.length < 2 || !isLowercaseHex(t[1], 64)) pBad = true;
       case 'a':
@@ -198,11 +211,11 @@ String? invalidReactionReason(Event event) {
     return null;
   }
 
-  // Kind 7: e is required (a MUST in the spec) and hex64;
-  // a pubkey hint (fourth element), when present, is hex64
-  // too.
-  if (!hasE) {
-    return 'invalid: reacción kind 7 sin tag e (NIP-25)';
+  // Kind 7: e is required by the spec (a MUST) and hex64,
+  // with the t-only leniency documented above; a pubkey
+  // hint (fourth element), when present, is hex64 too.
+  if (!hasE && !hasT) {
+    return 'invalid: reacción kind 7 sin tag e ni t (NIP-25)';
   }
   if (eReason != null) return eReason;
   if (pBad) {

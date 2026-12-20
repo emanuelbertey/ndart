@@ -107,8 +107,8 @@ void main() {
     });
     print('reactions to the note: '
         '${r.events.map((e) => e['content']).toList()}');
-    expect(r.events.map((e) => e['id']).toSet(),
-        {like.id, dislike.id, custom.id});
+    expect(
+        r.events.map((e) => e['id']).toSet(), {like.id, dislike.id, custom.id});
     r = await reqUntilEose(reader, 'q-a', {
       'kinds': [7],
       '#a': [coord]
@@ -175,11 +175,30 @@ void main() {
       expect(ok[2], isFalse);
       expect(ok[3], contains('NIP-25'));
     }
+    // Leniency: kind 7 with only a t hashtag (no e) is
+    // accepted and indexed by its t, even though NIP-25
+    // officially requires e. Neither e nor t (the first
+    // broken one above) is still rejected.
+    final topicOnly = Event.create(beto,
+        kind: 7,
+        content: '+',
+        tags: [
+          ['t', 'bitcoin']
+        ],
+        createdAt: now + 14);
+    final okTopic = await publish(cBeto, topicOnly);
+    expect(okTopic[2], isTrue, reason: '$okTopic');
+    r = await reqUntilEose(reader, 'q-t', {
+      'kinds': [7],
+      '#t': ['bitcoin']
+    });
+    expect(r.events.map((e) => e['id']), [topicOnly.id]);
+
     r = await reqUntilEose(reader, 'q-todas', {
       'kinds': [7, 17]
     });
-    expect(r.events, hasLength(5),
-        reason: 'only the 5 valid reactions were stored');
+    expect(r.events, hasLength(6),
+        reason: 'the 5 valid reactions plus the t-only one');
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');
