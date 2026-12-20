@@ -17,6 +17,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
+import 'package:ndart/relay_config.dart';
 import 'package:ndart/sqlite_store.dart';
 import 'package:test/test.dart';
 
@@ -773,6 +774,192 @@ void main() {
       });
     final r = store.queryBytesWithMore([
       Filter({'authors': wanted, 'kinds': [1], 'limit': 50})
+    ]);
+    expect([for (final e in r.events) e.id],
+        [for (final e in all.take(50)) e.id]);
+    expect(r.hasMore, isTrue);
+  });
+
+  // Several kinds or none walk (created_at) testing the
+  // kind per row; no kinds only walks with the private
+  // switch off (gate '1'), a private kind in the list
+  // never walks, and the probe counts only full
+  // author+kind matches. Same brute-force exactness.
+  test('present authors date walk several/no kinds: exact', () async {
+    final dir = await Directory.systemTemp.createTemp('author_walk_multi');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final open = SqliteStore.open(
+        '${dir.path}/relay.db', RelayConfig(privateEvents: false));
+    addTearDown(open.close);
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+    final seeded = <Event>[];
+    void save(Event e) {
+      seeded.add(e);
+      store.save(e);
+    }
+
+    Event tagged(String name, String author, int kind, int createdAt,
+            List<List<String>> tags) =>
+        Event(
+          id: hexOf(name),
+          pubkey: hexOf(author),
+          createdAt: createdAt,
+          kind: kind,
+          tags: tags,
+          content: 'content $name',
+          sig: hexOf('sig-$name') + hexOf('sig2-$name'),
+        );
+
+    // 100 wanted authors over kinds 1/6/7/9735, other
+    // authors around them, an expired wanted note and a
+    // kind-4 DM at the very top.
+    final wanted = [for (var i = 0; i < 100; i++) hexOf('multi-a$i')];
+    const cycle = [1, 6, 7, 9735];
+    for (var i = 0; i < 900; i++) {
+      save(ev('multi-$i', 'multi-a${i % 100}', cycle[(i + i ~/ 100) % 4],
+          1700000000 + i ~/ 3));
+      if (i % 10 == 0) {
+        save(ev('multi-other-$i', 'multi-other-${i % 7}', cycle[i % 4],
+            1700000000 + i ~/ 3));
+      }
+    }
+    save(tagged('multi-expired', 'multi-a0', 1, 1700001000, [
+      ['expiration', '${now - 60}']
+    ]));
+    save(tagged('multi-dm', 'multi-a0', 4, 1700002000, [
+      ['p', wanted[1]]
+    ]));
+
+    List<String> expectedIds(List<String> authors, List<int>? kinds, int limit,
+        {int? since, int? until, bool dmVisible = false}) {
+      final authorSet = authors.toSet();
+      final all = seeded
+          .where((e) =>
+              authorSet.contains(e.pubkey) &&
+              (kinds == null || kinds.contains(e.kind)) &&
+              (dmVisible || e.kind != 4) &&
+              !e.tags.any((t) =>
+                  t.length > 1 &&
+                  t[0] == 'expiration' &&
+                  int.parse(t[1]) < now) &&
+              (since == null || e.createdAt >= since) &&
+              (until == null || e.createdAt <= until))
+          .toList()
+        ..sort((a, b) {
+          final c = b.createdAt.compareTo(a.createdAt);
+          return c != 0 ? c : a.id.compareTo(b.id);
+        });
+      return [for (final e in all.take(limit)) e.id];
+    }
+
+    void check(List<String> authors, List<int>? kinds, int limit,
+        {int? since,
+        int? until,
+        Set<String> authenticated = const {},
+        Set<String> hideGroups = const {},
+        bool dmVisible = false,
+        bool privateOff = false}) {
+      final r = (privateOff ? open : store).queryBytesWithMore([
+        Filter({
+          'authors': authors,
+          if (kinds != null) 'kinds': kinds,
+          'limit': limit,
+          if (since != null) 'since': since,
+          if (until != null) 'until': until,
+        })
+      ], authenticated: authenticated, hideGroups: hideGroups);
+      expect(
+          [for (final e in r.events) e.id],
+          expectedIds(authors, kinds, limit,
+              since: since, until: until, dmVisible: dmVisible));
+      final total = expectedIds(authors, kinds, 100000,
+              since: since, until: until, dmVisible: dmVisible)
+          .length;
+      expect(r.hasMore, total > limit);
+    }
+
+    // Dense several-kinds walk and bounds; the 9735s
+    // and the DM at the top are stepped over.
+    check(wanted, [1, 6, 7], 100);
+    check(wanted, [1, 6, 7], 500);
+    check(wanted, [6, 7], 50);
+    check(wanted, [1, 6, 7], 50, since: 1700000100, until: 1700000150);
+    check(wanted, [1, 6, 7], 50, until: 1700000010);
+    // Sparse and absent decline to picked, same rows.
+    check(
+        [
+          ...wanted.sublist(0, 5),
+          for (var i = 0; i < 65; i++) hexOf('multi-sparse$i')
+        ],
+        [1, 6, 7],
+        50);
+    check(
+        [for (var i = 0; i < 100; i++) hexOf('multi-absent$i')], [1, 6, 7], 50);
+    // A private kind in the list never walks: anonymous
+    // hides the DM, its recipient gets it.
+    check(wanted, [1, 4], 50);
+    check(wanted, [1, 4], 50, authenticated: {wanted[1]}, dmVisible: true);
+    // Hidden groups named: the walk declines, same rows.
+    check(wanted, [1, 6, 7], 50, hideGroups: {hexOf('multi-group')});
+    // No kinds: private on keeps the gate (DM hidden,
+    // picked); private off walks and serves everything
+    // the filter admits, DM included.
+    check(wanted, null, 100);
+    check(wanted, null, 100, privateOff: true, dmVisible: true);
+    check(wanted, null, 500, privateOff: true, dmVisible: true);
+    check(wanted, null, 50,
+        since: 1700000100,
+        until: 1700000150,
+        privateOff: true,
+        dmVisible: true);
+  });
+
+  // Density collapse on the several-kinds walk: newest
+  // are wanted (probe passes), then a long other-author
+  // stretch passes the cap before the cut fills, so the
+  // picked path redoes the reply exactly.
+  test('present authors multi-kind walk cap redo: exact', () async {
+    final dir = await Directory.systemTemp.createTemp('author_walk_mcap');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+
+    final wanted = [for (var i = 0; i < 100; i++) hexOf('mcap-a$i')];
+    final seeded = <Event>[];
+    void save(Event e) {
+      seeded.add(e);
+      store.save(e);
+    }
+
+    const cycle = [1, 6, 7];
+    for (var i = 0; i < 300; i++) {
+      save(
+          ev('mcap-old-$i', 'mcap-a${i % 100}', cycle[i % 3], 1700000000 + i));
+    }
+    for (var i = 0; i < 600; i++) {
+      save(ev('mcap-other-$i', 'mcap-other-${i % 9}', cycle[i % 3],
+          1700001000 + i));
+    }
+    for (var i = 0; i < 40; i++) {
+      save(
+          ev('mcap-new-$i', 'mcap-a${i % 100}', cycle[i % 3], 1700002000 + i));
+    }
+    final all = seeded
+        .where((e) => wanted.contains(e.pubkey) && cycle.contains(e.kind))
+        .toList()
+      ..sort((a, b) {
+        final c = b.createdAt.compareTo(a.createdAt);
+        return c != 0 ? c : a.id.compareTo(b.id);
+      });
+    final r = store.queryBytesWithMore([
+      Filter({
+        'authors': wanted,
+        'kinds': [1, 6, 7],
+        'limit': 50
+      })
     ]);
     expect([for (final e in r.events) e.id],
         [for (final e in all.take(50)) e.id]);
