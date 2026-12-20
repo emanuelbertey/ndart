@@ -642,11 +642,25 @@ class SqliteQueries {
       // accepted cost: a very old until no longer enters
       // through idx_events_created (x500: 0.40 -> 2.45 ms),
       // bounded by the number of authors.
+      // One exact author with at most one kind needs the
+      // same forcing: unforced, the planner walks the
+      // (kind, created_at) index probing the pubkey, so a
+      // feed for an author with few or no events of that
+      // kind scans every event of the kind (13,000 kind-1
+      // events: author absent ~4,256 us, author with 65
+      // events asking limit 10 ~738, against ~24/~64 with
+      // no kind, .tmp/bench_miss2352.dart). With several
+      // kinds the kind branches below keep ruling (each
+      // cuts at limit+1 on its own index), so that shape
+      // is not forced onto the pubkey index; with ids
+      // exactAuthors is already false (sql_query.dart),
+      // leaving the primary key as the entry.
       final authorsByIndex = !byBranches &&
           sqlQuery.terms.isEmpty &&
           sqlQuery.tagLetters.isEmpty &&
           sqlQuery.exactAuthors &&
-          (filter.authors?.length ?? 0) >= 2;
+          ((filter.authors?.length ?? 0) >= 2 ||
+              (filter.kinds?.length ?? 0) <= 1);
       final byKindBranches = !byBranches &&
           !authorsByIndex &&
           sqlQuery.terms.isEmpty &&
