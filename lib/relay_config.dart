@@ -18,7 +18,7 @@ import 'experimental.dart';
 export 'banlist.dart' show normalizeModerationId;
 
 /// The effective relay configuration. The cache defaults add
-/// up to about 464 MB (not counting the output queue, which
+/// up to about 496 MB (not counting the output queue, which
 /// is per connection): lowering everything to about 128 MB
 /// or raising it to GB is just editing the numbers in the
 /// cache section of relay.toml, one MB budget per cache.
@@ -41,6 +41,7 @@ class RelayConfig {
     this.verificationCacheMb = 32,
     this.groupsCacheMb = 128,
     this.countsCacheMb = 16,
+    this.queriesCacheMb = 32,
     this.preparedCacheMb = 16,
     this.outputQueueMb = 16,
     this.sqliteCacheMb = 256,
@@ -114,6 +115,9 @@ class RelayConfig {
 
   /// MB for the count caches.
   final int countsCacheMb;
+
+  /// MB for the hot REQ result cache (sqlite_queries.dart).
+  final int queriesCacheMb;
 
   /// MB for the prepared-statement caches.
   final int preparedCacheMb;
@@ -273,6 +277,9 @@ class RelayConfig {
   /// Byte budget for the count caches.
   int get countBytes => countsCacheMb * _mb;
 
+  /// Byte budget for the hot REQ result cache.
+  int get queryCacheBytes => queriesCacheMb * _mb;
+
   /// Byte budget for the prepared-statement caches.
   int get preparedBytes => preparedCacheMb * _mb;
 
@@ -289,6 +296,7 @@ class RelayConfig {
       verificationCacheMb +
       groupsCacheMb +
       countsCacheMb +
+      queriesCacheMb +
       preparedCacheMb +
       sqliteCacheMb;
 
@@ -308,6 +316,7 @@ class RelayConfig {
     int? verificationCacheMb,
     int? groupsCacheMb,
     int? countsCacheMb,
+    int? queriesCacheMb,
     int? preparedCacheMb,
     int? outputQueueMb,
     int? sqliteCacheMb,
@@ -348,6 +357,7 @@ class RelayConfig {
         verificationCacheMb: verificationCacheMb ?? this.verificationCacheMb,
         groupsCacheMb: groupsCacheMb ?? this.groupsCacheMb,
         countsCacheMb: countsCacheMb ?? this.countsCacheMb,
+        queriesCacheMb: queriesCacheMb ?? this.queriesCacheMb,
         preparedCacheMb: preparedCacheMb ?? this.preparedCacheMb,
         outputQueueMb: outputQueueMb ?? this.outputQueueMb,
         sqliteCacheMb: sqliteCacheMb ?? this.sqliteCacheMb,
@@ -449,6 +459,7 @@ class RelayConfig {
         'verificacion_mb': 'verification_mb',
         'grupos_mb': 'groups_mb',
         'conteos_mb': 'counts_mb',
+        'consultas_mb': 'queries_mb',
         'preparadas_mb': 'prepared_mb',
         'cola_salida_mb': 'output_queue_mb',
       },
@@ -704,6 +715,7 @@ class RelayConfig {
           entero('cache', 'verification_mb', c.verificationCacheMb, min: 1),
       groupsCacheMb: entero('cache', 'groups_mb', c.groupsCacheMb, min: 1),
       countsCacheMb: entero('cache', 'counts_mb', c.countsCacheMb, min: 1),
+      queriesCacheMb: entero('cache', 'queries_mb', c.queriesCacheMb, min: 1),
       preparedCacheMb:
           entero('cache', 'prepared_mb', c.preparedCacheMb, min: 1),
       outputQueueMb:
@@ -766,6 +778,7 @@ class RelayConfig {
         'verification_mb',
         'groups_mb',
         'counts_mb',
+        'queries_mb',
         'prepared_mb',
         'output_queue_mb',
         'sqlite_mb'
@@ -828,6 +841,7 @@ class RelayConfig {
         verificationCacheMb: parte(base.verificationCacheMb),
         groupsCacheMb: parte(base.groupsCacheMb),
         countsCacheMb: parte(base.countsCacheMb),
+        queriesCacheMb: parte(base.queriesCacheMb),
         preparedCacheMb: parte(base.preparedCacheMb),
         sqliteCacheMb: parte(base.sqliteCacheMb),
         outputQueueMb: (total / 32).round().clamp(1, 64),

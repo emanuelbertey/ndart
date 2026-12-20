@@ -3,10 +3,12 @@
 /// `more` hint without counting everything.
 library;
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'cache_lru.dart';
 import 'search.dart';
 import 'relay_config.dart';
 import 'sql_query.dart';
@@ -61,6 +63,55 @@ class SqliteQueries {
   final SearchWindow _window;
   final int Function([int?, int?]) _purgeExpired;
 
+  // Hot REQ result cache for queryBytesWithMore: the same
+  // filters with the same gates repeat constantly (every
+  // client opening the same feed), and re-running the query
+  // was most of a latest_100/latest_500 reply (~240/~1,160
+  // us in process against Magnitude's in-memory answers,
+  // .tmp/bench_marcas.dart). An entry is valid only while
+  // the database generation (total_changes, data_version,
+  // as in the count cache) is unchanged -- any insert,
+  // deletion, replacement, vanish, moderation or purge on
+  // any path invalidates it, so a cached reply can never
+  // outlive a write -- and while none of the served events
+  // (nor the extra row behind the `more` hint) has expired
+  // (NIP-40): the entry keeps their earliest expiration and
+  // is dropped once the clock passes it. The key carries
+  // the filters plus the authenticated pubkeys and hidden
+  // groups, so a private or group-gated reply is only ever
+  // served to the same gate set that produced it. Bounded
+  // by queries_mb with LRU eviction by bytes; a single
+  // reply over an eighth of the budget is not stored, so
+  // one huge result cannot evict everything else. The
+  // stored list is copied on a hit (the handler trims its
+  // own copy); the event bytes are shared and never
+  // mutated (assembleEventMessage copies them).
+  late final _hotCache = CacheLruBytes<
+      String,
+      ({
+        int changes,
+        int version,
+        int? minExpiration,
+        bool? hasMore,
+        List<({String id, Uint8List bytes})> events,
+        int bytesTotal,
+      })>(
+    byteBudget: config.queryCacheBytes,
+    estimateBytes: (key, v) =>
+        key.length + v.bytesTotal + v.events.length * 80 + 64,
+  );
+
+  (int, int) _generation() => (
+        _prepared
+            .selectPrepared('SELECT total_changes() AS t', const [])
+            .first
+            .columnAt(0) as int,
+        _prepared
+            .selectPrepared('PRAGMA data_version', const [])
+            .first
+            .columnAt(0) as int,
+      );
+
   /// Queries with [filters], all in SQL: one indexed SELECT
   /// per filter with its own limit (NIP-01), deduplication
   /// across filters and a final order of created_at
@@ -90,18 +141,20 @@ class SqliteQueries {
   /// but matches may exist); then the handler falls back to
   /// an exact count.
   ({List<Event> events, bool? hasMore}) queryWithMore(List<Filter> filters,
-          {Set<String> authenticated = const {},
-          Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) =>
-      _queryWithMore(filters,
-          columns: 'events.id, events.pubkey, events.created_at, '
-              'events.kind, events.tags, events.content, events.sig',
-          fromRow: eventFromRow,
-          idOf: (e) => e.id,
-          dateOf: (e) => e.createdAt,
-          authenticated: authenticated,
-          hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata);
+      {Set<String> authenticated = const {},
+      Set<String> hideGroups = const {},
+      Set<String> hideGroupMetadata = const {}}) {
+    final r = _queryWithMore(filters,
+        columns: 'events.id, events.pubkey, events.created_at, '
+            'events.kind, events.tags, events.content, events.sig',
+        fromRow: eventFromRow,
+        idOf: (e) => e.id,
+        dateOf: (e) => e.createdAt,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata);
+    return (events: r.events, hasMore: r.hasMore);
+  }
 
   /// Like [queryWithMore] but returns each event's JSON
   /// pre-serialized in the `raw` column (see [_eventJson]).
@@ -148,8 +201,52 @@ class SqliteQueries {
           {Set<String> authenticated = const {},
           Set<String> hideGroups = const {},
           Set<String> hideGroupMetadata = const {}}) {
+    // Materialize the hidden-groups table before reading
+    // the generation: applying a changed set writes to it,
+    // and that write must not invalidate the entry this
+    // very query is about to look up (same reason as in
+    // the count cache).
+    _gates.groupsGate(hideGroups, hideGroupMetadata);
+    final key = jsonEncode([
+      [
+        for (final f in filters)
+          [
+            f.ids,
+            f.authors,
+            f.kinds,
+            f.since,
+            f.until,
+            f.limit,
+            f.search,
+            [
+              for (final letter in f.tagFilters.keys.toList()..sort())
+                [letter, f.tagFilters[letter]],
+            ],
+          ],
+      ],
+      authenticated.toList()..sort(),
+      hideGroups.toList()..sort(),
+      hideGroupMetadata.toList()..sort(),
+    ]);
+    final (changes, version) = _generation();
+    final cached = _hotCache[key];
+    if (cached != null &&
+        cached.changes == changes &&
+        cached.version == version &&
+        (cached.minExpiration == null ||
+            DateTime.now().millisecondsSinceEpoch ~/ 1000 <=
+                cached.minExpiration!)) {
+      // No purge on a hit: the generation proves nothing
+      // was written since the reply was computed and the
+      // expiration bound proves none of it has expired, so
+      // the reply is byte-identical to a fresh query;
+      // expired-row cleanup still runs on every uncached
+      // query and count.
+      return (events: List.of(cached.events), hasMore: cached.hasMore);
+    }
     final r = _queryWithMore<(String, int, Uint8List)>(filters,
-        columns: 'events.id, events.created_at, $_eventBytes AS text',
+        columns: 'events.id, events.created_at, $_eventBytes AS text, '
+            'events.expiration',
         fromRow: (f) => (
               f.columnAt(0) as String,
               f.columnAt(1) as int,
@@ -157,13 +254,31 @@ class SqliteQueries {
             ),
         idOf: (e) => e.$1,
         dateOf: (e) => e.$2,
+        expirationOf: (f) => f.columnAt(3) as int?,
         authenticated: authenticated,
         hideGroups: hideGroups,
         hideGroupMetadata: hideGroupMetadata);
-    return (
-      events: [for (final e in r.events) (id: e.$1, bytes: e.$3)],
-      hasMore: r.hasMore
-    );
+    final events = [for (final e in r.events) (id: e.$1, bytes: e.$3)];
+    var bytesTotal = 0;
+    for (final e in events) {
+      bytesTotal += e.bytes.length;
+    }
+    if (bytesTotal <= config.queryCacheBytes ~/ 8) {
+      // Generation re-read after the query: the expired
+      // purge inside it may have written, and everything
+      // here is synchronous, so this is the exact state
+      // the reply was computed from.
+      final (afterChanges, afterVersion) = _generation();
+      _hotCache.save(key, (
+        changes: afterChanges,
+        version: afterVersion,
+        minExpiration: r.minExpiration,
+        hasMore: r.hasMore,
+        events: events,
+        bytesTotal: bytesTotal,
+      ));
+    }
+    return (events: List.of(events), hasMore: r.hasMore);
   }
 
   /// Which of [ids] still exist and have not expired
@@ -236,11 +351,17 @@ class SqliteQueries {
     return {for (final f in rows) f.columnAt(0) as String: f.columnAt(1) as T};
   }
 
-  ({List<T> events, bool? hasMore}) _queryWithMore<T>(List<Filter> filters,
+  // minExpiration is the earliest NIP-40 expiration among
+  // the served rows and each filter's extra row (the one
+  // behind hasMore), or null when none expires; only the
+  // hot cache reads it, through expirationOf.
+  ({List<T> events, bool? hasMore, int? minExpiration}) _queryWithMore<T>(
+      List<Filter> filters,
       {required String columns,
       required T Function(Row) fromRow,
       required String Function(T) idOf,
       required int Function(T) dateOf,
+      int? Function(Row)? expirationOf,
       Set<String> authenticated = const {},
       Set<String> hideGroups = const {},
       Set<String> hideGroupMetadata = const {}}) {
@@ -272,6 +393,7 @@ class SqliteQueries {
     final output = <T>[];
     final extras = <String>{};
     var uncertain = false;
+    int? minExpiration;
     for (final filter in filters) {
       if (filter.limit != null && filter.limit! <= 0) {
         uncertain = true;
@@ -548,6 +670,15 @@ class SqliteQueries {
                                   limit + 1,
                                 ],
                         ));
+      if (expirationOf != null) {
+        for (final f in rows) {
+          final expiration = expirationOf(f);
+          if (expiration != null &&
+              (minExpiration == null || expiration < minExpiration)) {
+            minExpiration = expiration;
+          }
+        }
+      }
       for (final f in rows.take(limit)) {
         final e = fromRow(f);
         if (single || seen.add(idOf(e))) output.add(e);
@@ -568,6 +699,6 @@ class SqliteQueries {
     } else {
       hasMore = false;
     }
-    return (events: output, hasMore: hasMore);
+    return (events: output, hasMore: hasMore, minExpiration: minExpiration);
   }
 }

@@ -1,0 +1,176 @@
+/// The hot REQ result cache (queryBytesWithMore) must serve
+/// byte-identical replies while nothing is written, and
+/// never a stale one: any insert, deletion or replacement
+/// invalidates it (database generation), a private or
+/// group-gated reply is only served to the same gate set
+/// that produced it, and a reply whose events (or the extra
+/// row behind the `more` hint) expire is dropped once the
+/// clock passes their earliest expiration.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:ndart/event.dart';
+import 'package:ndart/filter.dart';
+import 'package:ndart/sqlite_store.dart';
+import 'package:test/test.dart';
+
+String hexOf(String s) => sha256.convert(utf8.encode(s)).toString();
+
+Event ev(String name,
+        {String? author,
+        int kind = 1,
+        int createdAt = 1700000000,
+        List<List<String>> tags = const []}) =>
+    Event(
+      id: hexOf(name),
+      pubkey: author ?? hexOf('author-hot'),
+      createdAt: createdAt,
+      kind: kind,
+      tags: tags,
+      content: 'content $name',
+      sig: hexOf('sig-$name') + hexOf('sig2-$name'),
+    );
+
+void main() {
+  test('hot cache: identical repeat, invalidated by every write', () async {
+    final dir = await Directory.systemTemp.createTemp('hot_cache');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final filter = Filter({
+      'kinds': [1],
+      'limit': 10,
+    });
+
+    store.save(ev('one', createdAt: 1700000001));
+    store.save(ev('two', createdAt: 1700000002));
+    final first = store.queryBytesWithMore([filter]);
+    final repeat = store.queryBytesWithMore([filter]);
+    expect([for (final e in repeat.events) e.id],
+        [for (final e in first.events) e.id]);
+    expect(repeat.hasMore, first.hasMore);
+    expect([for (final e in repeat.events) utf8.decode(e.bytes)],
+        [for (final e in first.events) utf8.decode(e.bytes)]);
+
+    // Insert: the next identical query must see the new
+    // event, not the cached reply.
+    store.save(ev('three', createdAt: 1700000003));
+    final afterInsert = store.queryBytesWithMore([filter]);
+    expect(afterInsert.events.first.id, hexOf('three'));
+    expect(afterInsert.events, hasLength(3));
+
+    // Deletion (NIP-09 kind 5 by the author): gone from the
+    // next identical query.
+    expect(
+        store.applyDeletion(
+            ev('delete-three', kind: 5, createdAt: 1700000004, tags: [
+          ['e', hexOf('three')]
+        ])),
+        isNull);
+    final afterDelete = store.queryBytesWithMore([filter]);
+    expect([for (final e in afterDelete.events) e.id],
+        isNot(contains(hexOf('three'))));
+
+    // Replacement (kind 0): the newer profile replaces the
+    // cached one.
+    final profile = Filter({
+      'kinds': [0],
+      'limit': 10,
+    });
+    store.save(ev('profile-old', kind: 0, createdAt: 1700000010));
+    expect(store.queryBytesWithMore([profile]).events.single.id,
+        hexOf('profile-old'));
+    store.save(ev('profile-new', kind: 0, createdAt: 1700000011));
+    expect(store.queryBytesWithMore([profile]).events.single.id,
+        hexOf('profile-new'));
+  });
+
+  test('hot cache: private and group replies never cross gates', () async {
+    final dir = await Directory.systemTemp.createTemp('hot_cache_gates');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final recipient = hexOf('recipient-hot');
+    store.save(ev('wrap-hot', kind: 1059, createdAt: 1700000100, tags: [
+      ['p', recipient]
+    ]));
+    final wraps = Filter({
+      'kinds': [1059],
+      'limit': 10,
+    });
+    // Authenticated first (caches the wrap), anonymous after
+    // must not receive it from the cache.
+    expect(store.queryBytesWithMore([wraps], authenticated: {recipient}).events,
+        hasLength(1));
+    expect(store.queryBytesWithMore([wraps]).events, isEmpty);
+    expect(
+        store.queryBytesWithMore([wraps],
+            authenticated: {hexOf('someone-else')}).events,
+        isEmpty);
+    // And the recipient still gets it (its own entry).
+    expect(store.queryBytesWithMore([wraps], authenticated: {recipient}).events,
+        hasLength(1));
+
+    // Hidden NIP-29 group: visible with no hidden set,
+    // hidden with the group in the set, in both orders.
+    store.save(ev('group-msg', kind: 9, createdAt: 1700000200, tags: [
+      ['h', 'group-hot']
+    ]));
+    final group = Filter({
+      'kinds': [9],
+      'limit': 10,
+    });
+    expect(store.queryBytesWithMore([group]).events, hasLength(1));
+    expect(store.queryBytesWithMore([group], hideGroups: {'group-hot'}).events,
+        isEmpty);
+    expect(store.queryBytesWithMore([group]).events, hasLength(1));
+  });
+
+  test('hot cache: reply dropped once its events expire', () async {
+    final dir = await Directory.systemTemp.createTemp('hot_cache_exp');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    // Newest expires in 1 s; the one behind it is the extra
+    // row for limit 1... both orders matter: with limit 1
+    // the served event expires, with limit 2 both are
+    // served. A second pair checks the extra row alone:
+    // served event never expires, extra expires in 1 s, so
+    // hasMore must flip to false after the clock passes.
+    store.save(ev('expiring', createdAt: now, tags: [
+      ['expiration', '${now + 1}']
+    ]));
+    store.save(ev('stable', createdAt: now - 10));
+    final one = Filter({
+      'kinds': [1],
+      'limit': 1,
+    });
+    // Extra-row-only expiry (kind 7): the served event
+    // never expires, the row behind hasMore does.
+    store.save(ev('extra-expiring', kind: 7, createdAt: now - 20, tags: [
+      ['expiration', '${now + 1}']
+    ]));
+    store.save(ev('extra-stable', kind: 7, createdAt: now - 10));
+    final seven = Filter({
+      'kinds': [7],
+      'limit': 1,
+    });
+    final sevenBefore = store.queryBytesWithMore([seven]);
+    expect(sevenBefore.events.single.id, hexOf('extra-stable'));
+    expect(sevenBefore.hasMore, isTrue);
+    final before = store.queryBytesWithMore([one]);
+    expect(before.events.single.id, hexOf('expiring'));
+    expect(before.hasMore, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 2300));
+    final after = store.queryBytesWithMore([one]);
+    expect(after.events.single.id, hexOf('stable'));
+    expect(after.hasMore, isFalse);
+    final sevenAfter = store.queryBytesWithMore([seven]);
+    expect(sevenAfter.events.single.id, hexOf('extra-stable'));
+    expect(sevenAfter.hasMore, isFalse);
+  });
+}

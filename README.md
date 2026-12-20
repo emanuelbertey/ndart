@@ -120,7 +120,7 @@ Sections:
   (verification, groups, counts, prepared statements, output
   queue per connection, SQLite page cache). Each cache evicts
   its oldest entries (LRU by estimated bytes) independently.
-  Defaults total 464 MB of shared caches; lower everything to
+  Defaults total 496 MB of shared caches; lower everything to
   ~128 MB or raise it to gigabytes by editing the numbers.
 - `[limits]` — message size, subscriptions, filters, values
   per filter, query limit, tags per event, connections per IP
@@ -167,6 +167,7 @@ url = "wss://relay.example.com"
 verification_mb = 32
 groups_mb = 128
 counts_mb = 16
+queries_mb = 32
 prepared_mb = 16
 output_queue_mb = 16
 sqlite_mb = 256
