@@ -113,8 +113,11 @@ class SqliteQueries {
       Set<String> hideGroupMetadata = const {}}) {
     final r = _queryWithMore<(String, int, String)>(filters,
         columns: 'events.id, events.created_at, $_eventJson AS text',
-        fromRow: (f) =>
-            (f['id'] as String, f['created_at'] as int, f['text'] as String),
+        fromRow: (f) => (
+              f.columnAt(0) as String,
+              f.columnAt(1) as int,
+              f.columnAt(2) as String
+            ),
         idOf: (e) => e.$1,
         dateOf: (e) => e.$2,
         authenticated: authenticated,
@@ -144,8 +147,11 @@ class SqliteQueries {
           Set<String> hideGroupMetadata = const {}}) {
     final r = _queryWithMore<(String, int, Uint8List)>(filters,
         columns: 'events.id, events.created_at, $_eventBytes AS text',
-        fromRow: (f) =>
-            (f['id'] as String, f['created_at'] as int, f['text'] as Uint8List),
+        fromRow: (f) => (
+              f.columnAt(0) as String,
+              f.columnAt(1) as int,
+              f.columnAt(2) as Uint8List
+            ),
         idOf: (e) => e.$1,
         dateOf: (e) => e.$2,
         authenticated: authenticated,
@@ -170,7 +176,7 @@ class SqliteQueries {
         'WHERE events.id IN ($placeholders) '
         'AND (events.expiration IS NULL OR events.expiration >= ?)',
         [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);
-    return {for (final f in rows) f['id'] as String};
+    return {for (final f in rows) f.columnAt(0) as String};
   }
 
   /// Like [queryTextsWithMore] but only the ids, in the
@@ -186,7 +192,7 @@ class SqliteQueries {
       Set<String> hideGroupMetadata = const {}}) {
     final r = _queryWithMore<(String, int)>(filters,
         columns: 'events.id, events.created_at',
-        fromRow: (f) => (f['id'] as String, f['created_at'] as int),
+        fromRow: (f) => (f.columnAt(0) as String, f.columnAt(1) as int),
         idOf: (e) => e.$1,
         dateOf: (e) => e.$2,
         authenticated: authenticated,
@@ -224,7 +230,7 @@ class SqliteQueries {
         'FROM events WHERE events.id IN ($placeholders) '
         'AND (events.expiration IS NULL OR events.expiration >= ?)',
         [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);
-    return {for (final f in rows) f['id'] as String: f['text'] as T};
+    return {for (final f in rows) f.columnAt(0) as String: f.columnAt(1) as T};
   }
 
   ({List<T> events, bool? hasMore}) _queryWithMore<T>(List<Filter> filters,
@@ -240,6 +246,25 @@ class SqliteQueries {
     // expiration (sql_query.dart, limits.dart
     // expiredPurgeBatch).
     _purgeExpired(null, expiredPurgeBatch);
+    // One filter without search: every SQL path below
+    // returns each event once (tag/kind branches GROUP BY
+    // id, the driving tag letter and the single-value
+    // probes hit the event_tags primary key, multi-value
+    // letters are EXISTS, the FTS join is one row per
+    // event) already ordered by created_at descending, id
+    // ascending, so the dedup set and the final sort only
+    // re-proved what SQL guaranteed — together with the
+    // by-name row reads they were most of the Dart overhead
+    // over the raw query (latest_100 ~343 µs in the marcas
+    // bench against ~154 µs for the raw select read by
+    // column index, .tmp/diag11.dart). Rows are read by
+    // column index everywhere below: every column list
+    // here starts with events.id, then created_at, then
+    // the payload, and the UNION/GROUP BY wrappers and the
+    // search window preserve that order. With search the
+    // relevance order and the window keep the general path.
+    final single =
+        filters.length == 1 && searchTerms(filters.single.search).isEmpty;
     final seen = <String>{};
     final output = <T>[];
     final extras = <String>{};
@@ -522,18 +547,18 @@ class SqliteQueries {
                         ));
       for (final f in rows.take(limit)) {
         final e = fromRow(f);
-        if (seen.add(idOf(e))) output.add(e);
+        if (single || seen.add(idOf(e))) output.add(e);
       }
-      if (rows.length > limit) extras.add(rows[limit]['id'] as String);
+      if (rows.length > limit) extras.add(rows[limit].columnAt(0) as String);
     }
-    if (!filters.any((f) => searchTerms(f.search).isNotEmpty)) {
+    if (!single && !filters.any((f) => searchTerms(f.search).isNotEmpty)) {
       output.sort((a, b) {
         final c = dateOf(b).compareTo(dateOf(a));
         return c != 0 ? c : idOf(a).compareTo(idOf(b));
       });
     }
     final bool? hasMore;
-    if (extras.any((id) => !seen.contains(id))) {
+    if (single ? extras.isNotEmpty : extras.any((id) => !seen.contains(id))) {
       hasMore = true;
     } else if (extras.isNotEmpty || uncertain) {
       hasMore = null;
