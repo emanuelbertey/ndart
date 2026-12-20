@@ -35,6 +35,31 @@ const _eventJson = 'CASE WHEN events.raw IS NOT NULL '
 const _eventBytes = 'CASE WHEN events.raw IS NOT NULL '
     'THEN events.raw ELSE CAST($storedEventJsonSql AS BLOB) END';
 
+/// The event id inside its assembled JSON bytes: the
+/// printf (and the stored `raw`) always starts
+/// `{"id":"<id>",...`, so the id is the text between the
+/// quote at byte 6 and the next quote. The slim cold
+/// shape reads it from there instead of selecting the id
+/// column: materializing a 64-char TEXT column per row
+/// through the FFI cost ~35 us at limit 100 and ~130 at
+/// 500 of a ~214/~1,022 us raw select, against ~7/~12
+/// for extracting it from bytes already in hand
+/// (.tmp/bench_sql.dart, 13,000 events, varied until,
+/// sink identical). A stored id of another length (a row
+/// written directly, bypassing validation) falls back to
+/// scanning for the closing quote, so the id returned is
+/// still the one the JSON carries.
+String _idFromEventBytes(Uint8List bytes) {
+  if (bytes.length > 72 && bytes[71] == 0x22) {
+    return String.fromCharCodes(bytes, 7, 71);
+  }
+  var end = 7;
+  while (end < bytes.length && bytes[end] != 0x22) {
+    end++;
+  }
+  return String.fromCharCodes(bytes, 7, end);
+}
+
 /// Runs filtered event queries against the SQLite store.
 ///
 /// Each filter becomes one indexed SELECT with its own limit;
@@ -422,7 +447,12 @@ class SqliteQueries {
   /// cold latest_100/500 reply paid materializing both
   /// columns per row (plus a separate expiration pass
   /// over the rows) for values only the cache admission
-  /// and the multi-filter sort use.
+  /// and the multi-filter sort use. That same slim shape
+  /// also skips the id column and reads each id out of
+  /// the assembled bytes (see [_idFromEventBytes]): the
+  /// wrappers need the id column for their GROUP BY, the
+  /// slim shape has no wrapper, no dedup and no sort, so
+  /// nothing in SQL or Dart needs it as a column.
   ({
     List<({String id, Uint8List bytes})> events,
     bool? hasMore,
@@ -439,18 +469,21 @@ class SqliteQueries {
         (filters.single.kinds?.length ?? 0) <= 1;
     final r = _queryWithMore<(String, int, Uint8List)>(filters,
         columns: single
-            ? 'events.id, $_eventBytes AS text'
+            ? '$_eventBytes AS text'
                 '${trackExpiration ? ', events.expiration' : ''}'
             : 'events.id, events.created_at, $_eventBytes AS text'
                 '${trackExpiration ? ', events.expiration' : ''}',
         fromRow: single
-            ? (f) => (
-                  f.columnAt(0) as String,
+            ? (f) {
+                final bytes = f.columnAt(0) as Uint8List;
+                return (
+                  _idFromEventBytes(bytes),
                   // No date: this shape never reaches
                   // the final sort (see above).
                   0,
-                  f.columnAt(1) as Uint8List
-                )
+                  bytes
+                );
+              }
             : (f) => (
                   f.columnAt(0) as String,
                   f.columnAt(1) as int,
@@ -458,8 +491,14 @@ class SqliteQueries {
                 ),
         idOf: (e) => e.$1,
         dateOf: (e) => e.$2,
+        // The extra row behind hasMore: its id comes out
+        // of its bytes on the slim shape, which selects
+        // no id column.
+        extraIdOf: single
+            ? (f) => _idFromEventBytes(f.columnAt(0) as Uint8List)
+            : null,
         expirationOf:
-            !trackExpiration ? null : (f) => f.columnAt(single ? 2 : 3) as int?,
+            !trackExpiration ? null : (f) => f.columnAt(single ? 1 : 3) as int?,
         authenticated: authenticated,
         hideGroups: hideGroups,
         hideGroupMetadata: hideGroupMetadata,
@@ -591,6 +630,7 @@ class SqliteQueries {
       required T Function(Row) fromRow,
       required String Function(T) idOf,
       required int Function(T) dateOf,
+      String Function(Row)? extraIdOf,
       int? Function(Row)? expirationOf,
       Set<String> authenticated = const {},
       Set<String> hideGroups = const {},
@@ -616,9 +656,11 @@ class SqliteQueries {
     // bench against ~154 µs for the raw select read by
     // column index, .tmp/diag11.dart). Rows are read by
     // column index everywhere below: every column list
-    // here starts with events.id, then created_at (except
-    // the slim byte shape in queryBytesCold, which no
-    // wrapper path can take), then the payload, and the
+    // here starts with events.id, then created_at, then
+    // the payload (except the slim byte shape in
+    // queryBytesCold, which selects only the payload --
+    // no wrapper path can take it, and its extra row's
+    // id comes through extraIdOf), and the
     // UNION/GROUP BY wrappers and the search window
     // preserve that order. With search the
     // relevance order and the window keep the general path.
@@ -939,7 +981,10 @@ class SqliteQueries {
           if (single || seen.add(idOf(e))) output.add(e);
         }
       }
-      if (rows.length > limit) extras.add(rows[limit].columnAt(0) as String);
+      if (rows.length > limit) {
+        extras.add(
+            extraIdOf?.call(rows[limit]) ?? rows[limit].columnAt(0) as String);
+      }
     }
     if (!single && !filters.any((f) => searchTerms(f.search).isNotEmpty)) {
       output.sort((a, b) {

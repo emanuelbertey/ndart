@@ -354,6 +354,19 @@ void main() {
     expect([for (final e in untracked.events) utf8.decode(e.bytes)],
         [for (final e in tracked.events) utf8.decode(e.bytes)]);
     expect(untracked.hasMore, tracked.hasMore);
+    // The slim shape selects no id column: each id is
+    // read out of the assembled bytes, and the extra
+    // row behind hasMore the same way.
+    expect([for (final e in tracked.events) e.id],
+        [hexOf('expiring'), hexOf('plain')]);
+    final one = store.queryBytesCold([
+      Filter({
+        'kinds': [1],
+        'limit': 1,
+      })
+    ], trackExpiration: false);
+    expect(one.events.single.id, hexOf('expiring'));
+    expect(one.hasMore, isTrue);
 
     // Shapes whose UNION/GROUP BY wrappers order by
     // created_at in the outer query (several kinds,
