@@ -16,6 +16,7 @@ import 'package:crypto/crypto.dart';
 import 'package:ndart/database_encryption.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
+import 'package:ndart/relay_config.dart';
 import 'package:ndart/session.dart';
 import 'package:ndart/sqlite_store.dart';
 import 'package:test/test.dart';
@@ -213,6 +214,53 @@ void main() {
             .single
             .id,
         hexOf('secret'));
+  });
+
+  test('lone asker stays on main, second asker dispatches', () async {
+    final dir = await Directory.systemTemp.createTemp('reader_pool');
+    addTearDown(() => dir.delete(recursive: true));
+    // Hot cache off: every query here must be cold, or a
+    // hit would never reach the dispatch decision.
+    const config = RelayConfig(queriesCacheMb: 0);
+    final store = SqliteStore.open('${dir.path}/relay.db', config);
+    addTearDown(store.close);
+    for (var i = 0; i < 60; i++) {
+      store.save(ev('ask-$i', createdAt: 1700000000 + i));
+    }
+    final session = Session(store,
+        verificationWorkers: 0, readerWorkers: 2, config: config);
+    addTearDown(session.readerPool.close);
+    await session.readerPool.start();
+    expect(session.readerPool.ready, 2);
+    final filter = Filter({
+      'kinds': [1],
+      'limit': 100
+    });
+    final a = Object();
+    final b = Object();
+
+    // One connection asking alone: no reader job is ever
+    // queued, the reply is the main isolate's, identical.
+    final lone =
+        await session.reqQueryBytes([filter], totalLimit: 100, asker: a);
+    expect(session.readerPool.inFlight, 0);
+    expect(lone.events, hasLength(60));
+    final loneAgain =
+        await session.reqQueryBytes([filter], totalLimit: 100, asker: a);
+    expect(session.readerPool.inFlight, 0);
+    expect([for (final e in loneAgain.events) e.id],
+        [for (final e in lone.events) e.id]);
+
+    // A second distinct asker inside the window: the
+    // query dispatches to a reader (in flight before any
+    // await) and still answers identically.
+    final pending = session.reqQueryBytes([filter], totalLimit: 100, asker: b);
+    expect(session.readerPool.inFlight, 1);
+    final shared = await pending;
+    expect([for (final e in shared.events) e.id],
+        [for (final e in lone.events) e.id]);
+    expect([for (final e in shared.events) utf8.decode(e.bytes)],
+        [for (final e in lone.events) utf8.decode(e.bytes)]);
   });
 
   test('REQ over WebSocket with readers active', () async {

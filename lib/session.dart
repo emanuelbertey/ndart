@@ -132,23 +132,63 @@ class Session {
   /// the main isolate.
   final ReaderPool readerPool;
 
+  /// Connections that asked a cold large REQ recently,
+  /// by identity, with the ask time on [_askClock]: the
+  /// dispatch signal for [reqQueryBytes]. Pruned to the
+  /// window on every cold large query, so it holds at
+  /// most the connections asking right now.
+  final _recentAskers = <Object, int>{};
+  final _askClock = Stopwatch()..start();
+
+  /// How long a cold large REQ counts as "asking now"
+  /// for the reader dispatch decision.
+  static const _askerWindowMicros = 25000;
+
+  /// Whether a cold large REQ from [asker] is worth the
+  /// isolate round trip: yes when another distinct
+  /// connection asked one within the window (several
+  /// asking at once is where the readers win) or a
+  /// reader query is already in flight (a pipelining
+  /// connection overlaps its own). A lone active asker
+  /// stays on the main isolate, which measured faster
+  /// than the round trip (latest_100 ~360 against ~404
+  /// us, latest_500 ~1,739 against ~2,089, tag ~464
+  /// against ~552, .tmp/bench_readers.dart); arrival
+  /// spacing alone cannot tell that case from many
+  /// connections serialized on the main isolate, since
+  /// a main-isolate query blocks the event loop either
+  /// way, so the signal is distinct askers. A null
+  /// [asker] (no connection identity) always dispatches,
+  /// as before this gate.
+  bool _worthDispatch(Object? asker) {
+    if (asker == null) return true;
+    final now = _askClock.elapsedMicroseconds;
+    _recentAskers[asker] = now;
+    _recentAskers.removeWhere((_, at) => now - at > _askerWindowMicros);
+    return readerPool.inFlight > 0 || _recentAskers.length >= 2;
+  }
+
   /// One single-query REQ reply (ids and JSON bytes with
   /// the `more` hint, as `SqliteStore.queryBytesWithMore`):
   /// the hot cache is checked here first and a hit never
   /// leaves the main isolate; a cold reply with a total
   /// limit of at least [readerDispatchMinLimit] goes to a
-  /// reader isolate when the pool can take it, so several
-  /// connections asking at once run their SQLite and JSON
-  /// assembly in parallel instead of serializing behind
-  /// each other and behind WebSocket/EVENT handling.
-  /// Small replies and every pool fallback (no file,
-  /// encrypted database, full queue, dead reader) run on
-  /// the main isolate exactly as before. Either way the
-  /// reply is offered to the hot cache, which stores it
-  /// only if no write landed while it was computed.
+  /// reader isolate when the pool can take it and
+  /// [_worthDispatch] says the round trip pays, so
+  /// several connections asking at once run their SQLite
+  /// and JSON assembly in parallel instead of serializing
+  /// behind each other and behind WebSocket/EVENT
+  /// handling, while a lone asker keeps the faster
+  /// main-isolate path. Small replies and every pool
+  /// fallback (no file, encrypted database, full queue,
+  /// dead reader) run on the main isolate exactly as
+  /// before. Either way the reply is offered to the hot
+  /// cache, which stores it only if no write landed
+  /// while it was computed.
   Future<({List<({String id, Uint8List bytes})> events, bool? hasMore})>
       reqQueryBytes(List<Filter> filters,
           {required int totalLimit,
+          Object? asker,
           Set<String> authenticated = const {},
           Set<String> hideGroups = const {},
           Set<String> hideGroupMetadata = const {}}) async {
@@ -158,7 +198,7 @@ class Session {
         hideGroupMetadata: hideGroupMetadata);
     final hit = lookup.hit;
     if (hit != null) return hit;
-    if (totalLimit >= readerDispatchMinLimit) {
+    if (totalLimit >= readerDispatchMinLimit && _worthDispatch(asker)) {
       final reply = await readerPool.queryBytes(filters,
           authenticated: authenticated,
           hideGroups: hideGroups,

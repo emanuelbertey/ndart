@@ -203,6 +203,7 @@ Future<void> handleReq(
       // (reader_pool.dart, session.reqQueryBytes).
       final r = await session.reqQueryBytes(filters,
           totalLimit: totalLimit,
+          asker: ws,
           authenticated: authenticated,
           hideGroups: hidden.messages,
           hideGroupMetadata: hidden.metadata);
