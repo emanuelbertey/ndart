@@ -290,7 +290,7 @@ void main() {
 
     // The top of the picked ids range: 800 ids, most of
     // them absent, cut at 100. The inner query probes the
-    // primary key per wanted id (forced INDEXED BY)
+    // primary key per wanted id (json_each CROSS JOIN)
     // instead of walking the date index; same rows,
     // order, hint and private gate either way.
     final wantedBig = [
@@ -317,6 +317,41 @@ void main() {
     });
     expect(byIdsBigAuth.events.first.id, dm.id);
     expect(byIdsBigAuth.events.length, 100);
+
+    // The picked ids enter through json_each over a
+    // hand-joined JSON array (sqlite_queries.dart):
+    // since/until without kinds ride that inner query,
+    // and a 64-char non-hex id (quote included) keeps
+    // the flat IN path instead of breaking the array
+    // literal -- same rows either way.
+    final byIdsWindow = store.queryBytesWithMore([
+      Filter({
+        'ids': wantedBig,
+        'since': 1700000010,
+        'until': 1700000040,
+        'limit': 10
+      })
+    ]);
+    expect([
+      for (final e in byIdsWindow.events) e.id
+    ], [
+      for (final e in expected(
+          (e) =>
+              wantedBig.contains(e.id) &&
+              e.kind == 1 &&
+              e.createdAt >= 1700000010 &&
+              e.createdAt <= 1700000040,
+          10))
+        e.id
+    ]);
+    expect(byIdsWindow.hasMore, isTrue);
+    final wantedNonHex = [...wantedBig, '"${'z' * 63}'];
+    final byIdsNonHex = store.queryBytesWithMore([
+      Filter({'ids': wantedNonHex, 'limit': 100})
+    ]);
+    expect([for (final e in byIdsNonHex.events) e.id],
+        [for (final e in byIdsBig.events) e.id]);
+    expect(byIdsNonHex.hasMore, isTrue);
   });
 
   // One author with several kinds walks the pubkey index

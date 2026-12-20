@@ -70,6 +70,24 @@ String _idFromEventText(String text) {
   return text.substring(7, end < 0 ? text.length : end);
 }
 
+/// Whether [id] is exactly 64 hex characters: the picked
+/// exact-ids path (below) embeds the ids in a JSON array
+/// literal for `json_each`, which is only safe -- no
+/// quote, backslash or control character can break out
+/// of its string -- when every id is hex. A non-hex id
+/// simply keeps the flat `IN` path, same rows either way.
+bool _isHex64(String id) {
+  if (id.length != 64) return false;
+  for (final c in id.codeUnits) {
+    if (!((c >= 0x30 && c <= 0x39) ||
+        (c >= 0x61 && c <= 0x66) ||
+        (c >= 0x41 && c <= 0x46))) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /// Runs filtered event queries against the SQLite store.
 ///
 /// Each filter becomes one indexed SELECT with its own limit;
@@ -1077,12 +1095,12 @@ class SqliteQueries {
       // shape. Picking there lost while its inner query
       // was free to make the same flip (ids 1,000 limit
       // 100 ~4,283-4,589 flat against ~4,701-4,802 picked,
-      // .tmp/bench_picked.dart); forcing the inner query
-      // onto the primary-key index (the FROM below) makes
-      // it probe one row per wanted id instead, so picking
-      // now covers the whole REQ range up to the
-      // maxFilterValues cap of 1,000 ids, and only when
-      // the limit actually cuts.
+      // .tmp/bench_picked.dart); driving the inner query
+      // from the wanted ids themselves (the json_each
+      // expansion below) makes it probe one row per
+      // wanted id instead, so picking now covers the
+      // whole REQ range up to the maxFilterValues cap
+      // of 1,000 ids, and only when the limit cuts.
       // Tags and search keep their own paths above, and
       // kinds or authors beside the ids keep the flat
       // query: with kinds[1] the planner already walks
@@ -1090,6 +1108,40 @@ class SqliteQueries {
       // picking only added the outer probes (ids 500
       // kinds[1] limit 100 ~2,941-3,011 flat against
       // ~3,060-3,139 picked, .tmp/bench_ids2.dart).
+      // The picked ids enter as one JSON array parameter
+      // expanded by `json_each` and CROSS JOINed against
+      // the primary key, not as the where's
+      // `id IN (...)`: binding 1,000 parameters through
+      // the FFI and materializing the IN list into an
+      // ephemeral B-tree before probing was most of an
+      // all-absent reply, while json_each binds once
+      // and its rows probe the primary key directly,
+      // CROSS JOIN pinning that order so the planner
+      // can never flip to scanning events. A VALUES
+      // co-routine of 1,000 bound rows -- the shape the
+      // by-ids batch fetches above win with -- was
+      // measured first here and lost about 2x on every
+      // shape (ids 1,000 absent ~2,190-2,225 ->
+      // ~4,030-4,361 us, same bench): inside the picked
+      // subquery its constant rows cost far more than
+      // the IN ephemeral index they replaced. The IN
+      // list also deduplicated a repeated id for free;
+      // json_each rows would probe it twice and serve
+      // the event twice on the single-filter path, so
+      // the batch is deduplicated in Dart first, and
+      // the array literal is joined by hand instead of
+      // jsonEncode (~67 against ~229 us at 1,000 ids,
+      // .tmp/diag_enc.dart), safe because idsPicked
+      // requires every id hex64 (_isHex64). Measured
+      // cold in process, 20,000 kind-1 events,
+      // before/after AOT binaries alternated x3, sink
+      // identical (.tmp/bench_ids2.dart, 999 wanted ids
+      // plus one unique absent id per query): ids 1,000
+      // absent ~2,197-2,266 -> ~1,855-1,942 us/query,
+      // ids 1,000 old ~3,308-3,451 -> ~2,998-3,132,
+      // ids 1,000 spread ~3,568-3,627 -> ~3,429-3,448,
+      // ids 500 ~1,865-1,922 -> ~1,696-1,715; ids 100
+      // and ids 500 kinds[1] (flat path) unchanged.
       final idsPicked = sqlQuery.terms.isEmpty &&
           sqlQuery.tagLetters.isEmpty &&
           filter.kinds == null &&
@@ -1098,7 +1150,9 @@ class SqliteQueries {
           filter.ids!.length >= 128 &&
           filter.ids!.length <= 1000 &&
           limit < filter.ids!.length &&
-          filter.ids!.every((id) => id.length == 64);
+          filter.ids!.every(_isHex64);
+      final wantIds =
+          idsPicked ? filter.ids!.toSet().toList() : const <String>[];
       final byPicked =
           (authorsByIndex && (filter.authors?.length ?? 0) >= 2) || idsPicked;
       // The column shape for this filter, now that the
@@ -1120,14 +1174,13 @@ class SqliteQueries {
       // (driver_tag.dart): walk the driver, probe the other
       // letter and fetch the event only if it matches.
       // Without that JOIN the plain JOIN remains and the
-      // planner chooses where to drive from. The picked
-      // ids inner query is forced onto the primary-key
-      // index (sqlite_autoindex_events_1 is the index
-      // SQLite builds for the id TEXT PRIMARY KEY, the
-      // table's only unique constraint): left free at
-      // ~800+ ids it walks the date index probing the IN
-      // set and scans the whole table for old or absent
-      // ids instead of probing one row per wanted id.
+      // planner chooses where to drive from. (The picked
+      // exact ids build their own FROM below: json_each
+      // over the wanted ids CROSS JOINed to the primary key,
+      // which also keeps the planner from flipping to
+      // the date-index walk it chose at ~800+ ids with
+      // the IN list, scanning the whole table for old
+      // or absent ids.)
       final from = matchFts != null
           ? 'events JOIN events_fts ON events_fts.rowid = events.rowid'
           : byBranches && others!.joins.isNotEmpty
@@ -1138,9 +1191,7 @@ class SqliteQueries {
                       'ON event_tags.event_id = events.id'
                   : authorsByIndex
                       ? 'events INDEXED BY idx_events_pubkey_created'
-                      : idsPicked
-                          ? 'events INDEXED BY sqlite_autoindex_events_1'
-                          : 'events';
+                      : 'events';
       final order = matchFts != null
           ? 'bm25(events_fts) ASC, events.created_at DESC, events.id ASC'
           : byBranches
@@ -1450,41 +1501,92 @@ class SqliteQueries {
                                     limit + 1,
                                   ],
                                 )
-                              : byPicked
+                              : idsPicked
                                   ? _prepared.selectPrepared(
-                                      'SELECT $cols FROM events JOIN '
-                                      '(SELECT id, created_at FROM $from '
-                                      'WHERE $where AND $gate '
-                                      'AND $groupGate '
-                                      'ORDER BY created_at DESC, id ASC '
-                                      'LIMIT ?) picked '
+                                      'SELECT $cols FROM '
+                                      '(SELECT events.id AS id, '
+                                      'events.created_at AS created_at '
+                                      // The subquery renames the
+                                      // value: json_each carries
+                                      // its own `id` column,
+                                      // which would make the
+                                      // private gate's
+                                      // unqualified `id IN
+                                      // (SELECT ...)` ambiguous.
+                                      'FROM (SELECT value AS wid '
+                                      'FROM json_each(?)) want '
+                                      'CROSS JOIN events '
+                                      'ON events.id = want.wid '
+                                      'WHERE (+events.expiration IS NULL '
+                                      'OR events.expiration >= ?)'
+                                      '${filter.since == null ? '' : ' AND events.created_at >= ?'}'
+                                      '${filter.until == null ? '' : ' AND events.created_at <= ?'} '
+                                      'AND $gate AND $groupGate '
+                                      'ORDER BY events.created_at DESC, '
+                                      'events.id ASC LIMIT ?) picked '
+                                      // CROSS JOIN pins picked
+                                      // first: left free, the
+                                      // planner scanned every
+                                      // event probing an
+                                      // automatic index on
+                                      // picked (~2x slower
+                                      // all-absent, same bench).
+                                      'CROSS JOIN events '
                                       'ON picked.id = events.id '
                                       'ORDER BY picked.created_at DESC, '
                                       'picked.id ASC',
                                       [
-                                        ...sqlQuery.params,
+                                        // Hand-joined JSON array
+                                        // of hex64 ids (see
+                                        // idsPicked above).
+                                        '["${wantIds.join('","')}"]',
+                                        // The expiration bound
+                                        // (now) filterToSql put
+                                        // first in its params.
+                                        sqlQuery.params.first,
+                                        if (filter.since != null) filter.since,
+                                        if (filter.until != null) filter.until,
                                         ...gateParams,
                                         ...groupGateParams,
                                         limit + 1,
                                       ],
                                     )
-                                  : _prepared.selectPrepared(
-                                      'SELECT $cols FROM $from WHERE $where AND $gate '
-                                      'AND $groupGate '
-                                      '${matchFts == null ? '' : 'AND events_fts MATCH ? '}'
-                                      'ORDER BY $order LIMIT ?',
-                                      byBranches
-                                          ? branchParams(tagValues.single)
-                                          : [
-                                              ...sqlQuery.params,
-                                              ...gateParams,
-                                              ...groupGateParams,
-                                              if (matchFts != null) matchFts,
-                                              if (matchFts == null)
-                                                ...sqlQuery.relevanceParams,
-                                              limit + 1,
-                                            ],
-                                    ));
+                                  : byPicked
+                                      ? _prepared.selectPrepared(
+                                          'SELECT $cols FROM events JOIN '
+                                          '(SELECT id, created_at FROM $from '
+                                          'WHERE $where AND $gate '
+                                          'AND $groupGate '
+                                          'ORDER BY created_at DESC, id ASC '
+                                          'LIMIT ?) picked '
+                                          'ON picked.id = events.id '
+                                          'ORDER BY picked.created_at DESC, '
+                                          'picked.id ASC',
+                                          [
+                                            ...sqlQuery.params,
+                                            ...gateParams,
+                                            ...groupGateParams,
+                                            limit + 1,
+                                          ],
+                                        )
+                                      : _prepared.selectPrepared(
+                                          'SELECT $cols FROM $from WHERE $where AND $gate '
+                                          'AND $groupGate '
+                                          '${matchFts == null ? '' : 'AND events_fts MATCH ? '}'
+                                          'ORDER BY $order LIMIT ?',
+                                          byBranches
+                                              ? branchParams(tagValues.single)
+                                              : [
+                                                  ...sqlQuery.params,
+                                                  ...gateParams,
+                                                  ...groupGateParams,
+                                                  if (matchFts != null)
+                                                    matchFts,
+                                                  if (matchFts == null)
+                                                    ...sqlQuery.relevanceParams,
+                                                  limit + 1,
+                                                ],
+                                        ));
       // One pass over the rows: the earliest expiration
       // (served rows and the extra one alike) and the
       // served rows themselves. A separate expiration
