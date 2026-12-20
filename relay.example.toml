@@ -51,6 +51,28 @@ experimental = []
 # benchmarking only (the --dev flag forces it); anyone
 # can then read who receives private events and when.
 private = true
+# WebSocket isolates listening on the same port, main
+# included. Default 8; the runtime caps it to the
+# available cores without changing this value, and
+# falls back to 1 (main only, classic behavior) when
+# the database is in memory or encrypted. 0 or 1
+# disables the extra isolates. Each WS isolate serves
+# its own clients end to end: IP read from its socket,
+# per-IP limits exact in RAM (shard owner by IP hash),
+# REQ/COUNT/NEG answered from its own read-only SQLite
+# connection (reads never hop through the main
+# isolate), outer Schnorr signature verified locally,
+# own cuckoo/cache copies (cache MB budgets split
+# across listeners). Only writes travel to the main
+# isolate, the single SQLite writer, which stores and
+# announces accepted events back for local broadcast.
+ws_workers = 8
+# SQL reader isolates for cold REQ queries. Default
+# 0 = disabled: the WS isolates read SQL themselves,
+# so a separate reader pool would only spend memory.
+# The code stays; set e.g. 8 to turn it back on
+# (capped to cores at runtime).
+sql_reader_workers = 0
 
 [cache]
 # Each cache has ITS OWN budget in MB with LRU eviction by

@@ -119,7 +119,21 @@ Sections:
 
 - `[server]` — identity declared in NIP-11: name, software,
   version, description, icon/banner URLs, contact, public URL,
-  extra admin pubkeys, minimum proof-of-work difficulty.
+  extra admin pubkeys, minimum proof-of-work difficulty, and
+  the isolate limits: `ws_workers = 8` (WebSocket isolates
+  listening on the same port, main included; capped to the
+  available cores at runtime, 0 or 1 = classic single
+  isolate, in-memory/encrypted databases fall back to 1) and
+  `sql_reader_workers = 0` (SQL reader isolates, disabled
+  by default because the WS isolates read SQL themselves;
+  set e.g. 8 in `relay.toml` to turn the pool back on,
+  capped to cores at runtime). Each WS isolate
+  serves its own clients end to end — IP from its socket,
+  exact per-IP limits in RAM, REQ answered from its own
+  read-only SQLite connection without hopping through the
+  main isolate, outer Schnorr signature verified locally,
+  own cuckoo/cache copies — and only writes travel to the
+  main isolate, the single SQLite writer.
 - `[cache]` — a memory budget in MB for each cache type
   (verification, groups, counts, prepared statements, output
   queue per connection, SQLite page cache). Each cache evicts
@@ -176,6 +190,8 @@ Example:
 name = "ndart"
 description = "My relay"
 url = "wss://relay.example.com"
+ws_workers = 8
+sql_reader_workers = 0
 
 [cache]
 verification_mb = 32

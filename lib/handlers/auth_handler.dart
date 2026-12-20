@@ -126,6 +126,11 @@ void handleAuth(Session session, WsConnection ws, List<dynamic> message) {
       return;
     }
     session.authenticated.putIfAbsent(ws, () => {}).add(event.pubkey);
+    // Before the OK: a worker isolate mirrors this to the
+    // main isolate first, so an EVENT the client sends
+    // right after the OK already sees the authentication
+    // in the main isolate's gates (ws_workers.dart).
+    session.onAuthenticated?.call(ws, event.pubkey);
     session.send(ws, ['OK', event.id, true, '']);
   });
 }

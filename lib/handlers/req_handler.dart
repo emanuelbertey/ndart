@@ -385,15 +385,30 @@ Future<void> handleReq(
         session.send(ws, ['EVENT', subId, previous.toJson()]);
       } else if (session.identity != null &&
           session.management.claimCount() < session.pendingClaimsCap) {
-        final rnd = Random.secure();
-        final claim = List.generate(
-                16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'))
-            .join();
-        session.management.createClaim(claim);
-        final inv = invite(session, claim);
+        // Classic: mint and store the claim here. WS
+        // worker: ask the main isolate to mint one
+        // (session.nextClaim), never a write from here.
+        final provider = session.nextClaim;
+        final String? claim;
+        if (provider != null) {
+          claim = await provider();
+        } else {
+          final rnd = Random.secure();
+          claim = List.generate(
+                  16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'))
+              .join();
+          session.management.createClaim(claim);
+        }
+        final inv = claim == null ? null : invite(session, claim);
         if (inv != null) {
           session.invites[ws] = inv;
           session.send(ws, ['EVENT', subId, inv.toJson()]);
+        } else if (claim == null) {
+          session.send(ws, [
+            'NOTICE',
+            'rate-limited: demasiadas invitaciones pendientes '
+                '(máximo ${session.pendingClaimsCap})'
+          ]);
         }
       } else if (session.identity != null) {
         session.send(ws, [

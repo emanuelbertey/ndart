@@ -75,4 +75,5 @@ void broadcastGroup(Session session, Event e) {
       session.sendBytes(sub.ws, textos.bytesFor(sub.subId));
     }
   }
+  session.onBroadcast?.call(e);
 }

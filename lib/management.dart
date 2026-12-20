@@ -63,6 +63,26 @@ class Management {
   final PreparedStatements _prepared;
   final RelayConfig _config;
 
+  /// Called after a list write (ban/unban and friends) on
+  /// the main isolate, so WS worker isolates drop their
+  /// copies and reload from SQLite (ws_workers.dart).
+  /// Null in the classic single-isolate relay.
+  void Function()? onListChange;
+
+  /// Drops every in-memory copy (lists, banned-pubkey
+  /// cuckoo, vanish, relay info); the next lookup reloads
+  /// from SQLite. A WS worker calls this when the main
+  /// isolate announces a management change, so a ban
+  /// made through the RPC or the console reaches every
+  /// isolate's copy without anyone asking the main
+  /// isolate on the hot path.
+  void dropCaches() {
+    _listCaches.clear();
+    _bannedFilter = null;
+    _vanishCache = null;
+    _infoCache = null;
+  }
+
   // Cuckoo filter of banned pubkeys (cuckoo_filter.dart),
   // built with the banpubkey list cache and kept current
   // on ban/unban. has('banpubkey', ...) runs on every
@@ -123,6 +143,7 @@ class Management {
     } else {
       _listCaches[type]?.add(key);
     }
+    onListChange?.call();
   }
 
   /// Adds [key] to the list named [type] only when absent,
@@ -140,6 +161,7 @@ class Management {
     } else {
       _listCaches[type]?.add(key);
     }
+    onListChange?.call();
   }
 
   /// Removes [key] from the list named [type]; removing
@@ -152,6 +174,7 @@ class Management {
     } else {
       _listCaches[type]?.remove(key);
     }
+    onListChange?.call();
   }
 
   /// Whether [key] is on the list named [type]. Served

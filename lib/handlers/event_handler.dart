@@ -40,7 +40,68 @@ import 'social_validators.dart';
 /// store and broadcast. Replies OK true/false per NIP-01 (or
 /// NOTICE when there is not even an id), and rate-limited when
 /// the verification queue or the event chain is full.
-void handleEvent(Session session, WsConnection ws, List<dynamic> message) {
+/// Outcome of [preVerifyEvent] on a WS worker isolate.
+enum PreVerify {
+  /// Outer signature verified in the worker; forward to
+  /// the writer with the pre-verified flag.
+  verified,
+
+  /// Not verified here (malformed, capped, exact
+  /// duplicate or bad format): forward untouched and
+  /// the writer replies exactly as in single-isolate
+  /// mode.
+  forward,
+
+  /// Signature invalid: the worker already replied
+  /// OK false; do not forward.
+  rejected,
+}
+
+/// WS worker pre-verification (ws_workers.dart): the
+/// isolate that received the EVENT checks the outer
+/// Schnorr signature itself, synchronously (~1.6 ms
+/// measured), instead of the event travelling to the
+/// main isolate's verification pool. Cheap caps run
+/// first in the same order as [handleEvent], so every
+/// rejection keeps its exact reason; anything this
+/// does not verify is forwarded untouched. Secondary
+/// signatures (delegation, embedded) still go to the
+/// writer's pool. The per-isolate signature cache
+/// makes repeats free here too.
+PreVerify preVerifyEvent(
+    Session session, WsConnection ws, List<dynamic> message) {
+  final event = message.length >= 2 ? Event.fromJson(message[1]) : null;
+  if (event == null) return PreVerify.forward;
+  if (event.tags.length > session.config.maxTags) {
+    return PreVerify.forward;
+  }
+  if (event.createdAt >
+      DateTime.now().millisecondsSinceEpoch ~/ 1000 + maxCreatedAtLeadSeconds) {
+    return PreVerify.forward;
+  }
+  // Exact duplicate: the writer's shortcut needs no
+  // signature check at all.
+  if (session.store.isExactDuplicate(event)) return PreVerify.forward;
+  if (event.validateWithoutSignature() != null) {
+    return PreVerify.forward;
+  }
+  final cached = Event.signatureInCache(event.id, event.sig);
+  if (cached == true) return PreVerify.verified;
+  final valid =
+      cached ?? verifySignature(event.pubkey, hexToBytes(event.id), event.sig);
+  if (cached == null) {
+    Event.storeSignatureInCache(event.id, event.sig, valid);
+  }
+  if (!valid) {
+    session.send(
+        ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
+    return PreVerify.rejected;
+  }
+  return PreVerify.verified;
+}
+
+void handleEvent(Session session, WsConnection ws, List<dynamic> message,
+    {bool signaturePreVerified = false}) {
   final event = message.length >= 2 ? Event.fromJson(message[1]) : null;
   if (event == null) {
     // NIP-01: OK is a MUST in reply to EVENT; with an id the
@@ -133,7 +194,8 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message) {
   // (banco/bench_firma_repetida.py: 846 EVENT/s for the same
   // invalid signature against 919/s varying it, and 531 of
   // 800 repeated ephemerals rejected for a full queue).
-  final signatureCache = Event.signatureInCache(event.id, event.sig);
+  final signatureCache =
+      signaturePreVerified ? true : Event.signatureInCache(event.id, event.sig);
   if (signatureCache == false) {
     session.send(
         ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);

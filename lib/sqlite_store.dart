@@ -44,16 +44,30 @@ import 'search_window.dart';
 /// Most callers should use [SqliteStore.open] instead.
 class SqliteStore {
   SqliteStore(this._db,
-      [RelayConfig? config, this.databasePath, this.databaseEncrypted = false])
+      [RelayConfig? config,
+      this.databasePath,
+      this.databaseEncrypted = false,
+      this.readOnly = false])
       : config = config ?? RelayConfig.current,
         _prepared = PreparedStatements(_db, config ?? RelayConfig.current) {
     _gates = SqliteGates(_prepared, privateEvents: this.config.privateEvents);
     _deletions = SqliteDeletions(_prepared);
     _storage = SqliteStorage(_db, _prepared, _deletions);
-    _queries = SqliteQueries(_prepared, _gates, SearchWindow(_prepared),
-        _deletions.purgeExpired, config);
-    _counts = SqliteCounts(_prepared, _gates, _deletions.purgeExpired, config);
+    // A read-only store (WS worker isolate, ws_workers.dart)
+    // never purges: expiration is filtered in SQL and the
+    // physical purge stays with the single writer.
+    final purge =
+        readOnly ? ([int? now, int? limit]) => 0 : _deletions.purgeExpired;
+    _queries = SqliteQueries(
+        _prepared, _gates, SearchWindow(_prepared), purge, config);
+    _counts = SqliteCounts(_prepared, _gates, purge, config);
   }
+
+  /// True when this store sits on a read-only connection
+  /// (a WS worker isolate): queries, counts and gates run
+  /// as usual, writes are refused. The single writer is
+  /// the main isolate.
+  final bool readOnly;
 
   final Database _db;
 
@@ -113,6 +127,14 @@ class SqliteStore {
     }
     return _knownIds = filter;
   }
+
+  /// Records [id] in the known-ids cuckoo copy without a
+  /// database write: a WS worker isolate learns of new
+  /// events from the main isolate's broadcast announce
+  /// and keeps its copy current the same way (the copy
+  /// only ever skips work on a definite miss; a match
+  /// still verifies in SQLite).
+  void noteKnownId(String id) => _knownIds?.add(id);
 
   bool alreadyStoredWithSignature(String id, String sig) =>
       _ids().mightContain(id) &&
@@ -267,12 +289,13 @@ class SqliteStore {
   /// expiredPurgeBatch batches, filtering expiration in
   /// SQL meanwhile); without [limit], all of them.
   int purgeExpired([int? nowSeconds, int? limit]) =>
-      _deletions.purgeExpired(nowSeconds, limit);
+      readOnly ? 0 : _deletions.purgeExpired(nowSeconds, limit);
 
   /// True when the event was stored, false when it
   /// already existed or a newer replaceable/addressable
   /// event superseded it (NIP-01).
   bool save(Event e) {
+    if (readOnly) throw StateError('read-only store cannot save');
     final stored = _storage.save(e);
     if (stored) _knownIds?.add(e.id);
     return stored;
@@ -284,13 +307,14 @@ class SqliteStore {
 
   /// Applies a kind 5 deletion request (NIP-09).
   /// Returns null when applied, or the reason when not.
-  String? applyDeletion(Event e) => _deletions.applyDeletion(e);
+  String? applyDeletion(Event e) =>
+      readOnly ? 'error: read-only' : _deletions.applyDeletion(e);
 
   /// NIP-62: deletes everything by [pubkey] up to
   /// [until], plus kind 1059 gift wraps p-tagging it.
   /// Returns how many events were removed.
   int applyVanish(String pubkey, int until) =>
-      _deletions.applyVanish(pubkey, until);
+      readOnly ? 0 : _deletions.applyVanish(pubkey, until);
 
   /// Queries events by [filters], entirely in SQL (see
   /// sqlite_queries.dart).
@@ -448,7 +472,8 @@ class SqliteStore {
   void close() {
     // PRAGMA optimize: a bounded ANALYZE if worthwhile, so
     // the planner has statistics (sqlite.org/pragma.html).
-    _db.execute('PRAGMA optimize');
+    // It writes statistics, so a read-only store skips it.
+    if (!readOnly) _db.execute('PRAGMA optimize');
     _prepared.close();
     _db.close();
   }

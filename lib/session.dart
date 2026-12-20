@@ -62,7 +62,8 @@ class Session {
       this.upgradesPerSecond = upgradesPerIpPerSecond,
       this.pendingClaimsCap = maxPendingClaims,
       this.negRecordsCap = maxNegRecordsPerConnection,
-      this.eventChainCap = maxEventChain})
+      this.eventChainCap = maxEventChain,
+      bool seedModeration = true})
       : config = config ?? RelayConfig.current,
         admins = admins ?? (config ?? RelayConfig.current).admins,
         publicUrl = publicUrl ?? (config ?? RelayConfig.current).publicUrl,
@@ -88,14 +89,16 @@ class Session {
     // entry persists in SQLite): unban through the CLI or
     // the NIP-86 RPC, and drop the line so it is not
     // re-added on the next start.
-    for (final pubkey in this.config.bannedPubkeys) {
-      management.addToListIfAbsent('banpubkey', pubkey, 'relay.toml');
-    }
-    for (final id in this.config.bannedEvents) {
-      management.addToListIfAbsent('banevent', id, 'relay.toml');
-    }
-    for (final kind in this.config.disallowedKinds) {
-      management.addToListIfAbsent('disallowkind', '$kind', 'relay.toml');
+    if (seedModeration) {
+      for (final pubkey in this.config.bannedPubkeys) {
+        management.addToListIfAbsent('banpubkey', pubkey, 'relay.toml');
+      }
+      for (final id in this.config.bannedEvents) {
+        management.addToListIfAbsent('banevent', id, 'relay.toml');
+      }
+      for (final kind in this.config.disallowedKinds) {
+        management.addToListIfAbsent('disallowkind', '$kind', 'relay.toml');
+      }
     }
   }
 
@@ -167,6 +170,46 @@ class Session {
     _recentAskers.removeWhere((_, at) => now - at > _askerWindowMicros);
     return readerPool.inFlight > 0 || _recentAskers.length >= 2;
   }
+
+  /// Multi-isolate hooks (ws_workers.dart), null in the
+  /// classic single-isolate relay. [onBroadcast] runs on
+  /// the main isolate after an accepted event was
+  /// delivered locally, so WS worker isolates can deliver
+  /// it to their own subscriptions. [onAuthenticated]
+  /// runs where AUTH succeeded, so the main isolate can
+  /// mirror the authenticated set of a worker connection
+  /// for the EVENT gates. [onManagementChange] runs after
+  /// a management list write, so worker copies (banned
+  /// pubkey cuckoo included) refresh instead of going
+  /// stale.
+  void Function(Event event)? onBroadcast;
+  void Function(WsConnection ws, String pubkey)? onAuthenticated;
+  void Function()? onManagementChange;
+
+  /// True when connection admission is decided by the
+  /// shard owner of each IP (ws_workers.dart): the local
+  /// reserve/release counters stay unused so a connection
+  /// is never counted twice, once here and once in its
+  /// shard. [onIpAbuse] then routes the cooldown mark to
+  /// that same shard owner.
+  bool externalReservations = false;
+  void Function(String ip)? onIpAbuse;
+
+  /// Source of NIP-43 invite claim codes. Null (classic):
+  /// the REQ handler mints and stores one here. A WS
+  /// worker isolate cannot write, so the main isolate
+  /// mints claims on demand and the worker asks for one
+  /// local pool through this hook (ws_workers.dart);
+  /// null from the hook means the pool is empty right now
+  /// and the invite is rate-limited like a full cap.
+  Future<String?> Function()? nextClaim;
+
+  /// Multi-isolate hook: a fresh AUTH challenge was
+  /// minted here; the peer isolate holding the other
+  /// half of this connection (worker <-> main proxy)
+  /// must record the same challenge, or the client's
+  /// AUTH lands where no challenge exists.
+  void Function(WsConnection ws, String challenge)? onChallengeIssued;
 
   /// One single-query REQ reply (ids and JSON bytes with
   /// the `more` hint, as `SqliteStore.queryBytesWithMore`):
@@ -757,6 +800,7 @@ class Session {
   /// Reserves one connection slot for [ip]; false when the
   /// global or per-IP cap is already reached.
   bool reserveConnection(String ip) {
+    if (externalReservations) return true;
     if (_connections >= connectionsCap ||
         (_connectionsByIp[ip] ?? 0) >= connectionsPerIpCap) {
       return false;
@@ -768,6 +812,7 @@ class Session {
 
   /// Releases a slot previously reserved for [ip].
   void releaseReservation(String ip) {
+    if (externalReservations) return;
     _connections--;
     final left = (_connectionsByIp[ip] ?? 1) - 1;
     if (left <= 0) {
@@ -809,6 +854,11 @@ class Session {
   /// reconnect cooldown before upgrading again. Never called
   /// for a normal disconnect.
   void markIpAbuse(String ip) {
+    final route = onIpAbuse;
+    if (route != null) {
+      route(ip);
+      return;
+    }
     final wait = config.reconnectWaitSeconds;
     if (wait <= 0 || ip.isEmpty) return;
     _ipCooldown[ip] = DateTime.now().add(Duration(seconds: wait));
@@ -902,6 +952,7 @@ class Session {
       final rnd = Random.secure();
       challenge = bytesToHex(List.generate(32, (_) => rnd.nextInt(256)));
       challenges[ws] = challenge;
+      onChallengeIssued?.call(ws, challenge);
     }
     send(ws, ['AUTH', challenge]);
     return challenge;

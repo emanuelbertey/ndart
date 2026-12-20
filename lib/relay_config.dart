@@ -38,6 +38,9 @@ class RelayConfig {
     this.publicUrl,
     this.admins = const {},
     this.minPow = 0,
+    this.wsWorkers = 8,
+    this.sqlReaderWorkers = 0,
+    this.sqlReaderWorkersExplicit = false,
     this.verificationCacheMb = 32,
     this.groupsCacheMb = 128,
     this.countsCacheMb = 16,
@@ -106,6 +109,36 @@ class RelayConfig {
 
   /// Minimum proof-of-work difficulty (NIP-13) required.
   final int minPow;
+
+  /// WebSocket isolates (`ws_workers` under `[server]`):
+  /// total isolates listening on the relay port, main
+  /// included. Default 8. The runtime caps it to the
+  /// available cores and falls back to 1 (main only, the
+  /// classic behavior) when the database is in memory or
+  /// encrypted; the configured value itself does not
+  /// change. 0 or 1 disables the extra WS isolates.
+  /// Each extra isolate accepts and serves its own
+  /// clients (REQ/COUNT/NEG/AUTH, broadcast delivery)
+  /// over a read-only SQLite connection; EVENT writes
+  /// stay on the single writer, the main isolate
+  /// (ws_workers.dart).
+  final int wsWorkers;
+
+  /// SQL reader isolates (`sql_reader_workers` under
+  /// `[server]`): isolates running cold REQ queries on
+  /// read-only SQLite connections (reader_pool.dart).
+  /// Default 0 = disabled: the WS isolates (or the
+  /// single main isolate) read SQL themselves, and a
+  /// separate reader pool would only spend memory.
+  /// The code stays; writing e.g. sql_reader_workers
+  /// = 8 in relay.toml turns it back on, capped to the
+  /// available cores at runtime without changing the
+  /// configured value.
+  final int sqlReaderWorkers;
+
+  /// Whether sql_reader_workers was explicitly written
+  /// in relay.toml. Kept for diagnostics/startup text.
+  final bool sqlReaderWorkersExplicit;
 
   // [cache] — MB per type, LRU eviction by estimated bytes
   // (cache_lru.dart).
@@ -356,6 +389,9 @@ class RelayConfig {
     String? publicUrl,
     Set<String>? admins,
     int? minPow,
+    int? wsWorkers,
+    int? sqlReaderWorkers,
+    bool? sqlReaderWorkersExplicit,
     int? verificationCacheMb,
     int? groupsCacheMb,
     int? countsCacheMb,
@@ -401,6 +437,10 @@ class RelayConfig {
         publicUrl: publicUrl ?? this.publicUrl,
         admins: admins ?? this.admins,
         minPow: minPow ?? this.minPow,
+        wsWorkers: wsWorkers ?? this.wsWorkers,
+        sqlReaderWorkers: sqlReaderWorkers ?? this.sqlReaderWorkers,
+        sqlReaderWorkersExplicit:
+            sqlReaderWorkersExplicit ?? this.sqlReaderWorkersExplicit,
         verificationCacheMb: verificationCacheMb ?? this.verificationCacheMb,
         groupsCacheMb: groupsCacheMb ?? this.groupsCacheMb,
         countsCacheMb: countsCacheMb ?? this.countsCacheMb,
@@ -766,6 +806,11 @@ class RelayConfig {
           ? adminsCrudos.whereType<String>().toSet()
           : c.admins,
       minPow: entero('server', 'min_pow', c.minPow),
+      wsWorkers: entero('server', 'ws_workers', c.wsWorkers, max: 64),
+      sqlReaderWorkers:
+          entero('server', 'sql_reader_workers', c.sqlReaderWorkers, max: 64),
+      sqlReaderWorkersExplicit:
+          tabla['server']?.containsKey('sql_reader_workers') ?? false,
       verificationCacheMb:
           entero('cache', 'verification_mb', c.verificationCacheMb, min: 1),
       groupsCacheMb: entero('cache', 'groups_mb', c.groupsCacheMb, min: 1),
@@ -828,6 +873,8 @@ class RelayConfig {
         'url',
         'admins',
         'min_pow',
+        'ws_workers',
+        'sql_reader_workers',
         'experimental',
         'private'
       },

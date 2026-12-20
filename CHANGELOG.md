@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+- WebSocket multi-isolate: `[server] ws_workers = 8`
+  (default; total listening isolates, main included,
+  capped to cores at runtime, 0/1 = classic single
+  isolate, in-memory/encrypted databases fall back to
+  1). Each WS isolate accepts on the shared port and
+  serves its clients end to end: IP read from its own
+  socket, per-IP admission exact in RAM on the shard
+  owner (IP hash), REQ/COUNT/NEG/AUTH/CLOSE answered
+  from its own read-only SQLite connection — reads
+  never hop through the main isolate — outer Schnorr
+  signature verified locally, own hot/group/management
+  caches and cuckoo copies (cache MB budgets split
+  across listeners), broadcast delivered locally with
+  the same private/group gates. Only EVENT writes
+  travel to the main isolate, the single SQLite
+  writer, which keeps validation order, stores, and
+  announces accepted events and management changes
+  back to the workers. Plain HTTP on a worker proxies
+  to the main isolate. `[server] sql_reader_workers
+  = 0` is the new default: the reader pool code stays
+  but is disabled, since the WS isolates already read
+  SQL themselves; writing e.g. 8 in relay.toml turns
+  it back on (capped to cores). The main
+  verification pool is capped to 1 while workers run.
+  New keys are English only, no Spanish aliases.
+
 - Cuckoo filters in RAM for known event ids and banned
   pubkeys (`[cache] cuckoo_mb = 8`, split evenly): 16-bit
   fingerprints in buckets of 4, keyed by the id/pubkey

@@ -30,7 +30,9 @@ Future<ClienteWs> _levantar(
   final dir = await Directory.systemTemp.createTemp('firma_secundaria');
   final almacen = SqliteStore.open('${dir.path}/relay.db');
   final relay = RelayNostr(almacen,
-      verificationWorkers: trabajadores, verificationQueueCap: cola);
+      wsWorkers: 1,
+      verificationWorkers: trabajadores,
+      verificationQueueCap: cola);
   await relay.listen(port: 0);
   addTearDown(() async {
     await relay.stop();

@@ -116,28 +116,37 @@ class ReaderPool {
   /// free reader before new work falls back to the main
   /// isolate.
   ReaderPool(this._store, {int? workers, this.queueCap = maxReaderQueue})
-      : workers = workers ?? defaultWorkers();
+      : workers = _capped(workers ?? _store.config.sqlReaderWorkers);
+
+  /// The configured count (default 0 = off, relay_config.dart)
+  /// capped to the cores available for readers: every
+  /// core minus the main isolate, at least 1 when enabled.
+  /// The configured value does not change; only how many
+  /// isolates actually start on this machine.
+  static int _capped(int configured) {
+    if (configured <= 0) return 0;
+    final cap = Platform.numberOfProcessors - 1;
+    final room = cap < 1 ? 1 : cap;
+    return configured > room ? room : configured;
+  }
 
   final SqliteStore _store;
 
   /// Reader isolates. 0 means disabled.
-  final int workers;
+  int workers;
 
   /// Maximum queries waiting for a free reader.
   final int queueCap;
 
-  /// Default worker count: one isolate per core minus the
-  /// main isolate, clamped between 1 and 4. The cap is
-  /// lower than the verification pool's: each reader
-  /// holds its own SQLite page cache (its share of the
-  /// sqlite_mb budget) and a reply in flight can
-  /// transiently materialize up to four times the output
-  /// queue budget, as the single-query REQ path already
-  /// bounds on the main isolate.
-  static int defaultWorkers() {
-    final n = Platform.numberOfProcessors - 1;
-    return n < 1 ? 1 : (n > 4 ? 4 : n);
-  }
+  /// Readers that would start with the stock config on
+  /// this machine: none, sql_reader_workers defaults to
+  /// 0 (disabled) because the WS isolates read SQL
+  /// themselves. Each reader holds its own SQLite page
+  /// cache (its share of the sqlite_mb budget) and a reply
+  /// in flight can transiently materialize up to four
+  /// times the output queue budget, as the single-query
+  /// REQ path already bounds on the main isolate.
+  static int defaultWorkers() => _capped(const RelayConfig().sqlReaderWorkers);
 
   final _queue = Queue<_Job>();
   final _workers = <_Worker>[];
@@ -151,6 +160,16 @@ class ReaderPool {
   /// Accepted queries not yet completed (queued plus
   /// running).
   int get inFlight => _inFlight;
+
+  /// Turns the pool off before it starts (relay.dart:
+  /// with WS workers active each WS isolate reads SQL
+  /// itself, so a separate reader pool would only spend
+  /// memory; the operator can still force it on with an
+  /// explicit sql_reader_workers in relay.toml). No-op
+  /// once started.
+  void disableBeforeStart() {
+    if (!_started) workers = 0;
+  }
 
   /// Live readers whose database is open and port ready
   /// (for tests/diagnostics).

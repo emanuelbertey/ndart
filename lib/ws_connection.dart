@@ -49,11 +49,14 @@ const _chunkCap = 8192;
 /// as [String] on [messages]; binary ones as [Uint8List]
 /// (relay.dart rejects those: Nostr is text).
 class WsConnection {
-  WsConnection._(this._socket,
-      {required this.maxMessageBytes, required Duration pingInterval}) {
-    _socket.setOption(SocketOption.tcpNoDelay, true);
-    _subscription = _socket.listen(_onData,
-        onDone: _onEnd, onError: (Object _) => _onEnd());
+  WsConnection._(Socket socket,
+      {required this.maxMessageBytes, required Duration pingInterval})
+      : _socket = socket,
+        _onSendBytes = null,
+        _onClose = null {
+    socket.setOption(SocketOption.tcpNoDelay, true);
+    _subscription =
+        socket.listen(_onData, onDone: _onEnd, onError: (Object _) => _onEnd());
     // Periodic ping: with no pong within the interval the
     // socket is destroyed and the slot freed (see limits.dart,
     // wsPingInterval). A live client answers pong at protocol
@@ -69,13 +72,32 @@ class WsConnection {
     });
   }
 
+  /// A connection whose socket lives in another isolate
+  /// (ws_workers.dart): the main isolate keeps one of these
+  /// per client a WS worker isolate accepted, so EVENT
+  /// processing, gates and OK replies run against the same
+  /// Session API as a local connection. Outgoing bytes go
+  /// to [onSendBytes] (the worker enqueues them on the real
+  /// connection's bounded queue); [close]/[destroy] report
+  /// through [onClose]. It never receives messages: the
+  /// worker forwards EVENTs explicitly.
+  WsConnection.remote(
+      {required void Function(Uint8List bytes) onSendBytes,
+      required void Function(int code, String reason) onClose})
+      : maxMessageBytes = 0,
+        _socket = null,
+        _onSendBytes = onSendBytes,
+        _onClose = onClose;
+
   /// Byte cap on the assembled message (see above).
   final int maxMessageBytes;
 
-  final Socket _socket;
+  final Socket? _socket;
+  final void Function(Uint8List bytes)? _onSendBytes;
+  final void Function(int code, String reason)? _onClose;
   final _messages = StreamController<dynamic>();
-  late final StreamSubscription<Uint8List> _subscription;
-  late final Timer _ping;
+  StreamSubscription<Uint8List>? _subscription;
+  Timer? _ping;
   var _pongPending = false;
 
   /// Token bucket for incoming control frames (ping/pong):
@@ -183,7 +205,7 @@ class WsConnection {
     }
     frame.setRange(headerLength, headerLength + n, payload);
     try {
-      _socket.add(frame);
+      _socket?.add(frame);
     } catch (_) {
       // Socket already destroyed: the end arrives via onDone/onError.
     }
@@ -211,11 +233,16 @@ class WsConnection {
   /// median of 7 rounds (.tmp/bench_pump1156.dart). Same
   /// frames, same order, same flush points.
   Future<void>? writeTextFrame(Uint8List bytes) {
+    final remote = _onSendBytes;
+    if (remote != null) {
+      if (!_closed) remote(bytes);
+      return null;
+    }
     _writeFrame(0x1, bytes);
     _unflushed += bytes.length;
     if (_unflushed >= _flushThreshold) {
       _unflushed = 0;
-      return _socket.flush();
+      return _socket!.flush();
     }
     return null;
   }
@@ -223,7 +250,7 @@ class WsConnection {
   /// Flushes the socket; the output-queue pump calls it when
   /// it ends with the connection still open, as the old
   /// stream pump did.
-  Future<void> flushSocket() => _socket.flush();
+  Future<void> flushSocket() => _socket?.flush() ?? Future<void>.value();
 
   /// Orderly close: sends the close frame with [code] and
   /// [reason], waits for it to go out (capped, so a slow
@@ -232,12 +259,18 @@ class WsConnection {
   Future<void> close([int code = 1000, String reason = '']) async {
     if (_closed) return;
     _closed = true;
-    _ping.cancel();
+    _ping?.cancel();
+    final onClose = _onClose;
+    if (onClose != null) {
+      _notifyEnd();
+      onClose(code, reason);
+      return;
+    }
     // Stop reading: if the client keeps flooding after close,
     // discarding chunk by chunk churns the heap (RSS +10 MiB
     // measured on the bench); paused, the TCP window closes
     // and it throttles itself until destruction.
-    _subscription.pause();
+    _subscription?.pause();
     final reasonBytes = utf8.encode(reason);
     final reasonLength = reasonBytes.length > 123 ? 123 : reasonBytes.length;
     final payload = Uint8List(2 + reasonLength)
@@ -247,11 +280,11 @@ class WsConnection {
     _writeFrame(0x8, payload);
     _notifyEnd();
     try {
-      await _socket.flush().timeout(const Duration(seconds: 1));
+      await _socket!.flush().timeout(const Duration(seconds: 1));
       // FIN after the close: the client can read the code even
       // if it keeps sending; whatever arrives is discarded and
       // at 2 s it is destroyed anyway.
-      await _socket.close().timeout(const Duration(seconds: 1));
+      await _socket!.close().timeout(const Duration(seconds: 1));
     } catch (_) {}
     _scheduleDestruction();
   }
@@ -260,17 +293,23 @@ class WsConnection {
   /// pong).
   void destroy() {
     if (_closed) {
-      _socket.destroy();
+      _socket?.destroy();
       return;
     }
     _closed = true;
-    _ping.cancel();
+    _ping?.cancel();
     _notifyEnd();
-    _socket.destroy();
+    final onClose = _onClose;
+    if (onClose != null) {
+      onClose(1008, 'destroyed');
+      return;
+    }
+    _socket?.destroy();
   }
 
   void _scheduleDestruction() {
-    _destruction ??= Timer(const Duration(seconds: 2), _socket.destroy);
+    _destruction ??=
+        Timer(const Duration(seconds: 2), () => _socket?.destroy());
   }
 
   void _notifyEnd() {
@@ -280,11 +319,18 @@ class WsConnection {
   }
 
   void _onEnd() {
-    _ping.cancel();
+    _ping?.cancel();
     _destruction?.cancel();
     _closed = true;
     _notifyEnd();
-    _socket.destroy();
+    _socket?.destroy();
+  }
+
+  /// Marks a remote connection ended from the worker side
+  /// (client disconnected there): no callback back.
+  void remoteEnded() {
+    _closed = true;
+    _notifyEnd();
   }
 
   // --- Input --------------------------------------------------
@@ -573,7 +619,9 @@ class WsConnection {
         // 1007 on invalid UTF-8. Binary keeps the copy: the
         // payload may be a view into a socket chunk, and the
         // bytes handed out must not pin it.
-        if (fin && opcode == 0x1 && _fragmentedOpcode == null &&
+        if (fin &&
+            opcode == 0x1 &&
+            _fragmentedOpcode == null &&
             _parts.isEmpty) {
           _messageFragments = 0;
           final String text;

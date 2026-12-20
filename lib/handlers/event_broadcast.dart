@@ -104,4 +104,5 @@ void broadcastEvent(Session session, Event evento) {
       session.sendBytes(sub.ws, textos.bytesFor(sub.subId));
     }
   }
+  session.onBroadcast?.call(evento);
 }

@@ -60,7 +60,7 @@ class VerificationPool {
       : workers = workers ?? defaultWorkers();
 
   /// Verification isolates. 0 means disabled.
-  final int workers;
+  int workers;
 
   /// Maximum jobs waiting for a free isolate.
   final int queueCap;
@@ -83,6 +83,16 @@ class VerificationPool {
 
   /// Accepted jobs not yet completed (queued plus running).
   int get inFlight => _inFlight;
+
+  /// Caps the pool before it starts (relay.dart: with
+  /// WS workers active each worker verifies the outer
+  /// signature of its own EVENTs, so the main pool only
+  /// serves the main isolate's clients and secondary
+  /// signatures; a full pool on top would oversubscribe
+  /// the cores). No-op once started.
+  void capBeforeStart(int max) {
+    if (!_started && workers > max) workers = max;
+  }
 
   /// Live isolates whose port is ready (for tests/diagnostics).
   int get ready => _workers.where((t) => t.port != null).length;

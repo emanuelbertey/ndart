@@ -63,6 +63,7 @@ void _broadcast(Session session, Event e) {
       session.sendBytes(sub.ws, texts.bytesFor(sub.subId));
     }
   }
+  session.onBroadcast?.call(e);
 }
 
 /// Republishes the current member list as a replaceable

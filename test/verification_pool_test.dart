@@ -82,7 +82,7 @@ void main() {
   test('relay: order, duplicate, replaceable and deletion with pool', () async {
     final dir = await Directory.systemTemp.createTemp('relay_pool');
     final storage = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(storage, verificationWorkers: 3);
+    final relay = RelayNostr(storage, wsWorkers: 1, verificationWorkers: 3);
     await relay.listen(port: 0);
     addTearDown(() async {
       await relay.stop();
@@ -142,7 +142,7 @@ void main() {
   test('relay with pool disabled still verifies', () async {
     final dir = await Directory.systemTemp.createTemp('relay_sin_pool');
     final storage = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(storage, verificationWorkers: 0);
+    final relay = RelayNostr(storage, wsWorkers: 1, verificationWorkers: 0);
     await relay.listen(port: 0);
     addTearDown(() async {
       await relay.stop();
@@ -163,8 +163,8 @@ void main() {
     final storage = SqliteStore.open('${dir.path}/relay.db');
     // 1 worker and queue 0: with the only verifier busy, an
     // EVENT needing a signature is rejected rate-limited.
-    final relay =
-        RelayNostr(storage, verificationWorkers: 1, verificationQueueCap: 0);
+    final relay = RelayNostr(storage,
+        wsWorkers: 1, verificationWorkers: 1, verificationQueueCap: 0);
     await relay.listen(port: 0);
     addTearDown(() async {
       await relay.stop();
@@ -206,6 +206,7 @@ void main() {
     final admin = NostrKeys.generate();
     // 1 worker and queue 63: total capacity 64 jobs.
     final relay = RelayNostr(storage,
+        wsWorkers: 1,
         admins: {admin.publicKey},
         verificationWorkers: 1,
         verificationQueueCap: 63);
