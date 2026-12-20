@@ -23,6 +23,7 @@ import 'sqlite_deletions.dart';
 import 'sqlite_queries.dart';
 import 'sqlite_counts.dart';
 import 'database_encryption.dart';
+import 'database_vacuum.dart';
 import 'sqlite_schema.dart';
 import 'event.dart';
 import 'event_row.dart';
@@ -212,6 +213,11 @@ class SqliteStore {
     schema.migrateExpirationIndexes();
     schema.migrateRaw(enabled: store.config.databaseRaw);
     schema.migrateSearch();
+    // One-shot [database] vacuum = true: rebuild the file
+    // once (after migrations, so pages they freed are
+    // reclaimed too), then flip the flag back to false in
+    // relay.toml. See database_vacuum.dart.
+    runStartupVacuum(db, store.config, path);
     return store;
   }
 

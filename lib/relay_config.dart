@@ -63,6 +63,8 @@ class RelayConfig {
     this.databaseEncryption = 'none',
     this.databaseKeyEnv = 'NDART_DB_KEY',
     this.databaseRaw = false,
+    this.databaseVacuum = false,
+    this.sourcePath,
     this.experimentalNips = const {},
     this.privateEvents = true,
     this.bannedPubkeys = const {},
@@ -214,6 +216,23 @@ class RelayConfig {
   /// VACUUM.
   final bool databaseRaw;
 
+  /// One-shot VACUUM at startup (`vacuum` under
+  /// `[database]`, Spanish alias `vaciar`). False (the
+  /// default): nothing runs. True: after opening and
+  /// migrating, the relay runs VACUUM once to reclaim
+  /// free pages (for example after turning `raw` off),
+  /// then rewrites this key to false in the TOML it was
+  /// loaded from ([sourcePath]) so the next start is
+  /// normal. If VACUUM fails the flag stays true for a
+  /// retry; if the TOML cannot be rewritten the relay
+  /// warns and keeps serving.
+  final bool databaseVacuum;
+
+  /// Path of the relay.toml this config was loaded from,
+  /// when it came from a file. Used to flip one-shot keys
+  /// like [databaseVacuum] back to false after they run.
+  final String? sourcePath;
+
   // [server] experimental
   /// Experimental NIPs enabled by name from relay.toml
   /// (`experimental = ["nip-0a"]` under `[server]`, or at
@@ -353,6 +372,8 @@ class RelayConfig {
     String? databaseEncryption,
     String? databaseKeyEnv,
     bool? databaseRaw,
+    bool? databaseVacuum,
+    String? sourcePath,
     Set<String>? experimentalNips,
     bool? privateEvents,
     Set<String>? bannedPubkeys,
@@ -397,6 +418,8 @@ class RelayConfig {
         databaseEncryption: databaseEncryption ?? this.databaseEncryption,
         databaseKeyEnv: databaseKeyEnv ?? this.databaseKeyEnv,
         databaseRaw: databaseRaw ?? this.databaseRaw,
+        databaseVacuum: databaseVacuum ?? this.databaseVacuum,
+        sourcePath: sourcePath ?? this.sourcePath,
         experimentalNips: experimentalNips ?? this.experimentalNips,
         privateEvents: privateEvents ?? this.privateEvents,
         bannedPubkeys: bannedPubkeys ?? this.bannedPubkeys,
@@ -435,7 +458,8 @@ class RelayConfig {
       try {
         final tabla = parseToml(archivo.readAsStringSync());
         config = _desdeTabla(_normalizarTabla(tabla), avisos,
-            baseDir: archivo.parent.path);
+                baseDir: archivo.parent.path)
+            .copyWith(sourcePath: camino);
       } on FormatException catch (e) {
         avisos.add('$camino is invalid (${e.message}); using defaults');
       } catch (e) {
@@ -499,6 +523,7 @@ class RelayConfig {
         'cifrado': 'encryption',
         'clave_entorno': 'key_env',
         'crudo': 'raw',
+        'vaciar': 'vacuum',
       },
       'moderation': {
         'pubkeys_baneadas': 'banned_pubkeys',
@@ -768,6 +793,7 @@ class RelayConfig {
       databaseEncryption: cifradoBase(),
       databaseKeyEnv: texto('database', 'key_env', c.databaseKeyEnv),
       databaseRaw: booleano('database', 'raw', c.databaseRaw),
+      databaseVacuum: booleano('database', 'vacuum', c.databaseVacuum),
       experimentalNips: experimentales(),
       privateEvents: booleano('server', 'private', c.privateEvents),
       bannedPubkeys: {
@@ -817,7 +843,7 @@ class RelayConfig {
         'reconnect_wait_seconds'
       },
       'publication': {'auto_push', 'relays', 'interval_seconds'},
-      'database': {'encryption', 'key_env', 'raw'},
+      'database': {'encryption', 'key_env', 'raw', 'vacuum'},
       'moderation': {
         'banned_pubkeys',
         'banned_events',

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- One-shot startup VACUUM: `[database] vacuum = true`
+  (Spanish alias `vaciar`, default false) rebuilds the
+  database file once at startup, after migrations, to
+  reclaim free pages (for example after turning `raw`
+  off), prints the size before and after, and rewrites
+  the line back to `vacuum = false` in relay.toml so
+  the next start is normal. A failed VACUUM leaves the
+  flag true for a retry; an unwritable TOML only warns.
+
 - The pre-serialized `raw` event JSON column is now
   opt-in: `[database] raw = false` is the default (no
   extra copy stored, replies assemble the JSON per

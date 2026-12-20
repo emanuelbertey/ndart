@@ -132,8 +132,11 @@ Sections:
   at roughly double the events table on disk. The
   default `raw = false` stores nothing extra and
   assembles replies per query; turning it off clears
-  the column on the next start (a manual `VACUUM`
-  reclaims the file space).
+  the column on the next start. To reclaim the file
+  space afterwards, set `vacuum = true` in the same
+  section: the next start runs VACUUM once, reports
+  the size before and after, and rewrites the line
+  back to `vacuum = false` by itself.
 - `[publication]` — optional NIP-65/66 self-announcement.
 - `[moderation]` — banned pubkeys (npub or hex), banned
   events (note or hex) and disallowed kinds, seeded into

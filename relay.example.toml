@@ -129,6 +129,11 @@ key_env = "NDART_DB_KEY"
 # clears the column on the next start; reclaiming the
 # file space itself needs a manual VACUUM.
 raw = false
+# One-shot maintenance: vacuum = true runs VACUUM once
+# at startup (rebuilding the file without free pages,
+# e.g. after turning raw off) and then rewrites this
+# line to false by itself, so the next start is normal.
+vacuum = false
 
 [moderation]
 # Bans seeded at startup into the NIP-86 lists. Pubkeys
