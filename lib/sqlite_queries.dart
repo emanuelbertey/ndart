@@ -1342,9 +1342,19 @@ class SqliteQueries {
       // cannot scan its whole range; if that cap could
       // hide a row behind the merged tail, _mergeBranches
       // says so and the plain merge redoes the reply.
-      // Only the single-letter shape excludes: another
-      // letter's probe references event_tags, which the
-      // capped candidate walk replaces.
+      // With another letter beside the driver, its probe
+      // references the candidate walk instead of
+      // event_tags (probeOtherLetters driverRef), so the
+      // exclusion covers `#t[a, b] + #p[x]` too: the
+      // duplicate heads there paid the other letter's
+      // probe, the events join and the payload assembly
+      // only to be deduped away (half the events carrying
+      // both values and the p, cold in process, 20,000
+      // events, before/after AOT binaries alternated x3,
+      // sink identical, .tmp/bench_tag2.dart: limit 100
+      // ~623-628 -> ~517-533 us/query, limit 500
+      // ~3,190-3,205 -> ~2,631-2,734; single-letter,
+      // disjoint and latest_100 controls unchanged).
       List<Row>? mergeTagBranches({required bool exclude}) {
         final plainSql = 'SELECT $cols, event_tags.created_at AS _merge_date '
             'FROM $from '
@@ -1366,6 +1376,12 @@ class SqliteQueries {
           if (filter.since != null) filter.since,
           if (filter.until != null) filter.until,
         ];
+        // The other letters probe the candidate walk:
+        // their JOINs sit between it and events, so an
+        // event failing another letter is never fetched,
+        // exactly as on the plain branch.
+        final othersCand = probeOtherLetters(sqlQuery.tagLetters, driver!,
+            driverRef: 'cand');
         return _mergeBranches(
           [
             plainSql,
@@ -1373,9 +1389,11 @@ class SqliteQueries {
               'SELECT $cols, cand.created_at AS _merge_date '
                   'FROM (SELECT event_id, created_at FROM event_tags '
                   'WHERE name = ? AND value = ?$bounds '
-                  'ORDER BY created_at DESC, event_id ASC LIMIT ?) cand '
+                  'ORDER BY created_at DESC, event_id ASC LIMIT ?) cand'
+                  '${othersCand.joins} '
                   'CROSS JOIN events ON events.id = cand.event_id '
                   'WHERE ${sqlQuery.whereWithoutTags} '
+                  'AND ${othersCand.where} '
                   'AND $gate AND $groupGate '
                   'AND NOT EXISTS (SELECT 1 FROM event_tags excl '
                   'WHERE excl.event_id = cand.event_id '
@@ -1388,11 +1406,13 @@ class SqliteQueries {
             branchParams(tagValues.first),
             for (var i = 1; i < tagValues.length; i++)
               [
-                driver!.$1,
+                driver.$1,
                 tagValues[i],
                 ...boundParams,
                 cap,
+                ...othersCand.paramsJoins,
                 ...sqlQuery.paramsWithoutTags,
+                ...othersCand.whereParams,
                 ...gateParams,
                 ...groupGateParams,
                 driver.$1,
@@ -1414,15 +1434,13 @@ class SqliteQueries {
                     'WHERE name = ? AND value = ?$bounds '
                     'ORDER BY created_at DESC, event_id ASC '
                     'LIMIT 1 OFFSET ?',
-                [driver!.$1, tagValues[i], ...boundParams, cap - 1],
+                [driver.$1, tagValues[i], ...boundParams, cap - 1],
               ),
           ],
         );
       }
 
       final excludeOverlap = mergeTags &&
-          others!.joins.isEmpty &&
-          others.where == '1' &&
           knownGeneration != null &&
           _prepared.tagValueOverlap(driver.$1, tagValues[0], tagValues[1],
                   generation: knownGeneration) >=

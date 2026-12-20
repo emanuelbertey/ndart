@@ -565,4 +565,171 @@ void main() {
     });
     expect([for (final e in own.events) e.id], [events.last.id]);
   });
+
+  // The same exclusion with another letter beside the
+  // driver (`#t[alpha, beta] + #p[person]`, and a
+  // multi-value `#e` probed by EXISTS): the other
+  // letter probes the capped candidate walk, so the
+  // duplicate heads pay neither its probe nor the
+  // payload. Filler events carrying only the other
+  // letters make the t letter the rarest, so it drives.
+  test('tag overlap exclusion with another letter', () async {
+    final dir = await Directory.systemTemp.createTemp('tag_overlap2');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final author = hexOf('author-overlap2');
+    final person = hexOf('person-overlap2');
+    final ref1 = hexOf('ref1-overlap2');
+    final ref2 = hexOf('ref2-overlap2');
+    var n = 0;
+    Event ev(int kind, int createdAt, List<List<String>> tags) => Event(
+          id: hexOf('overlap2-${n++}'),
+          pubkey: author,
+          createdAt: createdAt,
+          kind: kind,
+          tags: tags,
+          content: 'overlap event',
+          sig: hexOf('sig-overlap2-$n') + hexOf('sig2-overlap2-$n'),
+        );
+    final events = <Event>[
+      // Cap redo shape, as in the single-letter test:
+      // newest beta events carry alpha too and are
+      // kind 7, beta-only kind-1 events behind them are
+      // newer than every alpha kind-1 event.
+      for (var i = 0; i < 30; i++)
+        ev(7, 1700001000 - i, [
+          ['t', 'alpha'],
+          ['t', 'beta'],
+          ['p', person],
+          ['e', ref1],
+          ['e', ref2],
+        ]),
+      for (var i = 0; i < 15; i++)
+        ev(1, 1700000900 - i, [
+          ['t', 'beta'],
+          ['p', person],
+          ['e', ref1],
+        ]),
+      for (var i = 0; i < 15; i++)
+        ev(1, 1700000800 - i, [
+          ['t', 'alpha'],
+          ['p', person],
+          ['e', ref2],
+        ]),
+      // Dense half-overlap band; odd events carry
+      // neither e value, so the EXISTS probe filters.
+      for (var i = 0; i < 40; i++)
+        ev(1, 1700000700 - (i ~/ 2), [
+          if (i.isEven) ['t', 'alpha'],
+          ['t', 'beta'],
+          ['p', person],
+          if (i.isEven) ['e', i % 4 == 0 ? ref1 : ref2],
+        ]),
+      // Private DM to person carrying both values.
+      ev(4, 1700000600, [
+        ['t', 'alpha'],
+        ['t', 'beta'],
+        ['p', person],
+      ]),
+      // Filler: only the other letters, so t drives.
+      for (var i = 0; i < 200; i++)
+        ev(1, 1700000500 - i, [
+          ['t', 'other'],
+          ['p', person],
+          ['e', ref1],
+          ['e', ref2],
+        ]),
+    ];
+    for (final e in events) {
+      expect(store.save(e), isTrue);
+    }
+    List<String> brute(bool Function(Event) keep, int limit) {
+      final kept = events.where(keep).toList()
+        ..sort((x, y) {
+          final c = y.createdAt.compareTo(x.createdAt);
+          return c != 0 ? c : x.id.compareTo(y.id);
+        });
+      return [for (final e in kept.take(limit)) e.id];
+    }
+
+    bool has(Event e, String name, String v) =>
+        e.tags.any((t) => t.length > 1 && t[0] == name && t[1] == v);
+    bool tAB(Event e) => has(e, 't', 'alpha') || has(e, 't', 'beta');
+    // Cap redo with the p probe inside the branch.
+    final redo = store.queryBytesWithMore([
+      Filter({
+        'kinds': [1],
+        '#t': ['alpha', 'beta'],
+        '#p': [person],
+        'limit': 10
+      })
+    ]);
+    expect([for (final e in redo.events) e.id],
+        brute((e) => e.kind == 1 && tAB(e) && has(e, 'p', person), 10));
+    expect(redo.hasMore, isTrue);
+    // Dense band cut, single-value other letter.
+    for (final limit in [5, 25, 100]) {
+      final r = store.queryBytesWithMore([
+        Filter({
+          'kinds': [1],
+          '#t': ['alpha', 'beta'],
+          '#p': [person],
+          'limit': limit,
+          'until': 1700000700,
+        })
+      ]);
+      expect(
+          [for (final e in r.events) e.id],
+          brute(
+              (e) =>
+                  e.kind == 1 &&
+                  e.createdAt <= 1700000700 &&
+                  tAB(e) &&
+                  has(e, 'p', person),
+              limit));
+    }
+    // Multi-value other letter (EXISTS probe).
+    final byE = store.queryBytesWithMore([
+      Filter({
+        'kinds': [1],
+        '#t': ['alpha', 'beta'],
+        '#e': [ref1, ref2],
+        'limit': 25,
+        'until': 1700000700,
+      })
+    ]);
+    expect(
+        [for (final e in byE.events) e.id],
+        brute(
+            (e) =>
+                e.kind == 1 &&
+                e.createdAt <= 1700000700 &&
+                tAB(e) &&
+                (has(e, 'e', ref1) || has(e, 'e', ref2)),
+            25));
+    // The DM stays gated for anonymous and reaches its
+    // recipient through the excluding branches.
+    final gated = store.queryBytesWithMore([
+      Filter({
+        '#t': ['alpha', 'beta'],
+        '#p': [person],
+        'limit': 100,
+        'until': 1700000600,
+      })
+    ]);
+    expect([for (final e in gated.events) e.id], isEmpty);
+    final own = store.queryBytesWithMore([
+      Filter({
+        '#t': ['alpha', 'beta'],
+        '#p': [person],
+        'limit': 100,
+        'until': 1700000600,
+      })
+    ], authenticated: {
+      person
+    });
+    expect([for (final e in own.events) e.id],
+        brute((e) => e.createdAt <= 1700000600 && tAB(e), 100));
+  });
 }

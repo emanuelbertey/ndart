@@ -75,10 +75,14 @@ const tagCountCap = 8193;
 /// Returns the JOINs for the FROM clause (with their
 /// parameters, which come before the WHERE ones in the
 /// SQL) and the EXISTS condition for the WHERE clause
-/// (with its own). The EXISTS references
-/// `event_tags.event_id`, not `events.id`, so the planner
+/// (with its own). The probes reference
+/// `$driverRef.event_id`, not `events.id`, so the planner
 /// probes the other letter before fetching the event and
-/// only fetches it when it matches.
+/// only fetches it when it matches. [driverRef] is the
+/// driving walk's alias: `event_tags` on the plain path,
+/// the capped candidate subquery (`cand`) on the
+/// overlapping-values exclusion branches, which replace
+/// the walk with that subquery.
 
 ({
   String joins,
@@ -86,7 +90,8 @@ const tagCountCap = 8193;
   String where,
   List<Object?> whereParams
 }) probeOtherLetters(
-    List<(String, List<String>)> letters, (String, List<String>) driver) {
+    List<(String, List<String>)> letters, (String, List<String>) driver,
+    {String driverRef = 'event_tags'}) {
   final joins = StringBuffer();
   final paramsJoins = <Object?>[];
   final cond = <String>[];
@@ -96,13 +101,13 @@ const tagCountCap = 8193;
     if (identical(letter, driver)) continue;
     if (letter.$2.length == 1) {
       joins.write(' CROSS JOIN event_tags other$n '
-          'ON other$n.event_id = event_tags.event_id '
+          'ON other$n.event_id = $driverRef.event_id '
           'AND other$n.name = ? AND other$n.value = ?');
       paramsJoins.addAll([letter.$1, letter.$2.single]);
       n++;
     } else {
       cond.add('EXISTS (SELECT 1 FROM event_tags other '
-          'WHERE other.event_id = event_tags.event_id '
+          'WHERE other.event_id = $driverRef.event_id '
           'AND other.name = ? AND other.value IN '
           '(${List.filled(letter.$2.length, '?').join(', ')}))');
       whereParams.add(letter.$1);
