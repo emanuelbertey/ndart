@@ -1065,20 +1065,24 @@ class SqliteQueries {
       // both). One author stays flat: its index walk is
       // already ordered and cuts at the LIMIT, so picking
       // only added the outer probes (~180 -> ~261 us dense).
-      // Exact ids in the middle range pick too: at a few
-      // hundred ids the planner enters through the primary
-      // key and sorts every match with its payload riding
-      // the temp B-tree, exactly the authors shape above,
-      // while at ~800 ids it flips to walking the
-      // (created_at, id, expiration) index covering and
-      // probing the IN set, assembling payloads only for
-      // the survivors -- there picking lost on the whole
-      // cold path (ids 1,000 limit 100 ~4,283-4,589 flat
-      // against ~4,701-4,802 picked, .tmp/bench_picked.dart)
-      // because the inner query then probes the primary
-      // key for every id instead. So picking is bounded
-      // to the range where the flat query pays the payload
-      // sort, and only when the limit actually cuts.
+      // Exact ids pick too: at a few hundred ids the
+      // planner enters through the primary key and sorts
+      // every match with its payload riding the temp
+      // B-tree, exactly the authors shape above, while at
+      // ~800 ids it flips to walking the (created_at, id,
+      // expiration) index covering and probing the IN set
+      // -- assembling payloads only for the survivors, but
+      // scanning the whole date index when the wanted ids
+      // are old or absent, which is the usual thread-fetch
+      // shape. Picking there lost while its inner query
+      // was free to make the same flip (ids 1,000 limit
+      // 100 ~4,283-4,589 flat against ~4,701-4,802 picked,
+      // .tmp/bench_picked.dart); forcing the inner query
+      // onto the primary-key index (the FROM below) makes
+      // it probe one row per wanted id instead, so picking
+      // now covers the whole REQ range up to the
+      // maxFilterValues cap of 1,000 ids, and only when
+      // the limit actually cuts.
       // Tags and search keep their own paths above, and
       // kinds or authors beside the ids keep the flat
       // query: with kinds[1] the planner already walks
@@ -1092,7 +1096,7 @@ class SqliteQueries {
           filter.authors == null &&
           filter.ids != null &&
           filter.ids!.length >= 128 &&
-          filter.ids!.length <= 700 &&
+          filter.ids!.length <= 1000 &&
           limit < filter.ids!.length &&
           filter.ids!.every((id) => id.length == 64);
       final byPicked =
@@ -1116,7 +1120,14 @@ class SqliteQueries {
       // (driver_tag.dart): walk the driver, probe the other
       // letter and fetch the event only if it matches.
       // Without that JOIN the plain JOIN remains and the
-      // planner chooses where to drive from.
+      // planner chooses where to drive from. The picked
+      // ids inner query is forced onto the primary-key
+      // index (sqlite_autoindex_events_1 is the index
+      // SQLite builds for the id TEXT PRIMARY KEY, the
+      // table's only unique constraint): left free at
+      // ~800+ ids it walks the date index probing the IN
+      // set and scans the whole table for old or absent
+      // ids instead of probing one row per wanted id.
       final from = matchFts != null
           ? 'events JOIN events_fts ON events_fts.rowid = events.rowid'
           : byBranches && others!.joins.isNotEmpty
@@ -1127,7 +1138,9 @@ class SqliteQueries {
                       'ON event_tags.event_id = events.id'
                   : authorsByIndex
                       ? 'events INDEXED BY idx_events_pubkey_created'
-                      : 'events';
+                      : idsPicked
+                          ? 'events INDEXED BY sqlite_autoindex_events_1'
+                          : 'events';
       final order = matchFts != null
           ? 'bm25(events_fts) ASC, events.created_at DESC, events.id ASC'
           : byBranches

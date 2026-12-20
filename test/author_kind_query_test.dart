@@ -287,6 +287,36 @@ void main() {
         e.id
     ]);
     expect(byIdsMidKinds.hasMore, isTrue);
+
+    // The top of the picked ids range: 800 ids, most of
+    // them absent, cut at 100. The inner query probes the
+    // primary key per wanted id (forced INDEXED BY)
+    // instead of walking the date index; same rows,
+    // order, hint and private gate either way.
+    final wantedBig = [
+      for (var i = 0; i < 150; i++) hexOf('picked-$i'),
+      for (var i = 0; i < 648; i++) hexOf('picked-absent-$i'),
+      hexOf('picked-0'),
+      dm.id,
+    ];
+    final byIdsBig = store.queryBytesWithMore([
+      Filter({'ids': wantedBig, 'limit': 100})
+    ]);
+    expect([
+      for (final e in byIdsBig.events) e.id
+    ], [
+      for (final e
+          in expected((e) => wantedBig.contains(e.id) && e.kind == 1, 100))
+        e.id
+    ]);
+    expect(byIdsBig.hasMore, isTrue);
+    final byIdsBigAuth = store.queryBytesWithMore([
+      Filter({'ids': wantedBig, 'limit': 100})
+    ], authenticated: {
+      hexOf('author-1')
+    });
+    expect(byIdsBigAuth.events.first.id, dm.id);
+    expect(byIdsBigAuth.events.length, 100);
   });
 
   // One author with several kinds walks the pubkey index
