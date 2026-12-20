@@ -52,12 +52,25 @@ class PreparedStatements {
   /// repeated latest_1 in process, 13,000 events): one
   /// combined SELECT through the pragma table-valued
   /// function measured ~6.0 us, while the same two values
-  /// from two prepared cursor statements -- total_changes
+  /// from two prepared statements -- total_changes
   /// first, then `PRAGMA data_version` -- measured ~4.9
   /// (interleaved rounds in one AOT binary,
   /// .tmp/bench_gen3.dart; the pragma table-valued
   /// function and a UNION ALL shape were both slower, and
-  /// reading the pragma first gave the gain back). Same
+  /// reading the pragma first gave the gain back). The
+  /// values are read through `select().rows` instead of
+  /// a cursor: one row each, and the cursor path builds
+  /// an iterator, a column-name index and an unmodifiable
+  /// row copy per statement on top of the same steps
+  /// (~4.84 -> ~4.00 us for the pair, total_changes
+  /// alone ~1.00 -> ~0.69, interleaved variants in one
+  /// AOT binary, .tmp/bench_gen_reset.dart; an explicit
+  /// reset instead of exhausting the cursor measured
+  /// between the two, and the combined SELECT stayed
+  /// slower in every shape). `select()` steps to done
+  /// and resets the statement itself, so no read
+  /// snapshot survives into the next BEGIN IMMEDIATE,
+  /// exactly as exhausting the cursor behaved. Same
   /// two values, same invalidation: both reads happen
   /// before the reply is computed or served, so a write
   /// from another connection landing between them either
@@ -69,20 +82,14 @@ class PreparedStatements {
     final changes = totalChanges();
     final stmt = _stmtDataVersion ??=
         _db.prepare('PRAGMA data_version', persistent: true);
-    final cursor = stmt.selectCursor();
-    cursor.moveNext();
-    final version = cursor.current.columnAt(0) as int;
-    // Exhaust the cursor so the statement resets: left
-    // active it holds a read snapshot and the next
-    // BEGIN IMMEDIATE fails with SQLITE_BUSY_SNAPSHOT.
-    cursor.moveNext();
-    return (changes, version);
+    return (changes, stmt.select().rows.first.first as int);
   }
 
   PreparedStatement? _stmtTotalChanges;
 
   /// Writes on this connection so far (`total_changes()`),
-  /// read through a prepared cursor: the per-query
+  /// read through a prepared statement's `select().rows`
+  /// (see [generation] for why not a cursor): the per-query
   /// expiration purge validates its remembered earliest
   /// expiration against it (sqlite_deletions.dart), which
   /// is far cheaper than probing the expiration index on
@@ -92,11 +99,7 @@ class PreparedStatements {
   int totalChanges() {
     final stmt = _stmtTotalChanges ??=
         _db.prepare('SELECT total_changes()', persistent: true);
-    final cursor = stmt.selectCursor();
-    cursor.moveNext();
-    final changes = cursor.current.columnAt(0) as int;
-    cursor.moveNext();
-    return changes;
+    return stmt.select().rows.first.first as int;
   }
 
   // Prepared BEGIN/COMMIT/ROLLBACK: `save` ran them with
