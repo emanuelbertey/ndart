@@ -51,6 +51,9 @@ reconnect_wait_seconds = 5
       // Nonexistent explicit path warns; values are default.
       expect(c.name, 'ndart');
       expect(c.maxConnectionsPerIp, 100);
+      // Global upgrade bucket defaults: the stock values.
+      expect(c.totalUpgradeBurst, 1000);
+      expect(c.totalUpgradesPerSecond, 100);
       expect(notices, isNotEmpty);
     });
 
@@ -66,6 +69,8 @@ verification_mb = 4
 [limits]
 max_connections_per_ip = 10
 max_message = 65536
+total_upgrade_burst = 5000
+total_upgrades_per_second = 500
 ''');
       final (c, notices) = RelayConfig.load(path: f.path, environment: {});
       expect(notices, isEmpty);
@@ -75,6 +80,8 @@ max_message = 65536
       expect(c.verificationCacheMb, 4);
       expect(c.maxConnectionsPerIp, 10);
       expect(c.maxMessage, 65536);
+      expect(c.totalUpgradeBurst, 5000);
+      expect(c.totalUpgradesPerSecond, 500);
     });
 
     test('Spanish 0.0.1 keys remain as aliases; English wins', () async {
@@ -103,6 +110,16 @@ max_message = 65536
       expect(notices.join(), contains('groups_mb'));
     });
 
+    test('invalid total upgrade bucket: warning and defaults', () async {
+      final f = await _toml(dir,
+          '[limits]\ntotal_upgrade_burst = 0\ntotal_upgrades_per_second = "fast"\n');
+      final (c, notices) = RelayConfig.load(path: f.path, environment: {});
+      expect(c.totalUpgradeBurst, 1000);
+      expect(c.totalUpgradesPerSecond, 100);
+      expect(notices.join(), contains('total_upgrade_burst'));
+      expect(notices.join(), contains('total_upgrades_per_second'));
+    });
+
     test('invalid icono_url is ignored with warning', () async {
       final f = await _toml(dir, '[server]\nicon_url = "no-es-url"\n');
       final (c, notices) = RelayConfig.load(path: f.path, environment: {});
@@ -125,6 +142,15 @@ max_message = 65536
       final (c, _) =
           RelayConfig.load(path: f.path, environment: {'RELAY_MIN_POW': '12'});
       expect(c.minPow, 12);
+      final (bucket, bucketNotices) =
+          RelayConfig.load(path: f.path, environment: {
+        'RELAY_TOTAL_UPGRADE_BURST': '3000',
+        'RELAY_TOTAL_UPGRADES_PER_SECOND': '0',
+      });
+      expect(bucket.totalUpgradeBurst, 3000);
+      // Invalid env value: warning, TOML/default kept.
+      expect(bucket.totalUpgradesPerSecond, 100);
+      expect(bucketNotices.join(), contains('RELAY_TOTAL_UPGRADES_PER_SECOND'));
       final (small, _) =
           RelayConfig.load(path: f.path, environment: {'RELAY_RAM_MB': '128'});
       expect(small.totalCacheMb, lessThan(160));

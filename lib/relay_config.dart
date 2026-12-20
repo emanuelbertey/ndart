@@ -60,6 +60,8 @@ class RelayConfig {
     this.maxConnections = 1000,
     this.messageBurst = 60,
     this.messagesPerSecond = 20,
+    this.totalUpgradeBurst = 1000,
+    this.totalUpgradesPerSecond = 100,
     this.reconnectWaitSeconds = 0,
     this.autoPush = false,
     this.publicationRelays = const [],
@@ -203,6 +205,29 @@ class RelayConfig {
 
   /// Sustained messages per second per connection.
   final int messagesPerSecond;
+
+  /// Global WS upgrade burst (`total_upgrade_burst` under
+  /// `[limits]`): tokens in the bucket that bounds
+  /// handshake churn rotating IPs, where each new IP
+  /// brings its whole per-IP burst. Default 1000 = the
+  /// stock total connection quota, so a mass reconnect
+  /// after restarting the relay gets in at once. Raise it
+  /// (with [totalUpgradesPerSecond]) when a mass
+  /// reconnect or a connection benchmark needs more
+  /// handshakes at once. In multi-isolate mode each
+  /// shard owner holds its own bucket of this size for
+  /// the IPs it owns (ws_shard.dart), so the effective
+  /// total across well-spread IPs is this value times
+  /// the listening isolates; one IP always lands on one
+  /// owner, so a single-IP flood still sees exactly this
+  /// bucket.
+  final int totalUpgradeBurst;
+
+  /// Sustained WS upgrades per second in total
+  /// (`total_upgrades_per_second` under `[limits]`):
+  /// refill of the [totalUpgradeBurst] bucket. Default
+  /// 100. Same per-shard-owner counting as the burst.
+  final int totalUpgradesPerSecond;
 
   /// Per-IP reconnect cooldown in seconds after a disconnect
   /// for ABUSE (full output queue, too many connections,
@@ -411,6 +436,8 @@ class RelayConfig {
     int? maxConnections,
     int? messageBurst,
     int? messagesPerSecond,
+    int? totalUpgradeBurst,
+    int? totalUpgradesPerSecond,
     int? reconnectWaitSeconds,
     bool? autoPush,
     List<String>? publicationRelays,
@@ -461,6 +488,9 @@ class RelayConfig {
         maxConnections: maxConnections ?? this.maxConnections,
         messageBurst: messageBurst ?? this.messageBurst,
         messagesPerSecond: messagesPerSecond ?? this.messagesPerSecond,
+        totalUpgradeBurst: totalUpgradeBurst ?? this.totalUpgradeBurst,
+        totalUpgradesPerSecond:
+            totalUpgradesPerSecond ?? this.totalUpgradesPerSecond,
         reconnectWaitSeconds: reconnectWaitSeconds ?? this.reconnectWaitSeconds,
         autoPush: autoPush ?? this.autoPush,
         publicationRelays: publicationRelays ?? this.publicationRelays,
@@ -841,6 +871,12 @@ class RelayConfig {
       messagesPerSecond: intValue(
           'limits', 'messages_per_second', c.messagesPerSecond,
           min: 1),
+      totalUpgradeBurst: intValue(
+          'limits', 'total_upgrade_burst', c.totalUpgradeBurst,
+          min: 1),
+      totalUpgradesPerSecond: intValue(
+          'limits', 'total_upgrades_per_second', c.totalUpgradesPerSecond,
+          min: 1),
       reconnectWaitSeconds:
           intValue('limits', 'reconnect_wait_seconds', c.reconnectWaitSeconds),
       autoPush: boolValue('publication', 'auto_push', c.autoPush),
@@ -901,6 +937,8 @@ class RelayConfig {
         'max_connections',
         'message_burst',
         'messages_per_second',
+        'total_upgrade_burst',
+        'total_upgrades_per_second',
         'reconnect_wait_seconds'
       },
       'publication': {'auto_push', 'relays', 'interval_seconds'},
@@ -964,6 +1002,15 @@ class RelayConfig {
       return v;
     }
 
+    int? envPositiveInt(String key) {
+      final v = envInt(key);
+      if (v != null && v < 1) {
+        warnings.add('$key="$v" is invalid (integer >= 1); ignoring it');
+        return null;
+      }
+      return v;
+    }
+
     final queueBytes = envInt('RELAY_COLA_SALIDA_BYTES');
     final autoPushEnv = switch (env['RELAY_AUTO_PUSH']) {
       null => null,
@@ -981,6 +1028,11 @@ class RelayConfig {
           ? env['RELAY_ADMINS']!.split(',').where((a) => a.isNotEmpty).toSet()
           : c.admins,
       minPow: envInt('RELAY_MIN_POW') ?? c.minPow,
+      totalUpgradeBurst:
+          envPositiveInt('RELAY_TOTAL_UPGRADE_BURST') ?? c.totalUpgradeBurst,
+      totalUpgradesPerSecond:
+          envPositiveInt('RELAY_TOTAL_UPGRADES_PER_SECOND') ??
+              c.totalUpgradesPerSecond,
       outputQueueMb: queueBytes == null
           ? c.outputQueueMb
           : (queueBytes / _mb).ceil().clamp(1, 65536),

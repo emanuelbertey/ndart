@@ -466,18 +466,24 @@ const httpPerIpPerSecond = 20;
 /// reconnect after restarting the relay gets in at once, and a
 /// sustained 100/s bounds the main thread's handshake work
 /// wherever it comes from. Rejected with HTTP 429 before
-/// reserving quota or upgrading. Configurable via
-/// RELAY_RAFAGA_UPGRADE / RELAY_UPGRADES_POR_SEGUNDO (only the
-/// per-IP bucket).
+/// reserving quota or upgrading. The per-IP bucket is
+/// configurable via RELAY_RAFAGA_UPGRADE /
+/// RELAY_UPGRADES_POR_SEGUNDO; the global bucket via
+/// [limits] total_upgrade_burst / total_upgrades_per_second
+/// in relay.toml (or RELAY_TOTAL_UPGRADE_BURST /
+/// RELAY_TOTAL_UPGRADES_PER_SECOND), defaults below.
 const upgradeBurstPerIp = 120;
 
 /// Sustained WS upgrades per second per IP.
 const upgradesPerIpPerSecond = 20;
 
-/// Global WS upgrade burst.
+/// Default global WS upgrade burst (relay.toml
+/// [limits] total_upgrade_burst overrides it).
 const totalUpgradeBurst = 1000;
 
-/// Sustained WS upgrades per second in total.
+/// Default sustained WS upgrades per second in total
+/// (relay.toml [limits] total_upgrades_per_second
+/// overrides it).
 const totalUpgradesPerSecond = 100;
 
 /// Token bucket with an injectable clock so it can be tested

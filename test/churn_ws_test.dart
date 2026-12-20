@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
 import 'package:ndart/relay.dart';
+import 'package:ndart/relay_config.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -34,5 +35,37 @@ void main() {
     await relay.stop();
     store.close();
     await dir.delete(recursive: true);
+  });
+
+  test(
+      'global upgrade bucket from relay.toml limits: small rejects, '
+      'large accepts', () async {
+    // Per-IP bucket wide open, so only the configured
+    // global bucket ([limits] total_upgrade_burst) binds.
+    // Same IP lands on one shard owner, so the small
+    // bucket is exact even with WS workers.
+    Future<void> run(int totalBurst, int connects, bool lastFails) async {
+      final dir = await Directory.systemTemp.createTemp('relay_churn_global');
+      final config =
+          RelayConfig(totalUpgradeBurst: totalBurst, totalUpgradesPerSecond: 1);
+      final store = SqliteStore.open('${dir.path}/relay.db', config);
+      final relay = RelayNostr(store,
+          config: config, upgradeBurst: 1000, upgradesPerSecond: 1000);
+      await relay.listen(port: 0);
+      final url = 'ws://127.0.0.1:${relay.port}';
+      for (var i = 0; i < connects; i++) {
+        final ws = await WebSocket.connect(url);
+        await ws.close();
+      }
+      if (lastFails) {
+        await expectLater(WebSocket.connect(url), throwsA(anything));
+      }
+      await relay.stop();
+      store.close();
+      await dir.delete(recursive: true);
+    }
+
+    await run(3, 3, true);
+    await run(100, 10, false);
   });
 }

@@ -102,6 +102,20 @@ max_connections_per_ip = 100    # live WebSocket connections per IP
 max_connections = 1000          # live WebSocket connections in total
 message_burst = 60              # per-connection rate limit: burst
 messages_per_second = 20        # per-connection rate limit: sustained
+# Global WebSocket upgrade (handshake) rate limit, against
+# churn rotating IPs: burst of handshakes admitted at once
+# and sustained refill per second; excess gets HTTP 429.
+# The defaults (1000 / 100) let a mass reconnect after a
+# restart in at once. Raise them when a mass reconnect or
+# a connection benchmark needs more handshakes at once.
+# With ws_workers > 1 each shard owner holds its own bucket
+# of this size for the IPs it owns, so across well-spread
+# IPs the effective total is this times the listening
+# isolates; one IP always lands on one owner and sees
+# exactly this bucket. Environment overrides:
+# RELAY_TOTAL_UPGRADE_BURST / RELAY_TOTAL_UPGRADES_PER_SECOND.
+total_upgrade_burst = 1000
+total_upgrades_per_second = 100
 # Reconnect wait per IP after a disconnect caused by ABUSE
 # (full output queue, excess connections, sustained rate
 # limiting): during the wait, upgrades from that IP are

@@ -142,7 +142,14 @@ Sections:
   ~128 MB or raise it to gigabytes by editing the numbers.
 - `[limits]` — message size, subscriptions, filters, values
   per filter, query limit, tags per event, connections per IP
-  and in total, rate limit, and reconnect cooldown after abuse.
+  and in total, rate limit, the global WebSocket upgrade
+  (handshake) rate limit (`total_upgrade_burst = 1000`,
+  `total_upgrades_per_second = 100` by default; raise them
+  for a mass reconnect or a connection benchmark — with
+  `ws_workers > 1` each shard owner holds its own bucket of
+  that size for its IPs, so well-spread IPs see the value
+  times the listening isolates, while one IP sees exactly
+  one bucket), and reconnect cooldown after abuse.
 - `[database]` — optional at-rest encryption of the SQLite
   file (see below), and `raw`: with `raw = true` each
   event's JSON is also stored pre-serialized so REQ

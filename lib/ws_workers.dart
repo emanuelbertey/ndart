@@ -109,6 +109,8 @@ class WsWorkers {
           reconnectWaitSeconds: session.config.reconnectWaitSeconds,
           upgradeBurst: session.upgradeBurst,
           upgradesPerSecond: session.upgradesPerSecond,
+          totalUpgradeBurst: session.totalUpgradeBurst,
+          totalUpgradesPerSecond: session.totalUpgradesPerSecond,
         );
 
   final Session session;
@@ -576,6 +578,8 @@ void _wsWorker(List<Object?> args) {
     reconnectWaitSeconds: config.reconnectWaitSeconds,
     upgradeBurst: session.upgradeBurst,
     upgradesPerSecond: session.upgradesPerSecond,
+    totalUpgradeBurst: session.totalUpgradeBurst,
+    totalUpgradesPerSecond: session.totalUpgradesPerSecond,
   );
 
   var peers = <SendPort?>[];

@@ -61,6 +61,8 @@ class Session {
       this.httpPerSecond = httpPerIpPerSecond,
       this.upgradeBurst = upgradeBurstPerIp,
       this.upgradesPerSecond = upgradesPerIpPerSecond,
+      int? totalUpgradeBurst,
+      int? totalUpgradesPerSecond,
       this.pendingClaimsCap = maxPendingClaims,
       this.negRecordsCap = maxNegRecordsPerConnection,
       this.eventChainCap = maxEventChain,
@@ -76,6 +78,10 @@ class Session {
             connectionsCap ?? (config ?? RelayConfig.current).maxConnections,
         outputQueueCap =
             outputQueueCap ?? (config ?? RelayConfig.current).outputQueueBytes,
+        totalUpgradeBurst = totalUpgradeBurst ??
+            (config ?? RelayConfig.current).totalUpgradeBurst,
+        totalUpgradesPerSecond = totalUpgradesPerSecond ??
+            (config ?? RelayConfig.current).totalUpgradesPerSecond,
         globalGroupCache = groupCacheFor(store, config ?? RelayConfig.current),
         management =
             Management(store.db, store.prepared, config ?? RelayConfig.current),
@@ -1040,9 +1046,20 @@ class Session {
   final int upgradeBurst;
   final int upgradesPerSecond;
 
+  /// Global WS upgrade burst in effect: the constructor
+  /// argument, else [limits] total_upgrade_burst from
+  /// relay.toml (default 1000). In multi-isolate mode
+  /// each shard owner holds a bucket of this size for
+  /// its IPs (ws_shard.dart).
+  final int totalUpgradeBurst;
+
+  /// Sustained global WS upgrades per second in effect
+  /// ([limits] total_upgrades_per_second, default 100).
+  final int totalUpgradesPerSecond;
+
   /// Global upgrade bucket: bounds churn rotating IPs,
   /// where each new IP brings its whole burst.
-  final _totalUpgradeBucket =
+  late final _totalUpgradeBucket =
       TokenBucket(burst: totalUpgradeBurst, perSecond: totalUpgradesPerSecond);
 
   /// IPs with a live HTTP bucket (for tests and diagnostics).

@@ -42,7 +42,10 @@ class ShardState {
     required this.reconnectWaitSeconds,
     required this.upgradeBurst,
     required this.upgradesPerSecond,
-  });
+    required this.totalUpgradeBurst,
+    required this.totalUpgradesPerSecond,
+  }) : _globalUpgradeBucket = TokenBucket(
+            burst: totalUpgradeBurst, perSecond: totalUpgradesPerSecond);
 
   final int perIpCap;
   final int globalCap;
@@ -50,11 +53,22 @@ class ShardState {
   final int upgradeBurst;
   final int upgradesPerSecond;
 
+  /// Global upgrade bucket size for the IPs this owner
+  /// holds ([limits] total_upgrade_burst, default 1000):
+  /// each listening isolate owns one shard, so across
+  /// well-spread IPs the effective total burst is this
+  /// times the listeners, while one IP (one owner) sees
+  /// exactly this bucket.
+  final int totalUpgradeBurst;
+
+  /// Refill of that bucket per second ([limits]
+  /// total_upgrades_per_second, default 100).
+  final int totalUpgradesPerSecond;
+
   final _counts = <String, int>{};
   final _cooldown = <String, DateTime>{};
   final _buckets = <String, TokenBucket>{};
-  final _globalUpgradeBucket =
-      TokenBucket(burst: totalUpgradeBurst, perSecond: totalUpgradesPerSecond);
+  final TokenBucket _globalUpgradeBucket;
 
   /// Synced estimate of live connections across every
   /// listening isolate (async deltas, see library doc).
@@ -159,6 +173,8 @@ Map<String, Object?> configToMap(RelayConfig c) => {
       'maxConnections': c.maxConnections,
       'messageBurst': c.messageBurst,
       'messagesPerSecond': c.messagesPerSecond,
+      'totalUpgradeBurst': c.totalUpgradeBurst,
+      'totalUpgradesPerSecond': c.totalUpgradesPerSecond,
       'reconnectWaitSeconds': c.reconnectWaitSeconds,
       'experimentalNips': c.experimentalNips.toList(),
       'privateEvents': c.privateEvents,
@@ -197,6 +213,8 @@ RelayConfig configFromMap(Map<String, Object?> m) => RelayConfig(
       maxConnections: m['maxConnections'] as int,
       messageBurst: m['messageBurst'] as int,
       messagesPerSecond: m['messagesPerSecond'] as int,
+      totalUpgradeBurst: m['totalUpgradeBurst'] as int,
+      totalUpgradesPerSecond: m['totalUpgradesPerSecond'] as int,
       reconnectWaitSeconds: m['reconnectWaitSeconds'] as int,
       experimentalNips: (m['experimentalNips'] as List).cast<String>().toSet(),
       privateEvents: m['privateEvents'] as bool,
