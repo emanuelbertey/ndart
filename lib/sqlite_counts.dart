@@ -88,14 +88,21 @@ class SqliteCounts {
     // count the same, and the hidden groups go explicitly
     // because they travel through the temporary table, not
     // through params.
+    // The hidden sets enter as memoized tokens, not a
+    // fresh sort of every hidden id per count (see
+    // gateSetToken in sqlite_gates.dart); a set of at most
+    // one id stays inline, a shape no token can collide
+    // with in the JSON encoding.
+    Object hiddenKey(Set<String> xs) =>
+        xs.length <= 1 ? xs.toList() : gateSetToken(xs);
     final key = jsonEncode([
       orWhere,
       params,
       gate,
       gateParams,
       groupGate,
-      hideGroups.toList()..sort(),
-      hideGroupMetadata.toList()..sort(),
+      hiddenKey(hideGroups),
+      hiddenKey(hideGroupMetadata),
     ]);
     final (changes, version) = _prepared.generation();
     final cached = _countsCache[key];

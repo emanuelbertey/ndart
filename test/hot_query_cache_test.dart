@@ -129,6 +129,49 @@ void main() {
     expect(store.queryBytesWithMore([group]).events, hasLength(1));
   });
 
+  test('hot cache: multi-id hidden sets key by content, not identity',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('hot_cache_tokens');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    store.save(ev('group-msg-2', kind: 9, createdAt: 1700000200, tags: [
+      ['h', 'group-a']
+    ]));
+    final group = Filter({
+      'kinds': [9],
+      'limit': 10,
+    });
+    // Hiding other groups keeps the message; the reply is
+    // admitted on the second sight and an equal set in a
+    // different object (built in the other order) hits the
+    // very same cached list, through the gate token.
+    final hiding = {'group-b', 'group-c'};
+    expect(store.queryBytesWithMore([group], hideGroups: hiding).events,
+        hasLength(1));
+    store.queryBytesWithMore([group], hideGroups: hiding);
+    final hit = store
+        .queryBytesWithMore([group], hideGroups: {'group-c', 'group-b'}).events;
+    final hitAgain =
+        store.queryBytesWithMore([group], hideGroups: hiding).events;
+    expect(identical(hit, hitAgain), isTrue);
+    // A set that also hides the message's group is a
+    // different gate and never receives that entry.
+    expect(
+        store.queryBytesWithMore([group],
+            hideGroups: {'group-a', 'group-b', 'group-c'}).events,
+        isEmpty);
+    expect(
+        store.queryBytesWithMore([group],
+            hideGroups: {'group-c', 'group-b'}).events,
+        hasLength(1));
+    // The count cache keys the same way.
+    expect(store.count([group], hideGroups: hiding), 1);
+    expect(store.count([group], hideGroups: {'group-c', 'group-b'}), 1);
+    expect(store.count([group], hideGroups: {'group-a', 'group-b'}), 0);
+    expect(store.count([group], hideGroups: hiding), 1);
+  });
+
   test('hot cache: reply dropped once its events expire', () async {
     final dir = await Directory.systemTemp.createTemp('hot_cache_exp');
     addTearDown(() => dir.delete(recursive: true));

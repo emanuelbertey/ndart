@@ -171,8 +171,10 @@ class SqliteQueries {
   // every string its length, integers are comma/semicolon
   // terminated, null is '-'), so distinct filter/gate sets
   // never share a key, and the same set always builds the
-  // same key (tag letters and gate sets sorted, as before;
-  // a set of at most one needs no sort). Every hit paid
+  // same key (tag letters and the authenticated set
+  // sorted, as before; a set of at most one needs no sort;
+  // the hidden-groups sets enter as gateSetToken tokens,
+  // see below). Every hit paid
   // the jsonEncode, ~1.6-2.8 us of the ~13.5 us repeated
   // latest_1/miss hit, against ~0.6-0.8 us by hand
   // (external bench, AOT).
@@ -249,8 +251,27 @@ class SqliteQueries {
       }
     }
     gate(authenticated);
-    gate(hideGroups);
-    gate(hideGroupMetadata);
+    // The hidden-groups sets can hold every private group
+    // on the relay and are shared immutable (see
+    // gateSetToken), so they enter the key as a short
+    // memoized token instead of a fresh sort and copy of
+    // every id per lookup; the authenticated set above is
+    // mutated in place on AUTH and stays encoded in full.
+    // A set of at most one id encodes inline as before,
+    // which the '#' token form can never collide with.
+    void hidden(Set<String> xs) {
+      if (xs.length <= 1) {
+        gate(xs);
+      } else {
+        b
+          ..write('#')
+          ..write(gateSetToken(xs))
+          ..write(';');
+      }
+    }
+
+    hidden(hideGroups);
+    hidden(hideGroupMetadata);
     return b.toString();
   }
 

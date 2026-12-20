@@ -30,6 +30,65 @@ import 'sqlite_prepared.dart';
   return (parts.join(' OR '), params);
 }
 
+/// A short token naming a hidden-groups set exactly, for
+/// cache keys (the hot REQ cache and the count cache):
+/// equal sets share a token, distinct sets never do.
+/// Building the key used to sort the whole set and copy
+/// every id into it on every lookup — an anonymous REQ
+/// hides every private group, so a latest_1 hot-cache hit
+/// costing ~11.3 us without groups cost ~42.7 us with 100
+/// hidden groups and ~3,170 us with 5,000, almost all of
+/// it re-encoding the gate (13,000 events, external bench,
+/// AOT; with the token all three land at ~11.6 us). The
+/// hidden sets are shared and
+/// must not be mutated (hidden_groups.dart; the temp-table
+/// materialization below already relies on that), so the
+/// token is memoized on the set object itself through an
+/// [Expando] (weak: a dead set takes its token with it)
+/// and canonicalized by content through a bounded
+/// fragment map, so an equal set built elsewhere still
+/// hits the same cache entry. The fragment is the sorted
+/// ids with length prefixes, uniquely parseable like the
+/// hot key itself. When the fragment map passes its byte
+/// bound it is cleared: tokens already handed out stay
+/// unique (the counter never resets), an equal set seen
+/// afterwards simply gets a fresh token and misses the
+/// caches once. Never use this for the authenticated set:
+/// that one is mutated in place on AUTH
+/// (auth_handler.dart), so it is encoded per lookup.
+int gateSetToken(Set<String> ids) {
+  final known = _gateSetTokens[ids];
+  if (known != null) return known;
+  final sorted = ids.toList()..sort();
+  final b = StringBuffer()
+    ..write(sorted.length)
+    ..write(':');
+  for (final id in sorted) {
+    b
+      ..write(id.length)
+      ..write(':')
+      ..write(id);
+  }
+  final fragment = b.toString();
+  var token = _gateSetFragments[fragment];
+  if (token == null) {
+    token = ++_gateSetCounter;
+    if (_gateSetFragmentBytes + fragment.length > 1 << 20) {
+      _gateSetFragments.clear();
+      _gateSetFragmentBytes = 0;
+    }
+    _gateSetFragments[fragment] = token;
+    _gateSetFragmentBytes += fragment.length;
+  }
+  _gateSetTokens[ids] = token;
+  return token;
+}
+
+final _gateSetTokens = Expando<int>('gateSetToken');
+final _gateSetFragments = <String, int>{};
+var _gateSetFragmentBytes = 0;
+var _gateSetCounter = 0;
+
 /// Builds the SQL privacy-gate conditions over the events
 /// table: [privateGate] for private kinds and [groupsGate]
 /// for private/hidden NIP-29 groups. Each gate returns a WHERE
@@ -108,9 +167,17 @@ class SqliteGates {
   Set<String>? _tmpMetadata;
 
   void _materializeHidden(Set<String> messages, Set<String> metadata) {
+    // Equal tokens prove equal sets without walking both
+    // (containsAll over 100 ids was ~2.8 us of every hit
+    // whose set object differed from the materialized
+    // one); unequal tokens prove nothing after a fragment
+    // map clear, so the walk stays as the fallback.
     bool same(Set<String>? stored, Set<String> next) =>
         stored != null &&
         (identical(stored, next) ||
+            (stored.length >= 2 &&
+                stored.length == next.length &&
+                gateSetToken(stored) == gateSetToken(next)) ||
             (stored.length == next.length && stored.containsAll(next)));
     if (same(_tmpMessages, messages) && same(_tmpMetadata, metadata)) {
       return;
