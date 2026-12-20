@@ -764,7 +764,8 @@ class SqliteQueries {
       // author/recipient and kind 1059 only to its
       // authenticated recipient (p tag); to nobody else,
       // not even in broad filters.
-      final (gate, gateParams) = _gates.privateGate(authenticated);
+      final (gate, gateParams) =
+          _gates.privateGate(authenticated, kinds: filter.kinds);
       final (groupGate, groupGateParams) =
           _gates.groupsGate(hideGroups, hideGroupMetadata);
       // NIP-50: with search, relevance rules; without it,

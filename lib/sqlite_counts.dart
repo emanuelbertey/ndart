@@ -80,7 +80,13 @@ class SqliteCounts {
     if (filters.isEmpty) return 0;
     final queries = [for (final f in filters) filterToSql(f)];
     final (orWhere, params) = orWhereOfQueries(queries);
-    final (gate, gateParams) = _gates.privateGate(authenticated);
+    // The gate ANDs outside the OR of filters, so it can
+    // narrow by the union of kinds only when every filter
+    // names its kinds (sqlite_gates.dart, privateGate).
+    final (gate, gateParams) = _gates.privateGate(authenticated,
+        kinds: filters.every((f) => f.kinds != null)
+            ? [for (final f in filters) ...f.kinds!]
+            : null);
     final (groupGate, groupGateParams) =
         _gates.groupsGate(hideGroups, hideGroupMetadata);
     // The key is the already translated query (where +
@@ -393,7 +399,8 @@ class SqliteCounts {
     _purgeExpired(null, expiredPurgeBatch);
     final sqlQuery = filterToSql(filter);
     final (where, whereParams) = orWhereOfQueries([sqlQuery]);
-    final (gate, params) = _gates.privateGate(authenticated);
+    final (gate, params) =
+        _gates.privateGate(authenticated, kinds: filter.kinds);
     final (groupGate, groupGateParams) =
         _gates.groupsGate(hideGroups, hideGroupMetadata);
     final byRest = _whereByRest(filter, sqlQuery, gate, params);

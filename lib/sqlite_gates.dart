@@ -118,22 +118,91 @@ class SqliteGates {
   /// as the `p` tag's pubkey) and kinds 78/30078 (NIP-78) and
   /// 31234/1234/10013 (NIP-37), only their authenticated owner,
   /// that is, the event pubkey among the authenticated ones.
-  (String, List<Object?>) privateGate(Set<String> authenticated) {
+  ///
+  /// [kinds] is the filter's kind list when it has one: a
+  /// clause for a kind the filter already excludes can never
+  /// reject a row the filter admits, so it is left out. A
+  /// kinds[1] feed used to pay the whole gate per candidate
+  /// row — two `event_tags` subqueries and four copies of the
+  /// authenticated list as parameters — for a condition that
+  /// was true by construction (external bench, 13,000 events,
+  /// cold varied, before/after binaries alternated, sink
+  /// identical: tag kinds[1] limit 100 with one authenticated
+  /// pubkey ~584-600 -> ~396-415 us/query, latest_100 kinds[1]
+  /// authenticated ~238-285 -> ~210-213, absent-author miss
+  /// kinds[1] ~44.4-45.5 -> ~35.3-36.0 authenticated and
+  /// ~34.0-35.0 -> ~29.5-30.3 anonymous; no-kinds shapes
+  /// unchanged, and the gate string itself is only ~0.65 us,
+  /// the rest was SQLite evaluating it per row). With
+  /// no private kind admitted the gate is `1`; anonymous with
+  /// only private kinds admitted it is `0`, and the anonymous
+  /// NOT IN narrows to the private kinds actually admitted.
+  /// Same rows either way: every dropped clause is implied by
+  /// the filter's own `kind IN (...)`.
+  (String, List<Object?>) privateGate(Set<String> authenticated,
+      {Iterable<int>? kinds}) {
     if (!privateEvents) return ('1', const []);
+    if (kinds == null) {
+      // No kind list to narrow by: the full gate, built as
+      // one interpolation (the clause list below measured
+      // ~0.65 us slower per call on this path).
+      if (authenticated.isEmpty) {
+        return (
+          'kind NOT IN (4, 1059, 78, 30078, 31234, 1234, 10013)',
+          const []
+        );
+      }
+      final marks = List.filled(authenticated.length, '?').join(', ');
+      return (
+        "((kind != 1059 OR id IN (SELECT event_id FROM event_tags "
+            "WHERE name = 'p' AND value IN ($marks))) AND "
+            "(kind != 4 OR pubkey IN ($marks) OR id IN "
+            "(SELECT event_id FROM event_tags "
+            "WHERE name = 'p' AND value IN ($marks))) AND "
+            "(kind NOT IN (78, 30078, 31234, 1234, 10013) "
+            "OR pubkey IN ($marks)))",
+        [
+          ...authenticated,
+          ...authenticated,
+          ...authenticated,
+          ...authenticated
+        ],
+      );
+    }
+    final admitted = kinds.toSet();
+    bool may(int kind) => admitted.contains(kind);
+    final owner = admitted.any(const {78, 30078, 31234, 1234, 10013}.contains);
+    if (!may(4) && !may(1059) && !owner) return ('1', const []);
     if (authenticated.isEmpty) {
-      return ('kind NOT IN (4, 1059, 78, 30078, 31234, 1234, 10013)', const []);
+      final hidden = [
+        for (final kind in const [4, 1059, 78, 30078, 31234, 1234, 10013])
+          if (admitted.contains(kind)) kind,
+      ];
+      if (hidden.length == admitted.length) return ('0', const []);
+      return ('kind NOT IN (${hidden.join(', ')})', const []);
     }
     final marks = List.filled(authenticated.length, '?').join(', ');
-    return (
-      "((kind != 1059 OR id IN (SELECT event_id FROM event_tags "
-          "WHERE name = 'p' AND value IN ($marks))) AND "
-          "(kind != 4 OR pubkey IN ($marks) OR id IN "
+    final clauses = <String>[];
+    final params = <Object?>[];
+    if (may(1059)) {
+      clauses.add("(kind != 1059 OR id IN (SELECT event_id FROM event_tags "
+          "WHERE name = 'p' AND value IN ($marks)))");
+      params.addAll(authenticated);
+    }
+    if (may(4)) {
+      clauses.add("(kind != 4 OR pubkey IN ($marks) OR id IN "
           "(SELECT event_id FROM event_tags "
-          "WHERE name = 'p' AND value IN ($marks))) AND "
-          "(kind NOT IN (78, 30078, 31234, 1234, 10013) "
-          "OR pubkey IN ($marks)))",
-      [...authenticated, ...authenticated, ...authenticated, ...authenticated],
-    );
+          "WHERE name = 'p' AND value IN ($marks)))");
+      params
+        ..addAll(authenticated)
+        ..addAll(authenticated);
+    }
+    if (owner) {
+      clauses.add("(kind NOT IN (78, 30078, 31234, 1234, 10013) "
+          "OR pubkey IN ($marks))");
+      params.addAll(authenticated);
+    }
+    return ('(${clauses.join(' AND ')})', params);
   }
 
   /// NIP-29 gate state: messages (`h`) of private groups and
