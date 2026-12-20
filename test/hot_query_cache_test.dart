@@ -390,6 +390,53 @@ void main() {
           [for (final e in full.events) e.id]);
       expect(skipped.hasMore, full.hasMore);
     }
+
+    // A single tag value walks event_tags flat, so it
+    // takes the slim shape too: ids out of the bytes,
+    // the extra row behind hasMore likewise, and the
+    // expiration still tracked on request.
+    store.save(ev('tagged-kind2', kind: 2, createdAt: 1700000004, tags: [
+      ['t', 'a'],
+    ]));
+    final tag = Filter({
+      '#t': ['a'],
+      'limit': 10,
+    });
+    final tagTracked = store.queryBytesCold([tag]);
+    final tagUntracked = store.queryBytesCold([tag], trackExpiration: false);
+    expect([for (final e in tagTracked.events) e.id],
+        [hexOf('tagged-kind2'), hexOf('expiring'), hexOf('plain')]);
+    expect(tagTracked.minExpiration, expires);
+    expect(tagUntracked.minExpiration, isNull);
+    expect([for (final e in tagUntracked.events) utf8.decode(e.bytes)],
+        [for (final e in tagTracked.events) utf8.decode(e.bytes)]);
+    expect(tagTracked.hasMore, isFalse);
+    final tagOne = store.queryBytesCold([
+      Filter({
+        '#t': ['a'],
+        'limit': 1,
+      })
+    ], trackExpiration: false);
+    expect(tagOne.events.single.id, hexOf('tagged-kind2'));
+    expect(tagOne.hasMore, isTrue);
+
+    // The same tag with a rare kind drives from events
+    // instead (restRarerThanTag) and wraps in GROUP BY
+    // id: that path keeps the full columns and answers
+    // the same either way.
+    final rareRest = Filter({
+      'kinds': [2],
+      '#t': ['a'],
+      'limit': 10,
+    });
+    final rareTracked = store.queryBytesCold([rareRest]);
+    final rareUntracked =
+        store.queryBytesCold([rareRest], trackExpiration: false);
+    expect([for (final e in rareTracked.events) e.id], [hexOf('tagged-kind2')]);
+    expect(rareTracked.minExpiration, isNull);
+    expect([for (final e in rareUntracked.events) e.id],
+        [for (final e in rareTracked.events) e.id]);
+    expect(rareTracked.hasMore, isFalse);
   });
 
   test('hot cache: hits share the stored list, cold list cannot poison it',

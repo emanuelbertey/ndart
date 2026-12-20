@@ -438,21 +438,27 @@ class SqliteQueries {
   /// key, see _hotGhost): the earliest expiration only
   /// bounds a cached entry's life, so the column is not
   /// even selected then, and minExpiration comes back
-  /// null. A single filter without search, tags or
-  /// several kinds also skips created_at: SQL already
-  /// returns it ordered, the final sort never runs, and
-  /// nothing else reads the date. Tag and multi-kind
-  /// shapes keep it because their UNION/GROUP BY
-  /// wrappers order by it in the outer query. Every
-  /// cold latest_100/500 reply paid materializing both
-  /// columns per row (plus a separate expiration pass
-  /// over the rows) for values only the cache admission
-  /// and the multi-filter sort use. That same slim shape
-  /// also skips the id column and reads each id out of
-  /// the assembled bytes (see [_idFromEventBytes]): the
-  /// wrappers need the id column for their GROUP BY, the
-  /// slim shape has no wrapper, no dedup and no sort, so
-  /// nothing in SQL or Dart needs it as a column.
+  /// null. A single filter without search also skips
+  /// created_at and the id column whenever its SQL path
+  /// is flat (no UNION/GROUP BY wrapper): SQL already
+  /// returns it ordered, the final sort never runs,
+  /// nothing else reads the date, and each id is read
+  /// out of the assembled bytes (see
+  /// [_idFromEventBytes]). That covers the plain
+  /// latest_100/500 shape and the single-value tag walk
+  /// (`#t: [x]`, the common tag feed), whose flat JOIN
+  /// orders by event_tags columns it does not select.
+  /// Only the wrapper paths keep the full column list,
+  /// because their outer query groups by id and orders
+  /// by created_at: several tag values, several kinds
+  /// by branches, and the rare-rest tag path
+  /// (driver_tag.dart), which only the query itself can
+  /// foresee, so both shapes travel into
+  /// [_queryWithMore] and it picks once the path is
+  /// known. Every cold reply paid materializing both
+  /// columns per row for values only the wrappers, the
+  /// cache admission and the multi-filter sort use;
+  /// the id alone was ~35 us at limit 100.
   ({
     List<({String id, Uint8List bytes})> events,
     bool? hasMore,
@@ -463,42 +469,39 @@ class SqliteQueries {
       Set<String> hideGroupMetadata = const {},
       int? knownTotalChanges,
       bool trackExpiration = true}) {
-    final single = filters.length == 1 &&
-        searchTerms(filters.single.search).isEmpty &&
-        filters.single.tagFilters.isEmpty &&
-        (filters.single.kinds?.length ?? 0) <= 1;
+    final single =
+        filters.length == 1 && searchTerms(filters.single.search).isEmpty;
     final r = _queryWithMore<(String, int, Uint8List)>(filters,
-        columns: single
-            ? '$_eventBytes AS text'
-                '${trackExpiration ? ', events.expiration' : ''}'
-            : 'events.id, events.created_at, $_eventBytes AS text'
-                '${trackExpiration ? ', events.expiration' : ''}',
-        fromRow: single
-            ? (f) {
-                final bytes = f.columnAt(0) as Uint8List;
-                return (
-                  _idFromEventBytes(bytes),
-                  // No date: this shape never reaches
-                  // the final sort (see above).
-                  0,
-                  bytes
-                );
-              }
-            : (f) => (
-                  f.columnAt(0) as String,
-                  f.columnAt(1) as int,
-                  f.columnAt(2) as Uint8List
-                ),
+        columns: 'events.id, events.created_at, $_eventBytes AS text'
+            '${trackExpiration ? ', events.expiration' : ''}',
+        fromRow: (f) => (
+              f.columnAt(0) as String,
+              f.columnAt(1) as int,
+              f.columnAt(2) as Uint8List
+            ),
         idOf: (e) => e.$1,
         dateOf: (e) => e.$2,
-        // The extra row behind hasMore: its id comes out
-        // of its bytes on the slim shape, which selects
-        // no id column.
-        extraIdOf: single
-            ? (f) => _idFromEventBytes(f.columnAt(0) as Uint8List)
-            : null,
-        expirationOf:
-            !trackExpiration ? null : (f) => f.columnAt(single ? 1 : 3) as int?,
+        expirationOf: !trackExpiration ? null : (f) => f.columnAt(3) as int?,
+        // The slim shape for a flat single-filter path
+        // (see above): bytes only, id out of the bytes,
+        // no date (this shape never reaches the final
+        // sort). _queryWithMore falls back to the full
+        // columns above on a wrapper path.
+        flatShape: !single
+            ? null
+            : (
+                columns: '$_eventBytes AS text'
+                    '${trackExpiration ? ', events.expiration' : ''}',
+                fromRow: (f) {
+                  final bytes = f.columnAt(0) as Uint8List;
+                  return (_idFromEventBytes(bytes), 0, bytes);
+                },
+                // The extra row behind hasMore: its id
+                // comes out of its bytes too.
+                extraIdOf: (f) => _idFromEventBytes(f.columnAt(0) as Uint8List),
+                expirationOf:
+                    !trackExpiration ? null : (f) => f.columnAt(1) as int?,
+              ),
         authenticated: authenticated,
         hideGroups: hideGroups,
         hideGroupMetadata: hideGroupMetadata,
@@ -632,6 +635,20 @@ class SqliteQueries {
       required int Function(T) dateOf,
       String Function(Row)? extraIdOf,
       int? Function(Row)? expirationOf,
+      // Alternative column shape used only when this
+      // filter's SQL path is flat (no UNION/GROUP BY
+      // wrapper, no search window): the wrappers group
+      // by the id column and order by created_at in the
+      // outer query, so they need the full [columns],
+      // while a flat path may select less (queryBytesCold
+      // passes bytes only). The caller guarantees the
+      // shape answers the same rows on a flat path.
+      ({
+        String columns,
+        T Function(Row) fromRow,
+        String Function(Row) extraIdOf,
+        int? Function(Row)? expirationOf
+      })? flatShape,
       Set<String> authenticated = const {},
       Set<String> hideGroups = const {},
       Set<String> hideGroupMetadata = const {},
@@ -655,14 +672,13 @@ class SqliteQueries {
     // over the raw query (latest_100 ~343 µs in the marcas
     // bench against ~154 µs for the raw select read by
     // column index, .tmp/diag11.dart). Rows are read by
-    // column index everywhere below: every column list
-    // here starts with events.id, then created_at, then
-    // the payload (except the slim byte shape in
-    // queryBytesCold, which selects only the payload --
-    // no wrapper path can take it, and its extra row's
-    // id comes through extraIdOf), and the
-    // UNION/GROUP BY wrappers and the search window
-    // preserve that order. With search the
+    // column index everywhere below: every full column
+    // list here starts with events.id, then created_at,
+    // then the payload, and the UNION/GROUP BY wrappers
+    // and the search window preserve that order. The
+    // slim byte shape (flatShape, queryBytesCold) selects
+    // only the payload and no wrapper path can take it.
+    // With search the
     // relevance order and the window keep the general path.
     final single =
         filters.length == 1 && searchTerms(filters.single.search).isEmpty;
@@ -810,6 +826,21 @@ class SqliteQueries {
                       groupGateParams.length +
                       2) <=
               30000;
+      // The column shape for this filter, now that the
+      // path is known: the slim flatShape only on a flat
+      // path (see the parameter), the full columns on
+      // every wrapper and on the search window.
+      final flat = flatShape != null &&
+              sqlQuery.terms.isEmpty &&
+              !byRest &&
+              !byKindBranches &&
+              !(byBranches && tagValues.length > 1)
+          ? flatShape
+          : null;
+      final cols = flat?.columns ?? columns;
+      final rowOf = flat?.fromRow ?? fromRow;
+      final expirationRowOf = flat != null ? flat.expirationOf : expirationOf;
+      final extraRowIdOf = flat?.extraIdOf ?? extraIdOf;
       // With another single-value letter, the JOIN against
       // its primary key goes between the driver and events
       // with the order fixed by CROSS JOIN
@@ -888,7 +919,7 @@ class SqliteQueries {
                   // the tag. An event with two driver values
                   // comes twice: GROUP BY id leaves it once,
                   // sorting only the rest's candidates.
-                  'SELECT * FROM (SELECT $columns FROM events '
+                  'SELECT * FROM (SELECT $cols FROM events '
                   'CROSS JOIN event_tags '
                   'ON event_tags.event_id = events.id '
                   'AND event_tags.name = ? AND event_tags.value IN '
@@ -912,7 +943,7 @@ class SqliteQueries {
                   ? _prepared.selectPrepared(
                       'SELECT * FROM (${[
                         for (final _ in sqlQuery.kindBranches)
-                          'SELECT * FROM (SELECT $columns FROM events '
+                          'SELECT * FROM (SELECT $cols FROM events '
                               'WHERE ${sqlQuery.whereWithoutKinds} AND kind = ? '
                               'AND $gate AND $groupGate '
                               'ORDER BY created_at DESC, id ASC LIMIT ?)',
@@ -933,7 +964,7 @@ class SqliteQueries {
                       ? _prepared.selectPrepared(
                           'SELECT * FROM (${[
                             for (final _ in tagValues)
-                              'SELECT * FROM (SELECT $columns FROM $from '
+                              'SELECT * FROM (SELECT $cols FROM $from '
                                   'WHERE $where AND $gate AND $groupGate '
                                   'ORDER BY $order LIMIT ?)',
                           ].join(' UNION ALL ')}) '
@@ -945,7 +976,7 @@ class SqliteQueries {
                           ],
                         )
                       : _prepared.selectPrepared(
-                          'SELECT $columns FROM $from WHERE $where AND $gate '
+                          'SELECT $cols FROM $from WHERE $where AND $gate '
                           'AND $groupGate '
                           '${matchFts == null ? '' : 'AND events_fts MATCH ? '}'
                           'ORDER BY $order LIMIT ?',
@@ -969,21 +1000,21 @@ class SqliteQueries {
       final served = rows.length > limit ? limit : rows.length;
       for (var i = 0; i < rows.length; i++) {
         final f = rows[i];
-        if (expirationOf != null) {
-          final expiration = expirationOf(f);
+        if (expirationRowOf != null) {
+          final expiration = expirationRowOf(f);
           if (expiration != null &&
               (minExpiration == null || expiration < minExpiration)) {
             minExpiration = expiration;
           }
         }
         if (i < served) {
-          final e = fromRow(f);
+          final e = rowOf(f);
           if (single || seen.add(idOf(e))) output.add(e);
         }
       }
       if (rows.length > limit) {
-        extras.add(
-            extraIdOf?.call(rows[limit]) ?? rows[limit].columnAt(0) as String);
+        extras.add(extraRowIdOf?.call(rows[limit]) ??
+            rows[limit].columnAt(0) as String);
       }
     }
     if (!single && !filters.any((f) => searchTerms(f.search).isNotEmpty)) {
