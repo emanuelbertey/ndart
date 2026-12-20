@@ -42,12 +42,12 @@ jobs:
             cc: gcc
             extra: -DSECP256K1_DLL_EXPORT
           - target: macos-arm64
-            os: macos-14
+            os: macos-latest
             artifact: libndart_native-macos-arm64.dylib
             cc: cc
             extra: -arch arm64
           - target: macos-x64
-            os: macos-14
+            os: macos-latest
             artifact: libndart_native-macos-x64.dylib
             cc: cc
             extra: -arch x86_64
