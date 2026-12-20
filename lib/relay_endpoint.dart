@@ -33,6 +33,8 @@ import 'handlers/event_handler.dart';
 import 'handlers/neg_handler.dart';
 import 'handlers/req_handler.dart';
 import 'session.dart';
+import 'event.dart';
+import 'yyjson_native.dart';
 
 /// HTTP+WS endpoint over [session]; see the library doc.
 class RelayEndpoint {
@@ -72,7 +74,8 @@ class RelayEndpoint {
 
   /// Forwards an EVENT message to the single writer
   /// instead of handling it here.
-  void Function(WsConnection ws, List<dynamic> message, String raw)?
+  void Function(WsConnection ws, List<dynamic> message, String raw,
+          Event? parsedEvent)?
       forwardEvent;
 
   /// A connection registered here (worker bookkeeping).
@@ -441,6 +444,23 @@ class RelayEndpoint {
           ws, ['NOTICE', 'error: JSON anidado más de $maxJsonDepth niveles']);
       return;
     }
+    // Clean EVENT messages parse in C (yyjson) when the
+    // prebuilt binary is bundled; the fields arrive
+    // extracted and Dart does not re-parse. Anything else
+    // returns null and the Dart parse below decides, with
+    // its exact current rejections.
+    if (session.config.nativeJson && _looksLikeEvent(data)) {
+      final event = nativeParseEventMessage(data);
+      if (event != null) {
+        final forward = forwardEvent;
+        if (forward != null) {
+          forward(ws, const ['EVENT'], data, event);
+        } else {
+          handleEvent(session, ws, const ['EVENT'], parsedEvent: event);
+        }
+        return;
+      }
+    }
     dynamic message;
     try {
       message = jsonDecode(data);
@@ -456,7 +476,7 @@ class RelayEndpoint {
       case 'EVENT':
         final forward = forwardEvent;
         if (forward != null) {
-          forward(ws, message, data);
+          forward(ws, message, data, null);
         } else {
           handleEvent(session, ws, message);
         }
@@ -489,4 +509,20 @@ class RelayEndpoint {
         ]);
     }
   }
+}
+
+/// Cheap sniff: does [data] start with `["EVENT"` (any
+/// spacing)? Only then is the C parser worth calling;
+/// every other message goes straight to the Dart parse.
+bool _looksLikeEvent(String data) {
+  var i = 0;
+  while (i < data.length && data.codeUnitAt(i) <= 0x20) {
+    i++;
+  }
+  if (i >= data.length || data.codeUnitAt(i) != 0x5B) return false;
+  i++;
+  while (i < data.length && data.codeUnitAt(i) <= 0x20) {
+    i++;
+  }
+  return data.startsWith('"EVENT"', i);
 }

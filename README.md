@@ -195,9 +195,14 @@ Sections:
   to the pure Dart curve (fixed limbs in AOT, BigInt in
   JIT); the relay always starts. Set
   `native_secp256k1 = false` to force the Dart curve.
-  The binaries are built by the `native.yml` GitHub
-  Actions workflow from the pinned upstream tags and
-  published to the `native-v1` release.
+  The same binary carries yyjson: with
+  `native_json = true` (default, same `[crypto]`
+  section) a clean EVENT message is parsed in C and its
+  fields arrive extracted; anything else uses the Dart
+  JSON parse with its exact current rejections. The
+  binaries are built by the `native.yml` GitHub Actions
+  workflow from the pinned upstream tags and published
+  to the `native-v1` release.
 - `[publication]` — optional NIP-65/66 self-announcement.
 - `[moderation]` — banned pubkeys (npub or hex), banned
   events (note or hex) and disallowed kinds, seeded into

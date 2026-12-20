@@ -197,6 +197,9 @@ fts_flush_max = 10000
 # curve (fixed limbs in AOT, BigInt in JIT). Platforms
 # without a prebuilt binary use Dart automatically.
 native_secp256k1 = true
+# Same binary, yyjson EVENT parsing: native_json = false
+# forces the Dart JSON parse.
+native_json = true
 
 [moderation]
 # Bans seeded at startup into the NIP-86 lists. Pubkeys

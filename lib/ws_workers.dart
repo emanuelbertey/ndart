@@ -64,6 +64,7 @@ import 'session.dart';
 import 'sqlite_store.dart';
 import 'ws_connection.dart';
 import 'ws_shard.dart';
+import 'yyjson_native.dart';
 
 /// Listening isolates that actually start for
 /// [configured] `ws_workers` on this machine: capped to
@@ -481,6 +482,14 @@ class WsWorkers {
     // The worker already applied its per-connection rate
     // limit and size/depth caps before forwarding; parse
     // again here and run the exact EVENT handler.
+    if (session.config.nativeJson) {
+      final event = nativeParseEventMessage(raw);
+      if (event != null) {
+        handleEvent(session, proxy, const ['EVENT'],
+            signaturePreVerified: preVerified, parsedEvent: event);
+        return;
+      }
+    }
     dynamic message;
     try {
       message = jsonDecode(raw);
@@ -719,7 +728,7 @@ void _wsWorker(List<Object?> args) {
       }
       return true;
     },
-    forwardEvent: (ws, message, raw) {
+    forwardEvent: (ws, message, raw, parsedEvent) {
       final id = conns[ws];
       if (id == null) return;
       // All-terrain WS isolate: IP already read from
@@ -727,7 +736,8 @@ void _wsWorker(List<Object?> args) {
       // read-only SQL local, and the outer Schnorr
       // signature verified here; only what must be
       // written travels to the main isolate.
-      final pre = preVerifyEvent(session, ws, message);
+      final pre =
+          preVerifyEvent(session, ws, message, parsedEvent: parsedEvent);
       if (pre == PreVerify.rejected) return;
       mainPort.send(['event', id, raw, pre == PreVerify.verified]);
     },

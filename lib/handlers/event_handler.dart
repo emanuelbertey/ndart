@@ -68,9 +68,11 @@ enum PreVerify {
 /// signatures (delegation, embedded) still go to the
 /// writer's pool. The per-isolate signature cache
 /// makes repeats free here too.
-PreVerify preVerifyEvent(
-    Session session, WsConnection ws, List<dynamic> message) {
-  final event = message.length >= 2 ? Event.fromJson(message[1]) : null;
+PreVerify preVerifyEvent(Session session, WsConnection ws,
+    List<dynamic> message,
+    {Event? parsedEvent}) {
+  final event = parsedEvent ??
+      (message.length >= 2 ? Event.fromJson(message[1]) : null);
   if (event == null) return PreVerify.forward;
   if (event.tags.length > session.config.maxTags) {
     return PreVerify.forward;
@@ -101,8 +103,9 @@ PreVerify preVerifyEvent(
 }
 
 void handleEvent(Session session, WsConnection ws, List<dynamic> message,
-    {bool signaturePreVerified = false}) {
-  final event = message.length >= 2 ? Event.fromJson(message[1]) : null;
+    {bool signaturePreVerified = false, Event? parsedEvent}) {
+  final event = parsedEvent ??
+      (message.length >= 2 ? Event.fromJson(message[1]) : null);
   if (event == null) {
     // NIP-01: OK is a MUST in reply to EVENT; with an id the
     // reply is OK false, without one only NOTICE is possible.

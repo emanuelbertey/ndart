@@ -75,6 +75,7 @@ class RelayConfig {
     this.ftsFlushSeconds = 1,
     this.ftsFlushMax = 10000,
     this.nativeSecp256k1 = true,
+    this.nativeJson = true,
     this.sourcePath,
     this.experimentalNips = const {},
     this.privateEvents = true,
@@ -346,6 +347,13 @@ class RelayConfig {
   /// same work, slower. Either way the relay starts.
   final bool nativeSecp256k1;
 
+  /// Native yyjson switch (`native_json` under `[crypto]`).
+  /// True (default): a clean EVENT message is parsed by
+  /// yyjson in C through FFI (same prebuilt binary as
+  /// libsecp256k1) and the fields arrive extracted; any
+  /// other message, or no binary for the platform, uses
+  /// the Dart JSON parse exactly as before.
+  final bool nativeJson;
 
   /// Path of the relay.toml this config was loaded from,
   /// when it came from a file. Used to flip one-shot keys
@@ -526,6 +534,7 @@ class RelayConfig {
     int? ftsFlushSeconds,
     int? ftsFlushMax,
     bool? nativeSecp256k1,
+    bool? nativeJson,
     String? sourcePath,
     Set<String>? experimentalNips,
     bool? privateEvents,
@@ -586,6 +595,7 @@ class RelayConfig {
         ftsFlushSeconds: ftsFlushSeconds ?? this.ftsFlushSeconds,
         ftsFlushMax: ftsFlushMax ?? this.ftsFlushMax,
         nativeSecp256k1: nativeSecp256k1 ?? this.nativeSecp256k1,
+        nativeJson: nativeJson ?? this.nativeJson,
         sourcePath: sourcePath ?? this.sourcePath,
         experimentalNips: experimentalNips ?? this.experimentalNips,
         privateEvents: privateEvents ?? this.privateEvents,
@@ -986,6 +996,7 @@ class RelayConfig {
           min: 1, max: 1000000),
       nativeSecp256k1:
           boolValue('crypto', 'native_secp256k1', c.nativeSecp256k1),
+      nativeJson: boolValue('crypto', 'native_json', c.nativeJson),
       experimentalNips: experimental(),
       privateEvents: boolValue('server', 'private', c.privateEvents),
       bannedPubkeys: {
@@ -1050,7 +1061,7 @@ class RelayConfig {
         'fts_flush_seconds',
         'fts_flush_max'
       },
-      'crypto': {'native_secp256k1'},
+      'crypto': {'native_secp256k1', 'native_json'},
       'moderation': {
         'banned_pubkeys',
         'banned_events',

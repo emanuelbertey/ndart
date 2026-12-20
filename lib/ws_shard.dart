@@ -184,6 +184,7 @@ Map<String, Object?> configToMap(RelayConfig c) => {
       'privateEvents': c.privateEvents,
       'devMode': c.devMode,
       'nativeSecp256k1': c.nativeSecp256k1,
+      'nativeJson': c.nativeJson,
     };
 
 /// Inverse of [configToMap].
@@ -230,4 +231,5 @@ RelayConfig configFromMap(Map<String, Object?> m) => RelayConfig(
       privateEvents: m['privateEvents'] as bool,
       devMode: m['devMode'] as bool,
       nativeSecp256k1: m['nativeSecp256k1'] as bool? ?? true,
+      nativeJson: m['nativeJson'] as bool? ?? true,
     );
