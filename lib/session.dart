@@ -226,8 +226,9 @@ class Session {
   /// fallback (no file, encrypted database, full queue,
   /// dead reader) run on the main isolate exactly as
   /// before. Either way the reply is offered to the hot
-  /// cache, which stores it only if no write landed
-  /// while it was computed.
+  /// cache under the lookup's generation, which a write
+  /// landed meanwhile makes unmatchable (the reader path
+  /// rechecks instead, sqlite_queries.dart).
   Future<({List<({String id, Uint8List bytes})> events, bool? hasMore})>
       reqQueryBytes(List<Filter> filters,
           {required int totalLimit,
@@ -241,25 +242,31 @@ class Session {
         hideGroupMetadata: hideGroupMetadata);
     final hit = lookup.hit;
     if (hit != null) return hit;
+    var awaited = false;
     if (totalLimit >= readerDispatchMinLimit && _worthDispatch(asker)) {
+      awaited = true;
       final reply = await readerPool.queryBytes(filters,
           authenticated: authenticated,
           hideGroups: hideGroups,
           hideGroupMetadata: hideGroupMetadata);
       if (reply != null) {
         store.queryBytesCacheStore(lookup.key, lookup.generation, reply.events,
-            reply.hasMore, reply.minExpiration);
+            reply.hasMore, reply.minExpiration,
+            recheckGeneration: true);
         return (events: reply.events, hasMore: reply.hasMore);
       }
     }
     // Main isolate, as before the pool: the same cold
     // query (with its expired purge) the synchronous
     // path always ran, offered to the cache under the
-    // generation captured at lookup.
+    // generation captured at lookup. Without an await
+    // since the lookup, its total_changes is still exact
+    // and the purge reuses it instead of re-reading.
     final cold = store.queryBytesCold(filters,
         authenticated: authenticated,
         hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata);
+        hideGroupMetadata: hideGroupMetadata,
+        knownTotalChanges: awaited ? null : lookup.generation.$1);
     store.queryBytesCacheStore(lookup.key, lookup.generation, cold.events,
         cold.hasMore, cold.minExpiration);
     return (events: cold.events, hasMore: cold.hasMore);

@@ -243,4 +243,37 @@ void main() {
     expect(after.events.first.id, hexOf('from-other-connection'));
     expect(after.events, hasLength(3));
   });
+
+  test('hot cache: reply stored under an old generation is never served',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('hot_cache_stale');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final filter = Filter({
+      'kinds': [1],
+      'limit': 10,
+    });
+    store.save(ev('before', createdAt: 1700000001));
+    // Lookup and cold reply, then a write lands before the
+    // reply is offered to the cache under the lookup's
+    // generation (the synchronous path no longer re-reads
+    // the generation at store time): the entry is dead on
+    // arrival, because both generation counters only move
+    // forward, and the next query must compute fresh.
+    final lookup = store.queryBytesCacheLookup([filter]);
+    expect(lookup.hit, isNull);
+    final cold =
+        store.queryBytesCold([filter], knownTotalChanges: lookup.generation.$1);
+    store.save(ev('after', createdAt: 1700000002));
+    store.queryBytesCacheStore(lookup.key, lookup.generation, cold.events,
+        cold.hasMore, cold.minExpiration);
+    final next = store.queryBytesWithMore([filter]);
+    expect(next.events.first.id, hexOf('after'));
+    expect(next.events, hasLength(2));
+    // And the fresh reply is the one now cached.
+    final repeat = store.queryBytesWithMore([filter]);
+    expect([for (final e in repeat.events) e.id],
+        [for (final e in next.events) e.id]);
+  });
 }

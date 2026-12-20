@@ -158,7 +158,15 @@ class SqliteDeletions {
   /// deleted (the per-query path), without it everything is
   /// purged (database open). When nothing has expired this is
   /// a single cheap probe with no write.
-  int purgeExpired([int? nowSeconds, int? limit]) {
+  // [knownTotalChanges] is total_changes() read by the
+  // caller on this same connection with no write in
+  // between (the hot-cache lookup just before a cold
+  // query): reusing it saves the second SQL round trip
+  // (~1.6 us under load, .tmp/bench_gen.dart) and proves
+  // exactly what a fresh read would, since nothing wrote
+  // since. Callers that awaited in between must not pass
+  // it: a write meanwhile would go unseen.
+  int purgeExpired([int? nowSeconds, int? limit, int? knownTotalChanges]) {
     final realNow = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final now = nowSeconds ?? realNow;
     // Per-query batch with nothing due: skip the probe.
@@ -171,7 +179,8 @@ class SqliteDeletions {
         _nextExpirationKnown &&
         realNow - _nextExpirationCheckedAt < 60 &&
         (_nextExpiration == null || now <= _nextExpiration!) &&
-        _prepared.totalChanges() == _nextExpirationChanges) {
+        (knownTotalChanges ?? _prepared.totalChanges()) ==
+            _nextExpirationChanges) {
       return 0;
     }
     final removed = _purgeExpired(now, limit);

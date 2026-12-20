@@ -60,7 +60,7 @@ class SqliteQueries {
   final PreparedStatements _prepared;
   final SqliteGates _gates;
   final SearchWindow _window;
-  final int Function([int?, int?]) _purgeExpired;
+  final int Function([int?, int?, int?]) _purgeExpired;
 
   // Hot REQ result cache for queryBytesWithMore: the same
   // filters with the same gates repeat constantly (every
@@ -289,7 +289,8 @@ class SqliteQueries {
     final r = queryBytesCold(filters,
         authenticated: authenticated,
         hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata);
+        hideGroupMetadata: hideGroupMetadata,
+        knownTotalChanges: lookup.generation.$1);
     queryBytesCacheStore(
         lookup.key, lookup.generation, r.events, r.hasMore, r.minExpiration);
     return (events: r.events, hasMore: r.hasMore);
@@ -357,7 +358,8 @@ class SqliteQueries {
   }) queryBytesCold(List<Filter> filters,
       {Set<String> authenticated = const {},
       Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {}}) {
+      Set<String> hideGroupMetadata = const {},
+      int? knownTotalChanges}) {
     final r = _queryWithMore<(String, int, Uint8List)>(filters,
         columns: 'events.id, events.created_at, $_eventBytes AS text, '
             'events.expiration',
@@ -371,35 +373,40 @@ class SqliteQueries {
         expirationOf: (f) => f.columnAt(3) as int?,
         authenticated: authenticated,
         hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata);
+        hideGroupMetadata: hideGroupMetadata,
+        knownTotalChanges: knownTotalChanges);
     final events = [for (final e in r.events) (id: e.$1, bytes: e.$3)];
     return (events: events, hasMore: r.hasMore, minExpiration: r.minExpiration);
   }
 
   /// Stores a cold reply in the hot cache under [key],
-  /// but only if the database [generation] captured at
-  /// lookup time is still current: a reply computed on a
-  /// reader isolate while a write landed on the main one
-  /// must never be cached as if it postdated the write
-  /// (the reply itself is still served; it is the state
-  /// at some instant during the REQ, like any concurrent
-  /// read). A synchronous cold query whose expired purge
-  /// wrote likewise skips the store once; the next query
-  /// caches. Replies over an eighth of the budget are
-  /// not stored, as before.
+  /// tagged with the database [generation] captured at
+  /// lookup time. No re-read of the generation on the
+  /// synchronous path: both counters only move forward
+  /// (total_changes on this connection, data_version on
+  /// any other), so an entry stored after a write landed
+  /// mid-query carries the older generation and can
+  /// never match a later lookup -- it is simply dead
+  /// until overwritten, exactly as skipping the store
+  /// behaved, minus one generation read (~6.4 us under
+  /// load, .tmp/bench_gen.dart) per cold query. The
+  /// reader-isolate path passes [recheckGeneration]: its
+  /// reply waited, writes are likelier, and a dead entry
+  /// there would only evict live ones. Replies over an
+  /// eighth of the budget are not stored, as before.
   void queryBytesCacheStore(
       String key,
       (int, int) generation,
       List<({String id, Uint8List bytes})> events,
       bool? hasMore,
-      int? minExpiration) {
+      int? minExpiration,
+      {bool recheckGeneration = false}) {
     var bytesTotal = 0;
     for (final e in events) {
       bytesTotal += e.bytes.length;
     }
     if (bytesTotal > config.queryCacheBytes ~/ 8) return;
-    final now = _generation();
-    if (now != generation) return;
+    if (recheckGeneration && _generation() != generation) return;
     _hotCache.save(key, (
       changes: generation.$1,
       version: generation.$2,
@@ -493,12 +500,15 @@ class SqliteQueries {
       int? Function(Row)? expirationOf,
       Set<String> authenticated = const {},
       Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {}}) {
+      Set<String> hideGroupMetadata = const {},
+      int? knownTotalChanges}) {
     // NIP-40: one purge batch per query; whatever expired
     // remains is still not served, the WHERE filters
     // expiration (sql_query.dart, limits.dart
-    // expiredPurgeBatch).
-    _purgeExpired(null, expiredPurgeBatch);
+    // expiredPurgeBatch). [knownTotalChanges] is the
+    // lookup's total_changes, read with no write since
+    // (sqlite_deletions.dart).
+    _purgeExpired(null, expiredPurgeBatch, knownTotalChanges);
     // One filter without search: every SQL path below
     // returns each event once (tag/kind branches GROUP BY
     // id, the driving tag letter and the single-value

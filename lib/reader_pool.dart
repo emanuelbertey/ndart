@@ -468,7 +468,7 @@ void _reader(List<Object?> args) {
     // Read-only connection: no purge here. Expired
     // events are filtered in SQL; the physical purge
     // runs on the main isolate.
-    ([int? now, int? limit]) => 0,
+    ([int? now, int? limit, int? knownTotalChanges]) => 0,
     config,
   );
   final port = ReceivePort();

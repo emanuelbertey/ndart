@@ -56,8 +56,9 @@ class SqliteStore {
     // A read-only store (WS worker isolate, ws_workers.dart)
     // never purges: expiration is filtered in SQL and the
     // physical purge stays with the single writer.
-    final purge =
-        readOnly ? ([int? now, int? limit]) => 0 : _deletions.purgeExpired;
+    final purge = readOnly
+        ? ([int? now, int? limit, int? knownTotalChanges]) => 0
+        : _deletions.purgeExpired;
     _queries = SqliteQueries(
         _prepared, _gates, SearchWindow(_prepared), purge, config);
     _counts = SqliteCounts(_prepared, _gates, purge, config);
@@ -392,23 +393,27 @@ class SqliteStore {
   }) queryBytesCold(List<Filter> filters,
           {Set<String> authenticated = const {},
           Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) =>
+          Set<String> hideGroupMetadata = const {},
+          int? knownTotalChanges}) =>
       _queries.queryBytesCold(filters,
           authenticated: authenticated,
           hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata);
+          hideGroupMetadata: hideGroupMetadata,
+          knownTotalChanges: knownTotalChanges);
 
-  /// Stores a cold reply in the hot cache if the database
-  /// generation from the lookup is still current
+  /// Stores a cold reply in the hot cache under the
+  /// database generation from the lookup
   /// (sqlite_queries.dart).
   void queryBytesCacheStore(
           String key,
           (int, int) generation,
           List<({String id, Uint8List bytes})> events,
           bool? hasMore,
-          int? minExpiration) =>
+          int? minExpiration,
+          {bool recheckGeneration = false}) =>
       _queries.queryBytesCacheStore(
-          key, generation, events, hasMore, minExpiration);
+          key, generation, events, hasMore, minExpiration,
+          recheckGeneration: recheckGeneration);
 
   /// Which of [ids] still exist and have not expired.
   Set<String> liveIds(List<String> ids) => _queries.liveIds(ids);
