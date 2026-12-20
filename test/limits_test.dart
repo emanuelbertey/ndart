@@ -536,6 +536,64 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  test('repeated untrimmed REQ and overlapping filters arrive whole', () async {
+    final dir = await Directory.systemTemp.createTemp('relay_req_whole');
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    for (var i = 0; i < 10; i++) {
+      store.save(Event(
+        id: i.toRadixString(16).padLeft(64, '0'),
+        pubkey: 'a' * 64,
+        createdAt: 1700000000 + i,
+        kind: 1,
+        tags: const [],
+        content: 'evento $i',
+        sig: 'b' * 128,
+      ));
+    }
+    final relay = RelayNostr(store);
+    await relay.listen(port: 0);
+    final client =
+        WsClient(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
+    final want = [
+      for (var i = 9; i >= 0; i--) i.toRadixString(16).padLeft(64, '0')
+    ];
+    // Same REQ three times: cold, admitted, then a hot-cache
+    // hit served from the shared reply list without trimming;
+    // then two overlapping filters, whose hasMore is unknown
+    // and falls back to the exact count against the reply
+    // size. Every lap arrives complete, in order, no `more`.
+    for (var lap = 0; lap < 4; lap++) {
+      client.send([
+        'REQ',
+        'entero$lap',
+        {
+          'kinds': [1],
+          'limit': 10
+        },
+        if (lap == 3)
+          {
+            'authors': ['a' * 64],
+            'limit': 10
+          },
+      ]);
+      final ids = <String>[];
+      while (true) {
+        final m = await client.next();
+        if (m[0] == 'EOSE') {
+          expect(m.length, 2, reason: 'lap $lap EOSE without hints');
+          break;
+        }
+        expect(m[0], 'EVENT');
+        ids.add((m[2] as Map)['id'] as String);
+      }
+      expect(ids, want, reason: 'lap $lap');
+    }
+    await client.ws.close();
+    await relay.stop();
+    store.close();
+    await dir.delete(recursive: true);
+  });
+
   test('negentropy records bounded with limit (cap+1)', () async {
     final dir = await Directory.systemTemp.createTemp('relay_limits_neg');
     final store = SqliteStore.open('${dir.path}/relay.db');
@@ -599,8 +657,7 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  test('HTTP rate limit per IP: 429 past the burst, WS untouched',
-      () async {
+  test('HTTP rate limit per IP: 429 past the burst, WS untouched', () async {
     final dir = await Directory.systemTemp.createTemp('relay_http_rate');
     final store = SqliteStore.open('${dir.path}/relay.db');
     // Small burst and slow refill: the test does not wait real time.
@@ -769,8 +826,8 @@ void main() {
     expect((await client.next())[2], isTrue);
 
     // Past without lower cap: old history gets in.
-    final old = Event.create(keys,
-        kind: 1, content: 'historia', createdAt: 1700000000);
+    final old =
+        Event.create(keys, kind: 1, content: 'historia', createdAt: 1700000000);
     client.send(['EVENT', old.toJson()]);
     expect((await client.next())[2], isTrue);
     expect(store.totalCount, 2);

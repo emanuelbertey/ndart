@@ -183,17 +183,29 @@ Future<void> handleReq(
     session.reqBytesInFlight[ws] = inFlight + reserved;
   }
   try {
-    final List<String> ids;
+    // Ids for the batched fetch: the whole reply on the
+    // large path, only the trimmed tail on the single-query
+    // path, and null when the single-query reply fits the
+    // retained budget whole (nothing is fetched by id then,
+    // so building the id list would be a wasted pass over
+    // every event of every REQ: ids + prefetched copy cost
+    // ~8.4 us of a limit-500 reply in process, external
+    // bench). [totalEvents] is the reply size either way,
+    // for the `more` hint fallback.
+    List<String>? ids;
+    final int totalEvents;
     final bool? hasMore;
-    // Prefetched (id, bytes) pairs on the single-query path,
-    // nulled as they are sent so a slow client only pins
-    // the unsent tail; null on the batched path. When the
-    // real bytes pass the retained budget, only the prefix
-    // that fits stays prefetched and the tail from
-    // trimmedFrom on is fetched in batches by id, like
-    // the large path (so it is also revalidated late:
-    // deleted or expired meanwhile, it drops).
-    List<({String id, Uint8List bytes})?>? prefetched;
+    // Prefetched (id, bytes) pairs on the single-query path:
+    // the reply list itself when it fits whole (shared with
+    // the hot cache, never mutated here; revalidation after
+    // a drain wait tracks dropped indexes instead of nulling
+    // entries), or a prefix copy when the real bytes pass
+    // the retained budget, so the trimmed tail's bytes are
+    // not pinned while a slow client drains and its ids are
+    // fetched in batches like the large path (so it is also
+    // revalidated late: deleted or expired meanwhile, it
+    // drops). Null on the batched path.
+    List<({String id, Uint8List bytes})>? prefetched;
     var trimmedFrom = 0;
     if (singleQuery) {
       // Hot-cache hit or small reply: main isolate. Cold
@@ -207,8 +219,8 @@ Future<void> handleReq(
           authenticated: authenticated,
           hideGroups: hidden.messages,
           hideGroupMetadata: hidden.metadata);
-      ids = [for (final e in r.events) e.id];
       hasMore = r.hasMore;
+      totalEvents = r.events.length;
       var keptBytes = 0;
       trimmedFrom = r.events.length;
       for (var i = 0; i < r.events.length; i++) {
@@ -218,7 +230,14 @@ Future<void> handleReq(
           break;
         }
       }
-      prefetched = [for (var i = 0; i < trimmedFrom; i++) r.events[i]];
+      if (trimmedFrom < r.events.length) {
+        prefetched = [for (var i = 0; i < trimmedFrom; i++) r.events[i]];
+        ids = [
+          for (var i = trimmedFrom; i < r.events.length; i++) r.events[i].id
+        ];
+      } else {
+        prefetched = r.events;
+      }
       // The reader query awaited: the client may have
       // closed or replaced this subscription meanwhile,
       // and its reply must not be sent under the new one.
@@ -229,6 +248,7 @@ Future<void> handleReq(
           hideGroups: hidden.messages,
           hideGroupMetadata: hidden.metadata);
       ids = r.ids;
+      totalEvents = r.ids.length;
       hasMore = r.hasMore;
     }
     // Byte prefix built once: events arrive as UTF-8 bytes from
@@ -247,7 +267,7 @@ Future<void> handleReq(
                 authenticated: authenticated,
                 hideGroups: hidden.messages,
                 hideGroupMetadata: hidden.metadata) >
-            ids.length) {
+            totalEvents) {
       hints.add('more');
     }
     // Only on explicit private interest (below): a broad or
@@ -295,18 +315,20 @@ Future<void> handleReq(
     // subscription meanwhile, the reply is abandoned.
     bool stillLive() => identical(session.clients[ws]?[subId], filters);
     final batchTarget = session.outputQueueCap ~/ 8;
-    // Batched tail by id, from [from] on: the whole reply
-    // on the large path, only the trimmed suffix on the
-    // single-query path. False when the subscription died
-    // during a drain wait and the reply is abandoned.
-    Future<bool> sendBatched(int from) async {
+    // Batched fetch by id: the whole reply on the large
+    // path, only the trimmed suffix on the single-query
+    // path. False when the subscription died during a
+    // drain wait and the reply is abandoned.
+    Future<bool> sendBatched(List<String> batchIds) async {
+      var from = 0;
       var count = (batchTarget ~/ session.config.maxMessage).clamp(1, 32);
-      while (from < ids.length) {
-        final to = from + count > ids.length ? ids.length : from + count;
-        final texts = session.store.bytesByIds(ids.sublist(from, to));
+      while (from < batchIds.length) {
+        final to =
+            from + count > batchIds.length ? batchIds.length : from + count;
+        final texts = session.store.bytesByIds(batchIds.sublist(from, to));
         var bytes = 0;
         for (var i = from; i < to; i++) {
-          final text = texts[ids[i]];
+          final text = texts[batchIds[i]];
           if (text != null) {
             bytes += text.length;
             session.sendBytes(ws, assembleEventMessage(prefix, text));
@@ -316,7 +338,7 @@ Future<void> handleReq(
         if (bytes > 0) {
           count = (count * batchTarget ~/ bytes).clamp(1, 1000);
         }
-        if (from < ids.length) {
+        if (from < batchIds.length) {
           await session.waitForDrain(ws);
           if (!stillLive()) return false;
         }
@@ -329,15 +351,19 @@ Future<void> handleReq(
       // with the same drain waits; after a wait, revalidate
       // the unsent tail so an event deleted or expired while
       // the client was slow is dropped, exactly as the
-      // batched path drops it by fetching late.
+      // batched path drops it by fetching late. The reply
+      // list is never mutated (it may be the hot cache's
+      // own): dropped indexes collect in [dropped], created
+      // only when a revalidation actually drops something.
       var from = 0;
+      Set<int>? dropped;
       while (from < prefetched.length) {
         var bytes = 0;
         while (from < prefetched.length && bytes < batchTarget) {
           final entry = prefetched[from];
-          prefetched[from] = null;
+          final skip = dropped?.contains(from) ?? false;
           from++;
-          if (entry != null) {
+          if (!skip) {
             bytes += entry.bytes.length;
             session.sendBytes(ws, assembleEventMessage(prefix, entry.bytes));
           }
@@ -347,22 +373,21 @@ Future<void> handleReq(
           if (!stillLive()) return;
           final live = session.store.liveIds([
             for (var i = from; i < prefetched.length; i++)
-              if (prefetched[i] != null) prefetched[i]!.id,
+              if (!(dropped?.contains(i) ?? false)) prefetched[i].id,
           ]);
           for (var i = from; i < prefetched.length; i++) {
-            final entry = prefetched[i];
-            if (entry != null && !live.contains(entry.id)) {
-              prefetched[i] = null;
+            if (!live.contains(prefetched[i].id)) {
+              (dropped ??= <int>{}).add(i);
             }
           }
         }
       }
       // Trimmed suffix (real bytes past the retained
       // budget): fetched late in batches, as above.
-      if (trimmedFrom < ids.length && !await sendBatched(trimmedFrom)) {
+      if (ids != null && !await sendBatched(ids)) {
         return;
       }
-    } else if (!await sendBatched(0)) {
+    } else if (!await sendBatched(ids!)) {
       return;
     }
     if (!stillLive()) return;
