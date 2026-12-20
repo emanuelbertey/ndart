@@ -36,6 +36,55 @@ class SqliteDeletions {
 
   final PreparedStatements _prepared;
 
+  // Earliest stored NIP-40 expiration, remembered so the
+  // per-query purge batch can skip its probe while nothing
+  // can have expired yet: the probe was ~5.4 us of every
+  // cold query (latest_1/miss ~15-20 us in process,
+  // .tmp/bench_purge.dart, AOT, 13,000 events). Learned from
+  // MIN(expiration) after every real purge and lowered by
+  // [noteStoredExpiration] on each save through this store,
+  // so an event stored here can never expire unnoticed.
+  // Any other write on this connection (direct SQL seeding,
+  // moderation, a deletion) moves total_changes and forces
+  // one probe before the memory is trusted again. A write
+  // through another connection can bring an earlier
+  // expiration this store never saw, so the memory is
+  // trusted for at most a minute; expired events are
+  // filtered in SQL either way, so that bounds only the
+  // physical cleanup, never what is served.
+  int? _nextExpiration;
+  bool _nextExpirationKnown = false;
+  int _nextExpirationCheckedAt = 0;
+  int _nextExpirationChanges = -1;
+
+  /// Lowers the remembered earliest expiration when an
+  /// event with expiration [timestamp] is stored through
+  /// this store. While the earliest is still unknown this
+  /// does nothing: events already in the database could
+  /// expire sooner, and the first purge learns the real
+  /// minimum.
+  void noteStoredExpiration(int? timestamp) {
+    if (!_nextExpirationKnown) return;
+    if (timestamp != null &&
+        (_nextExpiration == null || timestamp < _nextExpiration!)) {
+      _nextExpiration = timestamp;
+    }
+    // The save itself moved total_changes; record the new
+    // value so the next query still trusts the memory.
+    _nextExpirationChanges = _prepared.totalChanges();
+  }
+
+  void _refreshNextExpiration(int realNow) {
+    final rows = _prepared.selectPrepared(
+        'SELECT MIN(expiration) AS m FROM events '
+        'WHERE expiration IS NOT NULL',
+        const []);
+    _nextExpiration = rows.first.columnAt(0) as int?;
+    _nextExpirationKnown = true;
+    _nextExpirationCheckedAt = realNow;
+    _nextExpirationChanges = _prepared.totalChanges();
+  }
+
   /// Deletes many events with two DELETEs per batch instead of
   /// two unprepared statements per event, so a kind 5 with
   /// 1,000 ids (or a vanish covering an author's whole
@@ -110,7 +159,27 @@ class SqliteDeletions {
   /// purged (database open). When nothing has expired this is
   /// a single cheap probe with no write.
   int purgeExpired([int? nowSeconds, int? limit]) {
-    final now = nowSeconds ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final realNow = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final now = nowSeconds ?? realNow;
+    // Per-query batch with nothing due: skip the probe.
+    // Deletion is expiration < now, so an earliest
+    // expiration at or after now means nothing has expired.
+    // Explicit-time and unlimited purges always probe, so
+    // their result is exactly what it was before.
+    if (nowSeconds == null &&
+        limit != null &&
+        _nextExpirationKnown &&
+        realNow - _nextExpirationCheckedAt < 60 &&
+        (_nextExpiration == null || now <= _nextExpiration!) &&
+        _prepared.totalChanges() == _nextExpirationChanges) {
+      return 0;
+    }
+    final removed = _purgeExpired(now, limit);
+    _refreshNextExpiration(realNow);
+    return removed;
+  }
+
+  int _purgeExpired(int now, int? limit) {
     if (limit != null) {
       // The batch comes out through the expiration index and
       // is deleted in one transaction, like vanish: two
@@ -120,7 +189,7 @@ class SqliteDeletions {
             'SELECT id FROM events WHERE expiration IS NOT NULL '
             'AND expiration < ? LIMIT ?',
             [now, limit]))
-          f['id'] as String,
+          f.columnAt(0) as String,
       ];
       if (ids.isEmpty) return 0;
       _prepared.begin.execute();

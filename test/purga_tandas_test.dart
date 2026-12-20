@@ -6,7 +6,9 @@
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
+import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
+import 'package:ndart/keys.dart';
 import 'package:ndart/limits.dart' show expiredPurgeBatch;
 import 'package:test/test.dart';
 
@@ -93,5 +95,86 @@ void main() {
     // La purga sin límite (apertura) sí vacía todo lo vencido.
     almacen.purgeExpired();
     expect(enBase(), 1);
+  });
+
+  test(
+      'sin vencimiento cercano la consulta no sondea la purga; '
+      'lo guardado por el store vence y se purga igual', () async {
+    final dir = await Directory.systemTemp.createTemp('relay_purga_memoria');
+    addTearDown(() => dir.delete(recursive: true));
+    final almacen = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(almacen.close);
+    final db = almacen.db;
+    final autor = NostrKeys.generate();
+    int ahora() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    int enBase() =>
+        db.select('SELECT COUNT(*) AS c FROM events').first['c'] as int;
+    List<String> ids() => almacen.queryIdsWithMore([
+          Filter({
+            'kinds': [1],
+            'limit': 10
+          })
+        ]).ids;
+
+    final eterna = Event.create(autor, kind: 1, content: 'eterna');
+    expect(almacen.save(eterna), isTrue);
+    expect(ids(), [eterna.id]);
+
+    // Un vencido sembrado directo en esta conexión mueve
+    // total_changes: la consulta sondea y lo purga, como
+    // antes de la memoria.
+    db.execute(
+        'INSERT INTO events (id, pubkey, created_at, kind, tags, '
+        'content, sig, expiration) VALUES (?, ?, ?, 1, ?, ?, ?, ?)',
+        [
+          'd' * 64,
+          autor.publicKey,
+          ahora() - 100,
+          '[["expiration","${ahora() - 10}"]]',
+          'vencido directo',
+          'ef' * 64,
+          ahora() - 10,
+        ]);
+    expect(ids(), [eterna.id]);
+    expect(enBase(), 1, reason: 'total_changes delató la siembra directa');
+
+    // Un vencido que entra por otra conexión no se sirve
+    // nunca —el WHERE filtra— y su limpieza física espera
+    // a que la memoria se refresque (tope 1 minuto) o a
+    // una purga explícita, que siempre sondea.
+    final otro = SqliteStore.open('${dir.path}/relay.db');
+    otro.db.execute(
+        'INSERT INTO events (id, pubkey, created_at, kind, tags, '
+        'content, sig, expiration) VALUES (?, ?, ?, 1, ?, ?, ?, ?)',
+        [
+          'c' * 64,
+          autor.publicKey,
+          ahora() - 100,
+          '[["expiration","${ahora() - 10}"]]',
+          'vencido ajeno',
+          'ef' * 64,
+          ahora() - 10,
+        ]);
+    otro.close();
+    expect(ids(), [eterna.id]);
+    expect(enBase(), 2, reason: 'sondeo salteado: nada vencía según memoria');
+    expect(almacen.purgeExpired(), 1);
+    expect(enBase(), 1);
+
+    // Lo guardado por el store baja la memoria al guardar:
+    // al vencer, la primera consulta lo purga de SQLite.
+    final vence = ahora() + 1;
+    final efimera = Event.create(autor, kind: 1, content: 'efímera', tags: [
+      ['expiration', '$vence']
+    ]);
+    expect(almacen.save(efimera), isTrue);
+    expect(ids(), containsAll([eterna.id, efimera.id]));
+    final esperaMs =
+        (vence + 1) * 1000 - DateTime.now().millisecondsSinceEpoch + 300;
+    if (esperaMs > 0) {
+      await Future<void>.delayed(Duration(milliseconds: esperaMs));
+    }
+    expect(ids(), [eterna.id]);
+    expect(enBase(), 1, reason: 'vencida purgada por la consulta');
   });
 }

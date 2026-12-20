@@ -96,6 +96,9 @@ class SqliteStorage {
       ]);
       _prepared.indexTags(e.id, e.createdAt, e.tags);
       _prepared.commit.execute();
+      // So the per-query purge can skip its probe until
+      // this event is actually due (sqlite_deletions.dart).
+      _deletions.noteStoredExpiration(expiration.timestamp);
       return true;
     } catch (_) {
       _prepared.rollback.execute();

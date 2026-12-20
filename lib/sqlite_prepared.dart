@@ -71,6 +71,26 @@ class PreparedStatements {
     return generation;
   }
 
+  PreparedStatement? _stmtTotalChanges;
+
+  /// Writes on this connection so far (`total_changes()`),
+  /// read through a prepared cursor: the per-query
+  /// expiration purge validates its remembered earliest
+  /// expiration against it (sqlite_deletions.dart), which
+  /// is far cheaper than probing the expiration index on
+  /// every cold query (~1.3 against ~12.7 us under load,
+  /// .tmp/bench_purge.dart; the combined generation read
+  /// above pays the data_version pragma on top).
+  int totalChanges() {
+    final stmt = _stmtTotalChanges ??=
+        _db.prepare('SELECT total_changes()', persistent: true);
+    final cursor = stmt.selectCursor();
+    cursor.moveNext();
+    final changes = cursor.current.columnAt(0) as int;
+    cursor.moveNext();
+    return changes;
+  }
+
   // Prepared BEGIN/COMMIT/ROLLBACK: `save` ran them with
   // `_db.execute`, which re-parses the SQL on every new
   // event (~1.4 µs the empty pair). With the tag INSERT
@@ -312,6 +332,8 @@ class PreparedStatements {
     _stmtRollback?.close();
     _stmtDeleteTags?.close();
     _stmtDeleteEvent?.close();
+    _stmtGeneration?.close();
+    _stmtTotalChanges?.close();
     for (final stmt in _tagInsertsByCount.values) {
       stmt.close();
     }
