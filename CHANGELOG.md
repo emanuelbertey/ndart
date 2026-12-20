@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The pre-serialized `raw` event JSON column is now
+  opt-in: `[database] raw = false` is the default (no
+  extra copy stored, replies assemble the JSON per
+  query, no backfill); `raw = true` (Spanish alias
+  `crudo`) stores each event's JSON pre-serialized at
+  insert and backfills older databases, trading roughly
+  double the events table on disk for faster REQ
+  replies. Turning it back off clears the column on the
+  next start; a manual VACUUM reclaims the file space.
+
 - Private-events switch for development and fair
   benchmarking: `[server] private = true` (the default)
   keeps private kinds (DMs, gift wraps, app data,

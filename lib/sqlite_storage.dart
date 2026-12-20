@@ -82,14 +82,17 @@ class SqliteStorage {
         e.content,
         e.sig,
         expiration.timestamp,
-        // Repeated for the raw expression (sqlite_prepared.dart).
-        e.id,
-        e.pubkey,
-        e.createdAt,
-        e.kind,
-        tagsJson,
-        e.content,
-        e.sig,
+        // Repeated for the raw expression, only when
+        // [database] raw = true (sqlite_prepared.dart).
+        if (_prepared.config.databaseRaw) ...[
+          e.id,
+          e.pubkey,
+          e.createdAt,
+          e.kind,
+          tagsJson,
+          e.content,
+          e.sig,
+        ],
       ]);
       _prepared.indexTags(e.id, e.createdAt, e.tags);
       _prepared.commit.execute();

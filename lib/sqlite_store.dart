@@ -210,7 +210,7 @@ class SqliteStore {
     schema.migrateExpiration();
     schema.migrateTagDates();
     schema.migrateExpirationIndexes();
-    schema.migrateRaw();
+    schema.migrateRaw(enabled: store.config.databaseRaw);
     schema.migrateSearch();
     return store;
   }

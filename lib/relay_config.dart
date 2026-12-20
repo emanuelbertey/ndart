@@ -62,6 +62,7 @@ class RelayConfig {
     this.publicationIntervalSeconds = 3600,
     this.databaseEncryption = 'none',
     this.databaseKeyEnv = 'NDART_DB_KEY',
+    this.databaseRaw = false,
     this.experimentalNips = const {},
     this.privateEvents = true,
     this.bannedPubkeys = const {},
@@ -198,6 +199,20 @@ class RelayConfig {
   /// Name of the environment variable holding the database
   /// passphrase when [databaseEncryption] is 'chacha20'.
   final String databaseKeyEnv;
+
+  /// Pre-serialized event JSON column (`raw` under
+  /// `[database]`, Spanish alias `crudo`). False (the
+  /// default): replies assemble the JSON per query and
+  /// nothing extra is stored. True: each event's JSON is
+  /// also stored pre-serialized at insert (and backfilled
+  /// once on older databases), so REQ replies read stored
+  /// bytes instead of assembling them; the trade is disk,
+  /// roughly doubling the events table, for the reply
+  /// speed measured in sqlite_prepared.dart. Turning it
+  /// back off clears the column on the next open; the
+  /// file space itself is reclaimed only by a manual
+  /// VACUUM.
+  final bool databaseRaw;
 
   // [server] experimental
   /// Experimental NIPs enabled by name from relay.toml
@@ -337,6 +352,7 @@ class RelayConfig {
     int? publicationIntervalSeconds,
     String? databaseEncryption,
     String? databaseKeyEnv,
+    bool? databaseRaw,
     Set<String>? experimentalNips,
     bool? privateEvents,
     Set<String>? bannedPubkeys,
@@ -380,6 +396,7 @@ class RelayConfig {
             publicationIntervalSeconds ?? this.publicationIntervalSeconds,
         databaseEncryption: databaseEncryption ?? this.databaseEncryption,
         databaseKeyEnv: databaseKeyEnv ?? this.databaseKeyEnv,
+        databaseRaw: databaseRaw ?? this.databaseRaw,
         experimentalNips: experimentalNips ?? this.experimentalNips,
         privateEvents: privateEvents ?? this.privateEvents,
         bannedPubkeys: bannedPubkeys ?? this.bannedPubkeys,
@@ -481,6 +498,7 @@ class RelayConfig {
       'database': {
         'cifrado': 'encryption',
         'clave_entorno': 'key_env',
+        'crudo': 'raw',
       },
       'moderation': {
         'pubkeys_baneadas': 'banned_pubkeys',
@@ -749,6 +767,7 @@ class RelayConfig {
           min: 1),
       databaseEncryption: cifradoBase(),
       databaseKeyEnv: texto('database', 'key_env', c.databaseKeyEnv),
+      databaseRaw: booleano('database', 'raw', c.databaseRaw),
       experimentalNips: experimentales(),
       privateEvents: booleano('server', 'private', c.privateEvents),
       bannedPubkeys: {
@@ -798,7 +817,7 @@ class RelayConfig {
         'reconnect_wait_seconds'
       },
       'publication': {'auto_push', 'relays', 'interval_seconds'},
-      'database': {'encryption', 'key_env'},
+      'database': {'encryption', 'key_env', 'raw'},
       'moderation': {
         'banned_pubkeys',
         'banned_events',

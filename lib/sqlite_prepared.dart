@@ -60,9 +60,11 @@ class PreparedStatements {
   PreparedStatement get rollback =>
       _stmtRollback ??= _db.prepare('ROLLBACK', persistent: true);
 
-  /// Prepared INSERT of one row into the events table, with
-  /// fifteen bound parameters: the eight columns plus the
-  /// seven the `raw` expression repeats. `raw` is the event
+  /// Prepared INSERT of one row into the events table. With
+  /// [database] raw = true it binds fifteen parameters: the
+  /// eight columns plus the seven the `raw` expression
+  /// repeats; with raw = false (the default) only the eight
+  /// columns and `raw` stays NULL. `raw` is the event
   /// JSON pre-serialized once here, by the same SQL
   /// concatenation that used to run per REQ query
   /// ([storedEventJsonSql], over a one-row SELECT so the
@@ -76,12 +78,19 @@ class PreparedStatements {
   /// ingest (the assembly moves from every reply to the
   /// single insert).
   PreparedStatement get insert => _stmtInsert ??= _db.prepare(
-      'INSERT INTO events '
-      '(id, pubkey, created_at, kind, tags, content, sig, expiration, raw) '
-      'SELECT ?, ?, ?, ?, ?, ?, ?, ?, '
-      'CAST($storedEventJsonSql AS BLOB) '
-      'FROM (SELECT ? AS id, ? AS pubkey, ? AS created_at, ? AS kind, '
-      '? AS tags, ? AS content, ? AS sig) AS events',
+      config.databaseRaw
+          ? 'INSERT INTO events '
+              '(id, pubkey, created_at, kind, tags, content, sig, expiration, raw) '
+              'SELECT ?, ?, ?, ?, ?, ?, ?, ?, '
+              'CAST($storedEventJsonSql AS BLOB) '
+              'FROM (SELECT ? AS id, ? AS pubkey, ? AS created_at, ? AS kind, '
+              '? AS tags, ? AS content, ? AS sig) AS events'
+          // [database] raw = false (the default): no
+          // pre-serialized copy is stored; replies assemble
+          // the JSON per query (sqlite_queries.dart).
+          : 'INSERT INTO events '
+              '(id, pubkey, created_at, kind, tags, content, sig, expiration, raw) '
+              'VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)',
       persistent: true);
 
   /// Prepared existence check of an event id.

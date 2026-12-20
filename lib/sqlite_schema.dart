@@ -241,9 +241,11 @@ class SqliteSchema {
     _db.execute('PRAGMA user_version = 4');
   }
 
-  /// Backfills the `raw` column (pre-serialized event JSON)
-  /// on databases from before it existed, once
-  /// (`user_version` 5). One UPDATE in SQL with the same
+  /// With [database] raw = true, backfills the `raw` column
+  /// (pre-serialized event JSON) on databases from before
+  /// it existed, once (`user_version` 5); with raw = false
+  /// (the default) it clears any previously filled column
+  /// instead and never backfills. One UPDATE in SQL with the same
   /// concatenation expression the insert uses
   /// ([storedEventJsonSql]), so backfilled bytes are
   /// identical to freshly inserted ones; only NULL rows are
@@ -252,9 +254,36 @@ class SqliteSchema {
   /// the next open repeats it. Rows an older binary inserts
   /// afterwards keep `raw` NULL and queries fall back to
   /// assembling them (sqlite_queries.dart).
-  void migrateRaw() {
+  void migrateRaw({bool enabled = false}) {
+    if (!enabled) {
+      // [database] raw = false (the default): no backfill,
+      // and a column filled by an earlier raw = true run is
+      // cleared so it stops costing disk (the file space
+      // itself is reclaimed only by a manual VACUUM).
+      // user_version is left alone, so turning raw back on
+      // later still backfills. The existence check keeps
+      // the common already-clear open to one indexed probe
+      // of the first row instead of a full-table UPDATE.
+      final filled = _db
+          .select('SELECT 1 FROM events WHERE raw IS NOT NULL LIMIT 1')
+          .isNotEmpty;
+      if (filled) _db.execute('UPDATE events SET raw = NULL');
+      return;
+    }
     final version = _db.select('PRAGMA user_version').first.values.first as int;
-    if (version >= 5) return;
+    if (version >= 5) {
+      // Already backfilled once; rows inserted while raw
+      // was off (or by an older binary) are still NULL and
+      // get filled now that it is on again.
+      final missing = _db
+          .select('SELECT 1 FROM events WHERE raw IS NULL LIMIT 1')
+          .isNotEmpty;
+      if (missing) {
+        _db.execute('UPDATE events SET raw = '
+            'CAST($storedEventJsonSql AS BLOB) WHERE raw IS NULL');
+      }
+      return;
+    }
     _db.execute('UPDATE events SET raw = '
         'CAST($storedEventJsonSql AS BLOB) WHERE raw IS NULL');
     _db.execute('PRAGMA user_version = 5');

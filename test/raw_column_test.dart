@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
+import 'package:ndart/relay_config.dart';
 import 'package:ndart/sqlite_store.dart';
 import 'package:test/test.dart';
 
@@ -21,7 +22,7 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('raw_column');
     addTearDown(() => dir.delete(recursive: true));
     final path = '${dir.path}/relay.db';
-    var almacen = SqliteStore.open(path);
+    var almacen = SqliteStore.open(path, const RelayConfig(databaseRaw: true));
     final autor = hexDe('autor-raw');
     final eventos = <Event>[
       for (var i = 0; i < 5; i++)
@@ -70,11 +71,85 @@ void main() {
     // Backfill: base "vieja" (user_version 4) al reabrir.
     almacen.prepared.executePrepared('PRAGMA user_version = 4', []);
     almacen.close();
-    almacen = SqliteStore.open(path);
+    almacen = SqliteStore.open(path, const RelayConfig(databaseRaw: true));
     addTearDown(almacen.close);
     final nulos = almacen.prepared.selectPrepared(
         'SELECT count(*) AS c FROM events WHERE raw IS NULL', []).first['c'];
     expect(nulos, 0);
     expect(bytes(), conRaw);
+  });
+
+  test('raw=false (default): no fill, same bytes; toggle clears/refills',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('raw_off');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/relay.db';
+    final autor = hexDe('autor-raw-off');
+    final eventos = <Event>[
+      for (var i = 0; i < 3; i++)
+        Event(
+          id: hexDe('raw-off-$i'),
+          pubkey: autor,
+          createdAt: 1700000000 + i,
+          kind: 1,
+          tags: [
+            ['t', 'tema']
+          ],
+          content: 'contenido $i ñandú',
+          sig: hexDe('sig-off-$i') + hexDe('sig2-off-$i'),
+        ),
+    ];
+    final filtro = [
+      Filter({
+        'kinds': [1],
+        'limit': 100
+      })
+    ];
+    int rawCount(SqliteStore a, String cond) => a.prepared.selectPrepared(
+        'SELECT count(*) AS c FROM events WHERE raw IS $cond',
+        []).first['c'] as int;
+
+    // Default: inserts leave raw NULL, bytes assembled.
+    var almacen = SqliteStore.open(path);
+    for (final e in eventos) {
+      expect(almacen.save(e), isTrue);
+    }
+    expect(rawCount(almacen, 'NOT NULL'), 0);
+    final sinRaw = [
+      for (final e in almacen.queryBytesWithMore(filtro).events) e.bytes
+    ];
+    expect(sinRaw.length, eventos.length);
+    almacen.close();
+
+    // raw=true on reopen backfills; same bytes.
+    almacen = SqliteStore.open(path, const RelayConfig(databaseRaw: true));
+    expect(rawCount(almacen, 'NULL'), 0);
+    expect([for (final e in almacen.queryBytesWithMore(filtro).events) e.bytes],
+        sinRaw);
+    almacen.close();
+
+    // Back to the default: column cleared, same bytes.
+    almacen = SqliteStore.open(path);
+    addTearDown(almacen.close);
+    expect(rawCount(almacen, 'NOT NULL'), 0);
+    expect([for (final e in almacen.queryBytesWithMore(filtro).events) e.bytes],
+        sinRaw);
+  });
+
+  test('TOML [database] raw: default false, true, alias, invalid', () async {
+    final dir = await Directory.systemTemp.createTemp('raw_toml');
+    addTearDown(() => dir.delete(recursive: true));
+    (RelayConfig, List<String>) load(String toml) {
+      final f = File('${dir.path}/relay.toml')..writeAsStringSync(toml);
+      return RelayConfig.load(path: f.path, environment: const {});
+    }
+
+    expect(load('[database]\n').$1.databaseRaw, isFalse);
+    expect(load('[database]\nraw = false\n').$1.databaseRaw, isFalse);
+    expect(load('[database]\nraw = true\n').$1.databaseRaw, isTrue);
+    expect(load('[base_de_datos]\ncrudo = true\n').$1.databaseRaw, isTrue);
+    final (bad, warnings) = load('[database]\nraw = "si"\n');
+    expect(bad.databaseRaw, isFalse);
+    expect(warnings.join(' '), contains('raw'));
   });
 }

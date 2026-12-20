@@ -120,6 +120,15 @@ interval_seconds = 3600
 # longer once, to derive the key.
 encryption = "none"
 key_env = "NDART_DB_KEY"
+# Pre-serialized event JSON column. raw = false (the
+# default): nothing extra is stored and replies assemble
+# the JSON per query. raw = true: each event's JSON is
+# also stored pre-serialized, so REQ replies read stored
+# bytes instead of assembling them; the trade is disk,
+# roughly doubling the events table. Turning it back off
+# clears the column on the next start; reclaiming the
+# file space itself needs a manual VACUUM.
+raw = false
 
 [moderation]
 # Bans seeded at startup into the NIP-86 lists. Pubkeys

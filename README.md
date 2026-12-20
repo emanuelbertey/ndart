@@ -126,7 +126,14 @@ Sections:
   per filter, query limit, tags per event, connections per IP
   and in total, rate limit, and reconnect cooldown after abuse.
 - `[database]` — optional at-rest encryption of the SQLite
-  file (see below).
+  file (see below), and `raw`: with `raw = true` each
+  event's JSON is also stored pre-serialized so REQ
+  replies read stored bytes instead of assembling them,
+  at roughly double the events table on disk. The
+  default `raw = false` stores nothing extra and
+  assembles replies per query; turning it off clears
+  the column on the next start (a manual `VACUUM`
+  reclaims the file space).
 - `[publication]` — optional NIP-65/66 self-announcement.
 - `[moderation]` — banned pubkeys (npub or hex), banned
   events (note or hex) and disallowed kinds, seeded into
