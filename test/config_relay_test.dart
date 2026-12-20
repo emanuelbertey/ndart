@@ -147,6 +147,31 @@ max_message = 65536
       expect(cache.bytes, lessThanOrEqualTo(100));
     });
 
+    test('second chance: read entries rotate, just-saved survives', () {
+      final cache = CacheLruBytes<String, String>(
+        byteBudget: 100,
+        estimateBytes: (k, v) => k.length + v.length,
+      );
+      cache.save('a', 'x' * 40);
+      cache.save('b', 'x' * 40);
+      cache.save('c', 'x' * 40); // evicts a, never read
+      expect(cache.containsKey('a'), isFalse);
+      // Reads only mark the entries; order does not change
+      // until an eviction scan rotates them.
+      expect(cache['b'], isNotNull);
+      expect(cache['c'], isNotNull);
+      expect(cache.keys.toList(), ['b', 'c']);
+      // Saving d overflows: b and c get their second
+      // chance and rotate behind d, and d itself is never
+      // evicted by its own save (callers use what they
+      // just saved); b, its chance spent, is evicted.
+      final evicted = cache.save('d', 'x' * 40);
+      expect(evicted.map((e) => e.$1), ['b']);
+      expect(cache.containsKey('c'), isTrue);
+      expect(cache.containsKey('d'), isTrue);
+      expect(cache.bytes, lessThanOrEqualTo(100));
+    });
+
     test('entry larger than the budget is not stored', () {
       final cache = CacheLruBytes<String, String>(
         byteBudget: 10,
