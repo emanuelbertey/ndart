@@ -161,7 +161,14 @@ Sections:
   space afterwards, set `vacuum = true` in the same
   section: the next start runs VACUUM once, reports
   the size before and after, and rewrites the line
-  back to `vacuum = false` by itself.
+  back to `vacuum = false` by itself. Writes group-commit:
+  validated events collect for one frame
+  (`write_frame_ms = 25` by default, a fixed 40 frames/s)
+  and commit in a single transaction, or at once when
+  `write_batch_max = 1000` events collect first; OK and
+  broadcast run after the commit, so added latency is at
+  most one frame. `write_frame_ms = 0` restores one
+  transaction per event.
 - `[publication]` — optional NIP-65/66 self-announcement.
 - `[moderation]` — banned pubkeys (npub or hex), banned
   events (note or hex) and disallowed kinds, seeded into

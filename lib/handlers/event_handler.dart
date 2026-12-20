@@ -306,6 +306,18 @@ void _process(Session session, WsConnection ws, Event event,
       return;
     }
   }
+  // Operations that read or delete stored state (group
+  // moderation, deletion, vanish, access, PAKRR) must see
+  // every earlier event committed: flush the write batch
+  // first, preserving arrival order (write_batch.dart).
+  if (isSpecialGroupEvent(event) ||
+      event.kind == 5 ||
+      event.kind == 62 ||
+      event.kind == 28934 ||
+      event.kind == 28936 ||
+      event.kind == pakrrKind) {
+    session.writeBatch.flush();
+  }
   // NIP-29: moderation/join/leave are consumed by the group
   // module; a normal event with a managed-group h tag is
   // validated (member if restricted, supported_kinds, previous,
@@ -449,11 +461,27 @@ void _process(Session session, WsConnection ws, Event event,
     return;
   }
   // Ephemeral (20000-29999): broadcast but not stored.
-  final isNew = event.isEphemeral || session.store.save(event);
-  if (isNew && event.kind >= 39000 && event.kind <= 39005) {
-    invalidateGroupCache(session, event.dIdentifier);
+  if (event.isEphemeral) {
+    session.send(ws, ['OK', event.id, true, '']);
+    broadcastEvent(session, event);
+    return;
   }
-  session.send(ws, ['OK', event.id, true, isNew ? '' : 'duplicate: ya estaba']);
-  if (!isNew) return;
-  broadcastEvent(session, event);
+  // Group commit (write_batch.dart): the event joins the
+  // current frame and OK + broadcast run after the batch
+  // commits, in arrival order. A store error for this
+  // event alone answers OK false; the rest of the frame
+  // still commits.
+  session.writeBatch.add(event, (isNew, error) {
+    if (error != null) {
+      session.send(ws, ['OK', event.id, false, 'error: no se pudo guardar']);
+      return;
+    }
+    if (isNew && event.kind >= 39000 && event.kind <= 39005) {
+      invalidateGroupCache(session, event.dIdentifier);
+    }
+    session
+        .send(ws, ['OK', event.id, true, isNew ? '' : 'duplicate: ya estaba']);
+    if (!isNew) return;
+    broadcastEvent(session, event);
+  });
 }

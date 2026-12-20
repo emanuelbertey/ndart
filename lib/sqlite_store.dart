@@ -303,6 +303,19 @@ class SqliteStore {
     return stored;
   }
 
+  /// Stores [events] in one transaction (the write batch,
+  /// write_batch.dart): per-event stored flags and SQL
+  /// errors, same rules as [save]. Throws only when the
+  /// transaction itself fails, storing nothing.
+  ({List<bool> stored, List<Object?> errors}) saveBatch(List<Event> events) {
+    if (readOnly) throw StateError('read-only store cannot save');
+    final result = _storage.saveBatch(events);
+    for (var i = 0; i < events.length; i++) {
+      if (result.stored[i]) _knownIds?.add(events[i].id);
+    }
+    return result;
+  }
+
   /// NIP-09: true when the author already asked
   /// for this event to be deleted.
   bool isDeleted(Event e) => _deletions.isDeleted(e);

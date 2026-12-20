@@ -127,4 +127,26 @@ void main() {
         ['comun comun comun comun quirquincho']);
     store.close();
   });
+
+  test('encrypted kinds are not FTS-indexed, notes still are', () async {
+    final dir = await Directory.systemTemp.createTemp('fts_encrypted');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    Event ofKind(String id, int kind, String content) => Event(
+          id: hexFrom(id),
+          pubkey: hexFrom('autor'),
+          createdAt: 1700000000,
+          kind: kind,
+          tags: const [],
+          content: content,
+          sig: hexFrom('sig-$id') + hexFrom('sig2-$id'),
+        );
+    // Gift wrap ciphertext and a note with the same term:
+    // search finds the note, never the wrap (its content
+    // is ciphertext; indexing it was ~91% of ingest cost).
+    expect(store.save(ofKind('wrap', 1059, 'ciphertextquirquincho')), isTrue);
+    expect(store.save(note('nota', 'quirquincho en la nota')), isTrue);
+    expect(search(store, 'quirquincho'), ['quirquincho en la nota']);
+    store.close();
+  });
 }

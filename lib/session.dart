@@ -10,6 +10,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'sqlite_store.dart';
+import 'write_batch.dart';
 import 'group_cache.dart';
 import 'output_queue.dart';
 import 'ws_connection.dart';
@@ -111,6 +112,16 @@ class Session {
 
   /// The SQLite event store behind this relay.
   final SqliteStore store;
+
+  /// Group-commit queue for validated events
+  /// (write_batch.dart): the writer isolate collects one
+  /// frame of events and commits them in one transaction;
+  /// OK and broadcast run from its callbacks, after the
+  /// commit. Worker sessions never add to it (EVENTs
+  /// forward to the writer), so their read-only store is
+  /// never written through it.
+  late final writeBatch = WriteBatch(store,
+      frameMs: config.writeFrameMs, maxBatch: config.writeBatchMax);
 
   PakrrStore? _pakrr;
 
@@ -1128,6 +1139,15 @@ class Session {
   /// Sends a wire message (a JSON array) to [ws], bounding
   /// echoed control text (OK/CLOSED/NOTICE/NEG-ERR) first.
   void send(WsConnection ws, List<dynamic> message) {
+    // OK order per connection: an immediate OK (rejection,
+    // invalid signature) must not overtake OKs of earlier
+    // events still collecting in the write batch, so the
+    // batch commits first. Batch callbacks send their OKs
+    // with the batch already drained, so this never
+    // recurses (write_batch.dart).
+    if (message.isNotEmpty && message[0] == 'OK' && writeBatch.pending > 0) {
+      writeBatch.flush();
+    }
     // Echo safety net (see limits.dart, boundedEcho):
     // control replies never need more than maxEchoControl
     // characters per element; a reason quoting a giant

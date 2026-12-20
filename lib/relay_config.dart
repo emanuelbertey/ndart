@@ -70,6 +70,8 @@ class RelayConfig {
     this.databaseKeyEnv = 'NDART_DB_KEY',
     this.databaseRaw = false,
     this.databaseVacuum = false,
+    this.writeFrameMs = 25,
+    this.writeBatchMax = 1000,
     this.sourcePath,
     this.experimentalNips = const {},
     this.privateEvents = true,
@@ -292,6 +294,22 @@ class RelayConfig {
   /// warns and keeps serving.
   final bool databaseVacuum;
 
+  /// Write-batch frame in milliseconds (`write_frame_ms`
+  /// under `[database]`): validated events collect for at
+  /// most this long and then commit in one SQLite
+  /// transaction (write_batch.dart). 25 ms is a fixed
+  /// 40 frames/s: at most 25 ms of added OK latency, and
+  /// the commit cost is paid once per frame instead of
+  /// once per event. 0 flushes every event immediately
+  /// (the old one-transaction-per-event behavior).
+  final int writeFrameMs;
+
+  /// Write-batch size cap (`write_batch_max` under
+  /// `[database]`): reaching it commits at once, without
+  /// waiting for the frame. With the default frame the
+  /// ceiling is 40,000 events/s in fixed rhythm.
+  final int writeBatchMax;
+
   /// Path of the relay.toml this config was loaded from,
   /// when it came from a file. Used to flip one-shot keys
   /// like [databaseVacuum] back to false after they run.
@@ -466,6 +484,8 @@ class RelayConfig {
     String? databaseKeyEnv,
     bool? databaseRaw,
     bool? databaseVacuum,
+    int? writeFrameMs,
+    int? writeBatchMax,
     String? sourcePath,
     Set<String>? experimentalNips,
     bool? privateEvents,
@@ -521,6 +541,8 @@ class RelayConfig {
         databaseKeyEnv: databaseKeyEnv ?? this.databaseKeyEnv,
         databaseRaw: databaseRaw ?? this.databaseRaw,
         databaseVacuum: databaseVacuum ?? this.databaseVacuum,
+        writeFrameMs: writeFrameMs ?? this.writeFrameMs,
+        writeBatchMax: writeBatchMax ?? this.writeBatchMax,
         sourcePath: sourcePath ?? this.sourcePath,
         experimentalNips: experimentalNips ?? this.experimentalNips,
         privateEvents: privateEvents ?? this.privateEvents,
@@ -910,6 +932,10 @@ class RelayConfig {
       databaseKeyEnv: textValue('database', 'key_env', c.databaseKeyEnv),
       databaseRaw: boolValue('database', 'raw', c.databaseRaw),
       databaseVacuum: boolValue('database', 'vacuum', c.databaseVacuum),
+      writeFrameMs:
+          intValue('database', 'write_frame_ms', c.writeFrameMs, max: 60000),
+      writeBatchMax: intValue('database', 'write_batch_max', c.writeBatchMax,
+          min: 1, max: 100000),
       experimentalNips: experimental(),
       privateEvents: boolValue('server', 'private', c.privateEvents),
       bannedPubkeys: {
@@ -964,7 +990,14 @@ class RelayConfig {
         'reconnect_wait_seconds'
       },
       'publication': {'auto_push', 'relays', 'interval_seconds'},
-      'database': {'encryption', 'key_env', 'raw', 'vacuum'},
+      'database': {
+        'encryption',
+        'key_env',
+        'raw',
+        'vacuum',
+        'write_frame_ms',
+        'write_batch_max'
+      },
       'moderation': {
         'banned_pubkeys',
         'banned_events',

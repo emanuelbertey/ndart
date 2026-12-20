@@ -114,6 +114,22 @@ class SqliteSchema {
   /// including NIP-09/40/62 deletions, which go through
   /// DELETE. An older database is indexed once with `rebuild`
   /// when the table first appears.
+  /// Kinds whose content is encrypted or private app data
+  /// (legacy DM 4, seal 13, gift wrap 1059, app data
+  /// 78/30078, private lists 10013, and the other private
+  /// kinds the gates already treat apart): their content
+  /// is ciphertext, so indexing it in the trigram FTS
+  /// buys no search anyone can use, and it was measured
+  /// as ~91% of ingest cost on gift wraps (2026-12-20:
+  /// 553/s storing 20k wraps with the FTS trigger,
+  /// ~7,200/s without it at 5k; the trigram index also
+  /// took most of the 803 MB database for 100k events).
+  /// Search semantics for every searchable kind are
+  /// unchanged; a `search` term can no longer match
+  /// inside ciphertext, which is the point.
+  static const _ftsExcludedKinds =
+      '(4, 13, 1059, 78, 30078, 31234, 1234, 10013)';
+
   void migrateSearch() {
     final exists = _db
         .select("SELECT 1 FROM sqlite_master WHERE name = 'events_fts'")
@@ -122,26 +138,49 @@ class SqliteSchema {
       CREATE VIRTUAL TABLE IF NOT EXISTS events_fts USING fts5(
         content, content='events', content_rowid='rowid',
         tokenize='trigram');
-      CREATE TRIGGER IF NOT EXISTS events_fts_ai
-        AFTER INSERT ON events BEGIN
+    ''');
+    if (!exists) {
+      _db.execute("INSERT INTO events_fts(events_fts) VALUES ('rebuild')");
+    }
+    // Triggers carry the excluded-kinds WHEN (see
+    // [_ftsExcludedKinds]); recreated every open so an
+    // older database picks the condition up, and the
+    // one-time purge below (user_version 7) removes the
+    // ciphertext entries older versions indexed.
+    _db.execute('''
+      DROP TRIGGER IF EXISTS events_fts_ai;
+      DROP TRIGGER IF EXISTS events_fts_ad;
+      DROP TRIGGER IF EXISTS events_fts_au;
+      CREATE TRIGGER events_fts_ai
+        AFTER INSERT ON events
+        WHEN new.kind NOT IN $_ftsExcludedKinds
+        BEGIN
           INSERT INTO events_fts(rowid, content)
             VALUES (new.rowid, new.content);
         END;
-      CREATE TRIGGER IF NOT EXISTS events_fts_ad
-        AFTER DELETE ON events BEGIN
+      CREATE TRIGGER events_fts_ad
+        AFTER DELETE ON events
+        WHEN old.kind NOT IN $_ftsExcludedKinds
+        BEGIN
           INSERT INTO events_fts(events_fts, rowid, content)
             VALUES ('delete', old.rowid, old.content);
         END;
-      CREATE TRIGGER IF NOT EXISTS events_fts_au
-        AFTER UPDATE OF content ON events BEGIN
+      CREATE TRIGGER events_fts_au
+        AFTER UPDATE OF content ON events
+        WHEN old.kind NOT IN $_ftsExcludedKinds
+        BEGIN
           INSERT INTO events_fts(events_fts, rowid, content)
             VALUES ('delete', old.rowid, old.content);
           INSERT INTO events_fts(rowid, content)
             VALUES (new.rowid, new.content);
         END;
     ''');
-    if (!exists) {
-      _db.execute("INSERT INTO events_fts(events_fts) VALUES ('rebuild')");
+    final version = _db.select('PRAGMA user_version').first.values.first as int;
+    if (version < 7 || !exists) {
+      _db.execute("INSERT INTO events_fts(events_fts, rowid, content) "
+          "SELECT 'delete', rowid, content FROM events "
+          'WHERE kind IN $_ftsExcludedKinds');
+      _db.execute('PRAGMA user_version = 7');
     }
   }
 

@@ -63,12 +63,13 @@ void main() {
     expect(exp.first['expiration'], 4102444800);
     final version = store.db.select('PRAGMA user_version').first.values.first;
     // 1 tags, 2 expiration, 3 event_tags.created_at,
-    // 4 indexes with expiration, 6 pubkey index with kind.
+    // 4 indexes with expiration, 6 pubkey index with kind,
+    // 7 FTS excludes encrypted kinds.
     // 5 (raw column) only goes up with [database] raw = true
     // (the default is false), and 6 passing over it does not
     // mask it: migrateRaw fills any NULL raw whenever it is
     // turned on, at any version from 5 up.
-    expect(version, 6);
+    expect(version, 7);
     final indexSql = store.db
         .select("SELECT sql FROM sqlite_master WHERE name = "
             "'idx_events_pubkey_created'")
@@ -106,7 +107,7 @@ void main() {
             "'idx_events_pubkey_created'")
         .first['sql'] as String;
     expect(rebuiltSql, contains('expiration, kind'));
-    expect(migrated.db.select('PRAGMA user_version').first.values.first, 6);
+    expect(migrated.db.select('PRAGMA user_version').first.values.first, 7);
     expect(
         migrated.count([
           Filter({

@@ -1,6 +1,8 @@
 /// Storing events: duplicates, tombstones and replacement by
-/// coordinate (replaceable/addressable events, NIP-01), all
-/// in a single transaction.
+/// coordinate (replaceable/addressable events, NIP-01), in a
+/// single transaction per event ([SqliteStorage.save]) or
+/// one transaction per write batch
+/// ([SqliteStorage.saveBatch], write_batch.dart).
 library;
 
 import 'package:sqlite3/sqlite3.dart';
@@ -44,36 +46,99 @@ class SqliteStorage {
     // wrote to the same database in between.
     if (_prepared.exists.select([e.id]).isNotEmpty) return false;
     if (_deletions.isDeleted(e)) return false;
-    // A single transaction: one commit per event (before, each
-    // statement autocommitted with its own fsync) and atomic
-    // if anything fails.
     _prepared.begin.execute();
     try {
-      if (_prepared.exists.select([e.id]).isNotEmpty) {
-        _prepared.commit.execute();
-        return false;
-      }
-      if (e.isReplaceable || e.isAddressable) {
-        final rows = _deletions.coordinateCandidates(e.pubkey, e.kind,
-            d: e.isAddressable ? e.dIdentifier : null);
-        for (final f in rows) {
-          if (e.isAddressable &&
-              dIdentifierFromStoredTags(f['tags'] as String) != e.dIdentifier) {
-            continue;
-          }
-          final otherId = f['id'] as String;
-          final otherCreatedAt = f['created_at'] as int;
-          final otherWins = otherCreatedAt > e.createdAt ||
-              (otherCreatedAt == e.createdAt && otherId.compareTo(e.id) < 0);
-          if (otherWins) {
-            _prepared.commit.execute();
-            return false;
-          }
-          _prepared.deleteEvent(otherId);
+      final stored = _saveInTransaction(e, expiration);
+      _prepared.commit.execute();
+      if (stored) _deletions.noteStoredExpiration(expiration.timestamp);
+      return stored;
+    } catch (_) {
+      _prepared.rollback.execute();
+      rethrow;
+    }
+  }
+
+  /// Stores [events] in ONE transaction (the write batch,
+  /// write_batch.dart), in list order, returning per event
+  /// whether it was stored, with the same rules as [save]:
+  /// duplicates inside the batch see the earlier copy,
+  /// replaceable/addressable coordinates resolve in order,
+  /// tombstones and expiration drop their event. Each event
+  /// runs under a savepoint, so one event failing at the
+  /// SQL level is reported in [errors] (same index) and
+  /// rolled back alone; the rest still commit. A failure
+  /// of the transaction itself (BEGIN/COMMIT) throws and
+  /// nothing is stored.
+  ({List<bool> stored, List<Object?> errors}) saveBatch(List<Event> events) {
+    final stored = List<bool>.filled(events.length, false);
+    final errors = List<Object?>.filled(events.length, null);
+    final expirations = <int?>[];
+    _prepared.begin.execute();
+    try {
+      for (var i = 0; i < events.length; i++) {
+        final e = events[i];
+        final expiration = Expiration.fromEvent(e);
+        _prepared.savepoint.execute();
+        try {
+          stored[i] = !expiration.expired && _saveInTransaction(e, expiration);
+          _prepared.releaseSavepoint.execute();
+        } catch (error) {
+          _prepared.rollbackSavepoint.execute();
+          _prepared.releaseSavepoint.execute();
+          errors[i] = error;
         }
+        expirations.add(stored[i] ? expiration.timestamp : null);
       }
-      final tagsJson = e.tagsJson();
-      _prepared.insert.execute([
+      _prepared.commit.execute();
+    } catch (_) {
+      _prepared.rollback.execute();
+      rethrow;
+    }
+    // So the per-query purge can skip its probe until
+    // these events are actually due (sqlite_deletions.dart).
+    for (final timestamp in expirations) {
+      _deletions.noteStoredExpiration(timestamp);
+    }
+    return (stored: stored, errors: errors);
+  }
+
+  /// The insert itself, inside the caller's transaction:
+  /// duplicate and tombstone checks repeat here so a batch
+  /// (or another process) writing the same id first is
+  /// seen, coordinate losers are deleted, then the row and
+  /// its tag index go in.
+  bool _saveInTransaction(Event e, Expiration expiration) {
+    if (_prepared.exists.select([e.id]).isNotEmpty) return false;
+    if (_deletions.isDeleted(e)) return false;
+    if (e.isReplaceable || e.isAddressable) {
+      final rows = _deletions.coordinateCandidates(e.pubkey, e.kind,
+          d: e.isAddressable ? e.dIdentifier : null);
+      for (final f in rows) {
+        if (e.isAddressable &&
+            dIdentifierFromStoredTags(f['tags'] as String) != e.dIdentifier) {
+          continue;
+        }
+        final otherId = f['id'] as String;
+        final otherCreatedAt = f['created_at'] as int;
+        final otherWins = otherCreatedAt > e.createdAt ||
+            (otherCreatedAt == e.createdAt && otherId.compareTo(e.id) < 0);
+        if (otherWins) return false;
+        _prepared.deleteEvent(otherId);
+      }
+    }
+    final tagsJson = e.tagsJson();
+    _prepared.insert.execute([
+      e.id,
+      e.pubkey,
+      e.createdAt,
+      e.kind,
+      tagsJson,
+      e.content,
+      e.sig,
+      expiration.timestamp,
+      // Repeated for the raw expression, only when
+      // [database] raw = true (sqlite_prepared.dart).
+      if (_prepared.config.databaseRaw) ...[
         e.id,
         e.pubkey,
         e.createdAt,
@@ -81,28 +146,9 @@ class SqliteStorage {
         tagsJson,
         e.content,
         e.sig,
-        expiration.timestamp,
-        // Repeated for the raw expression, only when
-        // [database] raw = true (sqlite_prepared.dart).
-        if (_prepared.config.databaseRaw) ...[
-          e.id,
-          e.pubkey,
-          e.createdAt,
-          e.kind,
-          tagsJson,
-          e.content,
-          e.sig,
-        ],
-      ]);
-      _prepared.indexTags(e.id, e.createdAt, e.tags);
-      _prepared.commit.execute();
-      // So the per-query purge can skip its probe until
-      // this event is actually due (sqlite_deletions.dart).
-      _deletions.noteStoredExpiration(expiration.timestamp);
-      return true;
-    } catch (_) {
-      _prepared.rollback.execute();
-      rethrow;
-    }
+      ],
+    ]);
+    _prepared.indexTags(e.id, e.createdAt, e.tags);
+    return true;
   }
 }

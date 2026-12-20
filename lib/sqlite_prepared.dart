@@ -38,6 +38,9 @@ class PreparedStatements {
   PreparedStatement? _stmtBegin;
   PreparedStatement? _stmtCommit;
   PreparedStatement? _stmtRollback;
+  PreparedStatement? _stmtSavepoint;
+  PreparedStatement? _stmtReleaseSavepoint;
+  PreparedStatement? _stmtRollbackSavepoint;
   PreparedStatement? _stmtDeleteTags;
   PreparedStatement? _stmtDeleteEvent;
   PreparedStatement? _stmtDataVersion;
@@ -120,6 +123,21 @@ class PreparedStatements {
   /// Prepared ROLLBACK, reused on the hot path.
   PreparedStatement get rollback =>
       _stmtRollback ??= _db.prepare('ROLLBACK', persistent: true);
+
+  /// Prepared SAVEPOINT around one event inside a write
+  /// batch (sqlite_storage.dart saveBatch): one event
+  /// failing at the SQL level rolls back to here and the
+  /// rest of the batch still commits.
+  PreparedStatement get savepoint =>
+      _stmtSavepoint ??= _db.prepare('SAVEPOINT ndart_event', persistent: true);
+
+  /// Prepared RELEASE of the per-event savepoint.
+  PreparedStatement get releaseSavepoint => _stmtReleaseSavepoint ??=
+      _db.prepare('RELEASE ndart_event', persistent: true);
+
+  /// Prepared ROLLBACK TO the per-event savepoint.
+  PreparedStatement get rollbackSavepoint => _stmtRollbackSavepoint ??=
+      _db.prepare('ROLLBACK TO ndart_event', persistent: true);
 
   /// Prepared INSERT of one row into the events table. With
   /// [database] raw = true it binds fifteen parameters: the
@@ -476,6 +494,9 @@ class PreparedStatements {
     _stmtBegin?.close();
     _stmtCommit?.close();
     _stmtRollback?.close();
+    _stmtSavepoint?.close();
+    _stmtReleaseSavepoint?.close();
+    _stmtRollbackSavepoint?.close();
     _stmtDeleteTags?.close();
     _stmtDeleteEvent?.close();
     _stmtDataVersion?.close();

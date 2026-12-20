@@ -177,6 +177,8 @@ Map<String, Object?> configToMap(RelayConfig c) => {
       'totalUpgradesPerSecond': c.totalUpgradesPerSecond,
       'reconnectWaitSeconds': c.reconnectWaitSeconds,
       'experimentalNips': c.experimentalNips.toList(),
+      'writeFrameMs': c.writeFrameMs,
+      'writeBatchMax': c.writeBatchMax,
       'privateEvents': c.privateEvents,
       'devMode': c.devMode,
     };
@@ -218,6 +220,8 @@ RelayConfig configFromMap(Map<String, Object?> m) => RelayConfig(
       totalUpgradesPerSecond: m['totalUpgradesPerSecond'] as int,
       reconnectWaitSeconds: m['reconnectWaitSeconds'] as int,
       experimentalNips: (m['experimentalNips'] as List).cast<String>().toSet(),
+      writeFrameMs: m['writeFrameMs'] as int,
+      writeBatchMax: m['writeBatchMax'] as int,
       privateEvents: m['privateEvents'] as bool,
       devMode: m['devMode'] as bool,
     );
