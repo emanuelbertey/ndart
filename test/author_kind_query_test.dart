@@ -1,11 +1,14 @@
-/// One exact author with at most one kind is forced onto
-/// the pubkey index (sqlite_queries.dart): unforced, the
-/// planner walked the (kind, created_at) index probing the
-/// pubkey, so a feed for an author with few or no events of
-/// that kind scanned every event of the kind. The rows,
-/// order and `more` hint must stay exactly as before, and
-/// the shapes left unforced (several kinds, ids) must keep
-/// answering the same.
+/// One exact author is forced onto the pubkey index
+/// (sqlite_queries.dart), with any number of kinds:
+/// unforced with at most one kind, the planner walked the
+/// (kind, created_at) index probing the pubkey, so a feed
+/// for an author with few or no events of that kind
+/// scanned every event of the kind, and with several
+/// kinds each kind branch re-walked the author's rows or
+/// stepped heads that lost the merge. The rows, order
+/// and `more` hint must stay exactly as before, and the
+/// shape left unforced (ids) must keep answering the
+/// same.
 library;
 
 import 'dart:convert';
@@ -81,7 +84,7 @@ void main() {
           'limit': 10,
         }),
         isEmpty);
-    // Shapes left unforced keep answering the same.
+    // Several kinds of one author ride the same walk.
     expect(
         ids({
           'authors': [hexOf('mine')],
@@ -233,5 +236,165 @@ void main() {
     expect(byIdsAuth.events.first.id, dm.id);
     expect(byIdsAuth.events.length, 121);
     expect(byIdsAuth.hasMore, isFalse);
+  });
+
+  // One author with several kinds walks the pubkey index
+  // probing `kind IN (...)` instead of merging one branch
+  // per kind (sqlite_queries.dart): same rows, order, cut
+  // and hint as the brute-force answer, private kinds in
+  // the list included.
+  test('single author + several kinds: brute-force equivalence', () async {
+    final dir = await Directory.systemTemp.createTemp('author_kinds');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+
+    final seeded = <Event>[];
+    void save(Event e) {
+      seeded.add(e);
+      store.save(e);
+    }
+
+    // The target author's kinds 1/6/7 interleaved with a
+    // flood of another kind and created_at ties, other
+    // authors' matching kinds around them, and a private
+    // kind-4 from her to someone else, newest of all.
+    const kinds = [1, 42, 6, 42, 7, 42];
+    for (var i = 0; i < 180; i++) {
+      save(ev(
+          'ak-mine-$i', 'mine', kinds[i % kinds.length], 1700000000 + i ~/ 2));
+      save(ev(
+          'ak-other-$i', 'other-${i % 7}', kinds[i % 3], 1700000000 + i ~/ 2));
+    }
+    final dm = Event(
+      id: hexOf('ak-dm'),
+      pubkey: hexOf('mine'),
+      createdAt: 1700001000,
+      kind: 4,
+      tags: [
+        ['p', hexOf('other-0')],
+      ],
+      content: 'secret',
+      sig: hexOf('sig-ak-dm') + hexOf('sig2-ak-dm'),
+    );
+    save(dm);
+
+    List<String> expectedIds(List<int> wanted, int limit,
+        {bool dmVisible = false, int? since, int? until}) {
+      final all = seeded
+          .where((e) =>
+              e.pubkey == hexOf('mine') &&
+              wanted.contains(e.kind) &&
+              (dmVisible || e.kind != 4) &&
+              (since == null || e.createdAt >= since) &&
+              (until == null || e.createdAt <= until))
+          .toList()
+        ..sort((a, b) {
+          final c = b.createdAt.compareTo(a.createdAt);
+          return c != 0 ? c : a.id.compareTo(b.id);
+        });
+      return [for (final e in all.take(limit)) e.id];
+    }
+
+    void check(Map<String, Object?> filter, List<int> wanted, int limit,
+        {Set<String> authenticated = const {},
+        bool dmVisible = false,
+        int? since,
+        int? until}) {
+      final r = store
+          .queryBytesWithMore([Filter(filter)], authenticated: authenticated);
+      final expected = expectedIds(wanted, limit,
+          dmVisible: dmVisible, since: since, until: until);
+      expect([for (final e in r.events) e.id], expected);
+      final total = expectedIds(wanted, 100000,
+              dmVisible: dmVisible, since: since, until: until)
+          .length;
+      expect(r.hasMore, total > limit);
+    }
+
+    final mine = hexOf('mine');
+    check({
+      'authors': [mine],
+      'kinds': [1, 6, 7],
+      'limit': 100
+    }, [
+      1,
+      6,
+      7
+    ], 100);
+    check({
+      'authors': [mine],
+      'kinds': [1, 6, 7],
+      'limit': 10
+    }, [
+      1,
+      6,
+      7
+    ], 10);
+    check({
+      'authors': [mine],
+      'kinds': [7, 1],
+      'limit': 500
+    }, [
+      7,
+      1
+    ], 500);
+    // A kind she never writes in the list changes nothing.
+    check({
+      'authors': [mine],
+      'kinds': [1, 6, 7, 9735],
+      'limit': 100
+    }, [
+      1,
+      6,
+      7,
+      9735
+    ], 100);
+    // Private kind in the list: anonymous never sees it,
+    // the author herself does.
+    check({
+      'authors': [mine],
+      'kinds': [1, 4],
+      'limit': 100
+    }, [
+      1,
+      4
+    ], 100);
+    check(
+        {
+          'authors': [mine],
+          'kinds': [1, 4],
+          'limit': 100
+        },
+        [1, 4],
+        100,
+        authenticated: {mine},
+        dmVisible: true);
+    check({
+      'authors': [mine],
+      'kinds': [1, 6, 7],
+      'since': 1700000040,
+      'until': 1700000060,
+      'limit': 100,
+    }, [
+      1,
+      6,
+      7
+    ], 100, since: 1700000040, until: 1700000060);
+    // Empty kinds and an absent author stay empty.
+    check({
+      'authors': [mine],
+      'kinds': <int>[],
+      'limit': 100
+    }, [], 100);
+    expect(
+        store.queryBytesWithMore([
+          Filter({
+            'authors': [hexOf('nobody')],
+            'kinds': [1, 6, 7],
+            'limit': 100,
+          })
+        ]).events,
+        isEmpty);
   });
 }

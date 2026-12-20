@@ -996,25 +996,45 @@ class SqliteQueries {
       // accepted cost: a very old until no longer enters
       // through idx_events_created (x500: 0.40 -> 2.45 ms),
       // bounded by the number of authors.
-      // One exact author with at most one kind needs the
-      // same forcing: unforced, the planner walks the
-      // (kind, created_at) index probing the pubkey, so a
-      // feed for an author with few or no events of that
-      // kind scans every event of the kind (13,000 kind-1
-      // events: author absent ~4,256 us, author with 65
-      // events asking limit 10 ~738, against ~24/~64 with
-      // no kind, .tmp/bench_miss2352.dart). With several
-      // kinds the kind branches below keep ruling (each
-      // cuts at limit+1 on its own index), so that shape
-      // is not forced onto the pubkey index; with ids
+      // One exact author needs the same forcing, with any
+      // number of kinds: unforced with at most one kind,
+      // the planner walks the (kind, created_at) index
+      // probing the pubkey, so a feed for an author with
+      // few or no events of that kind scans every event
+      // of the kind (13,000 kind-1 events: author absent
+      // ~4,256 us, author with 65 events asking limit 10
+      // ~738, against ~24/~64 with no kind,
+      // .tmp/bench_miss2352.dart). With several kinds the
+      // kind branches below used to rule, but each branch
+      // either re-walks the author's own rows probing its
+      // kind -- a kind the author never writes makes its
+      // branch scan the author's whole range before the
+      // merge can serve a single row, and every losing
+      // branch pays that scan again -- or walks its kind
+      // range stepping heads that lose the merge. One
+      // ordered walk of the pubkey index probing
+      // `kind IN (...)` cuts at the LIMIT instead
+      // (.tmp/bench_authkinds.dart, cold in process,
+      // before/after AOT binaries alternated, sink
+      // identical: one author kinds[1,6,7] limit 100
+      // ~248-259 -> ~195-199 us dense, ~208-210 ->
+      // ~134-136 with the author sparse among 200,
+      // ~31 -> ~18-19 absent, ~4,106-4,141 -> ~189-191
+      // for an author whose newest 6,000 events are kind
+      // 7 over 200 kind-1 notes, ~6,049-6,141 ->
+      // ~2,129-2,243 when almost all of the author's events
+      // are another kind). The accepted cost is the one
+      // already accepted for one kind and for several
+      // authors: an author whose requested kinds are
+      // buried under a flood of other kinds is scanned
+      // past them, bounded by that author's own rows
+      // instead of the whole kind ranges. With ids
       // exactAuthors is already false (sql_query.dart),
       // leaving the primary key as the entry.
       final authorsByIndex = !byBranches &&
           sqlQuery.terms.isEmpty &&
           sqlQuery.tagLetters.isEmpty &&
-          sqlQuery.exactAuthors &&
-          ((filter.authors?.length ?? 0) >= 2 ||
-              (filter.kinds?.length ?? 0) <= 1);
+          sqlQuery.exactAuthors;
       final byKindBranches = !byBranches &&
           !authorsByIndex &&
           sqlQuery.terms.isEmpty &&
