@@ -437,6 +437,41 @@ void main() {
     expect([for (final e in rareUntracked.events) e.id],
         [for (final e in rareTracked.events) e.id]);
     expect(rareTracked.hasMore, isFalse);
+
+    // One filter builds the reply records directly (no
+    // date is read: the sort never runs), several
+    // filters keep the dated tuples for the final sort
+    // and dedup. Both answer the same ids in the same
+    // order as queryWithMore, search included.
+    final multi = [
+      Filter({
+        'kinds': [1],
+        'limit': 10,
+      }),
+      Filter({
+        'kinds': [2],
+        'limit': 10,
+      }),
+      Filter({
+        '#t': ['a'],
+        'limit': 10,
+      }),
+    ];
+    final multiCold = store.queryBytesCold(multi);
+    expect([for (final e in multiCold.events) e.id],
+        [for (final e in store.queryWithMore(multi).events) e.id]);
+    expect(multiCold.hasMore, store.queryWithMore(multi).hasMore);
+    final search = Filter({
+      'search': 'content',
+      'limit': 10,
+    });
+    final searchCold = store.queryBytesCold([search]);
+    expect([
+      for (final e in searchCold.events) e.id
+    ], [
+      for (final e in store.queryWithMore([search]).events) e.id
+    ]);
+    expect(searchCold.hasMore, isFalse);
   });
 
   test('hot cache: hits share the stored list, cold list cannot poison it',

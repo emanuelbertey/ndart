@@ -471,6 +471,48 @@ class SqliteQueries {
       bool trackExpiration = true}) {
     final single =
         filters.length == 1 && searchTerms(filters.single.search).isEmpty;
+    // One filter: the final sort in _queryWithMore never
+    // runs (without search the SQL order stands, with
+    // search relevance does), so the date is never read
+    // and each row becomes the reply record directly.
+    // The general path below carries (id, date, bytes)
+    // tuples and remaps them into records afterwards:
+    // that second list of 100/500 fresh records measured
+    // ~1.4/~10 us on its own (.tmp/bench_remap.dart),
+    // on top of the tuple each row already allocated.
+    if (filters.length == 1) {
+      final r = _queryWithMore<({String id, Uint8List bytes})>(filters,
+          columns: 'events.id, events.created_at, $_eventBytes AS text'
+              '${trackExpiration ? ', events.expiration' : ''}',
+          fromRow: (f) =>
+              (id: f.columnAt(0) as String, bytes: f.columnAt(2) as Uint8List),
+          idOf: (e) => e.id,
+          dateOf: (_) => 0,
+          expirationOf: !trackExpiration ? null : (f) => f.columnAt(3) as int?,
+          flatShape: !single
+              ? null
+              : (
+                  columns: '$_eventBytes AS text'
+                      '${trackExpiration ? ', events.expiration' : ''}',
+                  fromRow: (f) {
+                    final bytes = f.columnAt(0) as Uint8List;
+                    return (id: _idFromEventBytes(bytes), bytes: bytes);
+                  },
+                  extraIdOf: (f) =>
+                      _idFromEventBytes(f.columnAt(0) as Uint8List),
+                  expirationOf:
+                      !trackExpiration ? null : (f) => f.columnAt(1) as int?,
+                ),
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata,
+          knownTotalChanges: knownTotalChanges);
+      return (
+        events: r.events,
+        hasMore: r.hasMore,
+        minExpiration: r.minExpiration
+      );
+    }
     final r = _queryWithMore<(String, int, Uint8List)>(filters,
         columns: 'events.id, events.created_at, $_eventBytes AS text'
             '${trackExpiration ? ', events.expiration' : ''}',
