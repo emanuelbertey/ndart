@@ -1010,6 +1010,30 @@ class SqliteQueries {
       // first limit+1 of the total are among the first
       // limit+1 of their value. So the `hasMore` hint below
       // still holds as is.
+      // Every wrapper below (tag values, kind branches,
+      // byRest) picks ids first: the branches carry only
+      // (id, created_at), the cut happens on those, and the
+      // payload columns are read once, by primary key, for
+      // the limit+1 survivors. Carrying the assembled JSON
+      // through the UNION/GROUP BY/sort instead copied it
+      // per branch row and grouped over the blob: cold in
+      // process, kinds[1,6,7] limit 100 ~815 -> ~390 us
+      // (kinds[1] alone ~208), limit 500 ~3,988 -> ~1,572,
+      // two tag values limit 100 ~866-947 -> ~546-573
+      // (AOT before/after binaries alternated, sink
+      // identical, 2,000 kind-1 events, .tmp/bench_multi
+      // .dart). The gates run inside the branches exactly
+      // as before, so the picked ids are already gated and
+      // the outer join can only fetch those. Kind branches
+      // are disjoint (an event has one kind), so they need
+      // no GROUP BY at all.
+      String picked(String branches, {bool group = true}) =>
+          'SELECT $cols FROM events JOIN ('
+          'SELECT id, created_at FROM ($branches) '
+          '${group ? 'GROUP BY id ' : ''}'
+          'ORDER BY created_at DESC, id ASC LIMIT ?) picked '
+          'ON picked.id = events.id '
+          'ORDER BY picked.created_at DESC, picked.id ASC';
       final rows = (sqlQuery.terms.isEmpty
               ? null
               : _window.searchWindowRows(
@@ -1030,15 +1054,15 @@ class SqliteQueries {
                   // the tag. An event with two driver values
                   // comes twice: GROUP BY id leaves it once,
                   // sorting only the rest's candidates.
-                  'SELECT * FROM (SELECT $cols FROM events '
-                  'CROSS JOIN event_tags '
-                  'ON event_tags.event_id = events.id '
-                  'AND event_tags.name = ? AND event_tags.value IN '
-                  '(${List.filled(tagValues.length, '?').join(', ')})'
-                  '${others!.joins} '
-                  'WHERE ${sqlQuery.whereWithoutTags} AND ${others.where} '
-                  'AND $gate AND $groupGate) '
-                  'GROUP BY id ORDER BY created_at DESC, id ASC LIMIT ?',
+                  picked('SELECT events.id AS id, '
+                      'events.created_at AS created_at FROM events '
+                      'CROSS JOIN event_tags '
+                      'ON event_tags.event_id = events.id '
+                      'AND event_tags.name = ? AND event_tags.value IN '
+                      '(${List.filled(tagValues.length, '?').join(', ')})'
+                      '${others!.joins} '
+                      'WHERE ${sqlQuery.whereWithoutTags} AND ${others.where} '
+                      'AND $gate AND $groupGate'),
                   [
                     driver.$1,
                     ...tagValues,
@@ -1052,14 +1076,18 @@ class SqliteQueries {
                 )
               : byKindBranches
                   ? _prepared.selectPrepared(
-                      'SELECT * FROM (${[
-                        for (final _ in sqlQuery.kindBranches)
-                          'SELECT * FROM (SELECT $cols FROM events '
-                              'WHERE ${sqlQuery.whereWithoutKinds} AND kind = ? '
-                              'AND $gate AND $groupGate '
-                              'ORDER BY created_at DESC, id ASC LIMIT ?)',
-                      ].join(' UNION ALL ')}) '
-                      'GROUP BY id ORDER BY created_at DESC, id ASC LIMIT ?',
+                      picked(
+                          [
+                            for (final _ in sqlQuery.kindBranches)
+                              'SELECT * FROM (SELECT id, created_at '
+                                  'FROM events '
+                                  'WHERE ${sqlQuery.whereWithoutKinds} '
+                                  'AND kind = ? '
+                                  'AND $gate AND $groupGate '
+                                  'ORDER BY created_at DESC, id ASC '
+                                  'LIMIT ?)',
+                          ].join(' UNION ALL '),
+                          group: false),
                       [
                         for (final kind in sqlQuery.kindBranches) ...[
                           ...sqlQuery.paramsWithoutKinds,
@@ -1073,13 +1101,15 @@ class SqliteQueries {
                     )
                   : byBranches && tagValues.length > 1
                       ? _prepared.selectPrepared(
-                          'SELECT * FROM (${[
+                          picked([
                             for (final _ in tagValues)
-                              'SELECT * FROM (SELECT $cols FROM $from '
+                              'SELECT * FROM (SELECT '
+                                  'event_tags.event_id AS id, '
+                                  'event_tags.created_at AS created_at '
+                                  'FROM $from '
                                   'WHERE $where AND $gate AND $groupGate '
                                   'ORDER BY $order LIMIT ?)',
-                          ].join(' UNION ALL ')}) '
-                          'GROUP BY id ORDER BY created_at DESC, id ASC LIMIT ?',
+                          ].join(' UNION ALL ')),
                           [
                             for (final value in tagValues)
                               ...branchParams(value),

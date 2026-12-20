@@ -133,4 +133,122 @@ void main() {
         [events[3].id, events[2].id, events[1].id, events[0].id]);
     expect(bytes.hasMore, isFalse);
   });
+
+  // Branch wrappers pick ids first and read the payload by
+  // primary key for the survivors (sqlite_queries.dart):
+  // the bytes, order, hasMore cut across branches, private
+  // gate inside the branches and tracked expiration must
+  // come back exactly as the payload-carrying wrapper did.
+  test('branch wrappers: bytes, cut, gate, expiration', () async {
+    final dir = await Directory.systemTemp.createTemp('branch_picked');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final author = hexOf('author-branch');
+    final other = hexOf('other-branch');
+    Event ev(int i, int kind, List<List<String>> tags) => Event(
+          id: hexOf('branch-$i'),
+          pubkey: author,
+          createdAt: 1700000000 + i,
+          kind: kind,
+          tags: tags,
+          content: 'branch event $i',
+          sig: hexOf('sig-branch-$i') + hexOf('sig2-branch-$i'),
+        );
+    final expires = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
+    final events = [
+      ev(0, 1, [
+        ['t', 'alpha'],
+        ['t', 'beta'],
+      ]),
+      ev(1, 6, [
+        ['t', 'beta'],
+      ]),
+      ev(2, 7, [
+        ['t', 'alpha'],
+        ['expiration', '$expires'],
+      ]),
+      // Private DM to the author: only the authenticated
+      // author branch may pick it.
+      ev(3, 4, [
+        ['p', author],
+      ]),
+      ev(4, 1, [
+        ['t', 'alpha'],
+      ]),
+    ];
+    for (final e in events) {
+      expect(store.save(e), isTrue);
+    }
+
+    // Kind branches, cut inside the merged order: the
+    // extra row behind hasMore is the next branch row.
+    final cut = store.queryBytesWithMore([
+      Filter({
+        'kinds': [1, 6, 7],
+        'limit': 2
+      })
+    ]);
+    expect([for (final e in cut.events) e.id], [events[4].id, events[2].id]);
+    expect(cut.hasMore, isTrue);
+    for (final e in cut.events) {
+      final decoded = jsonDecode(utf8.decode(e.bytes)) as Map;
+      expect(decoded['id'], e.id);
+      expect(
+          decoded['content'], events.firstWhere((x) => x.id == e.id).content);
+    }
+    // Whole reply through queryWithMore (event columns,
+    // read by name) agrees, order included.
+    final whole = store.queryWithMore([
+      Filter({
+        'kinds': [1, 6, 7],
+        'limit': 100
+      })
+    ]);
+    expect([for (final e in whole.events) e.id],
+        [events[4].id, events[2].id, events[1].id, events[0].id]);
+    expect(whole.hasMore, isFalse);
+    // Tracked expiration survives the picked join.
+    final cold = store.queryBytesCold([
+      Filter({
+        'kinds': [1, 6, 7],
+        'limit': 100
+      })
+    ]);
+    expect(cold.minExpiration, expires);
+    // Tag branches: the event with both values once.
+    final tagged = store.queryBytesWithMore([
+      Filter({
+        '#t': ['alpha', 'beta'],
+        'limit': 100
+      })
+    ]);
+    expect([for (final e in tagged.events) e.id],
+        [events[4].id, events[2].id, events[1].id, events[0].id]);
+    // Private gate inside kind branches: anonymous and a
+    // third party never pick the DM; the author does.
+    for (final auth in [
+      <String>{},
+      {other}
+    ]) {
+      final gated = store.queryBytesWithMore([
+        Filter({
+          'kinds': [1, 4],
+          'limit': 100
+        })
+      ], authenticated: auth);
+      expect(
+          [for (final e in gated.events) e.id], [events[4].id, events[0].id]);
+    }
+    final own = store.queryBytesWithMore([
+      Filter({
+        'kinds': [1, 4],
+        'limit': 100
+      })
+    ], authenticated: {
+      author
+    });
+    expect([for (final e in own.events) e.id],
+        [events[4].id, events[3].id, events[0].id]);
+  });
 }
