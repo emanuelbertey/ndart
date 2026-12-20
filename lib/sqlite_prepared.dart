@@ -40,35 +40,43 @@ class PreparedStatements {
   PreparedStatement? _stmtRollback;
   PreparedStatement? _stmtDeleteTags;
   PreparedStatement? _stmtDeleteEvent;
-  PreparedStatement? _stmtGeneration;
+  PreparedStatement? _stmtDataVersion;
 
   /// The database generation the result caches validate
   /// against: (total_changes, data_version). total_changes
   /// counts every write on this connection and data_version
   /// changes when another connection writes, so any write
-  /// anywhere invalidates a cached reply or count. Read in
-  /// one prepared SELECT through the pragma table-valued
-  /// function and a cursor instead of two materialized
-  /// ResultSets (`SELECT total_changes()` plus
-  /// `PRAGMA data_version`): every hot-cache hit and count
-  /// paid both, ~4.3 us of the ~13.5 us repeated
-  /// latest_1/miss hit, against ~3.3 us combined
-  /// (external bench, AOT). Same two values, same
-  /// invalidation.
+  /// anywhere invalidates a cached reply or count. Every
+  /// hot-cache hit, cold lookup and count pays this read,
+  /// and it was most of a hit (~6.0 of ~12.5 us for a
+  /// repeated latest_1 in process, 13,000 events): one
+  /// combined SELECT through the pragma table-valued
+  /// function measured ~6.0 us, while the same two values
+  /// from two prepared cursor statements -- total_changes
+  /// first, then `PRAGMA data_version` -- measured ~4.9
+  /// (interleaved rounds in one AOT binary,
+  /// .tmp/bench_gen3.dart; the pragma table-valued
+  /// function and a UNION ALL shape were both slower, and
+  /// reading the pragma first gave the gain back). Same
+  /// two values, same invalidation: both reads happen
+  /// before the reply is computed or served, so a write
+  /// from another connection landing between them either
+  /// moves data_version (the cached entry no longer
+  /// matches) or lands after both reads and makes the
+  /// stored entry unmatchable, exactly as with the single
+  /// SELECT.
   (int, int) generation() {
-    final stmt = _stmtGeneration ??= _db.prepare(
-        'SELECT total_changes(), '
-        '(SELECT data_version FROM pragma_data_version())',
-        persistent: true);
+    final changes = totalChanges();
+    final stmt = _stmtDataVersion ??=
+        _db.prepare('PRAGMA data_version', persistent: true);
     final cursor = stmt.selectCursor();
     cursor.moveNext();
-    final row = cursor.current;
-    final generation = (row.columnAt(0) as int, row.columnAt(1) as int);
+    final version = cursor.current.columnAt(0) as int;
     // Exhaust the cursor so the statement resets: left
     // active it holds a read snapshot and the next
     // BEGIN IMMEDIATE fails with SQLITE_BUSY_SNAPSHOT.
     cursor.moveNext();
-    return generation;
+    return (changes, version);
   }
 
   PreparedStatement? _stmtTotalChanges;
@@ -332,7 +340,7 @@ class PreparedStatements {
     _stmtRollback?.close();
     _stmtDeleteTags?.close();
     _stmtDeleteEvent?.close();
-    _stmtGeneration?.close();
+    _stmtDataVersion?.close();
     _stmtTotalChanges?.close();
     for (final stmt in _tagInsertsByCount.values) {
       stmt.close();

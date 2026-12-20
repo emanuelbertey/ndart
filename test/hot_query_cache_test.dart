@@ -378,4 +378,35 @@ void main() {
       expect(skipped.hasMore, full.hasMore);
     }
   });
+
+  test(
+      'generation: own write moves total_changes, foreign moves '
+      'data_version, no snapshot left behind', () async {
+    final dir = await Directory.systemTemp.createTemp('hot_cache_gen');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/relay.db';
+    final store = SqliteStore.open(path);
+    addTearDown(store.close);
+
+    final start = store.prepared.generation();
+    expect(store.prepared.generation(), start);
+
+    // A write on this connection moves total_changes; the
+    // save right after a generation read also proves the
+    // read left no read snapshot behind (its BEGIN
+    // IMMEDIATE would fail with SQLITE_BUSY_SNAPSHOT).
+    store.save(ev('own', createdAt: 1700000001));
+    final afterOwn = store.prepared.generation();
+    expect(afterOwn.$1, greaterThan(start.$1));
+    expect(afterOwn.$2, start.$2);
+
+    // A write through another connection moves
+    // data_version and not this connection's total_changes.
+    final other = SqliteStore.open(path);
+    other.save(ev('foreign', createdAt: 1700000002));
+    other.close();
+    final afterForeign = store.prepared.generation();
+    expect(afterForeign.$1, afterOwn.$1);
+    expect(afterForeign.$2, greaterThan(afterOwn.$2));
+  });
 }
