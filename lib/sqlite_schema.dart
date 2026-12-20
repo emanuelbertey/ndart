@@ -246,7 +246,7 @@ class SqliteSchema {
   /// it existed, once (`user_version` 5); with raw = false
   /// (the default) it clears any previously filled column
   /// instead and never backfills. One UPDATE in SQL with the same
-  /// concatenation expression the insert uses
+  /// printf expression the insert uses
   /// ([storedEventJsonSql]), so backfilled bytes are
   /// identical to freshly inserted ones; only NULL rows are
   /// touched, and if the process dies mid-way the single

@@ -7,21 +7,28 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'event.dart';
 
-/// The event JSON assembled by SQLite, by concatenation
-/// instead of `json_object`: the stored tags text already is
-/// `jsonEncode(tags)` (event.dart tagsJson), so it embeds
-/// as-is, `json_quote` escapes the content exactly like
-/// `json_object` did, and id/pubkey/sig are hex, safe
-/// unescaped. This is the expression that fills the `raw`
+/// The event JSON assembled by SQLite with one `printf`
+/// instead of `json_object` or a `||` chain: the stored
+/// tags text already is `jsonEncode(tags)` (event.dart
+/// tagsJson), so it embeds as-is, `json_quote` escapes the
+/// content exactly like `json_object` did, and
+/// id/pubkey/sig are hex, safe unescaped; a `%` in tags or
+/// content is an argument, never part of the format. The
+/// `||` chain allocated one intermediate string per piece
+/// (13 per event); `printf` builds the reply in one pass:
+/// cold latest_100 ~199 to ~180 us and latest_500 ~970 to
+/// ~882 in process, latest_1 unchanged, bytes identical
+/// over 501 events (.tmp/bench_printf.dart, AOT, 13,000
+/// events). This is the expression that fills the `raw`
 /// column at insert and backfill time (sqlite_prepared.dart,
 /// sqlite_schema.dart) and the fallback for rows whose `raw`
 /// is still NULL (sqlite_queries.dart), so every path serves
 /// byte-identical JSON.
-const storedEventJsonSql = '\'{"id":"\' || events.id || \'","pubkey":"\' || '
-    'events.pubkey || \'","created_at":\' || events.created_at || '
-    '\',"kind":\' || events.kind || \',"tags":\' || events.tags || '
-    '\',"content":\' || json_quote(events.content) || '
-    '\',"sig":"\' || events.sig || \'"}\'';
+const storedEventJsonSql = 'printf(\'{"id":"%s","pubkey":"%s",'
+    '"created_at":%d,"kind":%d,"tags":%s,"content":%s,'
+    '"sig":"%s"}\', events.id, events.pubkey, '
+    'events.created_at, events.kind, events.tags, '
+    'json_quote(events.content), events.sig)';
 
 /// Builds an [Event] from a row of the `events` table.
 ///

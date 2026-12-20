@@ -1,5 +1,5 @@
 /// Raw column (JSON pre-serialized on insert): the served
-/// bytes are the same the SQL concatenation assembled,
+/// bytes are the same the SQL printf assembled,
 /// a row with raw NULL (old binary) is served the same by
 /// the fallback, and on reopening a database prior to the column
 /// (user_version 4) the backfill fills it without changing bytes.
@@ -38,6 +38,29 @@ void main() {
           content: 'contenido $i ñandú 🦙 "comillas" \\ \n \u0001',
           sig: hexFrom('sig-raw-$i') + hexFrom('sig2-raw-$i'),
         ),
+      // The assembly is one printf (event_row.dart): a %
+      // in tags/content is an argument, never the format,
+      // and %d carries a large created_at whole.
+      Event(
+        id: hexFrom('raw-percent'),
+        pubkey: author,
+        createdAt: 253402300799,
+        kind: 1,
+        tags: [
+          ['t', '100%s%d%%'],
+        ],
+        content: '%s %d %% %x',
+        sig: hexFrom('sig-raw-percent') + hexFrom('sig2-raw-percent'),
+      ),
+      Event(
+        id: hexFrom('raw-empty'),
+        pubkey: author,
+        createdAt: 1700000100,
+        kind: 1,
+        tags: const [],
+        content: '',
+        sig: hexFrom('sig-raw-empty') + hexFrom('sig2-raw-empty'),
+      ),
     ];
     for (final e in events) {
       expect(store.save(e), isTrue);
@@ -65,7 +88,7 @@ void main() {
     expect([
       for (final id in ids) store.bytesByIds([id])[id]
     ], withRaw);
-    // Fallback: raw NULL is assembled by concatenation, same bytes.
+    // Fallback: raw NULL is assembled by printf, same bytes.
     store.prepared.executePrepared('UPDATE events SET raw = NULL', []);
     expect(bytes(), withRaw);
     // Backfill: "old" database (user_version 4) on reopening.

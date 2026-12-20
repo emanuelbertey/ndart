@@ -2,7 +2,7 @@
 ///
 /// A cold latest_100/latest_500 reply is a few hundred
 /// microseconds to a few milliseconds of SQLite and JSON
-/// assembly (the concatenation in sqlite_queries.dart,
+/// assembly (the printf in sqlite_queries.dart,
 /// now that the pre-serialized `raw` column is opt-in).
 /// On the main isolate that work serializes every
 /// connection behind every other: with 8 connections

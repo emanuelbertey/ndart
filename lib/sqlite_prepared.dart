@@ -116,7 +116,7 @@ class PreparedStatements {
   /// repeats; with raw = false (the default) only the eight
   /// columns and `raw` stays NULL. `raw` is the event
   /// JSON pre-serialized once here, by the same SQL
-  /// concatenation that used to run per REQ query
+  /// printf that used to run per REQ query
   /// ([storedEventJsonSql], over a one-row SELECT so the
   /// expression can name the columns), so replies read the
   /// stored bytes instead of assembling them every time.

@@ -22,11 +22,11 @@ import 'search_window.dart';
 
 /// The stored pre-serialized event JSON (`raw` column,
 /// filled at insert: sqlite_prepared.dart), with the
-/// concatenation expression as fallback for rows an older
+/// printf expression as fallback for rows an older
 /// binary wrote after the backfill, so a NULL `raw` never
 /// changes what is served. CASE short-circuits: with `raw`
-/// present the concatenation is not evaluated. Measured
-/// over 100 events of ~886 B, raw against concatenation:
+/// present the printf is not evaluated. Measured
+/// over 100 events of ~886 B, raw against assembling:
 /// ~120 against ~222 µs in the single ordered query and
 /// ~253 against ~354 µs in the IN-by-ids fetch
 /// (.tmp/diag_bytes2.dart).
