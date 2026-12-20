@@ -596,4 +596,186 @@ void main() {
         ]).events,
         isEmpty);
   });
+
+  // Present-author feed, one public kind: when the
+  // wanted authors are most of the newest events, the
+  // reply walks the kind's date index testing the
+  // author set in Dart instead of scanning every match
+  // slim (sqlite_queries.dart, _authorDateWalk). Rows,
+  // order, cut and hint must stay brute-force exact on
+  // the walk, on the probe declining (sparse/absent),
+  // on the cap redo (density collapses below the
+  // probe) and behind the private gate, which the walk
+  // never takes.
+  test('present authors date walk: brute-force equivalence', () async {
+    final dir = await Directory.systemTemp.createTemp('author_walk');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+    final seeded = <Event>[];
+    void save(Event e) {
+      seeded.add(e);
+      store.save(e);
+    }
+
+    Event tagged(String name, String author, int kind, int createdAt,
+            List<List<String>> tags) =>
+        Event(
+          id: hexOf(name),
+          pubkey: hexOf(author),
+          createdAt: createdAt,
+          kind: kind,
+          tags: tags,
+          content: 'content $name',
+          sig: hexOf('sig-$name') + hexOf('sig2-$name'),
+        );
+
+    // 100 wanted authors writing most of the kind-1
+    // feed, ties included, a few other authors and
+    // another kind around them, one wanted note already
+    // expired at the very top and one expiring later.
+    final wanted = [for (var i = 0; i < 100; i++) hexOf('walk-a$i')];
+    for (var i = 0; i < 600; i++) {
+      save(ev('walk-$i', 'walk-a${i % 100}', 1, 1700000000 + i ~/ 3));
+      if (i % 10 == 0) {
+        save(ev('walk-other-$i', 'walk-other-${i % 7}', 1, 1700000000 + i ~/ 3));
+      }
+      if (i % 25 == 0) {
+        save(ev('walk-kind7-$i', 'walk-a${i % 100}', 7, 1700000000 + i ~/ 3));
+      }
+    }
+    save(tagged('walk-expired', 'walk-a0', 1, 1700001000, [
+      ['expiration', '${now - 60}']
+    ]));
+    save(tagged('walk-expiring', 'walk-a1', 1, 1700000999, [
+      ['expiration', '${now + 3600}']
+    ]));
+    // A kind-4 DM from a wanted author to another one,
+    // newest of all: the walk must never serve it.
+    save(tagged('walk-dm', 'walk-a0', 4, 1700002000, [
+      ['p', wanted[1]]
+    ]));
+
+    List<String> expectedIds(List<String> authors, List<int> kinds, int limit,
+        {int? since, int? until, bool dmVisible = false}) {
+      final authorSet = authors.toSet();
+      final all = seeded
+          .where((e) =>
+              authorSet.contains(e.pubkey) &&
+              kinds.contains(e.kind) &&
+              (dmVisible || e.kind != 4) &&
+              !e.tags.any((t) =>
+                  t.length > 1 &&
+                  t[0] == 'expiration' &&
+                  int.parse(t[1]) < now) &&
+              (since == null || e.createdAt >= since) &&
+              (until == null || e.createdAt <= until))
+          .toList()
+        ..sort((a, b) {
+          final c = b.createdAt.compareTo(a.createdAt);
+          return c != 0 ? c : a.id.compareTo(b.id);
+        });
+      return [for (final e in all.take(limit)) e.id];
+    }
+
+    void check(List<String> authors, List<int> kinds, int limit,
+        {int? since,
+        int? until,
+        Set<String> authenticated = const {},
+        Set<String> hideGroups = const {},
+        bool dmVisible = false}) {
+      final r = store.queryBytesWithMore([
+        Filter({
+          'authors': authors,
+          'kinds': kinds,
+          'limit': limit,
+          if (since != null) 'since': since,
+          if (until != null) 'until': until,
+        })
+      ], authenticated: authenticated, hideGroups: hideGroups);
+      expect([for (final e in r.events) e.id],
+          expectedIds(authors, kinds, limit,
+              since: since, until: until, dmVisible: dmVisible));
+      final total = expectedIds(authors, kinds, 100000,
+              since: since, until: until, dmVisible: dmVisible)
+          .length;
+      expect(r.hasMore, total > limit);
+    }
+
+    // Dense walk, the cut and the extra row, both sides
+    // of the walk's limit floor.
+    check(wanted, [1], 100);
+    check(wanted, [1], 20);
+    check(wanted, [1], 19);
+    check(wanted, [1], 500);
+    // Bounds ride the walk index range.
+    check(wanted, [1], 50, since: 1700000100, until: 1700000150);
+    check(wanted, [1], 50, until: 1700000010);
+    // Sparse subset: the probe declines, picked answers.
+    check(
+        [
+          ...wanted.sublist(0, 5),
+          for (var i = 0; i < 65; i++) hexOf('walk-sparse$i')
+        ],
+        [1],
+        50);
+    // Absent authors beside present ones, and all absent.
+    check([...wanted, for (var i = 0; i < 100; i++) hexOf('walk-absent$i')],
+        [1], 50);
+    check([for (var i = 0; i < 100; i++) hexOf('walk-absent$i')], [1], 50);
+    // Private kind: anonymous never, recipient yes.
+    check(wanted, [4], 50);
+    check(wanted, [4], 50,
+        authenticated: {wanted[1]}, dmVisible: true);
+    // Hidden groups named: the walk declines, same rows.
+    check(wanted, [1], 50, hideGroups: {hexOf('walk-group')});
+  });
+
+  // Density collapse: the newest events are the wanted
+  // authors' (the probe passes) but a long stretch of
+  // other authors follows before enough matches fill
+  // the cut, so the capped walk gives up and the picked
+  // path redoes the reply exactly.
+  test('present authors date walk cap redo: exact rows', () async {
+    final dir = await Directory.systemTemp.createTemp('author_walk_cap');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+
+    final wanted = [for (var i = 0; i < 100; i++) hexOf('cap-a$i')];
+    final seeded = <Event>[];
+    void save(Event e) {
+      seeded.add(e);
+      store.save(e);
+    }
+
+    // Old wanted history, then 600 other-author notes,
+    // then 40 newest wanted notes: limit 50 needs 51
+    // matches, the walk cap is 408 candidates and the
+    // other-author stretch alone passes it.
+    for (var i = 0; i < 300; i++) {
+      save(ev('cap-old-$i', 'cap-a${i % 100}', 1, 1700000000 + i));
+    }
+    for (var i = 0; i < 600; i++) {
+      save(ev('cap-other-$i', 'cap-other-${i % 9}', 1, 1700001000 + i));
+    }
+    for (var i = 0; i < 40; i++) {
+      save(ev('cap-new-$i', 'cap-a${i % 100}', 1, 1700002000 + i));
+    }
+    final all = seeded
+        .where((e) => wanted.contains(e.pubkey) && e.kind == 1)
+        .toList()
+      ..sort((a, b) {
+        final c = b.createdAt.compareTo(a.createdAt);
+        return c != 0 ? c : a.id.compareTo(b.id);
+      });
+    final r = store.queryBytesWithMore([
+      Filter({'authors': wanted, 'kinds': [1], 'limit': 50})
+    ]);
+    expect([for (final e in r.events) e.id],
+        [for (final e in all.take(50)) e.id]);
+    expect(r.hasMore, isTrue);
+  });
 }

@@ -1445,8 +1445,37 @@ class SqliteQueries {
           _prepared.tagValueOverlap(driver.$1, tagValues[0], tagValues[1],
                   generation: knownGeneration) >=
               2;
-      final List<Row> rows = mergeKinds
-          ? _mergeBranches(
+      // Present-author feed, one kind, no gate left to
+      // apply (gate and groupGate both '1': a public kind
+      // and no hidden groups, or the private switch off):
+      // the picked inner query scans every match of every
+      // author slim and sorts it to serve limit+1, so a
+      // follow list that IS most of this relay pays for
+      // its whole history per reply. Walking the kind's
+      // date index newest-first and testing the author
+      // set in Dart serves the same cut after stepping
+      // only until limit+1 matches, but scans the whole
+      // kind when the authors are absent, which is why
+      // _authorDateWalk probes the newest 32 candidates
+      // first and only walks when at least 9 of them
+      // match, capped at 8 candidates per served row
+      // with a picked redo past the cap. Same rows,
+      // order, cut, more hint and expiration either way;
+      // the probe is the only cost when it declines.
+      final walked = authorsPicked &&
+              filter.kinds?.length == 1 &&
+              gate == '1' &&
+              groupGate == '1' &&
+              limit >= 20
+          ? _authorDateWalk(
+              filter: filter,
+              limit: limit,
+              cols: cols,
+              now: sqlQuery.params.first as int)
+          : null;
+      final List<Row> rows = walked ??
+          (mergeKinds
+              ? _mergeBranches(
               [
                 for (final _ in sqlQuery.kindBranches)
                   'SELECT $cols, events.created_at AS _merge_date '
@@ -1690,7 +1719,7 @@ class SqliteQueries {
                                                             .relevanceParams,
                                                       limit + 1,
                                                     ],
-                                            ));
+                                            )));
       // One pass over the rows: the earliest expiration
       // (served rows and the extra one alike) and the
       // served rows themselves. A separate expiration
@@ -1731,6 +1760,119 @@ class SqliteQueries {
       hasMore = false;
     }
     return (events: output, hasMore: hasMore, minExpiration: minExpiration);
+  }
+
+  /// The present-author date walk behind the walked
+  /// reply in [_queryWithMore]: probe the newest 32
+  /// candidates of the single kind (within the
+  /// since/until bounds) and, when at least 9 of them
+  /// are unexpired events of the wanted authors, step
+  /// the (kind, created_at DESC, id) index in Dart
+  /// testing the author set until limit+1 matches are
+  /// collected, then read the payload once by primary
+  /// key for those survivors in walk order. Null --
+  /// the picked path redoes the reply -- when the
+  /// probe declines, when 8 candidates per served row
+  /// step past without filling the cut (the density
+  /// collapsed below the probe: the waste is bounded
+  /// by that cap), or when a survivor id is not hex64
+  /// (the payload fetch hand-joins the ids into a
+  /// json_each literal, as the picked paths do; a
+  /// direct-written non-hex id keeps the picked rows).
+  /// A walk that exhausts the kind range under the cap
+  /// is exact however few matches it found, and a
+  /// filled cut is exact because candidates step in
+  /// reply order. The caller guarantees one kind and
+  /// gates that admit everything, so author, kind,
+  /// bounds and expiration are the whole filter; the
+  /// probe ignores nothing else. Measured cold in
+  /// process, 20,000 kind-1 events over 1,000 authors
+  /// spread across the recency cycle, before/after AOT
+  /// binaries alternated x3 under parallel load, sink
+  /// identical (.tmp/bench_authors.dart, one unique
+  /// absent author per query): authors 1,000 kinds[1]
+  /// limit 100 ~5,192-10,545 -> ~5,042-6,817 us/query
+  /// and limit 500 ~12,572-16,340 -> ~7,037-10,026,
+  /// authors 500 kinds[1] limit 100 ~3,579-4,553 ->
+  /// ~3,340-4,539 and limit 500 ~9,259-10,413 ->
+  /// ~7,898-9,542; authors 250/100 (probe declines),
+  /// 1,000 absent and the latest_100 control within
+  /// the load noise. The picked inner query alone was
+  /// ~2,123 us at 1,000 authors against ~143 stepping
+  /// its 101 candidates (.tmp/diag_walk2.dart).
+  /// A SQL walk testing membership through json_each
+  /// was measured first and lost to stepping in Dart:
+  /// building the author set inside SQLite per query
+  /// cost ~960 us at 1,000 authors for 101 candidates
+  /// against ~143 stepping them (.tmp/diag_walk.dart,
+  /// .tmp/diag_walk2.dart).
+  List<Row>? _authorDateWalk(
+      {required Filter filter,
+      required int limit,
+      required String cols,
+      required int now}) {
+    final authors = filter.authors!.toSet();
+    final bounds = '${filter.since == null ? '' : ' AND created_at >= ?'}'
+        '${filter.until == null ? '' : ' AND created_at <= ?'}';
+    final boundParams = <Object?>[
+      filter.kinds!.single,
+      if (filter.since != null) filter.since,
+      if (filter.until != null) filter.until,
+    ];
+    bool live(Object? expiration) =>
+        expiration == null || (expiration as int) >= now;
+    final probe =
+        _prepared.statementFor('SELECT pubkey, expiration FROM events '
+            'INDEXED BY idx_events_kind_created WHERE kind = ?$bounds '
+            'ORDER BY created_at DESC, id ASC LIMIT 32');
+    var stepped = 0;
+    var matches = 0;
+    try {
+      final cursor = probe.selectCursor(boundParams);
+      while (cursor.moveNext()) {
+        stepped++;
+        final row = cursor.current;
+        if (authors.contains(row.columnAt(0)) && live(row.columnAt(1))) {
+          matches++;
+        }
+      }
+    } finally {
+      probe.reset();
+    }
+    // Under 9 of 32 the expected stepping passes the
+    // picked scan it replaces; a range shorter than
+    // the probe is exhausted either way and the walk
+    // below is exact and short.
+    if (stepped == 32 && matches < 9) return null;
+    final cap = 8 * (limit + 1);
+    final walk =
+        _prepared.statementFor('SELECT id, pubkey, expiration FROM events '
+            'INDEXED BY idx_events_kind_created WHERE kind = ?$bounds '
+            'ORDER BY created_at DESC, id ASC LIMIT ?');
+    final ids = <String>[];
+    stepped = 0;
+    try {
+      final cursor = walk.selectCursor([...boundParams, cap]);
+      while (ids.length <= limit && cursor.moveNext()) {
+        stepped++;
+        final row = cursor.current;
+        if (authors.contains(row.columnAt(1)) && live(row.columnAt(2))) {
+          ids.add(row.columnAt(0) as String);
+        }
+      }
+    } finally {
+      walk.reset();
+    }
+    if (ids.length <= limit && stepped == cap) return null;
+    if (ids.isEmpty) return const [];
+    if (!ids.every(_isHex64)) return null;
+    final rows = _prepared.selectPrepared(
+        'SELECT $cols FROM '
+        '(SELECT key, value AS wid FROM json_each(?)) want '
+        'CROSS JOIN events ON events.id = want.wid '
+        'ORDER BY want.key',
+        ['["${ids.join('","')}"]']);
+    return rows.length == ids.length ? rows : null;
   }
 
   /// Branches merged lazily in Dart instead of by the
