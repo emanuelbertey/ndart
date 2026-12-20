@@ -1065,14 +1065,38 @@ class SqliteQueries {
       // both). One author stays flat: its index walk is
       // already ordered and cuts at the LIMIT, so picking
       // only added the outer probes (~180 -> ~261 us dense).
-      // Exact ids stay flat too: picking won in the raw
-      // component bench (ids 500 limit 100 ~2,096 -> ~1,608)
-      // but not on the whole cold path, where before/after
-      // AOT binaries alternated x3 put ids 1,000 limit 100
-      // at ~4,283-4,589 before against ~4,701-4,802 after
-      // (.tmp/bench_picked.dart), so that shape is not
-      // forced. Tags and search keep their own paths above.
-      final byPicked = authorsByIndex && (filter.authors?.length ?? 0) >= 2;
+      // Exact ids in the middle range pick too: at a few
+      // hundred ids the planner enters through the primary
+      // key and sorts every match with its payload riding
+      // the temp B-tree, exactly the authors shape above,
+      // while at ~800 ids it flips to walking the
+      // (created_at, id, expiration) index covering and
+      // probing the IN set, assembling payloads only for
+      // the survivors -- there picking lost on the whole
+      // cold path (ids 1,000 limit 100 ~4,283-4,589 flat
+      // against ~4,701-4,802 picked, .tmp/bench_picked.dart)
+      // because the inner query then probes the primary
+      // key for every id instead. So picking is bounded
+      // to the range where the flat query pays the payload
+      // sort, and only when the limit actually cuts.
+      // Tags and search keep their own paths above, and
+      // kinds or authors beside the ids keep the flat
+      // query: with kinds[1] the planner already walks
+      // the kind index covering probing the IN set, so
+      // picking only added the outer probes (ids 500
+      // kinds[1] limit 100 ~2,941-3,011 flat against
+      // ~3,060-3,139 picked, .tmp/bench_ids2.dart).
+      final idsPicked = sqlQuery.terms.isEmpty &&
+          sqlQuery.tagLetters.isEmpty &&
+          filter.kinds == null &&
+          filter.authors == null &&
+          filter.ids != null &&
+          filter.ids!.length >= 128 &&
+          filter.ids!.length <= 700 &&
+          limit < filter.ids!.length &&
+          filter.ids!.every((id) => id.length == 64);
+      final byPicked =
+          (authorsByIndex && (filter.authors?.length ?? 0) >= 2) || idsPicked;
       // The column shape for this filter, now that the
       // path is known: the slim flatShape on every
       // non-search path (flat, branch merge below, and the

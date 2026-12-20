@@ -236,6 +236,57 @@ void main() {
     expect(byIdsAuth.events.first.id, dm.id);
     expect(byIdsAuth.events.length, 121);
     expect(byIdsAuth.hasMore, isFalse);
+
+    // The picked ids range: 153 ids cut at 100, with a
+    // duplicate, an absent id and the DM mixed in.
+    // Anonymous never sees the DM, its recipient does,
+    // and kinds/since/until ride the inner query.
+    final wantedMid = [
+      for (var i = 0; i < 150; i++) hexOf('picked-$i'),
+      hexOf('picked-0'),
+      hexOf('picked-absent'),
+      dm.id,
+    ];
+    final byIdsMid = store.queryBytesWithMore([
+      Filter({'ids': wantedMid, 'limit': 100})
+    ]);
+    expect([
+      for (final e in byIdsMid.events) e.id
+    ], [
+      for (final e
+          in expected((e) => wantedMid.contains(e.id) && e.kind == 1, 100))
+        e.id
+    ]);
+    expect(byIdsMid.hasMore, isTrue);
+    final byIdsMidAuth = store.queryBytesWithMore([
+      Filter({'ids': wantedMid, 'limit': 100})
+    ], authenticated: {
+      hexOf('author-1')
+    });
+    expect(byIdsMidAuth.events.first.id, dm.id);
+    expect(byIdsMidAuth.events.length, 100);
+    final byIdsMidKinds = store.queryBytesWithMore([
+      Filter({
+        'ids': wantedMid,
+        'kinds': [1],
+        'since': 1700000010,
+        'until': 1700000040,
+        'limit': 10
+      })
+    ]);
+    expect([
+      for (final e in byIdsMidKinds.events) e.id
+    ], [
+      for (final e in expected(
+          (e) =>
+              wantedMid.contains(e.id) &&
+              e.kind == 1 &&
+              e.createdAt >= 1700000010 &&
+              e.createdAt <= 1700000040,
+          10))
+        e.id
+    ]);
+    expect(byIdsMidKinds.hasMore, isTrue);
   });
 
   // One author with several kinds walks the pubkey index
