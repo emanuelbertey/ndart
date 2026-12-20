@@ -74,6 +74,7 @@ class RelayConfig {
     this.writeBatchMax = 1000,
     this.ftsFlushSeconds = 1,
     this.ftsFlushMax = 10000,
+    this.walCheckpointMb = 256,
     this.nativeSecp256k1 = true,
     this.nativeJson = true,
     this.sourcePath,
@@ -335,6 +336,27 @@ class RelayConfig {
   /// without waiting for [ftsFlushSeconds].
   final int ftsFlushMax;
 
+  /// WAL checkpoint threshold in MiB (`wal_checkpoint_mb`
+  /// under `[database]`): SQLite's default autocheckpoint
+  /// (1,000 pages) fires inside the writer's COMMIT on
+  /// almost every write batch, copying the WAL back into
+  /// the database file and fsyncing on the main isolate
+  /// before any OK goes out -- measured 2026-12-20 as
+  /// 97% of store time on the 100k benchmark dataset,
+  /// ingest ~225-276/s disk-backed against 3,414/s on
+  /// tmpfs. With this threshold the autocheckpoint only
+  /// fires past this many MiB of WAL and a background
+  /// isolate checkpoints PASSIVE as the WAL passes it
+  /// (wal_checkpoint.dart), so dirty pages coalesce and
+  /// the writer never pays the copy. Durability is the
+  /// same class as before (`synchronous=NORMAL` syncs at
+  /// checkpoint): a power cut can lose what is still
+  /// only in the WAL, never corrupt the database; a
+  /// bigger threshold widens that window and crash
+  /// replay. 0 restores SQLite's default autocheckpoint
+  /// and no background isolate.
+  final int walCheckpointMb;
+
   // [crypto]
   /// Native libsecp256k1 switch (`native_secp256k1` under
   /// `[crypto]`). True (default): when the prebuilt
@@ -533,6 +555,7 @@ class RelayConfig {
     int? writeBatchMax,
     int? ftsFlushSeconds,
     int? ftsFlushMax,
+    int? walCheckpointMb,
     bool? nativeSecp256k1,
     bool? nativeJson,
     String? sourcePath,
@@ -594,6 +617,7 @@ class RelayConfig {
         writeBatchMax: writeBatchMax ?? this.writeBatchMax,
         ftsFlushSeconds: ftsFlushSeconds ?? this.ftsFlushSeconds,
         ftsFlushMax: ftsFlushMax ?? this.ftsFlushMax,
+        walCheckpointMb: walCheckpointMb ?? this.walCheckpointMb,
         nativeSecp256k1: nativeSecp256k1 ?? this.nativeSecp256k1,
         nativeJson: nativeJson ?? this.nativeJson,
         sourcePath: sourcePath ?? this.sourcePath,
@@ -994,6 +1018,9 @@ class RelayConfig {
           max: 3600),
       ftsFlushMax: intValue('database', 'fts_flush_max', c.ftsFlushMax,
           min: 1, max: 1000000),
+      walCheckpointMb: intValue(
+          'database', 'wal_checkpoint_mb', c.walCheckpointMb,
+          max: 65536),
       nativeSecp256k1:
           boolValue('crypto', 'native_secp256k1', c.nativeSecp256k1),
       nativeJson: boolValue('crypto', 'native_json', c.nativeJson),
@@ -1059,7 +1086,8 @@ class RelayConfig {
         'write_frame_ms',
         'write_batch_max',
         'fts_flush_seconds',
-        'fts_flush_max'
+        'fts_flush_max',
+        'wal_checkpoint_mb'
       },
       'crypto': {'native_secp256k1', 'native_json'},
       'moderation': {

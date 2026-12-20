@@ -177,7 +177,18 @@ Sections:
   to that long (every other filter sees it at once);
   `fts_flush_seconds = 0` indexes immediately per
   write. The queue persists, so a crash or shutdown
-  loses no indexing.
+  loses no indexing. WAL checkpointing is deferred the
+  same way: `wal_checkpoint_mb = 256` (default) lets the
+  write-ahead log grow to that size and a background
+  isolate checkpoints it PASSIVE, instead of SQLite's
+  1,000-page autocheckpoint firing inside the writer's
+  commit on almost every batch (measured 2026-12-20:
+  commit was 97% of store time, ingest ~225-276/s
+  disk-backed against 3,414/s on tmpfs). Durability is
+  unchanged in class (`synchronous=NORMAL` syncs at
+  checkpoint): a power cut can lose what is still only
+  in the WAL, never corrupt the database.
+  `wal_checkpoint_mb = 0` restores SQLite's default.
 - `[crypto]` — `native_secp256k1 = true` (default) runs
   BIP-340 signing and verification in libsecp256k1 (the C
   library from Bitcoin Core) through FFI, when the

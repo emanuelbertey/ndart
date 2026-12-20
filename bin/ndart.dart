@@ -104,6 +104,10 @@ Future<void> _run(List<String> args,
       ? SqliteStore.openEncrypted(path, DatabaseEncryption(passphrase),
           config: config, migratePlaintextDatabase: migrate)
       : SqliteStore.open(path, config);
+  // Background WAL checkpointing off the writer
+  // (wal_checkpoint.dart); no-op when encrypted or
+  // wal_checkpoint_mb = 0.
+  store.startWalCheckpointer();
   final relay = RelayNostr(store,
       identity: identity,
       config: config,

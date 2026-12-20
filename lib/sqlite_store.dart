@@ -36,6 +36,7 @@ import 'sqlite_pragmas.dart';
 import 'sqlite_prepared.dart';
 import 'cuckoo_filter.dart';
 import 'search_window.dart';
+import 'wal_checkpoint.dart';
 
 /// SQLite-backed event store. Open it with
 /// [SqliteStore.open] and hand it to `RelayNostr`.
@@ -101,6 +102,39 @@ class SqliteStore {
   /// ftsFlushSeconds): one-shot timer armed by the first
   /// queued write of a window; null when no flush is due.
   Timer? _ftsTimer;
+
+  /// Background WAL checkpointer (wal_checkpoint.dart),
+  /// started by [startWalCheckpointer] -- the relay
+  /// binary calls it; a store nobody starts it on simply
+  /// checkpoints at the raised autocheckpoint threshold
+  /// on the writer, as before but coalesced.
+  WalCheckpointer? _checkpointer;
+  bool _checkpointerStarting = false;
+
+  /// Starts the background WAL checkpoint isolate for
+  /// this store's file (wal_checkpoint.dart): PASSIVE
+  /// checkpoints off the writer once the WAL passes
+  /// `[database] wal_checkpoint_mb`. No-op for a
+  /// read-only, in-memory or encrypted store (the
+  /// passphrase is never copied into another isolate)
+  /// and when the threshold is 0. Call once, after open;
+  /// [close] stops it.
+  void startWalCheckpointer() {
+    final path = databasePath;
+    if (readOnly ||
+        databaseEncrypted ||
+        path == null ||
+        config.walCheckpointMb <= 0 ||
+        _checkpointer != null ||
+        _checkpointerStarting) {
+      return;
+    }
+    _checkpointerStarting = true;
+    WalCheckpointer.start(path, config.walCheckpointMb * 1024 * 1024)
+        .then<void>((c) => _checkpointer = c)
+        .catchError((_) {})
+        .whenComplete(() => _checkpointerStarting = false);
+  }
 
   /// True when that id is already stored with that
   /// same signature, so re-verifying Schnorr on every
@@ -576,9 +610,22 @@ class SqliteStore {
   }
 
   void close() {
+    // Stop the background checkpointer first, then
+    // checkpoint whatever WAL is left on this connection
+    // so a clean shutdown leaves a single file.
+    _checkpointer?.stop();
+    _checkpointer = null;
     // Pending search indexing lands before the file
     // closes, so a clean shutdown leaves nothing queued.
     if (!readOnly) flushSearchIndex();
+    if (!readOnly && databasePath != null) {
+      try {
+        _db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+      } catch (_) {
+        // A reader may still hold the WAL; closing the
+        // last connection checkpoints anyway.
+      }
+    }
     // PRAGMA optimize: a bounded ANALYZE if worthwhile, so
     // the planner has statistics (sqlite.org/pragma.html).
     // It writes statistics, so a read-only store skips it.

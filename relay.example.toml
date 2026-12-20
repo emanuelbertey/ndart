@@ -186,6 +186,16 @@ write_batch_max = 1000
 # fts_flush_seconds = 0 indexes immediately per write.
 fts_flush_seconds = 1
 fts_flush_max = 10000
+# WAL checkpointing is deferred: the checkpoint that
+# copies the write-ahead log back into the database file
+# (and fsyncs) runs in a background isolate once the WAL
+# passes this many MiB, instead of inside the writer's
+# commit on almost every batch (SQLite's 1000-page
+# default). Bigger = fewer, more coalesced checkpoints
+# and a wider power-loss window for not-yet-checkpointed
+# transactions (never corruption). 0 restores SQLite's
+# default autocheckpoint.
+wal_checkpoint_mb = 256
 
 [crypto]
 # BIP-340 signing/verification through libsecp256k1 (C,
