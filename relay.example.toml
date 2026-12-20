@@ -187,6 +187,17 @@ write_batch_max = 1000
 fts_flush_seconds = 1
 fts_flush_max = 10000
 
+[crypto]
+# BIP-340 signing/verification through libsecp256k1 (C,
+# via FFI) when the prebuilt binary for this platform was
+# downloaded and sha256-verified at build time (see
+# native_binaries.yaml in the repo; binaries come from
+# the ndart GitHub releases, nothing compiles on your
+# machine). native_secp256k1 = false forces the pure Dart
+# curve (fixed limbs in AOT, BigInt in JIT). Platforms
+# without a prebuilt binary use Dart automatically.
+native_secp256k1 = true
+
 [moderation]
 # Bans seeded at startup into the NIP-86 lists. Pubkeys
 # accept npub or hex, events accept note or hex; invalid

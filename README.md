@@ -178,6 +178,26 @@ Sections:
   `fts_flush_seconds = 0` indexes immediately per
   write. The queue persists, so a crash or shutdown
   loses no indexing.
+- `[crypto]` — `native_secp256k1 = true` (default) runs
+  BIP-340 signing and verification in libsecp256k1 (the C
+  library from Bitcoin Core) through FFI, when the
+  prebuilt binary for the platform is bundled. Nothing
+  compiles on your machine: at build/install time the
+  native-assets hook (`hook/build.dart`) reads
+  `native_binaries.yaml`, downloads the binary for the
+  target platform from the ndart GitHub releases
+  (linux-x64, linux-arm64, windows-x64, macos-arm64,
+  macos-x64, android-arm64), and verifies its sha256
+  against the value pinned in that manifest before using
+  it — the same prebuilt-binary model as the sqlite3
+  package. A platform without a binary, a failed
+  download, or a hash mismatch falls back automatically
+  to the pure Dart curve (fixed limbs in AOT, BigInt in
+  JIT); the relay always starts. Set
+  `native_secp256k1 = false` to force the Dart curve.
+  The binaries are built by the `native.yml` GitHub
+  Actions workflow from the pinned upstream tags and
+  published to the `native-v1` release.
 - `[publication]` — optional NIP-65/66 self-announcement.
 - `[moderation]` — banned pubkeys (npub or hex), banned
   events (note or hex) and disallowed kinds, seeded into

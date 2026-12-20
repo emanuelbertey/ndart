@@ -183,6 +183,7 @@ Map<String, Object?> configToMap(RelayConfig c) => {
       'ftsFlushMax': c.ftsFlushMax,
       'privateEvents': c.privateEvents,
       'devMode': c.devMode,
+      'nativeSecp256k1': c.nativeSecp256k1,
     };
 
 /// Inverse of [configToMap].
@@ -228,4 +229,5 @@ RelayConfig configFromMap(Map<String, Object?> m) => RelayConfig(
       ftsFlushMax: m['ftsFlushMax'] as int,
       privateEvents: m['privateEvents'] as bool,
       devMode: m['devMode'] as bool,
+      nativeSecp256k1: m['nativeSecp256k1'] as bool? ?? true,
     );

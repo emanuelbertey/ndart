@@ -74,6 +74,7 @@ class RelayConfig {
     this.writeBatchMax = 1000,
     this.ftsFlushSeconds = 1,
     this.ftsFlushMax = 10000,
+    this.nativeSecp256k1 = true,
     this.sourcePath,
     this.experimentalNips = const {},
     this.privateEvents = true,
@@ -333,6 +334,19 @@ class RelayConfig {
   /// without waiting for [ftsFlushSeconds].
   final int ftsFlushMax;
 
+  // [crypto]
+  /// Native libsecp256k1 switch (`native_secp256k1` under
+  /// `[crypto]`). True (default): when the prebuilt
+  /// libsecp256k1 binary for this platform was downloaded
+  /// and sha256-verified at build time
+  /// (native_binaries.yaml, hook/build.dart), BIP-340
+  /// signing and verification run in C through FFI.
+  /// False, or no binary for the platform: the pure Dart
+  /// curve (fixed limbs in AOT, BigInt in JIT) does the
+  /// same work, slower. Either way the relay starts.
+  final bool nativeSecp256k1;
+
+
   /// Path of the relay.toml this config was loaded from,
   /// when it came from a file. Used to flip one-shot keys
   /// like [databaseVacuum] back to false after they run.
@@ -511,6 +525,7 @@ class RelayConfig {
     int? writeBatchMax,
     int? ftsFlushSeconds,
     int? ftsFlushMax,
+    bool? nativeSecp256k1,
     String? sourcePath,
     Set<String>? experimentalNips,
     bool? privateEvents,
@@ -570,6 +585,7 @@ class RelayConfig {
         writeBatchMax: writeBatchMax ?? this.writeBatchMax,
         ftsFlushSeconds: ftsFlushSeconds ?? this.ftsFlushSeconds,
         ftsFlushMax: ftsFlushMax ?? this.ftsFlushMax,
+        nativeSecp256k1: nativeSecp256k1 ?? this.nativeSecp256k1,
         sourcePath: sourcePath ?? this.sourcePath,
         experimentalNips: experimentalNips ?? this.experimentalNips,
         privateEvents: privateEvents ?? this.privateEvents,
@@ -968,6 +984,8 @@ class RelayConfig {
           max: 3600),
       ftsFlushMax: intValue('database', 'fts_flush_max', c.ftsFlushMax,
           min: 1, max: 1000000),
+      nativeSecp256k1:
+          boolValue('crypto', 'native_secp256k1', c.nativeSecp256k1),
       experimentalNips: experimental(),
       privateEvents: boolValue('server', 'private', c.privateEvents),
       bannedPubkeys: {
@@ -1032,6 +1050,7 @@ class RelayConfig {
         'fts_flush_seconds',
         'fts_flush_max'
       },
+      'crypto': {'native_secp256k1'},
       'moderation': {
         'banned_pubkeys',
         'banned_events',

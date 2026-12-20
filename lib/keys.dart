@@ -16,6 +16,8 @@ import 'package:crypto/crypto.dart';
 
 import 'curve.dart';
 import 'hex.dart';
+import 'relay_config.dart';
+import 'secp256k1_native.dart';
 
 /// Tag prefixes for [taggedHash]: the 64 bytes made of the
 /// tag hash repeated twice, per tag. The relay hashes with
@@ -140,6 +142,15 @@ class NostrKeys {
     final pub = hexToBytes(publicKey);
     aux ??= Uint8List.fromList(
         List.generate(32, (_) => Random.secure().nextInt(256)));
+    // libsecp256k1 in C when bundled and allowed; the
+    // private key is adjusted to even y already, which is
+    // exactly the keypair the C signer derives, so the
+    // signature is the BIP-340 one for [publicKey].
+    if (RelayConfig.current.nativeSecp256k1) {
+      final native =
+          nativeSignSignature(hexToBytes(privateKey), message32, aux);
+      if (native != null) return bytesToHex(native);
+    }
     final t = toBytes(d ^ toInt(taggedHash('BIP0340/aux', [aux])));
     final k0 = toInt(taggedHash('BIP0340/nonce', [t, pub, message32])) % n;
     if (k0 == BigInt.zero) throw StateError('nonce cero, reintentar');

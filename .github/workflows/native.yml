@@ -1,0 +1,120 @@
+name: native binaries
+
+# Builds the prebuilt libsecp256k1 binaries that
+# hook/build.dart downloads (see native_binaries.yaml)
+# and publishes them to the GitHub release
+# native-v1. Users never compile C: the hook
+# fetches the binary for their platform and verifies its
+# sha256 against the manifest in the repo. After running
+# this, copy the printed sha256 values into
+# native_binaries.yaml and commit.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: libsecp256k1 upstream tag
+        default: v0.7.1
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            os: ubuntu-24.04
+            artifact: libndart_native-linux-x64.so
+            cc: gcc
+            extra: ''
+          - target: linux-arm64
+            os: ubuntu-24.04-arm
+            artifact: libndart_native-linux-arm64.so
+            cc: gcc
+            extra: ''
+          - target: windows-x64
+            os: windows-2022
+            artifact: ndart_native-windows-x64.dll
+            cc: gcc
+            extra: -DSECP256K1_DLL_EXPORT
+          - target: macos-arm64
+            os: macos-14
+            artifact: libndart_native-macos-arm64.dylib
+            cc: cc
+            extra: -arch arm64
+          - target: macos-x64
+            os: macos-14
+            artifact: libndart_native-macos-x64.dylib
+            cc: cc
+            extra: -arch x86_64
+          - target: android-arm64
+            os: ubuntu-24.04
+            artifact: libndart_native-android-arm64.so
+            cc: aarch64-linux-android24-clang
+            extra: ''
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone libsecp256k1 ${{ inputs.version }} and yyjson 0.13.0
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "${{ inputs.version }}" \
+            https://github.com/bitcoin-core/secp256k1 upstream
+          git clone --depth 1 --branch 0.13.0 \
+            https://github.com/ibireme/yyjson yyjson
+      - name: Add Android NDK compiler to PATH
+        if: matrix.target == 'android-arm64'
+        shell: bash
+        run: |
+          echo "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+      - name: Compile (libsecp256k1 schnorrsig+extrakeys, yyjson, ndart shim)
+        shell: bash
+        run: |
+          ${{ matrix.cc }} -O3 -fPIC -shared ${{ matrix.extra }} \
+            -DENABLE_MODULE_SCHNORRSIG -DENABLE_MODULE_EXTRAKEYS \
+            -Iupstream/include -Iyyjson/src \
+            upstream/src/secp256k1.c \
+            upstream/src/precomputed_ecmult.c \
+            upstream/src/precomputed_ecmult_gen.c \
+            yyjson/src/yyjson.c \
+            native/ndart_json.c \
+            -o "${{ matrix.artifact }}"
+          ls -la "${{ matrix.artifact }}"
+      - name: Checksum
+        shell: bash
+        run: |
+          if command -v sha256sum >/dev/null; then
+            sha256sum "${{ matrix.artifact }}"
+          else
+            shasum -a 256 "${{ matrix.artifact }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: ${{ matrix.artifact }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: binaries
+          merge-multiple: true
+      - name: Publish release native-v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd binaries
+          sha256sum * | tee SHA256SUMS.txt
+          gh release create "native-v1" \
+            --repo "${{ github.repository }}" \
+            --title "ndart native binaries v1 (libsecp256k1 ${{ inputs.version }} + yyjson 0.13.0)" \
+            --notes "Prebuilt libsecp256k1 (schnorrsig + extrakeys) for ndart's build hook. hook/build.dart downloads the binary for the target platform and verifies its sha256 against native_binaries.yaml in the repo. Upstream: https://github.com/bitcoin-core/secp256k1/releases/tag/${{ inputs.version }} (MIT)." \
+            * || gh release upload "native-v1" \
+            --repo "${{ github.repository }}" --clobber *
+          cat SHA256SUMS.txt

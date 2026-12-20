@@ -7,6 +7,7 @@ import 'curve.dart';
 import 'hex.dart';
 import 'cache_lru.dart';
 import 'relay_config.dart';
+import 'secp256k1_native.dart';
 
 /// Pubkey to lifted-point cache: lifting x is an expensive
 /// modPow and authors repeat across events. Own per-isolate
@@ -34,11 +35,29 @@ Point _pubPoint(String pubkeyHex, List<int> pub) {
 /// x-only public key [pubkeyHex]. Returns false for any
 /// malformed input (lengths, hex, r/s out of range, pubkey off
 /// the curve) instead of throwing.
+/// Bench-only escape hatch: compiled in ONLY when the
+/// binary is built with
+/// `-DNDART_BENCH_SKIP_SIGNATURE=true`, to measure how
+/// much of the ingest ceiling is signature verification.
+/// It is not a TOML key, not documented as a feature, and
+/// a normally built relay has it false and dead-code
+/// eliminated.
+const _benchSkipSignature =
+    bool.fromEnvironment('NDART_BENCH_SKIP_SIGNATURE');
+
 bool verifySignature(String pubkeyHex, List<int> message32, String sigHex) {
+  if (_benchSkipSignature) return true;
   try {
     if (pubkeyHex.length != 64 || sigHex.length != 128) return false;
     final pub = hexToBytes(pubkeyHex);
     final sig = hexToBytes(sigHex);
+    // libsecp256k1 in C when its prebuilt binary is bundled
+    // and [crypto] native_secp256k1 allows it; null means
+    // unavailable, and the Dart curve below decides.
+    if (RelayConfig.current.nativeSecp256k1) {
+      final native = nativeVerifySignature(pub, message32, sig);
+      if (native != null) return native;
+    }
     final r = toInt(sig.sublist(0, 32));
     final s = toInt(sig.sublist(32));
     if (r >= p || s >= n) return false;

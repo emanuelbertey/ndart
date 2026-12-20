@@ -1,0 +1,38 @@
+# Prebuilt native binaries, one per platform: each one
+# contains libsecp256k1 (BIP-340 signing/verification)
+# and yyjson (EVENT message parsing) behind FFI.
+#
+# hook/build.dart reads this manifest at build time,
+# downloads the binary for the target platform from the
+# ndart GitHub releases, verifies its sha256 against the
+# value pinned here, and only then bundles it. Nothing is
+# compiled on the user's machine. A platform with an empty
+# url/sha256, a failed download, or a hash mismatch simply
+# means the relay uses its pure Dart curve instead.
+#
+# The binaries are built by .github/workflows/native.yml
+# from the pinned upstream tag below and published to the
+# GitHub release named in each URL. To ship a new
+# libsecp256k1: run that workflow, then fill in the new
+# URLs and sha256 values here (the workflow prints them).
+libsecp256k1_version: v0.7.1
+yyjson_version: 0.13.0
+binaries:
+  linux-x64:
+    url: https://github.com/emanuelbertey/ndart/releases/download/native-v1/libndart_native-linux-x64.so
+    sha256:
+  linux-arm64:
+    url: https://github.com/emanuelbertey/ndart/releases/download/native-v1/libndart_native-linux-arm64.so
+    sha256:
+  windows-x64:
+    url: https://github.com/emanuelbertey/ndart/releases/download/native-v1/ndart_native-windows-x64.dll
+    sha256:
+  macos-arm64:
+    url: https://github.com/emanuelbertey/ndart/releases/download/native-v1/libndart_native-macos-arm64.dylib
+    sha256:
+  macos-x64:
+    url: https://github.com/emanuelbertey/ndart/releases/download/native-v1/libndart_native-macos-x64.dylib
+    sha256:
+  android-arm64:
+    url: https://github.com/emanuelbertey/ndart/releases/download/native-v1/libndart_native-android-arm64.so
+    sha256:
