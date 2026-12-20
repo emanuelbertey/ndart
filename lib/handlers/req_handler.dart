@@ -331,7 +331,7 @@ Future<void> handleReq(
           final text = texts[batchIds[i]];
           if (text != null) {
             bytes += text.length;
-            session.sendBytes(ws, assembleEventMessage(prefix, text));
+            session.sendFramed(ws, assembleEventFrame(prefix, text));
           }
         }
         from = to;
@@ -365,7 +365,7 @@ Future<void> handleReq(
           from++;
           if (!skip) {
             bytes += entry.bytes.length;
-            session.sendBytes(ws, assembleEventMessage(prefix, entry.bytes));
+            session.sendFramed(ws, assembleEventFrame(prefix, entry.bytes));
           }
         }
         if (from < prefetched.length) {

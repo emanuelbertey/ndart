@@ -38,7 +38,13 @@ class OutputQueue {
   /// be cut off.
   final void Function() onSaturate;
 
-  final _queue = ListQueue<Uint8List>();
+  // Each entry is the buffer plus its frame-header
+  // headroom (0 for plain payload bytes the pump frames
+  // by copying, >0 for a buffer assembled behind
+  // headroom the pump fills in place; see
+  // WsConnection.writeFramedTextFrame). Accounting is
+  // payload bytes either way, so the cap is unchanged.
+  final _queue = ListQueue<(Uint8List, int)>();
   var _bytes = 0;
   var _closed = false;
   Completer<void>? _hasData;
@@ -79,11 +85,13 @@ class OutputQueue {
           await _hasData!.future;
           continue;
         }
-        final bytes = _queue.removeFirst();
-        _bytes -= bytes.length;
+        final (bytes, headroom) = _queue.removeFirst();
+        _bytes -= bytes.length - headroom;
         _notifyDrain();
         if (ws.closed) break;
-        final flush = ws.writeTextFrame(bytes);
+        final flush = headroom == 0
+            ? ws.writeTextFrame(bytes)
+            : ws.writeFramedTextFrame(bytes, headroom);
         if (flush != null) await flush;
       }
       if (!ws.closed) await ws.flushSocket();
@@ -109,8 +117,24 @@ class OutputQueue {
   /// [enqueue].
   void enqueueBytes(Uint8List bytes) {
     if (_closed) return;
-    _queue.add(bytes);
+    _queue.add((bytes, 0));
     _bytes += bytes.length;
+    _wake();
+    if (_bytes > byteCap) {
+      close();
+      onSaturate();
+    }
+  }
+
+  /// Queues a payload assembled behind [headroom] bytes
+  /// of frame-header space (broadcast.dart
+  /// assembleEventFrame), counted by its payload length
+  /// like [enqueueBytes]. The buffer is single-use: the
+  /// pump writes the header into the headroom.
+  void enqueueFramed(Uint8List frame, int headroom) {
+    if (_closed) return;
+    _queue.add((frame, headroom));
+    _bytes += frame.length - headroom;
     _wake();
     if (_bytes > byteCap) {
       close();

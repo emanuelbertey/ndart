@@ -1038,6 +1038,14 @@ class Session {
     outputQueues[ws]?.enqueueBytes(bytes);
   }
 
+  /// Sends an EVENT payload assembled behind frame-header
+  /// headroom (broadcast.dart assembleEventFrame) through
+  /// the same bounded queue; silently dropped when there
+  /// is no queue.
+  void sendFramed(WsConnection ws, (Uint8List, int) framed) {
+    outputQueues[ws]?.enqueueFramed(framed.$1, framed.$2);
+  }
+
   /// Waits for [ws]'s outbound queue to drain (large REQ
   /// replies go out in batches).
   Future<void> waitForDrain(WsConnection ws) =>

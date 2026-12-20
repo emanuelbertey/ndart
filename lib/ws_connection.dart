@@ -44,6 +44,14 @@ const _flushThreshold = 256 * 1024;
 /// `_chunks` comment in [WsConnection]).
 const _chunkCap = 8192;
 
+/// Header bytes a server frame for an [n]-byte payload
+/// carries (RFC 6455 length tiers). Senders that assemble a
+/// payload in a fresh buffer (broadcast.dart) leave this
+/// much headroom so the pump can fill the header in place
+/// instead of copying the payload into a second frame
+/// buffer (see [WsConnection.writeFramedTextFrame]).
+int frameHeaderLength(int n) => n < 126 ? 2 : (n <= 0xFFFF ? 4 : 10);
+
 /// One accepted WebSocket connection, with a cap on the
 /// assembled message and a periodic ping. Text messages arrive
 /// as [String] on [messages]; binary ones as [Uint8List]
@@ -188,8 +196,21 @@ class WsConnection {
     // BytesBuilders consolidating into a second copy: every
     // outgoing message pays this (AOT: a ~450-byte event frame
     // ~0.28 -> ~0.07 us, an 80-byte OK ~0.20 -> ~0.03 us).
-    final headerLength = n < 126 ? 2 : (n <= 0xFFFF ? 4 : 10);
+    final headerLength = frameHeaderLength(n);
     final frame = Uint8List(headerLength + n);
+    _fillHeader(frame, opcode, n);
+    frame.setRange(headerLength, headerLength + n, payload);
+    try {
+      _socket?.add(frame);
+    } catch (_) {
+      // Socket already destroyed: the end arrives via onDone/onError.
+    }
+  }
+
+  /// Writes the [frameHeaderLength] header bytes for an
+  /// [n]-byte [opcode] payload at the start of [frame],
+  /// whose payload already sits right behind them.
+  static void _fillHeader(Uint8List frame, int opcode, int n) {
     frame[0] = 0x80 | opcode;
     if (n < 126) {
       frame[1] = n;
@@ -202,12 +223,6 @@ class WsConnection {
       for (var i = 0; i < 8; i++) {
         frame[2 + i] = (n >> (56 - 8 * i)) & 0xFF;
       }
-    }
-    frame.setRange(headerLength, headerLength + n, payload);
-    try {
-      _socket?.add(frame);
-    } catch (_) {
-      // Socket already destroyed: the end arrives via onDone/onError.
     }
   }
 
@@ -239,7 +254,46 @@ class WsConnection {
       return null;
     }
     _writeFrame(0x1, bytes);
-    _unflushed += bytes.length;
+    return _afterWrite(bytes.length);
+  }
+
+  /// Like [writeTextFrame] for a payload already assembled
+  /// behind [headerLength] bytes of headroom in [frame]
+  /// (broadcast.dart assembleEventFrame): the header is
+  /// filled in place and the buffer handed to the socket
+  /// as-is, so a stored event in a REQ reply is copied
+  /// once (into the assembly) instead of twice (assembly,
+  /// then frame). Splitting header and payload into two
+  /// socket adds measured far worse (each add is its own
+  /// buffered write: ~21-28 against ~8.4 us per ~900-byte
+  /// message on loopback, AOT, flush every 256 KiB as
+  /// here); the headroom buffer measured ~7.8-8.3 against
+  /// ~8.4-8.7 for assemble-then-frame. On a remote
+  /// connection the payload view is what crosses to the
+  /// worker, which frames it there as before. [frame] is
+  /// consumed: never reuse or share it.
+  Future<void>? writeFramedTextFrame(Uint8List frame, int headerLength) {
+    final n = frame.length - headerLength;
+    final remote = _onSendBytes;
+    if (remote != null) {
+      if (!_closed) remote(Uint8List.sublistView(frame, headerLength));
+      return null;
+    }
+    if (_closed) return null;
+    _fillHeader(frame, 0x1, n);
+    try {
+      _socket?.add(frame);
+    } catch (_) {
+      // Socket already destroyed: the end arrives via onDone/onError.
+    }
+    return _afterWrite(n);
+  }
+
+  /// Flush accounting shared by the text-frame writers:
+  /// the flush future to wait on once [_flushThreshold]
+  /// bytes piled up, or null to keep writing.
+  Future<void>? _afterWrite(int n) {
+    _unflushed += n;
     if (_unflushed >= _flushThreshold) {
       _unflushed = 0;
       return _socket!.flush();

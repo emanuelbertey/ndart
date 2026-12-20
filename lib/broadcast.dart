@@ -19,6 +19,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'event.dart';
+import 'ws_connection.dart' show frameHeaderLength;
 
 /// `["EVENT","` as bytes, the fixed head of
 /// [subscriptionEventPrefix].
@@ -79,6 +80,27 @@ Uint8List assembleEventMessage(Uint8List prefix, Uint8List eventBytes) {
   out.setRange(prefix.length, prefix.length + eventBytes.length, eventBytes);
   out[out.length - 1] = 0x5d; // ]
   return out;
+}
+
+/// [assembleEventMessage] in a buffer with
+/// [frameHeaderLength] bytes of headroom in front, for
+/// the REQ reply path: the output pump fills the
+/// WebSocket header into the headroom and hands the
+/// buffer to the socket, so each stored event is copied
+/// once instead of twice (assembly, then frame copy in
+/// ws_connection.dart). Returns the buffer and its
+/// headroom length; the payload behind the headroom is
+/// byte for byte [assembleEventMessage]. The buffer is
+/// single-use (the pump mutates the headroom), unlike
+/// the shared [EventTexts] bytes.
+(Uint8List, int) assembleEventFrame(Uint8List prefix, Uint8List eventBytes) {
+  final n = prefix.length + eventBytes.length + 1;
+  final headroom = frameHeaderLength(n);
+  final out = Uint8List(headroom + n);
+  out.setRange(headroom, headroom + prefix.length, prefix);
+  out.setRange(headroom + prefix.length, headroom + n - 1, eventBytes);
+  out[out.length - 1] = 0x5d; // ]
+  return (out, headroom);
 }
 
 /// Broadcast bytes for one event, one per subId, built only
