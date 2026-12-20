@@ -252,7 +252,7 @@ class Session {
       if (reply != null) {
         store.queryBytesCacheStore(lookup.key, lookup.generation, reply.events,
             reply.hasMore, reply.minExpiration,
-            recheckGeneration: true);
+            recheckGeneration: true, admit: lookup.admit);
         return (events: reply.events, hasMore: reply.hasMore);
       }
     }
@@ -268,7 +268,8 @@ class Session {
         hideGroupMetadata: hideGroupMetadata,
         knownTotalChanges: awaited ? null : lookup.generation.$1);
     store.queryBytesCacheStore(lookup.key, lookup.generation, cold.events,
-        cold.hasMore, cold.minExpiration);
+        cold.hasMore, cold.minExpiration,
+        admit: lookup.admit);
     return (events: cold.events, hasMore: cold.hasMore);
   }
 

@@ -373,6 +373,7 @@ class SqliteStore {
   ({
     String key,
     (int, int) generation,
+    bool admit,
     ({List<({String id, Uint8List bytes})> events, bool? hasMore})? hit
   }) queryBytesCacheLookup(List<Filter> filters,
           {Set<String> authenticated = const {},
@@ -410,10 +411,11 @@ class SqliteStore {
           List<({String id, Uint8List bytes})> events,
           bool? hasMore,
           int? minExpiration,
-          {bool recheckGeneration = false}) =>
+          {bool recheckGeneration = false,
+          bool admit = true}) =>
       _queries.queryBytesCacheStore(
           key, generation, events, hasMore, minExpiration,
-          recheckGeneration: recheckGeneration);
+          recheckGeneration: recheckGeneration, admit: admit);
 
   /// Which of [ids] still exist and have not expired.
   Set<String> liveIds(List<String> ids) => _queries.liveIds(ids);

@@ -276,4 +276,49 @@ void main() {
     expect([for (final e in repeat.events) e.id],
         [for (final e in next.events) e.id]);
   });
+
+  test('hot cache admission: first sight is not retained, repeat is', () async {
+    final dir = await Directory.systemTemp.createTemp('hot_cache_admit');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    store.save(ev('one', createdAt: 1700000001));
+    final filter = Filter({
+      'kinds': [1],
+      'limit': 10,
+    });
+    final other = Filter({
+      'kinds': [1],
+      'limit': 5,
+    });
+
+    // First sight: computed and served, but not stored,
+    // so the next lookup is still a miss. A different
+    // query does not admit this one either.
+    final first = store.queryBytesWithMore([filter]);
+    expect(first.events, hasLength(1));
+    expect(store.queryBytesCacheLookup([other]).admit, isFalse);
+    final secondLookup = store.queryBytesCacheLookup([filter]);
+    expect(secondLookup.hit, isNull);
+    expect(secondLookup.admit, isTrue);
+
+    // Second sight stores; the third is a hit with the
+    // same bytes. A write then makes the entry stale,
+    // and the stale entry still proves the query repeats,
+    // so the fresh reply is admitted at once.
+    final second = store.queryBytesWithMore([filter]);
+    expect([for (final e in second.events) e.id],
+        [for (final e in first.events) e.id]);
+    final hit = store.queryBytesCacheLookup([filter]);
+    expect(hit.hit, isNotNull);
+    expect([for (final e in hit.hit!.events) e.id],
+        [for (final e in first.events) e.id]);
+    store.save(ev('two', createdAt: 1700000002));
+    final stale = store.queryBytesCacheLookup([filter]);
+    expect(stale.hit, isNull);
+    expect(stale.admit, isTrue);
+    final fresh = store.queryBytesWithMore([filter]);
+    expect(fresh.events, hasLength(2));
+    expect(store.queryBytesCacheLookup([filter]).hit, isNotNull);
+  });
 }

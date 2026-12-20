@@ -100,6 +100,29 @@ class SqliteQueries {
         key.length + v.bytesTotal + v.events.length * 80 + 64,
   );
 
+  // Admission ghost for the hot cache: keys seen once,
+  // without their replies. Retaining every cold reply
+  // until eviction made varied queries (each until/author
+  // different, never repeated) pay for keeping hundreds
+  // of event byte lists alive and then collecting them:
+  // with queries_mb = 32 against 0, always-miss cold
+  // queries measured ~1,935-2,164 against ~1,618-1,699
+  // us at limit 500 and ~425-490 against ~334-414 at
+  // limit 100 in process (13,000 events, .tmp/
+  // bench_hotstore.dart). So a reply is stored only from
+  // the second sight of its key: the first sight leaves
+  // just the key here, bounded to a sixteenth of the
+  // queries budget, and a repeated feed pays one extra
+  // cold query before its hits start. The ghost carries
+  // no reply and no gate data beyond the key itself, and
+  // admission never changes what is served: a stored
+  // reply is still validated by generation and
+  // expiration exactly as before.
+  late final _hotGhost = CacheLruBytes<String, bool>(
+    byteBudget: config.queryCacheBytes ~/ 16,
+    estimateBytes: (key, v) => key.length + 64,
+  );
+
   (int, int) _generation() => _prepared.generation();
 
   // Hot-cache key built by hand with length prefixes
@@ -292,7 +315,8 @@ class SqliteQueries {
         hideGroupMetadata: hideGroupMetadata,
         knownTotalChanges: lookup.generation.$1);
     queryBytesCacheStore(
-        lookup.key, lookup.generation, r.events, r.hasMore, r.minExpiration);
+        lookup.key, lookup.generation, r.events, r.hasMore, r.minExpiration,
+        admit: lookup.admit);
     return (events: r.events, hasMore: r.hasMore);
   }
 
@@ -303,10 +327,14 @@ class SqliteQueries {
   /// main isolate. On a miss it returns the cache [key]
   /// and the database [generation] at lookup time, to hand
   /// back to [queryBytesCacheStore] with the computed
-  /// reply.
+  /// reply, plus whether that reply may be stored at all
+  /// (`admit`, the second-sight rule at [_hotGhost]: a
+  /// key with a stale entry already proved it repeats,
+  /// and so did a key still in the ghost).
   ({
     String key,
     (int, int) generation,
+    bool admit,
     ({List<({String id, Uint8List bytes})> events, bool? hasMore})? hit
   }) queryBytesCacheLookup(List<Filter> filters,
       {Set<String> authenticated = const {},
@@ -336,10 +364,19 @@ class SqliteQueries {
       return (
         key: key,
         generation: generation,
+        admit: false,
         hit: (events: List.of(cached.events), hasMore: cached.hasMore)
       );
     }
-    return (key: key, generation: generation, hit: null);
+    var admit = cached != null;
+    if (!admit && _hotGhost.byteBudget > 0) {
+      if (_hotGhost[key] != null) {
+        admit = true;
+      } else {
+        _hotGhost.save(key, true);
+      }
+    }
+    return (key: key, generation: generation, admit: admit, hit: null);
   }
 
   /// The cold half of [queryBytesWithMore]: runs the SQL
@@ -400,7 +437,12 @@ class SqliteQueries {
       List<({String id, Uint8List bytes})> events,
       bool? hasMore,
       int? minExpiration,
-      {bool recheckGeneration = false}) {
+      {bool recheckGeneration = false,
+      bool admit = true}) {
+    // First sight of the key (see _hotGhost): retaining
+    // the reply costs more than recomputing it if the
+    // query never repeats, so it is not stored.
+    if (!admit) return;
     var bytesTotal = 0;
     for (final e in events) {
       bytesTotal += e.bytes.length;
