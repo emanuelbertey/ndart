@@ -81,9 +81,24 @@ class SqliteQueries {
   // served to the same gate set that produced it. Bounded
   // by queries_mb with LRU eviction by bytes; a single
   // reply over an eighth of the budget is not stored, so
-  // one huge result cannot evict everything else. The
-  // stored list is copied on a hit (the handler trims its
-  // own copy); the event bytes are shared and never
+  // one huge result cannot evict everything else. A hit
+  // returns the stored list as is: copying it per hit
+  // cost ~1.4 us at limit 500 of a ~15.8 us hit and ~0.5
+  // at limit 100 (.tmp/bench_hitpath.dart, 13,000 events,
+  // before/after binaries alternated), and no caller
+  // mutates the reply (the REQ handler builds its own
+  // ids/prefetched lists from it), so the contract on
+  // [queryBytesWithMore] is: never mutate a reply.
+  // Guarding the list instead was measured and rejected:
+  // List.unmodifiable copies with a per-element check
+  // (~3.7 us at 500 against ~1.7 for the copy it
+  // replaced, .tmp/bench_list.dart), UnmodifiableListView
+  // iterates at twice the cost, and a fixed-length stored
+  // list made the whole hit path slower again (~15.5
+  // against ~14.3 us at 500, same bench). The cold reply
+  // keeps its own list, copied once into the cache at
+  // store time, so mutating a cold reply cannot reach
+  // the entry. The event bytes are shared and never
   // mutated (assembleEventMessage copies them).
   late final _hotCache = CacheLruBytes<
       String,
@@ -297,7 +312,10 @@ class SqliteQueries {
   /// after waiting for the queue to drain (an event deleted
   /// or expired meanwhile is dropped, as in the batched
   /// path). Same gates, order and `more` hint as
-  /// [queryWithMore].
+  /// [queryWithMore]. Never mutate the returned events
+  /// list: a reply served from the hot cache is the
+  /// cache's own list (see _hotCache), shared with every
+  /// later hit.
   ({List<({String id, Uint8List bytes})> events, bool? hasMore})
       queryBytesWithMore(List<Filter> filters,
           {Set<String> authenticated = const {},
@@ -366,7 +384,9 @@ class SqliteQueries {
         key: key,
         generation: generation,
         admit: false,
-        hit: (events: List.of(cached.events), hasMore: cached.hasMore)
+        // The stored list is shared (see _hotCache), so
+        // the hit hands it out without copying.
+        hit: (events: cached.events, hasMore: cached.hasMore)
       );
     }
     var admit = cached != null;

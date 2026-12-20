@@ -379,6 +379,37 @@ void main() {
     }
   });
 
+  test('hot cache: hits share the stored list, cold list cannot poison it',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('hot_cache_unmod');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    store.save(ev('one', createdAt: 1700000001));
+    store.save(ev('two', createdAt: 1700000002));
+    final filter = Filter({
+      'kinds': [1],
+      'limit': 10,
+    });
+    // First sight computes, second stores; mutating the
+    // cold list handed to the caller must not reach the
+    // stored copy.
+    store.queryBytesWithMore([filter]);
+    final cold = store.queryBytesWithMore([filter]);
+    cold.events.clear();
+    // The hit is the stored list itself, shared with
+    // every later hit (the documented contract is: never
+    // mutate a reply): same ids and bytes as a fresh
+    // query, and the very same list object.
+    final hit = store.queryBytesWithMore([filter]);
+    expect([for (final e in hit.events) e.id], [hexOf('two'), hexOf('one')]);
+    final again = store.queryBytesWithMore([filter]);
+    expect(identical(again.events, hit.events), isTrue);
+    expect([for (final e in again.events) e.id], [hexOf('two'), hexOf('one')]);
+    expect([for (final e in again.events) utf8.decode(e.bytes)],
+        [for (final e in hit.events) utf8.decode(e.bytes)]);
+  });
+
   test(
       'generation: own write moves total_changes, foreign moves '
       'data_version, no snapshot left behind', () async {

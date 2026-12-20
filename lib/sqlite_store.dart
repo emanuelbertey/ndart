@@ -355,7 +355,9 @@ class SqliteStore {
 
   /// Like [queryTextsWithMore], but ids and JSON bytes
   /// together in one query (see sqlite_queries.dart for
-  /// when the handler may take it).
+  /// when the handler may take it). Never mutate the
+  /// returned events list: a hot-cache hit shares the
+  /// cache's own list.
   ({List<({String id, Uint8List bytes})> events, bool? hasMore})
       queryBytesWithMore(List<Filter> filters,
               {Set<String> authenticated = const {},
