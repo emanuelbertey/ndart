@@ -268,6 +268,9 @@ void main() {
         ]),
         2,
         reason: 'multifilter rare author, without duplicating between filters');
+    // Search indexing is deferred up to fts_flush_seconds
+    // (1 s default): flush so the search side is current.
+    store.flushSearchIndex();
     expect(
         await count([
           {

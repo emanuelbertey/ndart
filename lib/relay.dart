@@ -261,6 +261,9 @@ class RelayNostr {
     await _server?.close(force: true);
     // Clean pool shutdown: waits for in-flight work and kills
     // the verification and reader isolates.
+    // Search indexing queued in the deferral window
+    // lands before shutdown completes.
+    session.store.flushSearchIndex();
     await session.verificationPool.close();
     await session.readerPool.close();
   }

@@ -108,6 +108,7 @@ void main() {
     for (var i = 0; i < 2099; i++) {
       store.save(note('n$i', 'nota comun $i', createdAt: 1700000001 + i));
     }
+    store.flushSearchIndex();
     final r = store.queryWithMore([
       Filter({'search': 'comun', 'limit': 10})
     ]);
@@ -148,5 +149,43 @@ void main() {
     expect(store.save(note('nota', 'quirquincho en la nota')), isTrue);
     expect(search(store, 'quirquincho'), ['quirquincho en la nota']);
     store.close();
+  });
+
+  test('deferred: search misses inside the window, hits after flush', () async {
+    final dir = await Directory.systemTemp.createTemp('fts_deferred');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    store.save(note('d1', 'el zorro marron'));
+    // Stored and readable by id at once, but the search
+    // index has not been fed yet (default 1 s window):
+    // the exact fallback may still find it, so assert on
+    // the queue instead of the search result.
+    expect(
+        store.db.select('SELECT count(*) FROM fts_pending').first.values.first,
+        1);
+    store.flushSearchIndex();
+    expect(
+        store.db.select('SELECT count(*) FROM fts_pending').first.values.first,
+        0);
+    expect(search(store, 'zorro'), ['el zorro marron']);
+    // Deleted while pending: never indexed, no error.
+    final gone = note('d2', 'el puma gris');
+    store.save(gone);
+    store.db.execute('DELETE FROM events WHERE id = ?', [gone.id]);
+    store.flushSearchIndex();
+    expect(search(store, 'puma'), isEmpty);
+  });
+
+  test('deferred: close flushes, reopen finds it', () async {
+    final dir = await Directory.systemTemp.createTemp('fts_close');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/relay.db';
+    final store = SqliteStore.open(path);
+    store.save(note('c1', 'la nutria nadadora'));
+    store.close();
+    final reopened = SqliteStore.open(path);
+    addTearDown(reopened.close);
+    expect(search(reopened, 'nutria'), ['la nutria nadadora']);
   });
 }

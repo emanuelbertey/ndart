@@ -147,27 +147,46 @@ class SqliteSchema {
     // older database picks the condition up, and the
     // one-time purge below (user_version 7) removes the
     // ciphertext entries older versions indexed.
+    // Search indexing is deferred (relay_config.dart
+    // ftsFlushSeconds): the INSERT trigger only queues
+    // the rowid in fts_pending (inside the write
+    // transaction, so a committed event is never missing
+    // from the queue, whatever path inserted it), and
+    // the writer flushes the queue in batches.
+    // One DELETE trigger does both jobs in order: skip
+    // the FTS 'delete' for rows still pending (they were
+    // never indexed, and an FTS 'delete' for content the
+    // index never saw corrupts it), then drop the
+    // pending row. Two triggers raced: SQLite does not
+    // promise firing order, and the pending cleanup ran
+    // first, un-guarding the FTS delete.
     _db.execute('''
+      CREATE TABLE IF NOT EXISTS fts_pending(
+        rowid INTEGER PRIMARY KEY);
       DROP TRIGGER IF EXISTS events_fts_ai;
       DROP TRIGGER IF EXISTS events_fts_ad;
       DROP TRIGGER IF EXISTS events_fts_au;
+      DROP TRIGGER IF EXISTS fts_pending_ad;
       CREATE TRIGGER events_fts_ai
         AFTER INSERT ON events
         WHEN new.kind NOT IN $_ftsExcludedKinds
         BEGIN
-          INSERT INTO events_fts(rowid, content)
-            VALUES (new.rowid, new.content);
+          INSERT OR IGNORE INTO fts_pending(rowid)
+            VALUES (new.rowid);
         END;
       CREATE TRIGGER events_fts_ad
         AFTER DELETE ON events
-        WHEN old.kind NOT IN $_ftsExcludedKinds
         BEGIN
           INSERT INTO events_fts(events_fts, rowid, content)
-            VALUES ('delete', old.rowid, old.content);
+            SELECT 'delete', old.rowid, old.content
+            WHERE old.kind NOT IN $_ftsExcludedKinds
+              AND old.rowid NOT IN (SELECT rowid FROM fts_pending);
+          DELETE FROM fts_pending WHERE rowid = old.rowid;
         END;
       CREATE TRIGGER events_fts_au
         AFTER UPDATE OF content ON events
         WHEN old.kind NOT IN $_ftsExcludedKinds
+          AND old.rowid NOT IN (SELECT rowid FROM fts_pending)
         BEGIN
           INSERT INTO events_fts(events_fts, rowid, content)
             VALUES ('delete', old.rowid, old.content);

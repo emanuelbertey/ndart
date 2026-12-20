@@ -179,6 +179,8 @@ Map<String, Object?> configToMap(RelayConfig c) => {
       'experimentalNips': c.experimentalNips.toList(),
       'writeFrameMs': c.writeFrameMs,
       'writeBatchMax': c.writeBatchMax,
+      'ftsFlushSeconds': c.ftsFlushSeconds,
+      'ftsFlushMax': c.ftsFlushMax,
       'privateEvents': c.privateEvents,
       'devMode': c.devMode,
     };
@@ -222,6 +224,8 @@ RelayConfig configFromMap(Map<String, Object?> m) => RelayConfig(
       experimentalNips: (m['experimentalNips'] as List).cast<String>().toSet(),
       writeFrameMs: m['writeFrameMs'] as int,
       writeBatchMax: m['writeBatchMax'] as int,
+      ftsFlushSeconds: m['ftsFlushSeconds'] as int,
+      ftsFlushMax: m['ftsFlushMax'] as int,
       privateEvents: m['privateEvents'] as bool,
       devMode: m['devMode'] as bool,
     );

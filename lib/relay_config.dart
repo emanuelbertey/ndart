@@ -72,6 +72,8 @@ class RelayConfig {
     this.databaseVacuum = false,
     this.writeFrameMs = 25,
     this.writeBatchMax = 1000,
+    this.ftsFlushSeconds = 1,
+    this.ftsFlushMax = 10000,
     this.sourcePath,
     this.experimentalNips = const {},
     this.privateEvents = true,
@@ -310,6 +312,27 @@ class RelayConfig {
   /// ceiling is 40,000 events/s in fixed rhythm.
   final int writeBatchMax;
 
+  /// Deferred search indexing (`fts_flush_seconds` under
+  /// `[database]`): stored events queue their rowid in
+  /// `fts_pending` inside the write transaction and the
+  /// FTS5 trigram index is fed in one batch every this
+  /// many seconds (or at [ftsFlushMax] pending), instead
+  /// of a trigger paying the trigram cost inside every
+  /// write. The trade is search freshness: a just-stored
+  /// event can miss NIP-50 `search` for up to this long
+  /// (it is stored and readable by every other filter at
+  /// once). 0 indexes immediately after each write, the
+  /// old freshness at the old cost. Pending rows persist
+  /// in the database, so a crash loses no indexing: the
+  /// next open flushes them, and closing the store (or
+  /// stopping the relay) flushes first.
+  final int ftsFlushSeconds;
+
+  /// Pending cap (`fts_flush_max` under `[database]`):
+  /// reaching it flushes the search index at once,
+  /// without waiting for [ftsFlushSeconds].
+  final int ftsFlushMax;
+
   /// Path of the relay.toml this config was loaded from,
   /// when it came from a file. Used to flip one-shot keys
   /// like [databaseVacuum] back to false after they run.
@@ -486,6 +509,8 @@ class RelayConfig {
     bool? databaseVacuum,
     int? writeFrameMs,
     int? writeBatchMax,
+    int? ftsFlushSeconds,
+    int? ftsFlushMax,
     String? sourcePath,
     Set<String>? experimentalNips,
     bool? privateEvents,
@@ -543,6 +568,8 @@ class RelayConfig {
         databaseVacuum: databaseVacuum ?? this.databaseVacuum,
         writeFrameMs: writeFrameMs ?? this.writeFrameMs,
         writeBatchMax: writeBatchMax ?? this.writeBatchMax,
+        ftsFlushSeconds: ftsFlushSeconds ?? this.ftsFlushSeconds,
+        ftsFlushMax: ftsFlushMax ?? this.ftsFlushMax,
         sourcePath: sourcePath ?? this.sourcePath,
         experimentalNips: experimentalNips ?? this.experimentalNips,
         privateEvents: privateEvents ?? this.privateEvents,
@@ -936,6 +963,11 @@ class RelayConfig {
           intValue('database', 'write_frame_ms', c.writeFrameMs, max: 60000),
       writeBatchMax: intValue('database', 'write_batch_max', c.writeBatchMax,
           min: 1, max: 100000),
+      ftsFlushSeconds: intValue(
+          'database', 'fts_flush_seconds', c.ftsFlushSeconds,
+          max: 3600),
+      ftsFlushMax: intValue('database', 'fts_flush_max', c.ftsFlushMax,
+          min: 1, max: 1000000),
       experimentalNips: experimental(),
       privateEvents: boolValue('server', 'private', c.privateEvents),
       bannedPubkeys: {
@@ -996,7 +1028,9 @@ class RelayConfig {
         'raw',
         'vacuum',
         'write_frame_ms',
-        'write_batch_max'
+        'write_batch_max',
+        'fts_flush_seconds',
+        'fts_flush_max'
       },
       'moderation': {
         'banned_pubkeys',

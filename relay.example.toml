@@ -178,6 +178,14 @@ vacuum = false
 # write_frame_ms = 0 restores one transaction per event.
 write_frame_ms = 25
 write_batch_max = 1000
+# Search indexing is deferred: stored events queue and
+# the FTS index is fed in one batch every this many
+# seconds, or at the pending cap, whichever first.
+# A just-stored event can miss NIP-50 search for up to
+# that long (every other filter sees it at once).
+# fts_flush_seconds = 0 indexes immediately per write.
+fts_flush_seconds = 1
+fts_flush_max = 10000
 
 [moderation]
 # Bans seeded at startup into the NIP-86 lists. Pubkeys

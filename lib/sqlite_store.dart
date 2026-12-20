@@ -14,6 +14,7 @@
 /// delegates to them, keeping the same public API.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -95,6 +96,11 @@ class SqliteStore {
   late final SqliteStorage _storage;
   late final SqliteQueries _queries;
   late final SqliteCounts _counts;
+
+  /// Deferred search indexing (relay_config.dart
+  /// ftsFlushSeconds): one-shot timer armed by the first
+  /// queued write of a window; null when no flush is due.
+  Timer? _ftsTimer;
 
   /// True when that id is already stored with that
   /// same signature, so re-verifying Schnorr on every
@@ -277,6 +283,10 @@ class SqliteStore {
     schema.migrateRaw(enabled: store.config.databaseRaw);
     schema.migratePubkeyKindIndex();
     schema.migrateSearch();
+    // Indexing queued by a previous run that died before
+    // its flush: the queue persisted in the database, so
+    // it lands now instead of waiting for a new write.
+    store.flushSearchIndex();
     // One-shot [database] vacuum = true: rebuild the file
     // once (after migrations, so pages they freed are
     // reclaimed too), then flip the flag back to false in
@@ -299,7 +309,10 @@ class SqliteStore {
   bool save(Event e) {
     if (readOnly) throw StateError('read-only store cannot save');
     final stored = _storage.save(e);
-    if (stored) _knownIds?.add(e.id);
+    if (stored) {
+      _knownIds?.add(e.id);
+      _scheduleFtsFlush();
+    }
     return stored;
   }
 
@@ -310,9 +323,14 @@ class SqliteStore {
   ({List<bool> stored, List<Object?> errors}) saveBatch(List<Event> events) {
     if (readOnly) throw StateError('read-only store cannot save');
     final result = _storage.saveBatch(events);
+    var anyStored = false;
     for (var i = 0; i < events.length; i++) {
-      if (result.stored[i]) _knownIds?.add(events[i].id);
+      if (result.stored[i]) {
+        _knownIds?.add(events[i].id);
+        anyStored = true;
+      }
     }
+    if (anyStored) _scheduleFtsFlush();
     return result;
   }
 
@@ -506,7 +524,61 @@ class SqliteStore {
   /// Runs PRAGMA optimize, closes the prepared
   /// statements and then the database. Do not use the store
   /// afterwards.
+  /// Arms the deferred search-index flush: immediate
+  /// when `fts_flush_seconds = 0` or the pending cap is
+  /// reached, otherwise one timer for the window (the
+  /// first queued write starts it, later writes in the
+  /// window do not push it back, so the freshness bound
+  /// is the configured seconds).
+  void _scheduleFtsFlush() {
+    if (readOnly) return;
+    if (config.ftsFlushSeconds <= 0) {
+      flushSearchIndex();
+      return;
+    }
+    final pending = _db
+        .select('SELECT count(*) FROM fts_pending')
+        .first
+        .values
+        .first as int;
+    if (pending >= config.ftsFlushMax) {
+      flushSearchIndex();
+      return;
+    }
+    _ftsTimer ??= Timer(Duration(seconds: config.ftsFlushSeconds), () {
+      _ftsTimer = null;
+      flushSearchIndex();
+    });
+  }
+
+  /// Feeds every queued rowid to the FTS index in one
+  /// transaction and clears the queue. Events deleted
+  /// while pending are gone from `events`, so the join
+  /// skips them. Safe to call anytime on the writer;
+  /// a read-only store (worker) never flushes.
+  void flushSearchIndex() {
+    if (readOnly) return;
+    _ftsTimer?.cancel();
+    _ftsTimer = null;
+    _db.execute('BEGIN');
+    try {
+      _db.execute(
+          'INSERT INTO events_fts(rowid, content) '
+          'SELECT e.rowid, e.content FROM fts_pending p '
+          'JOIN events e ON e.rowid = p.rowid '
+          'WHERE e.kind NOT IN (4, 13, 1059, 78, 30078, 31234, 1234, 10013)');
+      _db.execute('DELETE FROM fts_pending');
+      _db.execute('COMMIT');
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
   void close() {
+    // Pending search indexing lands before the file
+    // closes, so a clean shutdown leaves nothing queued.
+    if (!readOnly) flushSearchIndex();
     // PRAGMA optimize: a bounded ANALYZE if worthwhile, so
     // the planner has statistics (sqlite.org/pragma.html).
     // It writes statistics, so a read-only store skips it.

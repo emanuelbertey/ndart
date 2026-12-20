@@ -168,7 +168,16 @@ Sections:
   `write_batch_max = 1000` events collect first; OK and
   broadcast run after the commit, so added latency is at
   most one frame. `write_frame_ms = 0` restores one
-  transaction per event.
+  transaction per event. Search indexing is deferred
+  the same way: stored events queue in the database
+  and the FTS index is fed in one batch every
+  `fts_flush_seconds = 1` seconds or at
+  `fts_flush_max = 10000` pending, whichever first, so
+  a just-stored event can miss NIP-50 `search` for up
+  to that long (every other filter sees it at once);
+  `fts_flush_seconds = 0` indexes immediately per
+  write. The queue persists, so a crash or shutdown
+  loses no indexing.
 - `[publication]` — optional NIP-65/66 self-announcement.
 - `[moderation]` — banned pubkeys (npub or hex), banned
   events (note or hex) and disallowed kinds, seeded into
