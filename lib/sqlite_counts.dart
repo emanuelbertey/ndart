@@ -577,44 +577,98 @@ class SqliteCounts {
     // exact oldest-first order; one row more means the
     // oldest limit are needed, which only the ordered
     // query can pick, so it redoes the reply and the
-    // unordered rows are discarded -- at most limit + 1
-    // rows, bounded, while the ordered scan it precedes
-    // already walks every matching row however many there
-    // are. A bounded count first was measured and lost:
-    // it walks the set twice, which small and absent sets
-    // pay in full. Small limits keep the ordered query
-    // alone: the cut is the point there and the discarded
-    // fetch would be pure overhead (.tmp/bench_records2
-    // .dart, 19,000 kind-1 + 1,000 kind-7 events, AOT
-    // binaries alternated, sink identical: records for
-    // 100 sparse authors kinds[1] ~11,146-11,290 ->
-    // ~6,327-6,593 us/query at limit 10,001 and
-    // ~9,350-9,662 -> ~6,185-6,198 at limit 50,001,
-    // kinds[1,6,7] ~10,273-11,367 -> ~6,888-7,504, no
-    // authors kinds[1] whole set ~17,614-18,331 ->
-    // ~16,255-16,370; the accepted over-cap corner, no
-    // authors kinds[1] limit 10,001 over 19,000 matching,
-    // ~8,676 -> ~14,724-15,019, bounded by the discarded
-    // limit + 1 rows; rare kinds, absent authors and the
-    // small-limit cut unchanged).
+    // unordered rows are discarded. The unordered fetch
+    // itself is one group_concat row -- ids joined with no
+    // separator (a stored id is 64 hex chars, enforced by
+    // event validation before save; a fetched set whose
+    // ids do not slice into 64-char pieces matching the
+    // date count falls back to stepping rows) and dates
+    // comma-joined -- instead of stepping limit + 1
+    // rows across the FFI into Dart tuples: stepping was
+    // ~0.6 us a row whether the rows were kept or
+    // discarded over the cap, which made the over-cap
+    // redo pay the discarded fetch at full price on top
+    // of the ordered query, while the concat is built
+    // inside the engine and only the surviving set is
+    // split and parsed in Dart. A size probe first
+    // (LIMIT 1 OFFSET limit, same FROM/WHERE/gates) was
+    // measured too: it took the over-cap shapes a little
+    // further but taxed every under-cap sync a second
+    // walk of the set (~+15% sparse authors, ~+40% rare
+    // kinds), so the concat, which cheapens both sides,
+    // is the one kept. Small limits keep the ordered
+    // query alone: the cut is the point there and the
+    // discarded fetch would be pure overhead
+    // (.tmp/bench_records2.dart, 19,000 kind-1 + 1,000
+    // kind-7 events, AOT binaries alternated, sink
+    // identical: records for 100 sparse authors kinds[1]
+    // ~11,146-11,290 -> ~6,327-6,593 us/query at limit
+    // 10,001 and ~9,350-9,662 -> ~6,185-6,198 at limit
+    // 50,001, kinds[1,6,7] ~10,273-11,367 ->
+    // ~6,888-7,504, no authors kinds[1] whole set
+    // ~17,614-18,331 -> ~16,255-16,370; the concat then
+    // took the over-cap corner that fetch left and
+    // cheapened the under-cap fetch too
+    // (.tmp/bench_records3.dart, same seed, binaries
+    // alternated x3, sink identical, medians: no authors
+    // kinds[1] limit 10,001 over 19,000 matching
+    // ~14,978-15,562 -> ~13,683-15,049, just over the cap
+    // ~14,698-15,194 -> ~11,083-11,862, 100 sparse
+    // authors limit 6,001 over 6,500 matching
+    // ~13,268-13,373 -> ~10,775-11,475; under the cap,
+    // 100 sparse authors limit 10,001 ~6,245-6,373 ->
+    // ~4,642-5,334, no authors kinds[1] limit 50,001
+    // whole set ~15,869-16,007 -> ~11,465-12,572, rare
+    // kinds[7] ~1,198-1,250 -> ~997-1,031; absent
+    // authors pay the concat setup, ~338-346 ->
+    // ~347-365; small-limit cut, count and latest_100
+    // controls unchanged).
     if (limit > 512) {
-      final statement = _prepared.statementFor('$base LIMIT ?');
-      final records = <(int, String)>[];
-      try {
-        final cursor = statement.selectCursor([...baseParams, limit + 1]);
-        while (cursor.moveNext()) {
-          final row = cursor.current;
-          records.add((row.columnAt(0) as int, row.columnAt(1) as String));
+      final row = _prepared.selectPrepared(
+          "SELECT group_concat(id, ''), group_concat(created_at, ',') "
+          'FROM ($base LIMIT ?)',
+          [...baseParams, limit + 1]).first;
+      final ids = row.columnAt(0) as String?;
+      if (ids == null) return const [];
+      final count = ids.length ~/ 64;
+      if (ids.length == count * 64) {
+        // Over the cap (count > limit) falls through to
+        // the ordered query, which picks the oldest limit.
+        if (count <= limit) {
+          final dates = (row.columnAt(1) as String).split(',');
+          if (dates.length == count) {
+            final records = <(int, String)>[
+              for (var i = 0; i < count; i++)
+                (int.parse(dates[i]), ids.substring(i * 64, i * 64 + 64)),
+            ];
+            records.sort((a, b) {
+              final byDate = a.$1.compareTo(b.$1);
+              return byDate != 0 ? byDate : a.$2.compareTo(b.$2);
+            });
+            return records;
+          }
         }
-      } finally {
-        statement.reset();
-      }
-      if (records.length <= limit) {
-        records.sort((a, b) {
-          final byDate = a.$1.compareTo(b.$1);
-          return byDate != 0 ? byDate : a.$2.compareTo(b.$2);
-        });
-        return records;
+      } else {
+        // Ids that are not 64 chars cannot be sliced out of
+        // the concat; step the rows instead, as before.
+        final statement = _prepared.statementFor('$base LIMIT ?');
+        final records = <(int, String)>[];
+        try {
+          final cursor = statement.selectCursor([...baseParams, limit + 1]);
+          while (cursor.moveNext()) {
+            final r = cursor.current;
+            records.add((r.columnAt(0) as int, r.columnAt(1) as String));
+          }
+        } finally {
+          statement.reset();
+        }
+        if (records.length <= limit) {
+          records.sort((a, b) {
+            final byDate = a.$1.compareTo(b.$1);
+            return byDate != 0 ? byDate : a.$2.compareTo(b.$2);
+          });
+          return records;
+        }
       }
     }
     return [

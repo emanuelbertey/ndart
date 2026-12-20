@@ -88,5 +88,22 @@ void main() {
     expect(own.sublist(0, 700), expected);
     expect(own.sublist(700).map((r) => r.$2),
         [for (var i = 0; i < 5; i++) hexOf('dm-$i')]);
+
+    // An id that is not 64 chars (only reachable by saving
+    // without event validation) cannot be sliced out of
+    // the group_concat fetch: the row-stepping fallback
+    // still answers the exact list, fitting and over.
+    store.save(Event(
+      id: 'short-id',
+      pubkey: hexOf('author-0'),
+      createdAt: now - 20000,
+      kind: 1,
+      tags: const [],
+      content: 'short',
+      sig: hexOf('sig-short') + hexOf('sig2-short'),
+    ));
+    final withShort = [(now - 20000, 'short-id'), ...expected];
+    expect(store.records(notes(), limit: 1000), withShort);
+    expect(store.records(notes(), limit: 600), withShort.sublist(0, 600));
   });
 }
