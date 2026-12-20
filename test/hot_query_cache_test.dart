@@ -691,4 +691,70 @@ void main() {
       expect(hidden.events.single.id, hexOf('b1'));
     }
   });
+
+  test('hot cache: large author list keys exactly, gates included',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('hot_cache_big');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final authors = [for (var i = 0; i < 100; i++) hexOf('big-author-$i')];
+    final outsider = hexOf('big-outsider');
+    store.save(ev('big-note', author: authors[50], createdAt: 1700001000));
+    store.save(ev('outsider-note', author: outsider, createdAt: 1700002000));
+    Filter feed(List<String> a) => Filter({
+          'authors': a,
+          'kinds': [1],
+          'limit': 10,
+        });
+    // First sight leaves only the ghost, second stores,
+    // third is the hit: the stored list itself.
+    store.queryBytesWithMore([feed(authors)]);
+    final stored = store.queryBytesWithMore([feed(authors)]);
+    final hit = store.queryBytesWithMore([feed(authors)]);
+    expect([for (final e in hit.events) e.id], [hexOf('big-note')]);
+    expect(identical(hit.events, stored.events), isFalse);
+    final hitAgain = store.queryBytesWithMore([feed(authors)]);
+    expect(identical(hitAgain.events, hit.events), isTrue);
+    // Same count, same first and last author, one middle
+    // author swapped for the outsider: a different key,
+    // serving the outsider's newer note, never the
+    // cached feed.
+    final swapped = [...authors];
+    swapped[50] = outsider;
+    final other = store.queryBytesWithMore([feed(swapped)]);
+    expect([for (final e in other.events) e.id], [hexOf('outsider-note')]);
+    // And the original feed still hits its own entry.
+    expect(
+        identical(
+            store.queryBytesWithMore([feed(authors)]).events, hit.events),
+        isTrue);
+    // Gates still separate entries under a large key: a
+    // wrap by a listed author is cached for its recipient
+    // only.
+    final recipient = hexOf('big-recipient');
+    store.save(ev('big-wrap',
+        author: authors[60],
+        kind: 1059,
+        createdAt: 1700003000,
+        tags: [
+          ['p', recipient]
+        ]));
+    final wraps = Filter({
+      'authors': authors,
+      'kinds': [1059],
+      'limit': 10,
+    });
+    expect(
+        store
+            .queryBytesWithMore([wraps], authenticated: {recipient})
+            .events,
+        hasLength(1));
+    expect(store.queryBytesWithMore([wraps]).events, isEmpty);
+    expect(
+        store
+            .queryBytesWithMore([wraps], authenticated: {recipient})
+            .events,
+        hasLength(1));
+  });
 }

@@ -374,7 +374,7 @@ class SqliteStore {
   /// on the main isolate and only dispatches a miss to a
   /// reader isolate.
   ({
-    String key,
+    Object key,
     (int, int) generation,
     bool admit,
     ({List<({String id, Uint8List bytes})> events, bool? hasMore})? hit
@@ -411,7 +411,7 @@ class SqliteStore {
   /// database generation from the lookup
   /// (sqlite_queries.dart).
   void queryBytesCacheStore(
-          String key,
+          Object key,
           (int, int) generation,
           List<({String id, Uint8List bytes})> events,
           bool? hasMore,

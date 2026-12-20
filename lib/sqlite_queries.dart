@@ -18,6 +18,7 @@ import 'limits.dart' show expiredPurgeBatch;
 import 'sqlite_gates.dart';
 import 'sqlite_prepared.dart';
 import 'driver_tag.dart';
+import 'hot_cache_key.dart';
 import 'search_window.dart';
 
 /// The stored pre-serialized event JSON (`raw` column,
@@ -201,7 +202,7 @@ class SqliteQueries {
   // the entry. The event bytes are shared and never
   // mutated (assembleEventMessage copies them).
   late final _hotCache = CacheLruBytes<
-      String,
+      Object,
       ({
         int changes,
         int version,
@@ -212,7 +213,7 @@ class SqliteQueries {
       })>(
     byteBudget: config.queryCacheBytes,
     estimateBytes: (key, v) =>
-        key.length + v.bytesTotal + v.events.length * 80 + 64,
+        hotKeyBytes(key) + v.bytesTotal + v.events.length * 80 + 64,
   );
 
   // Admission ghost for the hot cache: keys seen once,
@@ -233,169 +234,12 @@ class SqliteQueries {
   // admission never changes what is served: a stored
   // reply is still validated by generation and
   // expiration exactly as before.
-  late final _hotGhost = CacheLruBytes<String, bool>(
+  late final _hotGhost = CacheLruBytes<Object, bool>(
     byteBudget: config.queryCacheBytes ~/ 16,
-    estimateBytes: (key, v) => key.length + 64,
+    estimateBytes: (key, v) => hotKeyBytes(key) + 64,
   );
 
   (int, int) _generation() => _prepared.generation();
-
-  // Hot-cache key built by hand with length prefixes
-  // instead of jsonEncode over nested lists: the encoding
-  // is uniquely parseable (every list carries its count,
-  // every string its length, integers are comma/semicolon
-  // terminated, null is '-'), so distinct filter/gate sets
-  // never share a key, and the same set always builds the
-  // same key (tag letters and the authenticated set
-  // sorted, as before; a set of at most one needs no sort;
-  // the hidden-groups sets enter as gateSetToken tokens,
-  // see below). Every hit paid
-  // the jsonEncode, ~1.6-2.8 us of the ~13.5 us repeated
-  // latest_1/miss hit, against ~0.6-0.8 us by hand
-  // (external bench, AOT).
-  //
-  // The common single-filter shapes (one kind, one author
-  // with one kind, one kind with one tag value, no
-  // ids/since/until/search) build the filter part as one
-  // interpolated string instead of dozens of StringBuffer
-  // writes through closures: ~0.85 to ~0.14 us for the
-  // kinds-only key and ~1.08 to ~0.3 for author+kind
-  // (.tmp/bench_key.dart, AOT, keys byte-identical). The
-  // gate suffix is appended exactly as the general path
-  // encodes it, so a fast-path key equals the key the
-  // general path would build for the same query. The
-  // general path collects pieces and joins them once,
-  // which also beat the StringBuffer writes on the
-  // measured shapes.
-  static String _hotKey(List<Filter> filters, Set<String> authenticated,
-      Set<String> hideGroups, Set<String> hideGroupMetadata) {
-    if (filters.length == 1) {
-      final f = filters[0];
-      if (f.ids == null &&
-          f.since == null &&
-          f.until == null &&
-          f.search == null) {
-        final kinds = f.kinds;
-        final limit = f.limit ?? '-';
-        String? head;
-        if (f.authors == null && f.tagFilters.isEmpty) {
-          if (kinds == null) {
-            head = '1:---;-;-;$limit;-0:';
-          } else if (kinds.length == 1) {
-            head = '1:--1:${kinds[0]},-;-;$limit;-0:';
-          } else if (kinds.isEmpty) {
-            head = '1:--0:-;-;$limit;-0:';
-          }
-        } else if (kinds != null && kinds.length == 1) {
-          final authors = f.authors;
-          if (authors != null && authors.length == 1 && f.tagFilters.isEmpty) {
-            final a = authors[0];
-            head = '1:-1:${a.length}:$a'
-                '1:${kinds[0]},-;-;$limit;-0:';
-          } else if (authors == null && f.tagFilters.length == 1) {
-            final letter = f.tagFilters.keys.first;
-            final values = f.tagFilters[letter]!;
-            if (values.length == 1) {
-              final v = values[0];
-              head = '1:--1:${kinds[0]},-;-;$limit;-'
-                  '1:$letter'
-                  '1:${v.length}:$v';
-            }
-          }
-        }
-        if (head != null) {
-          if (authenticated.isEmpty &&
-              hideGroups.isEmpty &&
-              hideGroupMetadata.isEmpty) {
-            return '${head}0:0:0:';
-          }
-          return head +
-              _hotGateSuffix(authenticated, hideGroups, hideGroupMetadata);
-        }
-      }
-    }
-    final parts = <String>['${filters.length}:'];
-    void strings(List<String>? xs) {
-      if (xs == null) {
-        parts.add('-');
-        return;
-      }
-      parts.add('${xs.length}:');
-      for (final x in xs) {
-        parts.add('${x.length}:');
-        parts.add(x);
-      }
-    }
-
-    for (final f in filters) {
-      strings(f.ids);
-      strings(f.authors);
-      final kinds = f.kinds;
-      if (kinds == null) {
-        parts.add('-');
-      } else {
-        parts.add('${kinds.length}:');
-        for (final k in kinds) {
-          parts.add('$k,');
-        }
-      }
-      parts.add('${f.since ?? '-'};${f.until ?? '-'};${f.limit ?? '-'};');
-      final search = f.search;
-      parts.add(search == null ? '-' : '${search.length}:$search');
-      final tags = f.tagFilters;
-      if (tags.isEmpty) {
-        parts.add('0:');
-      } else {
-        final letters = tags.keys.toList();
-        if (letters.length > 1) letters.sort();
-        parts.add('${letters.length}:');
-        for (final letter in letters) {
-          parts.add(letter);
-          strings(tags[letter]);
-        }
-      }
-    }
-    parts.add(_hotGateSuffix(authenticated, hideGroups, hideGroupMetadata));
-    return parts.join();
-  }
-
-  // The gate part of the hot key: the authenticated set
-  // encoded in full (it is mutated in place on AUTH), then
-  // the hidden-groups sets. Those can hold every private
-  // group on the relay and are shared immutable (see
-  // gateSetToken), so they enter as a short memoized token
-  // instead of a fresh sort and copy of every id per
-  // lookup; a set of at most one id encodes inline, which
-  // the '#' token form can never collide with.
-  static String _hotGateSuffix(Set<String> authenticated,
-      Set<String> hideGroups, Set<String> hideGroupMetadata) {
-    final parts = <String>[];
-    void strings(List<String> xs) {
-      parts.add('${xs.length}:');
-      for (final x in xs) {
-        parts.add('${x.length}:');
-        parts.add(x);
-      }
-    }
-
-    void gate(Set<String> xs) {
-      if (xs.length <= 1) {
-        strings(xs.isEmpty ? const [] : [xs.first]);
-      } else {
-        strings(xs.toList()..sort());
-      }
-    }
-
-    gate(authenticated);
-    for (final xs in [hideGroups, hideGroupMetadata]) {
-      if (xs.length <= 1) {
-        gate(xs);
-      } else {
-        parts.add('#${gateSetToken(xs)};');
-      }
-    }
-    return parts.join();
-  }
 
   /// Queries with [filters], all in SQL: one indexed SELECT
   /// per filter with its own limit (NIP-01), deduplication
@@ -519,7 +363,7 @@ class SqliteQueries {
   /// key with a stale entry already proved it repeats,
   /// and so did a key still in the ghost).
   ({
-    String key,
+    Object key,
     (int, int) generation,
     bool admit,
     ({List<({String id, Uint8List bytes})> events, bool? hasMore})? hit
@@ -533,7 +377,8 @@ class SqliteQueries {
     // very query is about to look up (same reason as in
     // the count cache).
     _gates.groupsGate(hideGroups, hideGroupMetadata);
-    final key = _hotKey(filters, authenticated, hideGroups, hideGroupMetadata);
+    final key =
+        hotCacheKey(filters, authenticated, hideGroups, hideGroupMetadata);
     final generation = _generation();
     final cached = _hotCache[key];
     if (cached != null &&
@@ -707,7 +552,7 @@ class SqliteQueries {
   /// there would only evict live ones. Replies over an
   /// eighth of the budget are not stored, as before.
   void queryBytesCacheStore(
-      String key,
+      Object key,
       (int, int) generation,
       List<({String id, Uint8List bytes})> events,
       bool? hasMore,
