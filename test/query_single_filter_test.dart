@@ -251,4 +251,108 @@ void main() {
     expect([for (final e in own.events) e.id],
         [events[4].id, events[3].id, events[0].id]);
   });
+
+  // Branch merge (sqlite_queries.dart): kind and tag
+  // branches merge lazily in Dart from cursors instead of
+  // the picked SQL wrapper. Dense interleaved branches,
+  // created_at ties broken by id, a tag duplicate sitting
+  // on the cut and the over-cap picked fallback must all
+  // answer exactly as the wrapper did.
+  test('branch merge: dense interleave, ties, dedup cut, fallback', () async {
+    final dir = await Directory.systemTemp.createTemp('branch_merge');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final author = hexOf('author-merge');
+    Event ev(String name, int kind, int createdAt, List<List<String>> tags) =>
+        Event(
+          id: hexOf('merge-$name'),
+          pubkey: author,
+          createdAt: createdAt,
+          kind: kind,
+          tags: tags,
+          content: 'merge $name',
+          sig: hexOf('sig-merge-$name') + hexOf('sig2-merge-$name'),
+        );
+    // Kinds 1/6/7 interleaved by date, with a three-way
+    // tie at the top; every event carries both tag values
+    // so the tag branches duplicate each row.
+    final both = [
+      ['t', 'alpha'],
+      ['t', 'beta'],
+    ];
+    final events = [
+      ev('a', 1, 1700000100, both),
+      ev('b', 6, 1700000100, both),
+      ev('c', 7, 1700000100, both),
+      ev('d', 6, 1700000090, both),
+      ev('e', 7, 1700000080, both),
+      ev('f', 1, 1700000070, both),
+      ev('g', 7, 1700000060, both),
+    ];
+    for (final e in events) {
+      expect(store.save(e), isTrue);
+    }
+    final expected = [...events]..sort((x, y) {
+        final c = y.createdAt.compareTo(x.createdAt);
+        return c != 0 ? c : x.id.compareTo(y.id);
+      });
+    final expectedIds = [for (final e in expected) e.id];
+
+    // Dense kind merge, whole and cut inside the tie.
+    final whole = store.queryBytesWithMore([
+      Filter({
+        'kinds': [1, 6, 7],
+        'limit': 100
+      })
+    ]);
+    expect([for (final e in whole.events) e.id], expectedIds);
+    expect(whole.hasMore, isFalse);
+    final cut = store.queryBytesWithMore([
+      Filter({
+        'kinds': [1, 6, 7],
+        'limit': 2
+      })
+    ]);
+    expect([for (final e in cut.events) e.id], expectedIds.sublist(0, 2));
+    expect(cut.hasMore, isTrue);
+    // The event-columns path merges the same way.
+    final wholeEvents = store.queryWithMore([
+      Filter({
+        'kinds': [1, 6, 7],
+        'limit': 100
+      })
+    ]);
+    expect([for (final e in wholeEvents.events) e.id], expectedIds);
+
+    // Tag merge: duplicates never count toward the cut,
+    // so limit 6 still proves a seventh unique event.
+    final tagged = store.queryBytesWithMore([
+      Filter({
+        '#t': ['alpha', 'beta'],
+        'limit': 100
+      })
+    ]);
+    expect([for (final e in tagged.events) e.id], expectedIds);
+    expect(tagged.hasMore, isFalse);
+    final taggedCut = store.queryBytesWithMore([
+      Filter({
+        '#t': ['alpha', 'beta'],
+        'limit': 6
+      })
+    ]);
+    expect([for (final e in taggedCut.events) e.id], expectedIds.sublist(0, 6));
+    expect(taggedCut.hasMore, isTrue);
+
+    // Over the merge cap (17 kinds) the picked wrapper
+    // answers the same rows in the same order.
+    final wide = store.queryBytesWithMore([
+      Filter({
+        'kinds': [1, 6, 7, for (var k = 100; k < 114; k++) k],
+        'limit': 100
+      })
+    ]);
+    expect([for (final e in wide.events) e.id], expectedIds);
+    expect(wide.hasMore, isFalse);
+  });
 }

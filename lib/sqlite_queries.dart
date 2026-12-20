@@ -507,26 +507,22 @@ class SqliteQueries {
   /// bounds a cached entry's life, so the column is not
   /// even selected then, and minExpiration comes back
   /// null. A single filter without search also skips
-  /// created_at and the id column whenever its SQL path
-  /// is flat (no UNION/GROUP BY wrapper): SQL already
-  /// returns it ordered, the final sort never runs,
-  /// nothing else reads the date, and each id is read
-  /// out of the assembled bytes (see
+  /// created_at and the id column on every SQL path: the
+  /// final sort never runs, nothing else reads the date
+  /// (the branch merge carries its own merge date), and
+  /// each id is read out of the assembled bytes (see
   /// [_idFromEventBytes]). That covers the plain
-  /// latest_100/500 shape and the single-value tag walk
+  /// latest_100/500 shape, the single-value tag walk
   /// (`#t: [x]`, the common tag feed), whose flat JOIN
-  /// orders by event_tags columns it does not select.
-  /// Only the wrapper paths keep the full column list,
-  /// because their outer query groups by id and orders
-  /// by created_at: several tag values, several kinds
-  /// by branches, and the rare-rest tag path
-  /// (driver_tag.dart), which only the query itself can
-  /// foresee, so both shapes travel into
-  /// [_queryWithMore] and it picks once the path is
-  /// known. Every cold reply paid materializing both
-  /// columns per row for values only the wrappers, the
-  /// cache admission and the multi-filter sort use;
-  /// the id alone was ~35 us at limit 100.
+  /// orders by event_tags columns it does not select,
+  /// the kind/tag branch merge and the picked wrapper's
+  /// outer select. Only search keeps the full column
+  /// list, so both shapes travel into [_queryWithMore]
+  /// and it picks once the path is known. Every cold
+  /// reply paid materializing both columns per row for
+  /// values only the cache admission and the
+  /// multi-filter sort use; the id alone was ~35 us at
+  /// limit 100.
   ({
     List<({String id, Uint8List bytes})> events,
     bool? hasMore,
@@ -745,14 +741,15 @@ class SqliteQueries {
       required int Function(T) dateOf,
       String Function(Row)? extraIdOf,
       int? Function(Row)? expirationOf,
-      // Alternative column shape used only when this
-      // filter's SQL path is flat (no UNION/GROUP BY
-      // wrapper, no search window): the wrappers group
-      // by the id column and order by created_at in the
-      // outer query, so they need the full [columns],
-      // while a flat path may select less (queryBytesCold
-      // passes bytes only). The caller guarantees the
-      // shape answers the same rows on a flat path.
+      // Alternative column shape used on every
+      // non-search path (flat, branch merge, picked
+      // wrapper outer select), where the shape may select
+      // less than the full [columns] (queryBytesCold
+      // passes bytes only, reading each id out of them
+      // through extraIdOf, which the merge also uses as
+      // its tie-break key). Search keeps [columns]. The
+      // caller guarantees the shape answers the same rows
+      // on those paths.
       ({
         String columns,
         T Function(Row) fromRow,
@@ -771,25 +768,28 @@ class SqliteQueries {
     // (sqlite_deletions.dart).
     _purgeExpired(null, expiredPurgeBatch, knownTotalChanges);
     // One filter without search: every SQL path below
-    // returns each event once (tag/kind branches GROUP BY
-    // id, the driving tag letter and the single-value
-    // probes hit the event_tags primary key, multi-value
-    // letters are EXISTS, the FTS join is one row per
-    // event) already ordered by created_at descending, id
-    // ascending, so the dedup set and the final sort only
-    // re-proved what SQL guaranteed — together with the
-    // by-name row reads they were most of the Dart overhead
-    // over the raw query (latest_100 ~343 µs in the marcas
-    // bench against ~154 µs for the raw select read by
-    // column index, .tmp/diag11.dart). Rows are read by
-    // column index everywhere below: every full column
-    // list here starts with events.id, then created_at,
-    // then the payload, and the UNION/GROUP BY wrappers
-    // and the search window preserve that order. The
-    // slim byte shape (flatShape, queryBytesCold) selects
-    // only the payload and no wrapper path can take it.
-    // With search the
-    // relevance order and the window keep the general path.
+    // returns each event once (kind branches are
+    // disjoint, tag branches dedup in the merge or the
+    // wrapper's GROUP BY, the driving tag letter and the
+    // single-value probes hit the event_tags primary
+    // key, multi-value letters are EXISTS, the FTS join
+    // is one row per event) already ordered by
+    // created_at descending, id ascending, so the dedup
+    // set and the final sort only re-proved what SQL
+    // guaranteed — together with the by-name row reads
+    // they were most of the Dart overhead over the raw
+    // query (latest_100 ~343 µs in the marcas bench
+    // against ~154 µs for the raw select read by column
+    // index, .tmp/diag11.dart). Rows are read by column
+    // index everywhere below: every full column list
+    // here starts with events.id, then created_at, then
+    // the payload, and the picked wrapper and the search
+    // window preserve that order; the branch merge
+    // appends its merge date after the payload columns.
+    // The slim byte shape (flatShape, queryBytesCold)
+    // selects only the payload. With search the
+    // relevance order and the window keep the general
+    // path.
     final single =
         filters.length == 1 && searchTerms(filters.single.search).isEmpty;
     final seen = <String>{};
@@ -938,16 +938,14 @@ class SqliteQueries {
                       2) <=
               30000;
       // The column shape for this filter, now that the
-      // path is known: the slim flatShape only on a flat
-      // path (see the parameter), the full columns on
-      // every wrapper and on the search window.
-      final flat = flatShape != null &&
-              sqlQuery.terms.isEmpty &&
-              !byRest &&
-              !byKindBranches &&
-              !(byBranches && tagValues.length > 1)
-          ? flatShape
-          : null;
+      // path is known: the slim flatShape on every
+      // non-search path (flat, branch merge below, and the
+      // picked wrapper's outer select, which orders by the
+      // picked columns and needs neither id nor date of
+      // its own), the full columns only on the search
+      // window and its exact fallback.
+      final flat =
+          flatShape != null && sqlQuery.terms.isEmpty ? flatShape : null;
       final cols = flat?.columns ?? columns;
       final rowOf = flat?.fromRow ?? fromRow;
       final expirationRowOf = flat != null ? flat.expirationOf : expirationOf;
@@ -1001,32 +999,41 @@ class SqliteQueries {
       // With `search`, first the bounded recent window; the
       // exact one below remains for a rare/old term, where
       // ranking everything is cheap (see searchWindowRows).
-      // Tag with several values: one branch per value
-      // joined with UNION ALL; an event with two of the
-      // values comes in two branches and the outer GROUP BY
-      // id leaves it once (the duplicate rows are
-      // identical), sorting and cutting at limit+1 unique
-      // rows — limit+1 per branch is enough because the
-      // first limit+1 of the total are among the first
-      // limit+1 of their value. So the `hasMore` hint below
-      // still holds as is.
-      // Every wrapper below (tag values, kind branches,
-      // byRest) picks ids first: the branches carry only
-      // (id, created_at), the cut happens on those, and the
-      // payload columns are read once, by primary key, for
-      // the limit+1 survivors. Carrying the assembled JSON
-      // through the UNION/GROUP BY/sort instead copied it
-      // per branch row and grouped over the blob: cold in
-      // process, kinds[1,6,7] limit 100 ~815 -> ~390 us
-      // (kinds[1] alone ~208), limit 500 ~3,988 -> ~1,572,
-      // two tag values limit 100 ~866-947 -> ~546-573
-      // (AOT before/after binaries alternated, sink
-      // identical, 2,000 kind-1 events, .tmp/bench_multi
-      // .dart). The gates run inside the branches exactly
-      // as before, so the picked ids are already gated and
-      // the outer join can only fetch those. Kind branches
-      // are disjoint (an event has one kind), so they need
-      // no GROUP BY at all.
+      // Several kinds or tag values: one branch per kind or
+      // value, each already ordered and cut at limit+1 —
+      // enough because the first limit+1 of the total are
+      // among the first limit+1 of their branch, so the
+      // `hasMore` hint below still holds as is. Up to
+      // _maxMergeBranches branches merge lazily in Dart
+      // (_mergeBranches): each branch is a cursor stepped
+      // only when its head wins, so the payload is
+      // assembled once, for the limit+1 survivors plus one
+      // head per branch, and neither the UNION sort nor
+      // the primary-key re-read of the survivors happens.
+      // The picked wrapper it replaces (branches carry
+      // (id, created_at), cut on those, payload read once
+      // by primary key) still cost about twice kinds[1]
+      // alone on a cold kinds[1,6,7] feed; merging every
+      // branch row in Dart instead assembled limit+1
+      // payloads per branch and lost when every kind was
+      // dense. Cold in process, before/after AOT binaries
+      // alternated, sink identical (.tmp/bench_multi.dart,
+      // 2,000 kind-1 events; dense variant with 2,000 of
+      // each of kinds 1/6/7): kinds[1,6,7] limit 100
+      // ~379-402 -> ~242-281 us sparse and ~469-493 ->
+      // ~300-343 dense, limit 500 ~1,524-1,621 ->
+      // ~996-1,111 sparse and ~2,190-2,216 -> ~1,120-1,137
+      // dense, two tag values limit 100 ~539-550 ->
+      // ~414-420. The gates run inside the
+      // branches exactly as before. Kind branches are
+      // disjoint (an event has one kind, Filter dedupes
+      // kinds), so they merge without dedup; tag branches
+      // dedup by id, an event carrying two accepted values
+      // coming once. More branches than the merge cap and
+      // the byRest path keep the picked wrapper: branches
+      // carry only (id, created_at), the cut happens on
+      // those, and the payload is read once, by primary
+      // key, for the survivors.
       String picked(String branches, {bool group = true}) =>
           'SELECT $cols FROM events JOIN ('
           'SELECT id, created_at FROM ($branches) '
@@ -1034,105 +1041,145 @@ class SqliteQueries {
           'ORDER BY created_at DESC, id ASC LIMIT ?) picked '
           'ON picked.id = events.id '
           'ORDER BY picked.created_at DESC, picked.id ASC';
-      final rows = (sqlQuery.terms.isEmpty
-              ? null
-              : _window.searchWindowRows(
-                  columns: columns,
-                  query: sqlQuery,
-                  gate: gate,
-                  gateParams: gateParams,
-                  groupGate: groupGate,
-                  groupGateParams: groupGateParams,
-                  limit: limit,
-                )) ??
-          (byRest
-              ? _prepared.selectPrepared(
-                  // CROSS JOIN: events first, so it enters
-                  // through the rest's index (kind/pubkey/PK)
-                  // and probes the driver by its primary key;
-                  // the other letters just as when walking
-                  // the tag. An event with two driver values
-                  // comes twice: GROUP BY id leaves it once,
-                  // sorting only the rest's candidates.
-                  picked('SELECT events.id AS id, '
-                      'events.created_at AS created_at FROM events '
-                      'CROSS JOIN event_tags '
-                      'ON event_tags.event_id = events.id '
-                      'AND event_tags.name = ? AND event_tags.value IN '
-                      '(${List.filled(tagValues.length, '?').join(', ')})'
-                      '${others!.joins} '
-                      'WHERE ${sqlQuery.whereWithoutTags} AND ${others.where} '
-                      'AND $gate AND $groupGate'),
+      final mergeKinds =
+          byKindBranches && sqlQuery.kindBranches.length <= _maxMergeBranches;
+      final mergeTags = !byRest &&
+          byBranches &&
+          tagValues.length > 1 &&
+          tagValues.length <= _maxMergeBranches;
+      final List<Row> rows = mergeKinds
+          ? _mergeBranches(
+              'SELECT $cols, events.created_at AS _merge_date '
+              'FROM events '
+              'WHERE ${sqlQuery.whereWithoutKinds} '
+              'AND kind = ? '
+              'AND $gate AND $groupGate '
+              'ORDER BY created_at DESC, id ASC '
+              'LIMIT ?',
+              [
+                for (final kind in sqlQuery.kindBranches)
                   [
-                    driver.$1,
-                    ...tagValues,
-                    ...others.paramsJoins,
-                    ...sqlQuery.paramsWithoutTags,
-                    ...others.whereParams,
+                    ...sqlQuery.paramsWithoutKinds,
+                    kind,
                     ...gateParams,
                     ...groupGateParams,
                     limit + 1,
                   ],
+              ],
+              limit: limit,
+              idOfRow: flat?.extraIdOf ?? (f) => f.columnAt(0) as String,
+              dedup: false,
+            )
+          : mergeTags
+              ? _mergeBranches(
+                  'SELECT $cols, event_tags.created_at AS _merge_date '
+                  'FROM $from '
+                  'WHERE $where AND $gate AND $groupGate '
+                  'ORDER BY $order LIMIT ?',
+                  [for (final value in tagValues) branchParams(value)],
+                  limit: limit,
+                  idOfRow: flat?.extraIdOf ?? (f) => f.columnAt(0) as String,
+                  dedup: true,
                 )
-              : byKindBranches
-                  ? _prepared.selectPrepared(
-                      picked(
-                          [
-                            for (final _ in sqlQuery.kindBranches)
-                              'SELECT * FROM (SELECT id, created_at '
-                                  'FROM events '
-                                  'WHERE ${sqlQuery.whereWithoutKinds} '
-                                  'AND kind = ? '
-                                  'AND $gate AND $groupGate '
-                                  'ORDER BY created_at DESC, id ASC '
-                                  'LIMIT ?)',
-                          ].join(' UNION ALL '),
-                          group: false),
-                      [
-                        for (final kind in sqlQuery.kindBranches) ...[
-                          ...sqlQuery.paramsWithoutKinds,
-                          kind,
-                          ...gateParams,
-                          ...groupGateParams,
-                          limit + 1,
-                        ],
-                        limit + 1,
-                      ],
-                    )
-                  : byBranches && tagValues.length > 1
+              : (sqlQuery.terms.isEmpty
+                      ? null
+                      : _window.searchWindowRows(
+                          columns: columns,
+                          query: sqlQuery,
+                          gate: gate,
+                          gateParams: gateParams,
+                          groupGate: groupGate,
+                          groupGateParams: groupGateParams,
+                          limit: limit,
+                        )) ??
+                  (byRest
                       ? _prepared.selectPrepared(
-                          picked([
-                            for (final _ in tagValues)
-                              'SELECT * FROM (SELECT '
-                                  'event_tags.event_id AS id, '
-                                  'event_tags.created_at AS created_at '
-                                  'FROM $from '
-                                  'WHERE $where AND $gate AND $groupGate '
-                                  'ORDER BY $order LIMIT ?)',
-                          ].join(' UNION ALL ')),
+                          // CROSS JOIN: events first, so it enters
+                          // through the rest's index (kind/pubkey/PK)
+                          // and probes the driver by its primary key;
+                          // the other letters just as when walking
+                          // the tag. An event with two driver values
+                          // comes twice: GROUP BY id leaves it once,
+                          // sorting only the rest's candidates.
+                          picked('SELECT events.id AS id, '
+                              'events.created_at AS created_at FROM events '
+                              'CROSS JOIN event_tags '
+                              'ON event_tags.event_id = events.id '
+                              'AND event_tags.name = ? AND event_tags.value IN '
+                              '(${List.filled(tagValues.length, '?').join(', ')})'
+                              '${others!.joins} '
+                              'WHERE ${sqlQuery.whereWithoutTags} AND ${others.where} '
+                              'AND $gate AND $groupGate'),
                           [
-                            for (final value in tagValues)
-                              ...branchParams(value),
+                            driver.$1,
+                            ...tagValues,
+                            ...others.paramsJoins,
+                            ...sqlQuery.paramsWithoutTags,
+                            ...others.whereParams,
+                            ...gateParams,
+                            ...groupGateParams,
                             limit + 1,
                           ],
                         )
-                      : _prepared.selectPrepared(
-                          'SELECT $cols FROM $from WHERE $where AND $gate '
-                          'AND $groupGate '
-                          '${matchFts == null ? '' : 'AND events_fts MATCH ? '}'
-                          'ORDER BY $order LIMIT ?',
-                          byBranches
-                              ? branchParams(tagValues.single)
-                              : [
-                                  ...sqlQuery.params,
+                      : byKindBranches
+                          ? _prepared.selectPrepared(
+                              picked(
+                                  [
+                                    for (final _ in sqlQuery.kindBranches)
+                                      'SELECT * FROM (SELECT id, created_at '
+                                          'FROM events '
+                                          'WHERE ${sqlQuery.whereWithoutKinds} '
+                                          'AND kind = ? '
+                                          'AND $gate AND $groupGate '
+                                          'ORDER BY created_at DESC, id ASC '
+                                          'LIMIT ?)',
+                                  ].join(' UNION ALL '),
+                                  group: false),
+                              [
+                                for (final kind in sqlQuery.kindBranches) ...[
+                                  ...sqlQuery.paramsWithoutKinds,
+                                  kind,
                                   ...gateParams,
                                   ...groupGateParams,
-                                  if (matchFts != null) matchFts,
-                                  if (matchFts == null)
-                                    ...sqlQuery.relevanceParams,
                                   limit + 1,
                                 ],
-                        ));
+                                limit + 1,
+                              ],
+                            )
+                          : byBranches && tagValues.length > 1
+                              ? _prepared.selectPrepared(
+                                  picked([
+                                    for (final _ in tagValues)
+                                      'SELECT * FROM (SELECT '
+                                          'event_tags.event_id AS id, '
+                                          'event_tags.created_at AS created_at '
+                                          'FROM $from '
+                                          'WHERE $where AND $gate AND $groupGate '
+                                          'ORDER BY $order LIMIT ?)',
+                                  ].join(' UNION ALL ')),
+                                  [
+                                    for (final value in tagValues)
+                                      ...branchParams(value),
+                                    limit + 1,
+                                  ],
+                                )
+                              : _prepared.selectPrepared(
+                                  'SELECT $cols FROM $from WHERE $where AND $gate '
+                                  'AND $groupGate '
+                                  '${matchFts == null ? '' : 'AND events_fts MATCH ? '}'
+                                  'ORDER BY $order LIMIT ?',
+                                  byBranches
+                                      ? branchParams(tagValues.single)
+                                      : [
+                                          ...sqlQuery.params,
+                                          ...gateParams,
+                                          ...groupGateParams,
+                                          if (matchFts != null) matchFts,
+                                          if (matchFts == null)
+                                            ...sqlQuery.relevanceParams,
+                                          limit + 1,
+                                        ],
+                                ));
       // One pass over the rows: the earliest expiration
       // (served rows and the extra one alike) and the
       // served rows themselves. A separate expiration
@@ -1173,5 +1220,91 @@ class SqliteQueries {
       hasMore = false;
     }
     return (events: output, hasMore: hasMore, minExpiration: minExpiration);
+  }
+
+  /// Branches merged lazily in Dart instead of by the
+  /// picked SQL wrapper: past this many, one head payload
+  /// per branch plus the per-row head scan stop paying
+  /// against the wrapper's sort and primary-key re-read,
+  /// and the wrapper keeps those shapes.
+  static const _maxMergeBranches = 16;
+
+  // K-way merge of branch cursors sharing one SQL shape
+  // (the kind or tag value is a parameter), each branch
+  // already ordered by created_at descending, id
+  // ascending and cut at limit+1 in SQL. A cursor is
+  // stepped only when its head is taken, so a branch
+  // whose rows all lose to newer ones costs its head
+  // alone and the payload columns are assembled for the
+  // limit+1 merged rows plus one head per branch, never
+  // limit+1 per branch. The merge key rides as the last
+  // selected column (`_merge_date`, the date the branch
+  // ordered by: events.created_at for kinds,
+  // event_tags.created_at for tag values, exactly the
+  // picked wrapper's ordering date); [idOfRow] reads the
+  // tie-break id from the row (the id column, or the
+  // assembled bytes on the slim shape). With [dedup] an
+  // id already merged is skipped without counting toward
+  // the cut, as the wrapper's GROUP BY id did; kind
+  // branches are disjoint and skip the set. Every
+  // statement is reset before returning, stepped or not,
+  // so no cursor holds a read snapshot into the next
+  // query. Returns at most limit+1 rows, the extra one
+  // behind the caller's `more` hint.
+  List<Row> _mergeBranches(String sql, List<List<Object?>> branchParams,
+      {required int limit,
+      required String Function(Row) idOfRow,
+      required bool dedup}) {
+    final statements = _prepared.branchStatements(sql, branchParams.length);
+    try {
+      final cursors = [
+        for (var i = 0; i < branchParams.length; i++)
+          statements[i].selectCursor(branchParams[i])
+      ];
+      // Head of each branch: (merge date, id, row), null
+      // once the branch is exhausted. The date is the
+      // last column; columnNames is reliable after the
+      // first step, which is also when a head exists.
+      (int, String, Row)? head(int i) {
+        final cursor = cursors[i];
+        if (!cursor.moveNext()) return null;
+        final row = cursor.current;
+        return (
+          row.columnAt(cursor.columnNames.length - 1) as int,
+          idOfRow(row),
+          row
+        );
+      }
+
+      final heads = [for (var i = 0; i < cursors.length; i++) head(i)];
+      final rows = <Row>[];
+      final seen = dedup ? <String>{} : null;
+      while (rows.length <= limit) {
+        var best = -1;
+        for (var i = 0; i < heads.length; i++) {
+          final h = heads[i];
+          if (h == null) continue;
+          if (best < 0) {
+            best = i;
+            continue;
+          }
+          final b = heads[best]!;
+          if (h.$1 > b.$1 || (h.$1 == b.$1 && h.$2.compareTo(b.$2) < 0)) {
+            best = i;
+          }
+        }
+        if (best < 0) break;
+        final taken = heads[best]!;
+        heads[best] = head(best);
+        if (seen == null || seen.add(taken.$2)) {
+          rows.add(taken.$3);
+        }
+      }
+      return rows;
+    } finally {
+      for (var i = 0; i < branchParams.length; i++) {
+        statements[i].reset();
+      }
+    }
   }
 }

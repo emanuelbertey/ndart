@@ -223,6 +223,57 @@ class PreparedStatements {
   void executePrepared(String sql, List<Object?> params) =>
       _cached(sql).execute(params);
 
+  // One prepared statement per branch slot for the lazy
+  // k-way branch merge (sqlite_queries.dart): the branches
+  // of one query share their SQL text (the kind or tag
+  // value is a parameter) but each needs its own statement,
+  // because their cursors advance interleaved and one
+  // statement holds one cursor. Keyed by SQL text like the
+  // SELECT cache, the list grows to the widest branch count
+  // seen for that shape and is reused whole; bounded by an
+  // eighth of the budget (branch shapes are few: kind/tag
+  // by gate and column variants) with the evicted lists
+  // closed. Eviction only happens while acquiring a list,
+  // never while its cursors run: acquisition and merge are
+  // synchronous in one isolate.
+  late final _branchSelects = CacheLruBytes<String, List<PreparedStatement>>(
+    byteBudget: config.preparedBytes ~/ 8,
+    estimateBytes: (sql, list) => sql.length + list.length * 1024 + 64,
+  );
+
+  /// At least [count] prepared statements for [sql], one per
+  /// branch slot, from the branch cache above. The caller
+  /// resets each statement it stepped before returning, so
+  /// the next merge starts clean.
+  List<PreparedStatement> branchStatements(String sql, int count) {
+    var list = _branchSelects[sql];
+    if (list == null) {
+      list = <PreparedStatement>[];
+      for (final (_, evicted) in _branchSelects.save(sql, list)) {
+        if (!identical(evicted, list)) {
+          for (final stmt in evicted) {
+            stmt.close();
+          }
+        }
+      }
+    }
+    if (list.length < count) {
+      while (list.length < count) {
+        list.add(_db.prepare(sql, persistent: true));
+      }
+      // Re-save so the byte estimate covers the grown list;
+      // the evicted are other shapes, never this list.
+      for (final (_, evicted) in _branchSelects.save(sql, list)) {
+        if (!identical(evicted, list)) {
+          for (final stmt in evicted) {
+            stmt.close();
+          }
+        }
+      }
+    }
+    return list;
+  }
+
   // Tag INSERT prepared per useful-tag count: the shape
   // repeats across events (2-5 typical tags) and building
   // + parsing the multi-row per event cost ~4-5 µs of the
@@ -350,5 +401,11 @@ class PreparedStatements {
       stmt.close();
     }
     _preparedSelects.clear();
+    for (final list in _branchSelects.values) {
+      for (final stmt in list) {
+        stmt.close();
+      }
+    }
+    _branchSelects.clear();
   }
 }
