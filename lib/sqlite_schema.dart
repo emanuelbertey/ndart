@@ -241,6 +241,27 @@ class SqliteSchema {
     _db.execute('PRAGMA user_version = 4');
   }
 
+  /// The pubkey index with `kind` as last column, once
+  /// (`user_version` 6). Author queries probe `kind IN (...)`
+  /// on every row of the author's range (REQ feeds and NIP-45
+  /// COUNT alike); without `kind` in the index each probe paid
+  /// a row lookup into the full event row, so counting one
+  /// prolific author's notes cost milliseconds and a
+  /// 100-author count made the planner walk the kind index
+  /// probing pubkeys the same way. Carrying `kind` keeps both
+  /// walks covering; the date order of the index is unchanged,
+  /// so author feeds still cut at the LIMIT with no sort.
+  void migratePubkeyKindIndex() {
+    final version = _db.select('PRAGMA user_version').first.values.first as int;
+    if (version >= 6) return;
+    _db.execute('''
+      DROP INDEX IF EXISTS idx_events_pubkey_created;
+      CREATE INDEX idx_events_pubkey_created
+        ON events(pubkey, created_at DESC, id ASC, expiration, kind);
+    ''');
+    _db.execute('PRAGMA user_version = 6');
+  }
+
   /// With [database] raw = true, backfills the `raw` column
   /// (pre-serialized event JSON) on databases from before
   /// it existed, once (`user_version` 5); with raw = false

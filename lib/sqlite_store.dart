@@ -275,6 +275,7 @@ class SqliteStore {
     schema.migrateTagDates();
     schema.migrateExpirationIndexes();
     schema.migrateRaw(enabled: store.config.databaseRaw);
+    schema.migratePubkeyKindIndex();
     schema.migrateSearch();
     // One-shot [database] vacuum = true: rebuild the file
     // once (after migrations, so pages they freed are
