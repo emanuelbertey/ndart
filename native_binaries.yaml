@@ -20,19 +20,19 @@ yyjson_version: 0.13.0
 binaries:
   linux-x64:
     url: https://github.com/emanuelbertey/ndart/releases/download/native-v1/libndart_native-linux-x64.so
-    sha256:
+    sha256: f0b60948830767afcb1a6dabb0e5a88994156fe353f8f763ebbf040448b99396
   linux-arm64:
     url: https://github.com/emanuelbertey/ndart/releases/download/native-v1/libndart_native-linux-arm64.so
-    sha256:
+    sha256: 4a142f7ea3f948f7b7b7dcc0a5a97de0e5eda6f35d3b5b71463222e6ed627b2b
   windows-x64:
     url: https://github.com/emanuelbertey/ndart/releases/download/native-v1/ndart_native-windows-x64.dll
-    sha256:
+    sha256: afcd3b4e9091bcea8b845eb9d182c6f543ffbfccc486b2589dc4b7bb43ae8c4f
   macos-arm64:
     url: https://github.com/emanuelbertey/ndart/releases/download/native-v1/libndart_native-macos-arm64.dylib
-    sha256:
+    sha256: 5a142c4201fba54038049b529d71229354da6de5fc7fa9352cf661fcb7f497ed
   macos-x64:
     url: https://github.com/emanuelbertey/ndart/releases/download/native-v1/libndart_native-macos-x64.dylib
-    sha256:
+    sha256: 1c55d53ab840b02224f48e6743df7f399ac5ec40a2a68155204f04baad879bf1
   android-arm64:
     url: https://github.com/emanuelbertey/ndart/releases/download/native-v1/libndart_native-android-arm64.so
-    sha256:
+    sha256: 6213aa0a81c5af20e81f602c2afa2a33e2b50145f130d34932469b5b0f51b50a
