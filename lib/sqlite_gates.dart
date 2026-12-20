@@ -342,19 +342,49 @@ class SqliteGates {
   /// on the connection, and materialized in a temporary table
   /// updated by difference (see the note on the fields above).
   /// Returns `1` (always true) when nothing is hidden.
+  ///
+  /// The fragment itself names no group: the ids travel
+  /// through the temporary table, so which of the three
+  /// constant fragments applies depends only on which sets
+  /// are non-empty, never on their content. It used to be
+  /// interpolated and joined fresh on every call — and this
+  /// runs on every REQ (the hot-cache lookup materializes
+  /// the table and discards the fragment, then the cold path
+  /// builds it again per filter) and every COUNT, even when
+  /// the hidden set had not changed. Distinct sets sharing
+  /// a fragment is safe precisely because the gate reads
+  /// the materialized table, which [_materializeHidden]
+  /// still updates by difference before any query runs.
   (String, List<Object?>) groupsGate(
       Set<String> messages, Set<String> metadata) {
     if (messages.isEmpty && metadata.isEmpty) return ('1', const []);
     _materializeHidden(messages, metadata);
-    String notExists(String tag, int type) =>
-        'NOT EXISTS (SELECT 1 FROM event_tags t '
-        'JOIN hidden_groups_tmp o ON o.id = t.value AND o.type = $type '
-        "WHERE t.event_id = events.id AND t.name = '$tag')";
-    final conditions = <String>[
-      if (messages.isNotEmpty) notExists('h', 0),
-      if (metadata.isNotEmpty)
-        '(kind NOT BETWEEN 39000 AND 39005 OR ${notExists('d', 1)})',
-    ];
-    return (conditions.join(' AND '), const []);
+    if (metadata.isEmpty) return _messagesGate;
+    if (messages.isEmpty) return _metadataGate;
+    return _bothGate;
   }
+
+  static const _messagesGate = (
+    'NOT EXISTS (SELECT 1 FROM event_tags t '
+        'JOIN hidden_groups_tmp o ON o.id = t.value AND o.type = 0 '
+        "WHERE t.event_id = events.id AND t.name = 'h')",
+    <Object?>[]
+  );
+  static const _metadataGate = (
+    '(kind NOT BETWEEN 39000 AND 39005 OR '
+        'NOT EXISTS (SELECT 1 FROM event_tags t '
+        'JOIN hidden_groups_tmp o ON o.id = t.value AND o.type = 1 '
+        "WHERE t.event_id = events.id AND t.name = 'd'))",
+    <Object?>[]
+  );
+  static const _bothGate = (
+    'NOT EXISTS (SELECT 1 FROM event_tags t '
+        'JOIN hidden_groups_tmp o ON o.id = t.value AND o.type = 0 '
+        "WHERE t.event_id = events.id AND t.name = 'h') AND "
+        '(kind NOT BETWEEN 39000 AND 39005 OR '
+        'NOT EXISTS (SELECT 1 FROM event_tags t '
+        'JOIN hidden_groups_tmp o ON o.id = t.value AND o.type = 1 '
+        "WHERE t.event_id = events.id AND t.name = 'd'))",
+    <Object?>[]
+  );
 }
