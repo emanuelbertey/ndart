@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Cuckoo filters in RAM for known event ids and banned
+  pubkeys (`[cache] cuckoo_mb = 8`, split evenly): 16-bit
+  fingerprints in buckets of 4, keyed by the id/pubkey
+  bytes themselves with no re-hashing. No match means
+  definitely absent, so new events skip the SQLite
+  duplicate check and non-banned pubkeys skip the set
+  lookup; a match verifies exactly as before, so a
+  false positive (~0.005% measured) never rejects a new
+  event or bans anyone, and a banned pubkey never
+  escapes. Filled from the database on first use, kept
+  current on save/ban/unban; a saturated filter matches
+  everything and behavior degrades to the database.
+
 - One-shot startup VACUUM: `[database] vacuum = true`
   (Spanish alias `vaciar`, default false) rebuilds the
   database file once at startup, after migrations, to

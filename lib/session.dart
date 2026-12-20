@@ -75,7 +75,8 @@ class Session {
         outputQueueCap =
             outputQueueCap ?? (config ?? RelayConfig.current).outputQueueBytes,
         globalGroupCache = groupCacheFor(store, config ?? RelayConfig.current),
-        management = Management(store.db, store.prepared),
+        management =
+            Management(store.db, store.prepared, config ?? RelayConfig.current),
         verificationPool = VerificationPool(
             workers: verificationWorkers, queueCap: verificationQueueCap),
         readerPool = ReaderPool(store,

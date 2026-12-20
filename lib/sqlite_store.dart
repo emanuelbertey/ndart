@@ -33,6 +33,7 @@ import 'sqlite_gates.dart';
 import 'relay_config.dart';
 import 'sqlite_pragmas.dart';
 import 'sqlite_prepared.dart';
+import 'cuckoo_filter.dart';
 import 'search_window.dart';
 
 /// SQLite-backed event store. Open it with
@@ -91,7 +92,30 @@ class SqliteStore {
   /// banco/bench_duplicado.py (10 connections x 50
   /// duplicates): 699 duplicates/s re-verifying, 4,340/s
   /// with the shortcut.
+  // Cuckoo filter of stored event ids (cuckoo_filter.dart),
+  // built lazily from the table on first duplicate check
+  // and kept current on save. No match means the id is
+  // definitely not stored, so the duplicate checks below
+  // skip SQLite entirely for new events; a match verifies
+  // in SQLite as before, so a false positive never rejects
+  // or shortcuts a new event. Deletions do not remove from
+  // the filter: a stale match only costs the exact check.
+  // If it saturates, mightContain answers true for all and
+  // behavior is exactly the pre-filter one.
+  CuckooFilter? _knownIds;
+
+  CuckooFilter _ids() {
+    final existing = _knownIds;
+    if (existing != null) return existing;
+    final filter = CuckooFilter(bytesBudget: config.cuckooBytes);
+    for (final row in _db.select('SELECT id FROM events')) {
+      filter.add(row['id'] as String);
+    }
+    return _knownIds = filter;
+  }
+
   bool alreadyStoredWithSignature(String id, String sig) =>
+      _ids().mightContain(id) &&
       _prepared.existsWithSignature.select([id, sig]).isNotEmpty;
 
   /// True when [e] is exactly the event already stored
@@ -110,6 +134,7 @@ class SqliteStore {
   /// takes this shortcut: it goes through full validation,
   /// where the hash does not match and it is rejected.
   bool isExactDuplicate(Event e) {
+    if (!_ids().mightContain(e.id)) return false;
     final filas = _prepared.rowById.select([e.id]);
     if (filas.isEmpty) return false;
     final f = filas.first;
@@ -247,7 +272,11 @@ class SqliteStore {
   /// True when the event was stored, false when it
   /// already existed or a newer replaceable/addressable
   /// event superseded it (NIP-01).
-  bool save(Event e) => _storage.save(e);
+  bool save(Event e) {
+    final stored = _storage.save(e);
+    if (stored) _knownIds?.add(e.id);
+    return stored;
+  }
 
   /// NIP-09: true when the author already asked
   /// for this event to be deleted.

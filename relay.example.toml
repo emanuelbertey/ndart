@@ -56,13 +56,14 @@ private = true
 # Each cache has ITS OWN budget in MB with LRU eviction by
 # estimated bytes: when it fills up, the oldest entries leave.
 # Filling one cache does not evict from another. The defaults
-# add up to 464 MB of shared caches (not counting the output
+# add up to 504 MB of shared caches (not counting the output
 # queue, which is per connection): lowering everything to
 # ~128 MB or raising it to gigabytes is editing these numbers.
 verification_mb = 32   # signatures (1/2) + delegation tokens (1/4) + pubkey points/isolate (1/4)
 groups_mb = 128        # NIP-29 group states (3/4) + hidden sets (1/4), global
 counts_mb = 16         # exact NIP-45 counts
 queries_mb = 32        # hot REQ results, invalidated by any write
+cuckoo_mb = 8          # cuckoo filters: known event ids + banned pubkeys
 prepared_mb = 16       # prepared SQLite statements (SELECTs + tag INSERTs)
 output_queue_mb = 16   # output queue PER connection (slow consumers get cut)
 sqlite_mb = 256        # SQLite page cache (PRAGMA cache_size)

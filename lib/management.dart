@@ -12,6 +12,8 @@ library;
 import 'package:sqlite3/sqlite3.dart';
 
 import 'sqlite_prepared.dart';
+import 'cuckoo_filter.dart';
+import 'relay_config.dart';
 
 /// Persistent relay management state stored in SQLite.
 ///
@@ -39,7 +41,8 @@ class Management {
   /// (.tmp/bench_mgmt0556.dart, same setup): isMember hit
   /// ~6.9 -> ~4.3 us, absent ~6.3 -> ~3.8 us, addMember
   /// ~6.0 -> ~4.0 us, 1,000-row list load ~544 -> ~520 us.
-  Management(this._db, this._prepared) {
+  Management(this._db, this._prepared, [RelayConfig? config])
+      : _config = config ?? RelayConfig.current {
     _db.execute('''
       CREATE TABLE IF NOT EXISTS gestion (
         tipo TEXT NOT NULL, clave TEXT NOT NULL, razon TEXT NOT NULL DEFAULT '',
@@ -58,6 +61,27 @@ class Management {
   }
   final Database _db;
   final PreparedStatements _prepared;
+  final RelayConfig _config;
+
+  // Cuckoo filter of banned pubkeys (cuckoo_filter.dart),
+  // built with the banpubkey list cache and kept current
+  // on ban/unban. has('banpubkey', ...) runs on every
+  // event: no match means definitely not banned and the
+  // set lookup is skipped; a match verifies in the set,
+  // so a false positive never bans anyone and a banned
+  // pubkey never escapes (no false negatives; a saturated
+  // filter matches everything and the set decides).
+  CuckooFilter? _bannedFilter;
+
+  CuckooFilter _banned() {
+    final existing = _bannedFilter;
+    if (existing != null) return existing;
+    final filter = CuckooFilter(bytesBudget: _config.cuckooBytes);
+    for (final pubkey in _list('banpubkey')) {
+      filter.add(pubkey);
+    }
+    return _bannedFilter = filter;
+  }
 
   // In-memory cache of the lists and the vanish records: the
   // EVENT handler checks banpubkey/banevent/disallowkind/
@@ -94,7 +118,11 @@ class Management {
         'INSERT INTO gestion (tipo, clave, razon) VALUES (?, ?, ?) '
         'ON CONFLICT(tipo, clave) DO UPDATE SET razon = excluded.razon',
         [type, key, reason]);
-    _listCaches[type]?.add(key);
+    if (type == 'banpubkey' && (_listCaches[type]?.add(key) ?? false)) {
+      _bannedFilter?.add(key);
+    } else {
+      _listCaches[type]?.add(key);
+    }
   }
 
   /// Adds [key] to the list named [type] only when absent,
@@ -107,7 +135,11 @@ class Management {
         'INSERT OR IGNORE INTO gestion (tipo, clave, razon) '
         'VALUES (?, ?, ?)',
         [type, key, reason]);
-    _listCaches[type]?.add(key);
+    if (type == 'banpubkey' && (_listCaches[type]?.add(key) ?? false)) {
+      _bannedFilter?.add(key);
+    } else {
+      _listCaches[type]?.add(key);
+    }
   }
 
   /// Removes [key] from the list named [type]; removing
@@ -115,12 +147,18 @@ class Management {
   void removeFromList(String type, String key) {
     _prepared.executePrepared(
         'DELETE FROM gestion WHERE tipo = ? AND clave = ?', [type, key]);
-    _listCaches[type]?.remove(key);
+    if (type == 'banpubkey' && (_listCaches[type]?.remove(key) ?? false)) {
+      _bannedFilter?.remove(key);
+    } else {
+      _listCaches[type]?.remove(key);
+    }
   }
 
   /// Whether [key] is on the list named [type]. Served
   /// from the in-memory cache: this runs on every event.
-  bool has(String type, String key) => _list(type).contains(key);
+  bool has(String type, String key) => type == 'banpubkey'
+      ? _banned().mightContain(key) && _list(type).contains(key)
+      : _list(type).contains(key);
 
   /// Every entry of the list named [type], ordered by
   /// key, as maps with [field] holding the key and
