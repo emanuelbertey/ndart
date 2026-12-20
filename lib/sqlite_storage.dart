@@ -73,6 +73,13 @@ class SqliteStorage {
     final stored = List<bool>.filled(events.length, false);
     final errors = List<Object?>.filled(events.length, null);
     final expirations = <int?>[];
+    // Tag rows of the whole batch go in as a few multi-row
+    // INSERTs after the event rows (sqlite_prepared.dart);
+    // events a later coordinate winner deletes are skipped
+    // there, as if inserted and deleted.
+    final storedEvents =
+        <({String id, int createdAt, List<List<String>> tags})>[];
+    final deletedIds = <String>{};
     _prepared.begin.execute();
     try {
       for (var i = 0; i < events.length; i++) {
@@ -80,7 +87,12 @@ class SqliteStorage {
         final expiration = Expiration.fromEvent(e);
         _prepared.savepoint.execute();
         try {
-          stored[i] = !expiration.expired && _saveInTransaction(e, expiration);
+          stored[i] = !expiration.expired &&
+              _saveInTransaction(e, expiration,
+                  deferTags: true, deletedIds: deletedIds);
+          if (stored[i]) {
+            storedEvents.add((id: e.id, createdAt: e.createdAt, tags: e.tags));
+          }
           _prepared.releaseSavepoint.execute();
         } catch (error) {
           _prepared.rollbackSavepoint.execute();
@@ -89,6 +101,7 @@ class SqliteStorage {
         }
         expirations.add(stored[i] ? expiration.timestamp : null);
       }
+      _prepared.indexTagsBatch(storedEvents, deletedIds);
       _prepared.commit.execute();
     } catch (_) {
       _prepared.rollback.execute();
@@ -107,7 +120,8 @@ class SqliteStorage {
   /// (or another process) writing the same id first is
   /// seen, coordinate losers are deleted, then the row and
   /// its tag index go in.
-  bool _saveInTransaction(Event e, Expiration expiration) {
+  bool _saveInTransaction(Event e, Expiration expiration,
+      {bool deferTags = false, Set<String>? deletedIds}) {
     if (_prepared.exists.select([e.id]).isNotEmpty) return false;
     if (_deletions.isDeleted(e)) return false;
     if (e.isReplaceable || e.isAddressable) {
@@ -124,6 +138,7 @@ class SqliteStorage {
             (otherCreatedAt == e.createdAt && otherId.compareTo(e.id) < 0);
         if (otherWins) return false;
         _prepared.deleteEvent(otherId);
+        deletedIds?.add(otherId);
       }
     }
     final tagsJson = e.tagsJson();
@@ -148,7 +163,7 @@ class SqliteStorage {
         e.sig,
       ],
     ]);
-    _prepared.indexTags(e.id, e.createdAt, e.tags);
+    if (!deferTags) _prepared.indexTags(e.id, e.createdAt, e.tags);
     return true;
   }
 }

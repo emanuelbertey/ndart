@@ -399,32 +399,36 @@ class PreparedStatements {
   /// search is case-insensitive. The stored event keeps
   /// its signed tags untouched.
   void indexTags(String eventId, int createdAt, List<List<String>> tags) {
-    // Deduplicated by (name, value): the event_tags primary
-    // key already dropped repeats via INSERT OR IGNORE, but
-    // the whole multi-row statement was still built and run
-    // row by row — a note with 2,000 identical ['e','x'] tags
-    // (it fits the message cap) cost 6.6-11.5 ms to store
-    // on the main thread against about 2.3 ms for an honest
-    // 2-tag note, almost all of it inserting 1,999 rows the
-    // key then threw away; deduplicated it drops to about
-    // 3.8 ms (what remains is serializing and storing the
-    // event's 2,000 tags). The stored set is the same; only
-    // paying for the discard stops.
-    //
-    // The bound parameters are built directly, deduplicating
-    // against them: hashing a (name, value) record into a set
-    // and then flattening a separate useful list cost more
-    // than the scan for the usual tag counts, and `t` values
-    // were lowercased twice. Past 24 useful tags the scan
-    // would turn quadratic on distinct values, so a set
-    // takes over there. Measured AOT with alternating rounds
-    // (external bench, preparation only, no
-    // SQL): 3 tags ~0.42 -> ~0.24 µs, 20 tags ~3.7 -> ~2.3 µs,
-    // 100 duplicates ~6.7 -> ~3.6 µs, 100 distinct ~18.2 ->
-    // ~16.5 µs and 500 distinct ~84 -> ~69 µs. The rows
-    // inserted, their order and the lowercasing are exactly
-    // as before (the repeated-tags test).
     final params = <Object?>[];
+    _tagParams(params, eventId, createdAt, tags);
+    _insertTagRows(params);
+  }
+
+  /// Indexes the tags of a whole write batch in a few
+  /// multi-row INSERTs (chunks of 1,000 rows) instead of
+  /// one statement per event: a 1,000-event frame of gift
+  /// wraps carries ~1,000 tag rows, and per-event
+  /// statements paid the FFI/statement overhead 1,000
+  /// times. [deletedIds] are events a later replaceable
+  /// in the same batch removed: their rows are skipped,
+  /// exactly as if they had been inserted and deleted.
+  void indexTagsBatch(
+      List<({String id, int createdAt, List<List<String>> tags})> events,
+      Set<String> deletedIds) {
+    final params = <Object?>[];
+    for (final e in events) {
+      if (deletedIds.contains(e.id)) continue;
+      _tagParams(params, e.id, e.createdAt, e.tags);
+    }
+    _insertTagRows(params);
+  }
+
+  /// Appends the deduplicated single-letter tag rows of
+  /// one event to [params] (see [indexTags] history in
+  /// git: deduplication and `t` lowercasing are unchanged).
+  void _tagParams(List<Object?> params, String eventId, int createdAt,
+      List<List<String>> tags) {
+    final start = params.length;
     Set<(String, String)>? seen;
     for (final t in tags) {
       if (t.length < 2 || t[0].length != 1) continue;
@@ -435,16 +439,16 @@ class PreparedStatements {
         if (!set.add((name, value))) continue;
       } else {
         var duplicate = false;
-        for (var i = 1; i < params.length; i += 4) {
+        for (var i = start + 1; i < params.length; i += 4) {
           if (params[i] == name && params[i + 1] == value) {
             duplicate = true;
             break;
           }
         }
         if (duplicate) continue;
-        if (params.length >= 24 * 4) {
+        if (params.length - start >= 24 * 4) {
           seen = <(String, String)>{
-            for (var i = 1; i < params.length; i += 4)
+            for (var i = start + 1; i < params.length; i += 4)
               (params[i] as String, params[i + 1] as String),
             (name, value),
           };
@@ -455,20 +459,32 @@ class PreparedStatements {
       params.add(value);
       params.add(createdAt);
     }
-    if (params.isEmpty) return;
-    final count = params.length ~/ 4;
-    var stmt = _tagInsertsByCount[count];
-    if (stmt == null) {
-      stmt = _db.prepare(
-          'INSERT OR IGNORE INTO event_tags '
-          '(event_id, name, value, created_at) VALUES '
-          '${List.filled(count, '(?, ?, ?, ?)').join(', ')}',
-          persistent: true);
-      for (final (_, evicted) in _tagInsertsByCount.save(count, stmt)) {
-        evicted.close();
+  }
+
+  /// Runs the multi-row tag INSERT for [params] in chunks
+  /// of 1,000 rows (4,000 bound parameters, well under
+  /// SQLite's limit), reusing the prepared statement per
+  /// chunk size.
+  void _insertTagRows(List<Object?> params) {
+    const chunkRows = 1000;
+    for (var offset = 0; offset < params.length; offset += chunkRows * 4) {
+      final end = offset + chunkRows * 4 > params.length
+          ? params.length
+          : offset + chunkRows * 4;
+      final count = (end - offset) ~/ 4;
+      var stmt = _tagInsertsByCount[count];
+      if (stmt == null) {
+        stmt = _db.prepare(
+            'INSERT OR IGNORE INTO event_tags '
+            '(event_id, name, value, created_at) VALUES '
+            '${List.filled(count, '(?, ?, ?, ?)').join(', ')}',
+            persistent: true);
+        for (final (_, evicted) in _tagInsertsByCount.save(count, stmt)) {
+          evicted.close();
+        }
       }
+      stmt.execute(params.sublist(offset, end));
     }
-    stmt.execute(params);
   }
 
   /// Deletes an event and its indexed tags by [id], through

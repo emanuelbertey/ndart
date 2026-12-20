@@ -174,4 +174,48 @@ void main() {
     expect(defaults.writeBatchMax, 1000);
     expect(jsonEncode(custom.writeFrameMs), '10');
   });
+
+  test('batch tags: multi-row insert, coordinate loser tags gone', () {
+    final dir = Directory.systemTemp.createTempSync('write_batch_tags');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+    final keys = NostrKeys.generate();
+    final v1 = Event.create(keys,
+        kind: 0,
+        content: '{}',
+        tags: [
+          ['t', 'viejo'],
+          ['t', 'comun']
+        ],
+        createdAt: 1700000000);
+    final v2 = Event.create(keys,
+        kind: 0,
+        content: '{}',
+        tags: [
+          ['t', 'nuevo'],
+          ['t', 'comun']
+        ],
+        createdAt: 1700000010);
+    final note = Event.create(keys,
+        kind: 1,
+        content: 'hola',
+        tags: [
+          ['t', 'comun']
+        ],
+        createdAt: 1700000020);
+    final result = store.saveBatch([v1, note, v2]);
+    expect(result.stored, [true, true, true]);
+    int countTag(String value) => store.count([
+          Filter({
+            '#t': [value]
+          })
+        ]);
+    // v1 lost its coordinate to v2 in the same batch: its
+    // exclusive tag must not survive the multi-row insert,
+    // and the shared tag counts v2 + note, not v1.
+    expect(countTag('viejo'), 0);
+    expect(countTag('nuevo'), 1);
+    expect(countTag('comun'), 2);
+  });
 }
