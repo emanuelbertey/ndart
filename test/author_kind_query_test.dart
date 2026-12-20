@@ -352,6 +352,89 @@ void main() {
     expect([for (final e in byIdsNonHex.events) e.id],
         [for (final e in byIdsBig.events) e.id]);
     expect(byIdsNonHex.hasMore, isTrue);
+
+    // Many exact authors pick through json_each over a
+    // hand-joined JSON array (sqlite_queries.dart), like
+    // the ids: the three seeded authors among dozens of
+    // absent ones, kinds and since/until riding the
+    // inner query, the DM hidden from anonymous and
+    // served to its recipient, and a 64-char non-hex
+    // author (quote included) keeping the IN picked path
+    // instead of breaking the array literal -- same
+    // rows, order and hint either way.
+    final manyAuthors = [
+      ...authors,
+      for (var i = 0; i < 67; i++) hexOf('absent-author-$i'),
+    ];
+    final byManyAuthors = store.queryBytesWithMore([
+      Filter({
+        'authors': manyAuthors,
+        'kinds': [1],
+        'limit': 100
+      })
+    ]);
+    expect([
+      for (final e in byManyAuthors.events) e.id
+    ], [
+      for (final e
+          in expected((e) => authors.contains(e.pubkey) && e.kind == 1, 100))
+        e.id
+    ]);
+    expect(byManyAuthors.hasMore, isTrue);
+    final byManyAuthorsWindow = store.queryBytesWithMore([
+      Filter({
+        'authors': manyAuthors,
+        'since': 1700000010,
+        'until': 1700000040,
+        'limit': 10
+      })
+    ]);
+    expect([
+      for (final e in byManyAuthorsWindow.events) e.id
+    ], [
+      for (final e in expected(
+          (e) =>
+              authors.contains(e.pubkey) &&
+              e.kind == 1 &&
+              e.createdAt >= 1700000010 &&
+              e.createdAt <= 1700000040,
+          10))
+        e.id
+    ]);
+    expect(byManyAuthorsWindow.hasMore, isTrue);
+    expect(
+        store.queryBytesWithMore([
+          Filter({
+            'authors': manyAuthors,
+            'kinds': [4],
+            'limit': 10
+          })
+        ]).events,
+        isEmpty);
+    expect([
+      for (final e in store.queryBytesWithMore([
+        Filter({
+          'authors': manyAuthors,
+          'kinds': [4],
+          'limit': 10
+        })
+      ], authenticated: {
+        hexOf('author-1')
+      }).events)
+        e.id
+    ], [
+      dm.id
+    ]);
+    final byManyAuthorsNonHex = store.queryBytesWithMore([
+      Filter({
+        'authors': [...manyAuthors, '"${'z' * 63}'],
+        'kinds': [1],
+        'limit': 100
+      })
+    ]);
+    expect([for (final e in byManyAuthorsNonHex.events) e.id],
+        [for (final e in byManyAuthors.events) e.id]);
+    expect(byManyAuthorsNonHex.hasMore, isTrue);
   });
 
   // One author with several kinds walks the pubkey index

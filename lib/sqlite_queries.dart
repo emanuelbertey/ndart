@@ -1153,6 +1153,43 @@ class SqliteQueries {
           filter.ids!.every(_isHex64);
       final wantIds =
           idsPicked ? filter.ids!.toSet().toList() : const <String>[];
+      // Many exact authors pick through json_each too,
+      // like the ids above: the picked inner query's
+      // `pubkey IN (?, ...)` binds every author through
+      // the FFI and materializes the list into an
+      // ephemeral B-tree before probing the pubkey index
+      // per author, which is most of the reply when the
+      // followed accounts are mostly absent from this
+      // relay (the usual follow-list shape), while
+      // json_each binds once and its rows probe the
+      // index directly under CROSS JOIN. Present authors
+      // pay the same index walk and sort either way.
+      // The filter deduplicates authors at construction,
+      // so no author probes twice; a non-hex author (the
+      // array literal is hand-joined, as for ids), an
+      // empty or oversized kinds list and fewer than 64
+      // authors keep the IN picked path below, same
+      // rows either way. Measured cold in process,
+      // 20,000 kind-1 events over 1,000 authors,
+      // before/after AOT binaries alternated x3, sink
+      // identical (.tmp/bench_authors.dart, one unique
+      // absent author per query): authors 100 limit 100
+      // ~981-1,002 -> ~914-936 us/query, kinds[1]
+      // ~929-942 -> ~851-882, authors 500 ~2,828-2,848
+      // -> ~2,765-2,849, kinds[1] ~2,726-2,796 ->
+      // ~2,656-2,679, authors 1,000 ~5,287-5,338 ->
+      // ~5,238-5,276, kinds[1] ~5,087-5,158 ->
+      // ~4,982-5,026, authors 1,000 absent
+      // ~4,026-4,134 -> ~3,546-3,645; latest_100
+      // control unchanged. A per-author cursor merge
+      // and a date-index walk were measured first and
+      // lost (cursor setup per author; the walk scans
+      // the whole table when the authors are absent).
+      final authorsPicked = authorsByIndex &&
+          (filter.authors?.length ?? 0) >= 64 &&
+          (filter.kinds == null ||
+              (filter.kinds!.isNotEmpty && filter.kinds!.length <= 128)) &&
+          filter.authors!.every(_isHex64);
       final byPicked =
           (authorsByIndex && (filter.authors?.length ?? 0) >= 2) || idsPicked;
       // The column shape for this filter, now that the
@@ -1551,42 +1588,91 @@ class SqliteQueries {
                                         limit + 1,
                                       ],
                                     )
-                                  : byPicked
+                                  : authorsPicked
                                       ? _prepared.selectPrepared(
-                                          'SELECT $cols FROM events JOIN '
-                                          '(SELECT id, created_at FROM $from '
-                                          'WHERE $where AND $gate '
-                                          'AND $groupGate '
-                                          'ORDER BY created_at DESC, id ASC '
+                                          'SELECT $cols FROM '
+                                          '(SELECT events.id AS id, '
+                                          'events.created_at AS created_at '
+                                          // The subquery renames the
+                                          // value, as for ids: the
+                                          // gates' unqualified id,
+                                          // kind and pubkey then
+                                          // name events alone.
+                                          'FROM (SELECT value AS wpk '
+                                          'FROM json_each(?)) want '
+                                          'CROSS JOIN events '
+                                          'INDEXED BY '
+                                          'idx_events_pubkey_created '
+                                          'ON events.pubkey = want.wpk '
+                                          'WHERE (+events.expiration '
+                                          'IS NULL OR '
+                                          'events.expiration >= ?)'
+                                          '${filter.kinds == null ? '' : ' AND events.kind IN (${List.filled(filter.kinds!.length, '?').join(', ')})'}'
+                                          '${filter.since == null ? '' : ' AND events.created_at >= ?'}'
+                                          '${filter.until == null ? '' : ' AND events.created_at <= ?'} '
+                                          'AND $gate AND $groupGate '
+                                          'ORDER BY events.created_at '
+                                          'DESC, events.id ASC '
                                           'LIMIT ?) picked '
+                                          'CROSS JOIN events '
                                           'ON picked.id = events.id '
-                                          'ORDER BY picked.created_at DESC, '
-                                          'picked.id ASC',
+                                          'ORDER BY picked.created_at '
+                                          'DESC, picked.id ASC',
                                           [
-                                            ...sqlQuery.params,
+                                            // Hand-joined JSON array
+                                            // of hex64 authors (see
+                                            // authorsPicked above).
+                                            '["${filter.authors!.join('","')}"]',
+                                            sqlQuery.params.first,
+                                            if (filter.kinds != null)
+                                              ...filter.kinds!,
+                                            if (filter.since != null)
+                                              filter.since,
+                                            if (filter.until != null)
+                                              filter.until,
                                             ...gateParams,
                                             ...groupGateParams,
                                             limit + 1,
                                           ],
                                         )
-                                      : _prepared.selectPrepared(
-                                          'SELECT $cols FROM $from WHERE $where AND $gate '
-                                          'AND $groupGate '
-                                          '${matchFts == null ? '' : 'AND events_fts MATCH ? '}'
-                                          'ORDER BY $order LIMIT ?',
-                                          byBranches
-                                              ? branchParams(tagValues.single)
-                                              : [
-                                                  ...sqlQuery.params,
-                                                  ...gateParams,
-                                                  ...groupGateParams,
-                                                  if (matchFts != null)
-                                                    matchFts,
-                                                  if (matchFts == null)
-                                                    ...sqlQuery.relevanceParams,
-                                                  limit + 1,
-                                                ],
-                                        ));
+                                      : byPicked
+                                          ? _prepared.selectPrepared(
+                                              'SELECT $cols FROM events JOIN '
+                                              '(SELECT id, created_at FROM $from '
+                                              'WHERE $where AND $gate '
+                                              'AND $groupGate '
+                                              'ORDER BY created_at DESC, id ASC '
+                                              'LIMIT ?) picked '
+                                              'ON picked.id = events.id '
+                                              'ORDER BY picked.created_at DESC, '
+                                              'picked.id ASC',
+                                              [
+                                                ...sqlQuery.params,
+                                                ...gateParams,
+                                                ...groupGateParams,
+                                                limit + 1,
+                                              ],
+                                            )
+                                          : _prepared.selectPrepared(
+                                              'SELECT $cols FROM $from WHERE $where AND $gate '
+                                              'AND $groupGate '
+                                              '${matchFts == null ? '' : 'AND events_fts MATCH ? '}'
+                                              'ORDER BY $order LIMIT ?',
+                                              byBranches
+                                                  ? branchParams(
+                                                      tagValues.single)
+                                                  : [
+                                                      ...sqlQuery.params,
+                                                      ...gateParams,
+                                                      ...groupGateParams,
+                                                      if (matchFts != null)
+                                                        matchFts,
+                                                      if (matchFts == null)
+                                                        ...sqlQuery
+                                                            .relevanceParams,
+                                                      limit + 1,
+                                                    ],
+                                            ));
       // One pass over the rows: the earliest expiration
       // (served rows and the extra one alike) and the
       // served rows themselves. A separate expiration
