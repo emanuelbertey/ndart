@@ -40,6 +40,36 @@ class PreparedStatements {
   PreparedStatement? _stmtRollback;
   PreparedStatement? _stmtDeleteTags;
   PreparedStatement? _stmtDeleteEvent;
+  PreparedStatement? _stmtGeneration;
+
+  /// The database generation the result caches validate
+  /// against: (total_changes, data_version). total_changes
+  /// counts every write on this connection and data_version
+  /// changes when another connection writes, so any write
+  /// anywhere invalidates a cached reply or count. Read in
+  /// one prepared SELECT through the pragma table-valued
+  /// function and a cursor instead of two materialized
+  /// ResultSets (`SELECT total_changes()` plus
+  /// `PRAGMA data_version`): every hot-cache hit and count
+  /// paid both, ~4.3 us of the ~13.5 us repeated
+  /// latest_1/miss hit, against ~3.3 us combined
+  /// (.tmp/bench_hit.dart, AOT). Same two values, same
+  /// invalidation.
+  (int, int) generation() {
+    final stmt = _stmtGeneration ??= _db.prepare(
+        'SELECT total_changes(), '
+        '(SELECT data_version FROM pragma_data_version())',
+        persistent: true);
+    final cursor = stmt.selectCursor();
+    cursor.moveNext();
+    final row = cursor.current;
+    final generation = (row.columnAt(0) as int, row.columnAt(1) as int);
+    // Exhaust the cursor so the statement resets: left
+    // active it holds a read snapshot and the next
+    // BEGIN IMMEDIATE fails with SQLITE_BUSY_SNAPSHOT.
+    cursor.moveNext();
+    return generation;
+  }
 
   // Prepared BEGIN/COMMIT/ROLLBACK: `save` ran them with
   // `_db.execute`, which re-parses the SQL on every new

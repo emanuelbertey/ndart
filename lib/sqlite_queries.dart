@@ -3,7 +3,6 @@
 /// `more` hint without counting everything.
 library;
 
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:sqlite3/sqlite3.dart';
@@ -101,16 +100,96 @@ class SqliteQueries {
         key.length + v.bytesTotal + v.events.length * 80 + 64,
   );
 
-  (int, int) _generation() => (
-        _prepared
-            .selectPrepared('SELECT total_changes() AS t', const [])
-            .first
-            .columnAt(0) as int,
-        _prepared
-            .selectPrepared('PRAGMA data_version', const [])
-            .first
-            .columnAt(0) as int,
-      );
+  (int, int) _generation() => _prepared.generation();
+
+  // Hot-cache key built by hand with length prefixes
+  // instead of jsonEncode over nested lists: the encoding
+  // is uniquely parseable (every list carries its count,
+  // every string its length, integers are comma/semicolon
+  // terminated, null is '-'), so distinct filter/gate sets
+  // never share a key, and the same set always builds the
+  // same key (tag letters and gate sets sorted, as before;
+  // a set of at most one needs no sort). Every hit paid
+  // the jsonEncode, ~1.6-2.8 us of the ~13.5 us repeated
+  // latest_1/miss hit, against ~0.6-0.8 us by hand
+  // (.tmp/bench_hit.dart, AOT).
+  static String _hotKey(List<Filter> filters, Set<String> authenticated,
+      Set<String> hideGroups, Set<String> hideGroupMetadata) {
+    final b = StringBuffer();
+    void strings(List<String>? xs) {
+      if (xs == null) {
+        b.write('-');
+        return;
+      }
+      b
+        ..write(xs.length)
+        ..write(':');
+      for (final x in xs) {
+        b
+          ..write(x.length)
+          ..write(':')
+          ..write(x);
+      }
+    }
+
+    void gate(Set<String> xs) {
+      if (xs.length <= 1) {
+        strings(xs.isEmpty ? const [] : [xs.first]);
+      } else {
+        strings(xs.toList()..sort());
+      }
+    }
+
+    b
+      ..write(filters.length)
+      ..write(':');
+    for (final f in filters) {
+      strings(f.ids);
+      strings(f.authors);
+      final kinds = f.kinds;
+      if (kinds == null) {
+        b.write('-');
+      } else {
+        b
+          ..write(kinds.length)
+          ..write(':');
+        for (final k in kinds) {
+          b
+            ..write(k)
+            ..write(',');
+        }
+      }
+      b
+        ..write(f.since ?? '-')
+        ..write(';')
+        ..write(f.until ?? '-')
+        ..write(';')
+        ..write(f.limit ?? '-')
+        ..write(';');
+      final search = f.search;
+      if (search == null) {
+        b.write('-');
+      } else {
+        b
+          ..write(search.length)
+          ..write(':')
+          ..write(search);
+      }
+      final letters = f.tagFilters.keys.toList();
+      if (letters.length > 1) letters.sort();
+      b
+        ..write(letters.length)
+        ..write(':');
+      for (final letter in letters) {
+        b.write(letter);
+        strings(f.tagFilters[letter]);
+      }
+    }
+    gate(authenticated);
+    gate(hideGroups);
+    gate(hideGroupMetadata);
+    return b.toString();
+  }
 
   /// Queries with [filters], all in SQL: one indexed SELECT
   /// per filter with its own limit (NIP-01), deduplication
@@ -238,27 +317,7 @@ class SqliteQueries {
     // very query is about to look up (same reason as in
     // the count cache).
     _gates.groupsGate(hideGroups, hideGroupMetadata);
-    final key = jsonEncode([
-      [
-        for (final f in filters)
-          [
-            f.ids,
-            f.authors,
-            f.kinds,
-            f.since,
-            f.until,
-            f.limit,
-            f.search,
-            [
-              for (final letter in f.tagFilters.keys.toList()..sort())
-                [letter, f.tagFilters[letter]],
-            ],
-          ],
-      ],
-      authenticated.toList()..sort(),
-      hideGroups.toList()..sort(),
-      hideGroupMetadata.toList()..sort(),
-    ]);
+    final key = _hotKey(filters, authenticated, hideGroups, hideGroupMetadata);
     final generation = _generation();
     final cached = _hotCache[key];
     if (cached != null &&

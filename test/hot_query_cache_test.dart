@@ -173,4 +173,74 @@ void main() {
     expect(sevenAfter.events.single.id, hexOf('extra-stable'));
     expect(sevenAfter.hasMore, isFalse);
   });
+
+  test(
+      'hot cache: crafted filter values never share a key, '
+      'and a write from another connection invalidates', () async {
+    final dir = await Directory.systemTemp.createTemp('hot_cache_key');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/relay.db';
+    final store = SqliteStore.open(path);
+    addTearDown(store.close);
+
+    // Tag values carrying the key's own separators and
+    // length prefixes: '#t [a, b]' and '#t [a1:b]' are
+    // different queries and must not serve each other's
+    // cached reply.
+    store.save(ev('tagged-a', createdAt: 1700000001, tags: [
+      ['t', 'a']
+    ]));
+    store.save(ev('tagged-crafted', createdAt: 1700000002, tags: [
+      ['t', 'a1:b']
+    ]));
+    final twoValues = Filter({
+      '#t': ['a', 'b'],
+      'limit': 10,
+    });
+    final crafted = Filter({
+      '#t': ['a1:b'],
+      'limit': 10,
+    });
+    expect([
+      for (final e in store.queryBytesWithMore([twoValues]).events) e.id
+    ], [
+      hexOf('tagged-a')
+    ]);
+    expect([
+      for (final e in store.queryBytesWithMore([crafted]).events) e.id
+    ], [
+      hexOf('tagged-crafted')
+    ]);
+    // And back: the first reply is still its own.
+    expect([
+      for (final e in store.queryBytesWithMore([twoValues]).events) e.id
+    ], [
+      hexOf('tagged-a')
+    ]);
+
+    // Adjacent integer fields: since/limit 1700000001/23
+    // against 1700000012/3 must not merge into one key.
+    final wide = Filter({
+      'kinds': [1],
+      'since': 1700000001,
+      'limit': 23,
+    });
+    final narrow = Filter({
+      'kinds': [1],
+      'since': 1700000012,
+      'limit': 3,
+    });
+    expect(store.queryBytesWithMore([wide]).events, hasLength(2));
+    expect(store.queryBytesWithMore([narrow]).events, isEmpty);
+
+    // A write through a second connection to the same file
+    // changes data_version: the cached reply must not
+    // outlive it.
+    final other = SqliteStore.open(path);
+    other.save(ev('from-other-connection', createdAt: 1700000003));
+    other.close();
+    final after = store.queryBytesWithMore([wide]);
+    expect(after.events.first.id, hexOf('from-other-connection'));
+    expect(after.events, hasLength(3));
+  });
 }

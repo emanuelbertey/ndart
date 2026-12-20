@@ -97,13 +97,7 @@ class SqliteCounts {
       hideGroups.toList()..sort(),
       hideGroupMetadata.toList()..sort(),
     ]);
-    final changes = _prepared.selectPrepared(
-        'SELECT total_changes() AS t', const []).first['t'] as int;
-    final version = _prepared
-        .selectPrepared('PRAGMA data_version', const [])
-        .first
-        .values
-        .first as int;
+    final (changes, version) = _prepared.generation();
     final cached = _countsCache[key];
     if (cached != null && cached.$1 == changes && cached.$2 == version) {
       return cached.$3;
