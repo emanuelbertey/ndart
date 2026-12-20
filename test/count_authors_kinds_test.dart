@@ -142,5 +142,119 @@ void main() {
           'kinds': [1]
         }),
         4231);
+
+    // Multi-filter counts take the same forced walk when
+    // every filter names several authors with kinds: the
+    // union of kinds decides rarity, overlaps between
+    // filters count once.
+    expect(
+        store.count([
+          Filter({
+            'authors': pubkeys.sublist(0, 5),
+            'kinds': [1]
+          }),
+          Filter({
+            'authors': pubkeys.sublist(5),
+            'kinds': [1]
+          }),
+        ]),
+        31);
+    expect(
+        store.count([
+          Filter({
+            'authors': pubkeys,
+            'kinds': [1]
+          }),
+          Filter({
+            'authors': pubkeys,
+            'kinds': [7]
+          }),
+        ]),
+        41);
+    expect(
+        store.count([
+          Filter({
+            'authors': pubkeys,
+            'kinds': [1]
+          }),
+          Filter({
+            'authors': pubkeys,
+            'kinds': [1]
+          }),
+        ]),
+        31);
+    // A filter without authors in the mix keeps the
+    // planner and still counts exactly.
+    expect(
+        store.count([
+          Filter({
+            'authors': pubkeys,
+            'kinds': [1]
+          }),
+          Filter({
+            'kinds': [7]
+          }),
+        ]),
+        41);
+
+    // Records (NEG-OPEN) over the same shape: oldest
+    // first, exact ids, limit cuts, kind 4 gated.
+    final records = store.records(
+        Filter({
+          'authors': pubkeys,
+          'kinds': [1]
+        }),
+        limit: 100);
+    expect(records.length, 31);
+    final sorted = [...records]..sort((a, b) {
+        final byDate = a.$1.compareTo(b.$1);
+        return byDate != 0 ? byDate : a.$2.compareTo(b.$2);
+      });
+    expect(records, sorted);
+    expect(records.map((r) => r.$2).toSet(), {
+      for (final author in authors)
+        for (var i = 0; i < 3; i++) hexOf('$author-note-$i'),
+      hexOf('author-1-expiring'),
+    });
+    expect(
+        store
+            .records(
+                Filter({
+                  'authors': pubkeys,
+                  'kinds': [1]
+                }),
+                limit: 5)
+            .length,
+        5);
+    expect(
+        store
+            .records(
+                Filter({
+                  'authors': pubkeys,
+                  'kinds': [1, 4]
+                }),
+                limit: 100)
+            .length,
+        31);
+    expect(
+        store.records(
+            Filter({
+              'authors': pubkeys,
+              'kinds': [1, 4]
+            }),
+            limit: 100,
+            authenticated: {hexOf('author-0')}).length,
+        41);
+    // Rare kinds keep the planner's walk, same records.
+    expect(
+        store
+            .records(
+                Filter({
+                  'authors': pubkeys,
+                  'kinds': [7]
+                }),
+                limit: 100)
+            .length,
+        10);
   });
 }

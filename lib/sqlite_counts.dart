@@ -134,64 +134,88 @@ class SqliteCounts {
   /// the authors instead is bounded by their own rows.
   static const _kindCountCap = 4097;
 
-  /// The FROM clause for a single-filter count: plain
-  /// `events`, except a count over several exact authors
-  /// with kinds and nothing else (no ids, tags or search),
-  /// where the planner walks the (kind, created_at) index
-  /// probing the pubkey with a row lookup per candidate --
-  /// pubkey is not in that index -- while the pubkey index
-  /// carries kind and expiration and answers covering, one
-  /// range per author. REQ already forces that index for
-  /// exact authors (sqlite_queries.dart) and cuts at the
-  /// LIMIT; a count has no limit, so forcing it blindly
-  /// would walk every row of prolific authors for a kind
-  /// nobody writes, where the kind walk is empty. So the
-  /// kinds' rarity is measured first, with a bounded count
-  /// cached under the database generation like the tag
-  /// rarity counts (driver_tag.dart): only common kinds
-  /// (over [_kindCountCap] rows) force the pubkey index,
-  /// rare kinds keep the planner's kind walk. The accepted
-  /// cost mirrors REQ's: authors whose rows are mostly
-  /// other kinds are scanned past them, bounded by their
-  /// own rows instead of the kind ranges. One author keeps
-  /// the planner, which already enters through the pubkey
+  /// The FROM clause for a count (and for [records]):
+  /// plain `events`, except when every filter names
+  /// several exact authors with kinds and nothing else
+  /// (no ids, tags or search), where the planner walks
+  /// the (kind, created_at) index probing the pubkey with
+  /// a row lookup per candidate -- pubkey is not in that
+  /// index -- while the pubkey index carries kind and
+  /// expiration and answers covering, one range per
+  /// author. REQ already forces that index for exact
+  /// authors (sqlite_queries.dart) and cuts at the
+  /// LIMIT; a count has no limit and records sort oldest
+  /// first, so forcing it blindly would walk every row
+  /// of prolific authors for a kind nobody writes, where
+  /// the kind walk is empty. So the kinds' rarity is
+  /// measured first, with a bounded count cached under
+  /// the database generation like the tag rarity counts
+  /// (driver_tag.dart): only common kinds (over
+  /// [_kindCountCap] rows across the union of the
+  /// filters' kinds, which is the walk the planner
+  /// would pay) force the pubkey index, rare kinds keep
+  /// the planner's kind walk. The accepted cost mirrors
+  /// REQ's: authors whose rows are mostly other kinds
+  /// are scanned past them, bounded by their own rows
+  /// instead of the kind ranges. One author keeps the
+  /// planner, which already enters through the pubkey
   /// index there, and a gate that admits nothing ('0',
   /// anonymous private kinds) needs no decision. Same
-  /// rows either way; only the walk changes. Cold-varied
-  /// in process, before/after AOT binaries alternated x3,
-  /// sink identical (.tmp/bench_count_authors_full.dart):
+  /// rows either way; only the walk changes.
+  ///
+  /// Single-filter count, cold-varied in process,
+  /// before/after AOT binaries alternated x3, sink
+  /// identical (.tmp/bench_count_authors_full.dart):
   /// 100 sparse authors over 19,000 kind-1 events,
-  /// kinds[1] ~10,674-10,988 -> ~1,253-1,438 us/query and
-  /// kinds[1,6,7] ~11,226-11,596 -> ~1,534-1,750, 100
-  /// absent authors kinds[1] ~10,475-11,328 -> ~374-392,
-  /// 100 prolific authors over 73,000 kinds[1]
+  /// kinds[1] ~10,674-10,988 -> ~1,253-1,438 us/query
+  /// and kinds[1,6,7] ~11,226-11,596 -> ~1,534-1,750,
+  /// 100 absent authors kinds[1] ~10,475-11,328 ->
+  /// ~374-392, 100 prolific authors over 73,000 kinds[1]
   /// ~44,946-47,667 -> ~9,251-10,038 and kinds[1,6,7]
-  /// ~44,926-47,679 -> ~10,524-11,827, 100 sparse authors
-  /// in that database ~43,687-47,226 -> ~1,243-1,284;
-  /// rare kinds[7], no-author kinds[1] and the REQ feed
-  /// unchanged. The accepted corner, measured: 100
-  /// authors flooded with kind 7 counted for kinds[1]
-  /// (9,000 from others) ~5,333-5,564 -> ~8,185-12,008
-  /// us, bounded by the authors' own rows.
+  /// ~44,926-47,679 -> ~10,524-11,827, 100 sparse
+  /// authors in that database ~43,687-47,226 ->
+  /// ~1,243-1,284; rare kinds[7], no-author kinds[1]
+  /// and the REQ feed unchanged. The accepted corner,
+  /// measured: 100 authors flooded with kind 7 counted
+  /// for kinds[1] (9,000 from others) ~5,333-5,564 ->
+  /// ~8,185-12,008 us, bounded by the authors' own rows.
+  /// Records and multi-filter counts measured the same
+  /// walk before this decision covered them
+  /// (.tmp/bench_records.dart, 19,000 kind-1 + 1,000
+  /// kind-7): records for 100 sparse authors kinds[1]
+  /// ~13,091 -> ~11,412 us/query (the rest is returning
+  /// and sorting 6,500 records), kinds[1,6,7] ~18,904
+  /// -> ~10,519, absent authors ~5,531 -> ~358, rare
+  /// kinds[7] ~1,141 unchanged (planner, kept); a
+  /// two-filter count of 100 + 100 sparse authors
+  /// kinds[1] ~16,607 -> ~2,952 and kinds[1] + kinds[7]
+  /// ~9,785 -> ~2,672, against ~1,111 for the
+  /// single-filter count already forced (before/after
+  /// binaries alternated x3, sink identical).
   String _countFrom(List<Filter> filters, List<SqlQuery> queries, String gate,
-      (int, int) generation) {
-    if (filters.length != 1 || gate == '0') return 'events';
-    final filter = filters.single;
-    final kinds = filter.kinds;
-    if (kinds == null ||
-        kinds.isEmpty ||
-        (filter.authors?.length ?? 0) < 2 ||
-        filter.tagFilters.isNotEmpty ||
-        !queries.single.exactAuthors ||
-        queries.single.terms.isNotEmpty) {
-      return 'events';
+      (int, int)? generation) {
+    if (gate == '0') return 'events';
+    final kinds = <int>{};
+    for (var i = 0; i < filters.length; i++) {
+      final filter = filters[i];
+      final filterKinds = filter.kinds;
+      if (filterKinds == null ||
+          filterKinds.isEmpty ||
+          (filter.authors?.length ?? 0) < 2 ||
+          filter.tagFilters.isNotEmpty ||
+          !queries[i].exactAuthors ||
+          queries[i].terms.isNotEmpty) {
+        return 'events';
+      }
+      kinds.addAll(filterKinds);
     }
+    final kindList = kinds.toList();
     final kindRows = _prepared.boundedCount(
         'SELECT count(*) AS c FROM (SELECT 1 FROM events '
         'INDEXED BY idx_events_kind_created WHERE kind IN '
-        '(${List.filled(kinds.length, '?').join(', ')}) '
+        '(${List.filled(kindList.length, '?').join(', ')}) '
         'LIMIT $_kindCountCap)',
-        kinds,
+        kindList,
         generation: generation);
     return kindRows >= _kindCountCap
         ? 'events INDEXED BY idx_events_pubkey_created'
@@ -532,9 +556,12 @@ class SqliteCounts {
     final (groupGate, groupGateParams) =
         _gates.groupsGate(hideGroups, hideGroupMetadata);
     final byRest = _whereByRest(filter, sqlQuery, gate, params);
+    final from = byRest == null
+        ? _countFrom([filter], [sqlQuery], gate, null)
+        : 'events';
     return [
       for (final f in _prepared.selectPrepared(
-          'SELECT created_at, id FROM events '
+          'SELECT created_at, id FROM $from '
           'WHERE (${byRest?.$1 ?? where}) '
           'AND $gate AND $groupGate ORDER BY created_at ASC, id ASC '
           'LIMIT ?',
@@ -544,7 +571,7 @@ class SqliteCounts {
             ...groupGateParams,
             limit
           ]))
-        (f['created_at'] as int, f['id'] as String),
+        (f.columnAt(0) as int, f.columnAt(1) as String),
     ];
   }
 }
