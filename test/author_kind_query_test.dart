@@ -103,4 +103,135 @@ void main() {
         }),
         [hexOf('mine-kind2'), hexOf('mine-new'), hexOf('mine-old')]);
   });
+
+  // Several exact authors pick (id, created_at) first and
+  // read the payload only for the survivors
+  // (sqlite_queries.dart, byPicked): the rows, order, cut
+  // and `more` hint must stay exactly as the flat query
+  // answered, private kinds included. The hundred-plus
+  // ids shape stays flat and must answer the same.
+  test('many authors / many ids picked: same rows, order, gate', () async {
+    final dir = await Directory.systemTemp.createTemp('picked_in');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SqliteStore.open('${dir.path}/relay.db');
+    addTearDown(store.close);
+
+    final seeded = <Event>[];
+    void save(Event e) {
+      seeded.add(e);
+      store.save(e);
+    }
+
+    // Three authors, created_at ties across them, plus
+    // other authors who must not leak in.
+    for (var i = 0; i < 150; i++) {
+      save(ev('picked-$i', 'author-${i % 3}', 1, 1700000000 + i ~/ 3));
+    }
+    for (var i = 0; i < 30; i++) {
+      save(ev('picked-other-$i', 'other', 1, 1700001000 + i));
+    }
+    // A private kind-4 from author-0 to author-1, newest
+    // of all: anonymous must never see it, either party
+    // must, through both the authors and the ids shape.
+    final dm = Event(
+      id: hexOf('picked-dm'),
+      pubkey: hexOf('author-0'),
+      createdAt: 1700002000,
+      kind: 4,
+      tags: [
+        ['p', hexOf('author-1')],
+      ],
+      content: 'secret',
+      sig: hexOf('sig-dm') + hexOf('sig2-dm'),
+    );
+    save(dm);
+
+    List<Event> expected(bool Function(Event) keep, int limit) {
+      final all = seeded.where(keep).toList()
+        ..sort((a, b) {
+          final c = b.createdAt.compareTo(a.createdAt);
+          return c != 0 ? c : a.id.compareTo(b.id);
+        });
+      return all.take(limit).toList();
+    }
+
+    final authors = [hexOf('author-0'), hexOf('author-1'), hexOf('author-2')];
+    final byAuthors = store.queryBytesWithMore([
+      Filter({
+        'authors': authors,
+        'kinds': [1],
+        'limit': 100
+      })
+    ]);
+    expect([
+      for (final e in byAuthors.events) e.id
+    ], [
+      for (final e
+          in expected((e) => authors.contains(e.pubkey) && e.kind == 1, 100))
+        e.id
+    ]);
+    expect(byAuthors.hasMore, isTrue);
+    final byAuthorsAll = store.queryBytesWithMore([
+      Filter({
+        'authors': authors,
+        'kinds': [1],
+        'limit': 500
+      })
+    ]);
+    expect(byAuthorsAll.events.length, 150);
+    expect(byAuthorsAll.hasMore, isFalse);
+
+    // The private gate inside the picked inner query.
+    expect(
+        store.queryBytesWithMore([
+          Filter({
+            'authors': authors,
+            'kinds': [4],
+            'limit': 10
+          })
+        ]).events,
+        isEmpty);
+    expect([
+      for (final e in store.queryBytesWithMore([
+        Filter({
+          'authors': authors,
+          'kinds': [4],
+          'limit': 10
+        })
+      ], authenticated: {
+        hexOf('author-1')
+      }).events)
+        e.id
+    ], [
+      dm.id
+    ]);
+
+    // A hundred-plus ids with duplicates and nonexistent
+    // ones mixed in, cut by the limit.
+    final wanted = [
+      for (var i = 0; i < 120; i++) hexOf('picked-$i'),
+      hexOf('picked-0'),
+      hexOf('picked-absent'),
+      dm.id,
+    ];
+    final byIds = store.queryBytesWithMore([
+      Filter({'ids': wanted, 'limit': 100})
+    ]);
+    expect([
+      for (final e in byIds.events) e.id
+    ], [
+      for (final e
+          in expected((e) => wanted.contains(e.id) && e.kind == 1, 100))
+        e.id
+    ]);
+    expect(byIds.hasMore, isTrue);
+    final byIdsAuth = store.queryBytesWithMore([
+      Filter({'ids': wanted, 'limit': 500})
+    ], authenticated: {
+      hexOf('author-1')
+    });
+    expect(byIdsAuth.events.first.id, dm.id);
+    expect(byIdsAuth.events.length, 121);
+    expect(byIdsAuth.hasMore, isFalse);
+  });
 }

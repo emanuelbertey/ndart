@@ -1026,6 +1026,33 @@ class SqliteQueries {
                       groupGateParams.length +
                       2) <=
               30000;
+      // Several exact authors: the flat query's
+      // `pubkey IN (...)` enters per author and then sorts
+      // every match in a temp B-tree before the LIMIT, with
+      // the assembled payload riding in that B-tree, so a
+      // 100-author feed assembled (and sorted) the payload
+      // of all 1,300 matches to serve 101. Picking first —
+      // the same WHERE and gates over (id, created_at)
+      // alone, cut at limit+1, then the payload read once
+      // by primary key for the survivors, like the branch
+      // picked wrapper below — keeps the sort slim. A
+      // VALUES join in place of the `IN` was measured first
+      // and lost: the ephemeral IN index is not the cost
+      // here, the payload in the sort is (.tmp/bench_in2.dart,
+      // 13,000 kind-1 events, raw off: authors 100 limit 100
+      // ~1,626 -> ~852 us, authors 500 ~3,113 -> ~1,784,
+      // authors 32 ~1,009 -> ~599; VALUES forms slower than
+      // both). One author stays flat: its index walk is
+      // already ordered and cuts at the LIMIT, so picking
+      // only added the outer probes (~180 -> ~261 us dense).
+      // Exact ids stay flat too: picking won in the raw
+      // component bench (ids 500 limit 100 ~2,096 -> ~1,608)
+      // but not on the whole cold path, where before/after
+      // AOT binaries alternated x3 put ids 1,000 limit 100
+      // at ~4,283-4,589 before against ~4,701-4,802 after
+      // (.tmp/bench_picked.dart), so that shape is not
+      // forced. Tags and search keep their own paths above.
+      final byPicked = authorsByIndex && (filter.authors?.length ?? 0) >= 2;
       // The column shape for this filter, now that the
       // path is known: the slim flatShape on every
       // non-search path (flat, branch merge below, and the
@@ -1252,23 +1279,41 @@ class SqliteQueries {
                                     limit + 1,
                                   ],
                                 )
-                              : _prepared.selectPrepared(
-                                  'SELECT $cols FROM $from WHERE $where AND $gate '
-                                  'AND $groupGate '
-                                  '${matchFts == null ? '' : 'AND events_fts MATCH ? '}'
-                                  'ORDER BY $order LIMIT ?',
-                                  byBranches
-                                      ? branchParams(tagValues.single)
-                                      : [
-                                          ...sqlQuery.params,
-                                          ...gateParams,
-                                          ...groupGateParams,
-                                          if (matchFts != null) matchFts,
-                                          if (matchFts == null)
-                                            ...sqlQuery.relevanceParams,
-                                          limit + 1,
-                                        ],
-                                ));
+                              : byPicked
+                                  ? _prepared.selectPrepared(
+                                      'SELECT $cols FROM events JOIN '
+                                      '(SELECT id, created_at FROM $from '
+                                      'WHERE $where AND $gate '
+                                      'AND $groupGate '
+                                      'ORDER BY created_at DESC, id ASC '
+                                      'LIMIT ?) picked '
+                                      'ON picked.id = events.id '
+                                      'ORDER BY picked.created_at DESC, '
+                                      'picked.id ASC',
+                                      [
+                                        ...sqlQuery.params,
+                                        ...gateParams,
+                                        ...groupGateParams,
+                                        limit + 1,
+                                      ],
+                                    )
+                                  : _prepared.selectPrepared(
+                                      'SELECT $cols FROM $from WHERE $where AND $gate '
+                                      'AND $groupGate '
+                                      '${matchFts == null ? '' : 'AND events_fts MATCH ? '}'
+                                      'ORDER BY $order LIMIT ?',
+                                      byBranches
+                                          ? branchParams(tagValues.single)
+                                          : [
+                                              ...sqlQuery.params,
+                                              ...gateParams,
+                                              ...groupGateParams,
+                                              if (matchFts != null) matchFts,
+                                              if (matchFts == null)
+                                                ...sqlQuery.relevanceParams,
+                                              limit + 1,
+                                            ],
+                                    ));
       // One pass over the rows: the earliest expiration
       // (served rows and the extra one alike) and the
       // served rows themselves. A separate expiration
