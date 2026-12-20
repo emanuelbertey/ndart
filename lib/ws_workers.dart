@@ -230,6 +230,13 @@ class WsWorkers {
       ],
       onError: w.errors.sendPort,
       onExit: w.exit.sendPort,
+      // A worker dying (an unhandled socket error under
+      // load) must drop only its own clients, as the
+      // library doc promises: with the default fatal
+      // errors the whole relay process exits with it
+      // (observed 2026-12-20: connection reset in worker
+      // 3 took the relay down, exit 255).
+      errorsAreFatal: false,
     );
   }
 

@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -419,6 +420,50 @@ class Session {
   /// Live subscriptions per connection: subId to filters.
   final clients = <WsConnection, Map<String, List<Filter>>>{};
 
+  /// Event ids already delivered to each subscription,
+  /// history and live alike, so one event never reaches
+  /// the same subscription twice. The two paths race in
+  /// multi-isolate mode: an event stored just before a
+  /// REQ is in its history reply, and the main isolate's
+  /// broadcast announcement can still reach the worker
+  /// after EOSE, while the subscription is registered
+  /// (the client's CLOSE is in flight), delivering it
+  /// again live under the old subId; a client collecting
+  /// its next query then sees one extra event from the
+  /// previous one (Python bench NIP-51/69/87 flakes,
+  /// 2026-12-20). The reverse race exists too: live
+  /// delivery while the history query awaits, then the
+  /// history includes it. Both paths mark here before
+  /// sending and skip an id already marked; marking is
+  /// synchronous in the isolate that owns the
+  /// subscription, so check-and-mark cannot interleave.
+  /// Keyed by the subscription record itself (its
+  /// filters list is the registration identity, so a
+  /// reopened subId starts clean) and bounded FIFO
+  /// across subscriptions: the announcement lag this
+  /// covers is short, and the cap keeps a long-lived
+  /// feed from retaining every id it ever received.
+  final _delivered = <Subscription, Set<String>>{};
+  final _deliveredOrder = ListQueue<(Subscription, String)>();
+  static const _deliveredCap = 65536;
+
+  /// Marks [eventId] as delivered to [sub]; returns
+  /// true when it already was, meaning the caller must
+  /// not send it again (see [_delivered]).
+  bool markDelivered(Subscription sub, String eventId) {
+    final ids = _delivered.putIfAbsent(sub, () => {});
+    if (!ids.add(eventId)) return true;
+    _deliveredOrder.add((sub, eventId));
+    while (_deliveredOrder.length > _deliveredCap) {
+      final (oldSub, oldId) = _deliveredOrder.removeFirst();
+      final oldIds = _delivered[oldSub];
+      if (oldIds != null && oldIds.remove(oldId) && oldIds.isEmpty) {
+        _delivered.remove(oldSub);
+      }
+    }
+    return false;
+  }
+
   /// Subscription index by kind for live broadcast:
   /// testing every event against every live subscription
   /// cost O(connections x 20 subs x 10 filters) on the
@@ -679,6 +724,11 @@ class Session {
     final filters = clients[ws]?.remove(subId);
     if (filters == null) return;
     final ref = (ws: ws, subId: subId, filters: filters);
+    // Its delivered ids go with it: a reopened subId is
+    // a new subscription (new filters list, new record)
+    // and must receive its history whole. Stale FIFO
+    // entries for this record evict nothing later.
+    _delivered.remove(ref);
     final ids = _idsOf(filters);
     if (ids != null) {
       for (final id in ids) {

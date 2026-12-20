@@ -101,6 +101,10 @@ void broadcastEvent(Session session, Event event) {
   for (final sub in session.candidates(event)) {
     if (!passes(sub.ws)) continue;
     if (sub.filters.any((f) => f.matches(event))) {
+      // Already in this subscription's history reply (or
+      // delivered live once): the announcement can lag
+      // the REQ that included it, see Session.markDelivered.
+      if (session.markDelivered(sub, event.id)) continue;
       session.sendBytes(sub.ws, texts.bytesFor(sub.subId));
     }
   }

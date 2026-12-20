@@ -343,6 +343,12 @@ Future<void> handleReq(
         for (var i = from; i < to; i++) {
           final text = texts[batchIds[i]];
           if (text != null) {
+            // Live delivery may have beaten the history
+            // reply to this event (Session.markDelivered).
+            if (session.markDelivered(
+                (ws: ws, subId: subId, filters: filters), batchIds[i])) {
+              continue;
+            }
             bytes += text.length;
             session.sendFramed(ws, assembleEventFrame(prefix, text));
           }
@@ -374,7 +380,11 @@ Future<void> handleReq(
         var bytes = 0;
         while (from < prefetched.length && bytes < batchTarget) {
           final entry = prefetched[from];
-          final skip = dropped?.contains(from) ?? false;
+          final skip = (dropped?.contains(from) ?? false) ||
+              // Live delivery may have beaten the history
+              // reply to this event (Session.markDelivered).
+              session.markDelivered(
+                  (ws: ws, subId: subId, filters: filters), entry.id);
           from++;
           if (!skip) {
             bytes += entry.bytes.length;
