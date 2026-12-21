@@ -8,6 +8,39 @@
 # still accepted as aliases; if a key appears in both
 # languages, the English one wins.
 
+[engine]
+# Which relay engine runs. "nostr+c" (the default) runs the
+# nostr+c relay written in C through FFI, when the prebuilt
+# libnostrc binary for your platform was downloaded and
+# sha256-verified at build/install time (nostrc_binaries.yaml
+# in the repo; binaries come from the nostr-c GitHub releases,
+# nothing compiles on your machine). Prebuilt today:
+# linux-x64, linux-arm64, windows-x64, android-arm64. There is
+# no macOS binary yet (its kqueue backend is not done), so on
+# macOS — and on any platform without a binary, or if the
+# download/hash check failed — the relay falls back to the
+# Dart engine automatically and says so at startup; it never
+# fails to start over the engine. "dart" forces the Dart +
+# SQLite engine in this package.
+# The engines keep SEPARATE data and do not read each other's
+# events: nostr+c stores under "<sqlite path>.nostrc/" (with
+# the defaults, relay.db.nostrc/), the Dart engine in the
+# SQLite file (relay.db). Switching engines starts from the
+# other engine's own data.
+# Honest limits of the C engine today: it declares its own
+# supported NIPs in its NIP-11 document; it does
+# not encrypt its store, so [database] encryption = "chacha20"
+# forces the Dart engine (with a startup warning); the
+# interactive console and the NIP-65/66 auto_push publication
+# are Dart-engine features and do not run under nostr+c; the
+# [cache], [limits], [moderation] and ws_workers settings
+# below apply to the Dart engine (the C engine uses its own
+# thread defaults). What does carry over: the relay identity
+# key, [server] name/description/icon_url/contact/url/admins/
+# min_pow/private, and the port. The NDART_ENGINE environment
+# variable overrides this key.
+name = "nostr+c"
+
 [server]
 # Identity declared in NIP-11. Name, description and icon are
 # the initial values: NIP-86 (changerelayname, changedescription,

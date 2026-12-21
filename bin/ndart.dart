@@ -9,6 +9,7 @@ import 'package:ndart/relay.dart';
 import 'package:ndart/config_path.dart';
 import 'package:ndart/cli.dart';
 import 'package:ndart/console.dart';
+import 'package:ndart/nostrc_engine.dart';
 
 /// Usage: ndart [--dev] [port] [sqlite_path] [identity_path]
 ///        ndart ban/unban NPUB [sqlite_path] [reason...]
@@ -23,6 +24,19 @@ import 'package:ndart/console.dart';
 /// The relay listens on ws:// at the given port. For wss://
 /// put your own TLS proxy in front and declare the public
 /// address in [server] url.
+///
+/// Engine: [engine] name = "nostr+c" (the default) runs
+/// the nostr+c relay written in C through FFI when its
+/// prebuilt libnostrc binary is bundled for this
+/// platform, storing under `<sqlite_path>.nostrc/`;
+/// "dart" runs the Dart + SQLite relay. When libnostrc
+/// is unavailable (for example macOS, which has no C
+/// backend yet) or database encryption is on (the C
+/// engine does not encrypt its store), startup falls
+/// back to the Dart engine with a printed warning and
+/// never breaks over the engine choice. The interactive
+/// console and the NIP-65/66 auto_push publication are
+/// Dart-engine features: they do not run under nostr+c.
 Future<void> main(List<String> args) async {
   // Moderation commands run and exit without listening;
   // anything else (no args, a port, ...) starts the relay
@@ -84,6 +98,27 @@ Future<void> _run(List<String> args,
   if (dev) config = config.copyWith(privateEvents: false, devMode: true);
   final publicUrl = config.effectivePublicUrl(port);
   if (publicUrl != null) config = config.copyWith(publicUrl: publicUrl);
+  // Engine choice ([engine] name, NDART_ENGINE): nostr+c
+  // by default through FFI, Dart + SQLite otherwise.
+  // --dev already forced privateEvents=false above, so
+  // the C engine gets private_events=0 exactly like the
+  // Dart engine gets the private gate off. When the C
+  // engine cannot run here (no libnostrc for this
+  // platform, or database encryption on, which it does
+  // not support) startup falls back to the Dart engine
+  // below with a clear warning; it never breaks.
+  final fallbackReason = config.engineFallbackReason;
+  if (fallbackReason == null) {
+    final ran = await _runNostrc(
+        port: port, path: path, identity: identity, config: config, dev: dev);
+    if (ran) return;
+  } else if (config.engineIsNostrc) {
+    // Selected but not usable (encryption): say so.
+    // Plain engine = "dart" is a choice, not a fallback,
+    // and needs no warning.
+    stdout.writeln('engine: nostr+c selected but $fallbackReason; '
+        'falling back to the Dart engine');
+  }
   // [database] encryption = "chacha20": the passphrase
   // comes from the environment variable named by key_env
   // when set, otherwise it is asked on the console (echo
@@ -139,6 +174,7 @@ Future<void> _run(List<String> args,
         _ => 15,
       }));
   await relay.listen(port: port, host: '0.0.0.0');
+  stdout.writeln('engine: dart (Dart + SQLite)');
   stdout.writeln('ndart listening on ws://0.0.0.0:$port  sqlite=$path'
       '${config.databaseEncrypted ? ' (ChaCha20 encrypted, key in ${config.databaseKeyEnv})' : ''}');
   if (publicUrl != null) {
@@ -185,4 +221,88 @@ Future<void> _run(List<String> args,
   await console?.cancel();
   await relay.stop();
   store.close();
+}
+
+/// Runs the nostr+c C engine until Ctrl+C. Returns true
+/// when it ran (the process is done), false when
+/// libnostrc is unavailable here and the caller must
+/// fall back to the Dart engine. The C engine keeps its
+/// own data under `<sqlite path>.nostrc/`, separate
+/// from the SQLite file; the relay identity and the
+/// [server] identity fields carry over, thread counts
+/// stay at the engine's own defaults.
+Future<bool> _runNostrc({
+  required int port,
+  required String path,
+  required RelayIdentity identity,
+  required RelayConfig config,
+  required bool dev,
+}) async {
+  final dataDir = '$path.nostrc';
+  Directory(dataDir).createSync(recursive: true);
+  final NostrcEngine engine;
+  try {
+    engine = await NostrcEngine.start(
+      dataDir: dataDir,
+      port: port,
+      // The private key goes to the C engine in process
+      // memory only, exactly as the Dart signer holds
+      // it; it is never printed or written anywhere new.
+      identityKeyHex: identity.keys.privateKey,
+      publicUrl: config.publicUrl,
+      admins: config.admins.toList(),
+      minPow: config.minPow,
+      name: config.name,
+      description: config.description,
+      iconUrl: config.iconUrl,
+      contact: config.contact,
+      privateEvents: config.privateEvents,
+    );
+  } on NostrcEngineUnavailable catch (e) {
+    stdout.writeln('engine: nostr+c unavailable (${e.reason}); '
+        'falling back to the Dart engine');
+    return false;
+  }
+  final threads = engine.threadsUsed;
+  stdout.writeln('engine: nostr+c (libnostrc, C)');
+  stdout.writeln('ndart listening on ws://0.0.0.0:$port  data=$dataDir/');
+  if (config.publicUrl != null) {
+    stdout.writeln('public address: ${config.publicUrl}');
+  }
+  stdout.writeln('config: ${config.name} (${config.software} '
+      '${config.version}), threads net=${threads.net} '
+      'verify=${threads.verify} write=${threads.write} '
+      'query=${threads.query} fanout=${threads.fanout} '
+      '(engine defaults), stored events: ${engine.eventCount}');
+  // Only the public key; the private one is never printed.
+  stdout.writeln('relay identity: ${identity.publicKey}');
+  stdout.writeln('npub: ${identity.npub}');
+  if (config.autoPush) {
+    // Honest limit, not faked: the 65/66 self-publication
+    // lives in the Dart engine and does not run here.
+    stdout.writeln('WARNING: auto_push=true but NIP-65/66 '
+        'self-publication is a Dart-engine feature; it does '
+        'NOT run under the nostr+c engine');
+  }
+  if (!config.privateEvents) {
+    stdout.writeln('WARNING: private=false${dev ? ' (--dev)' : ''}: '
+        'private events are served and accepted WITHOUT AUTH'
+        '${dev ? ' (the Dart-only gift-wrap relaxation does not apply here)' : ''}; '
+        'development/testing only, not for a public relay');
+  }
+  if (stdin.hasTerminal) {
+    // The interactive console reads the Dart session; it
+    // is not attached under the C engine.
+    stdout.writeln('console: not available with the nostr+c '
+        'engine (Dart engine only)');
+  }
+  stdout.writeln('Ctrl+C to stop.');
+  await ProcessSignal.sigint.watch().first;
+  final stopped = await engine.stop();
+  if (!stopped) {
+    stderr.writeln('warning: nostr+c engine did not stop '
+        'within 10s; closing anyway');
+  }
+  engine.close();
+  return true;
 }

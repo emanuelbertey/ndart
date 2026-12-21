@@ -1,0 +1,37 @@
+# Prebuilt libnostrc binaries (the nostr+c relay engine
+# written in C), one per platform, behind FFI in
+# lib/nostrc_engine.dart.
+#
+# hook/build.dart reads this manifest at build time,
+# downloads the binary for the target platform from the
+# nostr-c GitHub releases, verifies its sha256 against
+# the value pinned here, and only then bundles it.
+# Nothing is compiled on the user's machine. A platform
+# with an empty url/sha256, no entry at all, a failed
+# download, or a hash mismatch simply means the relay
+# runs its Dart + SQLite engine instead (the fallback
+# is printed at startup; the relay always starts).
+#
+# TODO-release: fill in the url and sha256 of each
+# binary from the nostr-c v0.1.0 release before
+# publishing. Expected asset names in that release:
+#   linux-x64:     libnostrc-linux-x64.so
+#   linux-arm64:   libnostrc-linux-arm64.so
+#   windows-x64:   nostrc-windows-x64.dll
+#   android-arm64: libnostrc-android-arm64.so
+# macOS has no entry on purpose: the C engine has no
+# kqueue backend yet, so macOS uses the Dart engine.
+nostrc_version: v0.1.0
+binaries:
+  linux-x64:
+    url:
+    sha256:
+  linux-arm64:
+    url:
+    sha256:
+  windows-x64:
+    url:
+    sha256:
+  android-arm64:
+    url:
+    sha256:

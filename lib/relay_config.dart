@@ -28,6 +28,7 @@ class RelayConfig {
   /// the stock setup.
 
   const RelayConfig({
+    this.engine = 'nostr+c',
     this.name = 'ndart',
     this.software = 'spacebit',
     this.version = '0.0.1',
@@ -85,6 +86,43 @@ class RelayConfig {
     this.bannedEvents = const {},
     this.disallowedKinds = const {},
   });
+
+  // [engine]
+  /// Relay engine (`name` under `[engine]`, or the
+  /// `NDART_ENGINE` environment variable): 'nostr+c'
+  /// (the default) runs the nostr+c relay written in C
+  /// through FFI when its prebuilt libnostrc binary is
+  /// bundled for this platform (nostrc_binaries.yaml,
+  /// hook/build.dart, nostrc_engine.dart); 'dart' runs
+  /// the Dart + SQLite relay in this package. The
+  /// executable falls back to the Dart engine, with a
+  /// printed warning, when the C library is not
+  /// available for the platform or when database
+  /// encryption is on (the C engine does not encrypt
+  /// its store), so startup never breaks over the
+  /// engine choice. The two engines keep separate
+  /// data: the C engine stores under `<sqlite
+  /// path>.nostrc/`, the Dart engine in the SQLite
+  /// file, and neither reads the other's events.
+  final String engine;
+
+  /// True when the nostr+c C engine is selected.
+  bool get engineIsNostrc => engine == 'nostr+c';
+
+  /// Why the executable will run the Dart engine
+  /// instead of nostr+c, or null when it should try
+  /// the C engine first. Library availability is not
+  /// known here (it is a build-time asset), so a null
+  /// here can still fall back at startup when
+  /// libnostrc is absent for the platform.
+  String? get engineFallbackReason {
+    if (!engineIsNostrc) return 'engine = "dart" in the configuration';
+    if (databaseEncryption != 'none') {
+      return 'database encryption = "$databaseEncryption" is on and '
+          'the nostr+c engine does not encrypt its store';
+    }
+    return null;
+  }
 
   // [server]
   /// Relay name declared in NIP-11 (initial value; NIP-86
@@ -509,6 +547,7 @@ class RelayConfig {
   /// Returns a copy with the given fields replaced; fields
   /// left null keep their current value.
   RelayConfig copyWith({
+    String? engine,
     String? name,
     String? software,
     String? version,
@@ -567,6 +606,7 @@ class RelayConfig {
     Set<int>? disallowedKinds,
   }) =>
       RelayConfig(
+        engine: engine ?? this.engine,
         name: name ?? this.name,
         software: software ?? this.software,
         version: version ?? this.version,
@@ -847,6 +887,20 @@ class RelayConfig {
       return validRelays;
     }
 
+    String engineSetting() {
+      final v = table['engine']?['name'];
+      if (v == null) return c.engine;
+      if (v is String) {
+        final normalized = v.trim().toLowerCase();
+        if (normalized == 'nostr+c' || normalized == 'dart') {
+          return normalized;
+        }
+      }
+      warnings.add('[engine] name="$v" is invalid '
+          '(nostr+c/dart); using ${c.engine}');
+      return c.engine;
+    }
+
     String encryptionSetting() {
       final v = table['database']?['encryption'];
       if (v == null) return c.databaseEncryption;
@@ -942,6 +996,7 @@ class RelayConfig {
 
     final rawAdmins = table['server']?['admins'];
     c = c.copyWith(
+      engine: engineSetting(),
       name: textValue('server', 'name', c.name),
       software: textValue('server', 'software', c.software),
       version: textValue('server', 'version', c.version),
@@ -1034,6 +1089,7 @@ class RelayConfig {
       disallowedKinds: moderationKinds(),
     );
     const knownKeys = {
+      'engine': {'name'},
       'server': {
         'name',
         'software',
@@ -1169,7 +1225,17 @@ class RelayConfig {
           return null;
         }(),
     };
+    final engineEnv = switch (env['NDART_ENGINE']?.trim().toLowerCase()) {
+      null => null,
+      'nostr+c' || 'dart' => env['NDART_ENGINE']!.trim().toLowerCase(),
+      final other => () {
+          warnings.add('NDART_ENGINE="$other" is invalid '
+              '(nostr+c/dart); ignoring it');
+          return null;
+        }(),
+    };
     return c.copyWith(
+      engine: engineEnv ?? c.engine,
       publicUrl: env['RELAY_URL'] ?? c.publicUrl,
       admins: env.containsKey('RELAY_ADMINS')
           ? env['RELAY_ADMINS']!.split(',').where((a) => a.isNotEmpty).toSet()

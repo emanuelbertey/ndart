@@ -1,15 +1,23 @@
-/// Build hook: bundle a PREBUILT libsecp256k1 binary for
-/// the target platform, downloaded from the ndart GitHub
-/// releases and verified against the sha256 pinned in
-/// native_binaries.yaml. Nothing is compiled on the
-/// user's machine (same model as the sqlite3 package's
-/// prebuilt binaries).
+/// Build hook: bundle PREBUILT native binaries for the
+/// target platform, downloaded from GitHub releases and
+/// verified against the sha256 pinned in their manifest.
+/// Nothing is compiled on the user's machine (same model
+/// as the sqlite3 package's prebuilt binaries).
 ///
-/// Every failure is soft: no manifest entry for the
-/// platform, no network, a hash mismatch — the hook emits
-/// no code asset, lib/secp256k1_native.dart reports itself
-/// unavailable, and the relay signs/verifies with the pure
-/// Dart curve instead. The build never breaks over this.
+/// Two binaries, each soft-failing on its own:
+///
+/// - libndart_native (native_binaries.yaml): libsecp256k1
+///   + yyjson for the Dart engine, code asset
+///   'secp256k1_native.dart'. Absent, the relay signs,
+///   verifies and parses JSON in pure Dart instead.
+/// - libnostrc (nostrc_binaries.yaml): the nostr+c relay
+///   engine written in C, code asset
+///   'nostrc_engine.dart'. Absent (a platform with no
+///   entry, like macOS today, a failed download, a hash
+///   mismatch), the executable runs the Dart + SQLite
+///   engine instead and says so at startup.
+///
+/// The build never breaks over either binary.
 library;
 
 import 'dart:convert';
@@ -22,29 +30,61 @@ import 'package:hooks/hooks.dart';
 void main(List<String> args) async {
   await build(args, (input, output) async {
     if (!input.config.buildCodeAssets) return;
+    // Each binary fails soft on its own: losing one must
+    // not lose the other.
     try {
-      await _bundle(input, output);
+      await _bundle(
+        input,
+        output,
+        manifestName: 'native_binaries.yaml',
+        assetName: 'secp256k1_native.dart',
+        fileBaseName: 'ndart_native',
+        fallbackNote: 'using the pure Dart curve',
+      );
     } catch (e) {
-      // Soft failure by design: Dart curve fallback.
       stderr.writeln(
         'ndart: native binary not bundled ($e); '
         'falling back to the pure Dart curve.',
       );
     }
+    try {
+      await _bundle(
+        input,
+        output,
+        manifestName: 'nostrc_binaries.yaml',
+        assetName: 'nostrc_engine.dart',
+        fileBaseName: 'nostrc',
+        fallbackNote: 'the Dart engine will run instead of nostr+c',
+      );
+    } catch (e) {
+      stderr.writeln(
+        'ndart: libnostrc not bundled ($e); '
+        'the Dart engine will run instead of nostr+c.',
+      );
+    }
   });
 }
 
-Future<void> _bundle(BuildInput input, BuildOutputBuilder output) async {
+Future<void> _bundle(
+  BuildInput input,
+  BuildOutputBuilder output, {
+  required String manifestName,
+  required String assetName,
+  required String fileBaseName,
+  required String fallbackNote,
+}) async {
   final code = input.config.code;
   final key = '${code.targetOS.name}-${code.targetArchitecture.name}';
-  final manifestFile = File.fromUri(
-    input.packageRoot.resolve('native_binaries.yaml'),
-  );
+  final manifestFile = File.fromUri(input.packageRoot.resolve(manifestName));
+  // Depend on the manifest even when nothing is bundled
+  // yet (empty url/sha256 placeholders): filling in a
+  // release later must retrigger this hook.
+  output.dependencies.add(manifestFile.uri);
   final entry = _manifestEntry(manifestFile.readAsStringSync(), key);
   if (entry == null) {
     stderr.writeln(
-      'ndart: no prebuilt native binary for $key in '
-      'native_binaries.yaml; using the pure Dart curve.',
+      'ndart: no prebuilt $fileBaseName binary for $key in '
+      '$manifestName; $fallbackNote.',
     );
     return;
   }
@@ -55,9 +95,9 @@ Future<void> _bundle(BuildInput input, BuildOutputBuilder output) async {
   final cacheDir = Directory.fromUri(input.outputDirectoryShared)
     ..createSync(recursive: true);
   final fileName = switch (code.targetOS) {
-    OS.windows => 'ndart_native.dll',
-    OS.macOS || OS.iOS => 'libndart_native.dylib',
-    _ => 'libndart_native.so',
+    OS.windows => '$fileBaseName.dll',
+    OS.macOS || OS.iOS => 'lib$fileBaseName.dylib',
+    _ => 'lib$fileBaseName.so',
   };
   final cached = File('${cacheDir.path}/$expectedSha256-$fileName');
   if (!cached.existsSync() ||
@@ -76,12 +116,11 @@ Future<void> _bundle(BuildInput input, BuildOutputBuilder output) async {
   output.assets.code.add(
     CodeAsset(
       package: input.packageName,
-      name: 'secp256k1_native.dart',
+      name: assetName,
       linkMode: DynamicLoadingBundled(),
       file: cached.uri,
     ),
   );
-  output.dependencies.add(manifestFile.uri);
 }
 
 Future<List<int>> _download(String url) async {

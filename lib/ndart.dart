@@ -3,7 +3,9 @@
 /// Most users run the `ndart` executable (`dart install
 /// ndart`). This library entry point exposes the pieces
 /// needed to embed the relay in another Dart program: the
-/// server itself ([RelayNostr]), its SQLite store
+/// server itself ([RelayNostr], or the nostr+c C engine
+/// through [NostrcEngine] when its prebuilt binary is
+/// bundled for the platform), its SQLite store
 /// ([SqliteStore], optionally ChaCha20-encrypted through
 /// [DatabaseEncryption]), the TOML configuration ([RelayConfig],
 /// with its [parseToml] parser and the [resolveConfigPath]
@@ -42,3 +44,5 @@ export 'console.dart' show RelayConsole, attachRelayConsole, consoleHelp;
 export 'session_stats.dart' show SessionStats, StatsRecord;
 export 'relay_config.dart' show parseToml;
 export 'config_path.dart' show resolveConfigPath;
+export 'nostrc_engine.dart'
+    show NostrcEngine, NostrcEngineUnavailable, NostrcThreadsUsed;
