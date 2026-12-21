@@ -12,9 +12,9 @@
 # runs its Dart + SQLite engine instead (the fallback
 # is printed at startup; the relay always starts).
 #
-# TODO-release: fill in the url and sha256 of each
-# binary from the nostr-c v0.1.0 release before
-# publishing. Expected asset names in that release:
+# Binaries from the nostr-c v0.1.0 release (built by its
+# release workflow, sha256 verified against the release
+# notes). Asset names in that release:
 #   linux-x64:     libnostrc-linux-x64.so
 #   linux-arm64:   libnostrc-linux-arm64.so
 #   windows-x64:   nostrc-windows-x64.dll
@@ -24,14 +24,14 @@
 nostrc_version: v0.1.0
 binaries:
   linux-x64:
-    url:
-    sha256:
+    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.0/libnostrc-linux-x64.so
+    sha256: cbb11a456bdd04a69491b150e1ea5e01791576811f5e19fa0dff8f8a9d0582b3
   linux-arm64:
-    url:
-    sha256:
+    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.0/libnostrc-linux-arm64.so
+    sha256: 59b40f5b94268e4890e2f3d1a8066ca0773b13025c1244f720e1c86391001901
   windows-x64:
-    url:
-    sha256:
+    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.0/nostrc-windows-x64.dll
+    sha256: 3e0a5fcc7434f13ca47e7e93f963123999ec2520bc8f2265ee957c1c8cc3ec82
   android-arm64:
-    url:
-    sha256:
+    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.0/libnostrc-android-arm64.so
+    sha256: 6e0f1ff2063cf33b79157efd82c0e418c7e965b41b197c9faf0e998e92d17117

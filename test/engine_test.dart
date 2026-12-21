@@ -8,6 +8,8 @@
 /// instead of crashing, so the executable falls back
 /// to the Dart engine; with the binary bundled, the
 /// engine really opens, serves, counts and stops.
+library;
+
 import 'dart:io';
 
 import 'package:ndart/nostrc_engine.dart';
