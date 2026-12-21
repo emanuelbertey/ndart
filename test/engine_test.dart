@@ -118,6 +118,63 @@ encryption = "chacha20"
       expect(const RelayConfig().copyWith(engine: 'dart').engine, 'dart');
       expect(const RelayConfig(engine: 'dart').copyWith().engine, 'dart');
     });
+
+    // The executable only passes name/description to the
+    // nostr+c engine when explicitly configured, because
+    // there an option value wins over the NIP-86
+    // changerelayname RPC; the defaults must not count
+    // as explicit or that RPC silently stops working.
+    test('name/description are not explicit by default', () {
+      final (c, _) =
+          RelayConfig.load(path: '${dir.path}/no.toml', environment: {});
+      expect(c.nameExplicit, isFalse);
+      expect(c.descriptionExplicit, isFalse);
+      expect(const RelayConfig().nameExplicit, isFalse);
+      expect(const RelayConfig().descriptionExplicit, isFalse);
+    });
+
+    test('written name/description are explicit', () async {
+      final f = await _toml(dir, '''
+[server]
+name = "mi relay"
+description = "descripcion mia"
+''');
+      final (c, warnings) = RelayConfig.load(path: f.path, environment: {});
+      expect(warnings, isEmpty);
+      expect(c.name, 'mi relay');
+      expect(c.nameExplicit, isTrue);
+      expect(c.descriptionExplicit, isTrue);
+    });
+
+    test('Spanish aliases count as explicit', () async {
+      final f = await _toml(dir, '''
+[servidor]
+nombre = "mi relay"
+descripcion = "descripcion mia"
+''');
+      final (c, _) = RelayConfig.load(path: f.path, environment: {});
+      expect(c.name, 'mi relay');
+      expect(c.nameExplicit, isTrue);
+      expect(c.descriptionExplicit, isTrue);
+    });
+
+    test('invalid name/description are not explicit', () async {
+      final f = await _toml(dir, '''
+[server]
+name = ""
+description = 3
+''');
+      final (c, warnings) = RelayConfig.load(path: f.path, environment: {});
+      expect(warnings, hasLength(2));
+      expect(c.nameExplicit, isFalse);
+      expect(c.descriptionExplicit, isFalse);
+    });
+
+    test('copyWith carries the explicit flags', () {
+      const c = RelayConfig(nameExplicit: true, descriptionExplicit: true);
+      expect(c.copyWith().nameExplicit, isTrue);
+      expect(c.copyWith().descriptionExplicit, isTrue);
+    });
   });
 
   group('nostr+c engine availability', () {

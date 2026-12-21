@@ -97,10 +97,17 @@ each other's events: nostr+c stores under
 defaults), the Dart engine in the SQLite file.
 Switching engines starts from the other engine's own
 data. The relay identity key carries over, as do the
-`[server]` name, description, icon, contact, public
-URL, admins, `min_pow` and `private` settings (the
-`--dev` flag forces `private` off in both engines);
-thread counts stay at the C engine's own defaults.
+`[server]` icon, contact, public URL, admins,
+`min_pow` and `private` settings (the `--dev` flag
+forces `private` off in both engines); thread counts
+stay at the C engine's own defaults. The `[server]`
+name and description carry over only when written in
+`relay.toml`: in the C engine a configured name is
+fixed and wins over the NIP-86 `changerelayname` /
+`changerelaydescription` RPC, so when they are not
+written the C engine declares its own defaults and
+that RPC applies (and persists in its data directory),
+like in the Dart engine.
 
 Honest limits of the C engine today:
 

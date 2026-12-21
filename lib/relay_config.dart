@@ -30,9 +30,11 @@ class RelayConfig {
   const RelayConfig({
     this.engine = 'nostr+c',
     this.name = 'ndart',
+    this.nameExplicit = false,
     this.software = 'spacebit',
     this.version = '0.0.1',
     this.description = 'Open-source Nostr relay in Dart + SQLite',
+    this.descriptionExplicit = false,
     this.iconUrl,
     this.bannerUrl,
     this.contact,
@@ -129,6 +131,16 @@ class RelayConfig {
   /// changerelayname overrides it at runtime).
   final String name;
 
+  /// Whether [name] was explicitly written in relay.toml
+  /// (set by [RelayConfig.load]). The nostr+c engine
+  /// treats an option name as fixed and lets it win over
+  /// the NIP-86 changerelayname value, so the executable
+  /// only passes the name to that engine when it was
+  /// explicitly configured; otherwise the C engine's own
+  /// default applies and changerelayname works, like in
+  /// the Dart engine. Same for [descriptionExplicit].
+  final bool nameExplicit;
+
   /// Software name declared in NIP-11.
   final String software;
 
@@ -137,6 +149,10 @@ class RelayConfig {
 
   /// Relay description declared in NIP-11.
   final String description;
+
+  /// Whether [description] was explicitly written in
+  /// relay.toml; see [nameExplicit].
+  final bool descriptionExplicit;
 
   /// Relay profile icon URL (NIP-11 `icon`); declared only
   /// when configured. NIP-86 changeicon / changedescription
@@ -549,9 +565,11 @@ class RelayConfig {
   RelayConfig copyWith({
     String? engine,
     String? name,
+    bool? nameExplicit,
     String? software,
     String? version,
     String? description,
+    bool? descriptionExplicit,
     String? iconUrl,
     String? bannerUrl,
     String? contact,
@@ -608,9 +626,12 @@ class RelayConfig {
       RelayConfig(
         engine: engine ?? this.engine,
         name: name ?? this.name,
+        nameExplicit: nameExplicit ?? this.nameExplicit,
         software: software ?? this.software,
         version: version ?? this.version,
         description: description ?? this.description,
+        descriptionExplicit:
+            descriptionExplicit ?? this.descriptionExplicit,
         iconUrl: iconUrl ?? this.iconUrl,
         bannerUrl: bannerUrl ?? this.bannerUrl,
         contact: contact ?? this.contact,
@@ -828,6 +849,14 @@ class RelayConfig {
       return v;
     }
 
+    // True when the key was written with a valid value
+    // (the table is already alias-normalized, so the
+    // Spanish spellings count too).
+    bool textExplicit(String section, String key) {
+      final v = table[section]?[key];
+      return v is String && v.isNotEmpty;
+    }
+
     String? urlHttp(String key) {
       final v = table['server']?[key];
       // Empty means not configured (as in the example):
@@ -998,9 +1027,11 @@ class RelayConfig {
     c = c.copyWith(
       engine: engineSetting(),
       name: textValue('server', 'name', c.name),
+      nameExplicit: textExplicit('server', 'name'),
       software: textValue('server', 'software', c.software),
       version: textValue('server', 'version', c.version),
       description: textValue('server', 'description', c.description),
+      descriptionExplicit: textExplicit('server', 'description'),
       iconUrl: urlHttp('icon_url'),
       bannerUrl: urlHttp('banner_url'),
       contact: table['server']?['contact'] is String

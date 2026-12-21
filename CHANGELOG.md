@@ -19,10 +19,15 @@
   engine with a printed warning and never breaks.
   The engines keep separate data (nostr+c under
   `<sqlite path>.nostrc/`); the identity key and the
-  `[server]` name/description/icon/contact/url/
-  admins/min_pow/private settings carry over, thread
-  counts stay at the C engine's defaults, `--dev`
-  forces private events off in both. Honest limits:
+  `[server]` icon/contact/url/admins/min_pow/private
+  settings carry over, thread counts stay at the C
+  engine's defaults, `--dev` forces private events
+  off in both. The `[server]` name/description carry
+  over only when written in `relay.toml` (in the C
+  engine a configured name wins over the NIP-86
+  `changerelayname` RPC, so the built-in defaults are
+  not passed and that RPC keeps working). Honest
+  limits:
   the interactive console and the NIP-65/66
   `auto_push` publication are Dart-engine features
   and do not run under nostr+c (`auto_push = true`

@@ -252,8 +252,18 @@ Future<bool> _runNostrc({
       publicUrl: config.publicUrl,
       admins: config.admins.toList(),
       minPow: config.minPow,
-      name: config.name,
-      description: config.description,
+      // Only an explicitly configured name/description
+      // goes to the C engine: there an option value is
+      // fixed and wins over the NIP-86 changerelayname /
+      // changerelaydescription RPC, so passing the
+      // built-in defaults would silently disable those
+      // RPCs (the Dart engine lets the RPC override the
+      // configured initial value). Unconfigured, the C
+      // engine declares its own defaults and the RPC
+      // applies and persists in its data directory.
+      name: config.nameExplicit ? config.name : null,
+      description:
+          config.descriptionExplicit ? config.description : null,
       iconUrl: config.iconUrl,
       contact: config.contact,
       privateEvents: config.privateEvents,
@@ -269,8 +279,12 @@ Future<bool> _runNostrc({
   if (config.publicUrl != null) {
     stdout.writeln('public address: ${config.publicUrl}');
   }
-  stdout.writeln('config: ${config.name} (${config.software} '
-      '${config.version}), threads net=${threads.net} '
+  // The C engine declares its own software/version in
+  // NIP-11, and its own name unless one was explicitly
+  // configured (see the name/description note above).
+  stdout.writeln('config: '
+      '${config.nameExplicit ? config.name : 'nostr+c'} '
+      '(nostr+c engine), threads net=${threads.net} '
       'verify=${threads.verify} write=${threads.write} '
       'query=${threads.query} fanout=${threads.fanout} '
       '(engine defaults), stored events: ${engine.eventCount}');
