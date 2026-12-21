@@ -1,6 +1,11 @@
 # ndart
 
-A complete Nostr relay written in Dart, with SQLite storage.
+A complete Nostr relay with two engines: **nostr+c**, a
+relay written in C and loaded through FFI, runs by
+default when its prebuilt binary is available for your
+platform; the full **Dart + SQLite** relay in this
+package is built in as the fallback (and can be forced
+in the configuration). See [Engines](#engines).
 
 - One small Dart file per event type / responsibility.
 - Filtering runs in indexed SQL, not by scanning in Dart.
@@ -46,9 +51,74 @@ ndart [port] [sqlite-path] [identity-key-path]
 Defaults: port `7777`, database `relay.db`, identity key
 `relay_identidad.key`. The relay listens on `ws://0.0.0.0:<port>`
 and serves its NIP-11 document over HTTP on the same port.
+Which engine is running is printed at startup
+(`engine: nostr+c (libnostrc, C)` or
+`engine: dart (Dart + SQLite)`).
 
 For a public `wss://` address, put your own TLS reverse proxy
 in front of it and set your public URL in the config file.
+
+## Engines
+
+`[engine] name` in `relay.toml` (or the `NDART_ENGINE`
+environment variable) selects the engine:
+
+```toml
+[engine]
+name = "nostr+c"   # the default; or "dart"
+```
+
+- **`nostr+c`** (default) — the relay written in C,
+  loaded through FFI. Nothing compiles on your machine:
+  at build/install time the native-assets hook
+  (`hook/build.dart`) reads `nostrc_binaries.yaml`,
+  downloads the prebuilt libnostrc for your platform
+  from the nostr-c GitHub releases, and verifies its
+  sha256 against the value pinned in that manifest
+  before bundling it — the same prebuilt-binary model
+  as the sqlite3 package and the libsecp256k1 binary
+  below. Prebuilt binaries: **linux-x64, linux-arm64,
+  windows-x64, android-arm64**. There is no macOS
+  binary yet (the C engine's kqueue backend is not
+  done), so macOS runs the Dart engine.
+- **`dart`** — the Dart + SQLite relay in this package,
+  the one the rest of this README describes.
+
+Startup never breaks over the engine choice: when
+libnostrc is not available for the platform, the
+download or hash check failed, or database encryption
+is on (the C engine does not encrypt its store), the
+executable falls back to the Dart engine and prints
+why.
+
+The two engines keep **separate data** and do not read
+each other's events: nostr+c stores under
+`<sqlite-path>.nostrc/` (`relay.db.nostrc/` with the
+defaults), the Dart engine in the SQLite file.
+Switching engines starts from the other engine's own
+data. The relay identity key carries over, as do the
+`[server]` name, description, icon, contact, public
+URL, admins, `min_pow` and `private` settings (the
+`--dev` flag forces `private` off in both engines);
+thread counts stay at the C engine's own defaults.
+
+Honest limits of the C engine today:
+
+- It declares its own supported NIPs in its NIP-11
+  document; check that document for the exact list
+  instead of assuming the Dart engine's.
+- No at-rest encryption: `[database] encryption =
+  "chacha20"` forces the Dart engine, with a startup
+  warning.
+- The interactive console (`help`, `ip_list`, ...) and
+  the NIP-65/66 `auto_push` self-publication are
+  Dart-engine features and do not run under nostr+c;
+  `auto_push = true` under nostr+c prints a warning
+  instead of publishing.
+- The `[cache]`, `[limits]`, `[moderation]`,
+  `ws_workers` and `[crypto]` settings apply to the
+  Dart engine. The `ndart ban|unban|list` commands
+  also operate on the Dart engine's SQLite database.
 
 ## Use as a library
 
@@ -101,7 +171,11 @@ Future<void> main() async {
 ```
 
 The public entry point `package:ndart/ndart.dart` exports
-`RelayNostr`, `SqliteStore`, `RelayConfig`,
+`RelayNostr`, `NostrcEngine` (the C engine through FFI;
+its `start` throws `NostrcEngineUnavailable` when no
+libnostrc binary is bundled for the platform, so an
+embedding app can fall back the same way the executable
+does), `SqliteStore`, `RelayConfig`,
 `RelayIdentity`, and the declared NIP lists
 (`supportedNips`, `supportedNipExtensions`). A commented,
 runnable version of this example lives in
@@ -117,6 +191,13 @@ apply changes. Precedence: environment > `relay.toml` > defaults.
 
 Sections:
 
+- `[engine]` — which engine runs: `name = "nostr+c"`
+  (the default, the C engine through FFI when its
+  prebuilt binary is bundled for the platform) or
+  `name = "dart"` (the Dart + SQLite engine). The
+  `NDART_ENGINE` environment variable overrides it.
+  See [Engines](#engines) for platforms, the automatic
+  Dart fallback, and the C engine's honest limits.
 - `[server]` — identity declared in NIP-11: name, software,
   version, description, icon/banner URLs, contact, public URL,
   extra admin pubkeys, minimum proof-of-work difficulty, and
@@ -245,6 +326,9 @@ Sections:
 Example:
 
 ```toml
+[engine]
+name = "nostr+c"
+
 [server]
 name = "ndart"
 description = "My relay"
@@ -278,6 +362,12 @@ keys from 0.0.1 are still accepted as aliases; if a key
 appears in both languages, the English one wins.
 
 ## Database encryption
+
+Encryption is a Dart-engine feature: the nostr+c C
+engine does not encrypt its store, so turning
+encryption on makes the executable run the Dart engine
+(with a startup warning) even when `[engine] name =
+"nostr+c"`.
 
 By default the SQLite file is plaintext. To encrypt it at
 rest with ChaCha20-Poly1305, add to `relay.toml`:
@@ -335,7 +425,9 @@ plaintext.
 
 ## Supported NIPs
 
-Declared in `supported_nips` (NIP-11), 86 numeric NIPs:
+The Dart engine declares, in `supported_nips` (NIP-11),
+86 numeric NIPs. The nostr+c engine declares its own
+list in its NIP-11 document:
 
 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,

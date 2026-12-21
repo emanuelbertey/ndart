@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- nostr+c engine by default: `[engine] name =
+  "nostr+c"` (the new default; `NDART_ENGINE`
+  overrides) runs the nostr+c relay written in C
+  through FFI (`lib/nostrc_engine.dart`, serve in its
+  own isolate, stop from the main isolate) when the
+  prebuilt libnostrc binary for the platform was
+  downloaded and sha256-verified at build time by
+  `hook/build.dart` from `nostrc_binaries.yaml`
+  (linux-x64, linux-arm64, windows-x64, android-arm64;
+  no macOS binary yet — no kqueue backend — so macOS
+  uses Dart). `name = "dart"` forces the Dart +
+  SQLite engine. When libnostrc is unavailable or
+  database encryption is on (the C engine does not
+  encrypt its store), startup falls back to the Dart
+  engine with a printed warning and never breaks.
+  The engines keep separate data (nostr+c under
+  `<sqlite path>.nostrc/`); the identity key and the
+  `[server]` name/description/icon/contact/url/
+  admins/min_pow/private settings carry over, thread
+  counts stay at the C engine's defaults, `--dev`
+  forces private events off in both. Honest limits:
+  the interactive console and the NIP-65/66
+  `auto_push` publication are Dart-engine features
+  and do not run under nostr+c (`auto_push = true`
+  there warns instead of publishing), and the
+  `[cache]`/`[limits]`/`[moderation]`/`ws_workers`
+  settings apply to the Dart engine.
+
 - WebSocket multi-isolate: `[server] ws_workers = 8`
   (default; total listening isolates, main included,
   capped to cores at runtime, 0/1 = classic single
