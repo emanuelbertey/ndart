@@ -173,6 +173,7 @@ class WsConnection {
     // step below fail with a socket error: that is a dead
     // connection (null), never an exception escaping into
     // the endpoint, where it would be unhandled.
+    Socket? socket;
     try {
       final key = request.headers.value('sec-websocket-key');
       if (key == null || key.isEmpty) {
@@ -189,15 +190,29 @@ class WsConnection {
       }
       final acceptValue =
           base64Encode(sha1.convert(utf8.encode('$key$_guid')).bytes);
-      final socket = await request.response.detachSocket(writeHeaders: false);
-      socket.write('HTTP/1.1 101 Switching Protocols\r\n'
+      socket = await request.response.detachSocket(writeHeaders: false);
+      // The 101 write is where a cut client bites: write()
+      // does not throw, dart:io delivers the failure
+      // asynchronously (Windows errno 10053, connection
+      // aborted), and unhandled it reached the WS worker's
+      // error port as a stack trace per dead client. So
+      // listen to socket.done before writing anything, and
+      // await the flush inside this try: a dead peer fails
+      // the flush here and accept returns null, instead of
+      // registering a connection that is already gone. The
+      // constructor listens to done again for the
+      // connection's whole life; a future takes both.
+      socket.done.then((_) {}, onError: (Object _) {});
+      socket.add(utf8.encode('HTTP/1.1 101 Switching Protocols\r\n'
           'Upgrade: websocket\r\n'
           'Connection: Upgrade\r\n'
           'Sec-WebSocket-Accept: $acceptValue\r\n'
-          '\r\n');
+          '\r\n'));
+      await socket.flush();
       return WsConnection._(socket,
           maxMessageBytes: maxMessageBytes, pingInterval: pingInterval);
     } catch (_) {
+      socket?.destroy();
       return null;
     }
   }
