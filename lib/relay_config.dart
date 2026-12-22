@@ -32,7 +32,7 @@ class RelayConfig {
     this.name = 'ndart',
     this.nameExplicit = false,
     this.software = 'spacebit',
-    this.version = '0.0.1',
+    this.version = '0.1.0',
     this.description = 'Open-source Nostr relay in Dart + SQLite',
     this.descriptionExplicit = false,
     this.iconUrl,

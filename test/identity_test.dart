@@ -52,7 +52,7 @@ void main() {
     expect(info['pubkey'], first.publicKey);
     expect(info['name'], 'ndart');
     expect(info['software'], 'spacebit');
-    expect(info['version'], '0.0.1');
+    expect(info['version'], '0.1.0');
     final private = File(path).readAsStringSync().trim();
     expect(body.contains(private), isFalse,
         reason: 'the private key does not appear in NIP-11');

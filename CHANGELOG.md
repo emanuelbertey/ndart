@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 - 2026-12-21
 
 - nostr+c engine by default: `[engine] name =
   "nostr+c"` (the new default; `NDART_ENGINE`
@@ -34,6 +34,14 @@
   there warns instead of publishing), and the
   `[cache]`/`[limits]`/`[moderation]`/`ws_workers`
   settings apply to the Dart engine.
+
+- A client cutting during the WebSocket handshake no
+  longer spams the WS worker error port: the 101 write
+  failure is delivered asynchronously by dart:io
+  (Windows errno 10053), so `WsConnection.accept` now
+  listens to `socket.done` before writing, awaits the
+  flush inside its try (a dead peer returns null), and
+  destroys the socket on any handshake failure.
 
 - WebSocket multi-isolate: `[server] ws_workers = 8`
   (default; total listening isolates, main included,

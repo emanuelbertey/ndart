@@ -1,6 +1,6 @@
 name: ndart
 description: A complete Nostr relay - nostr+c C engine by default, full Dart + SQLite engine (86 NIPs) built in as fallback. TOML configuration and anti-abuse limits.
-version: 0.0.3
+version: 0.1.0
 repository: https://github.com/emanuelbertey/ndart
 homepage: https://github.com/emanuelbertey/ndart
 environment:
