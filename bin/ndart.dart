@@ -308,6 +308,7 @@ Future<bool> _runNostrc({
       iconUrl: config.iconUrl,
       contact: config.contact,
       privateEvents: config.privateEvents,
+      devMode: config.devMode,
     );
   } on NostrcEngineUnavailable catch (e) {
     stdout.writeln(

@@ -86,6 +86,8 @@ final class _NostrcOptions extends Struct {
   external Pointer<Utf8> contact;
   @Int32()
   external int privateEvents;
+  @Int32()
+  external int devMode;
 }
 
 @Native<Pointer<Void> Function(Pointer<Utf8>, Int32, Pointer<_NostrcOptions>)>(
@@ -203,6 +205,7 @@ class NostrcEngine {
     String? iconUrl,
     String? contact,
     bool privateEvents = true,
+    bool devMode = false,
   }) async {
     final allocations = <Pointer<NativeType>>[];
     Pointer<Utf8> text(String? value) {
@@ -228,6 +231,7 @@ class NostrcEngine {
     options.ref.iconUrl = text(iconUrl);
     options.ref.contact = text(contact);
     options.ref.privateEvents = privateEvents ? 1 : 0;
+    options.ref.devMode = devMode ? 1 : 0;
 
     final Pointer<Void> handle;
     try {
