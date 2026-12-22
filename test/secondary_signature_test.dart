@@ -25,14 +25,15 @@ import 'ws_client.dart';
 String _garbage(String seed) =>
     sha256.convert(utf8.encode(seed)).toString() * 2;
 
-Future<WsClient> _start(
-    {required int workers, required int queue}) async {
+Future<WsClient> _start({required int workers, required int queue}) async {
   final dir = await Directory.systemTemp.createTemp('secondary_signature');
   final store = SqliteStore.open('${dir.path}/relay.db');
-  final relay = RelayNostr(store,
-      wsWorkers: 1,
-      verificationWorkers: workers,
-      verificationQueueCap: queue);
+  final relay = RelayNostr(
+    store,
+    wsWorkers: 1,
+    verificationWorkers: workers,
+    verificationQueueCap: queue,
+  );
   await relay.listen(port: 0);
   addTearDown(() async {
     await relay.stop();
@@ -45,9 +46,14 @@ Future<WsClient> _start(
 Event _delegatedGarbage(String seed) {
   final delegate = NostrKeys.generate();
   final delegator = NostrKeys.generate();
-  return Event.create(delegate, kind: 1, content: 'delegada $seed', tags: [
-    ['delegation', delegator.publicKey, 'kind=1', _garbage(seed)]
-  ]);
+  return Event.create(
+    delegate,
+    kind: 1,
+    content: 'delegada $seed',
+    tags: [
+      ['delegation', delegator.publicKey, 'kind=1', _garbage(seed)],
+    ],
+  );
 }
 
 Event _repostGarbage(String seed) {
@@ -55,25 +61,27 @@ Event _repostGarbage(String seed) {
   final internal = NostrKeys.generate();
   final note = Event.create(internal, kind: 1, content: 'interna $seed');
   final embedded = Event(
-      id: note.id,
-      pubkey: note.pubkey,
-      createdAt: note.createdAt,
-      kind: note.kind,
-      tags: note.tags,
-      content: note.content,
-      sig: _garbage('embebido-$seed'));
-  return Event.create(author,
-      kind: 6,
-      content: jsonEncode(embedded.toJson()),
-      tags: [
-        ['e', note.id],
-        ['p', internal.publicKey],
-      ]);
+    id: note.id,
+    pubkey: note.pubkey,
+    createdAt: note.createdAt,
+    kind: note.kind,
+    tags: note.tags,
+    content: note.content,
+    sig: _garbage('embebido-$seed'),
+  );
+  return Event.create(
+    author,
+    kind: 6,
+    content: jsonEncode(embedded.toJson()),
+    tags: [
+      ['e', note.id],
+      ['p', internal.publicKey],
+    ],
+  );
 }
 
 void main() {
-  test('secondary without pool slot: rate-limited, not synchronous',
-      () async {
+  test('secondary without pool slot: rate-limited, not synchronous', () async {
     final c = await _start(workers: 1, queue: 0);
     for (final event in [
       _delegatedGarbage('cola-token'),
@@ -91,10 +99,12 @@ void main() {
     final c = await _start(workers: 2, queue: 64);
     final delegate = NostrKeys.generate();
     final delegator = NostrKeys.generate();
-    final good = Event.create(delegate,
-        kind: 1,
-        content: 'delegada buena',
-        tags: [delegationTag(delegator, delegate.publicKey, 'kind=1')]);
+    final good = Event.create(
+      delegate,
+      kind: 1,
+      content: 'delegada buena',
+      tags: [delegationTag(delegator, delegate.publicKey, 'kind=1')],
+    );
     c.send(['EVENT', good.toJson()]);
     var ok = await c.next();
     expect(ok[2], isTrue, reason: '$ok');
@@ -108,11 +118,15 @@ void main() {
     final author = NostrKeys.generate();
     final internal = NostrKeys.generate();
     final note = Event.create(internal, kind: 1, content: 'para repostear');
-    final repost =
-        Event.create(author, kind: 6, content: jsonEncode(note.toJson()), tags: [
-      ['e', note.id],
-      ['p', internal.publicKey],
-    ]);
+    final repost = Event.create(
+      author,
+      kind: 6,
+      content: jsonEncode(note.toJson()),
+      tags: [
+        ['e', note.id],
+        ['p', internal.publicKey],
+      ],
+    );
     c.send(['EVENT', repost.toJson()]);
     ok = await c.next();
     expect(ok[2], isTrue, reason: '$ok');

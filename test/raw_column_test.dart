@@ -68,11 +68,12 @@ void main() {
     final filter = [
       Filter({
         'kinds': [1],
-        'limit': 100
-      })
+        'limit': 100,
+      }),
     ];
-    List<List<int>> bytes() =>
-        [for (final e in store.queryBytesWithMore(filter).events) e.bytes];
+    List<List<int>> bytes() => [
+      for (final e in store.queryBytesWithMore(filter).events) e.bytes,
+    ];
     final withRaw = bytes();
     expect(withRaw.length, events.length);
     // Parsed == the stored event.
@@ -82,11 +83,12 @@ void main() {
       expect(parsed, original.toJson());
     }
     // texts and batches give the same as the single query.
-    expect(store.queryTextsWithMore(filter).texts,
-        [for (final b in withRaw) utf8.decode(b)]);
+    expect(store.queryTextsWithMore(filter).texts, [
+      for (final b in withRaw) utf8.decode(b),
+    ]);
     final ids = store.queryIdsWithMore(filter).ids;
     expect([
-      for (final id in ids) store.bytesByIds([id])[id]
+      for (final id in ids) store.bytesByIds([id])[id],
     ], withRaw);
     // Fallback: raw NULL is assembled by printf, same bytes.
     store.prepared.executePrepared('UPDATE events SET raw = NULL', []);
@@ -96,68 +98,81 @@ void main() {
     store.close();
     store = SqliteStore.open(path, const RelayConfig(databaseRaw: true));
     addTearDown(store.close);
-    final nulls = store.prepared.selectPrepared(
-        'SELECT count(*) AS c FROM events WHERE raw IS NULL', []).first['c'];
+    final nulls = store.prepared
+        .selectPrepared(
+          'SELECT count(*) AS c FROM events WHERE raw IS NULL',
+          [],
+        )
+        .first['c'];
     expect(nulls, 0);
     expect(bytes(), withRaw);
   });
 
-  test('raw=false (default): no fill, same bytes; toggle clears/refills',
-      () async {
-    final dir = await Directory.systemTemp.createTemp('raw_off');
-    addTearDown(() => dir.delete(recursive: true));
-    final path = '${dir.path}/relay.db';
-    final author = hexFrom('autor-raw-off');
-    final events = <Event>[
-      for (var i = 0; i < 3; i++)
-        Event(
-          id: hexFrom('raw-off-$i'),
-          pubkey: author,
-          createdAt: 1700000000 + i,
-          kind: 1,
-          tags: [
-            ['t', 'tema']
-          ],
-          content: 'contenido $i ñandú',
-          sig: hexFrom('sig-off-$i') + hexFrom('sig2-off-$i'),
-        ),
-    ];
-    final filter = [
-      Filter({
-        'kinds': [1],
-        'limit': 100
-      })
-    ];
-    int rawCount(SqliteStore a, String cond) => a.prepared.selectPrepared(
-        'SELECT count(*) AS c FROM events WHERE raw IS $cond',
-        []).first['c'] as int;
+  test(
+    'raw=false (default): no fill, same bytes; toggle clears/refills',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('raw_off');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/relay.db';
+      final author = hexFrom('autor-raw-off');
+      final events = <Event>[
+        for (var i = 0; i < 3; i++)
+          Event(
+            id: hexFrom('raw-off-$i'),
+            pubkey: author,
+            createdAt: 1700000000 + i,
+            kind: 1,
+            tags: [
+              ['t', 'tema'],
+            ],
+            content: 'contenido $i ñandú',
+            sig: hexFrom('sig-off-$i') + hexFrom('sig2-off-$i'),
+          ),
+      ];
+      final filter = [
+        Filter({
+          'kinds': [1],
+          'limit': 100,
+        }),
+      ];
+      int rawCount(SqliteStore a, String cond) =>
+          a.prepared
+                  .selectPrepared(
+                    'SELECT count(*) AS c FROM events WHERE raw IS $cond',
+                    [],
+                  )
+                  .first['c']
+              as int;
 
-    // Default: inserts leave raw NULL, bytes assembled.
-    var store = SqliteStore.open(path);
-    for (final e in events) {
-      expect(store.save(e), isTrue);
-    }
-    expect(rawCount(store, 'NOT NULL'), 0);
-    final withoutRaw = [
-      for (final e in store.queryBytesWithMore(filter).events) e.bytes
-    ];
-    expect(withoutRaw.length, events.length);
-    store.close();
+      // Default: inserts leave raw NULL, bytes assembled.
+      var store = SqliteStore.open(path);
+      for (final e in events) {
+        expect(store.save(e), isTrue);
+      }
+      expect(rawCount(store, 'NOT NULL'), 0);
+      final withoutRaw = [
+        for (final e in store.queryBytesWithMore(filter).events) e.bytes,
+      ];
+      expect(withoutRaw.length, events.length);
+      store.close();
 
-    // raw=true on reopen backfills; same bytes.
-    store = SqliteStore.open(path, const RelayConfig(databaseRaw: true));
-    expect(rawCount(store, 'NULL'), 0);
-    expect([for (final e in store.queryBytesWithMore(filter).events) e.bytes],
-        withoutRaw);
-    store.close();
+      // raw=true on reopen backfills; same bytes.
+      store = SqliteStore.open(path, const RelayConfig(databaseRaw: true));
+      expect(rawCount(store, 'NULL'), 0);
+      expect([
+        for (final e in store.queryBytesWithMore(filter).events) e.bytes,
+      ], withoutRaw);
+      store.close();
 
-    // Back to the default: column cleared, same bytes.
-    store = SqliteStore.open(path);
-    addTearDown(store.close);
-    expect(rawCount(store, 'NOT NULL'), 0);
-    expect([for (final e in store.queryBytesWithMore(filter).events) e.bytes],
-        withoutRaw);
-  });
+      // Back to the default: column cleared, same bytes.
+      store = SqliteStore.open(path);
+      addTearDown(store.close);
+      expect(rawCount(store, 'NOT NULL'), 0);
+      expect([
+        for (final e in store.queryBytesWithMore(filter).events) e.bytes,
+      ], withoutRaw);
+    },
+  );
 
   test('TOML [database] raw: default false, true, alias, invalid', () async {
     final dir = await Directory.systemTemp.createTemp('raw_toml');

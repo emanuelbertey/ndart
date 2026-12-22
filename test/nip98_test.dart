@@ -1,10 +1,10 @@
-/// NIP-98 HTTP authorization kind 27235 test, exercised against the
-/// NIP-86 RPC (only authorized HTTP endpoint of the relay): valid
-/// admin token gets in (u ws and http, with query), and rejected
-/// 401 the expired/future token, from another method, another URL/query,
-/// payload from another body or absent, non-empty content, duplicate
-/// tags, broken signature and non-admin signer. Publishing 27235
-/// over WebSocket is rejected and not broadcast (not giving away the token).
+// NIP-98 HTTP authorization kind 27235 test, exercised against the
+// NIP-86 RPC (only authorized HTTP endpoint of the relay): valid
+// admin token gets in (u ws and http, with query), and rejected
+// 401 the expired/future token, from another method, another URL/query,
+// payload from another body or absent, non-empty content, duplicate
+// tags, broken signature and non-admin signer. Publishing 27235
+// over WebSocket is rejected and not broadcast (not giving away the token).
 import 'dart:convert';
 import 'dart:io';
 
@@ -42,22 +42,27 @@ void main() {
         ['u', u ?? 'ws://127.0.0.1:${t.port}$path'],
         ['method', method],
         if (!withoutPayload)
-          [
-            'payload',
-            payload ?? sha256.convert(utf8.encode(body)).toString()
-          ],
+          ['payload', payload ?? sha256.convert(utf8.encode(body)).toString()],
         ...?tagsExtra,
       ];
-      final auth = Event.create(who ?? admin,
-          kind: 27235, content: content, tags: tags, createdAt: createdAt);
+      final auth = Event.create(
+        who ?? admin,
+        kind: 27235,
+        content: content,
+        tags: tags,
+        createdAt: createdAt,
+      );
       final json = auth.toJson();
       if (breakSignature) json['sig'] = '00' * 64;
       final client = HttpClient();
-      final req =
-          await client.postUrl(Uri.parse('http://127.0.0.1:${t.port}$path'));
+      final req = await client.postUrl(
+        Uri.parse('http://127.0.0.1:${t.port}$path'),
+      );
       req.headers.contentType = ContentType('application', 'nostr+json+rpc');
-      req.headers.set('authorization',
-          'Nostr ${base64Encode(utf8.encode(jsonEncode(json)))}');
+      req.headers.set(
+        'authorization',
+        'Nostr ${base64Encode(utf8.encode(jsonEncode(json)))}',
+      );
       req.write(body);
       final resp = await req.close();
       await resp.drain<void>();
@@ -84,27 +89,35 @@ void main() {
       'payload de otro cuerpo': () =>
           rpc(payload: sha256.convert(utf8.encode('otro')).toString()),
       'payload en mayúsculas': () => rpc(
-          payload: sha256
-              .convert(utf8.encode('{"method":"supportedmethods","params":[]}'))
-              .toString()
-              .toUpperCase()),
+        payload: sha256
+            .convert(utf8.encode('{"method":"supportedmethods","params":[]}'))
+            .toString()
+            .toUpperCase(),
+      ),
       'sin payload': () => rpc(withoutPayload: true),
       'content no vacío': () => rpc(content: 'hola'),
-      'u duplicado': () => rpc(tagsExtra: [
-            ['u', 'ws://127.0.0.1:${t.port}']
-          ]),
-      'method duplicado': () => rpc(tagsExtra: [
-            ['method', 'POST']
-          ]),
-      'payload duplicado': () => rpc(tagsExtra: [
-            [
-              'payload',
-              sha256
-                  .convert(
-                      utf8.encode('{"method":"supportedmethods","params":[]}'))
-                  .toString()
-            ]
-          ]),
+      'u duplicado': () => rpc(
+        tagsExtra: [
+          ['u', 'ws://127.0.0.1:${t.port}'],
+        ],
+      ),
+      'method duplicado': () => rpc(
+        tagsExtra: [
+          ['method', 'POST'],
+        ],
+      ),
+      'payload duplicado': () => rpc(
+        tagsExtra: [
+          [
+            'payload',
+            sha256
+                .convert(
+                  utf8.encode('{"method":"supportedmethods","params":[]}'),
+                )
+                .toString(),
+          ],
+        ],
+      ),
       'firma rota': () => rpc(breakSignature: true),
       'no admin': () => rpc(who: NostrKeys.generate()),
     };
@@ -118,15 +131,20 @@ void main() {
       'REQ',
       'espia',
       {
-        'kinds': [27235]
-      }
+        'kinds': [27235],
+      },
     ]);
     expect((await spy.next())[0], 'EOSE');
-    final token = Event.create(admin, kind: 27235, content: '', tags: [
-      ['u', 'ws://127.0.0.1:${t.port}'],
-      ['method', 'POST'],
-      ['payload', sha256.convert(utf8.encode('x')).toString()],
-    ]);
+    final token = Event.create(
+      admin,
+      kind: 27235,
+      content: '',
+      tags: [
+        ['u', 'ws://127.0.0.1:${t.port}'],
+        ['method', 'POST'],
+        ['payload', sha256.convert(utf8.encode('x')).toString()],
+      ],
+    );
     final ok = await publish(cli, token);
     expect(ok[2], isFalse, reason: '$ok');
     expect(ok[3], contains('NIP-98'));
@@ -136,8 +154,8 @@ void main() {
       'REQ',
       'espia2',
       {
-        'kinds': [1]
-      }
+        'kinds': [1],
+      },
     ]);
     expect((await spy.next())[0], 'EOSE');
 

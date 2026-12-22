@@ -29,7 +29,8 @@ import 'package:ndart/nip19.dart';
 
 void main() {
   // Official NIP-06 test vector; public, not a real secret.
-  const phrase = 'leader monkey parrot ring guide accident '
+  const phrase =
+      'leader monkey parrot ring guide accident '
       'before fence cannon height naive bean';
 
   // Account 0 is the default; the account index and an

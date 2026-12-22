@@ -56,8 +56,9 @@ String? invalidGroupPreviousReason(Session session, Event e) {
             '8 caracteres (NIP-29)';
       }
       final rows = session.store.prepared.selectPrepared(
-          'SELECT 1 FROM events WHERE id >= ? AND id < ? LIMIT 1',
-          [ref, '${ref}g']);
+        'SELECT 1 FROM events WHERE id >= ? AND id < ? LIMIT 1',
+        [ref, '${ref}g'],
+      );
       if (rows.isEmpty) {
         return 'invalid: referencia previous $ref no existe en '
             'este relay (NIP-29)';

@@ -31,38 +31,50 @@ void main() {
 
   // A complete tag: url plus MIME type, hash, size,
   // dimensions, alt text and a fallback copy.
-  final note = Event.create(ana,
-      kind: 1,
-      content: 'el puerto al amanecer $url',
-      createdAt: now,
-      tags: [
-        [
-          'imeta',
-          'url $url',
-          'm image/jpeg',
-          'x ${'1' * 64}',
-          'size 184320',
-          'dim 1920x1080',
-          'alt boats in the harbour at dawn',
-          'fallback https://example.org/puerto.jpg',
-        ],
-      ]);
+  final note = Event.create(
+    ana,
+    kind: 1,
+    content: 'el puerto al amanecer $url',
+    createdAt: now,
+    tags: [
+      [
+        'imeta',
+        'url $url',
+        'm image/jpeg',
+        'x ${'1' * 64}',
+        'size 184320',
+        'dim 1920x1080',
+        'alt boats in the harbour at dawn',
+        'fallback https://example.org/puerto.jpg',
+      ],
+    ],
+  );
   print('note valid: ${invalidImetaReason(note) == null}');
 
   // `url` alone says nothing a client can use, so the
   // relay rejects it instead of storing it.
-  final bare =
-      Event.create(ana, kind: 1, content: url, createdAt: now + 10, tags: [
-    ['imeta', 'url $url'],
-  ]);
+  final bare = Event.create(
+    ana,
+    kind: 1,
+    content: url,
+    createdAt: now + 10,
+    tags: [
+      ['imeta', 'url $url'],
+    ],
+  );
   print('url only: ${invalidImetaReason(bare)}');
 
   // One `imeta` per URL: two tags for the same file
   // could disagree, with no way to tell which wins.
-  final doubled =
-      Event.create(ana, kind: 1, content: url, createdAt: now + 20, tags: [
-    ['imeta', 'url $url', 'm image/jpeg'],
-    ['imeta', 'url $url', 'm image/png'],
-  ]);
+  final doubled = Event.create(
+    ana,
+    kind: 1,
+    content: url,
+    createdAt: now + 20,
+    tags: [
+      ['imeta', 'url $url', 'm image/jpeg'],
+      ['imeta', 'url $url', 'm image/png'],
+    ],
+  );
   print('two tags, one url: ${invalidImetaReason(doubled)}');
 }

@@ -1,7 +1,7 @@
-/// The AUTH challenge is per connection and reused: every request that
-/// requires auth (REQ/COUNT kinds[1059]) re-sends the same one, it does not
-/// generate a new one or clobber the one the client is already signing
-/// (banco/bench_desafio_auth.py). Another connection gets a different one.
+// The AUTH challenge is per connection and reused: every request that
+// requires auth (REQ/COUNT kinds[1059]) re-sends the same one, it does not
+// generate a new one or clobber the one the client is already signing
+// (banco/bench_desafio_auth.py). Another connection gets a different one.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -35,38 +35,45 @@ void main() {
       'REQ',
       'dm',
       {
-        'kinds': [1059]
-      }
+        'kinds': [1059],
+      },
     ]);
     expect(first.length, 64);
     // COUNT and another REQ requiring auth re-send the same one.
     expect(
-        await requestChallenge([
-          'COUNT',
-          'c1',
-          {
-            'kinds': [1059]
-          }
-        ]),
-        first);
+      await requestChallenge([
+        'COUNT',
+        'c1',
+        {
+          'kinds': [1059],
+        },
+      ]),
+      first,
+    );
     expect(
-        await requestChallenge([
-          'REQ',
-          'dm2',
-          {
-            'kinds': [4]
-          }
-        ]),
-        first);
+      await requestChallenge([
+        'REQ',
+        'dm2',
+        {
+          'kinds': [4],
+        },
+      ]),
+      first,
+    );
 
     // Signing with the first challenge still authenticates.
     final ana = NostrKeys.generate();
     client.send([
       'AUTH',
-      Event.create(ana, kind: 22242, content: '', tags: [
-        ['relay', 'ws://127.0.0.1'],
-        ['challenge', first],
-      ]).toJson()
+      Event.create(
+        ana,
+        kind: 22242,
+        content: '',
+        tags: [
+          ['relay', 'ws://127.0.0.1'],
+          ['challenge', first],
+        ],
+      ).toJson(),
     ]);
     final ok = await client.next();
     expect(ok[0], 'OK', reason: '$ok');
@@ -79,8 +86,8 @@ void main() {
       'REQ',
       'dm',
       {
-        'kinds': [1059]
-      }
+        'kinds': [1059],
+      },
     ]);
     final other = await client2.next();
     expect(other[0], 'AUTH', reason: '$other');

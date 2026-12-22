@@ -116,7 +116,8 @@ int _canonicalRawLength(String s, int start, int end) {
   final dataEnd = end - pad;
   for (var i = start; i < dataEnd; i++) {
     final c = s.codeUnitAt(i);
-    final ok = (c >= 0x41 && c <= 0x5a) ||
+    final ok =
+        (c >= 0x41 && c <= 0x5a) ||
         (c >= 0x61 && c <= 0x7a) ||
         (c >= 0x30 && c <= 0x39) ||
         c == 0x2b ||
@@ -176,8 +177,10 @@ String? invalidDirectMessageReason(Event event) {
   if (!isDirectMessage(event.kind)) return null;
   String invalid(String detail) => 'invalid: $detail (NIP-04)';
   if (!_isValidNip04Payload(event.content)) {
-    return invalid('kind 4 sin payload NIP-04 válido en content '
-        '(<base64 cifrado>?iv=<base64 iv>)');
+    return invalid(
+      'kind 4 sin payload NIP-04 válido en content '
+      '(<base64 cifrado>?iv=<base64 iv>)',
+    );
   }
   String? recipient;
   var previousCount = 0;
@@ -185,12 +188,16 @@ String? invalidDirectMessageReason(Event event) {
     if (tag.isEmpty) return invalid('tag vacío en kind 4');
     if (tag[0] == 'p') {
       if (recipient != null) {
-        return invalid('kind 4 con más de un tag p: '
-            'un solo destinatario');
+        return invalid(
+          'kind 4 con más de un tag p: '
+          'un solo destinatario',
+        );
       }
       if (tag.length < 2 || tag.length > 3 || !isLowercaseHex(tag[1], 64)) {
-        return invalid('tag p de kind 4 debe ser pubkey '
-            'hex64 con relay hint opcional');
+        return invalid(
+          'tag p de kind 4 debe ser pubkey '
+          'hex64 con relay hint opcional',
+        );
       }
       if (tag.length == 3 && !_isValidRelayUrl(tag[2])) {
         return invalid('relay hint de p en kind 4 no es ws(s)');
@@ -199,19 +206,25 @@ String? invalidDirectMessageReason(Event event) {
     } else if (tag[0] == 'e') {
       previousCount++;
       if (previousCount > 1) {
-        return invalid('kind 4 con más de un tag e: '
-            'un solo mensaje anterior');
+        return invalid(
+          'kind 4 con más de un tag e: '
+          'un solo mensaje anterior',
+        );
       }
       if (tag.length < 2 || tag.length > 3 || !isLowercaseHex(tag[1], 64)) {
-        return invalid('tag e de kind 4 debe ser id '
-            'hex64 con relay hint opcional');
+        return invalid(
+          'tag e de kind 4 debe ser id '
+          'hex64 con relay hint opcional',
+        );
       }
       if (tag.length == 3 && !_isValidRelayUrl(tag[2])) {
         return invalid('relay hint de e en kind 4 no es ws(s)');
       }
     } else if (!_routingTags.contains(tag[0])) {
-      return invalid('tag ${tag[0]} en kind 4: solo va el '
-          'p al destinatario, el e anterior y tags de ruteo');
+      return invalid(
+        'tag ${tag[0]} en kind 4: solo va el '
+        'p al destinatario, el e anterior y tags de ruteo',
+      );
     }
   }
   if (recipient == null) {

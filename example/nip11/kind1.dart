@@ -25,16 +25,18 @@ import 'package:ndart/supported_nips.dart';
 void main() {
   // The numeric list goes straight into the NIP-11
   // document; the relay serves exactly this value.
-  final info = <String, Object?>{
-    'supported_nips': supportedNips,
-  };
+  final info = <String, Object?>{'supported_nips': supportedNips};
   print('declared numeric NIPs: ${supportedNips.length}');
-  print('kind 1 notes supported (NIP-01): '
-      '${supportedNips.contains(1)}');
+  print(
+    'kind 1 notes supported (NIP-01): '
+    '${supportedNips.contains(1)}',
+  );
   print('info document: ${jsonEncode(info)}');
 
   // Letter extensions are declared separately, never as
   // invented numbers inside supported_nips.
-  print('declared letter extensions: '
-      '${supportedNipExtensions.join(', ')}');
+  print(
+    'declared letter extensions: '
+    '${supportedNipExtensions.join(', ')}',
+  );
 }

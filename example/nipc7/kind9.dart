@@ -24,18 +24,27 @@ void main() {
   final beto = NostrKeys.generate();
 
   // A chat message in the "general" channel.
-  final hello =
-      Event.create(ana, kind: kindChatC7, content: 'hello chat', tags: [
-    ['h', 'general'],
-  ]);
+  final hello = Event.create(
+    ana,
+    kind: kindChatC7,
+    content: 'hello chat',
+    tags: [
+      ['h', 'general'],
+    ],
+  );
   print('message kind ${hello.kind}: ${hello.content}');
   print('valid: ${invalidChatC7Reason(hello) == null}');
 
   // A reply quoting the parent message with a `q` tag.
-  final reply = Event.create(beto, kind: kindChatC7, content: 'hi ana', tags: [
-    ['h', 'general'],
-    ['q', hello.id, 'wss://relay.example.com', ana.publicKey],
-  ]);
+  final reply = Event.create(
+    beto,
+    kind: kindChatC7,
+    content: 'hi ana',
+    tags: [
+      ['h', 'general'],
+      ['q', hello.id, 'wss://relay.example.com', ana.publicKey],
+    ],
+  );
   print('reply quotes: ${hello.id.substring(0, 8)}...');
   print('valid: ${invalidChatC7Reason(reply) == null}');
 
@@ -44,9 +53,13 @@ void main() {
   final blank = Event.create(ana, kind: kindChatC7, content: '   ');
   print('blank rejected: ${invalidChatC7Reason(blank)}');
 
-  final badQuote =
-      Event.create(ana, kind: kindChatC7, content: 'broken', tags: [
-    ['q', 'not-hex'],
-  ]);
+  final badQuote = Event.create(
+    ana,
+    kind: kindChatC7,
+    content: 'broken',
+    tags: [
+      ['q', 'not-hex'],
+    ],
+  );
   print('bad q rejected: ${invalidChatC7Reason(badQuote)}');
 }

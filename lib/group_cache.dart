@@ -32,19 +32,19 @@ class GroupCache {
   /// three quarters for group states, one quarter for hidden
   /// sets.
   GroupCache(this.config)
-      : states = CacheLruBytes<String, Object?>(
-          byteBudget: config.groupBytes * 3 ~/ 4,
-          estimateBytes: _estimateState,
-        ),
-        hidden = CacheLruBytes<String,
-            ({Set<String> messages, Set<String> metadata})>(
-          byteBudget: config.groupBytes ~/ 4,
-          estimateBytes: (key, v) =>
-              key.length +
-              64 +
-              v.messages.fold<int>(0, (s, id) => s + id.length + 48) +
-              v.metadata.fold<int>(0, (s, id) => s + id.length + 48),
-        );
+    : states = CacheLruBytes<String, Object?>(
+        byteBudget: config.groupBytes * 3 ~/ 4,
+        estimateBytes: _estimateState,
+      ),
+      hidden =
+          CacheLruBytes<String, ({Set<String> messages, Set<String> metadata})>(
+            byteBudget: config.groupBytes ~/ 4,
+            estimateBytes: (key, v) =>
+                key.length +
+                64 +
+                v.messages.fold<int>(0, (s, id) => s + id.length + 48) +
+                v.metadata.fold<int>(0, (s, id) => s + id.length + 48),
+          );
 
   /// The relay configuration the byte budgets came from.
   final RelayConfig config;
@@ -59,7 +59,7 @@ class GroupCache {
   /// group (5,000 private/hidden groups: REQ kinds[1] limit=1
   /// 48.1 ms median, an external bench).
   final CacheLruBytes<String, ({Set<String> messages, Set<String> metadata})>
-      hidden;
+  hidden;
 
   /// Estimated bytes of a state: id + members/roles/fields/
   /// pins with per-entry overhead. A giant fake id (an `h` tag
@@ -70,13 +70,17 @@ class GroupCache {
     if (state is GroupState) {
       bytes += state.members.fold<int>(0, (s, m) => s + m.length + 48);
       bytes += state.roles.values.fold<int>(
-          0,
-          (s, roles) =>
-              s + roles.fold<int>(0, (r, role) => r + role.length + 32));
-      bytes += state.fields.entries
-          .fold<int>(0, (s, e) => s + e.key.length + e.value.length + 48);
+        0,
+        (s, roles) => s + roles.fold<int>(0, (r, role) => r + role.length + 32),
+      );
+      bytes += state.fields.entries.fold<int>(
+        0,
+        (s, e) => s + e.key.length + e.value.length + 48,
+      );
       bytes += state.pins.fold<int>(
-          0, (s, pin) => s + pin.fold<int>(0, (r, v) => r + v.length + 32));
+        0,
+        (s, pin) => s + pin.fold<int>(0, (r, v) => r + v.length + 32),
+      );
     }
     return bytes;
   }

@@ -52,8 +52,10 @@ final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _commit = RegExp(r'^([0-9a-f]{40}|[0-9a-f]{64})$');
 
 /// Repository announcement coordinate: 30617:&lt;pubkey>:&lt;d>.
-final _repositoryCoordinate =
-    RegExp(r'^30617:([0-9a-f]{64}):(.+)$', dotAll: true);
+final _repositoryCoordinate = RegExp(
+  r'^30617:([0-9a-f]{64}):(.+)$',
+  dotAll: true,
+);
 
 bool _urlWithScheme(String value, Set<String> schemes) {
   if (value.contains(RegExp(r'\s'))) return false;
@@ -68,8 +70,14 @@ bool _urlRelay(String value) => _urlWithScheme(value, {'ws', 'wss'});
 /// URL for `git clone`: https/git/ssh/nostr, or the scp form
 /// (`git@host:path`), which is not a URI but is what git uses.
 bool _urlClone(String value) {
-  if (_urlWithScheme(
-      value, {'http', 'https', 'git', 'ssh', 'git+ssh', 'nostr'})) {
+  if (_urlWithScheme(value, {
+    'http',
+    'https',
+    'git',
+    'ssh',
+    'git+ssh',
+    'nostr',
+  })) {
     return true;
   }
   return RegExp(r'^[^\s@]+@[^\s:]+:\S+$').hasMatch(value);
@@ -119,9 +127,9 @@ class _Validator {
   final Event event;
 
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
 
   /// Single tag with a non-empty value; [isRequired] when
   /// it must be present.
@@ -155,12 +163,17 @@ class _Validator {
   /// each tag carries one or more values, with no repeats
   /// across all of them.
   String? multiValue(
-      String name, bool Function(String) isValid, String description) {
+    String name,
+    bool Function(String) isValid,
+    String description,
+  ) {
     final seen = <String>{};
     for (final t in tags(name)) {
       if (t.length < 2) {
-        return _invalid('tag $name sin valores, debe ser '
-            '["$name", <$description>, ...]');
+        return _invalid(
+          'tag $name sin valores, debe ser '
+          '["$name", <$description>, ...]',
+        );
       }
       for (final value in t.skip(1)) {
         if (!isValid(value)) {
@@ -180,7 +193,8 @@ class _Validator {
     final pTags = tags('p');
     if (isRequired && pTags.isEmpty) {
       return _invalid(
-          'kind ${event.kind} exige al menos un tag p (dueño del repo)');
+        'kind ${event.kind} exige al menos un tag p (dueño del repo)',
+      );
     }
     final seen = <String>{};
     for (final t in pTags) {
@@ -202,8 +216,10 @@ class _Validator {
     if (aTags.length != 1 ||
         aTags.single.length < 2 ||
         !_repositoryCoordinate.hasMatch(aTags.single[1])) {
-      return _invalid('kind ${event.kind} exige exactamente un tag a '
-          'a la coordenada 30617:<pubkey>:<repo-id>');
+      return _invalid(
+        'kind ${event.kind} exige exactamente un tag a '
+        'a la coordenada 30617:<pubkey>:<repo-id>',
+      );
     }
     final a = aTags.single;
     if (a.length >= 3 && a[2].isNotEmpty && !_urlRelay(a[2])) {
@@ -218,12 +234,15 @@ class _Validator {
     final seen = <String>{};
     for (final t in tags('r')) {
       if (t.length < 2 || !_commit.hasMatch(t[1])) {
-        return _invalid('tag r de kind ${event.kind} debe ser id de commit '
-            'hex40/hex64, no una URL');
+        return _invalid(
+          'tag r de kind ${event.kind} debe ser id de commit '
+          'hex40/hex64, no una URL',
+        );
       }
       if (t.length >= 3 && t[2].isNotEmpty && t[2] != 'euc') {
         return _invalid(
-            'marcador del tag r debe ser "euc" si viene, no "${t[2]}"');
+          'marcador del tag r debe ser "euc" si viene, no "${t[2]}"',
+        );
       }
       if (!seen.add('${t[1]}|${t.length >= 3 ? t[2] : ''}')) {
         return _invalid('tag r repetido para el commit ${t[1]}');
@@ -303,8 +322,10 @@ class _Validator {
     if (rs.isEmpty) return null;
     final r = rs.single;
     if (r.length < 3 || !_commit.hasMatch(r[1]) || r[2] != 'euc') {
-      return _invalid('tag r del anuncio debe ser '
-          '["r", <commit-id>, "euc"]');
+      return _invalid(
+        'tag r del anuncio debe ser '
+        '["r", <commit-id>, "euc"]',
+      );
     }
     return null;
   }
@@ -324,8 +345,10 @@ class _Validator {
       _ => false,
     };
     if (!ok) {
-      return _invalid('tag u debe ser 30617:<pubkey>:<repo-id> y/o '
-          'URL git separados por "|"');
+      return _invalid(
+        'tag u debe ser 30617:<pubkey>:<repo-id> y/o '
+        'URL git separados por "|"',
+      );
     }
     if (u.length >= 3 && u[2].isNotEmpty && !_urlRelay(u[2])) {
       return _invalid('relay hint del tag u no es ws(s)');
@@ -351,8 +374,10 @@ class _Validator {
           branch.group(2)!.contains('..') ||
           branch.group(2)!.endsWith('/') ||
           branch.group(2)!.endsWith('.lock')) {
-        return _invalid('ref "$name" debe ser '
-            'refs/heads/<rama> o refs/tags/<tag>');
+        return _invalid(
+          'ref "$name" debe ser '
+          'refs/heads/<rama> o refs/tags/<tag>',
+        );
       }
       if (t.length < 2 || !_commit.hasMatch(t[1])) {
         return _invalid('ref $name sin id de commit hex40/hex64');
@@ -372,7 +397,8 @@ class _Validator {
   String? patch() {
     if (event.content.trim().isEmpty) {
       return _invalid(
-          'patch kind 1617 sin content (salida de git format-patch)');
+        'patch kind 1617 sin content (salida de git format-patch)',
+      );
     }
     final ts = tags('t').map((t) => t.length >= 2 ? t[1] : '').toSet();
     if (ts.contains('root') && ts.contains('root-revision')) {
@@ -405,8 +431,10 @@ class _Validator {
         tz == null ||
         tz < -720 ||
         tz > 840) {
-      return _invalid('tag committer debe ser ["committer", <nombre>, '
-          '<email>, <timestamp>, <offset en minutos>]');
+      return _invalid(
+        'tag committer debe ser ["committer", <nombre>, '
+        '<email>, <timestamp>, <offset en minutos>]',
+      );
     }
     return null;
   }
@@ -434,22 +462,28 @@ class _Validator {
 
   String? pullRequestUpdate() {
     if (event.content.isNotEmpty) {
-      return _invalid('actualización de PR kind 1619 con content '
-          'no vacío');
+      return _invalid(
+        'actualización de PR kind 1619 con content '
+        'no vacío',
+      );
     }
     final eTags = tags('E');
     if (eTags.length != 1 ||
         eTags.single.length < 2 ||
         !_hex64.hasMatch(eTags.single[1])) {
-      return _invalid('kind 1619 exige exactamente un tag E con el '
-          'id hex64 del PR');
+      return _invalid(
+        'kind 1619 exige exactamente un tag E con el '
+        'id hex64 del PR',
+      );
     }
     final pTags = tags('P');
     if (pTags.length != 1 ||
         pTags.single.length < 2 ||
         !_hex64.hasMatch(pTags.single[1])) {
-      return _invalid('kind 1619 exige exactamente un tag P con la '
-          'pubkey hex64 del autor del PR');
+      return _invalid(
+        'kind 1619 exige exactamente un tag P con la '
+        'pubkey hex64 del autor del PR',
+      );
     }
     final kTags = tags('K');
     if (kTags.isNotEmpty &&
@@ -468,8 +502,10 @@ class _Validator {
 
   String? _requiredClone() {
     if (tags('clone').isEmpty) {
-      return _invalid('kind ${event.kind} exige al menos un tag clone '
-          'con la URL de donde bajar el commit');
+      return _invalid(
+        'kind ${event.kind} exige al menos un tag clone '
+        'con la URL de donde bajar el commit',
+      );
     }
     return multiValue('clone', _urlClone, 'URL de clone git');
   }
@@ -502,21 +538,27 @@ class _Validator {
     int withMarker(String marker) =>
         eTags.where((t) => t.length >= 4 && t[3] == marker).length;
     if (withMarker('root') != 1) {
-      return _invalid('estado kind ${event.kind} exige exactamente '
-          'un tag e con marcador "root" (issue/PR/patch raíz)');
+      return _invalid(
+        'estado kind ${event.kind} exige exactamente '
+        'un tag e con marcador "root" (issue/PR/patch raíz)',
+      );
     }
     if (withMarker('reply') > 1 ||
         eTags.length != withMarker('root') + withMarker('reply')) {
-      return _invalid('estado kind ${event.kind} solo admite el e '
-          'root y a lo sumo un e reply (revisión aceptada)');
+      return _invalid(
+        'estado kind ${event.kind} solo admite el e '
+        'root y a lo sumo un e reply (revisión aceptada)',
+      );
     }
     final aTags = tags('a');
     if (aTags.length > 1 ||
         (aTags.isNotEmpty &&
             (aTags.single.length < 2 ||
                 !_repositoryCoordinate.hasMatch(aTags.single[1])))) {
-      return _invalid('tag a del estado debe ser la coordenada '
-          '30617:<pubkey>:<repo-id> si viene');
+      return _invalid(
+        'tag a del estado debe ser la coordenada '
+        '30617:<pubkey>:<repo-id> si viene',
+      );
     }
     // q (applied patches), merge-commit and applied-as-commits
     // only make sense in the applied status 1631.
@@ -524,8 +566,10 @@ class _Validator {
         (tags('q').isNotEmpty ||
             tags('merge-commit').isNotEmpty ||
             tags('applied-as-commits').isNotEmpty)) {
-      return _invalid('tags q/merge-commit/applied-as-commits solo '
-          'en estado aplicado kind 1631');
+      return _invalid(
+        'tags q/merge-commit/applied-as-commits solo '
+        'en estado aplicado kind 1631',
+      );
     }
     for (final t in tags('q')) {
       if (t.length < 2 || !_hex64.hasMatch(t[1])) {
@@ -557,7 +601,8 @@ class _Validator {
     for (final commit in ts.single.skip(1)) {
       if (!_commit.hasMatch(commit)) {
         return _invalid(
-            'applied-as-commits debe listar ids de commit hex40/hex64');
+          'applied-as-commits debe listar ids de commit hex40/hex64',
+        );
       }
       if (!seen.add(commit)) {
         return _invalid('commit repetido en applied-as-commits');

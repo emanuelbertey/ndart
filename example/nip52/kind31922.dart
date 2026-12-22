@@ -40,8 +40,10 @@ void main() {
     ],
   );
   // Null means well formed (or not a calendar kind).
-  print('valid event rejected for: '
-      '${invalidCalendarReason(valid)}');
+  print(
+    'valid event rejected for: '
+    '${invalidCalendarReason(valid)}',
+  );
 
   final invalid = Event.create(
     claves,
@@ -54,6 +56,8 @@ void main() {
       ['start', '2027-02-30'],
     ],
   );
-  print('invalid event rejected for: '
-      '${invalidCalendarReason(invalid)}');
+  print(
+    'invalid event rejected for: '
+    '${invalidCalendarReason(invalid)}',
+  );
 }

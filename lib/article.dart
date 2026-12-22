@@ -29,9 +29,9 @@ String? invalidArticleReason(Event event) {
     return null;
   }
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
 
   if (event.content.trim().isEmpty) {
     return 'invalid: artículo NIP-23 sin contenido';

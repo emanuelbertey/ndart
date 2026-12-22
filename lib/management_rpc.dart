@@ -74,7 +74,10 @@ bool _isAdmin(Session s, String pubkey) =>
 /// Returns the admin pubkey, or null, plus whether the
 /// verification pool was saturated.
 Future<({String? pubkey, bool saturated})> _authorize(
-    Session session, HttpRequest req, List<int> body) async {
+  Session session,
+  HttpRequest req,
+  List<int> body,
+) async {
   final uri = req.uri;
   final pathQuery =
       '${uri.path.isEmpty ? '/' : uri.path}${uri.hasQuery ? '?${uri.query}' : ''}';
@@ -82,20 +85,26 @@ Future<({String? pubkey, bool saturated})> _authorize(
     header: req.headers.value('authorization'),
     method: req.method,
     urls: urlsNip98(
-        req.headers.value('host') ?? '', pathQuery, session.publicUrl),
+      req.headers.value('host') ?? '',
+      pathQuery,
+      session.publicUrl,
+    ),
     body: body,
     now: DateTime.now().millisecondsSinceEpoch ~/ 1000,
   );
   if (event == null || !_isAdmin(session, event.pubkey)) {
     return (pubkey: null, saturated: false);
   }
-  final signature =
-      session.verificationPool.verify(event.pubkey, event.id, event.sig);
+  final signature = session.verificationPool.verify(
+    event.pubkey,
+    event.id,
+    event.sig,
+  );
   if (signature == null) return (pubkey: null, saturated: true);
   final result = await signature;
   return (
     pubkey: result == SignatureResult.valid ? event.pubkey : null,
-    saturated: false
+    saturated: false,
   );
 }
 
@@ -146,7 +155,10 @@ Future<void> handleRpc(Session session, HttpRequest req) async {
       // Timeout or client hung up: answer anyway.
     }
     respond(
-        413, null, 'error: body RPC supera ${session.config.maxMessage} bytes');
+      413,
+      null,
+      'error: body RPC supera ${session.config.maxMessage} bytes',
+    );
   }
 
   if (req.contentLength > session.config.maxMessage) {
@@ -176,7 +188,10 @@ Future<void> handleRpc(Session session, HttpRequest req) async {
   }
   if (exceeded) {
     respond(
-        413, null, 'error: body RPC supera ${session.config.maxMessage} bytes');
+      413,
+      null,
+      'error: body RPC supera ${session.config.maxMessage} bytes',
+    );
     return;
   }
 
@@ -205,12 +220,22 @@ Future<void> handleRpc(Session session, HttpRequest req) async {
   try {
     final Object? result = switch (method) {
       'supportedmethods' => methods86,
-      'banpubkey' =>
-        _addToList(g, 'banpubkey', p(0), p(1), removeFrom: 'allowpubkey'),
+      'banpubkey' => _addToList(
+        g,
+        'banpubkey',
+        p(0),
+        p(1),
+        removeFrom: 'allowpubkey',
+      ),
       'unbanpubkey' => _removeFromList(g, 'banpubkey', p(0)),
       'listbannedpubkeys' => g.listEntries('banpubkey', 'pubkey'),
-      'allowpubkey' =>
-        _addToList(g, 'allowpubkey', p(0), p(1), removeFrom: 'banpubkey'),
+      'allowpubkey' => _addToList(
+        g,
+        'allowpubkey',
+        p(0),
+        p(1),
+        removeFrom: 'banpubkey',
+      ),
       'unallowpubkey' => _removeFromList(g, 'allowpubkey', p(0)),
       'listallowedpubkeys' => g.listEntries('allowpubkey', 'pubkey'),
       'createrole' || 'editrole' => _role(session, params),
@@ -221,8 +246,13 @@ Future<void> handleRpc(Session session, HttpRequest req) async {
       'createclaim' => _claim(g, params),
       'deleteclaim' => _deleteClaim(g, p(0)),
       'listeventsneedingmoderation' => const [],
-      'allowevent' =>
-        _addToList(g, 'allowevent', p(0), p(1), removeFrom: 'banevent'),
+      'allowevent' => _addToList(
+        g,
+        'allowevent',
+        p(0),
+        p(1),
+        removeFrom: 'banevent',
+      ),
       'unallowevent' => _removeFromList(g, 'allowevent', p(0)),
       'banevent' => _banEvent(session, p(0), p(1)),
       'unbanevent' => _removeFromList(g, 'banevent', p(0)),
@@ -232,12 +262,16 @@ Future<void> handleRpc(Session session, HttpRequest req) async {
       'changerelaydescription' => _info(g, 'description', p(0)),
       'changerelayicon' => _info(g, 'icon', p(0)),
       'allowkind' => _kind(g, 'allowkind', params, removeFrom: 'disallowkind'),
-      'disallowkind' =>
-        _kind(g, 'disallowkind', params, removeFrom: 'allowkind'),
+      'disallowkind' => _kind(
+        g,
+        'disallowkind',
+        params,
+        removeFrom: 'allowkind',
+      ),
       'listallowedkinds' => [for (final k in g.keys('allowkind')) int.parse(k)],
       'listdisallowedkinds' => [
-          for (final k in g.keys('disallowkind')) int.parse(k)
-        ],
+        for (final k in g.keys('disallowkind')) int.parse(k),
+      ],
       'blockip' => _addToList(g, 'blockip', p(0), p(1)),
       'unblockip' => _removeFromList(g, 'blockip', p(0)),
       'listblockedips' => g.listEntries('blockip', 'ip'),
@@ -249,8 +283,13 @@ Future<void> handleRpc(Session session, HttpRequest req) async {
   }
 }
 
-bool _addToList(dynamic g, String type, String key, String reason,
-    {String? removeFrom}) {
+bool _addToList(
+  dynamic g,
+  String type,
+  String key,
+  String reason, {
+  String? removeFrom,
+}) {
   if (key.isEmpty) throw ArgumentError('falta clave');
   g.addToList(type, key, reason);
   if (removeFrom != null) g.removeFromList(removeFrom, key);
@@ -276,12 +315,20 @@ bool _kind(dynamic g, String type, List params, {String? removeFrom}) {
 }
 
 bool _banEvent(Session session, String id, String reason) {
-  _addToList(session.management, 'banevent', id, reason,
-      removeFrom: 'allowevent');
-  session.store.prepared
-      .executePrepared('DELETE FROM event_tags WHERE event_id = ?', [id]);
-  session.store.prepared
-      .executePrepared('DELETE FROM events WHERE id = ?', [id]);
+  _addToList(
+    session.management,
+    'banevent',
+    id,
+    reason,
+    removeFrom: 'allowevent',
+  );
+  session.store.prepared.executePrepared(
+    'DELETE FROM event_tags WHERE event_id = ?',
+    [id],
+  );
+  session.store.prepared.executePrepared('DELETE FROM events WHERE id = ?', [
+    id,
+  ]);
   // If it was group moderation/metadata, the cached state
   // (and the hidden-groups one) is now stale.
   invalidateGroupCache(session);
@@ -319,7 +366,9 @@ bool _claim(dynamic g, List params) {
   if (claim.isEmpty) {
     final rnd = Random.secure();
     claim = List.generate(
-        16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+      16,
+      (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
   }
   g.createClaim(claim);
   return true;

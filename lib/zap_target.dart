@@ -43,9 +43,9 @@ bool _validUrl(String value, Set<String> schemes) {
 String _invalid(String detail) => 'invalid: $detail (NIP-75)';
 
 List<List<String>> _tags(Event event, String name) => [
-      for (final t in event.tags)
-        if (t.isNotEmpty && t[0] == name) t
-    ];
+  for (final t in event.tags)
+    if (t.isNotEmpty && t[0] == name) t,
+];
 
 /// The `goal` tag on any kind: null when it is well formed.
 String? _goalReason(Event event) {
@@ -55,8 +55,10 @@ String? _goalReason(Event event) {
         tag.length > 3 ||
         !_hex64.hasMatch(tag[1]) ||
         (tag.length == 3 && !_validUrl(tag[2], {'ws', 'wss'}))) {
-      return _invalid('tag goal debe ser ["goal", <id hex64>, '
-          '<relay hint ws(s) opcional>]');
+      return _invalid(
+        'tag goal debe ser ["goal", <id hex64>, '
+        '<relay hint ws(s) opcional>]',
+      );
     }
     if (!seen.add(tag[1])) {
       return _invalid('tag goal repetido para el mismo objetivo');
@@ -87,20 +89,26 @@ String? invalidZapTargetReason(Event event) {
       !_integer.hasMatch(amounts.single[1]) ||
       amounts.single[1].length > 18 ||
       BigInt.parse(amounts.single[1]) <= BigInt.zero) {
-    return _invalid('objetivo de zap exige un solo tag amount '
-        'en millisats enteros positivos');
+    return _invalid(
+      'objetivo de zap exige un solo tag amount '
+      'en millisats enteros positivos',
+    );
   }
 
   final relays = _tags(event, 'relays');
   if (relays.length != 1 || relays.single.length < 2) {
-    return _invalid('objetivo de zap exige un solo tag relays '
-        'con al menos un relay donde contar los zaps');
+    return _invalid(
+      'objetivo de zap exige un solo tag relays '
+      'con al menos un relay donde contar los zaps',
+    );
   }
   final urls = relays.single.sublist(1);
   if (urls.any((u) => !_validUrl(u, {'ws', 'wss'})) ||
       urls.toSet().length != urls.length) {
-    return _invalid('tag relays del objetivo con URLs ws(s) '
-        'sin repetir');
+    return _invalid(
+      'tag relays del objetivo con URLs ws(s) '
+      'sin repetir',
+    );
   }
 
   // Optional closed_at: unix timestamp in seconds.
@@ -112,8 +120,10 @@ String? invalidZapTargetReason(Event event) {
     final tag = closed.single;
     final value = tag.length == 2 ? int.tryParse(tag[1]) : null;
     if (value == null || value <= 0 || tag[1] != '$value') {
-      return _invalid('closed_at del objetivo no es timestamp '
-          'unix en segundos');
+      return _invalid(
+        'closed_at del objetivo no es timestamp '
+        'unix en segundos',
+      );
     }
   }
 
@@ -122,23 +132,29 @@ String? invalidZapTargetReason(Event event) {
       (images.isNotEmpty &&
           (images.single.length != 2 ||
               !_validUrl(images.single[1], {'http', 'https'})))) {
-    return _invalid('image del objetivo debe ser una sola URL '
-        'http(s)');
+    return _invalid(
+      'image del objetivo debe ser una sola URL '
+      'http(s)',
+    );
   }
   final summaries = _tags(event, 'summary');
   if (summaries.length > 1 ||
       (summaries.isNotEmpty &&
           (summaries.single.length != 2 ||
               summaries.single[1].trim().isEmpty))) {
-    return _invalid('summary del objetivo debe ser un solo '
-        'texto no vacío');
+    return _invalid(
+      'summary del objetivo debe ser un solo '
+      'texto no vacío',
+    );
   }
 
   final references = <String>{};
   for (final tag in _tags(event, 'r')) {
     if (tag.length != 2 || !_validUrl(tag[1], {'http', 'https'})) {
-      return _invalid('tag r del objetivo debe ser una URL '
-          'http(s)');
+      return _invalid(
+        'tag r del objetivo debe ser una URL '
+        'http(s)',
+      );
     }
     if (!references.add('r:${tag[1]}')) {
       return _invalid('tag r repetido en objetivo de zap');
@@ -153,9 +169,11 @@ String? invalidZapTargetReason(Event event) {
         kind < 30000 ||
         kind > 39999 ||
         (tag.length == 3 && !_validUrl(tag[2], {'ws', 'wss'}))) {
-      return _invalid('tag a del objetivo debe ser coordenada '
-          'de direccionable kind:pubkey:d (30000-39999) con '
-          'hint ws(s) opcional');
+      return _invalid(
+        'tag a del objetivo debe ser coordenada '
+        'de direccionable kind:pubkey:d (30000-39999) con '
+        'hint ws(s) opcional',
+      );
     }
     if (!references.add('a:${tag[1]}')) {
       return _invalid('tag a repetido en objetivo de zap');

@@ -37,19 +37,22 @@ void main() {
   test('relay behind proxy: the per-IP cap is per visitor', () async {
     final dir = await Directory.systemTemp.createTemp('client_ip');
     final store = SqliteStore.open('${dir.path}/relay.db');
-    final relay = RelayNostr(store,
-        connectionsPerIpCap: 1,
-        verificationWorkers: 1,
-        verificationQueueCap: 16);
+    final relay = RelayNostr(
+      store,
+      connectionsPerIpCap: 1,
+      verificationWorkers: 1,
+      verificationQueueCap: 16,
+    );
     await relay.listen(port: 0);
     addTearDown(() async {
       await relay.stop();
       store.close();
       await dir.delete(recursive: true);
     });
-    Future<WebSocket> connect(String realIp) =>
-        WebSocket.connect('ws://127.0.0.1:${relay.port}',
-            headers: {'x-forwarded-for': realIp});
+    Future<WebSocket> connect(String realIp) => WebSocket.connect(
+      'ws://127.0.0.1:${relay.port}',
+      headers: {'x-forwarded-for': realIp},
+    );
     // Two distinct visitors behind the same local proxy:
     // before, the second bounced 429 for sharing 127.0.0.1.
     final a = await connect('203.0.113.7');

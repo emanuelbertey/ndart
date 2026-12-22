@@ -12,9 +12,9 @@ import 'event.dart';
 /// Each value is either a relay URL or the special `ALL_RELAYS`.
 /// Tags with no value are skipped.
 List<String> relaysVanish(Event event) => [
-      for (final t in event.tags)
-        if (t.length >= 2 && t[0] == 'relay') t[1],
-    ];
+  for (final t in event.tags)
+    if (t.length >= 2 && t[0] == 'relay') t[1],
+];
 
 String _normalize(String url) =>
     url.trim().toLowerCase().replaceAll(RegExp(r'/+$'), '');

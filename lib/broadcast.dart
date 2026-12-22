@@ -33,7 +33,7 @@ const _eventPrefixHead = [
   0x54,
   0x22,
   0x2c,
-  0x22
+  0x22,
 ];
 
 /// The `["EVENT",subId,` prefix bytes, byte for byte
@@ -124,10 +124,10 @@ class EventTexts {
   /// call for a subId builds and caches them; later calls
   /// reuse the same bytes.
   Uint8List bytesFor(String subId) => _bySubId.putIfAbsent(subId, () {
-        var bytesJson = _bytesJson;
-        if (bytesJson == null) {
-          bytesJson = _bytesJson = _event.toJsonBytes();
-        }
-        return assembleEventMessage(subscriptionEventPrefix(subId), bytesJson);
-      });
+    var bytesJson = _bytesJson;
+    if (bytesJson == null) {
+      bytesJson = _bytesJson = _event.toJsonBytes();
+    }
+    return assembleEventMessage(subscriptionEventPrefix(subId), bytesJson);
+  });
 }

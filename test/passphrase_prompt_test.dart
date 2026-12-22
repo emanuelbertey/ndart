@@ -137,8 +137,13 @@ void main() {
           write: (_) {},
           setEcho: (_) {},
         ),
-        throwsA(isA<DatabaseEncryptionException>()
-            .having((e) => e.message, 'message', contains('NDART_DB_KEY'))),
+        throwsA(
+          isA<DatabaseEncryptionException>().having(
+            (e) => e.message,
+            'message',
+            contains('NDART_DB_KEY'),
+          ),
+        ),
       );
     });
   });
@@ -166,8 +171,12 @@ void main() {
         write: (_) {},
         setEcho: (_) {},
       )!;
-      return SqliteStore.openEncrypted(path, DatabaseEncryption(passphrase),
-          config: config, migratePlaintextDatabase: migrate);
+      return SqliteStore.openEncrypted(
+        path,
+        DatabaseEncryption(passphrase),
+        config: config,
+        migratePlaintextDatabase: migrate,
+      );
     }
 
     test('plaintext database migrates automatically', () {
@@ -187,7 +196,9 @@ void main() {
       startup(['secreta', 'secreta']).close();
       final before = File(path).readAsBytesSync();
       expect(
-          () => startup(['mala']), throwsA(isA<DatabaseEncryptionException>()));
+        () => startup(['mala']),
+        throwsA(isA<DatabaseEncryptionException>()),
+      );
       expect(File(path).readAsBytesSync(), before);
     });
   });

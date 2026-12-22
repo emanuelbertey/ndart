@@ -29,8 +29,10 @@ void main() {
     tearDown(() => dir.delete(recursive: true));
 
     test('default is nostr+c, no warnings, no fallback reason', () {
-      final (c, warnings) =
-          RelayConfig.load(path: '${dir.path}/no.toml', environment: {});
+      final (c, warnings) = RelayConfig.load(
+        path: '${dir.path}/no.toml',
+        environment: {},
+      );
       expect(c.engine, 'nostr+c');
       expect(c.engineIsNostrc, isTrue);
       expect(c.engineFallbackReason, isNull);
@@ -79,15 +81,18 @@ void main() {
     test('NDART_ENGINE overrides the TOML', () async {
       final f = await _toml(dir, '[engine]\nname = "nostr+c"\n');
       final (c, warnings) = RelayConfig.load(
-          path: f.path, environment: {'NDART_ENGINE': 'dart'});
+        path: f.path,
+        environment: {'NDART_ENGINE': 'dart'},
+      );
       expect(warnings, isEmpty);
       expect(c.engine, 'dart');
     });
 
     test('NDART_ENGINE alone selects the engine', () {
       final (c, warnings) = RelayConfig.load(
-          path: '${dir.path}/no.toml',
-          environment: {'NDART_ENGINE': ' Dart '});
+        path: '${dir.path}/no.toml',
+        environment: {'NDART_ENGINE': ' Dart '},
+      );
       expect(c.engine, 'dart');
       expect(warnings.where((w) => w.contains('NDART_ENGINE')), isEmpty);
     });
@@ -95,10 +100,14 @@ void main() {
     test('invalid NDART_ENGINE warns and is ignored', () async {
       final f = await _toml(dir, '[engine]\nname = "dart"\n');
       final (c, warnings) = RelayConfig.load(
-          path: f.path, environment: {'NDART_ENGINE': 'go'});
+        path: f.path,
+        environment: {'NDART_ENGINE': 'go'},
+      );
       expect(c.engine, 'dart');
-      expect(warnings.single,
-          contains('NDART_ENGINE="go" is invalid (nostr+c/dart)'));
+      expect(
+        warnings.single,
+        contains('NDART_ENGINE="go" is invalid (nostr+c/dart)'),
+      );
     });
 
     test('database encryption forces the Dart fallback', () async {
@@ -125,8 +134,10 @@ encryption = "chacha20"
     // changerelayname RPC; the defaults must not count
     // as explicit or that RPC silently stops working.
     test('name/description are not explicit by default', () {
-      final (c, _) =
-          RelayConfig.load(path: '${dir.path}/no.toml', environment: {});
+      final (c, _) = RelayConfig.load(
+        path: '${dir.path}/no.toml',
+        environment: {},
+      );
       expect(c.nameExplicit, isFalse);
       expect(c.descriptionExplicit, isFalse);
       expect(const RelayConfig().nameExplicit, isFalse);
@@ -178,8 +189,7 @@ description = 3
   });
 
   group('nostr+c engine availability', () {
-    test('start either serves or reports unavailable, never crashes',
-        () async {
+    test('start either serves or reports unavailable, never crashes', () async {
       final dir = await Directory.systemTemp.createTemp('nostrc');
       addTearDown(() => dir.delete(recursive: true));
       // A free port, released before the engine binds it.

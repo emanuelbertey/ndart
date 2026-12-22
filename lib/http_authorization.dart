@@ -116,7 +116,12 @@ String? pubkeyNip98({
   required int now,
 }) {
   final e = nip98EventWithoutSignature(
-      header: header, method: method, urls: urls, body: body, now: now);
+    header: header,
+    method: method,
+    urls: urls,
+    body: body,
+    now: now,
+  );
   if (e == null) return null;
   return verifySignature(e.pubkey, hexToBytes(e.id), e.sig) ? e.pubkey : null;
 }
@@ -139,8 +144,9 @@ Set<String> urlsNip98(String host, String pathQuery, String? publicUrl) {
   };
   final urls = <String>{};
   for (final base in bases) {
-    final noSlash =
-        base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+    final noSlash = base.endsWith('/')
+        ? base.substring(0, base.length - 1)
+        : base;
     urls.add('$noSlash$pathQuery');
     if (pathQuery == '/') urls.add(noSlash);
   }

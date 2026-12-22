@@ -201,8 +201,10 @@ String? _invalidProofReason(String content, String sealedId) {
   }
   final reader = _Reader(bytes);
   if (!reader._matches(_otsMagic)) {
-    return _invalid('content no es un archivo .ots '
-        '(cabecera mágica ausente)');
+    return _invalid(
+      'content no es un archivo .ots '
+      '(cabecera mágica ausente)',
+    );
   }
   if (reader.varuint() != 1) {
     return _invalid('.ots de versión no soportada (solo 1)');
@@ -212,13 +214,17 @@ String? _invalidProofReason(String content, String sealedId) {
   // algorithm or digest proves something else, not this
   // event.
   if (reader.byte() != 0x08) {
-    return _invalid('el digest del .ots no es sha256: no '
-        'prueba el id del tag e');
+    return _invalid(
+      'el digest del .ots no es sha256: no '
+      'prueba el id del tag e',
+    );
   }
   final digest = reader.take(32);
   if (digest == null || bytesToHex(digest) != sealedId) {
-    return _invalid('el digest del .ots no es el id del '
-        'tag e');
+    return _invalid(
+      'el digest del .ots no es el id del '
+      'tag e',
+    );
   }
   if (!reader.tree(0)) {
     return _invalid('árbol de la prueba .ots mal formado');
@@ -227,8 +233,10 @@ String? _invalidProofReason(String content, String sealedId) {
     return _invalid('bytes sobrantes al final del .ots');
   }
   if (reader.bitcoinAttestations == 0) {
-    return _invalid('la prueba .ots no contiene ninguna '
-        'atestación de Bitcoin (solo pendientes no alcanza)');
+    return _invalid(
+      'la prueba .ots no contiene ninguna '
+      'atestación de Bitcoin (solo pendientes no alcanza)',
+    );
   }
   return null;
 }
@@ -253,20 +261,28 @@ String? invalidOtsStampReason(Event event) {
     if (tag.isEmpty) continue;
     if (tag[0] == 'e') {
       if (sealedId != null) {
-        return _invalid('kind 1040 sella un solo evento: '
-            'tag e duplicado');
+        return _invalid(
+          'kind 1040 sella un solo evento: '
+          'tag e duplicado',
+        );
       }
       if (tag.length < 2 || tag.length > 3) {
-        return _invalid('tag e debe ser ["e", <id>, '
-            '<relay hint?>]');
+        return _invalid(
+          'tag e debe ser ["e", <id>, '
+          '<relay hint?>]',
+        );
       }
       if (!isLowercaseHex(tag[1], 64)) {
-        return _invalid('id sellado en tag e debe ser '
-            'hex64 en minúscula');
+        return _invalid(
+          'id sellado en tag e debe ser '
+          'hex64 en minúscula',
+        );
       }
       if (tag.length == 3 && !_isRelayHint(tag[2])) {
-        return _invalid('relay hint de e no es una URL '
-            'ws(s) válida');
+        return _invalid(
+          'relay hint de e no es una URL '
+          'ws(s) válida',
+        );
       }
       sealedId = tag[1];
     } else if (tag[0] == 'k') {
@@ -282,8 +298,10 @@ String? invalidOtsStampReason(Event event) {
           kind < 0 ||
           kind > 99999 ||
           kind.toString() != tag[1]) {
-        return _invalid('tag k debe ser el kind del evento '
-            'sellado, decimal sin ceros de más');
+        return _invalid(
+          'tag k debe ser el kind del evento '
+          'sellado, decimal sin ceros de más',
+        );
       }
     }
   }

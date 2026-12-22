@@ -31,37 +31,47 @@ void main() {
   // The note: each `:shortcode:` in the content has its
   // `emoji` tag with the image URL, and `:mate:` also
   // names the 30030 set it came from.
-  final note = Event.create(author,
-      kind: 1,
-      content: 'Morning :mate: time to water the :termo-2:',
-      createdAt: now,
-      tags: [
-        [
-          'emoji',
-          'mate',
-          'https://example.com/mate.png',
-          '30030:${setOwner.publicKey}:bebidas',
-        ],
-        ['emoji', 'termo-2', 'https://example.com/termo.png'],
-      ]);
+  final note = Event.create(
+    author,
+    kind: 1,
+    content: 'Morning :mate: time to water the :termo-2:',
+    createdAt: now,
+    tags: [
+      [
+        'emoji',
+        'mate',
+        'https://example.com/mate.png',
+        '30030:${setOwner.publicKey}:bebidas',
+      ],
+      ['emoji', 'termo-2', 'https://example.com/termo.png'],
+    ],
+  );
   print('note valid: ${invalidEmojiReason(note) == null}');
 
   // A `:shortcode:` with no tag is not an error: it stays
   // plain text, so this note passes too.
-  final plain = Event.create(author,
-      kind: 1, content: 'just text :mate:', createdAt: now + 10);
-  print('untagged shortcode valid: '
-      '${invalidEmojiReason(plain) == null}');
+  final plain = Event.create(
+    author,
+    kind: 1,
+    content: 'just text :mate:',
+    createdAt: now + 10,
+  );
+  print(
+    'untagged shortcode valid: '
+    '${invalidEmojiReason(plain) == null}',
+  );
 
   // Two images for the same shortcode would be ambiguous
   // for the client, so a repeated shortcode is rejected.
-  final repeated = Event.create(author,
-      kind: 1,
-      content: ':mate:',
-      createdAt: now + 20,
-      tags: [
-        ['emoji', 'mate', 'https://example.com/a.png'],
-        ['emoji', 'mate', 'https://example.com/b.png'],
-      ]);
+  final repeated = Event.create(
+    author,
+    kind: 1,
+    content: ':mate:',
+    createdAt: now + 20,
+    tags: [
+      ['emoji', 'mate', 'https://example.com/a.png'],
+      ['emoji', 'mate', 'https://example.com/b.png'],
+    ],
+  );
   print('repeated shortcode: ${invalidEmojiReason(repeated)}');
 }

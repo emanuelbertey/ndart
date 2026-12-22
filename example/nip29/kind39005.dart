@@ -38,8 +38,10 @@ void main() {
       ['e', message.id],
     ],
   );
-  print('group-pinned-events kind: ${pins.kind}, '
-      'valid: ${pins.validate() == null}');
+  print(
+    'group-pinned-events kind: ${pins.kind}, '
+    'valid: ${pins.validate() == null}',
+  );
 
   // The group id is the first `d` value, and every pinned
   // event is one `e` tag.

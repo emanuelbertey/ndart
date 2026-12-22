@@ -30,75 +30,82 @@ void main() {
       '{"json": "embebido", "tags": []}',
     ];
     for (var i = 0; i < contents.length; i++) {
-      store.save(Event(
-        id: hexFrom('texto-$i'),
-        pubkey: hexFrom('autor-textos'),
-        createdAt: 1700000000 + i,
-        kind: 1,
-        tags: [
-          ['t', 'tema"con\\escapes'],
-          ['p', hexFrom('autor-textos')],
-        ],
-        content: contents[i],
-        sig: hexFrom('sig-$i') + hexFrom('sig2-$i'),
-      ));
+      store.save(
+        Event(
+          id: hexFrom('texto-$i'),
+          pubkey: hexFrom('autor-textos'),
+          createdAt: 1700000000 + i,
+          kind: 1,
+          tags: [
+            ['t', 'tema"con\\escapes'],
+            ['p', hexFrom('autor-textos')],
+          ],
+          content: contents[i],
+          sig: hexFrom('sig-$i') + hexFrom('sig2-$i'),
+        ),
+      );
     }
     for (final testCase in <List<Map<String, dynamic>>>[
       [
         {
-          'kinds': [1]
-        }
+          'kinds': [1],
+        },
       ],
       [
         {
           'kinds': [1],
-          'limit': 2
-        }
+          'limit': 2,
+        },
       ],
       [
         {
           'kinds': [1],
-          'limit': 2
+          'limit': 2,
         },
         {
           '#t': ['tema"con\\escapes'],
-          'limit': 2
+          'limit': 2,
         },
       ],
       [
         {
           'kinds': [1],
-          'limit': 0
-        }
+          'limit': 0,
+        },
       ],
     ]) {
       final filters = [for (final f in testCase) Filter(f)];
       final events = store.queryWithMore(filters);
       final texts = store.queryTextsWithMore(filters);
       expect(texts.hasMore, events.hasMore, reason: '$testCase');
-      expect([
-        for (final t in texts.texts) jsonDecode(t)
-      ], [
-        for (final e in events.events) e.toJson()
-      ], reason: '$testCase');
+      expect(
+        [for (final t in texts.texts) jsonDecode(t)],
+        [for (final e in events.events) e.toJson()],
+        reason: '$testCase',
+      );
       // The handler path: ids first, texts in batches
       // after; same order, same hint, same JSON.
       final byIds = store.queryIdsWithMore(filters);
       expect(byIds.hasMore, events.hasMore, reason: '$testCase');
-      expect(byIds.ids, [for (final e in events.events) e.id],
-          reason: '$testCase');
-      final batch = store.textsByIds(byIds.ids);
-      expect([
-        for (final id in byIds.ids) jsonDecode(batch[id]!)
-      ], [
-        for (final e in events.events) e.toJson()
+      expect(byIds.ids, [
+        for (final e in events.events) e.id,
       ], reason: '$testCase');
+      final batch = store.textsByIds(byIds.ids);
+      expect(
+        [for (final id in byIds.ids) jsonDecode(batch[id]!)],
+        [for (final e in events.events) e.toJson()],
+        reason: '$testCase',
+      );
       // And in bytes (the REQ handler path): exactly the
       // UTF-8 of the text, escapes and unicode included.
       final batchBytes = store.bytesByIds(byIds.ids);
       expect(batchBytes.keys.toSet(), batch.keys.toSet(), reason: '$testCase');
       for (final id in byIds.ids) {
-        expect(batchBytes[id], utf8.encode(batch[id]!), reason: '$testCase $id');
+        expect(
+          batchBytes[id],
+          utf8.encode(batch[id]!),
+          reason: '$testCase $id',
+        );
       }
     }
     store.close();

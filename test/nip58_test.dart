@@ -1,13 +1,13 @@
-/// NIP-58 badges test over WebSocket: Ana 30009 definition
-/// (d/name/description/image/thumb, spec bravery example),
-/// edit replacing by author+d, kind 8 award to
-/// Beto and Carla live by `#p`, Beto 10008 profile with a/e
-/// pair + set reference, Beto 30008 set; `#a`/`#p`/
-/// `#d` filters; rejections without storing (30009 without d / duplicate d /
-/// non-URL image / broken dimensions / duplicate name, award
-/// without a / a from another issuer / a non-30009 / without p / broken p /
-/// repeated p, profile with a without e / orphan e / a non-30009 /
-/// repeated pair, set with a 30008); NIP-11 declares 58 (not 65/66).
+// NIP-58 badges test over WebSocket: Ana 30009 definition
+// (d/name/description/image/thumb, spec bravery example),
+// edit replacing by author+d, kind 8 award to
+// Beto and Carla live by `#p`, Beto 10008 profile with a/e
+// pair + set reference, Beto 30008 set; `#a`/`#p`/
+// `#d` filters; rejections without storing (30009 without d / duplicate d /
+// non-URL image / broken dimensions / duplicate name, award
+// without a / a from another issuer / a non-30009 / without p / broken p /
+// repeated p, profile with a without e / orphan e / a non-30009 /
+// repeated pair, set with a 30008); NIP-11 declares 58 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
@@ -32,36 +32,40 @@ void main() {
       'premios',
       {
         'kinds': [8],
-        '#p': [beto.publicKey]
-      }
+        '#p': [beto.publicKey],
+      },
     ]);
     expect((await cReader.next())[0], 'EOSE');
 
     // 1) Bravery definition (spec example).
-    final definition = Event.create(ana,
-        kind: 30009,
-        content: '',
-        tags: [
-          ['d', 'bravery'],
-          ['name', 'Medal of Bravery'],
-          ['description', 'Awarded to users demonstrating bravery'],
-          ['image', 'https://example.com/bravery.png', '1024x1024'],
-          ['thumb', 'https://example.com/bravery_256.png', '256x256'],
-        ],
-        createdAt: now);
+    final definition = Event.create(
+      ana,
+      kind: 30009,
+      content: '',
+      tags: [
+        ['d', 'bravery'],
+        ['name', 'Medal of Bravery'],
+        ['description', 'Awarded to users demonstrating bravery'],
+        ['image', 'https://example.com/bravery.png', '1024x1024'],
+        ['thumb', 'https://example.com/bravery_256.png', '256x256'],
+      ],
+      createdAt: now,
+    );
     expect((await publish(cAna, definition))[2], isTrue);
     final coord = '30009:${ana.publicKey}:bravery';
 
     // 2) Award to Beto and Carla: arrives live to the reader.
-    final prize = Event.create(ana,
-        kind: 8,
-        content: '',
-        tags: [
-          ['a', coord],
-          ['p', beto.publicKey, 'ws://127.0.0.1'],
-          ['p', carla.publicKey],
-        ],
-        createdAt: now + 1);
+    final prize = Event.create(
+      ana,
+      kind: 8,
+      content: '',
+      tags: [
+        ['a', coord],
+        ['p', beto.publicKey, 'ws://127.0.0.1'],
+        ['p', carla.publicKey],
+      ],
+      createdAt: now + 1,
+    );
     expect((await publish(cAna, prize))[2], isTrue);
     final live = await cReader.next();
     expect(live[0], 'EVENT');
@@ -72,38 +76,44 @@ void main() {
 
     // 3) Beto 30008 set with the a/e pair, and 10008 profile that
     // exhibits the pair and also references the whole set.
-    final set = Event.create(beto,
-        kind: 30008,
-        content: '',
-        tags: [
-          ['d', 'logros'],
-          ['title', 'Mis logros'],
-          ['a', coord],
-          ['e', prize.id, 'ws://127.0.0.1'],
-        ],
-        createdAt: now + 2);
+    final set = Event.create(
+      beto,
+      kind: 30008,
+      content: '',
+      tags: [
+        ['d', 'logros'],
+        ['title', 'Mis logros'],
+        ['a', coord],
+        ['e', prize.id, 'ws://127.0.0.1'],
+      ],
+      createdAt: now + 2,
+    );
     expect((await publish(cBeto, set))[2], isTrue);
     final coordSet = '30008:${beto.publicKey}:logros';
-    final profile = Event.create(beto,
-        kind: 10008,
-        content: '',
-        tags: [
-          ['a', coord],
-          ['e', prize.id, 'ws://127.0.0.1'],
-          ['a', coordSet],
-        ],
-        createdAt: now + 3);
+    final profile = Event.create(
+      beto,
+      kind: 10008,
+      content: '',
+      tags: [
+        ['a', coord],
+        ['e', prize.id, 'ws://127.0.0.1'],
+        ['a', coordSet],
+      ],
+      createdAt: now + 3,
+    );
     expect((await publish(cBeto, profile))[2], isTrue);
 
     // 4) Definition edit: replaces by author+d.
-    final edit = Event.create(ana,
-        kind: 30009,
-        content: '',
-        tags: [
-          ['d', 'bravery'],
-          ['name', 'Medalla de Valentía'],
-        ],
-        createdAt: now + 4);
+    final edit = Event.create(
+      ana,
+      kind: 30009,
+      content: '',
+      tags: [
+        ['d', 'bravery'],
+        ['name', 'Medalla de Valentía'],
+      ],
+      createdAt: now + 4,
+    );
     expect((await publish(cAna, edit))[2], isTrue);
 
     // Stored filters.
@@ -113,36 +123,41 @@ void main() {
     }
 
     expect(
-        await ids({
-          'kinds': [30009],
-          'authors': [ana.publicKey]
-        }, 'q-def'),
-        [edit.id],
-        reason: 'the edit replaced the original definition');
+      await ids({
+        'kinds': [30009],
+        'authors': [ana.publicKey],
+      }, 'q-def'),
+      [edit.id],
+      reason: 'the edit replaced the original definition',
+    );
     expect(
-        await ids({
-          'kinds': [8],
-          '#a': [coord]
-        }, 'q-premio-a'),
-        [prize.id]);
+      await ids({
+        'kinds': [8],
+        '#a': [coord],
+      }, 'q-premio-a'),
+      [prize.id],
+    );
     expect(
-        await ids({
-          'kinds': [8],
-          '#p': [carla.publicKey]
-        }, 'q-premio-p'),
-        [prize.id]);
+      await ids({
+        'kinds': [8],
+        '#p': [carla.publicKey],
+      }, 'q-premio-p'),
+      [prize.id],
+    );
     expect(
-        await ids({
-          'kinds': [30008],
-          '#d': ['logros']
-        }, 'q-set'),
-        [set.id]);
+      await ids({
+        'kinds': [30008],
+        '#d': ['logros'],
+      }, 'q-set'),
+      [set.id],
+    );
     expect(
-        await ids({
-          'kinds': [10008],
-          'authors': [beto.publicKey]
-        }, 'q-perfil'),
-        [profile.id]);
+      await ids({
+        'kinds': [10008],
+        'authors': [beto.publicKey],
+      }, 'q-perfil'),
+      [profile.id],
+    );
     print('#a/#p/#d filters + 30009 replacement: OK');
 
     // Rejections: OK false with NIP-58 and not stored.
@@ -153,8 +168,8 @@ void main() {
         ana,
         30009,
         [
-          ['name', 'Sin d']
-        ]
+          ['name', 'Sin d'],
+        ],
       ),
       (
         '30009 d duplicado',
@@ -162,8 +177,8 @@ void main() {
         30009,
         [
           ['d', 'x'],
-          ['d', 'y']
-        ]
+          ['d', 'y'],
+        ],
       ),
       (
         '30009 image no URL',
@@ -171,8 +186,8 @@ void main() {
         30009,
         [
           ['d', 'x'],
-          ['image', 'bravery.png']
-        ]
+          ['image', 'bravery.png'],
+        ],
       ),
       (
         '30009 dimensiones rotas',
@@ -180,8 +195,8 @@ void main() {
         30009,
         [
           ['d', 'x'],
-          ['thumb', 'https://example.com/t.png', 'grande']
-        ]
+          ['thumb', 'https://example.com/t.png', 'grande'],
+        ],
       ),
       (
         '30009 name duplicado',
@@ -190,16 +205,16 @@ void main() {
         [
           ['d', 'x'],
           ['name', 'Uno'],
-          ['name', 'Dos']
-        ]
+          ['name', 'Dos'],
+        ],
       ),
       (
         'premio sin a',
         ana,
         8,
         [
-          ['p', beto.publicKey]
-        ]
+          ['p', beto.publicKey],
+        ],
       ),
       (
         'premio de otro emisor',
@@ -207,8 +222,8 @@ void main() {
         8,
         [
           ['a', coordForeign],
-          ['p', beto.publicKey]
-        ]
+          ['p', beto.publicKey],
+        ],
       ),
       (
         'premio a no 30009',
@@ -216,16 +231,16 @@ void main() {
         8,
         [
           ['a', '30023:${ana.publicKey}:articulo'],
-          ['p', beto.publicKey]
-        ]
+          ['p', beto.publicKey],
+        ],
       ),
       (
         'premio sin p',
         ana,
         8,
         [
-          ['a', coord]
-        ]
+          ['a', coord],
+        ],
       ),
       (
         'premio p roto',
@@ -233,8 +248,8 @@ void main() {
         8,
         [
           ['a', coord],
-          ['p', 'xyz']
-        ]
+          ['p', 'xyz'],
+        ],
       ),
       (
         'premio p repetido',
@@ -243,24 +258,24 @@ void main() {
         [
           ['a', coord],
           ['p', beto.publicKey],
-          ['p', beto.publicKey]
-        ]
+          ['p', beto.publicKey],
+        ],
       ),
       (
         'perfil a sin e',
         beto,
         10008,
         [
-          ['a', coord]
-        ]
+          ['a', coord],
+        ],
       ),
       (
         'perfil e huérfano',
         beto,
         10008,
         [
-          ['e', prize.id]
-        ]
+          ['e', prize.id],
+        ],
       ),
       (
         'perfil a no 30009',
@@ -268,8 +283,8 @@ void main() {
         10008,
         [
           ['a', '30023:${ana.publicKey}:articulo'],
-          ['e', prize.id]
-        ]
+          ['e', prize.id],
+        ],
       ),
       (
         'perfil par repetido',
@@ -279,8 +294,8 @@ void main() {
           ['a', coord],
           ['e', prize.id],
           ['a', coord],
-          ['e', prize.id]
-        ]
+          ['e', prize.id],
+        ],
       ),
       (
         'set con a 30008',
@@ -289,14 +304,19 @@ void main() {
         [
           ['d', 'otro'],
           ['a', coordSet],
-          ['e', prize.id]
-        ]
+          ['e', prize.id],
+        ],
       ),
     ];
     var t = now + 10;
     for (final (name, keys, kind, tags) in invalid) {
-      final ev = Event.create(keys,
-          kind: kind, content: '', tags: tags, createdAt: t++);
+      final ev = Event.create(
+        keys,
+        kind: kind,
+        content: '',
+        tags: tags,
+        createdAt: t++,
+      );
       final ok = await publish(keys == ana ? cAna : cBeto, ev);
       print('rejection $name: $ok');
       expect(ok[2], isFalse, reason: name);
@@ -305,29 +325,33 @@ void main() {
     // Nothing invalid clobbered the valid: the edit, an award,
     // a profile and a set remain.
     expect(
-        await ids({
-          'kinds': [30009],
-          'authors': [ana.publicKey]
-        }, 'q-def2'),
-        [edit.id]);
+      await ids({
+        'kinds': [30009],
+        'authors': [ana.publicKey],
+      }, 'q-def2'),
+      [edit.id],
+    );
     expect(
-        await ids({
-          'kinds': [8],
-          'authors': [ana.publicKey]
-        }, 'q-premios2'),
-        [prize.id]);
+      await ids({
+        'kinds': [8],
+        'authors': [ana.publicKey],
+      }, 'q-premios2'),
+      [prize.id],
+    );
     expect(
-        await ids({
-          'kinds': [10008],
-          'authors': [beto.publicKey]
-        }, 'q-perfil2'),
-        [profile.id]);
+      await ids({
+        'kinds': [10008],
+        'authors': [beto.publicKey],
+      }, 'q-perfil2'),
+      [profile.id],
+    );
     expect(
-        await ids({
-          'kinds': [30008],
-          'authors': [beto.publicKey]
-        }, 'q-set2'),
-        [set.id]);
+      await ids({
+        'kinds': [30008],
+        'authors': [beto.publicKey],
+      }, 'q-set2'),
+      [set.id],
+    );
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

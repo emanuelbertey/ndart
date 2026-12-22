@@ -28,7 +28,8 @@ void main() {
   final articulo = Event.create(
     autor,
     kind: kindArticleWiki,
-    content: 'A wiki is a hypertext publication collaboratively '
+    content:
+        'A wiki is a hypertext publication collaboratively '
         'edited by its audience. See also [[Bitcoin]].',
     tags: [
       ['d', 'wiki'],

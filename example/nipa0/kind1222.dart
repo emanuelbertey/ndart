@@ -46,10 +46,6 @@ void main() {
 
   // Text around the URL is not allowed: content must be the
   // direct link and nothing else.
-  final conTexto = Event.create(
-    autor,
-    kind: 1222,
-    content: 'listen: $url',
-  );
+  final conTexto = Event.create(autor, kind: 1222, content: 'listen: $url');
   print('text around url: ${invalidVoiceReason(conTexto)}');
 }

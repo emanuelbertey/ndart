@@ -33,15 +33,19 @@ void main() {
       ['supported_kinds', '9', '11'],
     ],
   );
-  print('group-metadata kind: ${metadata.kind}, '
-      'valid: ${metadata.validate() == null}');
+  print(
+    'group-metadata kind: ${metadata.kind}, '
+    'valid: ${metadata.validate() == null}',
+  );
 
   // Applying it fills the rebuilt group state.
   final estado = GroupState('club')..exists = true;
   applyGroupMetadata(estado, metadata);
-  print('name: ${estado.fields['name']}, '
-      'private: ${estado.isPrivate}, '
-      'supported kinds: ${estado.supportedKinds}');
+  print(
+    'name: ${estado.fields['name']}, '
+    'private: ${estado.isPrivate}, '
+    'supported kinds: ${estado.supportedKinds}',
+  );
 
   // A later metadata event without `private` drops the flag:
   // the state always mirrors the latest metadata exactly.
@@ -55,6 +59,8 @@ void main() {
     ],
   );
   applyGroupMetadata(estado, abierta);
-  print('after reopening, private: ${estado.isPrivate}, '
-      'supported kinds: ${estado.supportedKinds}');
+  print(
+    'after reopening, private: ${estado.isPrivate}, '
+    'supported kinds: ${estado.supportedKinds}',
+  );
 }

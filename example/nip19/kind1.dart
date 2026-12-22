@@ -28,12 +28,7 @@ import 'package:ndart/hex.dart';
 
 void main() {
   final ana = NostrKeys.generate();
-  final note = Event.create(
-    ana,
-    kind: 1,
-    content: 'hello, bech32',
-    tags: [],
-  );
+  final note = Event.create(ana, kind: 1, content: 'hello, bech32', tags: []);
 
   // The payload is the raw 32 bytes; hex is only the
   // in-memory form ndart keeps ids and keys in.
@@ -53,7 +48,8 @@ void main() {
 
   // One changed character breaks the checksum, so the
   // string is rejected instead of resolving to a wrong id.
-  final corrupted = '${noteRef.substring(0, noteRef.length - 1)}'
+  final corrupted =
+      '${noteRef.substring(0, noteRef.length - 1)}'
       '${noteRef.endsWith('q') ? 'p' : 'q'}';
   try {
     bech32Decode(corrupted);

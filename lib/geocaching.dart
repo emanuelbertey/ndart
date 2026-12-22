@@ -64,9 +64,9 @@ bool _isValidUrl(String value, Set<String> schemes) {
 }
 
 List<List<String>> _tags(Event event, String name) => [
-      for (final t in event.tags)
-        if (t.isNotEmpty && t[0] == name) t
-    ];
+  for (final t in event.tags)
+    if (t.isNotEmpty && t[0] == name) t,
+];
 
 String _invalid(String detail) => 'invalid: $detail (NIP-CC)';
 
@@ -87,8 +87,12 @@ String _invalid(String detail) => 'invalid: $detail (NIP-CC)';
 
 /// Single required or optional non-empty text tag with no
 /// extra elements; the rejection reason otherwise.
-String? _singleText(Event event, String name, String what,
-    {required bool required}) {
+String? _singleText(
+  Event event,
+  String name,
+  String what, {
+  required bool required,
+}) {
   final found = _tags(event, name);
   if (found.isEmpty) {
     return required ? _invalid('$what exige un tag $name') : null;
@@ -105,16 +109,23 @@ String? _singleText(Event event, String name, String what,
 /// prefix of the longest, with no repeats and lengths
 /// between [minimum] and [maximum]. No `g` at all is
 /// allowed only when not required.
-String? _geohashes(Event event, String what,
-    {required bool required, required int minimum, required int maximum}) {
+String? _geohashes(
+  Event event,
+  String what, {
+  required bool required,
+  required int minimum,
+  required int maximum,
+}) {
   final values = <String>{};
   for (final tag in _tags(event, 'g')) {
     if (tag.length != 2 ||
         tag[1].length < minimum ||
         tag[1].length > maximum ||
         !_geohash.hasMatch(tag[1])) {
-      return _invalid('tag g de $what debe ser geohash de $minimum a $maximum '
-          'caracteres');
+      return _invalid(
+        'tag g de $what debe ser geohash de $minimum a $maximum '
+        'caracteres',
+      );
     }
     if (!values.add(tag[1])) {
       return _invalid('tag g repetido en $what');
@@ -127,15 +138,21 @@ String? _geohashes(Event event, String what,
   for (final value in values) {
     if (!longest.startsWith(value)) {
       return _invalid(
-          'tags g de $what deben ser prefijos del geohash más largo');
+        'tags g de $what deben ser prefijos del geohash más largo',
+      );
     }
   }
   return null;
 }
 
 /// Repeatable URLs with no repeats (`image` http(s), `r` ws(s)).
-String? _urls(Event event, String name, String what, Set<String> schemes,
-    String description) {
+String? _urls(
+  Event event,
+  String name,
+  String what,
+  Set<String> schemes,
+  String description,
+) {
   final seen = <String>{};
   for (final tag in _tags(event, name)) {
     if (tag.length != 2 || !_isValidUrl(tag[1], schemes)) {
@@ -173,7 +190,8 @@ String? invalidGeocachingReason(Event event) {
 
 String? _treasureReason(Event event) {
   const what = 'tesoro 37516';
-  var reason = _singleText(event, 'd', what, required: true) ??
+  var reason =
+      _singleText(event, 'd', what, required: true) ??
       _singleText(event, 'name', what, required: true) ??
       _geohashes(event, what, required: true, minimum: 3, maximum: 9);
   if (reason != null) return reason;
@@ -200,8 +218,10 @@ String? _treasureReason(Event event) {
         tag[1].isEmpty ||
         tag[1] != tag[1].toLowerCase() ||
         !_noWhitespace.hasMatch(tag[1])) {
-      return _invalid('tag t de $what debe ser tipo en minúsculas '
-          'sin blancos');
+      return _invalid(
+        'tag t de $what debe ser tipo en minúsculas '
+        'sin blancos',
+      );
     }
     if (!types.add(tag[1])) return _invalid('tag t repetido en $what');
   }
@@ -217,7 +237,8 @@ String? _treasureReason(Event event) {
       return _invalid('modificador n repetido en $what');
     }
   }
-  reason = _singleText(event, 'hint', what, required: false) ??
+  reason =
+      _singleText(event, 'hint', what, required: false) ??
       // `mission`: the spec forbids more than one (MUST NOT).
       _singleText(event, 'mission', what, required: false) ??
       _urls(event, 'image', what, const {'http', 'https'}, 'URL http(s)') ??
@@ -229,7 +250,8 @@ String? _treasureReason(Event event) {
           (verification.single.length != 2 ||
               !_hex64.hasMatch(verification.single[1])))) {
     return _invalid(
-        'tag verification de $what debe ser una pubkey hex64 única');
+      'tag verification de $what debe ser una pubkey hex64 única',
+    );
   }
   if (modifiers.contains('first-to-find') && verification.isEmpty) {
     return _invalid('tesoro 37516 first-to-find exige tag verification');
@@ -243,7 +265,8 @@ String? _treasureReason(Event event) {
   }
   if (winners.isNotEmpty && !modifiers.contains('first-to-find')) {
     return _invalid(
-        'tag F de $what solo vale con el modificador first-to-find');
+      'tag F de $what solo vale con el modificador first-to-find',
+    );
   }
   return null;
 }
@@ -264,8 +287,10 @@ String? _foundLogReason(Event event) {
       !_isValidUrl(references.single[2], const {'ws', 'wss'})) {
     return _invalid('hint de tag a en $what debe ser URL ws(s)');
   }
-  final reason =
-      _urls(event, 'image', what, const {'http', 'https'}, 'URL http(s)');
+  final reason = _urls(event, 'image', what, const {
+    'http',
+    'https',
+  }, 'URL http(s)');
   if (reason != null) return reason;
   final proofs = _tags(event, 'verification');
   if (proofs.isEmpty) return null;
@@ -335,7 +360,8 @@ String? _verificationReason(Event event) {
   final parts = _verificationParts(event);
   if (parts == null) {
     return _invalid(
-        '$what exige un tag a <finder hex64>:<naddr de tesoro 37516>');
+      '$what exige un tag a <finder hex64>:<naddr de tesoro 37516>',
+    );
   }
   final expected = 'Geocache verification for ${encodeNpub(parts.$1)}';
   if (event.content != expected) {
@@ -346,7 +372,8 @@ String? _verificationReason(Event event) {
 
 String? _collectionReason(Event event) {
   const what = 'colección 37517';
-  var reason = _singleText(event, 'd', what, required: true) ??
+  var reason =
+      _singleText(event, 'd', what, required: true) ??
       _singleText(event, 'title', what, required: true) ??
       _singleText(event, 'description', what, required: false) ??
       _urls(event, 'image', what, const {'http', 'https'}, 'URL http(s)') ??
@@ -397,8 +424,10 @@ String? _commentLogReason(Event event) {
   if (types.length != 1 ||
       types.single.length != 2 ||
       !_commentLogs.contains(types.single[1])) {
-    return _invalid('log 1111 sobre tesoro exige un tag t '
-        'dnf/note/maintenance/archived');
+    return _invalid(
+      'log 1111 sobre tesoro exige un tag t '
+      'dnf/note/maintenance/archived',
+    );
   }
   if (types.single[1] == 'archived') {
     // Officially retiring is the treasure owner's call

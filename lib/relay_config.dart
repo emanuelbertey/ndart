@@ -622,73 +622,71 @@ class RelayConfig {
     Set<String>? bannedPubkeys,
     Set<String>? bannedEvents,
     Set<int>? disallowedKinds,
-  }) =>
-      RelayConfig(
-        engine: engine ?? this.engine,
-        name: name ?? this.name,
-        nameExplicit: nameExplicit ?? this.nameExplicit,
-        software: software ?? this.software,
-        version: version ?? this.version,
-        description: description ?? this.description,
-        descriptionExplicit:
-            descriptionExplicit ?? this.descriptionExplicit,
-        iconUrl: iconUrl ?? this.iconUrl,
-        bannerUrl: bannerUrl ?? this.bannerUrl,
-        contact: contact ?? this.contact,
-        publicUrl: publicUrl ?? this.publicUrl,
-        admins: admins ?? this.admins,
-        minPow: minPow ?? this.minPow,
-        wsWorkers: wsWorkers ?? this.wsWorkers,
-        sqlReaderWorkers: sqlReaderWorkers ?? this.sqlReaderWorkers,
-        sqlReaderWorkersExplicit:
-            sqlReaderWorkersExplicit ?? this.sqlReaderWorkersExplicit,
-        verificationCacheMb: verificationCacheMb ?? this.verificationCacheMb,
-        groupsCacheMb: groupsCacheMb ?? this.groupsCacheMb,
-        countsCacheMb: countsCacheMb ?? this.countsCacheMb,
-        queriesCacheMb: queriesCacheMb ?? this.queriesCacheMb,
-        cuckooCacheMb: cuckooCacheMb ?? this.cuckooCacheMb,
-        preparedCacheMb: preparedCacheMb ?? this.preparedCacheMb,
-        outputQueueMb: outputQueueMb ?? this.outputQueueMb,
-        sqliteCacheMb: sqliteCacheMb ?? this.sqliteCacheMb,
-        maxMessage: maxMessage ?? this.maxMessage,
-        maxSubscriptions: maxSubscriptions ?? this.maxSubscriptions,
-        maxFilters: maxFilters ?? this.maxFilters,
-        maxFilterValues: maxFilterValues ?? this.maxFilterValues,
-        maxLimit: maxLimit ?? this.maxLimit,
-        maxTags: maxTags ?? this.maxTags,
-        maxAuthenticatedPerConnection:
-            maxAuthenticatedPerConnection ?? this.maxAuthenticatedPerConnection,
-        maxConnectionsPerIp: maxConnectionsPerIp ?? this.maxConnectionsPerIp,
-        maxConnections: maxConnections ?? this.maxConnections,
-        messageBurst: messageBurst ?? this.messageBurst,
-        messagesPerSecond: messagesPerSecond ?? this.messagesPerSecond,
-        totalUpgradeBurst: totalUpgradeBurst ?? this.totalUpgradeBurst,
-        totalUpgradesPerSecond:
-            totalUpgradesPerSecond ?? this.totalUpgradesPerSecond,
-        reconnectWaitSeconds: reconnectWaitSeconds ?? this.reconnectWaitSeconds,
-        autoPush: autoPush ?? this.autoPush,
-        publicationRelays: publicationRelays ?? this.publicationRelays,
-        publicationIntervalSeconds:
-            publicationIntervalSeconds ?? this.publicationIntervalSeconds,
-        databaseEncryption: databaseEncryption ?? this.databaseEncryption,
-        databaseKeyEnv: databaseKeyEnv ?? this.databaseKeyEnv,
-        databaseRaw: databaseRaw ?? this.databaseRaw,
-        databaseVacuum: databaseVacuum ?? this.databaseVacuum,
-        writeFrameMs: writeFrameMs ?? this.writeFrameMs,
-        writeBatchMax: writeBatchMax ?? this.writeBatchMax,
-        ftsFlushSeconds: ftsFlushSeconds ?? this.ftsFlushSeconds,
-        ftsFlushMax: ftsFlushMax ?? this.ftsFlushMax,
-        walCheckpointMb: walCheckpointMb ?? this.walCheckpointMb,
-        nativeSecp256k1: nativeSecp256k1 ?? this.nativeSecp256k1,
-        nativeJson: nativeJson ?? this.nativeJson,
-        sourcePath: sourcePath ?? this.sourcePath,
-        experimentalNips: experimentalNips ?? this.experimentalNips,
-        privateEvents: privateEvents ?? this.privateEvents,
-        devMode: devMode ?? this.devMode,
-        bannedPubkeys: bannedPubkeys ?? this.bannedPubkeys,
-        bannedEvents: bannedEvents ?? this.bannedEvents,
-        disallowedKinds: disallowedKinds ?? this.disallowedKinds,
-      );
+  }) => RelayConfig(
+    engine: engine ?? this.engine,
+    name: name ?? this.name,
+    nameExplicit: nameExplicit ?? this.nameExplicit,
+    software: software ?? this.software,
+    version: version ?? this.version,
+    description: description ?? this.description,
+    descriptionExplicit: descriptionExplicit ?? this.descriptionExplicit,
+    iconUrl: iconUrl ?? this.iconUrl,
+    bannerUrl: bannerUrl ?? this.bannerUrl,
+    contact: contact ?? this.contact,
+    publicUrl: publicUrl ?? this.publicUrl,
+    admins: admins ?? this.admins,
+    minPow: minPow ?? this.minPow,
+    wsWorkers: wsWorkers ?? this.wsWorkers,
+    sqlReaderWorkers: sqlReaderWorkers ?? this.sqlReaderWorkers,
+    sqlReaderWorkersExplicit:
+        sqlReaderWorkersExplicit ?? this.sqlReaderWorkersExplicit,
+    verificationCacheMb: verificationCacheMb ?? this.verificationCacheMb,
+    groupsCacheMb: groupsCacheMb ?? this.groupsCacheMb,
+    countsCacheMb: countsCacheMb ?? this.countsCacheMb,
+    queriesCacheMb: queriesCacheMb ?? this.queriesCacheMb,
+    cuckooCacheMb: cuckooCacheMb ?? this.cuckooCacheMb,
+    preparedCacheMb: preparedCacheMb ?? this.preparedCacheMb,
+    outputQueueMb: outputQueueMb ?? this.outputQueueMb,
+    sqliteCacheMb: sqliteCacheMb ?? this.sqliteCacheMb,
+    maxMessage: maxMessage ?? this.maxMessage,
+    maxSubscriptions: maxSubscriptions ?? this.maxSubscriptions,
+    maxFilters: maxFilters ?? this.maxFilters,
+    maxFilterValues: maxFilterValues ?? this.maxFilterValues,
+    maxLimit: maxLimit ?? this.maxLimit,
+    maxTags: maxTags ?? this.maxTags,
+    maxAuthenticatedPerConnection:
+        maxAuthenticatedPerConnection ?? this.maxAuthenticatedPerConnection,
+    maxConnectionsPerIp: maxConnectionsPerIp ?? this.maxConnectionsPerIp,
+    maxConnections: maxConnections ?? this.maxConnections,
+    messageBurst: messageBurst ?? this.messageBurst,
+    messagesPerSecond: messagesPerSecond ?? this.messagesPerSecond,
+    totalUpgradeBurst: totalUpgradeBurst ?? this.totalUpgradeBurst,
+    totalUpgradesPerSecond:
+        totalUpgradesPerSecond ?? this.totalUpgradesPerSecond,
+    reconnectWaitSeconds: reconnectWaitSeconds ?? this.reconnectWaitSeconds,
+    autoPush: autoPush ?? this.autoPush,
+    publicationRelays: publicationRelays ?? this.publicationRelays,
+    publicationIntervalSeconds:
+        publicationIntervalSeconds ?? this.publicationIntervalSeconds,
+    databaseEncryption: databaseEncryption ?? this.databaseEncryption,
+    databaseKeyEnv: databaseKeyEnv ?? this.databaseKeyEnv,
+    databaseRaw: databaseRaw ?? this.databaseRaw,
+    databaseVacuum: databaseVacuum ?? this.databaseVacuum,
+    writeFrameMs: writeFrameMs ?? this.writeFrameMs,
+    writeBatchMax: writeBatchMax ?? this.writeBatchMax,
+    ftsFlushSeconds: ftsFlushSeconds ?? this.ftsFlushSeconds,
+    ftsFlushMax: ftsFlushMax ?? this.ftsFlushMax,
+    walCheckpointMb: walCheckpointMb ?? this.walCheckpointMb,
+    nativeSecp256k1: nativeSecp256k1 ?? this.nativeSecp256k1,
+    nativeJson: nativeJson ?? this.nativeJson,
+    sourcePath: sourcePath ?? this.sourcePath,
+    experimentalNips: experimentalNips ?? this.experimentalNips,
+    privateEvents: privateEvents ?? this.privateEvents,
+    devMode: devMode ?? this.devMode,
+    bannedPubkeys: bannedPubkeys ?? this.bannedPubkeys,
+    bannedEvents: bannedEvents ?? this.bannedEvents,
+    disallowedKinds: disallowedKinds ?? this.disallowedKinds,
+  );
 
   /// The process configuration (file plus environment),
   /// loaded once. The per-isolate static caches (signatures,
@@ -704,8 +702,10 @@ class RelayConfig {
   /// config and the
   /// warnings (invalid file, unknown keys, out-of-range
   /// values); it never throws.
-  static (RelayConfig, List<String>) load(
-      {String? path, Map<String, String>? environment}) {
+  static (RelayConfig, List<String>) load({
+    String? path,
+    Map<String, String>? environment,
+  }) {
     final env = environment ?? Platform.environment;
     final warnings = <String>[];
     var config = const RelayConfig();
@@ -720,9 +720,11 @@ class RelayConfig {
     if (file.existsSync()) {
       try {
         final table = parseToml(file.readAsStringSync());
-        config = _fromTable(_normalizeTable(table), warnings,
-                baseDir: file.parent.path)
-            .copyWith(sourcePath: configPath);
+        config = _fromTable(
+          _normalizeTable(table),
+          warnings,
+          baseDir: file.parent.path,
+        ).copyWith(sourcePath: configPath);
       } on FormatException catch (e) {
         warnings.add('$configPath is invalid (${e.message}); using defaults');
       } catch (e) {
@@ -739,7 +741,8 @@ class RelayConfig {
   /// an existing relay.toml keeps working. English wins when
   /// both spellings of a key (or section) are present.
   static Map<String, Map<String, Object?>> _normalizeTable(
-      Map<String, Map<String, Object?>> table) {
+    Map<String, Map<String, Object?>> table,
+  ) {
     const sections = {
       'servidor': 'server',
       'limites': 'limits',
@@ -780,9 +783,7 @@ class RelayConfig {
         'mensajes_por_segundo': 'messages_per_second',
         'reconexion_espera_segundos': 'reconnect_wait_seconds',
       },
-      'publication': {
-        'intervalo_segundos': 'interval_seconds',
-      },
+      'publication': {'intervalo_segundos': 'interval_seconds'},
       'database': {
         'cifrado': 'encryption',
         'clave_entorno': 'key_env',
@@ -796,9 +797,7 @@ class RelayConfig {
         'kinds_no_permitidos': 'disallowed_kinds',
         'lista_baneados': 'banlist',
       },
-      '': {
-        'experimentales': 'experimental',
-      },
+      '': {'experimentales': 'experimental'},
     };
     final output = <String, Map<String, Object?>>{};
     // Aliases first, English last so English wins.
@@ -822,17 +821,26 @@ class RelayConfig {
   }
 
   static RelayConfig _fromTable(
-      Map<String, Map<String, Object?>> table, List<String> warnings,
-      {required String baseDir}) {
+    Map<String, Map<String, Object?>> table,
+    List<String> warnings, {
+    required String baseDir,
+  }) {
     var c = const RelayConfig();
-    int intValue(String section, String key, int fallback,
-        {int min = 0, int? max}) {
+    int intValue(
+      String section,
+      String key,
+      int fallback, {
+      int min = 0,
+      int? max,
+    }) {
       final v = table[section]?[key];
       if (v == null) return fallback;
       if (v is! int || v < min || (max != null && v > max)) {
-        warnings.add('[$section] $key=$v is invalid (integer '
-            '${max == null ? '>= $min' : 'entre $min y $max'}); '
-            'using $fallback');
+        warnings.add(
+          '[$section] $key=$v is invalid (integer '
+          '${max == null ? '>= $min' : 'entre $min y $max'}); '
+          'using $fallback',
+        );
         return fallback;
       }
       return v;
@@ -843,7 +851,8 @@ class RelayConfig {
       if (v == null) return fallback;
       if (v is! String || v.isEmpty) {
         warnings.add(
-            '[$section] $key is invalid (non-empty text); using $fallback');
+          '[$section] $key is invalid (non-empty text); using $fallback',
+        );
         return fallback;
       }
       return v;
@@ -876,8 +885,10 @@ class RelayConfig {
       final v = table[section]?[key];
       if (v == null) return fallback;
       if (v is! bool) {
-        warnings.add('[$section] $key=$v is invalid (true/false); '
-            'using $fallback');
+        warnings.add(
+          '[$section] $key=$v is invalid (true/false); '
+          'using $fallback',
+        );
         return fallback;
       }
       return v;
@@ -897,8 +908,10 @@ class RelayConfig {
       final v = table['publication']?['relays'];
       if (v == null) return c.publicationRelays;
       if (v is! List) {
-        warnings.add('[publication] relays is invalid (list of '
-            'strings); ignoring it');
+        warnings.add(
+          '[publication] relays is invalid (list of '
+          'strings); ignoring it',
+        );
         return c.publicationRelays;
       }
       final validRelays = <String>[];
@@ -909,8 +922,10 @@ class RelayConfig {
             uri.host.isNotEmpty) {
           if (!validRelays.contains(r)) validRelays.add(r);
         } else {
-          warnings.add('[publication] seed relay "$r" is not a ws(s) URL; '
-              'ignoring it');
+          warnings.add(
+            '[publication] seed relay "$r" is not a ws(s) URL; '
+            'ignoring it',
+          );
         }
       }
       return validRelays;
@@ -925,8 +940,10 @@ class RelayConfig {
           return normalized;
         }
       }
-      warnings.add('[engine] name="$v" is invalid '
-          '(nostr+c/dart); using ${c.engine}');
+      warnings.add(
+        '[engine] name="$v" is invalid '
+        '(nostr+c/dart); using ${c.engine}',
+      );
       return c.engine;
     }
 
@@ -934,8 +951,10 @@ class RelayConfig {
       final v = table['database']?['encryption'];
       if (v == null) return c.databaseEncryption;
       if (v is String && (v == 'none' || v == 'chacha20')) return v;
-      warnings.add('[database] encryption="$v" is invalid '
-          '(none/chacha20); using ${c.databaseEncryption}');
+      warnings.add(
+        '[database] encryption="$v" is invalid '
+        '(none/chacha20); using ${c.databaseEncryption}',
+      );
       return c.databaseEncryption;
     }
 
@@ -945,16 +964,20 @@ class RelayConfig {
       final v = table['server']?['experimental'] ?? table['']?['experimental'];
       if (v == null) return c.experimentalNips;
       if (v is! List) {
-        warnings.add('experimental is invalid (list of strings, '
-            'e.g. experimental = ["nip-0a"]); ignoring it');
+        warnings.add(
+          'experimental is invalid (list of strings, '
+          'e.g. experimental = ["nip-0a"]); ignoring it',
+        );
         return c.experimentalNips;
       }
       final enabled = <String>{};
       for (final raw in v) {
         final canonical = raw is String ? normalizeExperimentalName(raw) : null;
         if (canonical == null || !knownExperimentalNips.contains(canonical)) {
-          warnings.add('experimental "$raw" is unknown; ignoring it '
-              '(known: ${knownExperimentalNips.map((n) => 'nip-${n.toLowerCase()}').join(', ')})');
+          warnings.add(
+            'experimental "$raw" is unknown; ignoring it '
+            '(known: ${knownExperimentalNips.map((n) => 'nip-${n.toLowerCase()}').join(', ')})',
+          );
         } else {
           enabled.add(canonical);
         }
@@ -966,17 +989,22 @@ class RelayConfig {
       final v = table['moderation']?[key];
       if (v == null) return const {};
       if (v is! List) {
-        warnings.add('[moderation] $key is invalid (list of '
-            '$bech32Type or hex strings); ignoring it');
+        warnings.add(
+          '[moderation] $key is invalid (list of '
+          '$bech32Type or hex strings); ignoring it',
+        );
         return const {};
       }
       final ids = <String>{};
       for (final raw in v) {
-        final hex =
-            raw is String ? normalizeModerationId(raw, bech32Type) : null;
+        final hex = raw is String
+            ? normalizeModerationId(raw, bech32Type)
+            : null;
         if (hex == null) {
-          warnings.add('[moderation] $key entry "$raw" is not a valid '
-              '$bech32Type or 64-char hex; ignoring it');
+          warnings.add(
+            '[moderation] $key entry "$raw" is not a valid '
+            '$bech32Type or 64-char hex; ignoring it',
+          );
         } else {
           ids.add(hex);
         }
@@ -988,16 +1016,20 @@ class RelayConfig {
       final v = table['moderation']?['disallowed_kinds'];
       if (v == null) return const {};
       if (v is! List) {
-        warnings.add('[moderation] disallowed_kinds is invalid '
-            '(list of integers); ignoring it');
+        warnings.add(
+          '[moderation] disallowed_kinds is invalid '
+          '(list of integers); ignoring it',
+        );
         return const {};
       }
       final kinds = <int>{};
       for (final raw in v) {
         final kind = raw is int ? raw : int.tryParse('$raw');
         if (kind == null || kind < 0 || kind > 100000) {
-          warnings.add('[moderation] disallowed_kinds entry "$raw" is '
-              'not a valid kind; ignoring it');
+          warnings.add(
+            '[moderation] disallowed_kinds entry "$raw" is '
+            'not a valid kind; ignoring it',
+          );
         } else {
           kinds.add(kind);
         }
@@ -1009,8 +1041,10 @@ class RelayConfig {
       final v = table['moderation']?['banlist'];
       if (v == null) return const {};
       if (v is! String || v.trim().isEmpty) {
-        warnings.add('[moderation] banlist is invalid (path to a '
-            'text file, one npub or hex per line); ignoring it');
+        warnings.add(
+          '[moderation] banlist is invalid (path to a '
+          'text file, one npub or hex per line); ignoring it',
+        );
         return const {};
       }
       final declared = v.trim();
@@ -1039,76 +1073,149 @@ class RelayConfig {
           : c.contact,
       // An empty url means not configured.
       publicUrl: optionalText('server', 'url') ?? c.publicUrl,
-      admins:
-          rawAdmins is List ? rawAdmins.whereType<String>().toSet() : c.admins,
+      admins: rawAdmins is List
+          ? rawAdmins.whereType<String>().toSet()
+          : c.admins,
       minPow: intValue('server', 'min_pow', c.minPow),
       wsWorkers: intValue('server', 'ws_workers', c.wsWorkers, max: 64),
-      sqlReaderWorkers:
-          intValue('server', 'sql_reader_workers', c.sqlReaderWorkers, max: 64),
+      sqlReaderWorkers: intValue(
+        'server',
+        'sql_reader_workers',
+        c.sqlReaderWorkers,
+        max: 64,
+      ),
       sqlReaderWorkersExplicit:
           table['server']?.containsKey('sql_reader_workers') ?? false,
-      verificationCacheMb:
-          intValue('cache', 'verification_mb', c.verificationCacheMb, min: 1),
+      verificationCacheMb: intValue(
+        'cache',
+        'verification_mb',
+        c.verificationCacheMb,
+        min: 1,
+      ),
       groupsCacheMb: intValue('cache', 'groups_mb', c.groupsCacheMb, min: 1),
       countsCacheMb: intValue('cache', 'counts_mb', c.countsCacheMb, min: 1),
       queriesCacheMb: intValue('cache', 'queries_mb', c.queriesCacheMb, min: 1),
       cuckooCacheMb: intValue('cache', 'cuckoo_mb', c.cuckooCacheMb, min: 1),
-      preparedCacheMb:
-          intValue('cache', 'prepared_mb', c.preparedCacheMb, min: 1),
-      outputQueueMb:
-          intValue('cache', 'output_queue_mb', c.outputQueueMb, min: 1),
+      preparedCacheMb: intValue(
+        'cache',
+        'prepared_mb',
+        c.preparedCacheMb,
+        min: 1,
+      ),
+      outputQueueMb: intValue(
+        'cache',
+        'output_queue_mb',
+        c.outputQueueMb,
+        min: 1,
+      ),
       sqliteCacheMb: intValue('cache', 'sqlite_mb', c.sqliteCacheMb, min: 1),
       maxMessage: intValue('limits', 'max_message', c.maxMessage, min: 1024),
-      maxSubscriptions:
-          intValue('limits', 'max_subscriptions', c.maxSubscriptions, min: 1),
+      maxSubscriptions: intValue(
+        'limits',
+        'max_subscriptions',
+        c.maxSubscriptions,
+        min: 1,
+      ),
       maxFilters: intValue('limits', 'max_filters', c.maxFilters, min: 1),
-      maxFilterValues:
-          intValue('limits', 'max_filter_values', c.maxFilterValues, min: 1),
+      maxFilterValues: intValue(
+        'limits',
+        'max_filter_values',
+        c.maxFilterValues,
+        min: 1,
+      ),
       maxLimit: intValue('limits', 'max_limit', c.maxLimit, min: 1),
       maxTags: intValue('limits', 'max_tags', c.maxTags, min: 1),
-      maxAuthenticatedPerConnection: intValue('limits',
-          'max_authenticated_per_connection', c.maxAuthenticatedPerConnection,
-          min: 1),
+      maxAuthenticatedPerConnection: intValue(
+        'limits',
+        'max_authenticated_per_connection',
+        c.maxAuthenticatedPerConnection,
+        min: 1,
+      ),
       maxConnectionsPerIp: intValue(
-          'limits', 'max_connections_per_ip', c.maxConnectionsPerIp,
-          min: 1),
-      maxConnections:
-          intValue('limits', 'max_connections', c.maxConnections, min: 1),
+        'limits',
+        'max_connections_per_ip',
+        c.maxConnectionsPerIp,
+        min: 1,
+      ),
+      maxConnections: intValue(
+        'limits',
+        'max_connections',
+        c.maxConnections,
+        min: 1,
+      ),
       messageBurst: intValue('limits', 'message_burst', c.messageBurst, min: 1),
       messagesPerSecond: intValue(
-          'limits', 'messages_per_second', c.messagesPerSecond,
-          min: 1),
+        'limits',
+        'messages_per_second',
+        c.messagesPerSecond,
+        min: 1,
+      ),
       totalUpgradeBurst: intValue(
-          'limits', 'total_upgrade_burst', c.totalUpgradeBurst,
-          min: 1),
+        'limits',
+        'total_upgrade_burst',
+        c.totalUpgradeBurst,
+        min: 1,
+      ),
       totalUpgradesPerSecond: intValue(
-          'limits', 'total_upgrades_per_second', c.totalUpgradesPerSecond,
-          min: 1),
-      reconnectWaitSeconds:
-          intValue('limits', 'reconnect_wait_seconds', c.reconnectWaitSeconds),
+        'limits',
+        'total_upgrades_per_second',
+        c.totalUpgradesPerSecond,
+        min: 1,
+      ),
+      reconnectWaitSeconds: intValue(
+        'limits',
+        'reconnect_wait_seconds',
+        c.reconnectWaitSeconds,
+      ),
       autoPush: boolValue('publication', 'auto_push', c.autoPush),
       publicationRelays: seedRelays(),
       publicationIntervalSeconds: intValue(
-          'publication', 'interval_seconds', c.publicationIntervalSeconds,
-          min: 1),
+        'publication',
+        'interval_seconds',
+        c.publicationIntervalSeconds,
+        min: 1,
+      ),
       databaseEncryption: encryptionSetting(),
       databaseKeyEnv: textValue('database', 'key_env', c.databaseKeyEnv),
       databaseRaw: boolValue('database', 'raw', c.databaseRaw),
       databaseVacuum: boolValue('database', 'vacuum', c.databaseVacuum),
-      writeFrameMs:
-          intValue('database', 'write_frame_ms', c.writeFrameMs, max: 60000),
-      writeBatchMax: intValue('database', 'write_batch_max', c.writeBatchMax,
-          min: 1, max: 100000),
+      writeFrameMs: intValue(
+        'database',
+        'write_frame_ms',
+        c.writeFrameMs,
+        max: 60000,
+      ),
+      writeBatchMax: intValue(
+        'database',
+        'write_batch_max',
+        c.writeBatchMax,
+        min: 1,
+        max: 100000,
+      ),
       ftsFlushSeconds: intValue(
-          'database', 'fts_flush_seconds', c.ftsFlushSeconds,
-          max: 3600),
-      ftsFlushMax: intValue('database', 'fts_flush_max', c.ftsFlushMax,
-          min: 1, max: 1000000),
+        'database',
+        'fts_flush_seconds',
+        c.ftsFlushSeconds,
+        max: 3600,
+      ),
+      ftsFlushMax: intValue(
+        'database',
+        'fts_flush_max',
+        c.ftsFlushMax,
+        min: 1,
+        max: 1000000,
+      ),
       walCheckpointMb: intValue(
-          'database', 'wal_checkpoint_mb', c.walCheckpointMb,
-          max: 65536),
-      nativeSecp256k1:
-          boolValue('crypto', 'native_secp256k1', c.nativeSecp256k1),
+        'database',
+        'wal_checkpoint_mb',
+        c.walCheckpointMb,
+        max: 65536,
+      ),
+      nativeSecp256k1: boolValue(
+        'crypto',
+        'native_secp256k1',
+        c.nativeSecp256k1,
+      ),
       nativeJson: boolValue('crypto', 'native_json', c.nativeJson),
       experimentalNips: experimental(),
       privateEvents: boolValue('server', 'private', c.privateEvents),
@@ -1135,7 +1242,7 @@ class RelayConfig {
         'ws_workers',
         'sql_reader_workers',
         'experimental',
-        'private'
+        'private',
       },
       '': {'experimental'},
       'cache': {
@@ -1146,7 +1253,7 @@ class RelayConfig {
         'cuckoo_mb',
         'prepared_mb',
         'output_queue_mb',
-        'sqlite_mb'
+        'sqlite_mb',
       },
       'limits': {
         'max_message',
@@ -1162,7 +1269,7 @@ class RelayConfig {
         'messages_per_second',
         'total_upgrade_burst',
         'total_upgrades_per_second',
-        'reconnect_wait_seconds'
+        'reconnect_wait_seconds',
       },
       'publication': {'auto_push', 'relays', 'interval_seconds'},
       'database': {
@@ -1174,14 +1281,14 @@ class RelayConfig {
         'write_batch_max',
         'fts_flush_seconds',
         'fts_flush_max',
-        'wal_checkpoint_mb'
+        'wal_checkpoint_mb',
       },
       'crypto': {'native_secp256k1', 'native_json'},
       'moderation': {
         'banned_pubkeys',
         'banned_events',
         'disallowed_kinds',
-        'banlist'
+        'banlist',
       },
     };
     // Sections owned by an embedding layer (xlbit's [cli]
@@ -1204,11 +1311,16 @@ class RelayConfig {
   /// splits that total among the caches in the proportion
   /// of the defaults.
   static RelayConfig _fromEnvironment(
-      RelayConfig c, Map<String, String> env, List<String> warnings) {
+    RelayConfig c,
+    Map<String, String> env,
+    List<String> warnings,
+  ) {
     final ramMb = int.tryParse(env['RELAY_RAM_MB'] ?? '');
     if (env.containsKey('RELAY_RAM_MB') && ramMb == null) {
-      warnings.add('RELAY_RAM_MB="${env['RELAY_RAM_MB']}" is not an '
-          'integer; ignoring it');
+      warnings.add(
+        'RELAY_RAM_MB="${env['RELAY_RAM_MB']}" is not an '
+        'integer; ignoring it',
+      );
     }
     if (ramMb != null) {
       final total = ramMb.clamp(16, 65536);
@@ -1251,19 +1363,23 @@ class RelayConfig {
       'true' || '1' => true,
       'false' || '0' => false,
       final other => () {
-          warnings.add('RELAY_AUTO_PUSH="$other" is not true/false; '
-              'ignoring it');
-          return null;
-        }(),
+        warnings.add(
+          'RELAY_AUTO_PUSH="$other" is not true/false; '
+          'ignoring it',
+        );
+        return null;
+      }(),
     };
     final engineEnv = switch (env['NDART_ENGINE']?.trim().toLowerCase()) {
       null => null,
       'nostr+c' || 'dart' => env['NDART_ENGINE']!.trim().toLowerCase(),
       final other => () {
-          warnings.add('NDART_ENGINE="$other" is invalid '
-              '(nostr+c/dart); ignoring it');
-          return null;
-        }(),
+        warnings.add(
+          'NDART_ENGINE="$other" is invalid '
+          '(nostr+c/dart); ignoring it',
+        );
+        return null;
+      }(),
     };
     return c.copyWith(
       engine: engineEnv ?? c.engine,
@@ -1276,16 +1392,16 @@ class RelayConfig {
           envPositiveInt('RELAY_TOTAL_UPGRADE_BURST') ?? c.totalUpgradeBurst,
       totalUpgradesPerSecond:
           envPositiveInt('RELAY_TOTAL_UPGRADES_PER_SECOND') ??
-              c.totalUpgradesPerSecond,
+          c.totalUpgradesPerSecond,
       outputQueueMb: queueBytes == null
           ? c.outputQueueMb
           : (queueBytes / _mb).ceil().clamp(1, 65536),
       autoPush: autoPushEnv ?? c.autoPush,
       publicationRelays: env.containsKey('RELAY_PUBLICACION_RELAYS')
           ? env['RELAY_PUBLICACION_RELAYS']!
-              .split(',')
-              .where((r) => r.isNotEmpty)
-              .toList()
+                .split(',')
+                .where((r) => r.isNotEmpty)
+                .toList()
           : c.publicationRelays,
       publicationIntervalSeconds:
           envInt('RELAY_PUBLICACION_INTERVALO') ?? c.publicationIntervalSeconds,
@@ -1361,7 +1477,8 @@ Object? _tomlValue(String raw, int line) {
             final String s => s,
             final int n => n,
             _ => throw FormatException(
-                'línea $line: la lista solo admite strings y enteros'),
+              'línea $line: la lista solo admite strings y enteros',
+            ),
           },
     ];
   }

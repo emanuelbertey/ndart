@@ -16,24 +16,28 @@ import 'field.dart';
 /// The field prime: coordinates live modulo [p], where
 /// p = 2^256 - 2^32 - 977.
 final p = BigInt.parse(
-    'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F',
-    radix: 16);
+  'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F',
+  radix: 16,
+);
 
 /// The group order: scalars live modulo [n], so multiplying
 /// any point by [n] gives the point at infinity.
 final n = BigInt.parse(
-    'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141',
-    radix: 16);
+  'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141',
+  radix: 16,
+);
 
 /// The generator point G: a public key is the private scalar
 /// times [generator].
 final generator = (
   BigInt.parse(
-      '79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798',
-      radix: 16),
+    '79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798',
+    radix: 16,
+  ),
   BigInt.parse(
-      '483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8',
-      radix: 16),
+    '483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8',
+    radix: 16,
+  ),
 );
 
 /// An affine curve point (x, y), or null for the point at
@@ -102,9 +106,12 @@ Point multiply(BigInt k, Point point) {
 /// matching root of `x^2 + x + 1` modulo [n]. Both were
 /// derived and checked numerically (beta^3 = 1 mod p,
 /// phi(G) = lambda * G) before being written here.
-final _beta = feFromBig(BigInt.parse(
+final _beta = feFromBig(
+  BigInt.parse(
     '851695d49a83f8ef919bb86153cbcb16630fb68aed0a766a3ec693d68e6afa40',
-    radix: 16));
+    radix: 16,
+  ),
+);
 
 /// Short basis of the lattice `{(a, b) : a + b * lambda = 0
 /// mod n}`, by Gauss reduction of `(n, 0)` and `(-lambda, 1)`;
@@ -161,11 +168,10 @@ _Jacobian _multiplyJacobian(BigInt scalar, _Affine point) {
   final digits1 = _nafSigned(k1);
   final digits2 = _nafSigned(k2);
   final oddMultiples = _oddMultiples(point);
-  final oddPhi = [
-    for (final m in oddMultiples) (feMul(_beta, m.$1), m.$2),
-  ];
-  final length =
-      digits1.length > digits2.length ? digits1.length : digits2.length;
+  final oddPhi = [for (final m in oddMultiples) (feMul(_beta, m.$1), m.$2)];
+  final length = digits1.length > digits2.length
+      ? digits1.length
+      : digits2.length;
   var result = _infinity;
   for (var i = length - 1; i >= 0; i--) {
     result = _double(result);
@@ -235,8 +241,10 @@ Point multiplyAndAdd(BigInt k1, Point p1, BigInt k2, Point p2) {
   if (p1 == generator || p2 == generator) {
     final g = _generatorJacobian(p1 == generator ? e1 : e2);
     final other = p1 == generator ? p2 : p1;
-    final q = _multiplyJacobian(
-        p1 == generator ? e2 : e1, (feFromBig(other.$1), feFromBig(other.$2)));
+    final q = _multiplyJacobian(p1 == generator ? e2 : e1, (
+      feFromBig(other.$1),
+      feFromBig(other.$2),
+    ));
     return _toAffine(_addJacobians(g, q));
   }
   final d1 = _naf(e1);
@@ -268,7 +276,7 @@ List<_Affine> _oddMultiples(_Affine point) {
   final sevenP = _addJacobians(fiveP, twoP);
   return [
     point,
-    ..._toAffines([threeP, fiveP, sevenP])
+    ..._toAffines([threeP, fiveP, sevenP]),
   ];
 }
 
@@ -288,8 +296,10 @@ List<_Affine> _toAffines(List<_Jacobian> points) {
     final zInv = i == 0 ? inverse : feMul(inverse, prefixes[i - 1]);
     inverse = feMul(inverse, points[i].$3);
     final zInv2 = feSqr(zInv);
-    output[i] =
-        (feMul(points[i].$1, zInv2), feMul(feMul(points[i].$2, zInv2), zInv));
+    output[i] = (
+      feMul(points[i].$1, zInv2),
+      feMul(feMul(points[i].$2, zInv2), zInv),
+    );
   }
   return output;
 }
@@ -301,7 +311,9 @@ _Jacobian _addDigit(_Jacobian point, List<_Affine> oddMultiples, int digit) {
   if (digit == 0) return point;
   final multiple = oddMultiples[(digit.abs() - 1) ~/ 2];
   return _addAffine(
-      point, digit > 0 ? multiple : (multiple.$1, feNeg(multiple.$2)));
+    point,
+    digit > 0 ? multiple : (multiple.$1, feNeg(multiple.$2)),
+  );
 }
 
 /// One Jacobian point back to affine (BigInt boundary);
@@ -312,7 +324,7 @@ Point _toAffine(_Jacobian point) {
   final zInv2 = feSqr(zInv);
   return (
     feToBig(feMul(point.$1, zInv2)),
-    feToBig(feMul(feMul(point.$2, zInv2), zInv))
+    feToBig(feMul(feMul(point.$2, zInv2), zInv)),
   );
 }
 
@@ -406,12 +418,24 @@ List<(BigInt, BigInt)> _oddMultiplesBig((BigInt, BigInt) point) {
   // two general additions cost only a few reductions more
   // than the mixed ones. One batch inversion remains.
   final fiveP = _addJacobiansBig(
-      threeP.$1, threeP.$2, threeP.$3, twoP.$1, twoP.$2, twoP.$3);
-  final sevenP =
-      _addJacobiansBig(fiveP.$1, fiveP.$2, fiveP.$3, twoP.$1, twoP.$2, twoP.$3);
+    threeP.$1,
+    threeP.$2,
+    threeP.$3,
+    twoP.$1,
+    twoP.$2,
+    twoP.$3,
+  );
+  final sevenP = _addJacobiansBig(
+    fiveP.$1,
+    fiveP.$2,
+    fiveP.$3,
+    twoP.$1,
+    twoP.$2,
+    twoP.$3,
+  );
   return [
     point,
-    ..._toAffinesBig([threeP, fiveP, sevenP])
+    ..._toAffinesBig([threeP, fiveP, sevenP]),
   ];
 }
 
@@ -426,15 +450,17 @@ List<(BigInt, BigInt)> _toAffinesBig(List<(BigInt, BigInt, BigInt)> points) {
     prefixes.add(product);
   }
   var inverse = product.modInverse(p);
-  final output =
-      List<(BigInt, BigInt)>.filled(points.length, (BigInt.zero, BigInt.zero));
+  final output = List<(BigInt, BigInt)>.filled(points.length, (
+    BigInt.zero,
+    BigInt.zero,
+  ));
   for (var i = points.length - 1; i >= 0; i--) {
     final zInv = i == 0 ? inverse : _reduceBig(inverse * prefixes[i - 1]);
     inverse = _reduceBig(inverse * points[i].$3);
     final zInv2 = _reduceBig(zInv * zInv);
     output[i] = (
       _reduceBig(points[i].$1 * zInv2),
-      _reduceBig(_reduceBig(points[i].$2 * zInv2) * zInv)
+      _reduceBig(_reduceBig(points[i].$2 * zInv2) * zInv),
     );
   }
   return output;
@@ -443,8 +469,13 @@ List<(BigInt, BigInt)> _toAffinesBig(List<(BigInt, BigInt, BigInt)> points) {
 /// Adds the multiple a wNAF digit names; a negative digit
 /// adds the opposite point, which in affine form is negating
 /// its y.
-(BigInt, BigInt, BigInt) _addDigitBig(BigInt x, BigInt y, BigInt z,
-    List<(BigInt, BigInt)> oddMultiples, int digit) {
+(BigInt, BigInt, BigInt) _addDigitBig(
+  BigInt x,
+  BigInt y,
+  BigInt z,
+  List<(BigInt, BigInt)> oddMultiples,
+  int digit,
+) {
   if (digit == 0) return (x, y, z);
   final point = oddMultiples[(digit.abs() - 1) ~/ 2];
   return _addAffineBig(x, y, z, digit > 0 ? point : (point.$1, p - point.$2));
@@ -509,7 +540,11 @@ final _threePBig = BigInt.from(3) * p;
 /// Mixed addition: a Jacobian point plus an affine one, with
 /// no inversion and the same saved reductions as doubling.
 (BigInt, BigInt, BigInt) _addAffineBig(
-    BigInt x, BigInt y, BigInt z, (BigInt, BigInt) other) {
+  BigInt x,
+  BigInt y,
+  BigInt z,
+  (BigInt, BigInt) other,
+) {
   if (z == BigInt.zero) return (other.$1, other.$2, BigInt.one);
   final z2 = _reduceBig(z * z);
   final u2 = _reduceBig(other.$1 * z2);
@@ -543,7 +578,13 @@ final _threePBig = BigInt.from(3) * p;
 /// table's part with the other point's in
 /// [multiplyAndAdd].
 (BigInt, BigInt, BigInt) _addJacobiansBig(
-    BigInt x1, BigInt y1, BigInt z1, BigInt x2, BigInt y2, BigInt z2) {
+  BigInt x1,
+  BigInt y1,
+  BigInt z1,
+  BigInt x2,
+  BigInt y2,
+  BigInt z2,
+) {
   if (z1 == BigInt.zero) return (x2, y2, z2);
   if (z2 == BigInt.zero) return (x1, y1, z1);
   final z1z1 = _reduceBig(z1 * z1);
@@ -610,7 +651,8 @@ List<int> _naf(BigInt k) {
   final limbs = List<int>.filled(9, 0);
   for (var i = 0; i < 8; i++) {
     final b = 28 - 4 * i;
-    limbs[i] = (bytes[b] << 24) |
+    limbs[i] =
+        (bytes[b] << 24) |
         (bytes[b + 1] << 16) |
         (bytes[b + 2] << 8) |
         bytes[b + 3];
@@ -690,7 +732,8 @@ Point _addBig(Point a, Point b) {
   final BigInt lambda;
   if (x1 == x2 && y1 == y2) {
     lambda = _reduceBig(
-        _reduceBig(BigInt.from(3) * x1 * x1) * (BigInt.two * y1).modInverse(p));
+      _reduceBig(BigInt.from(3) * x1 * x1) * (BigInt.two * y1).modInverse(p),
+    );
   } else {
     lambda = _reduceBig((y2 - y1) * (x2 - x1).modInverse(p));
   }
@@ -726,8 +769,9 @@ Point _multiplyBig(BigInt k, Point point) {
 /// derived and checked numerically (beta^3 = 1 mod p,
 /// phi(G) = lambda * G) before being written here.
 final _betaBig = BigInt.parse(
-    '851695d49a83f8ef919bb86153cbcb16630fb68aed0a766a3ec693d68e6afa40',
-    radix: 16);
+  '851695d49a83f8ef919bb86153cbcb16630fb68aed0a766a3ec693d68e6afa40',
+  radix: 16,
+);
 
 /// `scalar` times the point in Jacobian coordinates, GLV:
 /// the scalar splits into two signed 128-bit halves and
@@ -737,7 +781,9 @@ final _betaBig = BigInt.parse(
 /// so the second table costs four reductions, not a second
 /// build. The scalar arrives already reduced and non-zero.
 (BigInt, BigInt, BigInt) _multiplyJacobianBig(
-    BigInt scalar, (BigInt, BigInt) point) {
+  BigInt scalar,
+  (BigInt, BigInt) point,
+) {
   final (k1, k2) = _splitScalar(scalar);
   final digits1 = _nafSigned(k1);
   final digits2 = _nafSigned(k2);
@@ -745,8 +791,9 @@ final _betaBig = BigInt.parse(
   final oddPhi = [
     for (final m in oddMultiples) (_reduceBig(_betaBig * m.$1), m.$2),
   ];
-  final length =
-      digits1.length > digits2.length ? digits1.length : digits2.length;
+  final length = digits1.length > digits2.length
+      ? digits1.length
+      : digits2.length;
   var (x, y, z) = (BigInt.zero, BigInt.one, BigInt.zero);
   for (var i = length - 1; i >= 0; i--) {
     (x, y, z) = _doubleBig(x, y, z);
@@ -815,7 +862,9 @@ Point _multiplyAndAddBig(BigInt k1, Point p1, BigInt k2, Point p2) {
   if (p1 == generator || p2 == generator) {
     final (gx, gy, gz) = _generatorJacobianBig(p1 == generator ? e1 : e2);
     final (px, py, pz) = _multiplyJacobianBig(
-        p1 == generator ? e2 : e1, p1 == generator ? p2 : p1);
+      p1 == generator ? e2 : e1,
+      p1 == generator ? p2 : p1,
+    );
     final (x, y, z) = _addJacobiansBig(gx, gy, gz, px, py, pz);
     return _toAffineBig(x, y, z);
   }

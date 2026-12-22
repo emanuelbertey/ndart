@@ -30,10 +30,10 @@ int _polymod(List<int> values) {
 }
 
 List<int> _expand(String hrp) => [
-      ...hrp.codeUnits.map((c) => c >> 5),
-      0,
-      ...hrp.codeUnits.map((c) => c & 31)
-    ];
+  ...hrp.codeUnits.map((c) => c >> 5),
+  0,
+  ...hrp.codeUnits.map((c) => c & 31),
+];
 
 List<int> _convert(List<int> data, int from, int to) {
   var acc = 0, bits = 0;

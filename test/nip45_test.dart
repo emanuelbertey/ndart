@@ -1,7 +1,7 @@
-/// NIP-45 test over WebSocket: exact COUNT by kind/author/tag,
-/// OR between filters without duplicating, `limit` does not trim, rejection with
-/// CLOSED, it is not a subscription (does not broadcast live nor use a slot)
-/// and NIP-11 declares 45.
+// NIP-45 test over WebSocket: exact COUNT by kind/author/tag,
+// OR between filters without duplicating, `limit` does not trim, rejection with
+// CLOSED, it is not a subscription (does not broadcast live nor use a slot)
+// and NIP-11 declares 45.
 import 'dart:convert';
 import 'dart:io';
 
@@ -45,107 +45,136 @@ void main() {
 
     // Empty: zero, not an error.
     expect(
-        await count([
-          {
-            'kinds': [1]
-          }
-        ]),
-        0);
+      await count([
+        {
+          'kinds': [1],
+        },
+      ]),
+      0,
+    );
 
-    final note1 = Event.create(ana, kind: 1, content: 'uno', tags: [
-      ['t', 'mate']
-    ]);
+    final note1 = Event.create(
+      ana,
+      kind: 1,
+      content: 'uno',
+      tags: [
+        ['t', 'mate'],
+      ],
+    );
     final note2 = Event.create(ana, kind: 1, content: 'dos');
-    final note3 = Event.create(beto, kind: 1, content: 'tres', tags: [
-      ['t', 'mate']
-    ]);
-    final reaction = Event.create(beto, kind: 7, content: '+', tags: [
-      ['e', note1.id],
-      ['p', ana.publicKey],
-    ]);
+    final note3 = Event.create(
+      beto,
+      kind: 1,
+      content: 'tres',
+      tags: [
+        ['t', 'mate'],
+      ],
+    );
+    final reaction = Event.create(
+      beto,
+      kind: 7,
+      content: '+',
+      tags: [
+        ['e', note1.id],
+        ['p', ana.publicKey],
+      ],
+    );
     for (final e in [note1, note2, note3, reaction]) {
       await publish(e);
     }
 
     expect(
-        await count([
-          {
-            'kinds': [1]
-          }
-        ]),
-        3);
+      await count([
+        {
+          'kinds': [1],
+        },
+      ]),
+      3,
+    );
     expect(
-        await count([
-          {
-            'kinds': [7],
-            '#e': [note1.id]
-          }
-        ]),
-        1,
-        reason: 'reactions to the note (typical NIP-45 case)');
+      await count([
+        {
+          'kinds': [7],
+          '#e': [note1.id],
+        },
+      ]),
+      1,
+      reason: 'reactions to the note (typical NIP-45 case)',
+    );
     expect(
-        await count([
-          {
-            'authors': [ana.publicKey]
-          }
-        ]),
-        2);
+      await count([
+        {
+          'authors': [ana.publicKey],
+        },
+      ]),
+      2,
+    );
     expect(
-        await count([
-          {
-            '#t': ['mate']
-          }
-        ]),
-        2);
+      await count([
+        {
+          '#t': ['mate'],
+        },
+      ]),
+      2,
+    );
     // OR between filters without duplicating: note1 matches both.
     expect(
-        await count([
-          {
-            'kinds': [1]
-          },
-          {
-            'authors': [ana.publicKey]
-          },
-        ]),
-        3);
+      await count([
+        {
+          'kinds': [1],
+        },
+        {
+          'authors': [ana.publicKey],
+        },
+      ]),
+      3,
+    );
     // limit bounds events returned in REQ, not the counted total.
     expect(
-        await count([
-          {
-            'kinds': [1],
-            'limit': 1
-          }
-        ]),
-        3);
+      await count([
+        {
+          'kinds': [1],
+          'limit': 1,
+        },
+      ]),
+      3,
+    );
     expect(
-        await count([
-          {
-            'kinds': [9999]
-          }
-        ]),
-        0);
+      await count([
+        {
+          'kinds': [9999],
+        },
+      ]),
+      0,
+    );
 
     // Expired stuff (NIP-40) is not counted: does not even get in when publishing.
-    final dead = Event.create(ana, kind: 1, content: 'vencida', tags: [
-      ['expiration', '${DateTime.now().millisecondsSinceEpoch ~/ 1000 - 10}']
-    ]);
+    final dead = Event.create(
+      ana,
+      kind: 1,
+      content: 'vencida',
+      tags: [
+        ['expiration', '${DateTime.now().millisecondsSinceEpoch ~/ 1000 - 10}'],
+      ],
+    );
     client.send(['EVENT', dead.toJson()]);
     expect((await client.next())[2], isFalse);
     expect(
-        await count([
-          {
-            'kinds': [1]
-          }
-        ]),
-        3);
+      await count([
+        {
+          'kinds': [1],
+        },
+      ]),
+      3,
+    );
 
     // Rejections: CLOSED with the query id, as the NIP mandates.
     client.send([
       'COUNT',
       'malo',
       {
-        'kinds': ['uno']
-      }
+        'kinds': ['uno'],
+      },
     ]);
     final closed = await client.next();
     print('invalid COUNT -> $closed');
@@ -156,7 +185,7 @@ void main() {
       'muchos',
       for (var i = 0; i < 11; i++)
         {
-          'kinds': [1]
+          'kinds': [1],
         },
     ]);
     expect((await client.next())[0], 'CLOSED');
@@ -166,126 +195,151 @@ void main() {
     // more COUNTs than the subscription slot (20) keep working.
     for (var i = 0; i < 25; i++) {
       expect(
-          await count([
-            {
-              'kinds': [1]
-            }
-          ]),
-          3);
+        await count([
+          {
+            'kinds': [1],
+          },
+        ]),
+        3,
+      );
     }
     await publish(Event.create(ana, kind: 1, content: 'cuatro'));
     expect(
-        await count([
-          {
-            'kinds': [1]
-          }
-        ]),
-        4);
+      await count([
+        {
+          'kinds': [1],
+        },
+      ]),
+      4,
+    );
 
     // Common tag + rare rest: counting drives from the rest and
     // tests the tag by PK (sqlite_counts.dart _whereByRest);
     // the result is the same as materializing the ids.
     for (var i = 0; i < 8; i++) {
-      await publish(Event.create(beto, kind: 1, content: 'mate $i', tags: [
-        ['t', 'mate']
-      ]));
+      await publish(
+        Event.create(
+          beto,
+          kind: 1,
+          content: 'mate $i',
+          tags: [
+            ['t', 'mate'],
+          ],
+        ),
+      );
     }
-    await publish(Event.create(ana, kind: 1, content: 'doble', tags: [
-      ['t', 'mate'],
-      ['t', 'yerba'],
-    ]));
+    await publish(
+      Event.create(
+        ana,
+        kind: 1,
+        content: 'doble',
+        tags: [
+          ['t', 'mate'],
+          ['t', 'yerba'],
+        ],
+      ),
+    );
     expect(
-        await count([
-          {
-            'kinds': [7],
-            '#t': ['mate']
-          }
-        ]),
-        0,
-        reason: 'empty rest with common tag');
+      await count([
+        {
+          'kinds': [7],
+          '#t': ['mate'],
+        },
+      ]),
+      0,
+      reason: 'empty rest with common tag',
+    );
     expect(
-        await count([
-          {
-            'authors': [ana.publicKey],
-            '#t': ['mate']
-          }
-        ]),
-        2,
-        reason: 'rare author with common tag');
+      await count([
+        {
+          'authors': [ana.publicKey],
+          '#t': ['mate'],
+        },
+      ]),
+      2,
+      reason: 'rare author with common tag',
+    );
     expect(
-        await count([
-          {
-            'authors': [ana.publicKey],
-            '#t': ['mate', 'yerba']
-          }
-        ]),
-        2,
-        reason: 'event with two accepted values counts once');
+      await count([
+        {
+          'authors': [ana.publicKey],
+          '#t': ['mate', 'yerba'],
+        },
+      ]),
+      2,
+      reason: 'event with two accepted values counts once',
+    );
     expect(
-        await count([
-          {
-            'kinds': [7],
-            '#t': ['mate'],
-            '#p': [ana.publicKey]
-          }
-        ]),
-        0,
-        reason: 'two letters with rare rest');
+      await count([
+        {
+          'kinds': [7],
+          '#t': ['mate'],
+          '#p': [ana.publicKey],
+        },
+      ]),
+      0,
+      reason: 'two letters with rare rest',
+    );
     expect(
-        await count([
-          {
-            '#t': ['mate']
-          }
-        ]),
-        11,
-        reason: 'dense control without rest');
+      await count([
+        {
+          '#t': ['mate'],
+        },
+      ]),
+      11,
+      reason: 'dense control without rest',
+    );
 
     // Several filters: each picks its side the same as alone
     // (sqlite_counts.dart _whereForFilters) and the OR does not duplicate.
     expect(
-        await count([
-          {
-            'kinds': [7],
-            '#t': ['mate']
-          },
-          {
-            'kinds': [7],
-            '#t': ['yerba']
-          },
-        ]),
-        0,
-        reason: 'multifilter with empty rest and common tags');
+      await count([
+        {
+          'kinds': [7],
+          '#t': ['mate'],
+        },
+        {
+          'kinds': [7],
+          '#t': ['yerba'],
+        },
+      ]),
+      0,
+      reason: 'multifilter with empty rest and common tags',
+    );
     expect(
-        await count([
-          {
-            'authors': [ana.publicKey],
-            '#t': ['mate']
-          },
-          {
-            'authors': [ana.publicKey],
-            '#t': ['yerba']
-          },
-        ]),
-        2,
-        reason: 'multifilter rare author, without duplicating between filters');
+      await count([
+        {
+          'authors': [ana.publicKey],
+          '#t': ['mate'],
+        },
+        {
+          'authors': [ana.publicKey],
+          '#t': ['yerba'],
+        },
+      ]),
+      2,
+      reason: 'multifilter rare author, without duplicating between filters',
+    );
     // Search indexing is deferred up to fts_flush_seconds
     // (1 s default): flush so the search side is current.
     store.flushSearchIndex();
     expect(
-        await count([
-          {
-            'kinds': [7],
-            '#t': ['mate']
-          },
-          {'search': 'mate'},
-        ]),
-        8,
-        reason: 'multifilter mixes rare rest with FTS search');
+      await count([
+        {
+          'kinds': [7],
+          '#t': ['mate'],
+        },
+        {'search': 'mate'},
+      ]),
+      8,
+      reason: 'multifilter mixes rare rest with FTS search',
+    );
 
     // NIP-11 declares 45.
     final http = HttpClient();
-    final request =
-        await http.getUrl(Uri.parse('http://127.0.0.1:${relay.port}/'));
+    final request = await http.getUrl(
+      Uri.parse('http://127.0.0.1:${relay.port}/'),
+    );
     final response = await request.close();
     final info = jsonDecode(await utf8.decodeStream(response)) as Map;
     print('NIP-11 supported_nips: ${info['supported_nips']}');

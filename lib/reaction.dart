@@ -20,7 +20,8 @@ bool _isShortcodeName(String value) {
   if (value.isEmpty) return false;
   for (var i = 0; i < value.length; i++) {
     final c = value.codeUnitAt(i);
-    final ok = (c >= 0x30 && c <= 0x39) || // 0-9
+    final ok =
+        (c >= 0x30 && c <= 0x39) || // 0-9
         (c >= 0x41 && c <= 0x5a) || // A-Z
         (c >= 0x61 && c <= 0x7a) || // a-z
         c == 0x5f || // _
@@ -155,12 +156,14 @@ String? invalidReactionReason(Event event) {
         hasE = true;
         if (eReason == null) {
           if (t.length < 2 || !isLowercaseHex(t[1], 64)) {
-            eReason = 'invalid: tag e de reacción no es id '
+            eReason =
+                'invalid: tag e de reacción no es id '
                 'hex64 (NIP-25)';
           } else if (t.length >= 4 &&
               t[3].isNotEmpty &&
               !isLowercaseHex(t[3], 64)) {
-            eReason = 'invalid: pubkey hint del tag e no es '
+            eReason =
+                'invalid: pubkey hint del tag e no es '
                 'hex64 (NIP-25)';
           }
         }

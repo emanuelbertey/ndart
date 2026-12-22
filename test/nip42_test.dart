@@ -1,7 +1,7 @@
-/// NIP-42 test over WebSocket: asking 1059 without auth triggers
-/// AUTH challenge + CLOSED auth-required; answering kind 22242
-/// signed with challenge+relay authenticates; fake challenge and
-/// expired AUTH are rejected. NIP-11 declares 42.
+// NIP-42 test over WebSocket: asking 1059 without auth triggers
+// AUTH challenge + CLOSED auth-required; answering kind 22242
+// signed with challenge+relay authenticates; fake challenge and
+// expired AUTH are rejected. NIP-11 declares 42.
 import 'dart:convert';
 import 'dart:io';
 
@@ -13,11 +13,16 @@ import 'package:test/test.dart';
 
 import 'ws_client.dart';
 
-Event auth(NostrKeys keys, String challenge, {int? createdAt}) =>
-    Event.create(keys, kind: 22242, content: '', createdAt: createdAt, tags: [
-      ['relay', 'ws://127.0.0.1'],
-      ['challenge', challenge],
-    ]);
+Event auth(NostrKeys keys, String challenge, {int? createdAt}) => Event.create(
+  keys,
+  kind: 22242,
+  content: '',
+  createdAt: createdAt,
+  tags: [
+    ['relay', 'ws://127.0.0.1'],
+    ['challenge', challenge],
+  ],
+);
 
 void main() {
   test('NIP-42: authentication with challenge', () async {
@@ -34,8 +39,8 @@ void main() {
       'REQ',
       'dm',
       {
-        'kinds': [1059]
-      }
+        'kinds': [1059],
+      },
     ]);
     final challengeMsg = await client.next();
     print('challenge -> $challengeMsg');
@@ -68,14 +73,17 @@ void main() {
       'REQ',
       'dm',
       {
-        'kinds': [1059]
-      }
+        'kinds': [1059],
+      },
     ]);
     expect((await client.next())[0], 'EOSE');
 
     final http = HttpClient();
-    final response =
-        await (await http.get('127.0.0.1', relay.port, '/')).close();
+    final response = await (await http.get(
+      '127.0.0.1',
+      relay.port,
+      '/',
+    )).close();
     final info = jsonDecode(await response.transform(utf8.decoder).join());
     print('NIP-11 supported_nips: ${info['supported_nips']}');
     expect(info['supported_nips'], contains(42));

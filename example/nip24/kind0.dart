@@ -46,8 +46,10 @@ void main() {
   );
   // Null means well formed under NIP-24.
   print('profile event id: ${profile.id}');
-  print('valid profile rejected for: '
-      '${invalidProfileReason(profile)}');
+  print(
+    'valid profile rejected for: '
+    '${invalidProfileReason(profile)}',
+  );
 
   final note = Event.create(
     author,
@@ -71,6 +73,8 @@ void main() {
       'website': 'example.com',
     }),
   );
-  print('invalid profile rejected for: '
-      '${invalidProfileReason(invalid)}');
+  print(
+    'invalid profile rejected for: '
+    '${invalidProfileReason(invalid)}',
+  );
 }

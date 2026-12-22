@@ -20,9 +20,20 @@ void main() {
     p - BigInt.two,
     (BigInt.one << 255),
     (BigInt.one << 256) - BigInt.one - (BigInt.one << 32) - BigInt.from(977),
-    BigInt.parse('fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe', radix: 16) % p,
-    BigInt.parse('00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff', radix: 16),
-    BigInt.parse('ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000', radix: 16) % p,
+    BigInt.parse(
+          'fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe',
+          radix: 16,
+        ) %
+        p,
+    BigInt.parse(
+      '00000000ffffffff00000000ffffffff00000000ffffffff00000000ffffffff',
+      radix: 16,
+    ),
+    BigInt.parse(
+          'ffffffff00000000ffffffff00000000ffffffff00000000ffffffff00000000',
+          radix: 16,
+        ) %
+        p,
   ];
   final rng = Random(20261220);
   BigInt randomBelowP() {
@@ -70,8 +81,10 @@ void main() {
       expect(feToBig(feInv(feFromBig(v))), v.modInverse(p));
     }
     final a = values[13];
-    expect(feToBig(fePow(feFromBig(a), BigInt.from(12345))),
-        a.modPow(BigInt.from(12345), p));
+    expect(
+      feToBig(fePow(feFromBig(a), BigInt.from(12345))),
+      a.modPow(BigInt.from(12345), p),
+    );
     expect(feToBig(fePow(feFromBig(a), BigInt.zero)), BigInt.one);
   });
 }

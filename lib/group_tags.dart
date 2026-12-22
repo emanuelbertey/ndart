@@ -15,9 +15,9 @@ import 'event_row.dart';
 /// returned as stored, even when it carries no value after
 /// its name.
 List<List<String>> groupTags(Event e, String name) => [
-      for (final t in e.tags)
-        if (t.isNotEmpty && t[0] == name) t
-    ];
+  for (final t in e.tags)
+    if (t.isNotEmpty && t[0] == name) t,
+];
 
 /// The first value of the first tag named [name] in [e],
 /// or null when no such tag exists or that first tag carries
@@ -49,11 +49,11 @@ String? groupTagValue(Event e, String name) {
 /// rebuild). The event is not re-validated here; callers
 /// that need that check [Event.validate] themselves.
 Event groupEventFromRow(dynamic row) => Event(
-      id: row['id'] as String,
-      pubkey: row['pubkey'] as String,
-      createdAt: row['created_at'] as int,
-      kind: row['kind'] as int,
-      tags: decodeStoredTags(row['tags'] as String),
-      content: row['content'] as String,
-      sig: row['sig'] as String,
-    );
+  id: row['id'] as String,
+  pubkey: row['pubkey'] as String,
+  createdAt: row['created_at'] as int,
+  kind: row['kind'] as int,
+  tags: decodeStoredTags(row['tags'] as String),
+  content: row['content'] as String,
+  sig: row['sig'] as String,
+);

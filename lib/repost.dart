@@ -171,8 +171,9 @@ String? invalidRepostReason(Event event) {
           }
         }
       case 'a' when isRepost:
-        (aTags ??= [])
-            .add(t.length >= 2 ? (t[1], _coordinateDigits(t[1])) : ('', -1));
+        (aTags ??= []).add(
+          t.length >= 2 ? (t[1], _coordinateDigits(t[1])) : ('', -1),
+        );
     }
   }
   if (!isRepost) return null;
@@ -227,7 +228,8 @@ String? invalidRepostReason(Event event) {
   // without a, the spec requires the full JSON of the
   // reposted version.
   final content = event.content.trim();
-  final isReplaceable = repostedKind != null &&
+  final isReplaceable =
+      repostedKind != null &&
       (repostedKind == 0 ||
           repostedKind == 3 ||
           (repostedKind >= 10000 && repostedKind < 40000));

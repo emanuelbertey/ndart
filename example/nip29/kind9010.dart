@@ -47,8 +47,10 @@ void main() {
       ['a', '30023:${admin.publicKey}:reglas'],
     ],
   );
-  print('update-pin-list kind: ${pins.kind}, '
-      'special group event: ${isSpecialGroupEvent(pins)}');
+  print(
+    'update-pin-list kind: ${pins.kind}, '
+    'special group event: ${isSpecialGroupEvent(pins)}',
+  );
 
   // What the rebuilt group state keeps from that event: the
   // `e`/`a` tags, in order, as the current pin list.
@@ -57,6 +59,8 @@ void main() {
       for (final t in pins.tags)
         if (t.length >= 2 && (t[0] == 'e' || t[0] == 'a')) [t[0], t[1]],
     ]);
-  print('pins kept: ${estado.pins.length}, '
-      'first pin is the note: ${estado.pins.first[1] == note.id}');
+  print(
+    'pins kept: ${estado.pins.length}, '
+    'first pin is the note: ${estado.pins.first[1] == note.id}',
+  );
 }

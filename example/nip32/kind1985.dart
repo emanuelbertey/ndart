@@ -28,52 +28,72 @@ void main() {
   final beto = NostrKeys.generate();
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-  final note =
-      Event.create(ana, kind: 1, content: 'A note to label', createdAt: now);
+  final note = Event.create(
+    ana,
+    kind: 1,
+    content: 'A note to label',
+    createdAt: now,
+  );
 
   // A license label on the note, with its author as a
   // second target.
-  final license = Event.create(beto,
-      kind: 1985,
-      content: 'MIT license',
-      createdAt: now + 1,
-      tags: [
-        ['L', 'license'],
-        ['l', 'MIT', 'license'],
-        ['e', note.id],
-        ['p', ana.publicKey],
-      ]);
+  final license = Event.create(
+    beto,
+    kind: 1985,
+    content: 'MIT license',
+    createdAt: now + 1,
+    tags: [
+      ['L', 'license'],
+      ['l', 'MIT', 'license'],
+      ['e', note.id],
+      ['p', ana.publicKey],
+    ],
+  );
   print('license valid: ${invalidLabelReason(license) == null}');
 
   // Without `L`, the mark is optional (`ugc` is implied):
   // here a topic label over two people.
-  final topic =
-      Event.create(beto, kind: 1985, content: '', createdAt: now + 2, tags: [
-    ['l', 'permies'],
-    ['p', ana.publicKey],
-    ['p', beto.publicKey],
-  ]);
+  final topic = Event.create(
+    beto,
+    kind: 1985,
+    content: '',
+    createdAt: now + 2,
+    tags: [
+      ['l', 'permies'],
+      ['p', ana.publicKey],
+      ['p', beto.publicKey],
+    ],
+  );
   print('topic valid: ${invalidLabelReason(topic) == null}');
 
   // Self-report: `L`/`l` on a kind 1 label the note itself.
-  final selfReport = Event.create(ana,
-      kind: 1,
-      content: 'My own post, labeled by me',
-      createdAt: now + 3,
-      tags: [
-        ['L', 'license'],
-        ['l', 'MIT', 'license'],
-      ]);
-  print('self-report valid: '
-      '${invalidLabelReason(selfReport) == null}');
+  final selfReport = Event.create(
+    ana,
+    kind: 1,
+    content: 'My own post, labeled by me',
+    createdAt: now + 3,
+    tags: [
+      ['L', 'license'],
+      ['l', 'MIT', 'license'],
+    ],
+  );
+  print(
+    'self-report valid: '
+    '${invalidLabelReason(selfReport) == null}',
+  );
 
   // The mark must match a declared `L`, so the relay
   // rejects this label instead of storing it.
-  final broken =
-      Event.create(beto, kind: 1985, content: '', createdAt: now + 4, tags: [
-    ['L', 'license'],
-    ['l', 'MIT', 'other-namespace'],
-    ['e', note.id],
-  ]);
+  final broken = Event.create(
+    beto,
+    kind: 1985,
+    content: '',
+    createdAt: now + 4,
+    tags: [
+      ['L', 'license'],
+      ['l', 'MIT', 'other-namespace'],
+      ['e', note.id],
+    ],
+  );
   print('undeclared mark: ${invalidLabelReason(broken)}');
 }

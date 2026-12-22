@@ -38,8 +38,7 @@ void main() {
     expect(warnings.any((w) => w.contains('vacuum')), isTrue);
   });
 
-  test(
-      'startup with vacuum=true: runs, rewrites to false, '
+  test('startup with vacuum=true: runs, rewrites to false, '
       'second open normal', () async {
     final dir = await Directory.systemTemp.createTemp('vacuum_run');
     addTearDown(() => dir.delete(recursive: true));
@@ -47,9 +46,11 @@ void main() {
     // Database with free pages: large table dropped.
     final db = sqlite3.open(dbPath);
     db.execute('CREATE TABLE junk (x TEXT)');
-    db.execute("INSERT INTO junk SELECT hex(randomblob(500)) "
-        'FROM (SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 '
-        'UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8)');
+    db.execute(
+      "INSERT INTO junk SELECT hex(randomblob(500)) "
+      'FROM (SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 '
+      'UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8)',
+    );
     for (var i = 0; i < 10; i++) {
       db.execute('INSERT INTO junk SELECT x FROM junk');
     }
@@ -58,16 +59,18 @@ void main() {
     final sizeBefore = File(dbPath).lengthSync();
 
     final toml = File('${dir.path}/relay.toml');
-    toml.writeAsStringSync('# mi relay\n'
-        '[server]\n'
-        'name = "prueba" # comentario\n'
-        '\n'
-        '[database]\n'
-        'raw = false\n'
-        'vacuum = true # una vez\n'
-        '\n'
-        '[moderation]\n'
-        'banned_pubkeys = []\n');
+    toml.writeAsStringSync(
+      '# mi relay\n'
+      '[server]\n'
+      'name = "prueba" # comentario\n'
+      '\n'
+      '[database]\n'
+      'raw = false\n'
+      'vacuum = true # una vez\n'
+      '\n'
+      '[moderation]\n'
+      'banned_pubkeys = []\n',
+    );
 
     final (config, _) = RelayConfig.load(path: toml.path);
     expect(config.databaseVacuum, isTrue);

@@ -41,14 +41,16 @@ const _statuses = {'pending', 'canceled', 'in-progress', 'success', 'expired'};
 String? invalidP2pOrderReason(Event event) {
   if (event.kind != kindP2pOrder) return null;
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
   String invalid(String detail) => 'invalid: $detail (NIP-69)';
 
   if (event.content.isNotEmpty) {
-    return invalid('orden P2P con content no vacío, '
-        'la orden vive en los tags');
+    return invalid(
+      'orden P2P con content no vacío, '
+      'la orden vive en los tags',
+    );
   }
 
   final values = <String, String>{};
@@ -70,8 +72,10 @@ String? invalidP2pOrderReason(Event event) {
     if (found.length != 1 ||
         found.single.length != 2 ||
         found.single[1].trim().isEmpty) {
-      return invalid('orden P2P exige exactamente un tag '
-          '$name no vacío');
+      return invalid(
+        'orden P2P exige exactamente un tag '
+        '$name no vacío',
+      );
     }
     values[name] = found.single[1];
   }
@@ -80,25 +84,35 @@ String? invalidP2pOrderReason(Event event) {
     return invalid('tag k de orden P2P debe ser sell o buy');
   }
   if (!_currency.hasMatch(values['f']!)) {
-    return invalid('tag f de orden P2P debe ser moneda '
-        'ISO 4217 de 3 letras mayúsculas');
+    return invalid(
+      'tag f de orden P2P debe ser moneda '
+      'ISO 4217 de 3 letras mayúsculas',
+    );
   }
   if (!_statuses.contains(values['s'])) {
-    return invalid('tag s de orden P2P debe ser pending, '
-        'canceled, in-progress, success o expired');
+    return invalid(
+      'tag s de orden P2P debe ser pending, '
+      'canceled, in-progress, success o expired',
+    );
   }
   if (!_integer.hasMatch(values['amt']!)) {
-    return invalid('tag amt de orden P2P debe ser satoshis '
-        'enteros (0 = cotizar al aceptar)');
+    return invalid(
+      'tag amt de orden P2P debe ser satoshis '
+      'enteros (0 = cotizar al aceptar)',
+    );
   }
   if (!_percentage.hasMatch(values['premium']!)) {
-    return invalid('tag premium de orden P2P debe ser un '
-        'porcentaje numérico');
+    return invalid(
+      'tag premium de orden P2P debe ser un '
+      'porcentaje numérico',
+    );
   }
   for (final name in ['network', 'layer']) {
     if (!_word.hasMatch(values[name]!)) {
-      return invalid('tag $name de orden P2P debe ser una '
-          'palabra en minúscula');
+      return invalid(
+        'tag $name de orden P2P debe ser una '
+        'palabra en minúscula',
+      );
     }
   }
   if (values['z'] != 'order') {
@@ -107,35 +121,47 @@ String? invalidP2pOrderReason(Event event) {
 
   final fas = tags('fa');
   if (fas.length != 1 || fas.single.length < 2 || fas.single.length > 3) {
-    return invalid('orden P2P exige un tag fa con un monto '
-        'o el rango mínimo/máximo');
+    return invalid(
+      'orden P2P exige un tag fa con un monto '
+      'o el rango mínimo/máximo',
+    );
   }
   final amounts = [for (final v in fas.single.skip(1)) double.tryParse(v)];
   if (amounts.any((m) => m == null || m <= 0) ||
       !fas.single.skip(1).every(_decimal.hasMatch)) {
-    return invalid('tag fa de orden P2P con monto fiat no '
-        'positivo');
+    return invalid(
+      'tag fa de orden P2P con monto fiat no '
+      'positivo',
+    );
   }
   if (amounts.length == 2 && amounts[0]! > amounts[1]!) {
-    return invalid('rango fa de orden P2P con mínimo mayor '
-        'que el máximo');
+    return invalid(
+      'rango fa de orden P2P con mínimo mayor '
+      'que el máximo',
+    );
   }
 
   final pms = tags('pm');
   if (pms.length != 1 || pms.single.length < 2) {
-    return invalid('orden P2P exige un tag pm con el método '
-        'de pago');
+    return invalid(
+      'orden P2P exige un tag pm con el método '
+      'de pago',
+    );
   }
   final methods = <String>[
     for (final v in pms.single.skip(1)) ...v.split(',').map((m) => m.trim()),
   ];
   if (methods.any((m) => m.isEmpty)) {
-    return invalid('tag pm de orden P2P con método de pago '
-        'vacío');
+    return invalid(
+      'tag pm de orden P2P con método de pago '
+      'vacío',
+    );
   }
   if (methods.map((m) => m.toLowerCase()).toSet().length != methods.length) {
-    return invalid('tag pm de orden P2P con método de pago '
-        'repetido');
+    return invalid(
+      'tag pm de orden P2P con método de pago '
+      'repetido',
+    );
   }
 
   final pendingExpiry = int.tryParse(values['expires_at']!);
@@ -144,12 +170,16 @@ String? invalidP2pOrderReason(Event event) {
       relayExpiry == null ||
       !_integer.hasMatch(values['expires_at']!) ||
       !_integer.hasMatch(values['expiration']!)) {
-    return invalid('expires_at/expiration de orden P2P deben '
-        'ser timestamps unix en segundos');
+    return invalid(
+      'expires_at/expiration de orden P2P deben '
+      'ser timestamps unix en segundos',
+    );
   }
   if (relayExpiry < pendingExpiry) {
-    return invalid('expiration de orden P2P anterior a '
-        'expires_at');
+    return invalid(
+      'expiration de orden P2P anterior a '
+      'expires_at',
+    );
   }
 
   for (final name in ['source', 'rating', 'name', 'g', 'bond']) {
@@ -160,8 +190,10 @@ String? invalidP2pOrderReason(Event event) {
     if (found.isEmpty) continue;
     final tag = found.single;
     if (tag.length != 2 || tag[1].trim().isEmpty) {
-      return invalid('tag $name vacío o con elementos de '
-          'más en orden P2P');
+      return invalid(
+        'tag $name vacío o con elementos de '
+        'más en orden P2P',
+      );
     }
     switch (name) {
       case 'source':
@@ -169,8 +201,10 @@ String? invalidP2pOrderReason(Event event) {
         if (uri == null ||
             (uri.scheme != 'http' && uri.scheme != 'https') ||
             uri.host.isEmpty) {
-          return invalid('source de orden P2P debe ser URL '
-              'http(s)');
+          return invalid(
+            'source de orden P2P debe ser URL '
+            'http(s)',
+          );
         }
       case 'rating':
         Object? rating;
@@ -180,18 +214,24 @@ String? invalidP2pOrderReason(Event event) {
           rating = null;
         }
         if (rating is! Map || rating.values.any((v) => v is! num || v < 0)) {
-          return invalid('rating de orden P2P debe ser un '
-              'objeto JSON de números no negativos');
+          return invalid(
+            'rating de orden P2P debe ser un '
+            'objeto JSON de números no negativos',
+          );
         }
       case 'g':
         if (!_geohash.hasMatch(tag[1])) {
-          return invalid('tag g de orden P2P debe ser un '
-              'geohash');
+          return invalid(
+            'tag g de orden P2P debe ser un '
+            'geohash',
+          );
         }
       case 'bond':
         if (!_integer.hasMatch(tag[1])) {
-          return invalid('bond de orden P2P debe ser satoshis '
-              'enteros');
+          return invalid(
+            'bond de orden P2P debe ser satoshis '
+            'enteros',
+          );
         }
     }
   }

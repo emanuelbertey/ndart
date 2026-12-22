@@ -33,43 +33,55 @@ void main() {
   // stream URL, start time, live status, counts, the
   // relays carrying the chat and the participants with
   // their roles.
-  final live =
-      Event.create(host, kind: 30311, content: '', createdAt: now, tags: [
-    ['d', 'charla-1'],
-    ['title', 'Relay talk'],
-    ['summary', 'How ndart is doing'],
-    ['image', 'https://example.com/cover.jpg'],
-    ['t', 'nostr'],
-    ['streaming', 'https://example.com/live.m3u8'],
-    ['starts', '$now'],
-    ['status', 'live'],
-    ['current_participants', '3'],
-    ['total_participants', '10'],
-    ['relays', 'wss://relay.example.com'],
-    ['p', host.publicKey, '', 'Host'],
-    ['p', speaker.publicKey, 'wss://relay.example.com', 'Speaker'],
-  ]);
+  final live = Event.create(
+    host,
+    kind: 30311,
+    content: '',
+    createdAt: now,
+    tags: [
+      ['d', 'charla-1'],
+      ['title', 'Relay talk'],
+      ['summary', 'How ndart is doing'],
+      ['image', 'https://example.com/cover.jpg'],
+      ['t', 'nostr'],
+      ['streaming', 'https://example.com/live.m3u8'],
+      ['starts', '$now'],
+      ['status', 'live'],
+      ['current_participants', '3'],
+      ['total_participants', '10'],
+      ['relays', 'wss://relay.example.com'],
+      ['p', host.publicKey, '', 'Host'],
+      ['p', speaker.publicKey, 'wss://relay.example.com', 'Speaker'],
+    ],
+  );
   print('live event valid: ${invalidLiveReason(live) == null}');
 
   // A live chat message points back at the activity with
   // a single `a` tag holding its coordinate.
-  final chat = Event.create(speaker,
-      kind: 1311,
-      content: 'hello everyone',
-      createdAt: now + 10,
-      tags: [
-        ['a', '30311:${host.publicKey}:charla-1', 'wss://relay.example.com'],
-      ]);
+  final chat = Event.create(
+    speaker,
+    kind: 1311,
+    content: 'hello everyone',
+    createdAt: now + 10,
+    tags: [
+      ['a', '30311:${host.publicKey}:charla-1', 'wss://relay.example.com'],
+    ],
+  );
   print('live chat valid: ${invalidLiveReason(chat) == null}');
 
   // An end before the start makes no sense, so the relay
   // rejects the announcement instead of storing it.
-  final broken =
-      Event.create(host, kind: 30311, content: '', createdAt: now + 20, tags: [
-    ['d', 'charla-1'],
-    ['starts', '${now + 100}'],
-    ['ends', '$now'],
-    ['status', 'planned'],
-  ]);
+  final broken = Event.create(
+    host,
+    kind: 30311,
+    content: '',
+    createdAt: now + 20,
+    tags: [
+      ['d', 'charla-1'],
+      ['starts', '${now + 100}'],
+      ['ends', '$now'],
+      ['status', 'planned'],
+    ],
+  );
   print('ends before starts: ${invalidLiveReason(broken)}');
 }

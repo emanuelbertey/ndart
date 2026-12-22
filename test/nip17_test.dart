@@ -1,7 +1,7 @@
-/// NIP-17 test over WebSocket: kind 1059 (gift wrap) is only
-/// served to its authenticated recipient (NIP-42): not in broad
-/// REQ, not in COUNT, not in live broadcast, not to another
-/// authenticated user. NIP-11 declares 17.
+// NIP-17 test over WebSocket: kind 1059 (gift wrap) is only
+// served to its authenticated recipient (NIP-42): not in broad
+// REQ, not in COUNT, not in live broadcast, not to another
+// authenticated user. NIP-11 declares 17.
 import 'dart:convert';
 import 'dart:io';
 
@@ -35,12 +35,18 @@ void main() {
     // tags and content, two wraps in the same second give the same
     // id and the second gets in as duplicate without live broadcast
     // (flaky that appeared as the relay got faster).
-    Event wrap(String to,
-            [String content =
-                'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA']) =>
-        Event.create(wrapper, kind: 1059, content: content, tags: [
-          ['p', to]
-        ]);
+    Event wrap(
+      String to, [
+      String content =
+          'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+    ]) => Event.create(
+      wrapper,
+      kind: 1059,
+      content: content,
+      tags: [
+        ['p', to],
+      ],
+    );
 
     Future<void> publish(WsClient c, Event e) async {
       c.send(['EVENT', e.toJson()]);
@@ -48,7 +54,10 @@ void main() {
     }
 
     Future<List<String>> reqUntilEose(
-        WsClient c, String id, Map<String, dynamic> filter) async {
+      WsClient c,
+      String id,
+      Map<String, dynamic> filter,
+    ) async {
       c.send(['REQ', id, filter]);
       final ids = <String>[];
       while (true) {
@@ -67,8 +76,8 @@ void main() {
         'REQ',
         'auth',
         {
-          'kinds': [1059]
-        }
+          'kinds': [1059],
+        },
       ]);
       final challenge = (await c.next())[1] as String;
       await c.next(); // CLOSED auth-required
@@ -81,33 +90,36 @@ void main() {
 
     // Anonymous: neither asking 1059 nor with broad filter sees it.
     expect(
-        await reqUntilEose(anonymous, 'a1', {
-          'kinds': [1059]
-        }),
-        [startsWith('CLOSED:auth-required:')]);
+      await reqUntilEose(anonymous, 'a1', {
+        'kinds': [1059],
+      }),
+      [startsWith('CLOSED:auth-required:')],
+    );
     expect(await reqUntilEose(anonymous, 'a2', {}), isEmpty);
 
     // Beto authenticated but not recipient: does not see it.
     await authenticate(readerBeto, beto);
     expect(
-        await reqUntilEose(readerBeto, 'b1', {
-          'kinds': [1059]
-        }),
-        isEmpty);
+      await reqUntilEose(readerBeto, 'b1', {
+        'kinds': [1059],
+      }),
+      isEmpty,
+    );
 
     // Ana authenticated: sees it; COUNT also only for her.
     await authenticate(readerAna, ana);
     expect(
-        await reqUntilEose(readerAna, 'd1', {
-          'kinds': [1059]
-        }),
-        [dm1.id]);
+      await reqUntilEose(readerAna, 'd1', {
+        'kinds': [1059],
+      }),
+      [dm1.id],
+    );
     readerAna.send([
       'COUNT',
       'c1',
       {
-        'kinds': [1059]
-      }
+        'kinds': [1059],
+      },
     ]);
     final count = await readerAna.next();
     expect((count[2] as Map)['count'], 1);
@@ -115,8 +127,8 @@ void main() {
       'COUNT',
       'c2',
       {
-        'kinds': [1059]
-      }
+        'kinds': [1059],
+      },
     ]);
     expect(((await readerBeto.next())[2] as Map)['count'], 0);
 
@@ -125,8 +137,8 @@ void main() {
       'REQ',
       'vivo-ana',
       {
-        'kinds': [1059]
-      }
+        'kinds': [1059],
+      },
     ]);
     expect((await readerAna.next())[0], 'EVENT'); // stored dm1
     expect((await readerAna.next())[0], 'EOSE');
@@ -134,26 +146,32 @@ void main() {
       'REQ',
       'vivo-beto',
       {
-        'kinds': [1059]
-      }
+        'kinds': [1059],
+      },
     ]);
     expect((await readerBeto.next())[0], 'EOSE');
-    final dm2 = wrap(ana.publicKey,
-        'AgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
+    final dm2 = wrap(
+      ana.publicKey,
+      'AgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+    );
     await publish(pub, dm2);
     final liveReceived = await readerAna.next();
     expect(liveReceived[0], 'EVENT');
     expect((liveReceived[2] as Map)['id'], dm2.id);
     // Beto received nothing: his next message is a REQ response.
     expect(
-        await reqUntilEose(readerBeto, 'b2', {
-          'kinds': [1]
-        }),
-        isEmpty);
+      await reqUntilEose(readerBeto, 'b2', {
+        'kinds': [1],
+      }),
+      isEmpty,
+    );
 
     final http = HttpClient();
-    final response =
-        await (await http.get('127.0.0.1', relay.port, '/')).close();
+    final response = await (await http.get(
+      '127.0.0.1',
+      relay.port,
+      '/',
+    )).close();
     final info = jsonDecode(await response.transform(utf8.decoder).join());
     print('NIP-11 supported_nips: ${info['supported_nips']}');
     expect(info['supported_nips'], contains(17));

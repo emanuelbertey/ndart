@@ -61,9 +61,9 @@ String? invalidClassifiedReason(Event event) {
   }
   final published = event.kind == kindClassified;
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
   String invalid(String detail) => 'invalid: $detail (NIP-99)';
 
   if (published && event.content.trim().isEmpty) {
@@ -90,8 +90,10 @@ String? invalidClassifiedReason(Event event) {
     }
     final tag = found.single;
     if (tag.length != 2 || tag[1].trim().isEmpty) {
-      return invalid('tag $name vacío o con elementos de más '
-          'en clasificado');
+      return invalid(
+        'tag $name vacío o con elementos de más '
+        'en clasificado',
+      );
     }
   }
 
@@ -103,12 +105,16 @@ String? invalidClassifiedReason(Event event) {
     final tag = publishedAts.single;
     final value = tag.length == 2 ? int.tryParse(tag[1]) : null;
     if (value == null || value < 0 || tag[1] != '$value') {
-      return invalid('published_at de clasificado no es '
-          'timestamp unix en segundos');
+      return invalid(
+        'published_at de clasificado no es '
+        'timestamp unix en segundos',
+      );
     }
     if (value > event.createdAt) {
-      return invalid('published_at de clasificado posterior '
-          'al created_at del evento');
+      return invalid(
+        'published_at de clasificado posterior '
+        'al created_at del evento',
+      );
     }
   }
 
@@ -119,20 +125,28 @@ String? invalidClassifiedReason(Event event) {
   if (prices.isNotEmpty) {
     final tag = prices.single;
     if (tag.length < 3 || tag.length > 4) {
-      return invalid('price de clasificado debe ser '
-          '["price", "<número>", "<moneda>", "<frecuencia?>"]');
+      return invalid(
+        'price de clasificado debe ser '
+        '["price", "<número>", "<moneda>", "<frecuencia?>"]',
+      );
     }
     if (!_number.hasMatch(tag[1])) {
-      return invalid('price de clasificado con monto no numérico: '
-          '${tag[1]}');
+      return invalid(
+        'price de clasificado con monto no numérico: '
+        '${tag[1]}',
+      );
     }
     if (!_currency.hasMatch(tag[2])) {
-      return invalid('price de clasificado con moneda que no es '
-          'código de 3 letras: ${tag[2]}');
+      return invalid(
+        'price de clasificado con moneda que no es '
+        'código de 3 letras: ${tag[2]}',
+      );
     }
     if (tag.length == 4 && !_frequency.hasMatch(tag[3])) {
-      return invalid('price de clasificado con frecuencia que no '
-          'es una palabra: ${tag[3]}');
+      return invalid(
+        'price de clasificado con frecuencia que no '
+        'es una palabra: ${tag[3]}',
+      );
     }
   }
 
@@ -151,12 +165,16 @@ String? invalidClassifiedReason(Event event) {
     if (tag.length < 2 ||
         tag.length > 3 ||
         !_isValidUrl(tag[1], {'http', 'https'})) {
-      return invalid('image de clasificado debe ser URL http(s) '
-          'con dimensión opcional');
+      return invalid(
+        'image de clasificado debe ser URL http(s) '
+        'con dimensión opcional',
+      );
     }
     if (tag.length == 3 && !_dimension.hasMatch(tag[2])) {
-      return invalid('image de clasificado con dimensión que no '
-          'es WxH: ${tag[2]}');
+      return invalid(
+        'image de clasificado con dimensión que no '
+        'es WxH: ${tag[2]}',
+      );
     }
     if (!imageUrls.add(tag[1])) {
       return invalid('image repetida en clasificado');
@@ -182,8 +200,10 @@ String? invalidClassifiedReason(Event event) {
         tag.length > 3 ||
         !_hex64.hasMatch(tag[1]) ||
         (tag.length == 3 && !_isValidUrl(tag[2], {'ws', 'wss'}))) {
-      return invalid('referencia e de clasificado debe ser id '
-          'hex64 con relay hint ws(s) opcional');
+      return invalid(
+        'referencia e de clasificado debe ser id '
+        'hex64 con relay hint ws(s) opcional',
+      );
     }
     if (!references.add('e:${tag[1]}')) {
       return invalid('referencia e repetida en clasificado');
@@ -194,8 +214,10 @@ String? invalidClassifiedReason(Event event) {
         tag.length > 3 ||
         !_coordinate.hasMatch(tag[1]) ||
         (tag.length == 3 && !_isValidUrl(tag[2], {'ws', 'wss'}))) {
-      return invalid('referencia a de clasificado debe ser '
-          'coordenada kind:pubkey:d con relay hint ws(s) opcional');
+      return invalid(
+        'referencia a de clasificado debe ser '
+        'coordenada kind:pubkey:d con relay hint ws(s) opcional',
+      );
     }
     if (!references.add('a:${tag[1]}')) {
       return invalid('referencia a repetida en clasificado');

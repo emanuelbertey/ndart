@@ -44,14 +44,14 @@ typedef DatabaseKeyProvider = String? Function();
 class DatabaseEncryption {
   /// Encryption with a passphrase held by the caller.
   const DatabaseEncryption(String passphrase)
-      : _provider = null,
-        _passphrase = passphrase;
+    : _provider = null,
+      _passphrase = passphrase;
 
   /// Encryption whose passphrase comes from [provider] each
   /// time the database is opened.
   const DatabaseEncryption.fromProvider(DatabaseKeyProvider provider)
-      : _provider = provider,
-        _passphrase = null;
+    : _provider = provider,
+      _passphrase = null;
 
   final String? _passphrase;
   final DatabaseKeyProvider? _provider;
@@ -72,9 +72,10 @@ class DatabaseEncryption {
     final passphrase = _passphrase ?? _provider?.call();
     if (passphrase == null || passphrase.isEmpty) {
       throw const DatabaseEncryptionException(
-          'database encryption is on but no passphrase was '
-          'provided (empty key); refusing to open the '
-          'database in plaintext');
+        'database encryption is on but no passphrase was '
+        'provided (empty key); refusing to open the '
+        'database in plaintext',
+      );
     }
     return passphrase;
   }
@@ -120,10 +121,11 @@ void _requireCipherSupport(Database db) {
   final rows = db.select('PRAGMA cipher');
   if (rows.isEmpty) {
     throw const DatabaseEncryptionException(
-        'the loaded SQLite library has no encryption '
-        'support (PRAGMA cipher returned nothing); build '
-        'with the sqlite3mc source selected in the sqlite3 '
-        'hook user defines');
+      'the loaded SQLite library has no encryption '
+      'support (PRAGMA cipher returned nothing); build '
+      'with the sqlite3mc source selected in the sqlite3 '
+      'hook user defines',
+    );
   }
 }
 
@@ -142,9 +144,10 @@ void applyDatabaseEncryption(Database db, DatabaseEncryption encryption) {
     db.select('SELECT count(*) FROM sqlite_master');
   } on SqliteException {
     throw const DatabaseEncryptionException(
-        'cannot open the encrypted database: wrong '
-        'passphrase, or the file is not a ChaCha20-encrypted '
-        'ndart database');
+      'cannot open the encrypted database: wrong '
+      'passphrase, or the file is not a ChaCha20-encrypted '
+      'ndart database',
+    );
   }
 }
 
@@ -169,16 +172,18 @@ void migratePlaintextDatabaseFile(String path, DatabaseEncryption encryption) {
     db.select('SELECT count(*) FROM sqlite_master');
   } on SqliteException catch (e) {
     throw DatabaseEncryptionException(
-        'migrating the plaintext database to ChaCha20 '
-        'encryption failed (${e.message}); the file was left '
-        'as it was');
+      'migrating the plaintext database to ChaCha20 '
+      'encryption failed (${e.message}); the file was left '
+      'as it was',
+    );
   } finally {
     db.close();
   }
   if (isPlaintextDatabaseFile(path)) {
     throw const DatabaseEncryptionException(
-        'migrating the plaintext database to ChaCha20 '
-        'encryption did not take effect; refusing to '
-        'continue');
+      'migrating the plaintext database to ChaCha20 '
+      'encryption did not take effect; refusing to '
+      'continue',
+    );
   }
 }

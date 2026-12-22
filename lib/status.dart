@@ -35,9 +35,9 @@ bool _isValidHint(List<String> tag) {
 String? invalidStateReason(Event event) {
   if (event.kind != 30315) return null;
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
 
   final ds = tags('d');
   if (ds.length != 1 || ds.single.length < 2 || ds.single[1].isEmpty) {
@@ -52,7 +52,7 @@ String? invalidStateReason(Event event) {
   // A single r/p/e/a link, well formed for its type.
   final links = [
     for (final t in event.tags)
-      if (t.isNotEmpty && const {'r', 'p', 'e', 'a'}.contains(t[0])) t
+      if (t.isNotEmpty && const {'r', 'p', 'e', 'a'}.contains(t[0])) t,
   ];
   if (links.length > 1) {
     return 'invalid: estado kind 30315 con más de un enlace '

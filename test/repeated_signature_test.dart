@@ -23,9 +23,12 @@ String _garbage(String seed) =>
 Future<WsClient> _start() async {
   final dir = await Directory.systemTemp.createTemp('repeated_signature');
   final store = SqliteStore.open('${dir.path}/relay.db');
-  final relay =
-      RelayNostr(store,
-      wsWorkers: 1, verificationWorkers: 2, verificationQueueCap: 64);
+  final relay = RelayNostr(
+    store,
+    wsWorkers: 1,
+    verificationWorkers: 2,
+    verificationQueueCap: 64,
+  );
   await relay.listen(port: 0);
   addTearDown(() async {
     await relay.stop();
@@ -36,38 +39,48 @@ Future<WsClient> _start() async {
 }
 
 void main() {
-  test('same invalid signature: cache is seeded and rejected the same',
-      () async {
-    final c = await _start();
-    final author = NostrKeys.generate();
-    final note = Event.create(author, kind: 1, content: 'firma repetida mala');
-    final bad = Event(
+  test(
+    'same invalid signature: cache is seeded and rejected the same',
+    () async {
+      final c = await _start();
+      final author = NostrKeys.generate();
+      final note = Event.create(
+        author,
+        kind: 1,
+        content: 'firma repetida mala',
+      );
+      final bad = Event(
         id: note.id,
         pubkey: note.pubkey,
         createdAt: note.createdAt,
         kind: note.kind,
         tags: note.tags,
         content: note.content,
-        sig: _garbage('repetida-mala'));
-    expect(Event.signatureInCache(bad.id, bad.sig), isNull);
-    for (var i = 0; i < 3; i++) {
-      c.send(['EVENT', bad.toJson()]);
-      final ok = await c.next();
-      expect(ok[0], 'OK');
-      expect(ok[1], bad.id);
-      expect(ok[2], isFalse, reason: '$ok');
-      expect(ok[3], contains('firma Schnorr no verifica'));
-    }
-    // The pool result stayed in the cache: the repeat
-    // no longer takes a verification queue slot.
-    expect(Event.signatureInCache(bad.id, bad.sig), isFalse);
-  });
+        sig: _garbage('repetida-mala'),
+      );
+      expect(Event.signatureInCache(bad.id, bad.sig), isNull);
+      for (var i = 0; i < 3; i++) {
+        c.send(['EVENT', bad.toJson()]);
+        final ok = await c.next();
+        expect(ok[0], 'OK');
+        expect(ok[1], bad.id);
+        expect(ok[2], isFalse, reason: '$ok');
+        expect(ok[3], contains('firma Schnorr no verifica'));
+      }
+      // The pool result stayed in the cache: the repeat
+      // no longer takes a verification queue slot.
+      expect(Event.signatureInCache(bad.id, bad.sig), isFalse);
+    },
+  );
 
   test('same valid ephemeral repeated: always OK and cache seeded', () async {
     final c = await _start();
     final author = NostrKeys.generate();
-    final ephemeral =
-        Event.create(author, kind: 20001, content: 'efimero repetido');
+    final ephemeral = Event.create(
+      author,
+      kind: 20001,
+      content: 'efimero repetido',
+    );
     expect(Event.signatureInCache(ephemeral.id, ephemeral.sig), isNull);
     for (var i = 0; i < 3; i++) {
       c.send(['EVENT', ephemeral.toJson()]);

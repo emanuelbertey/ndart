@@ -24,7 +24,8 @@ import 'event.dart';
 /// sqlite_schema.dart) and the fallback for rows whose `raw`
 /// is still NULL (sqlite_queries.dart), so every path serves
 /// byte-identical JSON.
-const storedEventJsonSql = 'printf(\'{"id":"%s","pubkey":"%s",'
+const storedEventJsonSql =
+    'printf(\'{"id":"%s","pubkey":"%s",'
     '"created_at":%d,"kind":%d,"tags":%s,"content":%s,'
     '"sig":"%s"}\', events.id, events.pubkey, '
     'events.created_at, events.kind, events.tags, '
@@ -39,14 +40,14 @@ const storedEventJsonSql = 'printf(\'{"id":"%s","pubkey":"%s",'
 /// into a string, so numbers stored in the JSON come back as
 /// their decimal text.
 Event eventFromRow(Row f) => Event(
-      id: f['id'] as String,
-      pubkey: f['pubkey'] as String,
-      createdAt: f['created_at'] as int,
-      kind: f['kind'] as int,
-      tags: decodeStoredTags(f['tags'] as String),
-      content: f['content'] as String,
-      sig: f['sig'] as String,
-    );
+  id: f['id'] as String,
+  pubkey: f['pubkey'] as String,
+  createdAt: f['created_at'] as int,
+  kind: f['kind'] as int,
+  tags: decodeStoredTags(f['tags'] as String),
+  content: f['content'] as String,
+  sig: f['sig'] as String,
+);
 
 /// Decodes the `tags` column back into string lists.
 ///
@@ -380,10 +381,10 @@ String? _decodeEscaped(String s, int start, int end) {
           final d = h >= 0x30 && h <= 0x39
               ? h - 0x30
               : h >= 0x61 && h <= 0x66
-                  ? h - 0x61 + 10
-                  : h >= 0x41 && h <= 0x46
-                      ? h - 0x41 + 10
-                      : -1;
+              ? h - 0x61 + 10
+              : h >= 0x41 && h <= 0x46
+              ? h - 0x41 + 10
+              : -1;
           if (d < 0) return null;
           v = v * 16 + d;
         }

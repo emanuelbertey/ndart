@@ -45,13 +45,14 @@ import 'wal_checkpoint.dart';
 /// [config] defaults to the current relay configuration.
 /// Most callers should use [SqliteStore.open] instead.
 class SqliteStore {
-  SqliteStore(this._db,
-      [RelayConfig? config,
-      this.databasePath,
-      this.databaseEncrypted = false,
-      this.readOnly = false])
-      : config = config ?? RelayConfig.current,
-        _prepared = PreparedStatements(_db, config ?? RelayConfig.current) {
+  SqliteStore(
+    this._db, [
+    RelayConfig? config,
+    this.databasePath,
+    this.databaseEncrypted = false,
+    this.readOnly = false,
+  ]) : config = config ?? RelayConfig.current,
+       _prepared = PreparedStatements(_db, config ?? RelayConfig.current) {
     _gates = SqliteGates(_prepared, privateEvents: this.config.privateEvents);
     _deletions = SqliteDeletions(_prepared);
     _storage = SqliteStorage(_db, _prepared, _deletions);
@@ -62,7 +63,12 @@ class SqliteStore {
         ? ([int? now, int? limit, int? knownTotalChanges]) => 0
         : _deletions.purgeExpired;
     _queries = SqliteQueries(
-        _prepared, _gates, SearchWindow(_prepared), purge, config);
+      _prepared,
+      _gates,
+      SearchWindow(_prepared),
+      purge,
+      config,
+    );
     _counts = SqliteCounts(_prepared, _gates, purge, config);
   }
 
@@ -269,19 +275,23 @@ class SqliteStore {
     DatabaseEncryption encryption, {
     RelayConfig? config,
     bool migratePlaintextDatabase = false,
-  }) =>
-      SqliteStore._open(path, config, encryption, migratePlaintextDatabase);
+  }) => SqliteStore._open(path, config, encryption, migratePlaintextDatabase);
 
-  factory SqliteStore._open(String path, RelayConfig? config,
-      DatabaseEncryption? encryption, bool migratePlaintextDatabase) {
+  factory SqliteStore._open(
+    String path,
+    RelayConfig? config,
+    DatabaseEncryption? encryption,
+    bool migratePlaintextDatabase,
+  ) {
     if (encryption != null && isPlaintextDatabaseFile(path)) {
       if (!migratePlaintextDatabase) {
         throw DatabaseEncryptionException(
-            '$path is a plaintext database but encryption is '
-            'on; encrypt it in place first '
-            '(migratePlaintextDatabase: true, or the '
-            '--migrate-plaintext-database flag), or start '
-            'with a new file');
+          '$path is a plaintext database but encryption is '
+          'on; encrypt it in place first '
+          '(migratePlaintextDatabase: true, or the '
+          '--migrate-plaintext-database flag), or start '
+          'with a new file',
+        );
       }
       migratePlaintextDatabaseFile(path, encryption);
     }
@@ -295,9 +305,10 @@ class SqliteStore {
     } on SqliteException {
       db.close();
       throw DatabaseEncryptionException(
-          'cannot open $path: it is encrypted (pass the '
-          'DatabaseEncryption key) or it is not a SQLite '
-          'database');
+        'cannot open $path: it is encrypted (pass the '
+        'DatabaseEncryption key) or it is not a SQLite '
+        'database',
+      );
     } catch (_) {
       db.close();
       rethrow;
@@ -305,8 +316,11 @@ class SqliteStore {
     applySpeedPragmas(db, config);
     createEventTables(db);
     final store = SqliteStore(db, config, path, encryption != null);
-    final schema =
-        SqliteSchema(db, store._prepared, store._deletions.purgeExpired);
+    final schema = SqliteSchema(
+      db,
+      store._prepared,
+      store._deletions.purgeExpired,
+    );
     // Order by user_version: tags is 1 and expiration is 2;
     // reversed, 2 would cover up the tag backfill of an old
     // database that has not done it yet.
@@ -389,36 +403,45 @@ class SqliteStore {
   /// [authenticated] holds pubkeys authenticated on the
   /// connection; [hideGroups] and [hideGroupMetadata]
   /// hide group content/metadata the caller may not see.
-  List<Event> query(List<Filter> filters,
-          {Set<String> authenticated = const {},
-          Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) =>
-      _queries.query(filters,
-          authenticated: authenticated,
-          hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata);
+  List<Event> query(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) => _queries.query(
+    filters,
+    authenticated: authenticated,
+    hideGroups: hideGroups,
+    hideGroupMetadata: hideGroupMetadata,
+  );
 
   /// Like [query], plus the NIP-67 `more` hint
   /// telling whether more matching events exist.
-  ({List<Event> events, bool? hasMore}) queryWithMore(List<Filter> filters,
-          {Set<String> authenticated = const {},
-          Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) =>
-      _queries.queryWithMore(filters,
-          authenticated: authenticated,
-          hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata);
+  ({List<Event> events, bool? hasMore}) queryWithMore(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) => _queries.queryWithMore(
+    filters,
+    authenticated: authenticated,
+    hideGroups: hideGroups,
+    hideGroupMetadata: hideGroupMetadata,
+  );
 
   /// Like [queryWithMore], but each event comes
   /// back as JSON text assembled by SQLite itself.
-  ({List<String> texts, bool? hasMore}) queryTextsWithMore(List<Filter> filters,
-          {Set<String> authenticated = const {},
-          Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) =>
-      _queries.queryTextsWithMore(filters,
-          authenticated: authenticated,
-          hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata);
+  ({List<String> texts, bool? hasMore}) queryTextsWithMore(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) => _queries.queryTextsWithMore(
+    filters,
+    authenticated: authenticated,
+    hideGroups: hideGroups,
+    hideGroupMetadata: hideGroupMetadata,
+  );
 
   /// Like [queryTextsWithMore], but ids and JSON bytes
   /// together in one query (see sqlite_queries.dart for
@@ -426,14 +449,17 @@ class SqliteStore {
   /// returned events list: a hot-cache hit shares the
   /// cache's own list.
   ({List<({String id, Uint8List bytes})> events, bool? hasMore})
-      queryBytesWithMore(List<Filter> filters,
-              {Set<String> authenticated = const {},
-              Set<String> hideGroups = const {},
-              Set<String> hideGroupMetadata = const {}}) =>
-          _queries.queryBytesWithMore(filters,
-              authenticated: authenticated,
-              hideGroups: hideGroups,
-              hideGroupMetadata: hideGroupMetadata);
+  queryBytesWithMore(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) => _queries.queryBytesWithMore(
+    filters,
+    authenticated: authenticated,
+    hideGroups: hideGroups,
+    hideGroupMetadata: hideGroupMetadata,
+  );
 
   /// Hot-cache lookup split from [queryBytesWithMore]
   /// (sqlite_queries.dart): the REQ path checks the cache
@@ -443,15 +469,19 @@ class SqliteStore {
     Object key,
     (int, int) generation,
     bool admit,
-    ({List<({String id, Uint8List bytes})> events, bool? hasMore})? hit
-  }) queryBytesCacheLookup(List<Filter> filters,
-          {Set<String> authenticated = const {},
-          Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) =>
-      _queries.queryBytesCacheLookup(filters,
-          authenticated: authenticated,
-          hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata);
+    ({List<({String id, Uint8List bytes})> events, bool? hasMore})? hit,
+  })
+  queryBytesCacheLookup(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) => _queries.queryBytesCacheLookup(
+    filters,
+    authenticated: authenticated,
+    hideGroups: hideGroups,
+    hideGroupMetadata: hideGroupMetadata,
+  );
 
   /// The cold half of [queryBytesWithMore] without the
   /// hot cache (sqlite_queries.dart), for callers that
@@ -459,47 +489,60 @@ class SqliteStore {
   ({
     List<({String id, Uint8List bytes})> events,
     bool? hasMore,
-    int? minExpiration
-  }) queryBytesCold(List<Filter> filters,
-          {Set<String> authenticated = const {},
-          Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {},
-          (int, int)? knownGeneration,
-          bool trackExpiration = true}) =>
-      _queries.queryBytesCold(filters,
-          authenticated: authenticated,
-          hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata,
-          knownGeneration: knownGeneration,
-          trackExpiration: trackExpiration);
+    int? minExpiration,
+  })
+  queryBytesCold(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+    (int, int)? knownGeneration,
+    bool trackExpiration = true,
+  }) => _queries.queryBytesCold(
+    filters,
+    authenticated: authenticated,
+    hideGroups: hideGroups,
+    hideGroupMetadata: hideGroupMetadata,
+    knownGeneration: knownGeneration,
+    trackExpiration: trackExpiration,
+  );
 
   /// Stores a cold reply in the hot cache under the
   /// database generation from the lookup
   /// (sqlite_queries.dart).
   void queryBytesCacheStore(
-          Object key,
-          (int, int) generation,
-          List<({String id, Uint8List bytes})> events,
-          bool? hasMore,
-          int? minExpiration,
-          {bool recheckGeneration = false,
-          bool admit = true}) =>
-      _queries.queryBytesCacheStore(
-          key, generation, events, hasMore, minExpiration,
-          recheckGeneration: recheckGeneration, admit: admit);
+    Object key,
+    (int, int) generation,
+    List<({String id, Uint8List bytes})> events,
+    bool? hasMore,
+    int? minExpiration, {
+    bool recheckGeneration = false,
+    bool admit = true,
+  }) => _queries.queryBytesCacheStore(
+    key,
+    generation,
+    events,
+    hasMore,
+    minExpiration,
+    recheckGeneration: recheckGeneration,
+    admit: admit,
+  );
 
   /// Which of [ids] still exist and have not expired.
   Set<String> liveIds(List<String> ids) => _queries.liveIds(ids);
 
   /// Like [queryTextsWithMore], but only ids.
-  ({List<String> ids, bool? hasMore}) queryIdsWithMore(List<Filter> filters,
-          {Set<String> authenticated = const {},
-          Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) =>
-      _queries.queryIdsWithMore(filters,
-          authenticated: authenticated,
-          hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata);
+  ({List<String> ids, bool? hasMore}) queryIdsWithMore(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) => _queries.queryIdsWithMore(
+    filters,
+    authenticated: authenticated,
+    hideGroups: hideGroups,
+    hideGroupMetadata: hideGroupMetadata,
+  );
 
   /// JSON text of each event in [ids], keyed by id.
   Map<String, String> textsByIds(List<String> ids) => _queries.textsByIds(ids);
@@ -511,47 +554,60 @@ class SqliteStore {
 
   /// NIP-45: exact count of events matching [filters],
   /// with the same visibility rules as [query].
-  int count(List<Filter> filters,
-          {Set<String> authenticated = const {},
-          Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) =>
-      _counts.count(filters,
-          authenticated: authenticated,
-          hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata);
+  int count(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) => _counts.count(
+    filters,
+    authenticated: authenticated,
+    hideGroups: hideGroups,
+    hideGroupMetadata: hideGroupMetadata,
+  );
 
   /// The count cache's still-valid answer for [filters],
   /// or null on a miss (see sqlite_counts.dart): checked
   /// before a count is dispatched to a reader isolate.
-  int? cachedCount(List<Filter> filters,
-          {Set<String> authenticated = const {},
-          Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) =>
-      _counts.cachedCount(filters,
-          authenticated: authenticated,
-          hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata);
+  int? cachedCount(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) => _counts.cachedCount(
+    filters,
+    authenticated: authenticated,
+    hideGroups: hideGroups,
+    hideGroupMetadata: hideGroupMetadata,
+  );
 
   /// NIP-67 `auth` hint: is anything matching
   /// [filters] hidden because the client is not authenticated?
-  bool hasAuthHidden(List<Filter> filters,
-          {Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) =>
-      _counts.hasAuthHidden(filters,
-          hideGroups: hideGroups, hideGroupMetadata: hideGroupMetadata);
+  bool hasAuthHidden(
+    List<Filter> filters, {
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) => _counts.hasAuthHidden(
+    filters,
+    hideGroups: hideGroups,
+    hideGroupMetadata: hideGroupMetadata,
+  );
 
   /// (created_at, id) records matching [filter],
   /// capped at [limit], for NIP-77 negentropy sync.
-  List<(int, String)> records(Filter filter,
-          {required int limit,
-          Set<String> authenticated = const {},
-          Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) =>
-      _counts.records(filter,
-          limit: limit,
-          authenticated: authenticated,
-          hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata);
+  List<(int, String)> records(
+    Filter filter, {
+    required int limit,
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) => _counts.records(
+    filter,
+    limit: limit,
+    authenticated: authenticated,
+    hideGroups: hideGroups,
+    hideGroupMetadata: hideGroupMetadata,
+  );
 
   /// Total number of events currently stored.
   int get totalCount => _counts.totalCount;
@@ -571,11 +627,9 @@ class SqliteStore {
       flushSearchIndex();
       return;
     }
-    final pending = _db
-        .select('SELECT count(*) FROM fts_pending')
-        .first
-        .values
-        .first as int;
+    final pending =
+        _db.select('SELECT count(*) FROM fts_pending').first.values.first
+            as int;
     if (pending >= config.ftsFlushMax) {
       flushSearchIndex();
       return;
@@ -598,10 +652,11 @@ class SqliteStore {
     _db.execute('BEGIN');
     try {
       _db.execute(
-          'INSERT INTO events_fts(rowid, content) '
-          'SELECT e.rowid, e.content FROM fts_pending p '
-          'JOIN events e ON e.rowid = p.rowid '
-          'WHERE e.kind NOT IN (4, 13, 1059, 78, 30078, 31234, 1234, 10013)');
+        'INSERT INTO events_fts(rowid, content) '
+        'SELECT e.rowid, e.content FROM fts_pending p '
+        'JOIN events e ON e.rowid = p.rowid '
+        'WHERE e.kind NOT IN (4, 13, 1059, 78, 30078, 31234, 1234, 10013)',
+      );
       _db.execute('DELETE FROM fts_pending');
       _db.execute('COMMIT');
     } catch (_) {

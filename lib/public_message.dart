@@ -51,29 +51,39 @@ String? invalidPublicMessageReason(Event event) {
     // No threads: an e tag would turn the standalone
     // notice into a reply, exactly what the spec forbids.
     if (tag[0] == 'e') {
-      return _invalid('kind 24 no lleva tag e: no hay '
-          'hilos ni respuestas, citar va con q');
+      return _invalid(
+        'kind 24 no lleva tag e: no hay '
+        'hilos ni respuestas, citar va con q',
+      );
     }
     if (tag[0] != 'p') continue;
     if (tag.length < 2 || tag.length > 3) {
-      return _invalid('tag p debe ser ["p", <pubkey>, '
-          '<relay hint?>]');
+      return _invalid(
+        'tag p debe ser ["p", <pubkey>, '
+        '<relay hint?>]',
+      );
     }
     if (!isLowercaseHex(tag[1], 64)) {
-      return _invalid('destinatario p debe ser pubkey '
-          'hex64 en minúscula');
+      return _invalid(
+        'destinatario p debe ser pubkey '
+        'hex64 en minúscula',
+      );
     }
     if (!recipients.add(tag[1])) {
       return _invalid('destinatario p repetido');
     }
     if (tag.length == 3 && !_isRelayHint(tag[2])) {
-      return _invalid('relay hint de p no es una URL '
-          'ws(s) válida');
+      return _invalid(
+        'relay hint de p no es una URL '
+        'ws(s) válida',
+      );
     }
   }
   if (recipients.isEmpty) {
-    return _invalid('mensaje kind 24 sin destinatarios: '
-        'exige al menos un tag p');
+    return _invalid(
+      'mensaje kind 24 sin destinatarios: '
+      'exige al menos un tag p',
+    );
   }
   return null;
 }

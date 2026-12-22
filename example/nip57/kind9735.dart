@@ -56,8 +56,12 @@ List<int> _to5Bits(List<int> bytes) {
 String _bolt11(String hrp, String description, List<int> preimage) {
   final paymentHash = sha256.convert(preimage).bytes;
   final descriptionHash = sha256.convert(utf8.encode(description)).bytes;
-  List<int> field(int type, List<int> data5) =>
-      [type, data5.length ~/ 32, data5.length % 32, ...data5];
+  List<int> field(int type, List<int> data5) => [
+    type,
+    data5.length ~/ 32,
+    data5.length % 32,
+    ...data5,
+  ];
   final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   final data = <int>[
     for (var i = 6; i >= 0; i--) (ts >> (5 * i)) & 31,
@@ -106,8 +110,10 @@ void main() {
       ['zap', coAuthor.publicKey, 'wss://relay.ejemplo.com', '1'],
     ],
   );
-  print('note with zap splits rejected for: '
-      '${invalidZapReason(note)}');
+  print(
+    'note with zap splits rejected for: '
+    '${invalidZapReason(note)}',
+  );
 
   // The 9734 request: 1000 millisats to the recipient for
   // the note, receipt to be published on the named relay.
@@ -129,18 +135,18 @@ void main() {
   final invoice = _bolt11('lnbc10n', description, preimage);
 
   Event receipt(String desc) => Event.create(
-        lnurlServer,
-        kind: kindZapReceipt,
-        content: '',
-        tags: [
-          ['bolt11', invoice],
-          ['description', desc],
-          ['p', recipient.publicKey],
-          ['P', sender.publicKey],
-          ['e', note.id],
-          ['preimage', bytesToHex(preimage)],
-        ],
-      );
+    lnurlServer,
+    kind: kindZapReceipt,
+    content: '',
+    tags: [
+      ['bolt11', invoice],
+      ['description', desc],
+      ['p', recipient.publicKey],
+      ['P', sender.publicKey],
+      ['e', note.id],
+      ['preimage', bytesToHex(preimage)],
+    ],
+  );
 
   final valid = receipt(description);
   // Null means well formed (or not a NIP-57 event).
@@ -150,6 +156,8 @@ void main() {
   // Tampering with the description breaks its hash in the
   // invoice, so the relay rejects the receipt.
   final tampered = receipt(description.replaceAll('Nice', 'NICE'));
-  print('tampered receipt rejected for: '
-      '${invalidZapReason(tampered)}');
+  print(
+    'tampered receipt rejected for: '
+    '${invalidZapReason(tampered)}',
+  );
 }

@@ -35,13 +35,19 @@ void main() {
   print('terms: ${searchTerms('Mate mate AMARGO include:spam')}');
 
   // Every term must appear in the content, ignoring case.
-  print('matches "mate amargo": '
-      '${contentMatchesSearch(nota.content, 'mate amargo')}');
-  print('matches "mate dulce": '
-      '${contentMatchesSearch(nota.content, 'mate dulce')}');
+  print(
+    'matches "mate amargo": '
+    '${contentMatchesSearch(nota.content, 'mate amargo')}',
+  );
+  print(
+    'matches "mate dulce": '
+    '${contentMatchesSearch(nota.content, 'mate dulce')}',
+  );
   // No useful terms matches anything.
-  print('matches empty search: '
-      '${contentMatchesSearch(nota.content, null)}');
+  print(
+    'matches empty search: '
+    '${contentMatchesSearch(nota.content, null)}',
+  );
 
   // The LIKE pattern escapes `%`, `_` and `\` so a term like
   // `100%` is searched literally, not as a wildcard.

@@ -31,8 +31,10 @@ const tagCountCap = 8193;
 /// counted: it is the driver, as before this file existed.
 
 (String, List<String>)? drivingLetter(
-    PreparedStatements prepared, List<(String, List<String>)> letters,
-    {(int, int)? generation}) {
+  PreparedStatements prepared,
+  List<(String, List<String>)> letters, {
+  (int, int)? generation,
+}) {
   final candidates = [
     for (final letter in letters)
       if (letter.$2.length <= maxTagBranchValues) letter,
@@ -50,12 +52,13 @@ const tagCountCap = 8193;
     // Count only up to bestCount: reaching the cap means
     // it is no rarer than the best known, total unneeded.
     final count = prepared.boundedCount(
-        'SELECT count(*) AS c FROM (SELECT 1 FROM event_tags '
-        'WHERE name = ? AND value IN '
-        '(${List.filled(letter.$2.length, '?').join(', ')}) '
-        'LIMIT $bestCount)',
-        [letter.$1, ...letter.$2],
-        generation: gen);
+      'SELECT count(*) AS c FROM (SELECT 1 FROM event_tags '
+      'WHERE name = ? AND value IN '
+      '(${List.filled(letter.$2.length, '?').join(', ')}) '
+      'LIMIT $bestCount)',
+      [letter.$1, ...letter.$2],
+      generation: gen,
+    );
     if (best == null || count < bestCount) {
       best = letter;
       bestCount = count;
@@ -88,10 +91,13 @@ const tagCountCap = 8193;
   String joins,
   List<Object?> paramsJoins,
   String where,
-  List<Object?> whereParams
-}) probeOtherLetters(
-    List<(String, List<String>)> letters, (String, List<String>) driver,
-    {String driverRef = 'event_tags'}) {
+  List<Object?> whereParams,
+})
+probeOtherLetters(
+  List<(String, List<String>)> letters,
+  (String, List<String>) driver, {
+  String driverRef = 'event_tags',
+}) {
   final joins = StringBuffer();
   final paramsJoins = <Object?>[];
   final cond = <String>[];
@@ -100,16 +106,20 @@ const tagCountCap = 8193;
   for (final letter in letters) {
     if (identical(letter, driver)) continue;
     if (letter.$2.length == 1) {
-      joins.write(' CROSS JOIN event_tags other$n '
-          'ON other$n.event_id = $driverRef.event_id '
-          'AND other$n.name = ? AND other$n.value = ?');
+      joins.write(
+        ' CROSS JOIN event_tags other$n '
+        'ON other$n.event_id = $driverRef.event_id '
+        'AND other$n.name = ? AND other$n.value = ?',
+      );
       paramsJoins.addAll([letter.$1, letter.$2.single]);
       n++;
     } else {
-      cond.add('EXISTS (SELECT 1 FROM event_tags other '
-          'WHERE other.event_id = $driverRef.event_id '
-          'AND other.name = ? AND other.value IN '
-          '(${List.filled(letter.$2.length, '?').join(', ')}))');
+      cond.add(
+        'EXISTS (SELECT 1 FROM event_tags other '
+        'WHERE other.event_id = $driverRef.event_id '
+        'AND other.name = ? AND other.value IN '
+        '(${List.filled(letter.$2.length, '?').join(', ')}))',
+      );
       whereParams.add(letter.$1);
       whereParams.addAll(letter.$2);
     }
@@ -155,9 +165,14 @@ const restCountCap = 1024;
 /// estimate + 1), events drives; if the tag is the rare
 /// side, it keeps driving.
 
-bool restRarerThanTag(PreparedStatements prepared, Filter filter,
-    (String, List<String>) driver, String gate, List<Object?> gateParams,
-    {(int, int)? generation}) {
+bool restRarerThanTag(
+  PreparedStatements prepared,
+  Filter filter,
+  (String, List<String>) driver,
+  String gate,
+  List<Object?> gateParams, {
+  (int, int)? generation,
+}) {
   // The estimate walks up to restCountCap + 1 index
   // entries per dimension (~55 us for kinds[1] at the
   // cap, 2,000 events in process,
@@ -178,30 +193,39 @@ bool restRarerThanTag(PreparedStatements prepared, Filter filter,
 
   int boundedCount(String condition, List<Object?> params) =>
       prepared.boundedCount(
-          'SELECT count(*) AS c FROM (SELECT 1 FROM events '
-          'WHERE $condition AND $gate LIMIT ${restCountCap + 1})',
-          [...params, ...gateParams],
-          generation: gen);
+        'SELECT count(*) AS c FROM (SELECT 1 FROM events '
+        'WHERE $condition AND $gate LIMIT ${restCountCap + 1})',
+        [...params, ...gateParams],
+        generation: gen,
+      );
   if (filter.ids != null) consider(filter.ids!.length);
   if (filter.kinds != null && filter.kinds!.isNotEmpty) {
-    consider(boundedCount(
+    consider(
+      boundedCount(
         'kind IN (${List.filled(filter.kinds!.length, '?').join(', ')})',
-        filter.kinds!));
+        filter.kinds!,
+      ),
+    );
   }
   final authors = filter.authors;
   if (authors != null &&
       authors.isNotEmpty &&
       authors.every((a) => a.length == 64)) {
-    consider(boundedCount(
-        'pubkey IN (${List.filled(authors.length, '?').join(', ')})', authors));
+    consider(
+      boundedCount(
+        'pubkey IN (${List.filled(authors.length, '?').join(', ')})',
+        authors,
+      ),
+    );
   }
   if (estimated == null || estimated! > restCountCap) return false;
   final tagCount = prepared.boundedCount(
-      'SELECT count(*) AS c FROM (SELECT 1 FROM event_tags '
-      'WHERE name = ? AND value IN '
-      '(${List.filled(driver.$2.length, '?').join(', ')}) '
-      'LIMIT ${estimated! + 1})',
-      [driver.$1, ...driver.$2],
-      generation: gen);
+    'SELECT count(*) AS c FROM (SELECT 1 FROM event_tags '
+    'WHERE name = ? AND value IN '
+    '(${List.filled(driver.$2.length, '?').join(', ')}) '
+    'LIMIT ${estimated! + 1})',
+    [driver.$1, ...driver.$2],
+    generation: gen,
+  );
   return tagCount > estimated!;
 }

@@ -31,9 +31,9 @@ String? invalidLabelReason(Event event) {
     return null;
   }
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
 
   final namespaces = <String>{};
   for (final t in tags('L')) {

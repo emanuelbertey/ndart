@@ -1,10 +1,10 @@
-/// Cap on authenticated pubkeys per connection (NIP-42): the
-/// challenge is reused and without a cap one connection authenticated new
-/// keys at 20/s forever, and every REQ paid to sort/join
-/// that set and an IN with 2 parameters per pubkey
-/// (banco/bench_auth_muchas.py: 40 accepted in 99 ms).
-/// maxAuthenticatedPerConnection get in, the next one is rejected
-/// and re-authenticating an already authenticated one still works.
+// Cap on authenticated pubkeys per connection (NIP-42): the
+// challenge is reused and without a cap one connection authenticated new
+// keys at 20/s forever, and every REQ paid to sort/join
+// that set and an IN with 2 parameters per pubkey
+// (banco/bench_auth_muchas.py: 40 accepted in 99 ms).
+// maxAuthenticatedPerConnection get in, the next one is rejected
+// and re-authenticating an already authenticated one still works.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -16,11 +16,15 @@ import 'package:test/test.dart';
 
 import 'ws_client.dart';
 
-Event auth(NostrKeys keys, String challenge) =>
-    Event.create(keys, kind: 22242, content: '', tags: [
-      ['relay', 'ws://127.0.0.1'],
-      ['challenge', challenge],
-    ]);
+Event auth(NostrKeys keys, String challenge) => Event.create(
+  keys,
+  kind: 22242,
+  content: '',
+  tags: [
+    ['relay', 'ws://127.0.0.1'],
+    ['challenge', challenge],
+  ],
+);
 
 void main() {
   test('AUTH: pubkey cap per connection', () async {
@@ -35,15 +39,15 @@ void main() {
       'REQ',
       'dm',
       {
-        'kinds': [1059]
-      }
+        'kinds': [1059],
+      },
     ]);
     final challenge = (await client.next())[1] as String;
     expect((await client.next())[0], 'CLOSED');
 
     final keys = [
       for (var i = 0; i <= maxAuthenticatedPerConnection; i++)
-        NostrKeys.generate()
+        NostrKeys.generate(),
     ];
     for (var i = 0; i < maxAuthenticatedPerConnection; i++) {
       client.send(['AUTH', auth(keys[i], challenge).toJson()]);
@@ -53,7 +57,7 @@ void main() {
     // The next new key does not get in.
     client.send([
       'AUTH',
-      auth(keys[maxAuthenticatedPerConnection], challenge).toJson()
+      auth(keys[maxAuthenticatedPerConnection], challenge).toJson(),
     ]);
     final ok = await client.next();
     print('extra AUTH -> $ok');
@@ -67,8 +71,8 @@ void main() {
       'REQ',
       'dm',
       {
-        'kinds': [1059]
-      }
+        'kinds': [1059],
+      },
     ]);
     expect((await client.next())[0], 'EOSE');
 

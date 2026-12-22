@@ -29,8 +29,10 @@ void main() {
       ['-'],
     ],
   );
-  print('protected: ${isProtected(protegido)}, '
-      'valid: ${protegido.validate() == null}');
+  print(
+    'protected: ${isProtected(protegido)}, '
+    'valid: ${protegido.validate() == null}',
+  );
 
   // An ordinary note is not protected.
   final comun = Event.create(claves, kind: 1, content: 'plain note');

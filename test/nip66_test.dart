@@ -1,13 +1,13 @@
-/// NIP-66 test over WebSocket: spec 30166 discovery
-/// live (d URL, n clearnet, N, R with !, g, l, t,
-/// rtt-open) replacing by author+d, another monitor over
-/// the same relay coexists, announcement 10166 (frequency, timeout
-/// per check, c, g) replacing by author, served by
-/// #d. Rejections without storing: 30166 without d/with two d/d non-
-/// URL, non-numeric rtt, unknown n, non-numeric N, unknown
-/// R, out-of-range k, broken g, non-JSON content;
-/// 10166 without frequency, frequency 0, broken timeout, uppercase/
-/// repeated c. NIP-11 declares 65 and 66.
+// NIP-66 test over WebSocket: spec 30166 discovery
+// live (d URL, n clearnet, N, R with !, g, l, t,
+// rtt-open) replacing by author+d, another monitor over
+// the same relay coexists, announcement 10166 (frequency, timeout
+// per check, c, g) replacing by author, served by
+// #d. Rejections without storing: 30166 without d/with two d/d non-
+// URL, non-numeric rtt, unknown n, non-numeric N, unknown
+// R, out-of-range k, broken g, non-JSON content;
+// 10166 without frequency, frequency 0, broken timeout, uppercase/
+// repeated c. NIP-11 declares 65 and 66.
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -29,37 +29,48 @@ void main() {
       'REQ',
       'vivo',
       {
-        'kinds': [30166, 10166]
-      }
+        'kinds': [30166, 10166],
+      },
     ]);
     expect((await reader.next())[0], 'EOSE');
 
-    Event discovery(NostrKeys who, List<List<String>> tags,
-            {int ts = 0, String content = ''}) =>
-        Event.create(who,
-            kind: 30166, content: content, tags: tags, createdAt: now + ts);
+    Event discovery(
+      NostrKeys who,
+      List<List<String>> tags, {
+      int ts = 0,
+      String content = '',
+    }) => Event.create(
+      who,
+      kind: 30166,
+      content: content,
+      tags: tags,
+      createdAt: now + ts,
+    );
     List<List<String>> tagsSpec(String rtt) => [
-          ['d', 'wss://some.ejemplo.com/'],
-          ['n', 'clearnet'],
-          ['N', '40'],
-          ['N', '33'],
-          ['R', '!payment'],
-          ['R', 'auth'],
-          ['g', 'ww8p1r4t8'],
-          ['l', 'en', 'ISO-639-1'],
-          ['t', 'nsfw'],
-          ['rtt-open', rtt],
-          ['rtt-read', '120'],
-          ['k', '1'],
-          ['k', '!4'],
-          ['T', 'PrivateInbox'],
-        ];
+      ['d', 'wss://some.ejemplo.com/'],
+      ['n', 'clearnet'],
+      ['N', '40'],
+      ['N', '33'],
+      ['R', '!payment'],
+      ['R', 'auth'],
+      ['g', 'ww8p1r4t8'],
+      ['l', 'en', 'ISO-639-1'],
+      ['t', 'nsfw'],
+      ['rtt-open', rtt],
+      ['rtt-read', '120'],
+      ['k', '1'],
+      ['k', '!4'],
+      ['T', 'PrivateInbox'],
+    ];
 
-    final valid = discovery(monitor, tagsSpec('234'),
-        content: jsonEncode({
-          'name': 'some',
-          'supported_nips': [1, 40]
-        }));
+    final valid = discovery(
+      monitor,
+      tagsSpec('234'),
+      content: jsonEncode({
+        'name': 'some',
+        'supported_nips': [1, 40],
+      }),
+    );
     expect((await publish(c, valid))[2], isTrue);
     expect((await reader.next())[2]['id'], valid.id);
 
@@ -70,9 +81,13 @@ void main() {
     expect((await publish(c, fromOther))[2], isTrue);
     expect((await reader.next())[2]['id'], fromOther.id);
 
-    Event announcement(List<List<String>> tags, {int ts = 0}) =>
-        Event.create(monitor,
-            kind: 10166, content: '', tags: tags, createdAt: now + ts);
+    Event announcement(List<List<String>> tags, {int ts = 0}) => Event.create(
+      monitor,
+      kind: 10166,
+      content: '',
+      tags: tags,
+      createdAt: now + ts,
+    );
     final announcementValid = announcement([
       ['timeout', 'open', '5000'],
       ['timeout', 'read', '3000'],
@@ -92,79 +107,53 @@ void main() {
     expect(byD.events.map((e) => e['id']).toSet(), {v2.id, fromOther.id});
 
     final rejections = <Event>[
+      discovery(monitor, [
+        ['n', 'clearnet'],
+      ], ts: 20),
+      discovery(monitor, [
+        ['d', 'wss://a.ejemplo.com'],
+        ['d', 'wss://b.ejemplo.com'],
+      ], ts: 21),
+      discovery(monitor, [
+        ['d', 'https://ejemplo.com'],
+      ], ts: 22),
+      discovery(monitor, [
+        ['d', 'wss://a.ejemplo.com'],
+        ['rtt-open', 'rapido'],
+      ], ts: 23),
+      discovery(monitor, [
+        ['d', 'wss://a.ejemplo.com'],
+        ['n', 'marte'],
+      ], ts: 24),
+      discovery(monitor, [
+        ['d', 'wss://a.ejemplo.com'],
+        ['N', 'sesenta'],
+      ], ts: 25),
+      discovery(monitor, [
+        ['d', 'wss://a.ejemplo.com'],
+        ['R', '!gratis'],
+      ], ts: 26),
+      discovery(monitor, [
+        ['d', 'wss://a.ejemplo.com'],
+        ['k', '99999'],
+      ], ts: 27),
+      discovery(monitor, [
+        ['d', 'wss://a.ejemplo.com'],
+        ['g', 'con espacios'],
+      ], ts: 28),
       discovery(
-          monitor,
-          [
-            ['n', 'clearnet']
-          ],
-          ts: 20),
-      discovery(
-          monitor,
-          [
-            ['d', 'wss://a.ejemplo.com'],
-            ['d', 'wss://b.ejemplo.com'],
-          ],
-          ts: 21),
-      discovery(
-          monitor,
-          [
-            ['d', 'https://ejemplo.com']
-          ],
-          ts: 22),
-      discovery(
-          monitor,
-          [
-            ['d', 'wss://a.ejemplo.com'],
-            ['rtt-open', 'rapido'],
-          ],
-          ts: 23),
-      discovery(
-          monitor,
-          [
-            ['d', 'wss://a.ejemplo.com'],
-            ['n', 'marte'],
-          ],
-          ts: 24),
-      discovery(
-          monitor,
-          [
-            ['d', 'wss://a.ejemplo.com'],
-            ['N', 'sesenta'],
-          ],
-          ts: 25),
-      discovery(
-          monitor,
-          [
-            ['d', 'wss://a.ejemplo.com'],
-            ['R', '!gratis'],
-          ],
-          ts: 26),
-      discovery(
-          monitor,
-          [
-            ['d', 'wss://a.ejemplo.com'],
-            ['k', '99999'],
-          ],
-          ts: 27),
-      discovery(
-          monitor,
-          [
-            ['d', 'wss://a.ejemplo.com'],
-            ['g', 'con espacios'],
-          ],
-          ts: 28),
-      discovery(
-          monitor,
-          [
-            ['d', 'wss://a.ejemplo.com']
-          ],
-          ts: 29,
-          content: 'no json'),
+        monitor,
+        [
+          ['d', 'wss://a.ejemplo.com'],
+        ],
+        ts: 29,
+        content: 'no json',
+      ),
       announcement([
-        ['c', 'open']
+        ['c', 'open'],
       ], ts: 30),
       announcement([
-        ['frequency', '0']
+        ['frequency', '0'],
       ], ts: 31),
       announcement([
         ['frequency', '60'],

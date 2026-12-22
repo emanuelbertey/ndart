@@ -27,8 +27,10 @@ final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _infohash = RegExp(r'^([0-9a-f]{40}|[0-9a-f]{64})$');
 // Lowercase MIME type (the spec: "they should be lowercase"),
 // with optional parameters such as `text/plain; charset=utf-8`.
-final _mime = RegExp(r"^[a-z0-9!#$&^_.+\-]+/[a-z0-9!#$&^_.+\-]+"
-    r'(\s*;\s*[a-z0-9!#$&^_.+\-]+=[^;\s]+)*$');
+final _mime = RegExp(
+  r"^[a-z0-9!#$&^_.+\-]+/[a-z0-9!#$&^_.+\-]+"
+  r'(\s*;\s*[a-z0-9!#$&^_.+\-]+=[^;\s]+)*$',
+);
 final _dim = RegExp(r'^[1-9][0-9]*x[1-9][0-9]*$');
 final _digits = RegExp(r'^[0-9]+$');
 final _noSpaces = RegExp(r'^\S+$');
@@ -48,12 +50,15 @@ bool _isValidWebUrl(String value) {
 String? invalidFileReason(Event event) {
   if (event.kind != 1063) return null;
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
 
   String? requiredSingle(
-      String name, bool Function(String) isValid, String form) {
+    String name,
+    bool Function(String) isValid,
+    String form,
+  ) {
     final found = tags(name);
     if (found.length != 1 ||
         found.single.length < 2 ||
@@ -65,7 +70,10 @@ String? invalidFileReason(Event event) {
   }
 
   String? optionalSingle(
-      String name, bool Function(String) isValid, String form) {
+    String name,
+    bool Function(String) isValid,
+    String form,
+  ) {
     final found = tags(name);
     if (found.length > 1 ||
         (found.isNotEmpty &&
@@ -76,17 +84,18 @@ String? invalidFileReason(Event event) {
     return null;
   }
 
-  final reason = requiredSingle(
-          'url', _isValidWebUrl, 'URL http(s) de descarga') ??
+  final reason =
+      requiredSingle('url', _isValidWebUrl, 'URL http(s) de descarga') ??
       requiredSingle('m', _mime.hasMatch, 'MIME en minúscula') ??
       requiredSingle('x', _hex64.hasMatch, 'SHA-256 hex64 del archivo') ??
       requiredSingle('ox', _hex64.hasMatch, 'SHA-256 hex64 del original') ??
       optionalSingle('size', (v) => _digits.hasMatch(v), 'tamaño en bytes') ??
       optionalSingle('dim', _dim.hasMatch, 'dimensiones <ancho>x<alto>') ??
       optionalSingle(
-          'magnet',
-          (v) => v.startsWith('magnet:?') && v.contains('xt=urn:btih:'),
-          'URI magnet con xt=urn:btih:') ??
+        'magnet',
+        (v) => v.startsWith('magnet:?') && v.contains('xt=urn:btih:'),
+        'URI magnet con xt=urn:btih:',
+      ) ??
       optionalSingle('i', _infohash.hasMatch, 'infohash hex40 o hex64') ??
       optionalSingle('blurhash', _noSpaces.hasMatch, 'blurhash sin espacios') ??
       optionalSingle('summary', (v) => v.isNotEmpty, 'resumen no vacío') ??

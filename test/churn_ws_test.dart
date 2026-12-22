@@ -1,10 +1,10 @@
-/// WS upgrade rate: the connection cap is on
-/// concurrent ones, not rate, and connect/close in a loop
-/// freed the slot instantly — one IP forced 2,036
-/// handshakes/s on the main thread (banco/bench_churn_ws.py).
-/// Now there is a per-IP bucket (burst larger than the concurrent
-/// cap, so filling it at once still works) and
-/// a global one against IP rotation.
+// WS upgrade rate: the connection cap is on
+// concurrent ones, not rate, and connect/close in a loop
+// freed the slot instantly — one IP forced 2,036
+// handshakes/s on the main thread (banco/bench_churn_ws.py).
+// Now there is a per-IP bucket (burst larger than the concurrent
+// cap, so filling it at once still works) and
+// a global one against IP rotation.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -37,8 +37,7 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  test(
-      'global upgrade bucket from relay.toml limits: small rejects, '
+  test('global upgrade bucket from relay.toml limits: small rejects, '
       'large accepts', () async {
     // Per-IP bucket wide open, so only the configured
     // global bucket ([limits] total_upgrade_burst) binds.
@@ -46,11 +45,17 @@ void main() {
     // bucket is exact even with WS workers.
     Future<void> run(int totalBurst, int connects, bool lastFails) async {
       final dir = await Directory.systemTemp.createTemp('relay_churn_global');
-      final config =
-          RelayConfig(totalUpgradeBurst: totalBurst, totalUpgradesPerSecond: 1);
+      final config = RelayConfig(
+        totalUpgradeBurst: totalBurst,
+        totalUpgradesPerSecond: 1,
+      );
       final store = SqliteStore.open('${dir.path}/relay.db', config);
-      final relay = RelayNostr(store,
-          config: config, upgradeBurst: 1000, upgradesPerSecond: 1000);
+      final relay = RelayNostr(
+        store,
+        config: config,
+        upgradeBurst: 1000,
+        upgradesPerSecond: 1000,
+      );
       await relay.listen(port: 0);
       final url = 'ws://127.0.0.1:${relay.port}';
       for (var i = 0; i < connects; i++) {

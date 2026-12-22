@@ -139,7 +139,9 @@ List<List<String>> tagsForReferences(String text) {
 /// built by the reading client) and leaves the rest of
 /// the text untouched, invalid mentions included.
 String replaceReferences(
-    String text, String Function(TextReference) replacement) {
+  String text,
+  String Function(TextReference) replacement,
+) {
   final references = extractReferences(text);
   if (references.isEmpty) return text;
   final output = StringBuffer();

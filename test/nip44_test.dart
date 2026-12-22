@@ -1,7 +1,7 @@
-/// NIP-44 v2 against the official spec vectors
-/// (referencia/nips/44.md): conversation key, exact
-/// payload, 6-byte extended prefix and rejections. It is a client
-/// library; the relay does not encrypt others' DMs.
+// NIP-44 v2 against the official spec vectors
+// (referencia/nips/44.md): conversation key, exact
+// payload, 6-byte extended prefix and rejections. It is a client
+// library; the relay does not encrypt others' DMs.
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -34,10 +34,11 @@ void main() {
   test('exact official payload and back', () {
     final payload = encryptNip44('a', conversation, nonce: nonceOne);
     expect(
-        payload,
-        'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABee0G5VSK0/9YypIObAt'
-        'DKfYEAjD35uVkHyB0F4DwrcNaCXlCWZKaArsGrY6M9wnuTMxWfp1RTN9Xga8no'
-        '+kF5Vsb');
+      payload,
+      'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABee0G5VSK0/9YypIObAt'
+      'DKfYEAjD35uVkHyB0F4DwrcNaCXlCWZKaArsGrY6M9wnuTMxWfp1RTN9Xga8no'
+      '+kF5Vsb',
+    );
     expect(decryptNip44(payload, conversation), 'a');
   });
 
@@ -55,8 +56,10 @@ void main() {
       expect(decryptFromNip44(payload, sec2, pub1), text);
     }
     // Random nonce: two encryptions of the same text differ.
-    expect(encryptForNip44('hola', sec1, pub2),
-        isNot(encryptForNip44('hola', sec1, pub2)));
+    expect(
+      encryptForNip44('hola', sec1, pub2),
+      isNot(encryptForNip44('hola', sec1, pub2)),
+    );
   });
 
   test('padding length per the spec', () {
@@ -80,8 +83,11 @@ void main() {
     for (final testCase in testCases.entries) {
       final text = 'a' * testCase.key;
       final payload = encryptNip44(text, conversation, nonce: nonceOne);
-      expect(sha256.convert(utf8.encode(payload)).toString(), testCase.value,
-          reason: 'length ${testCase.key}');
+      expect(
+        sha256.convert(utf8.encode(payload)).toString(),
+        testCase.value,
+        reason: 'length ${testCase.key}',
+      );
       expect(decryptNip44(payload, conversation), text);
     }
   });
@@ -89,30 +95,40 @@ void main() {
   test('rejections: empty, version, MAC, key and invalid pubkey', () {
     expect(() => encryptNip44('', conversation), throwsArgumentError);
     expect(
-        () => decryptNip44('#loquesea', conversation), throwsFormatException);
+      () => decryptNip44('#loquesea', conversation),
+      throwsFormatException,
+    );
     expect(() => decryptNip44('Ag==', conversation), throwsFormatException);
     final payload = encryptNip44('secreto', conversation);
     final raw = base64.decode(payload);
     raw[40] ^= 1; // tampering with the ciphertext breaks the MAC
-    expect(() => decryptNip44(base64.encode(raw), conversation),
-        throwsFormatException);
+    expect(
+      () => decryptNip44(base64.encode(raw), conversation),
+      throwsFormatException,
+    );
     final other = conversationKeyNip44(sec1, pub1);
     expect(() => decryptNip44(payload, other), throwsFormatException);
     final versionBad = base64.decode(payload)..[0] = 3;
-    expect(() => decryptNip44(base64.encode(versionBad), conversation),
-        throwsFormatException);
     expect(
-        () => conversationKeyNip44(
-            sec1,
-            'ffffffffffffffffffffffffffffffffffffffffffffffffffffffff'
-            'ffffffff'),
-        throwsFormatException);
+      () => decryptNip44(base64.encode(versionBad), conversation),
+      throwsFormatException,
+    );
     expect(
-        () => conversationKeyNip44(
-            '00000000000000000000000000000000000000000000000000000000'
-            '00000000',
-            pub2),
-        throwsFormatException);
+      () => conversationKeyNip44(
+        sec1,
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffff'
+        'ffffffff',
+      ),
+      throwsFormatException,
+    );
+    expect(
+      () => conversationKeyNip44(
+        '00000000000000000000000000000000000000000000000000000000'
+        '00000000',
+        pub2,
+      ),
+      throwsFormatException,
+    );
   });
 
   test('NIP-11 declares 44', () async {

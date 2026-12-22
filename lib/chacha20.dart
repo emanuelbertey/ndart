@@ -46,8 +46,12 @@ int _word(List<int> bytes, int offset) =>
 /// starting at [initialCounter]. The operation is its own
 /// inverse, so the same call decrypts what it encrypted.
 /// Throws [ArgumentError] on a wrong key or nonce length.
-Uint8List chacha20(List<int> key, List<int> nonce, List<int> data,
-    {int initialCounter = 0}) {
+Uint8List chacha20(
+  List<int> key,
+  List<int> nonce,
+  List<int> data, {
+  int initialCounter = 0,
+}) {
   if (key.length != 32) {
     throw ArgumentError('ChaCha20: key de 32 bytes');
   }

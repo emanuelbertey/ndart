@@ -19,8 +19,10 @@ const _allowed = {'npub', 'note', 'nprofile', 'nevent', 'naddr', 'nrelay'};
 Nip19 _validate(String entity) {
   final decoded = decodeNip19(entity);
   if (!_allowed.contains(decoded.type)) {
-    throw FormatException('NIP-21: ${decoded.type} no va en una URI nostr: '
-        '(una clave privada nunca se comparte por enlace)');
+    throw FormatException(
+      'NIP-21: ${decoded.type} no va en una URI nostr: '
+      '(una clave privada nunca se comparte por enlace)',
+    );
   }
   return decoded;
 }
@@ -54,18 +56,25 @@ String uriNprofile(String publicKeyHex, {List<String> relays = const []}) =>
 /// optionally with relay hints, the author public key, and the
 /// event kind. Throws [FormatException] on bad hex, an
 /// out-of-range kind, or an overlong relay URL.
-String uriNevent(String eventIdHex,
-        {List<String> relays = const [], String? authorHex, int? kind}) =>
-    uriNostr(encodeNevent(eventIdHex,
-        relays: relays, authorHex: authorHex, kind: kind));
+String uriNevent(
+  String eventIdHex, {
+  List<String> relays = const [],
+  String? authorHex,
+  int? kind,
+}) => uriNostr(
+  encodeNevent(eventIdHex, relays: relays, authorHex: authorHex, kind: kind),
+);
 
 /// Builds a `nostr:naddr1...` URI for an addressable event:
 /// the `d` tag value, the author public key in hex, and the
 /// kind, plus optional relay hints. Throws [FormatException]
 /// on bad hex, an out-of-range kind, or an overlong value.
-String uriNaddr(String d, String authorHex, int kind,
-        {List<String> relays = const []}) =>
-    uriNostr(encodeNaddr(d, authorHex, kind, relays: relays));
+String uriNaddr(
+  String d,
+  String authorHex,
+  int kind, {
+  List<String> relays = const [],
+}) => uriNostr(encodeNaddr(d, authorHex, kind, relays: relays));
 
 /// Parses a `nostr:` URI and returns the decoded NIP-19 entity,
 /// or throws [FormatException]. It is strict: the scheme is
@@ -88,7 +97,8 @@ Nip19 decodeNostrUri(String uri) {
   // `#`, but this keeps the reason clear and charset-free.
   if (entity.contains('/') || entity.contains('?') || entity.contains('#')) {
     throw const FormatException(
-        'NIP-21: sin ruta, query ni fragmento tras nostr:');
+      'NIP-21: sin ruta, query ni fragmento tras nostr:',
+    );
   }
   return _validate(entity);
 }

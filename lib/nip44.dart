@@ -61,7 +61,9 @@ int paddedLengthNip44(int length) {
 /// split into the ChaCha key (32), ChaCha nonce (12) and
 /// HMAC key (32).
 (Uint8List, Uint8List, Uint8List) _messageKeys(
-    List<int> conversationKey, List<int> nonce) {
+  List<int> conversationKey,
+  List<int> nonce,
+) {
   if (conversationKey.length != 32 || nonce.length != 32) {
     throw ArgumentError('NIP-44: conversación y nonce de 32 bytes');
   }
@@ -83,15 +85,20 @@ int paddedLengthNip44(int length) {
 /// vectors; in real use it comes from the CSPRNG and is never
 /// reused. Throws [ArgumentError] for empty text, text over
 /// 4294967295 UTF-8 bytes, or a nonce that is not 32 bytes.
-String encryptNip44(String text, List<int> conversationKey,
-    {List<int>? nonce}) {
+String encryptNip44(
+  String text,
+  List<int> conversationKey, {
+  List<int>? nonce,
+}) {
   final plaintext = utf8.encode(text);
   if (plaintext.isEmpty || plaintext.length > 4294967295) {
     throw ArgumentError('NIP-44: texto de 1 a 4294967295 bytes');
   }
-  final actualNonce = nonce ??
+  final actualNonce =
+      nonce ??
       Uint8List.fromList(
-          List.generate(32, (_) => Random.secure().nextInt(256)));
+        List.generate(32, (_) => Random.secure().nextInt(256)),
+      );
   if (actualNonce.length != 32) {
     throw ArgumentError('NIP-44: nonce de 32 bytes');
   }
@@ -167,7 +174,8 @@ bool isValidNip44Payload(String payload) {
   final dataEnd = length - pad;
   for (var i = 0; i < dataEnd; i++) {
     final c = payload.codeUnitAt(i);
-    final ok = (c >= 0x41 && c <= 0x5a) ||
+    final ok =
+        (c >= 0x41 && c <= 0x5a) ||
         (c >= 0x61 && c <= 0x7a) ||
         (c >= 0x30 && c <= 0x39) ||
         c == 0x2b ||
@@ -249,11 +257,15 @@ String decryptNip44(String payload, List<int> conversationKey) {
 /// Client shortcut: encrypts [text] from [privateKeyHex] to
 /// [publicKeyHex], deriving the conversation key first.
 String encryptForNip44(
-        String text, String privateKeyHex, String publicKeyHex) =>
-    encryptNip44(text, conversationKeyNip44(privateKeyHex, publicKeyHex));
+  String text,
+  String privateKeyHex,
+  String publicKeyHex,
+) => encryptNip44(text, conversationKeyNip44(privateKeyHex, publicKeyHex));
 
 /// Client shortcut: decrypts a [payload] sent by
 /// [publicKeyHex] to the owner of [privateKeyHex].
 String decryptFromNip44(
-        String payload, String privateKeyHex, String publicKeyHex) =>
-    decryptNip44(payload, conversationKeyNip44(privateKeyHex, publicKeyHex));
+  String payload,
+  String privateKeyHex,
+  String publicKeyHex,
+) => decryptNip44(payload, conversationKeyNip44(privateKeyHex, publicKeyHex));

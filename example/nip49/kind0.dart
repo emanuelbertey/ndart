@@ -32,10 +32,7 @@ void main() {
   // Encrypt the raw 32-byte private key. logN 16 is the
   // default (64 MiB of scrypt work); the security byte 2
   // means no record is kept of how the key was handled.
-  final backup = encryptPrivateKeyNip49(
-    hexToBytes(keys.privateKey),
-    password,
-  );
+  final backup = encryptPrivateKeyNip49(hexToBytes(keys.privateKey), password);
   print('ncryptsec prefix: ${backup.substring(0, 9)}');
   print('ncryptsec length: ${backup.length}');
 

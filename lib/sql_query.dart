@@ -32,20 +32,23 @@ const maxKindBranches = 128;
 class SqlQuery {
   /// Creates the translation; see the fields for what each
   /// variant is for. [where] and [params] are the full filter.
-  SqlQuery(this.where, this.params,
-      {this.relevance,
-      this.relevanceParams = const [],
-      this.matchFts,
-      this.terms = const [],
-      this.whereWithoutSearch = '1',
-      this.paramsWithoutSearch = const [],
-      this.tagLetters = const [],
-      this.whereWithoutTags = '1',
-      this.paramsWithoutTags = const [],
-      this.kindBranches = const [],
-      this.whereWithoutKinds = '1',
-      this.paramsWithoutKinds = const [],
-      this.exactAuthors = false});
+  SqlQuery(
+    this.where,
+    this.params, {
+    this.relevance,
+    this.relevanceParams = const [],
+    this.matchFts,
+    this.terms = const [],
+    this.whereWithoutSearch = '1',
+    this.paramsWithoutSearch = const [],
+    this.tagLetters = const [],
+    this.whereWithoutTags = '1',
+    this.paramsWithoutTags = const [],
+    this.kindBranches = const [],
+    this.whereWithoutKinds = '1',
+    this.paramsWithoutKinds = const [],
+    this.exactAuthors = false,
+  });
 
   /// Condition without the WHERE keyword; `0` if nothing can
   /// match.
@@ -176,8 +179,12 @@ class SqlQuery {
 /// Adds the ids/authors condition to [cond]/[params] and
 /// returns whether [values] is non-empty and all exact
 /// hex64 (the `exactAuthors` signal of [SqlQuery]).
-bool _prefixes(List<String> cond, List<Object?> params, String column,
-    List<String> values) {
+bool _prefixes(
+  List<String> cond,
+  List<Object?> params,
+  String column,
+  List<String> values,
+) {
   if (values.isEmpty) {
     cond.add('0');
     return false;
@@ -268,7 +275,7 @@ SqlQuery filterToSql(Filter f, {int? nowSeconds}) {
   // kind/author/tag/count shapes were
   // unchanged within noise).
   final cond = <String>[
-    '(+events.expiration IS NULL OR events.expiration >= ?)'
+    '(+events.expiration IS NULL OR events.expiration >= ?)',
   ];
   final params = <Object?>[now];
   if (f.ids != null) _prefixes(cond, params, 'id', f.ids!);
@@ -309,10 +316,8 @@ SqlQuery filterToSql(Filter f, {int? nowSeconds}) {
   final paramsWithoutTags = List<Object?>.of(params);
   final tagLetters =
       f.tagFilters.isNotEmpty && f.tagFilters.values.every((v) => v.isNotEmpty)
-          ? [
-              for (final e in f.tagFilters.entries) (e.key, e.value),
-            ]
-          : const <(String, List<String>)>[];
+      ? [for (final e in f.tagFilters.entries) (e.key, e.value)]
+      : const <(String, List<String>)>[];
   for (final tag in f.tagFilters.entries) {
     if (tag.value.isEmpty) {
       cond.add('0');
@@ -322,7 +327,8 @@ SqlQuery filterToSql(Filter f, {int? nowSeconds}) {
     // IN over the (name, value, event_id) index: SQLite
     // enters through the matching tags instead of scanning
     // events probing EXISTS.
-    final tagCondition = 'id IN (SELECT event_id FROM event_tags WHERE '
+    final tagCondition =
+        'id IN (SELECT event_id FROM event_tags WHERE '
         'name = ? AND value IN (${_placeholders(tag.value.length)}))';
     cond.add(tagCondition);
     params.add(tag.key);
@@ -354,10 +360,12 @@ SqlQuery filterToSql(Filter f, {int? nowSeconds}) {
   // Without tag letters (or without kinds) the variant
   // holds the same conditions as the full one at this
   // point, so its string is the same object, not a re-join.
-  final baseWithoutTags =
-      f.tagFilters.isEmpty ? whereWithoutSearch : condWithoutTags.join(' AND ');
-  final baseWithoutKinds =
-      f.kinds == null ? whereWithoutSearch : condWithoutKinds.join(' AND ');
+  final baseWithoutTags = f.tagFilters.isEmpty
+      ? whereWithoutSearch
+      : condWithoutTags.join(' AND ');
+  final baseWithoutKinds = f.kinds == null
+      ? whereWithoutSearch
+      : condWithoutKinds.join(' AND ');
   final paramsWithoutSearch = List<Object?>.of(params);
   String? matchFts;
   if (terms.isNotEmpty) {
@@ -379,31 +387,36 @@ SqlQuery filterToSql(Filter f, {int? nowSeconds}) {
   // No terms, no suffix: concatenating '' would still copy
   // each variant string.
   final likeSuffix = " AND events.content LIKE ? ESCAPE '\\'" * terms.length;
-  const relevanceTerm = '(length(events.content) - '
+  const relevanceTerm =
+      '(length(events.content) - '
       'length(replace(lower(events.content), ?, \'\')))';
   final relevance = terms.isEmpty
       ? null
       : relevanceTerm + ' + $relevanceTerm' * (terms.length - 1);
   return SqlQuery(
-      terms.isEmpty ? whereWithoutSearch : whereWithoutSearch + likeSuffix,
-      params,
-      relevance: relevance,
-      relevanceParams: terms,
-      terms: terms,
-      whereWithoutSearch: whereWithoutSearch,
-      paramsWithoutSearch: paramsWithoutSearch,
-      tagLetters: tagLetters,
-      whereWithoutTags:
-          terms.isEmpty ? baseWithoutTags : baseWithoutTags + likeSuffix,
-      paramsWithoutTags: paramsWithoutTags,
-      kindBranches: f.kinds != null &&
-              f.kinds!.length >= 2 &&
-              f.kinds!.length <= maxKindBranches
-          ? f.kinds!
-          : const [],
-      whereWithoutKinds:
-          terms.isEmpty ? baseWithoutKinds : baseWithoutKinds + likeSuffix,
-      paramsWithoutKinds: paramsWithoutKinds,
-      exactAuthors: f.ids == null && exactAuthors,
-      matchFts: matchFts);
+    terms.isEmpty ? whereWithoutSearch : whereWithoutSearch + likeSuffix,
+    params,
+    relevance: relevance,
+    relevanceParams: terms,
+    terms: terms,
+    whereWithoutSearch: whereWithoutSearch,
+    paramsWithoutSearch: paramsWithoutSearch,
+    tagLetters: tagLetters,
+    whereWithoutTags: terms.isEmpty
+        ? baseWithoutTags
+        : baseWithoutTags + likeSuffix,
+    paramsWithoutTags: paramsWithoutTags,
+    kindBranches:
+        f.kinds != null &&
+            f.kinds!.length >= 2 &&
+            f.kinds!.length <= maxKindBranches
+        ? f.kinds!
+        : const [],
+    whereWithoutKinds: terms.isEmpty
+        ? baseWithoutKinds
+        : baseWithoutKinds + likeSuffix,
+    paramsWithoutKinds: paramsWithoutKinds,
+    exactAuthors: f.ids == null && exactAuthors,
+    matchFts: matchFts,
+  );
 }

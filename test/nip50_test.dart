@@ -1,7 +1,7 @@
-/// NIP-50 test over WebSocket: `search` filters by content
-/// (all terms, case-insensitive), sorts by relevance,
-/// combines with kinds/author, live broadcast respects the search,
-/// mistyped search gives CLOSED and NIP-11 declares 50.
+// NIP-50 test over WebSocket: `search` filters by content
+// (all terms, case-insensitive), sorts by relevance,
+// combines with kinds/author, live broadcast respects the search,
+// mistyped search gives CLOSED and NIP-11 declares 50.
 import 'dart:convert';
 import 'dart:io';
 
@@ -48,15 +48,33 @@ void main() {
     // Explicit createdAt: at equal relevance the newest wins,
     // without depending on the second the test runs in.
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final note = Event.create(ana,
-        kind: 1, content: 'el mate amargo', createdAt: now - 30);
+    final note = Event.create(
+      ana,
+      kind: 1,
+      content: 'el mate amargo',
+      createdAt: now - 30,
+    );
     await publish(note);
-    await publish(Event.create(ana,
-        kind: 1, content: 'mate mate mate', createdAt: now - 20));
-    await publish(Event.create(ana,
-        kind: 1, content: 'café con leche', createdAt: now - 10));
+    await publish(
+      Event.create(
+        ana,
+        kind: 1,
+        content: 'mate mate mate',
+        createdAt: now - 20,
+      ),
+    );
+    await publish(
+      Event.create(
+        ana,
+        kind: 1,
+        content: 'café con leche',
+        createdAt: now - 10,
+      ),
+    );
     // Valid NIP-25 reaction (e/p) whose content is also searched.
-    await publish(Event.create(ana,
+    await publish(
+      Event.create(
+        ana,
         kind: 7,
         content: 'mate',
         tags: [
@@ -64,20 +82,26 @@ void main() {
           ['p', ana.publicKey],
           ['k', '1'],
         ],
-        createdAt: now));
+        createdAt: now,
+      ),
+    );
 
     // Relevance: more occurrences first; kind 7 also gets in.
-    expect(await search({'search': 'MATE'}),
-        ['mate mate mate', 'mate', 'el mate amargo']);
+    expect(await search({'search': 'MATE'}), [
+      'mate mate mate',
+      'mate',
+      'el mate amargo',
+    ]);
     // All terms (AND), case-insensitive.
     expect(await search({'search': 'mate amargo'}), ['el mate amargo']);
     // Combines with kinds and unknown extension ignored.
     expect(
-        await search({
-          'kinds': [1],
-          'search': 'include:spam mate'
-        }),
-        ['mate mate mate', 'el mate amargo']);
+      await search({
+        'kinds': [1],
+        'search': 'include:spam mate',
+      }),
+      ['mate mate mate', 'el mate amargo'],
+    );
     expect(await search({'search': 'inexistente'}), isEmpty);
     // LIKE wildcards are literal, not pattern.
     expect(await search({'search': '%'}), isEmpty);
@@ -86,7 +110,7 @@ void main() {
     client.send([
       'REQ',
       'malo',
-      {'search': 42}
+      {'search': 42},
     ]);
     final closed = await client.next();
     expect(closed[0], 'CLOSED');
@@ -95,7 +119,7 @@ void main() {
     client.send([
       'REQ',
       'vivo',
-      {'search': 'tereré'}
+      {'search': 'tereré'},
     ]);
     expect((await client.next())[0], 'EOSE');
     await publish(Event.create(ana, kind: 1, content: 'sin eso'));

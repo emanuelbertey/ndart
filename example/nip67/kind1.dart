@@ -35,24 +35,32 @@ void main() {
 
   // The REQ on the wire, and the EOSE hints for the three
   // cases: more left, auth could reveal more, all sent.
-  print(jsonEncode([
-    'REQ',
-    's1',
-    {'kinds': filtro.kinds, 'limit': filtro.limit},
-  ]));
-  print(jsonEncode([
-    'EOSE',
-    's1',
-    ['more']
-  ]));
-  print(jsonEncode([
-    'EOSE',
-    's1',
-    ['auth']
-  ]));
-  print(jsonEncode([
-    'EOSE',
-    's1',
-    ['finish']
-  ]));
+  print(
+    jsonEncode([
+      'REQ',
+      's1',
+      {'kinds': filtro.kinds, 'limit': filtro.limit},
+    ]),
+  );
+  print(
+    jsonEncode([
+      'EOSE',
+      's1',
+      ['more'],
+    ]),
+  );
+  print(
+    jsonEncode([
+      'EOSE',
+      's1',
+      ['auth'],
+    ]),
+  );
+  print(
+    jsonEncode([
+      'EOSE',
+      's1',
+      ['finish'],
+    ]),
+  );
 }

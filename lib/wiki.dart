@@ -105,9 +105,9 @@ String? invalidWikiReason(Event event) {
     return null;
   }
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
   String invalid(String detail) => 'invalid: $detail (NIP-54)';
 
   // Single normalized `d` on article and redirect; the 818
@@ -120,8 +120,10 @@ String? invalidWikiReason(Event event) {
     }
     ownD = ds.single[1];
     if (ownD.isEmpty || ownD != normalizeDTagWiki(ownD)) {
-      return invalid('tag d de wiki no está normalizado: '
-          '"$ownD" debería ser "${normalizeDTagWiki(ownD)}"');
+      return invalid(
+        'tag d de wiki no está normalizado: '
+        '"$ownD" debería ser "${normalizeDTagWiki(ownD)}"',
+      );
     }
   }
 
@@ -136,8 +138,10 @@ String? invalidWikiReason(Event event) {
       }
       if (found.isNotEmpty &&
           (found.single.length != 2 || found.single[1].trim().isEmpty)) {
-        return invalid('tag $name vacío o con elementos de más '
-            'en artículo wiki');
+        return invalid(
+          'tag $name vacío o con elementos de más '
+          'en artículo wiki',
+        );
       }
     }
     // Reference to the original: at most one `a` and one `e`,
@@ -145,8 +149,10 @@ String? invalidWikiReason(Event event) {
     final aTags = tags('a');
     final eTags = tags('e');
     if (aTags.length > 1 || eTags.length > 1) {
-      return invalid('artículo wiki con más de una referencia '
-          'a/e al original');
+      return invalid(
+        'artículo wiki con más de una referencia '
+        'a/e al original',
+      );
     }
     String? markerA;
     if (aTags.isNotEmpty) {
@@ -156,8 +162,10 @@ String? invalidWikiReason(Event event) {
           tag.length > 4 ||
           coordinate == null ||
           (tag.length >= 3 && !_isValidHint(tag[2]))) {
-        return invalid('referencia a de wiki debe ser coordenada '
-            '30818:<pubkey>:<d> con relay hint ws(s) opcional');
+        return invalid(
+          'referencia a de wiki debe ser coordenada '
+          '30818:<pubkey>:<d> con relay hint ws(s) opcional',
+        );
       }
       if (coordinate.$1 == event.pubkey && coordinate.$2 == ownD) {
         return invalid('artículo wiki que se referencia a sí mismo');
@@ -171,20 +179,26 @@ String? invalidWikiReason(Event event) {
           tag.length > 4 ||
           !_hex64.hasMatch(tag[1]) ||
           (tag.length >= 3 && !_isValidHint(tag[2]))) {
-        return invalid('referencia e de wiki debe ser id hex64 '
-            'con relay hint ws(s) opcional');
+        return invalid(
+          'referencia e de wiki debe ser id hex64 '
+          'con relay hint ws(s) opcional',
+        );
       }
       markerE = tag.length == 4 ? tag[3] : null;
     }
     for (final marker in [markerA, markerE]) {
       if (marker != null && marker != 'fork' && marker != 'defer') {
-        return invalid('marcador de wiki debe ser fork o defer: '
-            '$marker');
+        return invalid(
+          'marcador de wiki debe ser fork o defer: '
+          '$marker',
+        );
       }
     }
     if (markerA != markerE) {
-      return invalid('fork/defer de wiki va en el tag a y en el '
-          'tag e a la vez, con el mismo marcador');
+      return invalid(
+        'fork/defer de wiki va en el tag a y en el '
+        'tag e a la vez, con el mismo marcador',
+      );
     }
     return null;
   }
@@ -192,8 +206,10 @@ String? invalidWikiReason(Event event) {
   if (event.kind == kindRedirectWiki) {
     final aTags = tags('a');
     if (aTags.length != 1) {
-      return invalid('redirect wiki exige exactamente un tag a '
-          'al artículo destino');
+      return invalid(
+        'redirect wiki exige exactamente un tag a '
+        'al artículo destino',
+      );
     }
     final tag = aTags.single;
     final coordinate = tag.length >= 2 ? _wikiCoordinate(tag[1]) : null;
@@ -201,12 +217,16 @@ String? invalidWikiReason(Event event) {
         tag.length > 3 ||
         coordinate == null ||
         (tag.length == 3 && !_isValidHint(tag[2]))) {
-      return invalid('redirect wiki debe apuntar a coordenada '
-          '30818:<pubkey>:<d> con relay hint ws(s) opcional');
+      return invalid(
+        'redirect wiki debe apuntar a coordenada '
+        '30818:<pubkey>:<d> con relay hint ws(s) opcional',
+      );
     }
     if (coordinate.$2 == ownD) {
-      return invalid('redirect wiki a su propio tema ($ownD) '
-          'es un loop');
+      return invalid(
+        'redirect wiki a su propio tema ($ownD) '
+        'es un loop',
+      );
     }
     return null;
   }
@@ -215,8 +235,10 @@ String? invalidWikiReason(Event event) {
   // and optional base.
   final aTags = tags('a');
   if (aTags.length != 1) {
-    return invalid('merge wiki exige exactamente un tag a al '
-        'artículo que se quiere modificar');
+    return invalid(
+      'merge wiki exige exactamente un tag a al '
+      'artículo que se quiere modificar',
+    );
   }
   final tagA = aTags.single;
   final coordinate = tagA.length >= 2 ? _wikiCoordinate(tagA[1]) : null;
@@ -224,8 +246,10 @@ String? invalidWikiReason(Event event) {
       tagA.length > 3 ||
       coordinate == null ||
       (tagA.length == 3 && !_isValidHint(tagA[2]))) {
-    return invalid('tag a de merge wiki debe ser coordenada '
-        '30818:<pubkey>:<d> con relay hint ws(s) opcional');
+    return invalid(
+      'tag a de merge wiki debe ser coordenada '
+      '30818:<pubkey>:<d> con relay hint ws(s) opcional',
+    );
   }
   final ps = tags('p');
   if (ps.length != 1 ||
@@ -233,12 +257,16 @@ String? invalidWikiReason(Event event) {
       ps.single.length > 3 ||
       !_hex64.hasMatch(ps.single[1]) ||
       (ps.single.length == 3 && !_isValidHint(ps.single[2]))) {
-    return invalid('merge wiki exige exactamente un tag p al '
-        'autor destino, con relay hint ws(s) opcional');
+    return invalid(
+      'merge wiki exige exactamente un tag p al '
+      'autor destino, con relay hint ws(s) opcional',
+    );
   }
   if (ps.single[1] != coordinate.$1) {
-    return invalid('tag p de merge wiki no es el autor de la '
-        'coordenada destino');
+    return invalid(
+      'tag p de merge wiki no es el autor de la '
+      'coordenada destino',
+    );
   }
   String? source;
   String? base;
@@ -247,8 +275,10 @@ String? invalidWikiReason(Event event) {
         tag.length > 4 ||
         !_hex64.hasMatch(tag[1]) ||
         (tag.length >= 3 && !_isValidHint(tag[2]))) {
-      return invalid('tag e de merge wiki debe ser id hex64 con '
-          'relay hint ws(s) opcional');
+      return invalid(
+        'tag e de merge wiki debe ser id hex64 con '
+        'relay hint ws(s) opcional',
+      );
     }
     final marker = tag.length == 4 ? tag[3] : null;
     if (marker == 'source') {
@@ -262,13 +292,17 @@ String? invalidWikiReason(Event event) {
       }
       base = tag[1];
     } else {
-      return invalid('marcador e de merge wiki debe ser source: '
-          '$marker');
+      return invalid(
+        'marcador e de merge wiki debe ser source: '
+        '$marker',
+      );
     }
   }
   if (source == null) {
-    return invalid('merge wiki sin tag e con marcador source '
-        '(la versión a mergear)');
+    return invalid(
+      'merge wiki sin tag e con marcador source '
+      '(la versión a mergear)',
+    );
   }
   if (source == base) {
     return invalid('merge wiki con source igual a la versión base');

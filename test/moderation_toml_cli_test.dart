@@ -92,8 +92,9 @@ banlist = "banlist.txt"
     });
 
     test('[policy] banlist spelling and spanish key alias', () async {
-      await File('${dir.path}/baneados.txt')
-          .writeAsString('${encodeNpub(_hexA)}\n$_hexB\n');
+      await File(
+        '${dir.path}/baneados.txt',
+      ).writeAsString('${encodeNpub(_hexA)}\n$_hexB\n');
       var (c, notices) = await load('''
 [policy]
 banlist = "baneados.txt"
@@ -207,7 +208,9 @@ banlist = 42
       // Same database the relay reads: management sees it.
       final store = SqliteStore.open(dbPath);
       expect(
-          Management(store.db, store.prepared).has('banpubkey', _hexA), isTrue);
+        Management(store.db, store.prepared).has('banpubkey', _hexA),
+        isTrue,
+      );
       store.close();
 
       (code, output) = cli(['unban', _hexA, dbPath]);

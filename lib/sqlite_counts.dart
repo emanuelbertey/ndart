@@ -26,9 +26,12 @@ class SqliteCounts {
   /// Creates the counter over the prepared statements and
   /// privacy gates; [config] defaults to the relay-wide
   /// configuration.
-  SqliteCounts(this._prepared, this._gates, this._purgeExpired,
-      [RelayConfig? config])
-      : config = config ?? RelayConfig.current;
+  SqliteCounts(
+    this._prepared,
+    this._gates,
+    this._purgeExpired, [
+    RelayConfig? config,
+  ]) : config = config ?? RelayConfig.current;
 
   /// The relay configuration; its count-cache budget
   /// (counts_mb) bounds this cache, with LRU eviction by
@@ -74,18 +77,22 @@ class SqliteCounts {
   /// private NIP-29 groups to hide. Repeating the same count
   /// with no writes in between is served from a cache that any
   /// database write invalidates.
-  int count(List<Filter> filters,
-      {Set<String> authenticated = const {},
-      Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {}}) {
+  int count(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) {
     // One purge batch; the count filters expiration in SQL
     // anyway (sql_query.dart).
     _purgeExpired(null, expiredPurgeBatch);
     if (filters.isEmpty) return 0;
-    final k = _countKey(filters,
-        authenticated: authenticated,
-        hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata);
+    final k = _countKey(
+      filters,
+      authenticated: authenticated,
+      hideGroups: hideGroups,
+      hideGroupMetadata: hideGroupMetadata,
+    );
     var (changes, version) = _prepared.generation();
     final cached = _countsCache[k.key];
     if (cached != null && cached.$1 == changes && cached.$2 == version) {
@@ -99,11 +106,14 @@ class SqliteCounts {
     // same value the small path reads after materializing
     // inside _countKey. Only this connection's own temp
     // writes can have moved it; the purge already ran.
-    final t = k.translation ??
-        _translate(filters,
-            authenticated: authenticated,
-            hideGroups: hideGroups,
-            hideGroupMetadata: hideGroupMetadata);
+    final t =
+        k.translation ??
+        _translate(
+          filters,
+          authenticated: authenticated,
+          hideGroups: hideGroups,
+          hideGroupMetadata: hideGroupMetadata,
+        );
     if (k.translation == null) {
       (changes, version) = _prepared.generation();
     }
@@ -112,8 +122,12 @@ class SqliteCounts {
     final gateParams = t.gateParams;
     final groupGate = t.groupGate;
     final groupGateParams = t.groupGateParams;
-    final (where, whereParams, branches) =
-        _whereForFilters(filters, queries, gate, gateParams);
+    final (where, whereParams, branches) = _whereForFilters(
+      filters,
+      queries,
+      gate,
+      gateParams,
+    );
     // With every filter by rest, one UNION branch per
     // filter: the OR between branches scanned the table
     // probing each branch per row (10 kinds[7] + common #t
@@ -124,27 +138,24 @@ class SqliteCounts {
     // its ids.
     final countValue = branches == null
         ? _prepared.selectPrepared(
-            'SELECT COUNT(*) AS c FROM '
-            '${_countFrom(filters, queries, gate, (changes, version))} '
-            'WHERE ($where) AND $gate AND $groupGate',
-            [
-                ...whereParams,
-                ...gateParams,
-                ...groupGateParams,
-              ]).first['c'] as int
+                'SELECT COUNT(*) AS c FROM '
+                '${_countFrom(filters, queries, gate, (changes, version))} '
+                'WHERE ($where) AND $gate AND $groupGate',
+                [...whereParams, ...gateParams, ...groupGateParams],
+              ).first['c']
+              as int
         : _prepared.selectPrepared(
-            'SELECT COUNT(*) AS c FROM (${[
-              for (final branch in branches)
-                'SELECT id FROM events WHERE (${branch.$1}) '
-                    'AND $gate AND $groupGate',
-            ].join(' UNION ')})',
-            [
-                for (final branch in branches) ...[
-                  ...branch.$2,
-                  ...gateParams,
-                  ...groupGateParams,
+                'SELECT COUNT(*) AS c FROM (${[for (final branch in branches) 'SELECT id FROM events WHERE (${branch.$1}) '
+                      'AND $gate AND $groupGate'].join(' UNION ')})',
+                [
+                  for (final branch in branches) ...[
+                    ...branch.$2,
+                    ...gateParams,
+                    ...groupGateParams,
+                  ],
                 ],
-              ]).first['c'] as int;
+              ).first['c']
+              as int;
     _countsCache.save(k.key, (changes, version, countValue));
     return countValue;
   }
@@ -212,8 +223,12 @@ class SqliteCounts {
   /// ~9,785 -> ~2,672, against ~1,111 for the
   /// single-filter count already forced (before/after
   /// binaries alternated x3, sink identical).
-  String _countFrom(List<Filter> filters, List<SqlQuery> queries, String gate,
-      (int, int)? generation) {
+  String _countFrom(
+    List<Filter> filters,
+    List<SqlQuery> queries,
+    String gate,
+    (int, int)? generation,
+  ) {
     if (gate == '0') return 'events';
     final kinds = <int>{};
     for (var i = 0; i < filters.length; i++) {
@@ -231,12 +246,13 @@ class SqliteCounts {
     }
     final kindList = kinds.toList();
     final kindRows = _prepared.boundedCount(
-        'SELECT count(*) AS c FROM (SELECT 1 FROM events '
-        'INDEXED BY idx_events_kind_created WHERE kind IN '
-        '(${List.filled(kindList.length, '?').join(', ')}) '
-        'LIMIT $_kindCountCap)',
-        kindList,
-        generation: generation);
+      'SELECT count(*) AS c FROM (SELECT 1 FROM events '
+      'INDEXED BY idx_events_kind_created WHERE kind IN '
+      '(${List.filled(kindList.length, '?').join(', ')}) '
+      'LIMIT $_kindCountCap)',
+      kindList,
+      generation: generation,
+    );
     return kindRows >= _kindCountCap
         ? 'events INDEXED BY idx_events_pubkey_created'
         : 'events';
@@ -251,16 +267,20 @@ class SqliteCounts {
   /// in [count]: an expired batch deleted here moves
   /// total_changes, so a cached count that included
   /// just-expired events can never match afterwards.
-  int? cachedCount(List<Filter> filters,
-      {Set<String> authenticated = const {},
-      Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {}}) {
+  int? cachedCount(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) {
     _purgeExpired(null, expiredPurgeBatch);
     if (filters.isEmpty) return 0;
-    final k = _countKey(filters,
-        authenticated: authenticated,
-        hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata);
+    final k = _countKey(
+      filters,
+      authenticated: authenticated,
+      hideGroups: hideGroups,
+      hideGroupMetadata: hideGroupMetadata,
+    );
     final (changes, version) = _prepared.generation();
     final cached = _countsCache[k.key];
     if (cached != null && cached.$1 == changes && cached.$2 == version) {
@@ -324,25 +344,31 @@ class SqliteCounts {
       String gate,
       List<Object?> gateParams,
       String groupGate,
-      List<Object?> groupGateParams
-    })? translation
-  }) _countKey(List<Filter> filters,
-      {required Set<String> authenticated,
-      required Set<String> hideGroups,
-      required Set<String> hideGroupMetadata}) {
+      List<Object?> groupGateParams,
+    })?
+    translation,
+  })
+  _countKey(
+    List<Filter> filters, {
+    required Set<String> authenticated,
+    required Set<String> hideGroups,
+    required Set<String> hideGroupMetadata,
+  }) {
     if (_isBigCount(filters, authenticated)) {
       return (
         key: _BigCountKey(
-            bigHotCacheKey(
-                filters, authenticated, hideGroups, hideGroupMetadata),
-            DateTime.now().millisecondsSinceEpoch ~/ 1000),
+          bigHotCacheKey(filters, authenticated, hideGroups, hideGroupMetadata),
+          DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        ),
         translation: null,
       );
     }
-    final t = _translate(filters,
-        authenticated: authenticated,
-        hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata);
+    final t = _translate(
+      filters,
+      authenticated: authenticated,
+      hideGroups: hideGroups,
+      hideGroupMetadata: hideGroupMetadata,
+    );
     final (orWhere, params) = orWhereOfQueries(t.queries);
     Object hiddenKey(Set<String> xs) =>
         xs.length <= 1 ? xs.toList() : gateSetToken(xs);
@@ -370,7 +396,8 @@ class SqliteCounts {
     if (values > 32) return true;
     for (final f in filters) {
       if ((f.search?.length ?? 0) > 2048) return true;
-      values += (f.ids?.length ?? 0) +
+      values +=
+          (f.ids?.length ?? 0) +
           (f.authors?.length ?? 0) +
           (f.kinds?.length ?? 0);
       for (final v in f.tagFilters.values) {
@@ -389,21 +416,28 @@ class SqliteCounts {
     String gate,
     List<Object?> gateParams,
     String groupGate,
-    List<Object?> groupGateParams
-  }) _translate(List<Filter> filters,
-      {required Set<String> authenticated,
-      required Set<String> hideGroups,
-      required Set<String> hideGroupMetadata}) {
+    List<Object?> groupGateParams,
+  })
+  _translate(
+    List<Filter> filters, {
+    required Set<String> authenticated,
+    required Set<String> hideGroups,
+    required Set<String> hideGroupMetadata,
+  }) {
     final queries = [for (final f in filters) filterToSql(f)];
     // The gate ANDs outside the OR of filters, so it can
     // narrow by the union of kinds only when every filter
     // names its kinds (sqlite_gates.dart, privateGate).
-    final (gate, gateParams) = _gates.privateGate(authenticated,
-        kinds: filters.every((f) => f.kinds != null)
-            ? [for (final f in filters) ...f.kinds!]
-            : null);
-    final (groupGate, groupGateParams) =
-        _gates.groupsGate(hideGroups, hideGroupMetadata);
+    final (gate, gateParams) = _gates.privateGate(
+      authenticated,
+      kinds: filters.every((f) => f.kinds != null)
+          ? [for (final f in filters) ...f.kinds!]
+          : null,
+    );
+    final (groupGate, groupGateParams) = _gates.groupsGate(
+      hideGroups,
+      hideGroupMetadata,
+    );
     return (
       queries: queries,
       gate: gate,
@@ -425,10 +459,11 @@ class SqliteCounts {
   /// EVERY filter goes by rest (to count by UNION, see
   /// [count]); null when any filter uses its usual where.
   (String, List<Object?>, List<(String, List<Object?>)>?) _whereForFilters(
-      List<Filter> filters,
-      List<SqlQuery> queries,
-      String gate,
-      List<Object?> gateParams) {
+    List<Filter> filters,
+    List<SqlQuery> queries,
+    String gate,
+    List<Object?> gateParams,
+  ) {
     final parts = <String>[];
     final params = <Object?>[];
     final branches = <(String, List<Object?>)>[];
@@ -445,8 +480,10 @@ class SqliteCounts {
         params.addAll(queries[i].params);
       } else {
         allByRest = false;
-        parts.add('(${queries[i].where} AND events.rowid IN '
-            '(SELECT rowid FROM events_fts WHERE events_fts MATCH ?))');
+        parts.add(
+          '(${queries[i].where} AND events.rowid IN '
+          '(SELECT rowid FROM events_fts WHERE events_fts MATCH ?))',
+        );
         params
           ..addAll(queries[i].params)
           ..add(queries[i].matchFts);
@@ -478,7 +515,11 @@ class SqliteCounts {
   /// (rest also common) keeps the usual where, which
   /// already touches only matches.
   (String, List<Object?>)? _whereByRest(
-      Filter filter, SqlQuery sqlQuery, String gate, List<Object?> gateParams) {
+    Filter filter,
+    SqlQuery sqlQuery,
+    String gate,
+    List<Object?> gateParams,
+  ) {
     if (sqlQuery.terms.isNotEmpty || sqlQuery.tagLetters.isEmpty) {
       return null;
     }
@@ -490,10 +531,12 @@ class SqliteCounts {
     final cond = [sqlQuery.whereWithoutTags];
     final params = [...sqlQuery.paramsWithoutTags];
     for (final letter in sqlQuery.tagLetters) {
-      cond.add('EXISTS (SELECT 1 FROM event_tags WHERE '
-          'event_tags.event_id = events.id AND event_tags.name = ? '
-          'AND event_tags.value IN '
-          '(${List.filled(letter.$2.length, '?').join(', ')}))');
+      cond.add(
+        'EXISTS (SELECT 1 FROM event_tags WHERE '
+        'event_tags.event_id = events.id AND event_tags.name = ? '
+        'AND event_tags.value IN '
+        '(${List.filled(letter.$2.length, '?').join(', ')}))',
+      );
       params.add(letter.$1);
       params.addAll(letter.$2);
     }
@@ -507,14 +550,18 @@ class SqliteCounts {
   /// existence check with LIMIT 1, not a count, so an
   /// anonymous REQ can be told that authenticating might
   /// reveal more.
-  bool hasAuthHidden(List<Filter> filters,
-      {Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {}}) {
+  bool hasAuthHidden(
+    List<Filter> filters, {
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) {
     if (filters.isEmpty) return false;
     final queries = [for (final f in filters) filterToSql(f)];
     final (orWhere, params) = orWhereOfQueries(queries);
-    final (groupGate, groupGateParams) =
-        _gates.groupsGate(hideGroups, hideGroupMetadata);
+    final (groupGate, groupGateParams) = _gates.groupsGate(
+      hideGroups,
+      hideGroupMetadata,
+    );
     // Hidden = matches but is not served anonymously:
     // legacy DM kind 4 (NIP-04), gift wrap 1059, app data
     // 78/30078 (NIP-78), drafts 31234/1234/10013 (NIP-37) or
@@ -554,12 +601,13 @@ class SqliteCounts {
         ? null
         : drivingLetter(_prepared, single.tagLetters);
     final byTag = driver != null;
-    final others =
-        driver == null ? null : probeOtherLetters(single!.tagLetters, driver);
+    final others = driver == null
+        ? null
+        : probeOtherLetters(single!.tagLetters, driver);
     final from = !byTag
         ? 'events'
         : 'events JOIN event_tags ON event_tags.event_id = events.id'
-            '${others!.joins}';
+              '${others!.joins}';
     // With several filters there is no driving letter
     // (above) and the OR where materialized each tag's ids,
     // just as in count: each filter with a rare rest probes
@@ -569,15 +617,19 @@ class SqliteCounts {
     // enters through the kind index probing the tag, which
     // is the cheap thing here.
     final (whereMulti, multiParams, _) = queries.length > 1
-        ? _whereForFilters(filters, queries,
-            'kind NOT IN (4, 1059, 78, 30078, 31234, 1234, 10013)', const [])
+        ? _whereForFilters(
+            filters,
+            queries,
+            'kind NOT IN (4, 1059, 78, 30078, 31234, 1234, 10013)',
+            const [],
+          )
         : (orWhere, params, null);
     final where = !byTag
         ? '($whereMulti)'
         : '(${single!.whereWithoutTags} AND event_tags.name = ? '
-            'AND event_tags.value IN '
-            '(${List.filled(driver.$2.length, '?').join(', ')}) '
-            'AND ${others!.where})';
+              'AND event_tags.value IN '
+              '(${List.filled(driver.$2.length, '?').join(', ')}) '
+              'AND ${others!.where})';
     final whereParams = !byTag
         ? multiParams
         : [
@@ -616,20 +668,22 @@ class SqliteCounts {
       final fromKind = !byTag
           ? 'events$kindIndex'
           : 'events$kindIndex CROSS JOIN event_tags '
-              'ON event_tags.event_id = events.id${others!.joins}';
+                'ON event_tags.event_id = events.id${others!.joins}';
       return _prepared
           .selectPrepared(
-              'SELECT 1 FROM $fromKind WHERE kind IN '
-              '(4, 1059, 78, 30078, 31234, 1234, 10013) '
-              'AND $where LIMIT 1',
-              whereParams)
+            'SELECT 1 FROM $fromKind WHERE kind IN '
+            '(4, 1059, 78, 30078, 31234, 1234, 10013) '
+            'AND $where LIMIT 1',
+            whereParams,
+          )
           .isNotEmpty;
     }
     return _prepared.selectPrepared(
-        'SELECT 1 FROM $from WHERE $where '
-        'AND (kind IN (4, 1059, 78, 30078, 31234, 1234, 10013) '
-        'OR NOT ($groupGate)) LIMIT 1',
-        [...whereParams, ...groupGateParams]).isNotEmpty;
+      'SELECT 1 FROM $from WHERE $where '
+      'AND (kind IN (4, 1059, 78, 30078, 31234, 1234, 10013) '
+      'OR NOT ($groupGate)) LIMIT 1',
+      [...whereParams, ...groupGateParams],
+    ).isNotEmpty;
   }
 
   /// Total number of stored events, not counting expired
@@ -643,9 +697,11 @@ class SqliteCounts {
     // of the MULTI-INDEX OR (~865 -> ~495 us over 13,000
     // events, an external bench).
     return _prepared.selectPrepared(
-        'SELECT COUNT(*) AS c FROM events WHERE +expiration IS NULL '
-        'OR expiration >= ?',
-        [DateTime.now().millisecondsSinceEpoch ~/ 1000]).first['c'] as int;
+          'SELECT COUNT(*) AS c FROM events WHERE +expiration IS NULL '
+          'OR expiration >= ?',
+          [DateTime.now().millisecondsSinceEpoch ~/ 1000],
+        ).first['c']
+        as int;
   }
 
   /// The (created_at, id) records matching [filter], oldest
@@ -653,23 +709,30 @@ class SqliteCounts {
   /// the handler asks for cap + 1 and rejects when the extra
   /// row arrives, without loading the whole set first. The
   /// same privacy gates as [count] apply.
-  List<(int, String)> records(Filter filter,
-      {required int limit,
-      Set<String> authenticated = const {},
-      Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {}}) {
+  List<(int, String)> records(
+    Filter filter, {
+    required int limit,
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) {
     _purgeExpired(null, expiredPurgeBatch);
     final sqlQuery = filterToSql(filter);
     final (where, whereParams) = orWhereOfQueries([sqlQuery]);
-    final (gate, params) =
-        _gates.privateGate(authenticated, kinds: filter.kinds);
-    final (groupGate, groupGateParams) =
-        _gates.groupsGate(hideGroups, hideGroupMetadata);
+    final (gate, params) = _gates.privateGate(
+      authenticated,
+      kinds: filter.kinds,
+    );
+    final (groupGate, groupGateParams) = _gates.groupsGate(
+      hideGroups,
+      hideGroupMetadata,
+    );
     final byRest = _whereByRest(filter, sqlQuery, gate, params);
     final from = byRest == null
         ? _countFrom([filter], [sqlQuery], gate, null)
         : 'events';
-    final base = 'SELECT created_at, id FROM $from '
+    final base =
+        'SELECT created_at, id FROM $from '
         'WHERE (${byRest?.$1 ?? where}) AND $gate AND $groupGate';
     final baseParams = [
       ...(byRest?.$2 ?? whereParams),
@@ -735,9 +798,10 @@ class SqliteCounts {
     // controls unchanged).
     if (limit > 512) {
       final row = _prepared.selectPrepared(
-          "SELECT group_concat(id, ''), group_concat(created_at, ',') "
-          'FROM ($base LIMIT ?)',
-          [...baseParams, limit + 1]).first;
+        "SELECT group_concat(id, ''), group_concat(created_at, ',') "
+        'FROM ($base LIMIT ?)',
+        [...baseParams, limit + 1],
+      ).first;
       final ids = row.columnAt(0) as String?;
       if (ids == null) return const [];
       final count = ids.length ~/ 64;
@@ -752,8 +816,11 @@ class SqliteCounts {
           // sorting tuples (records_concat.dart). A set
           // whose dates do not scan as plain non-negative
           // integers falls through to the ordered query.
-          final records =
-              recordsFromConcat(ids, row.columnAt(1) as String, count);
+          final records = recordsFromConcat(
+            ids,
+            row.columnAt(1) as String,
+            count,
+          );
           if (records != null) return records;
         }
       } else {
@@ -781,8 +848,9 @@ class SqliteCounts {
     }
     return [
       for (final f in _prepared.selectPrepared(
-          '$base ORDER BY created_at ASC, id ASC LIMIT ?',
-          [...baseParams, limit]))
+        '$base ORDER BY created_at ASC, id ASC LIMIT ?',
+        [...baseParams, limit],
+      ))
         (f.columnAt(0) as int, f.columnAt(1) as String),
     ];
   }

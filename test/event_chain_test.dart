@@ -1,10 +1,10 @@
-/// Bounded EVENT processing chain: the exact duplicate
-/// skips the verification pool and went straight into
-/// the chain uncapped, so flooding expensive duplicates from
-/// many connections accumulated work and retained events without
-/// limit (banco/bench_duplicado_cadena.py). Now
-/// enqueueEvent rejects at the cap and accepts again
-/// when the chain drains, without losing order.
+// Bounded EVENT processing chain: the exact duplicate
+// skips the verification pool and went straight into
+// the chain uncapped, so flooding expensive duplicates from
+// many connections accumulated work and retained events without
+// limit (banco/bench_duplicado_cadena.py). Now
+// enqueueEvent rejects at the cap and accepts again
+// when the chain drains, without losing order.
 import 'dart:async';
 import 'dart:io';
 
@@ -21,10 +21,13 @@ void main() {
     final order = <int>[];
     // Three jobs: the first blocks the chain, the other
     // two wait behind. The fourth does not get in.
-    expect(session.enqueueEvent(() async {
-      await gate.future;
-      order.add(0);
-    }), isTrue);
+    expect(
+      session.enqueueEvent(() async {
+        await gate.future;
+        order.add(0);
+      }),
+      isTrue,
+    );
     expect(session.enqueueEvent(() async => order.add(1)), isTrue);
     expect(session.enqueueEvent(() async => order.add(2)), isTrue);
     expect(session.eventsInChain, 3);
@@ -49,8 +52,7 @@ void main() {
     final session = Session(store, verificationWorkers: 0, eventChainCap: 4);
     final gate = Completer<void>();
     // Two duplicates fill their half (cap 4 ~/ 2).
-    expect(
-        session.enqueueEvent(() => gate.future, isDuplicate: true), isTrue);
+    expect(session.enqueueEvent(() => gate.future, isDuplicate: true), isTrue);
     expect(session.enqueueEvent(() async {}, isDuplicate: true), isTrue);
     expect(session.enqueueEvent(() async {}, isDuplicate: true), isFalse);
     // The other half stays free for new events.

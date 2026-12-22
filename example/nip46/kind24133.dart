@@ -41,8 +41,10 @@ void main() {
   );
 
   print('kind: ${pedido.kind}');
-  print('recipient is the signer: '
-      '${remoteSigningRecipient(pedido) == firmante.publicKey}');
+  print(
+    'recipient is the signer: '
+    '${remoteSigningRecipient(pedido) == firmante.publicKey}',
+  );
   // Null means well formed: NIP-44 payload, one p tag, no leaks.
   print('rejection reason: ${invalidRemoteSigningReason(pedido)}');
   print('filter asks for 24133: ${requestsRemoteSigning([24133])}');

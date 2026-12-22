@@ -31,59 +31,68 @@ void main() {
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // The article being highlighted (NIP-23, kind 30023).
-  final article = Event.create(author,
-      kind: 30023,
-      content: '# Relay\n\nA relay stores signed events and '
-          'serves them to whoever asks by filter.',
-      createdAt: now,
-      tags: [
-        ['d', 'relay'],
-        ['title', 'Relay'],
-      ]);
+  final article = Event.create(
+    author,
+    kind: 30023,
+    content:
+        '# Relay\n\nA relay stores signed events and '
+        'serves them to whoever asks by filter.',
+    createdAt: now,
+    tags: [
+      ['d', 'relay'],
+      ['title', 'Relay'],
+    ],
+  );
 
   // The highlighted portion is the content; `a` and `e`
   // point at the source, `p` credits its author and
   // `context` keeps the surrounding sentence.
-  final highlight = Event.create(reader,
-      kind: kindHighlight,
-      content: 'stores signed events',
-      createdAt: now + 10,
-      tags: [
-        ['a', '30023:${author.publicKey}:relay', 'wss://relay.example.com'],
-        ['e', article.id, 'wss://relay.example.com', author.publicKey],
-        ['p', author.publicKey, 'wss://relay.example.com', 'author'],
-        [
-          'context',
-          'A relay stores signed events and serves them to '
-              'whoever asks by filter.'
-        ],
-      ]);
+  final highlight = Event.create(
+    reader,
+    kind: kindHighlight,
+    content: 'stores signed events',
+    createdAt: now + 10,
+    tags: [
+      ['a', '30023:${author.publicKey}:relay', 'wss://relay.example.com'],
+      ['e', article.id, 'wss://relay.example.com', author.publicKey],
+      ['p', author.publicKey, 'wss://relay.example.com', 'author'],
+      [
+        'context',
+        'A relay stores signed events and serves them to '
+            'whoever asks by filter.',
+      ],
+    ],
+  );
   print('highlight valid: ${invalidHighlightReason(highlight) == null}');
 
   // Quote highlight of a web page: the source `r` is marked
   // `source`, while the URL and the person mentioned in the
   // comment are marked `mention`.
-  final quote = Event.create(reader,
-      kind: kindHighlight,
-      content: 'serves them to whoever asks by filter',
-      createdAt: now + 20,
-      tags: [
-        ['r', 'https://example.com/relay', 'source'],
-        ['r', 'https://example.com/filters', 'mention'],
-        ['p', author.publicKey, '', 'mention'],
-        ['comment', 'this is the part worth reading'],
-      ]);
+  final quote = Event.create(
+    reader,
+    kind: kindHighlight,
+    content: 'serves them to whoever asks by filter',
+    createdAt: now + 20,
+    tags: [
+      ['r', 'https://example.com/relay', 'source'],
+      ['r', 'https://example.com/filters', 'mention'],
+      ['p', author.publicKey, '', 'mention'],
+      ['comment', 'this is the part worth reading'],
+    ],
+  );
   print('quote highlight valid: ${invalidHighlightReason(quote) == null}');
 
   // A comment with no source cites nothing: the relay
   // rejects it, because nothing identifies what was
   // highlighted.
-  final sourceless = Event.create(reader,
-      kind: kindHighlight,
-      content: 'great line',
-      createdAt: now + 30,
-      tags: [
-        ['comment', 'loved this'],
-      ]);
+  final sourceless = Event.create(
+    reader,
+    kind: kindHighlight,
+    content: 'great line',
+    createdAt: now + 30,
+    tags: [
+      ['comment', 'loved this'],
+    ],
+  );
   print('comment without source: ${invalidHighlightReason(sourceless)}');
 }

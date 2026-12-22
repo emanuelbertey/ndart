@@ -36,15 +36,18 @@ final _digits = RegExp(r'^\d+$');
 final _hex = RegExp(r'^[0-9a-fA-F]+$');
 // GitHub user: alphanumeric and single hyphens, not starting
 // or ending with a hyphen, up to 39 characters.
-final _githubUser =
-    RegExp(r'^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$');
+final _githubUser = RegExp(
+  r'^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$',
+);
 final _twitterUser = RegExp(r'^[A-Za-z0-9_]{1,15}$');
 // Mastodon instance[:port]/@user.
 final _mastodonIdentity = RegExp(
-    r'^([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+)(?::(\d{1,5}))?/@([A-Za-z0-9_][A-Za-z0-9_.-]*)$');
+  r'^([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+)(?::(\d{1,5}))?/@([A-Za-z0-9_][A-Za-z0-9_.-]*)$',
+);
 // Bluesky handle: a domain with at least one dot.
 final _blueskyHandle = RegExp(
-    r'^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$');
+  r'^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$',
+);
 final _recordKey = RegExp(r'^[A-Za-z0-9._~-]+$');
 final _telegramChannel = RegExp(r'^[A-Za-z0-9_]{5,32}$');
 // Current Discord user (lowercase, digits, _ and .) or the old
@@ -81,8 +84,10 @@ String? _claimReason(String platform, String identity, String proof) {
       }
     case 'telegram':
       if (!_digits.hasMatch(identity)) {
-        return _invalid('identidad telegram debe ser el id numérico '
-            'de usuario');
+        return _invalid(
+          'identidad telegram debe ser el id numérico '
+          'de usuario',
+        );
       }
       final parts = proof.split('/');
       if (parts.length != 2 ||
@@ -92,8 +97,10 @@ String? _claimReason(String platform, String identity, String proof) {
       }
     case 'bluesky':
       if (!_blueskyHandle.hasMatch(identity)) {
-        return _invalid('identidad bluesky debe ser un handle tipo '
-            'dominio, sin @');
+        return _invalid(
+          'identidad bluesky debe ser un handle tipo '
+          'dominio, sin @',
+        );
       }
       if (!_recordKey.hasMatch(proof)) {
         return _invalid('prueba bluesky debe ser la record key de un post');
@@ -104,8 +111,10 @@ String? _claimReason(String platform, String identity, String proof) {
       }
       final parts = proof.split('/');
       if (parts.length != 3 || parts.any((p) => !_digits.hasMatch(p))) {
-        return _invalid('prueba discord debe ser '
-            '<guild>/<canal>/<mensaje> numéricos');
+        return _invalid(
+          'prueba discord debe ser '
+          '<guild>/<canal>/<mensaje> numéricos',
+        );
       }
     default:
       if (!_noSpaces.hasMatch(identity) || !_noSpaces.hasMatch(proof)) {
@@ -124,15 +133,19 @@ String? _claimReason(String platform, String identity, String proof) {
 String? invalidExternalIdentitiesReason(Event event) {
   if (event.kind != kindExternalIdentities) return null;
   if (event.content.isNotEmpty) {
-    return _invalid('content de kind 10011 debe ir vacío, '
-        'los reclamos van en tags i');
+    return _invalid(
+      'content de kind 10011 debe ir vacío, '
+      'los reclamos van en tags i',
+    );
   }
   final seen = <String>{};
   for (final tag in event.tags) {
     if (tag.isEmpty || tag[0] != 'i') continue;
     if (tag.length < 3) {
-      return _invalid('tag i exige ["i", "<plataforma>:<identidad>", '
-          '"<prueba>"]');
+      return _invalid(
+        'tag i exige ["i", "<plataforma>:<identidad>", '
+        '"<prueba>"]',
+      );
     }
     final cut = tag[1].indexOf(':');
     if (cut <= 0 || cut == tag[1].length - 1) {
@@ -141,8 +154,10 @@ String? invalidExternalIdentitiesReason(Event event) {
     final platform = tag[1].substring(0, cut);
     final identity = tag[1].substring(cut + 1);
     if (!_platform.hasMatch(platform)) {
-      return _invalid('plataforma "$platform" solo admite '
-          'a-z, 0-9 y . _ - /');
+      return _invalid(
+        'plataforma "$platform" solo admite '
+        'a-z, 0-9 y . _ - /',
+      );
     }
     final reason = _claimReason(platform, identity, tag[2]);
     if (reason != null) return reason;

@@ -28,8 +28,10 @@ void main() {
   // Restoring from the stored private key derives the same
   // public key, so the identity survives restarts.
   final restored = NostrKeys.fromPrivateKey(claves.privateKey);
-  print('same identity after restore: '
-      '${restored.publicKey == claves.publicKey}');
+  print(
+    'same identity after restore: '
+    '${restored.publicKey == claves.publicKey}',
+  );
 
   // Sign the profile. Event.create computes the id and
   // BIP-340-signs it with the private key.

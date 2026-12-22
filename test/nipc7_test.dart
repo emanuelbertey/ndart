@@ -1,7 +1,7 @@
-/// NIP-C7 test over WebSocket: kind 9 chat between users,
-/// reply with q tag, kinds[9] history, #q filter (replies
-/// to a parent), #h filter (channel), live broadcast, rejection of
-/// empty kind 9 and malformed q tag, C7 declaration in NIP-11.
+// NIP-C7 test over WebSocket: kind 9 chat between users,
+// reply with q tag, kinds[9] history, #q filter (replies
+// to a parent), #h filter (channel), live broadcast, rejection of
+// empty kind 9 and malformed q tag, C7 declaration in NIP-11.
 import 'dart:convert';
 import 'dart:io';
 
@@ -49,14 +49,19 @@ void main() {
       'chat',
       {
         'kinds': [9],
-        '#h': ['general']
-      }
+        '#h': ['general'],
+      },
     ]);
     expect((await beto.next())[0], 'EOSE');
 
-    final hello = Event.create(keysAna, kind: 9, content: 'hola chat', tags: [
-      ['h', 'general']
-    ]);
+    final hello = Event.create(
+      keysAna,
+      kind: 9,
+      content: 'hola chat',
+      tags: [
+        ['h', 'general'],
+      ],
+    );
     expect((await publish(ana, hello))[2], isTrue);
     final liveReceived = await beto.next();
     expect(liveReceived[0], 'EVENT');
@@ -64,46 +69,59 @@ void main() {
     print('live kind 9: ${(liveReceived[2] as Map)['content']}');
 
     // C7 reply: another kind 9 quoting the parent with q tag.
-    final response = Event.create(keysBeto,
-        kind: 9,
-        content: 'nostr:nevent1ejemplo\nhola ana',
-        tags: [
-          ['h', 'general'],
-          ['q', hello.id, url, keysAna.publicKey],
-        ]);
+    final response = Event.create(
+      keysBeto,
+      kind: 9,
+      content: 'nostr:nevent1ejemplo\nhola ana',
+      tags: [
+        ['h', 'general'],
+        ['q', hello.id, url, keysAna.publicKey],
+      ],
+    );
     // Beto also receives his own message through the subscription;
     // the OK and the EVENT can arrive in any order.
     beto.send(['EVENT', response.toJson()]);
     final messages = [await beto.next(), await beto.next()];
-    expect(messages.any((m) => m[0] == 'OK' && m[2] == true), isTrue,
-        reason: '$messages');
     expect(
-        messages
-            .any((m) => m[0] == 'EVENT' && (m[2] as Map)['id'] == response.id),
-        isTrue,
-        reason: '$messages');
+      messages.any((m) => m[0] == 'OK' && m[2] == true),
+      isTrue,
+      reason: '$messages',
+    );
+    expect(
+      messages.any(
+        (m) => m[0] == 'EVENT' && (m[2] as Map)['id'] == response.id,
+      ),
+      isTrue,
+      reason: '$messages',
+    );
     print('q reply to ${hello.id.substring(0, 8)} accepted and broadcast');
 
     // Another channel does not mix.
-    final other =
-        Event.create(keysAna, kind: 9, content: 'canal privado', tags: [
-      ['h', 'privado']
-    ]);
+    final other = Event.create(
+      keysAna,
+      kind: 9,
+      content: 'canal privado',
+      tags: [
+        ['h', 'privado'],
+      ],
+    );
     expect((await publish(ana, other))[2], isTrue);
 
     // Channel history and replies to a parent by #q.
     final history = await reqUntilEose(ana, 'hist', {
       'kinds': [9],
-      '#h': ['general']
+      '#h': ['general'],
     });
-    expect(history.map((e) => e['content']),
-        containsAll(['hola chat', 'nostr:nevent1ejemplo\nhola ana']));
+    expect(
+      history.map((e) => e['content']),
+      containsAll(['hola chat', 'nostr:nevent1ejemplo\nhola ana']),
+    );
     expect(history.length, 2);
     print('history #h=general: ${history.map((e) => e['content'])}');
 
     final responses = await reqUntilEose(ana, 'resp', {
       'kinds': [9],
-      '#q': [hello.id]
+      '#q': [hello.id],
     });
     expect(responses.map((e) => e['id']), [response.id]);
     print('filter #q -> ${responses.length} reply');
@@ -114,10 +132,14 @@ void main() {
     expect(okEmpty[2], isFalse, reason: '$okEmpty');
     print('empty kind 9 -> $okEmpty');
 
-    final qBad =
-        Event.create(keysAna, kind: 9, content: 'respuesta rota', tags: [
-      ['q', 'no-es-hex']
-    ]);
+    final qBad = Event.create(
+      keysAna,
+      kind: 9,
+      content: 'respuesta rota',
+      tags: [
+        ['q', 'no-es-hex'],
+      ],
+    );
     final okQBad = await publish(ana, qBad);
     expect(okQBad[2], isFalse, reason: '$okQBad');
     print('malformed q tag -> $okQBad');
@@ -125,10 +147,13 @@ void main() {
     // NIP-11: numeric supported_nips without C7, separate extension.
     final http = HttpClient();
     final request = await http.get('127.0.0.1', relay.port, '/');
-    final info =
-        jsonDecode(await (await request.close()).transform(utf8.decoder).join());
-    print('NIP-11 supported_nips: ${info['supported_nips']} '
-        'extensiones: ${info['supported_nip_extensions']}');
+    final info = jsonDecode(
+      await (await request.close()).transform(utf8.decoder).join(),
+    );
+    print(
+      'NIP-11 supported_nips: ${info['supported_nips']} '
+      'extensiones: ${info['supported_nip_extensions']}',
+    );
     expect(info['supported_nip_extensions'], contains('C7'));
 
     await ana.ws.close();

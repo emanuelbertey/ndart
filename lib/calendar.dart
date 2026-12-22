@@ -35,7 +35,8 @@ import 'relay_url.dart';
 bool _isBlank(String value) {
   for (var i = 0; i < value.length; i++) {
     final c = value.codeUnitAt(i);
-    final space = c == 0x20 ||
+    final space =
+        c == 0x20 ||
         (c >= 0x09 && c <= 0x0d) ||
         c == 0x85 ||
         c == 0xa0 ||
@@ -107,7 +108,8 @@ bool _isHttpUrl(String text) {
       if (++portDigits > 5) return _isHttpUrlSlow(text);
       continue;
     }
-    final hostChar = (c >= 0x30 && c <= 0x39) ||
+    final hostChar =
+        (c >= 0x30 && c <= 0x39) ||
         (c >= 0x41 && c <= 0x5a) ||
         (c >= 0x61 && c <= 0x7a) ||
         c == 0x2d || // -
@@ -161,7 +163,8 @@ bool _isGeohash(String value) {
   if (value.isEmpty) return false;
   for (var i = 0; i < value.length; i++) {
     final c = value.codeUnitAt(i);
-    final ok = (c >= 0x30 && c <= 0x39) ||
+    final ok =
+        (c >= 0x30 && c <= 0x39) ||
         (c >= 0x62 && c <= 0x7a && c != 0x69 && c != 0x6c && c != 0x6f);
     if (!ok) return false;
   }
@@ -186,7 +189,8 @@ bool _isTzid(String value) {
       segment = 0;
       continue;
     }
-    final ok = (c >= 0x30 && c <= 0x39) ||
+    final ok =
+        (c >= 0x30 && c <= 0x39) ||
         (c >= 0x41 && c <= 0x5a) ||
         (c >= 0x61 && c <= 0x7a) ||
         c == 0x5f || // _
@@ -430,21 +434,24 @@ String? invalidCalendarReason(Event event) {
         if (isEvent &&
             locationFailure == null &&
             (t.length < 2 || _isBlank(t[1]))) {
-          locationFailure = 'invalid: tag location vacío en evento de '
+          locationFailure =
+              'invalid: tag location vacío en evento de '
               'calendario (NIP-52)';
         }
       case 't':
         if (isEvent &&
             tFailure == null &&
             (t.length < 2 || t[1].isEmpty || _hasWhitespace(t[1]))) {
-          tFailure = 'invalid: tag t no es hashtag en evento de '
+          tFailure =
+              'invalid: tag t no es hashtag en evento de '
               'calendario (NIP-52)';
         }
       case 'r':
         if (isEvent &&
             rFailure == null &&
             (t.length < 2 || !_isHttpUrl(t[1]))) {
-          rFailure = 'invalid: tag r de evento de calendario no es URL '
+          rFailure =
+              'invalid: tag r de evento de calendario no es URL '
               'http(s) (NIP-52)';
         }
       case 'p':
@@ -455,15 +462,18 @@ String? invalidCalendarReason(Event event) {
           // Participants: unique hex64 p tags, ws(s) hint,
           // free role.
           if (t.length < 2 || !isLowercaseHex(t[1], 64)) {
-            pFailure = 'invalid: participante p de evento de calendario '
+            pFailure =
+                'invalid: participante p de evento de calendario '
                 'no es pubkey hex64 (NIP-52)';
           } else if (t.length >= 3 &&
               t[2].isNotEmpty &&
               !isValidRelayUrl(t[2])) {
-            pFailure = 'invalid: relay hint del participante p no es '
+            pFailure =
+                'invalid: relay hint del participante p no es '
                 'ws(s) (NIP-52)';
           } else if (!(participants ??= <String>{}).add(t[1])) {
-            pFailure = 'invalid: participante p repetido en evento de '
+            pFailure =
+                'invalid: participante p repetido en evento de '
                 'calendario (NIP-52)';
           }
         }
@@ -480,16 +490,19 @@ String? invalidCalendarReason(Event event) {
           final kindA = isEvent ? 31924 : 31922;
           final kindB = isEvent ? 31924 : 31923;
           if (t.length < 2 || _coordinatePubkeyStart(t[1], kindA, kindB) < 0) {
-            aFailure = 'invalid: tag a de kind $kind debe ser '
+            aFailure =
+                'invalid: tag a de kind $kind debe ser '
                 'coordenada ${isEvent ? '31924' : '31922/31923'}'
                 ':pubkey:d (NIP-52)';
           } else if (t.length >= 3 &&
               t[2].isNotEmpty &&
               !isValidRelayUrl(t[2])) {
-            aFailure = 'invalid: relay hint del tag a de kind '
+            aFailure =
+                'invalid: relay hint del tag a de kind '
                 '$kind no es ws(s) (NIP-52)';
           } else if (!(seenA ??= <String>{}).add(t[1])) {
-            aFailure = 'invalid: tag a repetido en kind $kind '
+            aFailure =
+                'invalid: tag a repetido en kind $kind '
                 '(NIP-52)';
           }
         }
@@ -504,7 +517,8 @@ String? invalidCalendarReason(Event event) {
   // Required `title`, with the deprecated `name` as the
   // only fallback.
   String? titleReason() {
-    final reason = _optionalReason(titleCount, titleTag, kind, 'title') ??
+    final reason =
+        _optionalReason(titleCount, titleTag, kind, 'title') ??
         _optionalReason(nameCount, nameTag, kind, 'name');
     if (reason != null) return reason;
     if (titleCount == 0 && nameCount == 0) {
@@ -515,7 +529,8 @@ String? invalidCalendarReason(Event event) {
   }
 
   if (isEvent) {
-    final reason = _requiredReason(dCount, dTag, kind, 'd') ??
+    final reason =
+        _requiredReason(dCount, dTag, kind, 'd') ??
         titleReason() ??
         _optionalReason(summaryCount, summaryTag, kind, 'summary') ??
         _optionalReason(imageCount, imageTag, kind, 'image') ??
@@ -534,7 +549,8 @@ String? invalidCalendarReason(Event event) {
     if (aFailure != null) return aFailure;
 
     if (kind == 31922) {
-      final dateReason = _requiredReason(startCount, startTag, kind, 'start') ??
+      final dateReason =
+          _requiredReason(startCount, startTag, kind, 'start') ??
           _optionalReason(endCount, endTag, kind, 'end');
       if (dateReason != null) return dateReason;
       final start = startTag![1];
@@ -554,7 +570,8 @@ String? invalidCalendarReason(Event event) {
       return null;
     }
 
-    final timeReason = _requiredReason(startCount, startTag, kind, 'start') ??
+    final timeReason =
+        _requiredReason(startCount, startTag, kind, 'start') ??
         _optionalReason(endCount, endTag, kind, 'end') ??
         _optionalReason(startTzCount, startTzTag, kind, 'start_tzid') ??
         _optionalReason(endTzCount, endTzTag, kind, 'end_tzid');
@@ -617,11 +634,16 @@ String? invalidCalendarReason(Event event) {
   }
 
   if (kind == 31924) {
-    final reason = _requiredReason(dCount, dTag, kind, 'd') ??
+    final reason =
+        _requiredReason(dCount, dTag, kind, 'd') ??
         titleReason() ??
         _optionalReason(summaryCount, summaryTag, kind, 'summary') ??
         _optionalReason(
-            descriptionCount, descriptionTag, kind, 'description') ??
+          descriptionCount,
+          descriptionTag,
+          kind,
+          'description',
+        ) ??
         _optionalReason(imageCount, imageTag, kind, 'image');
     if (reason != null) return reason;
     if (imageTag != null && !_isHttpUrl(imageTag[1])) {
@@ -632,7 +654,8 @@ String? invalidCalendarReason(Event event) {
   }
 
   // RSVP 31925.
-  final reason = _requiredReason(dCount, dTag, kind, 'd') ??
+  final reason =
+      _requiredReason(dCount, dTag, kind, 'd') ??
       _requiredReason(statusCount, statusTag, kind, 'status') ??
       _optionalReason(fbCount, fbTag, kind, 'fb');
   if (reason != null) return reason;
@@ -654,8 +677,9 @@ String? invalidCalendarReason(Event event) {
         'evento de calendario (NIP-52)';
   }
   final a = aTag!;
-  final pubkeyStart =
-      a.length >= 2 ? _coordinatePubkeyStart(a[1], 31922, 31923) : -1;
+  final pubkeyStart = a.length >= 2
+      ? _coordinatePubkeyStart(a[1], 31922, 31923)
+      : -1;
   if (pubkeyStart < 0) {
     return 'invalid: tag a de RSVP 31925 debe ser coordenada '
         '31922/31923:pubkey:d (NIP-52)';

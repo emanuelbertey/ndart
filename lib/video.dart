@@ -71,17 +71,19 @@ int? _segmentMillis(String value) {
 String? invalidVideoReason(Event event) {
   if (!kindsVideo.contains(event.kind)) return null;
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
   String invalid(String detail) => 'invalid: $detail (NIP-71)';
 
   final addressable = event.kind >= 30000;
   final ds = tags('d');
   if (addressable &&
       (ds.length != 1 || ds.single.length < 2 || ds.single[1].isEmpty)) {
-    return invalid('video direccionable kind ${event.kind} exige exactamente '
-        'un tag d no vacío');
+    return invalid(
+      'video direccionable kind ${event.kind} exige exactamente '
+      'un tag d no vacío',
+    );
   }
   if (!addressable && ds.length > 1) {
     return invalid('tag d duplicado en video kind ${event.kind}');
@@ -113,14 +115,16 @@ String? invalidVideoReason(Event event) {
     if (mime == null) {
       return invalid('imeta de video sin campo m');
     }
-    final isVideo = mime.startsWith('video/') ||
+    final isVideo =
+        mime.startsWith('video/') ||
         mime == 'application/x-mpegurl' ||
         mime == 'application/x-mpegURL' ||
         mime == 'application/vnd.apple.mpegurl';
     final isAudio = mime.startsWith('audio/');
     if (!isVideo && !isAudio) {
       return invalid(
-          'imeta de video con m que no es video, HLS ni audio: $mime');
+        'imeta de video con m que no es video, HLS ni audio: $mime',
+      );
     }
     if (isVideo) hasVideo = true;
     if (fields.containsKey('waveform') && !isAudio) {
@@ -131,12 +135,14 @@ String? invalidVideoReason(Event event) {
       final parts = track.split(' ');
       final rest = parts.sublist(1);
       if (!_language.hasMatch(parts.first) ||
-          rest.any((p) => !const {
-                'ISO-639-1',
-                'ISO-639-2',
-                'ISO-639-3',
-                'ov',
-              }.contains(p)) ||
+          rest.any(
+            (p) => !const {
+              'ISO-639-1',
+              'ISO-639-2',
+              'ISO-639-3',
+              'ov',
+            }.contains(p),
+          ) ||
           rest.toSet().length != rest.length ||
           (rest.contains('ov') && rest.last != 'ov')) {
         return invalid('campo l de imeta debe ser "<idioma> [ISO-639-1] [ov]"');
@@ -180,25 +186,35 @@ String? invalidVideoReason(Event event) {
     if (_isValidWebUrl(tag[1])) {
       if (tag.length > 4 ||
           (tag.length >= 3 &&
-              !const {'captions', 'subtitles', 'chapters', 'metadata'}
-                  .contains(tag[2])) ||
+              !const {
+                'captions',
+                'subtitles',
+                'chapters',
+                'metadata',
+              }.contains(tag[2])) ||
           (tag.length == 4 && !_language.hasMatch(tag[3]))) {
-        return invalid('text-track debe ser URL con tipo captions/subtitles/'
-            'chapters/metadata e idioma opcionales');
+        return invalid(
+          'text-track debe ser URL con tipo captions/subtitles/'
+          'chapters/metadata e idioma opcionales',
+        );
       }
     }
   }
 
   for (final tag in tags('segment')) {
     if (tag.length < 4 || tag.length > 5) {
-      return invalid('segment debe ser [segment, inicio, fin, título, '
-          'miniatura?]');
+      return invalid(
+        'segment debe ser [segment, inicio, fin, título, '
+        'miniatura?]',
+      );
     }
     final start = _segmentMillis(tag[1]);
     final end = _segmentMillis(tag[2]);
     if (start == null || end == null || end <= start) {
-      return invalid('segment con inicio/fin que no son HH:MM:SS.sss con '
-          'fin posterior');
+      return invalid(
+        'segment con inicio/fin que no son HH:MM:SS.sss con '
+        'fin posterior',
+      );
     }
     if (tag[3].trim().isEmpty) {
       return invalid('segment sin título');
@@ -211,8 +227,10 @@ String? invalidVideoReason(Event event) {
   final participants = <String>{};
   for (final tag in tags('p')) {
     if (tag.length < 2 || tag.length > 3 || !_hex64.hasMatch(tag[1])) {
-      return invalid('participante p de video debe ser pubkey hex64 con relay '
-          'hint opcional');
+      return invalid(
+        'participante p de video debe ser pubkey hex64 con relay '
+        'hint opcional',
+      );
     }
     if (!participants.add(tag[1])) {
       return invalid('participante p repetido en video');
@@ -233,8 +251,10 @@ String? invalidVideoReason(Event event) {
         tag[1].trim().isEmpty ||
         tag[2].trim().isEmpty ||
         (tag.length >= 4 && tag[3].isNotEmpty && !_isValidWebUrl(tag[3]))) {
-      return invalid('origin debe ser [origin, plataforma, id externo, '
-          'url original?, metadata?]');
+      return invalid(
+        'origin debe ser [origin, plataforma, id externo, '
+        'url original?, metadata?]',
+      );
     }
   }
   return null;

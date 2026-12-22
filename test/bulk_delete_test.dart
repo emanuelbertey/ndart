@@ -15,20 +15,21 @@ import 'package:test/test.dart';
 
 String hexFrom(String s) => sha256.convert(utf8.encode(s)).toString();
 
-Event ev(String name,
-        {String author = 'autor',
-        int kind = 1,
-        int created = 1700000000,
-        List<List<String>> tags = const []}) =>
-    Event(
-      id: hexFrom('ev-$name'),
-      pubkey: hexFrom(author),
-      createdAt: created,
-      kind: kind,
-      tags: tags,
-      content: name,
-      sig: hexFrom('sig-$name') + hexFrom('sig2-$name'),
-    );
+Event ev(
+  String name, {
+  String author = 'autor',
+  int kind = 1,
+  int created = 1700000000,
+  List<List<String>> tags = const [],
+}) => Event(
+  id: hexFrom('ev-$name'),
+  pubkey: hexFrom(author),
+  createdAt: created,
+  kind: kind,
+  tags: tags,
+  content: name,
+  sig: hexFrom('sig-$name') + hexFrom('sig2-$name'),
+);
 
 void main() {
   test('kind 5 with 600 ids: own and wrap fall, foreign rejects all', () async {
@@ -42,17 +43,25 @@ void main() {
       expect(store.save(e), isTrue);
     }
     // Gift wrap from a disposable key, p-tagged to the author.
-    final wrap = ev('wrap', author: 'descartable', kind: 1059, tags: [
-      ['p', hexFrom('autor')],
-    ]);
+    final wrap = ev(
+      'wrap',
+      author: 'descartable',
+      kind: 1059,
+      tags: [
+        ['p', hexFrom('autor')],
+      ],
+    );
     expect(store.save(wrap), isTrue);
     final foreign = ev('ajeno', author: 'otro');
     expect(store.save(foreign), isTrue);
 
-    Event deleted(List<String> ids) =>
-        ev('borra-${ids.length}-${ids.first}', kind: 5, tags: [
-          for (final id in ids) ['e', id],
-        ]);
+    Event deleted(List<String> ids) => ev(
+      'borra-${ids.length}-${ids.first}',
+      kind: 5,
+      tags: [
+        for (final id in ids) ['e', id],
+      ],
+    );
 
     // A foreign one in the batch: nothing is applied, no tombstones.
     final withForeign = deleted([
@@ -76,8 +85,9 @@ void main() {
     expect(store.isDeleted(own.first), isTrue);
     expect(store.save(own.first), isFalse); // tombstone
     expect(store.save(wrap), isFalse); // recipient tombstone
-    final remain =
-        store.db.select('SELECT COUNT(*) AS c FROM events').first['c'];
+    final remain = store.db
+        .select('SELECT COUNT(*) AS c FROM events')
+        .first['c'];
     expect(remain, 1); // only the foreign one
   });
 
@@ -90,28 +100,36 @@ void main() {
     final store = SqliteStore.open('${dir.path}/relay.db');
     addTearDown(store.close);
 
-    Event wrap(String name, String last) =>
-        ev(name, author: 'descartable', kind: 1059, tags: [
-          for (var i = 0; i < 1199; i++) ['p', hexFrom('dest-$i')],
-          ['p', hexFrom(last)],
-        ]);
+    Event wrap(String name, String last) => ev(
+      name,
+      author: 'descartable',
+      kind: 1059,
+      tags: [
+        for (var i = 0; i < 1199; i++) ['p', hexFrom('dest-$i')],
+        ['p', hexFrom(last)],
+      ],
+    );
     final free = wrap('wrap-libre', 'dest-ultimo');
     expect(store.isDeleted(free), isFalse);
     expect(store.save(free), isTrue);
 
     final deleted = wrap('wrap-borrado', 'dest-que-borro');
     expect(store.save(deleted), isTrue);
-    final kind5 = ev('borra-wrap', author: 'dest-que-borro', kind: 5, tags: [
-      ['e', deleted.id],
-    ]);
+    final kind5 = ev(
+      'borra-wrap',
+      author: 'dest-que-borro',
+      kind: 5,
+      tags: [
+        ['e', deleted.id],
+      ],
+    );
     expect(store.applyDeletion(kind5), isNull);
     expect(store.isDeleted(deleted), isTrue);
     expect(store.save(deleted), isFalse); // does not resurrect
     expect(store.isDeleted(free), isFalse); // other wrap, no tombstone
   });
 
-  test(
-      'kind 5 with repeated and distinct coordinates: the requested '
+  test('kind 5 with repeated and distinct coordinates: the requested '
       'ones fall and only those', () async {
     // Deduplicated `a` coordinates and candidates per batch
     // (bench_borrado_coords.py): semantics are the one-by-one ones.
@@ -122,34 +140,62 @@ void main() {
     final author = hexFrom('autor');
     String coord(int kind, String d) => '$kind:$author:$d';
 
-    final article = ev('articulo', kind: 30023, tags: [
-      ['d', 'art-1'],
-    ]);
-    final otherArticle = ev('otro-articulo', kind: 30023, tags: [
-      ['d', 'art-2'],
-    ]);
+    final article = ev(
+      'articulo',
+      kind: 30023,
+      tags: [
+        ['d', 'art-1'],
+      ],
+    );
+    final otherArticle = ev(
+      'otro-articulo',
+      kind: 30023,
+      tags: [
+        ['d', 'art-2'],
+      ],
+    );
     // First `d` wins: this one is identified by 'art-9', not by
     // the second 'art-1'.
-    final doubleD = ev('doble-d', kind: 30023, tags: [
-      ['d', 'art-9'],
-      ['d', 'art-1'],
-    ]);
+    final doubleD = ev(
+      'doble-d',
+      kind: 30023,
+      tags: [
+        ['d', 'art-9'],
+        ['d', 'art-1'],
+      ],
+    );
     final withoutD = ev('sin-d', kind: 30023);
     final profile = ev('perfil', kind: 0);
-    final future = ev('futuro', kind: 30023, created: 1700000100, tags: [
-      ['d', 'art-3'],
-    ]);
-    for (final e in [article, otherArticle, doubleD, withoutD, profile, future]) {
+    final future = ev(
+      'futuro',
+      kind: 30023,
+      created: 1700000100,
+      tags: [
+        ['d', 'art-3'],
+      ],
+    );
+    for (final e in [
+      article,
+      otherArticle,
+      doubleD,
+      withoutD,
+      profile,
+      future,
+    ]) {
       expect(store.save(e), isTrue, reason: e.content);
     }
 
-    final kind5 = ev('borra-coords', kind: 5, tags: [
-      for (var i = 0; i < 600; i++) ['a', coord(30023, 'art-1')],
-      ['a', coord(30023, '')], // withoutD (and no other)
-      ['a', coord(30023, 'art-3')], // future: created later, does not fall
-      ['a', coord(0, 'lo-que-sea')], // replaceable: d does not identify
-      ['a', coord(1, 'art-2')], // regular kind: no coordinate deletion
-    ]);
+    final kind5 = ev(
+      'borra-coords',
+      kind: 5,
+      tags: [
+        for (var i = 0; i < 600; i++) ['a', coord(30023, 'art-1')],
+        ['a', coord(30023, '')], // withoutD (and no other)
+        ['a', coord(30023, 'art-3')], // future: created later, does not fall
+        ['a', coord(0, 'lo-que-sea')], // replaceable: d does not identify
+        ['a', coord(1, 'art-2')], // regular kind: no coordinate deletion
+      ],
+    );
     expect(store.applyDeletion(kind5), isNull);
     // Re-applying the same kind 5 (duplicate) is idempotent.
     expect(store.applyDeletion(kind5), isNull);

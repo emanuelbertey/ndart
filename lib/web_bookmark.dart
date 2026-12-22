@@ -33,9 +33,9 @@ final _hostLabel = RegExp(r'^[a-z0-9]([a-z0-9-]*[a-z0-9])?$');
 final _digits = RegExp(r'^(0|[1-9]\d*)$');
 
 List<List<String>> _tags(Event event, String name) => [
-      for (final t in event.tags)
-        if (t.isNotEmpty && t[0] == name) t
-    ];
+  for (final t in event.tags)
+    if (t.isNotEmpty && t[0] == name) t,
+];
 
 String _invalid(String detail) => 'invalid: $detail (NIP-B0)';
 
@@ -63,8 +63,9 @@ bool _isCanonicalHost(String hostPort) {
           return n >= 0 && n <= 255 && e == '$n';
         });
   }
-  return labels
-      .every((e) => e.isNotEmpty && e.length <= 63 && _hostLabel.hasMatch(e));
+  return labels.every(
+    (e) => e.isNotEmpty && e.length <= 63 && _hostLabel.hasMatch(e),
+  );
 }
 
 /// The `d` as a canonical bookmark URI, or the reason.
@@ -74,32 +75,42 @@ String? _dReason(String d) {
       _control.hasMatch(d) ||
       d.contains(' ') ||
       d.contains(r'\')) {
-    return _invalid('tag d debe ser la URI marcada, sin '
-        'espacios ni controles');
+    return _invalid(
+      'tag d debe ser la URI marcada, sin '
+      'espacios ni controles',
+    );
   }
   final schemeEnd = d.indexOf('://');
   if (schemeEnd >= 0) {
     final scheme = d.substring(0, schemeEnd);
     if (!_scheme.hasMatch(scheme)) {
-      return _invalid('esquema de la URI del tag d en '
-          'minúscula, p. ej. http://');
+      return _invalid(
+        'esquema de la URI del tag d en '
+        'minúscula, p. ej. http://',
+      );
     }
     if (scheme == 'https') {
-      return _invalid('tag d https va sin esquema ni //: '
-          'solo desde el hostname');
+      return _invalid(
+        'tag d https va sin esquema ni //: '
+        'solo desde el hostname',
+      );
     }
     final rest = d.substring(schemeEnd + 3);
     final hostEnd = rest.indexOf(RegExp(r'[/?#]'));
     final host = hostEnd < 0 ? rest : rest.substring(0, hostEnd);
     if (!_isCanonicalHost(host)) {
-      return _invalid('hostname del tag d no es canónico '
-          '(minúscula, sin credenciales, puerto válido)');
+      return _invalid(
+        'hostname del tag d no es canónico '
+        '(minúscula, sin credenciales, puerto válido)',
+      );
     }
     return null;
   }
   if (d.startsWith('//')) {
-    return _invalid('tag d https va sin //: solo desde '
-        'el hostname');
+    return _invalid(
+      'tag d https va sin //: solo desde '
+      'el hostname',
+    );
   }
   // No scheme = implicit https: the first segment is
   // the hostname (a single label is fine:
@@ -107,8 +118,10 @@ String? _dReason(String d) {
   final hostEnd = d.indexOf(RegExp(r'[/?#]'));
   final host = hostEnd < 0 ? d : d.substring(0, hostEnd);
   if (!_isCanonicalHost(host)) {
-    return _invalid('tag d debe empezar por el hostname '
-        'canónico de la URI (https implícito)');
+    return _invalid(
+      'tag d debe empezar por el hostname '
+      'canónico de la URI (https implícito)',
+    );
   }
   return null;
 }
@@ -124,8 +137,10 @@ String? _dReason(String d) {
       _control.hasMatch(tags.single[1])) {
     return (
       value: null,
-      reason: _invalid('tag $name debe ser único y '
-          'no vacío')
+      reason: _invalid(
+        'tag $name debe ser único y '
+        'no vacío',
+      ),
     );
   }
   return (value: tags.single[1], reason: null);
@@ -139,8 +154,10 @@ String? invalidWebBookmarkReason(Event event) {
 
   final ds = _tags(event, 'd');
   if (ds.length != 1 || ds.single.length != 2) {
-    return _invalid('marcador kind 39701 exige '
-        'exactamente un tag d con la URI');
+    return _invalid(
+      'marcador kind 39701 exige '
+      'exactamente un tag d con la URI',
+    );
   }
   final dReason = _dReason(ds.single[1]);
   if (dReason != null) return dReason;
@@ -154,13 +171,17 @@ String? invalidWebBookmarkReason(Event event) {
     final value = published.value!;
     final when = _digits.hasMatch(value) ? int.tryParse(value) : null;
     if (when == null || when <= 0) {
-      return _invalid('tag published_at debe ser el '
-          'timestamp Unix en segundos de la primera '
-          'publicación');
+      return _invalid(
+        'tag published_at debe ser el '
+        'timestamp Unix en segundos de la primera '
+        'publicación',
+      );
     }
     if (when > event.createdAt) {
-      return _invalid('tag published_at posterior al '
-          'created_at del marcador');
+      return _invalid(
+        'tag published_at posterior al '
+        'created_at del marcador',
+      );
     }
   }
 

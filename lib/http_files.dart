@@ -48,22 +48,28 @@ String? invalidHttpFilesReason(Event event) {
   if (event.kind != 10096) return null;
   final servers = [
     for (final t in event.tags)
-      if (t.isNotEmpty && t[0] == 'server') t
+      if (t.isNotEmpty && t[0] == 'server') t,
   ];
   if (servers.isEmpty) {
-    return _invalid('lista de servidores de archivos 10096 '
-        'exige al menos un tag server');
+    return _invalid(
+      'lista de servidores de archivos 10096 '
+      'exige al menos un tag server',
+    );
   }
   final seen = <String>{};
   for (final tag in servers) {
     if (tag.length != 2) {
-      return _invalid('tag server debe ser '
-          '["server", "<URL http(s) del servidor>"]');
+      return _invalid(
+        'tag server debe ser '
+        '["server", "<URL http(s) del servidor>"]',
+      );
     }
     final base = _normalizedBase(tag[1]);
     if (base == null) {
-      return _invalid('tag server no es URL base http(s) '
-          'de servidor de archivos: ${tag[1]}');
+      return _invalid(
+        'tag server no es URL base http(s) '
+        'de servidor de archivos: ${tag[1]}',
+      );
     }
     if (!seen.add(base)) {
       return _invalid('servidor de archivos repetido: ${tag[1]}');
@@ -78,7 +84,7 @@ List<String> httpFileServers(Event event) => event.kind != 10096
     ? const []
     : [
         for (final t in event.tags)
-          if (t.length == 2 && t[0] == 'server') t[1]
+          if (t.length == 2 && t[0] == 'server') t[1],
       ];
 
 /// Discovery-document URL for a listed server, or
@@ -249,20 +255,24 @@ String? _hashUrl(String base, String hash, String? extension) {
 /// (or api) base plus the SHA-256 of the ORIGINAL file
 /// (`ox`), not of the transformed one. Null when the base,
 /// hash or extension do not check out.
-String? nip96DownloadUrl(HttpFileServer server, String originalHash,
-        {String? extension}) =>
-    server.isDelegation
-        ? null
-        : _hashUrl(server.downloadBase, originalHash, extension);
+String? nip96DownloadUrl(
+  HttpFileServer server,
+  String originalHash, {
+  String? extension,
+}) => server.isDelegation
+    ? null
+    : _hashUrl(server.downloadBase, originalHash, extension);
 
 /// Delete URL (NIP-98 auth; owner only, and when
 /// several users uploaded the same hash it only leaves the
 /// owners list).
-String? nip96DeletionUrl(HttpFileServer server, String originalHash,
-        {String? extension}) =>
-    server.isDelegation
-        ? null
-        : _hashUrl(server.apiUrl, originalHash, extension);
+String? nip96DeletionUrl(
+  HttpFileServer server,
+  String originalHash, {
+  String? extension,
+}) => server.isDelegation
+    ? null
+    : _hashUrl(server.apiUrl, originalHash, extension);
 
 /// Own-files listing URL (NIP-98 auth), with
 /// optional page and count.
@@ -270,10 +280,7 @@ String? nip96ListingUrl(HttpFileServer server, {int page = 0, int count = 0}) {
   if (server.isDelegation || page < 0 || count < 0) return null;
   final base = _normalizedBase(server.apiUrl);
   if (base == null) return null;
-  final query = [
-    if (page > 0) 'page=$page',
-    if (count > 0) 'count=$count',
-  ];
+  final query = [if (page > 0) 'page=$page', if (count > 0) 'count=$count'];
   return query.isEmpty ? base : '$base?${query.join('&')}';
 }
 

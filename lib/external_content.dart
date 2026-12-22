@@ -30,12 +30,14 @@ final _isbn = RegExp(r'^isbn:(\d{9}[\dX]|\d{13})$');
 final _geo = RegExp(r'^geo:[0-9bcdefghjkmnpqrstuvwxyz]{1,12}$');
 final _osm = RegExp(r'^osm:(node|way|relation):[1-9]\d*$');
 final _iso3166 = RegExp(r'^iso3166:[A-Z]{2}(-[A-Z0-9]{1,3})?$');
-final _isan =
-    RegExp(r'^isan:[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]$');
+final _isan = RegExp(
+  r'^isan:[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]$',
+);
 final _doi = RegExp(r'^doi:10\.\d{4,9}/\S+$');
 final _hashtag = RegExp(r'^#[a-z0-9_][a-z0-9_-]*$');
-final _podcast =
-    RegExp(r'^podcast:(item:|publisher:)?guid:[A-Za-z0-9][A-Za-z0-9._-]*$');
+final _podcast = RegExp(
+  r'^podcast:(item:|publisher:)?guid:[A-Za-z0-9][A-Za-z0-9._-]*$',
+);
 final _blockchain = RegExp(r'^([a-z][a-z0-9-]*):(?:\d+:)?(tx|address):(\S+)$');
 final _lowercaseHex = RegExp(r'^(0x)?[0-9a-f]+$');
 final _address = RegExp(r'^[A-Za-z0-9]+$');
@@ -102,12 +104,16 @@ String? externalContentType(String value) {
 
 /// Validates one letter pair (`i`/`k`, or the NIP-22 root
 /// `I`/`K` pair).
-String? _pair(Event event, String letterI, String letterK,
-    {required bool requiresK}) {
+String? _pair(
+  Event event,
+  String letterI,
+  String letterK, {
+  required bool requiresK,
+}) {
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
   String invalid(String detail) => 'invalid: $detail (NIP-73)';
 
   final iTags = tags(letterI);
@@ -116,14 +122,18 @@ String? _pair(Event event, String letterI, String letterK,
   final seen = <String>{};
   for (final tag in iTags) {
     if (tag.length < 2 || tag.length > 3) {
-      return invalid('tag $letterI debe ser ["$letterI", <id>] con '
-          'hint http(s) opcional');
+      return invalid(
+        'tag $letterI debe ser ["$letterI", <id>] con '
+        'hint http(s) opcional',
+      );
     }
     final type = externalContentType(tag[1]);
     if (type == null) {
-      return invalid('tag $letterI "${tag[1]}" no es un '
-          'identificador externo normalizado de la tabla NIP-73 '
-          '(web/isbn/geo/osm/iso3166/isan/doi/#/podcast/blockchain)');
+      return invalid(
+        'tag $letterI "${tag[1]}" no es un '
+        'identificador externo normalizado de la tabla NIP-73 '
+        '(web/isbn/geo/osm/iso3166/isan/doi/#/podcast/blockchain)',
+      );
     }
     if (tag.length == 3 && !_urlWeb(tag[2], normalized: false)) {
       return invalid('hint del tag $letterI debe ser URL http(s)');
@@ -146,15 +156,19 @@ String? _pair(Event event, String letterI, String letterK,
       return invalid('tag $letterK repetido: ${tag[1]}');
     }
     if (!types.contains(tag[1])) {
-      return invalid('tag $letterK "${tag[1]}" sin tag $letterI '
-          'de ese tipo');
+      return invalid(
+        'tag $letterK "${tag[1]}" sin tag $letterI '
+        'de ese tipo',
+      );
     }
   }
   if (requiresK) {
     for (final type in types) {
       if (!declared.contains(type)) {
-        return invalid('falta tag $letterK "$type" para el '
-            'identificador externo $letterI');
+        return invalid(
+          'falta tag $letterK "$type" para el '
+          'identificador externo $letterI',
+        );
       }
     }
   }

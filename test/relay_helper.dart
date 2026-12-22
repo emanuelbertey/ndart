@@ -42,22 +42,25 @@ class RelayTest {
   }
 }
 
-Future<RelayTest> start(
-    {Set<String> admins = const {},
-    String? publicUrl,
-    int minPowDifficulty = 0,
-    int pendingClaimsCap = 1000,
-    RelayConfig? config}) async {
+Future<RelayTest> start({
+  Set<String> admins = const {},
+  String? publicUrl,
+  int minPowDifficulty = 0,
+  int pendingClaimsCap = 1000,
+  RelayConfig? config,
+}) async {
   final dir = await Directory.systemTemp.createTemp('relay_test');
   final store = SqliteStore.open('${dir.path}/relay.db', config);
   final identity = RelayIdentity.loadOrCreate('${dir.path}/id.key');
-  final relay = RelayNostr(store,
-      identity: identity,
-      admins: admins,
-      publicUrl: publicUrl,
-      minPowDifficulty: minPowDifficulty,
-      pendingClaimsCap: pendingClaimsCap,
-      config: config);
+  final relay = RelayNostr(
+    store,
+    identity: identity,
+    admins: admins,
+    publicUrl: publicUrl,
+    minPowDifficulty: minPowDifficulty,
+    pendingClaimsCap: pendingClaimsCap,
+    config: config,
+  );
   await relay.listen(port: 0);
   return RelayTest(dir, store, relay, identity);
 }
@@ -72,7 +75,10 @@ Future<List<dynamic>> publish(WsClient c, Event e) async {
 
 /// REQ until EOSE: returns events and the complete EOSE.
 Future<({List<Map<String, dynamic>> events, List<dynamic> eose})> reqUntilEose(
-    WsClient c, String id, Map<String, dynamic> filter) async {
+  WsClient c,
+  String id,
+  Map<String, dynamic> filter,
+) async {
   c.send(['REQ', id, filter]);
   final events = <Map<String, dynamic>>[];
   while (true) {
@@ -95,15 +101,20 @@ Future<void> authenticate(WsClient c, NostrKeys keys) async {
     'REQ',
     'auth-${keys.publicKey.substring(0, 8)}',
     {
-      'kinds': [1059]
-    }
+      'kinds': [1059],
+    },
   ]);
   final challenge = (await c.next())[1] as String;
   await c.next(); // CLOSED auth-required
-  final auth = Event.create(keys, kind: 22242, content: '', tags: [
-    ['relay', 'ws://127.0.0.1'],
-    ['challenge', challenge],
-  ]);
+  final auth = Event.create(
+    keys,
+    kind: 22242,
+    content: '',
+    tags: [
+      ['relay', 'ws://127.0.0.1'],
+      ['challenge', challenge],
+    ],
+  );
   c.send(['AUTH', auth.toJson()]);
   final ok = await c.next();
   if (ok[2] != true) throw StateError('AUTH rechazado: $ok');

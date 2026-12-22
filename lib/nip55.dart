@@ -78,7 +78,10 @@ class Nip55Permission {
   Nip55Permission(this.method, {this.kind}) {
     if (kind != null && method != Nip55Method.signEvent) {
       throw ArgumentError.value(
-          kind, 'kind', 'solo sign_event lleva kind en el permiso');
+        kind,
+        'kind',
+        'solo sign_event lleva kind en el permiso',
+      );
     }
     if (kind != null && (kind! < 0 || kind! > 65535)) {
       throw ArgumentError.value(kind, 'kind', 'fuera de 0..65535');
@@ -93,9 +96,9 @@ class Nip55Permission {
 
   /// JSON form sent in the `permissions` extra.
   Map<String, dynamic> toJson() => {
-        'type': method.name,
-        if (kind != null) 'kind': kind,
-      };
+    'type': method.name,
+    if (kind != null) 'kind': kind,
+  };
 
   /// Parses the `{type, kind?}` JSON form.
   factory Nip55Permission.fromJson(dynamic j) {
@@ -106,8 +109,10 @@ class Nip55Permission {
     if (kind != null && kind is! int) {
       throw const FormatException('permiso NIP-55: kind entero');
     }
-    return Nip55Permission(Nip55Method.fromName(j['type'] as String),
-        kind: kind as int?);
+    return Nip55Permission(
+      Nip55Method.fromName(j['type'] as String),
+      kind: kind as int?,
+    );
   }
 
   /// Whether this remembered permission covers a request:
@@ -142,19 +147,31 @@ class Nip55Request {
   }) {
     if (method == Nip55Method.getPublicKey && payload.isNotEmpty) {
       throw ArgumentError.value(
-          payload, 'payload', 'get_public_key lleva payload vacío');
+        payload,
+        'payload',
+        'get_public_key lleva payload vacío',
+      );
     }
     if (permissions.isNotEmpty && method != Nip55Method.getPublicKey) {
       throw ArgumentError.value(
-          permissions, 'permissions', 'solo get_public_key lleva permissions');
+        permissions,
+        'permissions',
+        'solo get_public_key lleva permissions',
+      );
     }
     if (method.isCipher && (pubkey == null || !_hex64.hasMatch(pubkey!))) {
       throw ArgumentError.value(
-          pubkey, 'pubkey', 'cifrar/descifrar exige pubkey hex64');
+        pubkey,
+        'pubkey',
+        'cifrar/descifrar exige pubkey hex64',
+      );
     }
     if (!method.isCipher && pubkey != null) {
       throw ArgumentError.value(
-          pubkey, 'pubkey', 'este método no lleva pubkey');
+        pubkey,
+        'pubkey',
+        'este método no lleva pubkey',
+      );
     }
     if (currentUser != null && !_hex64.hasMatch(currentUser!)) {
       throw ArgumentError.value(currentUser, 'currentUser', 'pubkey hex64');
@@ -239,12 +256,12 @@ class Nip55Result {
 
   /// Return-intent extras, exactly as the client reads them.
   Map<String, Object?> toExtras() => {
-        if (result != null) 'result': result,
-        if (id != null) 'id': id,
-        if (event != null) 'event': event,
-        if (package != null) 'package': package,
-        if (rejected) 'rejected': true,
-      };
+    if (result != null) 'result': result,
+    if (id != null) 'id': id,
+    if (event != null) 'event': event,
+    if (package != null) 'package': package,
+    if (rejected) 'rejected': true,
+  };
 
   /// Reads the return intent: a resultCode other than
   /// RESULT_OK is a signer failure ([StateError]), while
@@ -273,10 +290,10 @@ class Nip55Result {
 
   /// JSON form used inside the batched `results` extra.
   Map<String, dynamic> toJson() => {
-        if (package != null) 'package': package,
-        if (result != null) 'result': result,
-        if (id != null) 'id': id,
-      };
+    if (package != null) 'package': package,
+    if (result != null) 'result': result,
+    if (id != null) 'id': id,
+  };
 
   /// Parses one entry of the batched `results` JSON.
   factory Nip55Result.fromJson(dynamic j) {
@@ -292,7 +309,10 @@ class Nip55Result {
     }
 
     return Nip55Result(
-        package: text('package'), result: text('result'), id: text('id'));
+      package: text('package'),
+      result: text('result'),
+      id: text('id'),
+    );
   }
 }
 
@@ -319,11 +339,15 @@ List<Nip55Result> decodeNip55Results(String json) {
 /// target package (omitted only for get_public_key, when
 /// the signer is not known yet), and extras.
 ({String uri, String? package, Map<String, Object?> extras}) nip55Intent(
-    Nip55Request s,
-    {String? package}) {
+  Nip55Request s, {
+  String? package,
+}) {
   if (package == null && s.method != Nip55Method.getPublicKey) {
-    throw ArgumentError.value(package, 'package',
-        'solo get_public_key omite el package del firmante');
+    throw ArgumentError.value(
+      package,
+      'package',
+      'solo get_public_key omite el package del firmante',
+    );
   }
   if (package != null && !_package.hasMatch(package)) {
     throw ArgumentError.value(package, 'package', 'package Android');
@@ -346,7 +370,9 @@ List<Nip55Result> decodeNip55Results(String json) {
 /// in the fixed order [payload, pubkey, current_user]
 /// (empty where not applicable, as in the spec example).
 ({String uri, List<String> selectionArgs}) nip55ContentResolver(
-    Nip55Request s, String package) {
+  Nip55Request s,
+  String package,
+) {
   if (!_package.hasMatch(package)) {
     throw ArgumentError.value(package, 'package', 'package Android');
   }
@@ -373,7 +399,10 @@ String nip55WebUrl(
   }
   if (compressionType != 'none' && compressionType != 'gzip') {
     throw ArgumentError.value(
-        compressionType, 'compressionType', 'none o gzip');
+      compressionType,
+      'compressionType',
+      'none o gzip',
+    );
   }
   final query = {
     'type': s.method.name,
@@ -393,8 +422,9 @@ String nip55WebUrl(
   Nip55Request request,
   String? callbackUrl,
   String? returnType,
-  String compressionType
-}) parseNip55WebUrl(String url) {
+  String compressionType,
+})
+parseNip55WebUrl(String url) {
   final uri = Uri.tryParse(url);
   if (uri == null || uri.scheme != 'nostrsigner') {
     throw FormatException('NIP-55: URL no es nostrsigner:', url);
@@ -433,7 +463,8 @@ String decompressNip55Event(String compressed) {
   }
   try {
     return utf8.decode(
-        gzip.decode(base64Decode(compressed.substring('Signer1'.length))));
+      gzip.decode(base64Decode(compressed.substring('Signer1'.length))),
+    );
   } on FormatException {
     throw const FormatException('NIP-55: gzip/base64 inválido');
   }
@@ -490,30 +521,42 @@ class LocalAndroidSigner {
           createdAt: unsigned.createdAt,
         );
         return Nip55Result(
-            result: signed.sig, id: s.id, event: jsonEncode(signed.toJson()));
+          result: signed.sig,
+          id: s.id,
+          event: jsonEncode(signed.toJson()),
+        );
       case Nip55Method.nip44Encrypt:
         return Nip55Result(
-            result: encryptNip44(
-                s.payload, conversationKeyNip44(_keys.privateKey, s.pubkey!)),
-            id: s.id);
+          result: encryptNip44(
+            s.payload,
+            conversationKeyNip44(_keys.privateKey, s.pubkey!),
+          ),
+          id: s.id,
+        );
       case Nip55Method.nip44Decrypt:
         return Nip55Result(
-            result: decryptNip44(
-                s.payload, conversationKeyNip44(_keys.privateKey, s.pubkey!)),
-            id: s.id);
+          result: decryptNip44(
+            s.payload,
+            conversationKeyNip44(_keys.privateKey, s.pubkey!),
+          ),
+          id: s.id,
+        );
       case Nip55Method.nip04Encrypt || Nip55Method.nip04Decrypt:
         throw UnsupportedError(
-            'NIP-55 nip04: opcional y deprecado, sin AES en Dart '
-            'en el proyecto; no se finge');
+          'NIP-55 nip04: opcional y deprecado, sin AES en Dart '
+          'en el proyecto; no se finge',
+        );
       case Nip55Method.decryptZapEvent:
         final zap = Nip55Request._jsonObject(s.payload, s.method.name);
         final tags = zap['tags'];
-        final anon = tags is List &&
+        final anon =
+            tags is List &&
             tags.any((t) => t is List && t.isNotEmpty && t[0] == 'anon');
         if (anon) {
           throw UnsupportedError(
-              'NIP-55 decrypt_zap_event: el tag anon va cifrado '
-              'NIP-04 y no hay AES en Dart en el proyecto');
+            'NIP-55 decrypt_zap_event: el tag anon va cifrado '
+            'NIP-04 y no hay AES en Dart en el proyecto',
+          );
         }
         // Public zap, no anon: the event already is the
         // decrypted form.
@@ -531,9 +574,6 @@ class LocalAndroidSigner {
     }
     if (!rememberedPermissions.any((p) => p.covers(s))) return null;
     final r = serve(s);
-    return {
-      'result': r.result,
-      if (r.event != null) 'event': r.event,
-    };
+    return {'result': r.result, if (r.event != null) 'event': r.event};
   }
 }

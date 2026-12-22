@@ -219,8 +219,13 @@ String? _tokensReason(String value, bool extension, String what) {
   if (spans.length <= 32) {
     for (var a = 0; a < spans.length; a++) {
       for (var b = a + 1; b < spans.length; b++) {
-        if (_sameToken(value, spans[a] >> 32, spans[a] & 0xffffffff,
-            spans[b] >> 32, spans[b] & 0xffffffff)) {
+        if (_sameToken(
+          value,
+          spans[a] >> 32,
+          spans[a] & 0xffffffff,
+          spans[b] >> 32,
+          spans[b] & 0xffffffff,
+        )) {
           return '$what con tokens repetidos';
         }
       }
@@ -268,7 +273,8 @@ int _canonicalRawLength(String s, int start, int end) {
   final dataEnd = end - pad;
   for (var i = start; i < dataEnd; i++) {
     final c = s.codeUnitAt(i);
-    final ok = (c >= 0x41 && c <= 0x5a) ||
+    final ok =
+        (c >= 0x41 && c <= 0x5a) ||
         (c >= 0x61 && c <= 0x7a) ||
         (c >= 0x30 && c <= 0x39) ||
         c == 0x2b ||
@@ -311,8 +317,11 @@ bool _isRoutingTag(String name) =>
     name == 'expiration' || name == 'nonce' || name == '-';
 
 String? _invalidInfoReason(Event event, String Function(String) invalid) {
-  final contentReason =
-      _tokensReason(event.content, false, 'content de kind 13194');
+  final contentReason = _tokensReason(
+    event.content,
+    false,
+    'content de kind 13194',
+  );
   if (contentReason != null) return invalid(contentReason);
   var seen = 0; // bitmask: encryption, extensions, notifications, alt
   for (final tag in event.tags) {
@@ -327,8 +336,10 @@ String? _invalidInfoReason(Event event, String Function(String) invalid) {
       _ => 0,
     };
     if (bit == 0) {
-      return invalid('tag $name en kind 13194: solo encryption, '
-          'extensions, notifications (legacy) o alt');
+      return invalid(
+        'tag $name en kind 13194: solo encryption, '
+        'extensions, notifications (legacy) o alt',
+      );
     }
     if (seen & bit != 0) {
       return invalid('kind 13194 con más de un tag $name');
@@ -343,8 +354,11 @@ String? _invalidInfoReason(Event event, String Function(String) invalid) {
       }
       continue;
     }
-    final reason =
-        _tokensReason(tag[1], name == 'extensions', 'tag $name de kind 13194');
+    final reason = _tokensReason(
+      tag[1],
+      name == 'extensions',
+      'tag $name de kind 13194',
+    );
     if (reason != null) return invalid(reason);
     if (name == 'encryption') {
       // Tokens already known single-space separated.
@@ -353,9 +367,11 @@ String? _invalidInfoReason(Event event, String Function(String) invalid) {
       for (var i = 0; i <= value.length; i++) {
         if (i == value.length || value.codeUnitAt(i) == 0x20) {
           if (!_spanIsScheme(value, start, i)) {
-            return invalid('esquema de cifrado desconocido en kind '
-                '13194: ${value.substring(start, i)} '
-                '(vale nip44_v2 o nip04)');
+            return invalid(
+              'esquema de cifrado desconocido en kind '
+              '13194: ${value.substring(start, i)} '
+              '(vale nip44_v2 o nip04)',
+            );
           }
           start = i + 1;
         }
@@ -376,12 +392,16 @@ String? _invalidPrivateReason(Event event, String Function(String) invalid) {
     switch (tag[0]) {
       case 'p':
         if (recipient != null) {
-          return invalid('kind $kind con más de un tag p: '
-              'un solo destinatario');
+          return invalid(
+            'kind $kind con más de un tag p: '
+            'un solo destinatario',
+          );
         }
         if (tag.length < 2 || tag.length > 3 || !isLowercaseHex(tag[1], 64)) {
-          return invalid('tag p de kind $kind debe ser pubkey '
-              'hex64 con relay hint opcional');
+          return invalid(
+            'tag p de kind $kind debe ser pubkey '
+            'hex64 con relay hint opcional',
+          );
         }
         if (tag.length == 3 && !_isValidRelayUrl(tag[2])) {
           return invalid('relay hint de p en kind $kind no es ws(s)');
@@ -392,23 +412,31 @@ String? _invalidPrivateReason(Event event, String Function(String) invalid) {
           return invalid('kind $kind con más de un tag encryption');
         }
         if (tag.length != 2 || !_isScheme(tag[1])) {
-          return invalid('tag encryption de kind $kind debe ser '
-              'un solo esquema: nip44_v2 o nip04');
+          return invalid(
+            'tag encryption de kind $kind debe ser '
+            'un solo esquema: nip44_v2 o nip04',
+          );
         }
         scheme = tag[1];
       case 'e':
         if (kind != kindResponseWallet) {
-          return invalid('tag e en kind $kind: solo la respuesta '
-              '23195 referencia su pedido');
+          return invalid(
+            'tag e en kind $kind: solo la respuesta '
+            '23195 referencia su pedido',
+          );
         }
         requests++;
         if (requests > 1) {
-          return invalid('kind 23195 con más de un tag e: '
-              'responde a un solo pedido');
+          return invalid(
+            'kind 23195 con más de un tag e: '
+            'responde a un solo pedido',
+          );
         }
         if (tag.length < 2 || tag.length > 4 || !isLowercaseHex(tag[1], 64)) {
-          return invalid('tag e de kind 23195 debe ser id hex64 '
-              'del pedido, relay hint y pubkey opcionales');
+          return invalid(
+            'tag e de kind 23195 debe ser id hex64 '
+            'del pedido, relay hint y pubkey opcionales',
+          );
         }
         if (tag.length >= 3 && tag[2].isNotEmpty && !_isValidRelayUrl(tag[2])) {
           return invalid('relay hint de e en kind 23195 no es ws(s)');
@@ -427,8 +455,10 @@ String? _invalidPrivateReason(Event event, String Function(String) invalid) {
         }
       default:
         if (!_isRoutingTag(tag[0])) {
-          return invalid('tag ${tag[0]} en kind $kind: solo va el '
-              'p al destinatario, encryption y tags de ruteo');
+          return invalid(
+            'tag ${tag[0]} en kind $kind: solo va el '
+            'p al destinatario, encryption y tags de ruteo',
+          );
         }
     }
   }
@@ -444,28 +474,33 @@ String? _invalidPrivateReason(Event event, String Function(String) invalid) {
   // Effective scheme: the declared one, or the one the
   // notification kind fixes, or NIP-04 with no tag
   // (compatibility).
-  final effective = scheme ??
+  final effective =
+      scheme ??
       switch (kind) {
         kindNotificationWalletNip44 => 'nip44_v2',
         _ => 'nip04',
       };
   if (kind == kindNotificationWalletNip04 && effective != 'nip04') {
-    return invalid('kind 23196 es notificación NIP-04; '
-        'para NIP-44 va kind 23197');
+    return invalid(
+      'kind 23196 es notificación NIP-04; '
+      'para NIP-44 va kind 23197',
+    );
   }
   if (kind == kindNotificationWalletNip44 && effective != 'nip44_v2') {
-    return invalid('kind 23197 es notificación NIP-44; '
-        'para NIP-04 va kind 23196');
+    return invalid(
+      'kind 23197 es notificación NIP-44; '
+      'para NIP-04 va kind 23196',
+    );
   }
   // Response without a tag: it is encrypted with the scheme
   // the client requested and does not always declare it;
   // either scheme goes.
   final shapeOk = kind == kindResponseWallet && scheme == null
       ? isValidNip44Payload(event.content) ||
-          _isValidNip04Payload(event.content)
+            _isValidNip04Payload(event.content)
       : effective == 'nip44_v2'
-          ? isValidNip44Payload(event.content)
-          : _isValidNip04Payload(event.content);
+      ? isValidNip44Payload(event.content)
+      : _isValidNip04Payload(event.content);
   if (!shapeOk) {
     return invalid('kind $kind sin payload $effective válido en content');
   }

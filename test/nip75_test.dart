@@ -1,15 +1,15 @@
-/// NIP-75 zap goals test over WebSocket: Ana publishes
-/// a complete kind 9041 from the spec example (relays,
-/// amount, closed_at, image, summary, r, a to an article and
-/// beneficiaries in NIP-57 zap tags; arrives live), Beto
-/// a minimal one and a 30023 article linking it with `goal`
-/// tag; queried by kind/author. Rejections without storing:
-/// without description, absent/duplicate/zero/decimal amount/
-/// with extra elements, absent/empty/duplicate/http/
-/// repeated relays, broken/duplicate closed_at, broken/
-/// duplicate image, empty/duplicate summary, broken/repeated r,
-/// non-addressable/broken/repeated a, and broken/
-/// repeated goal tag in an article; NIP-11 declares 75 (not 65/66).
+// NIP-75 zap goals test over WebSocket: Ana publishes
+// a complete kind 9041 from the spec example (relays,
+// amount, closed_at, image, summary, r, a to an article and
+// beneficiaries in NIP-57 zap tags; arrives live), Beto
+// a minimal one and a 30023 article linking it with `goal`
+// tag; queried by kind/author. Rejections without storing:
+// without description, absent/duplicate/zero/decimal amount/
+// with extra elements, absent/empty/duplicate/http/
+// repeated relays, broken/duplicate closed_at, broken/
+// duplicate image, empty/duplicate summary, broken/repeated r,
+// non-addressable/broken/repeated a, and broken/
+// repeated goal tag in an article; NIP-11 declares 75 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
@@ -31,30 +31,32 @@ void main() {
       'REQ',
       'objetivos',
       {
-        'kinds': [9041]
-      }
+        'kinds': [9041],
+      },
     ]);
     expect((await cReader.next())[0], 'EOSE');
 
-    final complete = Event.create(ana,
-        kind: 9041,
-        content: 'Gastos de viaje a Nostrasia',
-        tags: [
-          [
-            'relays',
-            'wss://alicerelay.example.com',
-            'wss://bobrelay.example.com'
-          ],
-          ['amount', '210000'],
-          ['closed_at', '${now + 86400}'],
-          ['image', 'https://example.com/viaje.jpg'],
-          ['summary', 'Pasaje y estadía'],
-          ['r', 'https://example.com/campana'],
-          ['a', '30023:${ana.publicKey}:viaje', 'wss://relay.example.com'],
-          ['zap', ana.publicKey, 'wss://alicerelay.example.com', '2'],
-          ['zap', beto.publicKey, 'wss://bobrelay.example.com', '1'],
+    final complete = Event.create(
+      ana,
+      kind: 9041,
+      content: 'Gastos de viaje a Nostrasia',
+      tags: [
+        [
+          'relays',
+          'wss://alicerelay.example.com',
+          'wss://bobrelay.example.com',
         ],
-        createdAt: now);
+        ['amount', '210000'],
+        ['closed_at', '${now + 86400}'],
+        ['image', 'https://example.com/viaje.jpg'],
+        ['summary', 'Pasaje y estadía'],
+        ['r', 'https://example.com/campana'],
+        ['a', '30023:${ana.publicKey}:viaje', 'wss://relay.example.com'],
+        ['zap', ana.publicKey, 'wss://alicerelay.example.com', '2'],
+        ['zap', beto.publicKey, 'wss://bobrelay.example.com', '1'],
+      ],
+      createdAt: now,
+    );
     expect((await publish(cAna, complete))[2], isTrue);
     final live = await cReader.next();
     expect(live[0], 'EVENT');
@@ -63,53 +65,57 @@ void main() {
     cReader.send(['CLOSE', 'objetivos']);
 
     // Spec minimum: only amount + relays.
-    final minimum = Event.create(beto,
-        kind: 9041,
-        content: 'Meta mínima',
-        tags: [
-          ['relays', 'wss://relay.example.com'],
-          ['amount', '1000'],
-        ],
-        createdAt: now + 10);
+    final minimum = Event.create(
+      beto,
+      kind: 9041,
+      content: 'Meta mínima',
+      tags: [
+        ['relays', 'wss://relay.example.com'],
+        ['amount', '1000'],
+      ],
+      createdAt: now + 10,
+    );
     expect((await publish(cBeto, minimum))[2], isTrue);
 
     // An addressable links the goal with goal tag.
-    final article = Event.create(ana,
-        kind: 30023,
-        content: '# Viaje\n\nAyudanos a llegar.',
-        tags: [
-          ['d', 'viaje'],
-          ['title', 'Viaje'],
-          ['goal', complete.id, 'wss://alicerelay.example.com'],
-        ],
-        createdAt: now + 20);
+    final article = Event.create(
+      ana,
+      kind: 30023,
+      content: '# Viaje\n\nAyudanos a llegar.',
+      tags: [
+        ['d', 'viaje'],
+        ['title', 'Viaje'],
+        ['goal', complete.id, 'wss://alicerelay.example.com'],
+      ],
+      createdAt: now + 20,
+    );
     expect((await publish(cAna, article))[2], isTrue);
 
     var r = await reqUntilEose(cReader, 'q1', {
-      'kinds': [9041]
+      'kinds': [9041],
     });
     expect(r.events.map((e) => e['id']).toSet(), {complete.id, minimum.id});
     r = await reqUntilEose(cReader, 'q2', {
       'kinds': [9041],
-      'authors': [ana.publicKey]
+      'authors': [ana.publicKey],
     });
     expect(r.events.map((e) => e['id']).toSet(), {complete.id});
     print('kind/author filters and article with goal: OK');
 
     // Rejections: invalid shape is not stored.
     List<List<String>> base() => [
-          ['relays', 'wss://relay.example.com'],
-          ['amount', '210000'],
-        ];
+      ['relays', 'wss://relay.example.com'],
+      ['amount', '210000'],
+    ];
     List<List<String>> withoutTag(String name) => [
-          for (final t in base())
-            if (t[0] != name) t
-        ];
+      for (final t in base())
+        if (t[0] != name) t,
+    ];
     List<List<String>> withTag(List<String> tag) => [...base(), tag];
     List<List<String>> replacing(String name, List<String> tag) => [
-          for (final t in base())
-            if (t[0] == name) tag else t
-        ];
+      for (final t in base())
+        if (t[0] == name) tag else t,
+    ];
 
     final invalid = <(String, String, List<List<String>>)>[
       ('without description', '  ', base()),
@@ -120,21 +126,28 @@ void main() {
       (
         'amount con elementos de más',
         'meta',
-        replacing('amount', ['amount', '210000', 'sats'])
+        replacing('amount', ['amount', '210000', 'sats']),
       ),
       ('without relays', 'meta', withoutTag('relays')),
       ('relays empty', 'meta', replacing('relays', ['relays'])),
-      ('relays duplicado', 'meta', withTag(['relays', 'wss://otro.example.com'])),
+      (
+        'relays duplicado',
+        'meta',
+        withTag(['relays', 'wss://otro.example.com']),
+      ),
       (
         'relays http',
         'meta',
-        replacing('relays', ['relays', 'https://relay.example.com'])
+        replacing('relays', ['relays', 'https://relay.example.com']),
       ),
       (
         'relays repetido',
         'meta',
-        replacing('relays',
-            ['relays', 'wss://relay.example.com', 'wss://relay.example.com'])
+        replacing('relays', [
+          'relays',
+          'wss://relay.example.com',
+          'wss://relay.example.com',
+        ]),
       ),
       ('closed_at broken', 'meta', withTag(['closed_at', 'mañana'])),
       (
@@ -142,8 +155,8 @@ void main() {
         'meta',
         [
           ...withTag(['closed_at', '${now + 100}']),
-          ['closed_at', '${now + 200}']
-        ]
+          ['closed_at', '${now + 200}'],
+        ],
       ),
       ('image broken', 'meta', withTag(['image', 'ftp://example.com/x.jpg'])),
       (
@@ -151,8 +164,8 @@ void main() {
         'meta',
         [
           ...withTag(['image', 'https://example.com/a.jpg']),
-          ['image', 'https://example.com/b.jpg']
-        ]
+          ['image', 'https://example.com/b.jpg'],
+        ],
       ),
       ('summary empty', 'meta', withTag(['summary', '  '])),
       (
@@ -160,8 +173,8 @@ void main() {
         'meta',
         [
           ...withTag(['summary', 'a']),
-          ['summary', 'b']
-        ]
+          ['summary', 'b'],
+        ],
       ),
       ('r broken', 'meta', withTag(['r', 'no-es-url'])),
       (
@@ -169,8 +182,8 @@ void main() {
         'meta',
         [
           ...withTag(['r', 'https://example.com/campana']),
-          ['r', 'https://example.com/campana']
-        ]
+          ['r', 'https://example.com/campana'],
+        ],
       ),
       ('a not addressable', 'meta', withTag(['a', '1:${ana.publicKey}:x'])),
       ('a broken', 'meta', withTag(['a', 'sin-coordenada'])),
@@ -179,14 +192,19 @@ void main() {
         'meta',
         [
           ...withTag(['a', '30023:${ana.publicKey}:viaje']),
-          ['a', '30023:${ana.publicKey}:viaje']
-        ]
+          ['a', '30023:${ana.publicKey}:viaje'],
+        ],
       ),
     ];
     for (var i = 0; i < invalid.length; i++) {
       final (name, content, tags) = invalid[i];
-      final ev = Event.create(ana,
-          kind: 9041, content: content, tags: tags, createdAt: now + 100 + i);
+      final ev = Event.create(
+        ana,
+        kind: 9041,
+        content: content,
+        tags: tags,
+        createdAt: now + 100 + i,
+      );
       final ok = await publish(cAna, ev);
       expect(ok[2], isFalse, reason: name);
       expect(ok[3], contains('NIP-75'), reason: name);
@@ -200,16 +218,16 @@ void main() {
         [
           ['d', 'roto1'],
           ['title', 'Roto'],
-          ['goal', 'xyz']
-        ]
+          ['goal', 'xyz'],
+        ],
       ),
       (
         'goal hint roto',
         [
           ['d', 'roto2'],
           ['title', 'Roto'],
-          ['goal', complete.id, 'https://relay.example.com']
-        ]
+          ['goal', complete.id, 'https://relay.example.com'],
+        ],
       ),
       (
         'goal repetido',
@@ -217,17 +235,19 @@ void main() {
           ['d', 'roto3'],
           ['title', 'Roto'],
           ['goal', complete.id],
-          ['goal', complete.id]
-        ]
+          ['goal', complete.id],
+        ],
       ),
     ];
     for (var i = 0; i < goalsBrokenOnes.length; i++) {
       final (name, tags) = goalsBrokenOnes[i];
-      final ev = Event.create(ana,
-          kind: 30023,
-          content: 'texto',
-          tags: tags,
-          createdAt: now + 200 + i);
+      final ev = Event.create(
+        ana,
+        kind: 30023,
+        content: 'texto',
+        tags: tags,
+        createdAt: now + 200 + i,
+      );
       final ok = await publish(cAna, ev);
       expect(ok[2], isFalse, reason: name);
       expect(ok[3], contains('NIP-75'), reason: name);
@@ -235,11 +255,11 @@ void main() {
     }
 
     r = await reqUntilEose(cReader, 'q3', {
-      'kinds': [9041]
+      'kinds': [9041],
     });
     expect(r.events.map((e) => e['id']).toSet(), {complete.id, minimum.id});
     r = await reqUntilEose(cReader, 'q4', {
-      'kinds': [30023]
+      'kinds': [30023],
     });
     expect(r.events.map((e) => e['id']).toSet(), {article.id});
 

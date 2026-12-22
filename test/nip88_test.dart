@@ -1,12 +1,12 @@
-/// NIP-88 polls test over WebSocket: Ana publishes 1068
-/// singlechoice poll with relay/endsAt (arrives live), Beto and
-/// Caro answer 1018 and are queried by `#e`; multiplechoice
-/// poll with two-option answer; poll without
-/// polltype (counts as singlechoice); rejections without storing (without
-/// question, a single option, broken/repeated option, non-ws
-/// relay, broken/duplicate polltype, broken/past endsAt, answer
-/// without e/with two e/broken e/non-ws hint/without response/broken
-/// response); NIP-11 declares 88 (not 65/66).
+// NIP-88 polls test over WebSocket: Ana publishes 1068
+// singlechoice poll with relay/endsAt (arrives live), Beto and
+// Caro answer 1018 and are queried by `#e`; multiplechoice
+// poll with two-option answer; poll without
+// polltype (counts as singlechoice); rejections without storing (without
+// question, a single option, broken/repeated option, non-ws
+// relay, broken/duplicate polltype, broken/past endsAt, answer
+// without e/with two e/broken e/non-ws hint/without response/broken
+// response); NIP-11 declares 88 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
@@ -30,23 +30,25 @@ void main() {
       'REQ',
       'encuestas',
       {
-        'kinds': [1068]
-      }
+        'kinds': [1068],
+      },
     ]);
     expect((await cReader.next())[0], 'EOSE');
 
     // 1) Singlechoice poll (spec example).
-    final poll = Event.create(ana,
-        kind: 1068,
-        content: 'Pineapple on pizza',
-        tags: [
-          ['option', 'qj518h583', 'Yay'],
-          ['option', 'gga6cdnqj', 'Nay'],
-          ['relay', rt.url],
-          ['polltype', 'singlechoice'],
-          ['endsAt', '${now + 3600}'],
-        ],
-        createdAt: now);
+    final poll = Event.create(
+      ana,
+      kind: 1068,
+      content: 'Pineapple on pizza',
+      tags: [
+        ['option', 'qj518h583', 'Yay'],
+        ['option', 'gga6cdnqj', 'Nay'],
+        ['relay', rt.url],
+        ['polltype', 'singlechoice'],
+        ['endsAt', '${now + 3600}'],
+      ],
+      createdAt: now,
+    );
     expect((await publish(cAna, poll))[2], isTrue);
     final live = await cReader.next();
     expect(live[0], 'EVENT');
@@ -55,70 +57,83 @@ void main() {
     cReader.send(['CLOSE', 'encuestas']);
 
     // 2) Beto and Caro answers; query by #e.
-    final voteBeto = Event.create(beto,
-        kind: 1018,
-        content: '',
-        tags: [
-          ['e', poll.id, rt.url],
-          ['response', 'qj518h583'],
-        ],
-        createdAt: now + 1);
+    final voteBeto = Event.create(
+      beto,
+      kind: 1018,
+      content: '',
+      tags: [
+        ['e', poll.id, rt.url],
+        ['response', 'qj518h583'],
+      ],
+      createdAt: now + 1,
+    );
     expect((await publish(cBeto, voteBeto))[2], isTrue);
-    final voteCaro = Event.create(caro,
-        kind: 1018,
-        content: '',
-        tags: [
-          ['e', poll.id],
-          ['response', 'gga6cdnqj'],
-        ],
-        createdAt: now + 2);
+    final voteCaro = Event.create(
+      caro,
+      kind: 1018,
+      content: '',
+      tags: [
+        ['e', poll.id],
+        ['response', 'gga6cdnqj'],
+      ],
+      createdAt: now + 2,
+    );
     expect((await publish(cCaro, voteCaro))[2], isTrue);
     var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [1018],
-      '#e': [poll.id]
+      '#e': [poll.id],
     });
     expect(r.events.map((e) => e['id']).toSet(), {voteBeto.id, voteCaro.id});
     print('answers by #e: ${r.events.length}');
 
     // 3) Multiplechoice: an answer with two options.
-    final multi = Event.create(ana,
-        kind: 1068,
-        content: '¿Qué toppings?',
-        tags: [
-          ['option', 'a1', 'Jamón'],
-          ['option', 'b2', 'Queso'],
-          ['option', 'c3', 'Ananá'],
-          ['polltype', 'multiplechoice'],
-        ],
-        createdAt: now + 3);
+    final multi = Event.create(
+      ana,
+      kind: 1068,
+      content: '¿Qué toppings?',
+      tags: [
+        ['option', 'a1', 'Jamón'],
+        ['option', 'b2', 'Queso'],
+        ['option', 'c3', 'Ananá'],
+        ['polltype', 'multiplechoice'],
+      ],
+      createdAt: now + 3,
+    );
     expect((await publish(cAna, multi))[2], isTrue);
-    final voteMulti = Event.create(beto,
-        kind: 1018,
-        content: '',
-        tags: [
-          ['e', multi.id],
-          ['response', 'a1'],
-          ['response', 'c3'],
-        ],
-        createdAt: now + 4);
+    final voteMulti = Event.create(
+      beto,
+      kind: 1018,
+      content: '',
+      tags: [
+        ['e', multi.id],
+        ['response', 'a1'],
+        ['response', 'c3'],
+      ],
+      createdAt: now + 4,
+    );
     expect((await publish(cBeto, voteMulti))[2], isTrue);
 
     // 4) Without polltype: counts as singlechoice, accepted anyway.
-    final withoutType = Event.create(ana,
-        kind: 1068,
-        content: '¿Mate amargo?',
-        tags: [
-          ['option', 'si', 'Sí'],
-          ['option', 'no', 'No'],
-        ],
-        createdAt: now + 5);
+    final withoutType = Event.create(
+      ana,
+      kind: 1068,
+      content: '¿Mate amargo?',
+      tags: [
+        ['option', 'si', 'Sí'],
+        ['option', 'no', 'No'],
+      ],
+      createdAt: now + 5,
+    );
     expect((await publish(cAna, withoutType))[2], isTrue);
     r = await reqUntilEose(cReader, 'q2', {
       'kinds': [1068],
-      'authors': [ana.publicKey]
+      'authors': [ana.publicKey],
     });
-    expect(r.events.map((e) => e['id']).toSet(),
-        {poll.id, multi.id, withoutType.id});
+    expect(r.events.map((e) => e['id']).toSet(), {
+      poll.id,
+      multi.id,
+      withoutType.id,
+    });
     print('stored polls: ${r.events.length}');
 
     // Rejections: none is stored.
@@ -130,7 +145,7 @@ void main() {
         [
           ['option', 'a1', 'A'],
           ['option', 'b2', 'B'],
-        ]
+        ],
       ),
       (
         'una sola opción',
@@ -138,7 +153,7 @@ void main() {
         '¿?',
         [
           ['option', 'a1', 'A'],
-        ]
+        ],
       ),
       (
         'opción sin etiqueta',
@@ -147,7 +162,7 @@ void main() {
         [
           ['option', 'a1'],
           ['option', 'b2', 'B'],
-        ]
+        ],
       ),
       (
         'id de opción no alfanumérico',
@@ -156,7 +171,7 @@ void main() {
         [
           ['option', 'a-1', 'A'],
           ['option', 'b2', 'B'],
-        ]
+        ],
       ),
       (
         'id de opción repetido',
@@ -165,7 +180,7 @@ void main() {
         [
           ['option', 'a1', 'A'],
           ['option', 'a1', 'Otra'],
-        ]
+        ],
       ),
       (
         'relay no ws',
@@ -175,7 +190,7 @@ void main() {
           ['option', 'a1', 'A'],
           ['option', 'b2', 'B'],
           ['relay', 'https://example.com'],
-        ]
+        ],
       ),
       (
         'polltype roto',
@@ -185,7 +200,7 @@ void main() {
           ['option', 'a1', 'A'],
           ['option', 'b2', 'B'],
           ['polltype', 'ranked'],
-        ]
+        ],
       ),
       (
         'polltype duplicado',
@@ -196,7 +211,7 @@ void main() {
           ['option', 'b2', 'B'],
           ['polltype', 'singlechoice'],
           ['polltype', 'multiplechoice'],
-        ]
+        ],
       ),
       (
         'endsAt no numérico',
@@ -206,7 +221,7 @@ void main() {
           ['option', 'a1', 'A'],
           ['option', 'b2', 'B'],
           ['endsAt', 'mañana'],
-        ]
+        ],
       ),
       (
         'endsAt ya pasado',
@@ -216,7 +231,7 @@ void main() {
           ['option', 'a1', 'A'],
           ['option', 'b2', 'B'],
           ['endsAt', '$now'],
-        ]
+        ],
       ),
       (
         'respuesta sin e',
@@ -224,7 +239,7 @@ void main() {
         '',
         [
           ['response', 'a1'],
-        ]
+        ],
       ),
       (
         'respuesta con dos e',
@@ -234,7 +249,7 @@ void main() {
           ['e', poll.id],
           ['e', multi.id],
           ['response', 'a1'],
-        ]
+        ],
       ),
       (
         'respuesta e roto',
@@ -243,7 +258,7 @@ void main() {
         [
           ['e', 'xyz'],
           ['response', 'a1'],
-        ]
+        ],
       ),
       (
         'respuesta hint no ws',
@@ -252,7 +267,7 @@ void main() {
         [
           ['e', poll.id, 'https://example.com'],
           ['response', 'a1'],
-        ]
+        ],
       ),
       (
         'respuesta sin response',
@@ -260,7 +275,7 @@ void main() {
         '',
         [
           ['e', poll.id],
-        ]
+        ],
       ),
       (
         'response roto',
@@ -269,13 +284,18 @@ void main() {
         [
           ['e', poll.id],
           ['response', 'a-1'],
-        ]
+        ],
       ),
     ];
     for (var i = 0; i < invalid.length; i++) {
       final (name, kind, content, tags) = invalid[i];
-      final ev = Event.create(ana,
-          kind: kind, content: content, tags: tags, createdAt: now + 10 + i);
+      final ev = Event.create(
+        ana,
+        kind: kind,
+        content: content,
+        tags: tags,
+        createdAt: now + 10 + i,
+      );
       final ok = await publish(cAna, ev);
       expect(ok[2], isFalse, reason: name);
       expect(ok[3], contains('NIP-88'), reason: name);
@@ -284,7 +304,7 @@ void main() {
 
     // The valid stuff stays intact after the rejections.
     r = await reqUntilEose(cReader, 'q3', {
-      'kinds': [1068, 1018]
+      'kinds': [1068, 1018],
     });
     expect(r.events.map((e) => e['id']).toSet(), {
       poll.id,

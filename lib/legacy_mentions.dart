@@ -29,7 +29,12 @@ final _mentionPattern = RegExp(r'#\[([0-9]+)\]');
 /// `text.substring(start, end)` is the `#[index]` reference.
 class LegacyMention {
   const LegacyMention(
-      this.tagIndex, this.start, this.end, this.type, this.value);
+    this.tagIndex,
+    this.start,
+    this.end,
+    this.type,
+    this.value,
+  );
 
   /// 0-based position of the referenced tag in the tag array.
   final int tagIndex;
@@ -53,7 +58,9 @@ class LegacyMention {
 /// leading zeros or is huge, it is out of range, the referenced
 /// tag is not `e`/`p`, or its value is not lowercase hex64.
 List<LegacyMention> extractLegacyMentions(
-    String content, List<List<String>> tags) {
+  String content,
+  List<List<String>> tags,
+) {
   final mentions = <LegacyMention>[];
   for (final m in _mentionPattern.allMatches(content)) {
     final digits = m.group(1)!;
@@ -76,8 +83,11 @@ List<LegacyMention> extractLegacyMentions(
 /// returns (for example `@name` or a link from the reading
 /// client) and leaves the rest untouched, invalid mentions
 /// included as text.
-String replaceLegacyMentions(String content, List<List<String>> tags,
-    String Function(LegacyMention) replacement) {
+String replaceLegacyMentions(
+  String content,
+  List<List<String>> tags,
+  String Function(LegacyMention) replacement,
+) {
   final mentions = extractLegacyMentions(content, tags);
   if (mentions.isEmpty) return content;
   final output = StringBuffer();
@@ -100,7 +110,10 @@ String replaceLegacyMentions(String content, List<List<String>> tags,
 /// or value is an error by the calling client, not free text:
 /// it throws ArgumentError.
 ({String text, List<List<String>> tags}) legacyMention(
-    List<List<String>> tags, String type, String value) {
+  List<List<String>> tags,
+  String type,
+  String value,
+) {
   if (type != 'e' && type != 'p') {
     throw ArgumentError('NIP-08: tipo debe ser e o p, no $type');
   }
@@ -116,7 +129,7 @@ String replaceLegacyMentions(String content, List<List<String>> tags,
     text: '#[${tags.length}]',
     tags: [
       ...tags,
-      [type, value]
+      [type, value],
     ],
   );
 }

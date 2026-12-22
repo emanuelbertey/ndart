@@ -34,14 +34,18 @@ void main() {
   print('kinds: ${filtro.kinds}, authors: ${filtro.authors}');
 
   // The COUNT on the wire, and the relay's exact answer.
-  print(jsonEncode([
-    'COUNT',
-    'c1',
-    {'kinds': filtro.kinds, 'authors': filtro.authors},
-  ]));
-  print(jsonEncode([
-    'COUNT',
-    'c1',
-    {'count': 42},
-  ]));
+  print(
+    jsonEncode([
+      'COUNT',
+      'c1',
+      {'kinds': filtro.kinds, 'authors': filtro.authors},
+    ]),
+  );
+  print(
+    jsonEncode([
+      'COUNT',
+      'c1',
+      {'count': 42},
+    ]),
+  );
 }

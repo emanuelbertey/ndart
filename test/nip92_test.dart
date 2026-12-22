@@ -1,16 +1,16 @@
-/// NIP-92 `imeta` attachments test over WebSocket: Ana publishes a
-/// kind 1 note with two complete attachments (photo with every
-/// NIP-94 field + video with NIP-71 duration/bitrate/waveform,
-/// arrives live), Beto a kind 0 profile with `imeta`
-/// for picture and banner (spec profile section) and
-/// another a minimal note (url + m, without the URL in content:
-/// matching is SHOULD and the client MAY ignore it, the relay does not
-/// reject); rejections without storing (empty imeta, url only, without
-/// url, repeated url/singular field, two imeta same url,
-/// entry without space or with uppercase key, broken url/m/x/ox/
-/// size/dim/magnet/i/blurhash/thumb/image/fallback/service/
-/// duration/bitrate/waveform, fallback equal to url or
-/// repeated); NIP-11 declares 92 (not 65/66).
+// NIP-92 `imeta` attachments test over WebSocket: Ana publishes a
+// kind 1 note with two complete attachments (photo with every
+// NIP-94 field + video with NIP-71 duration/bitrate/waveform,
+// arrives live), Beto a kind 0 profile with `imeta`
+// for picture and banner (spec profile section) and
+// another a minimal note (url + m, without the URL in content:
+// matching is SHOULD and the client MAY ignore it, the relay does not
+// reject); rejections without storing (empty imeta, url only, without
+// url, repeated url/singular field, two imeta same url,
+// entry without space or with uppercase key, broken url/m/x/ox/
+// size/dim/magnet/i/blurhash/thumb/image/fallback/service/
+// duration/bitrate/waveform, fallback equal to url or
+// repeated); NIP-11 declares 92 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -39,50 +39,52 @@ void main() {
       'REQ',
       'notas',
       {
-        'kinds': [1]
-      }
+        'kinds': [1],
+      },
     ]);
     expect((await cReader.next())[0], 'EOSE');
 
     // 1) Note with complete photo and video with NIP-71 fields.
-    final note = Event.create(ana,
-        kind: 1,
-        content: 'El puerto hoy $photo y en video $video',
-        tags: [
-          [
-            'imeta',
-            'url $photo',
-            'm image/jpeg',
-            'x $hash',
-            'ox ${'b' * 64}',
-            'size 123456',
-            'dim 1920x1080',
-            'magnet magnet:?xt=urn:btih:$infohash',
-            'i $infohash',
-            'blurhash LEHV6nWB2yk8pyo0adR*.7kCMdnj',
-            'thumb https://example.com/puerto-thumb.jpg ${'d' * 64}',
-            'image https://example.com/puerto-preview.jpg',
-            'image https://mirror.example.com/puerto-preview.jpg',
-            'summary Puerto al atardecer',
-            'alt Barcos amarrados al atardecer',
-            'fallback https://mirror.example.com/puerto.jpg',
-            'fallback https://otro.example.com/puerto.jpg',
-            'service nip96',
-          ],
-          [
-            'imeta',
-            'url $video',
-            'm video/mp4',
-            'x ${'e' * 64}',
-            'dim 1280x720',
-            'duration 29.223',
-            'bitrate 2500000',
-            'waveform 0 12 40 87 40 12 0',
-            'image https://example.com/puerto-poster.jpg',
-          ],
-          ['t', 'puerto'],
+    final note = Event.create(
+      ana,
+      kind: 1,
+      content: 'El puerto hoy $photo y en video $video',
+      tags: [
+        [
+          'imeta',
+          'url $photo',
+          'm image/jpeg',
+          'x $hash',
+          'ox ${'b' * 64}',
+          'size 123456',
+          'dim 1920x1080',
+          'magnet magnet:?xt=urn:btih:$infohash',
+          'i $infohash',
+          'blurhash LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+          'thumb https://example.com/puerto-thumb.jpg ${'d' * 64}',
+          'image https://example.com/puerto-preview.jpg',
+          'image https://mirror.example.com/puerto-preview.jpg',
+          'summary Puerto al atardecer',
+          'alt Barcos amarrados al atardecer',
+          'fallback https://mirror.example.com/puerto.jpg',
+          'fallback https://otro.example.com/puerto.jpg',
+          'service nip96',
         ],
-        createdAt: now);
+        [
+          'imeta',
+          'url $video',
+          'm video/mp4',
+          'x ${'e' * 64}',
+          'dim 1280x720',
+          'duration 29.223',
+          'bitrate 2500000',
+          'waveform 0 12 40 87 40 12 0',
+          'image https://example.com/puerto-poster.jpg',
+        ],
+        ['t', 'puerto'],
+      ],
+      createdAt: now,
+    );
     expect((await publish(cAna, note))[2], isTrue);
     final live = await cReader.next();
     expect(live[0], 'EVENT');
@@ -93,94 +95,101 @@ void main() {
     // 2) Kind 0 profile: picture and banner imeta.
     final picture = 'https://example.com/avatar.jpg';
     final banner = 'https://example.com/banner.webp';
-    final profile = Event.create(beto,
-        kind: 0,
-        content:
-            jsonEncode({'name': 'beto', 'picture': picture, 'banner': banner}),
-        tags: [
-          [
-            'imeta',
-            'url $picture',
-            'm image/jpeg',
-            'x ${'f' * 64}',
-            'dim 400x400',
-            'fallback https://mirror.example.com/avatar.jpg',
-          ],
-          [
-            'imeta',
-            'url $banner',
-            'm image/webp',
-            'dim 1500x500',
-            'alt Banner del puerto',
-          ],
+    final profile = Event.create(
+      beto,
+      kind: 0,
+      content: jsonEncode({
+        'name': 'beto',
+        'picture': picture,
+        'banner': banner,
+      }),
+      tags: [
+        [
+          'imeta',
+          'url $picture',
+          'm image/jpeg',
+          'x ${'f' * 64}',
+          'dim 400x400',
+          'fallback https://mirror.example.com/avatar.jpg',
         ],
-        createdAt: now + 1);
+        [
+          'imeta',
+          'url $banner',
+          'm image/webp',
+          'dim 1500x500',
+          'alt Banner del puerto',
+        ],
+      ],
+      createdAt: now + 1,
+    );
     expect((await publish(cBeto, profile))[2], isTrue);
 
     // 3) Minimal (url + m) and URL outside content: gets in anyway.
-    final minimum = Event.create(beto,
-        kind: 1,
-        content: 'sin link en el texto',
-        tags: [
-          ['imeta', 'url https://example.com/suelta.png', 'm image/png'],
-        ],
-        createdAt: now + 2);
+    final minimum = Event.create(
+      beto,
+      kind: 1,
+      content: 'sin link en el texto',
+      tags: [
+        ['imeta', 'url https://example.com/suelta.png', 'm image/png'],
+      ],
+      createdAt: now + 2,
+    );
     expect((await publish(cBeto, minimum))[2], isTrue);
 
     var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [0],
-      'authors': [beto.publicKey]
+      'authors': [beto.publicKey],
     });
     expect(r.events.map((e) => e['id']).toSet(), {profile.id});
     r = await reqUntilEose(cReader, 'q2', {
       'kinds': [1],
-      'authors': [ana.publicKey]
+      'authors': [ana.publicKey],
     });
     expect(r.events.map((e) => e['id']).toSet(), {note.id});
     print('profile/note with imeta queries: OK');
 
     // 4) Rejections: invalid shape is not stored.
     List<String> base() => [
-          'imeta',
-          'url https://example.com/x.jpg',
-          'm image/jpeg',
-          'x ${'1' * 64}',
-        ];
+      'imeta',
+      'url https://example.com/x.jpg',
+      'm image/jpeg',
+      'x ${'1' * 64}',
+    ];
     List<List<String>> withTag(String input) => [
-          [...base(), input]
-        ];
+      [...base(), input],
+    ];
     List<List<String>> changes(String key, String input) => [
-          [
-            for (final e in base())
-              if (e.startsWith('$key ')) input else e
-          ]
-        ];
+      [
+        for (final e in base())
+          if (e.startsWith('$key ')) input else e,
+      ],
+    ];
 
     final invalid = <(String, List<List<String>>)>[
       (
         'imeta vacío',
         [
-          ['imeta']
-        ]
+          ['imeta'],
+        ],
       ),
       (
         'solo url',
         [
-          ['imeta', 'url https://example.com/x.jpg']
-        ]
+          ['imeta', 'url https://example.com/x.jpg'],
+        ],
       ),
       (
         'sin url',
         [
-          ['imeta', 'm image/jpeg', 'x ${'1' * 64}']
-        ]
+          ['imeta', 'm image/jpeg', 'x ${'1' * 64}'],
+        ],
       ),
       ('repeated url in the tag', withTag('url https://example.com/y.jpg')),
       (
         'campo singular repetido',
         [
-          [...base(), 'dim 10x10', 'dim 20x20']
-        ]
+          [...base(), 'dim 10x10', 'dim 20x20'],
+        ],
       ),
       ('dos imeta misma url', [base(), base()]),
       ('entry without space', withTag('dim1920x1080')),
@@ -205,8 +214,8 @@ void main() {
             ...base(),
             'image https://example.com/p.jpg',
             'image https://example.com/p.jpg',
-          ]
-        ]
+          ],
+        ],
       ),
       ('fallback igual a url', withTag('fallback https://example.com/x.jpg')),
       (
@@ -216,8 +225,8 @@ void main() {
             ...base(),
             'fallback https://mirror.example.com/x.jpg',
             'fallback https://mirror.example.com/x.jpg',
-          ]
-        ]
+          ],
+        ],
       ),
       ('service with spaces', withTag('service mi servicio')),
       ('alt empty', withTag('alt ')),
@@ -227,11 +236,13 @@ void main() {
     ];
     for (var i = 0; i < invalid.length; i++) {
       final (name, tags) = invalid[i];
-      final ev = Event.create(ana,
-          kind: 1,
-          content: 'https://example.com/x.jpg',
-          tags: tags,
-          createdAt: now + 10 + i);
+      final ev = Event.create(
+        ana,
+        kind: 1,
+        content: 'https://example.com/x.jpg',
+        tags: tags,
+        createdAt: now + 10 + i,
+      );
       final ok = await publish(cAna, ev);
       expect(ok[2], isFalse, reason: name);
       expect(ok[3], contains('NIP-92'), reason: name);
@@ -239,7 +250,7 @@ void main() {
     }
 
     r = await reqUntilEose(cReader, 'q3', {
-      'kinds': [1]
+      'kinds': [1],
     });
     expect(r.events.map((e) => e['id']).toSet(), {note.id, minimum.id});
 

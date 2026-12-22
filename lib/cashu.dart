@@ -99,9 +99,11 @@ String? invalidCashuReason(Event event) {
   // The content is money or the key that unlocks it: it only
   // gets in as a NIP-44 v2 payload, never in plaintext.
   if (!isValidNip44Payload(event.content)) {
-    return _invalid('kind ${event.kind} sin payload NIP-44 v2 '
-        'válido en content: el estado de la billetera va '
-        'cifrado a la propia clave');
+    return _invalid(
+      'kind ${event.kind} sin payload NIP-44 v2 '
+      'válido en content: el estado de la billetera va '
+      'cifrado a la propia clave',
+    );
   }
 
   switch (event.kind) {
@@ -109,9 +111,11 @@ String? invalidCashuReason(Event event) {
     case kindTokenCashu:
       for (final t in event.tags) {
         if (t.isEmpty || _routing.contains(t[0])) continue;
-        return _invalid('kind ${event.kind} sin tags públicos: '
-            'privkey/mint/proofs van cifrados en content, un tag '
-            '"${t[0]}" los filtraría');
+        return _invalid(
+          'kind ${event.kind} sin tags públicos: '
+          'privkey/mint/proofs van cifrados en content, un tag '
+          '"${t[0]}" los filtraría',
+        );
       }
       return null;
     case kindCashuHistory:
@@ -128,9 +132,11 @@ String? invalidCashuReason(Event event) {
               (t.length == 3 &&
                   t[2].isNotEmpty &&
                   !_url(t[2], {'ws', 'wss'}))) {
-            return _invalid('tag p público de historial 7376 debe '
-                'ser ["p", <emisor hex64>, <hint ws(s)>?] del '
-                'nutzap redeemed (NIP-61)');
+            return _invalid(
+              'tag p público de historial 7376 debe '
+              'ser ["p", <emisor hex64>, <hint ws(s)>?] del '
+              'nutzap redeemed (NIP-61)',
+            );
           }
           if (!senders.add(t[1])) {
             return _invalid('tag p repetido en historial 7376: ${t[1]}');
@@ -138,58 +144,72 @@ String? invalidCashuReason(Event event) {
           continue;
         }
         if (t[0] != 'e') {
-          return _invalid('historial kind 7376 sin tags públicos '
-              'salvo e redeemed y p del emisor: direction/amount/'
-              'unit y los e created/destroyed van cifrados, un tag '
-              '"${t[0]}" filtraría el historial');
+          return _invalid(
+            'historial kind 7376 sin tags públicos '
+            'salvo e redeemed y p del emisor: direction/amount/'
+            'unit y los e created/destroyed van cifrados, un tag '
+            '"${t[0]}" filtraría el historial',
+          );
         }
         if (t.length != 4 ||
             !_hex64.hasMatch(t[1]) ||
             (t[2].isNotEmpty && !_url(t[2], {'ws', 'wss'})) ||
             t[3] != 'redeemed') {
-          return _invalid('tag e público de historial 7376 debe '
-              'ser ["e", <id hex64>, <hint ws(s) o "">, "redeemed"]; '
-              'created/destroyed van cifrados en content');
+          return _invalid(
+            'tag e público de historial 7376 debe '
+            'ser ["e", <id hex64>, <hint ws(s) o "">, "redeemed"]; '
+            'created/destroyed van cifrados en content',
+          );
         }
         if (!seen.add(t[1])) {
-          return _invalid('tag e redeemed repetido en historial '
-              '7376: ${t[1]}');
+          return _invalid(
+            'tag e redeemed repetido en historial '
+            '7376: ${t[1]}',
+          );
         }
         redeemed++;
       }
       if (senders.isNotEmpty && redeemed == 0) {
-        return _invalid('tag p en historial 7376 sin e redeemed: '
-            'el p es el emisor del nutzap cobrado (NIP-61), sin '
-            'cobro señalado filtra el vínculo');
+        return _invalid(
+          'tag p en historial 7376 sin e redeemed: '
+          'el p es el emisor del nutzap cobrado (NIP-61), sin '
+          'cobro señalado filtra el vínculo',
+        );
       }
       return null;
     case kindQuoteCashu:
       final mints = [
         for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == 'mint') t
+          if (t.isNotEmpty && t[0] == 'mint') t,
       ];
       if (mints.length != 1 ||
           mints.single.length != 2 ||
           !_url(mints.single[1], {'http', 'https'})) {
-        return _invalid('quote kind 7374 exige exactamente un '
-            'tag mint con la URL http(s) del mint');
+        return _invalid(
+          'quote kind 7374 exige exactamente un '
+          'tag mint con la URL http(s) del mint',
+        );
       }
       final expirations = [
         for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == 'expiration') t
+          if (t.isNotEmpty && t[0] == 'expiration') t,
       ];
       if (expirations.length != 1) {
-        return _invalid('quote kind 7374 exige un tag '
-            'expiration (NIP-40, 2 semanas en la spec) para que '
-            'el quote vencido se purgue solo');
+        return _invalid(
+          'quote kind 7374 exige un tag '
+          'expiration (NIP-40, 2 semanas en la spec) para que '
+          'el quote vencido se purgue solo',
+        );
       }
       for (final t in event.tags) {
         if (t.isEmpty || _routing.contains(t[0]) || t[0] == 'mint') {
           continue;
         }
-        return _invalid('quote kind 7374 solo lleva tags mint y '
-            'expiration públicos: el quote-id va cifrado, un tag '
-            '"${t[0]}" lo filtraría');
+        return _invalid(
+          'quote kind 7374 solo lleva tags mint y '
+          'expiration públicos: el quote-id va cifrado, un tag '
+          '"${t[0]}" lo filtraría',
+        );
       }
       return null;
     default:

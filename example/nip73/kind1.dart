@@ -32,31 +32,43 @@ void main() {
   print('web type: ${externalContentType('https://example.com/book')}');
 
   // A note about a book and its web page: one `k` per type.
-  final note = Event.create(me,
-      kind: 1,
-      content: 'Great book, worth reading.',
-      createdAt: now,
-      tags: [
-        ['i', 'isbn:9780765382030'],
-        ['k', 'isbn'],
-        ['i', 'https://example.com/book'],
-        ['k', 'web'],
-      ]);
+  final note = Event.create(
+    me,
+    kind: 1,
+    content: 'Great book, worth reading.',
+    createdAt: now,
+    tags: [
+      ['i', 'isbn:9780765382030'],
+      ['k', 'isbn'],
+      ['i', 'https://example.com/book'],
+      ['k', 'web'],
+    ],
+  );
   print('note valid: ${invalidExternalContentReason(note) == null}');
 
   // An `i` without its `k` is not accepted.
-  final missingK =
-      Event.create(me, kind: 1, content: 'hi', createdAt: now + 1, tags: [
-    ['i', 'isbn:9780765382030'],
-  ]);
+  final missingK = Event.create(
+    me,
+    kind: 1,
+    content: 'hi',
+    createdAt: now + 1,
+    tags: [
+      ['i', 'isbn:9780765382030'],
+    ],
+  );
   print('missing k rejected: ${invalidExternalContentReason(missingK)}');
 
   // A `k` type with no matching `i` is not accepted either.
-  final orphanK =
-      Event.create(me, kind: 1, content: 'hi', createdAt: now + 2, tags: [
-    ['i', 'isbn:9780765382030'],
-    ['k', 'isbn'],
-    ['k', 'web'],
-  ]);
+  final orphanK = Event.create(
+    me,
+    kind: 1,
+    content: 'hi',
+    createdAt: now + 2,
+    tags: [
+      ['i', 'isbn:9780765382030'],
+      ['k', 'isbn'],
+      ['k', 'web'],
+    ],
+  );
   print('orphan k rejected: ${invalidExternalContentReason(orphanK)}');
 }

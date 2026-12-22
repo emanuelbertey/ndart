@@ -46,7 +46,10 @@ import '../session.dart';
 /// invite signed by the relay, bounded per connection and
 /// globally.
 Future<void> handleReq(
-    Session session, WsConnection ws, List<dynamic> message) async {
+  Session session,
+  WsConnection ws,
+  List<dynamic> message,
+) async {
   // NIP-01: CLOSED is a MUST when rejecting a REQ (with the
   // subId when given); and a new REQ with the same id replaces
   // the old one, so on rejection the previous subscription is
@@ -74,8 +77,10 @@ Future<void> handleReq(
     return;
   }
   for (final f in rawFilters) {
-    final reason =
-        invalidFilterReason(f as Map, session.config.maxFilterValues);
+    final reason = invalidFilterReason(
+      f as Map,
+      session.config.maxFilterValues,
+    );
     if (reason != null) {
       reject(subId, reason);
       return;
@@ -85,8 +90,10 @@ Future<void> handleReq(
   if (subs != null &&
       !subs.containsKey(subId) &&
       subs.length >= session.config.maxSubscriptions) {
-    reject(subId,
-        'error: ${session.config.maxSubscriptions} suscripciones máximo por conexión');
+    reject(
+      subId,
+      'error: ${session.config.maxSubscriptions} suscripciones máximo por conexión',
+    );
     return;
   }
   // No copies of the same filter: each one would pay its own
@@ -118,19 +125,22 @@ Future<void> handleReq(
   };
   // [server] private = false (--dev): private kinds are
   // served without AUTH, like public ones.
-  final asksPrivate = session.config.privateEvents &&
+  final asksPrivate =
+      session.config.privateEvents &&
       filters.any((f) => f.kinds?.any(privateKinds.contains) ?? false);
   final asksPublic = filters.any(
-      (f) => f.kinds == null || f.kinds!.any((k) => !privateKinds.contains(k)));
+    (f) => f.kinds == null || f.kinds!.any((k) => !privateKinds.contains(k)),
+  );
   if (asksPrivate &&
       !asksPublic &&
       (session.authenticated[ws]?.isEmpty ?? true)) {
     session.issueChallenge(ws);
     reject(
-        subId,
-        'auth-required: kind 4/1059/21059/78/30078/31234/1234/10013/24133/23194/23195/23196/23197 '
-        'solo para su '
-        'destinatario/dueño autenticado');
+      subId,
+      'auth-required: kind 4/1059/21059/78/30078/31234/1234/10013/24133/23194/23195/23196/23197 '
+      'solo para su '
+      'destinatario/dueño autenticado',
+    );
     return;
   }
   session.putSubscription(ws, subId, filters);
@@ -164,21 +174,23 @@ Future<void> handleReq(
         (limit == null || limit > session.config.maxLimit
             ? session.config.maxLimit
             : limit < 0
-                ? 0
-                : limit);
+            ? 0
+            : limit);
   });
   final byteBudget = totalLimit * session.config.maxMessage;
   final inFlight = session.reqBytesInFlight[ws] ?? 0;
   final retainedCap = session.outputQueueCap - inFlight;
-  final singleQuery = totalLimit > 0 &&
+  final singleQuery =
+      totalLimit > 0 &&
       retainedCap > 0 &&
       byteBudget <= 4 * session.outputQueueCap;
   // Bytes this reply may keep fetched-but-unsent: the
   // worst case when it fits the free budget, else the
   // whole free budget (the prefetched tail past it is
   // trimmed to ids below).
-  final reserved =
-      singleQuery ? (byteBudget < retainedCap ? byteBudget : retainedCap) : 0;
+  final reserved = singleQuery
+      ? (byteBudget < retainedCap ? byteBudget : retainedCap)
+      : 0;
   if (singleQuery) {
     session.reqBytesInFlight[ws] = inFlight + reserved;
   }
@@ -213,12 +225,14 @@ Future<void> handleReq(
       // take it, so concurrent REQs assemble their JSON
       // in parallel instead of serializing here
       // (reader_pool.dart, session.reqQueryBytes).
-      final r = await session.reqQueryBytes(filters,
-          totalLimit: totalLimit,
-          asker: ws,
-          authenticated: authenticated,
-          hideGroups: hidden.messages,
-          hideGroupMetadata: hidden.metadata);
+      final r = await session.reqQueryBytes(
+        filters,
+        totalLimit: totalLimit,
+        asker: ws,
+        authenticated: authenticated,
+        hideGroups: hidden.messages,
+        hideGroupMetadata: hidden.metadata,
+      );
       hasMore = r.hasMore;
       totalEvents = r.events.length;
       var keptBytes = 0;
@@ -233,7 +247,7 @@ Future<void> handleReq(
       if (trimmedFrom < r.events.length) {
         prefetched = [for (var i = 0; i < trimmedFrom; i++) r.events[i]];
         ids = [
-          for (var i = trimmedFrom; i < r.events.length; i++) r.events[i].id
+          for (var i = trimmedFrom; i < r.events.length; i++) r.events[i].id,
         ];
       } else {
         prefetched = r.events;
@@ -243,10 +257,12 @@ Future<void> handleReq(
       // and its reply must not be sent under the new one.
       if (!identical(session.clients[ws]?[subId], filters)) return;
     } else {
-      final r = session.store.queryIdsWithMore(filters,
-          authenticated: authenticated,
-          hideGroups: hidden.messages,
-          hideGroupMetadata: hidden.metadata);
+      final r = session.store.queryIdsWithMore(
+        filters,
+        authenticated: authenticated,
+        hideGroups: hidden.messages,
+        hideGroupMetadata: hidden.metadata,
+      );
       ids = r.ids;
       totalEvents = r.ids.length;
       hasMore = r.hasMore;
@@ -267,11 +283,13 @@ Future<void> handleReq(
     // isolate instead of serializing here
     // (session.reqCount).
     if (hasMore ??
-        await session.reqCount(filters,
-                asker: ws,
-                authenticated: authenticated,
-                hideGroups: hidden.messages,
-                hideGroupMetadata: hidden.metadata) >
+        await session.reqCount(
+              filters,
+              asker: ws,
+              authenticated: authenticated,
+              hideGroups: hidden.messages,
+              hideGroupMetadata: hidden.metadata,
+            ) >
             totalEvents) {
       hints.add('more');
     }
@@ -292,12 +310,15 @@ Future<void> handleReq(
     // (nostr.watch) as an auth-required relay.
     final explicitAuthInterest =
         asksPrivate || filters.any((f) => f.tagFilters.containsKey('h'));
-    final needsAuth = authenticated.isEmpty &&
+    final needsAuth =
+        authenticated.isEmpty &&
         explicitAuthInterest &&
         (asksPrivate ||
-            session.store.hasAuthHidden(filters,
-                hideGroups: hidden.messages,
-                hideGroupMetadata: hidden.metadata));
+            session.store.hasAuthHidden(
+              filters,
+              hideGroups: hidden.messages,
+              hideGroupMetadata: hidden.metadata,
+            ));
     if (needsAuth) hints.add('auth');
     // No `finish` hint: NIP-67 makes the third element
     // optional and its absence non-definitive, and strict
@@ -331,13 +352,16 @@ Future<void> handleReq(
       var from = 0;
       var count = (batchTarget ~/ session.config.maxMessage).clamp(1, 32);
       while (from < batchIds.length) {
-        final to =
-            from + count > batchIds.length ? batchIds.length : from + count;
+        final to = from + count > batchIds.length
+            ? batchIds.length
+            : from + count;
         // A large batch under contention is fetched on a
         // reader isolate (session.reqBytesByIds); the
         // subscription may have died while it ran.
-        final texts =
-            await session.reqBytesByIds(batchIds.sublist(from, to), asker: ws);
+        final texts = await session.reqBytesByIds(
+          batchIds.sublist(from, to),
+          asker: ws,
+        );
         if (!stillLive()) return false;
         var bytes = 0;
         for (var i = from; i < to; i++) {
@@ -345,8 +369,11 @@ Future<void> handleReq(
           if (text != null) {
             // Live delivery may have beaten the history
             // reply to this event (Session.markDelivered).
-            if (session.markDelivered(
-                (ws: ws, subId: subId, filters: filters), batchIds[i])) {
+            if (session.markDelivered((
+              ws: ws,
+              subId: subId,
+              filters: filters,
+            ), batchIds[i])) {
               continue;
             }
             bytes += text.length;
@@ -380,11 +407,15 @@ Future<void> handleReq(
         var bytes = 0;
         while (from < prefetched.length && bytes < batchTarget) {
           final entry = prefetched[from];
-          final skip = (dropped?.contains(from) ?? false) ||
+          final skip =
+              (dropped?.contains(from) ?? false) ||
               // Live delivery may have beaten the history
               // reply to this event (Session.markDelivered).
-              session.markDelivered(
-                  (ws: ws, subId: subId, filters: filters), entry.id);
+              session.markDelivered((
+                ws: ws,
+                subId: subId,
+                filters: filters,
+              ), entry.id);
           from++;
           if (!skip) {
             bytes += entry.bytes.length;
@@ -444,8 +475,9 @@ Future<void> handleReq(
         } else {
           final rnd = Random.secure();
           claim = List.generate(
-                  16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'))
-              .join();
+            16,
+            (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'),
+          ).join();
           session.management.createClaim(claim);
         }
         final inv = claim == null ? null : invite(session, claim);
@@ -456,14 +488,14 @@ Future<void> handleReq(
           session.send(ws, [
             'NOTICE',
             'rate-limited: demasiadas invitaciones pendientes '
-                '(máximo ${session.pendingClaimsCap})'
+                '(máximo ${session.pendingClaimsCap})',
           ]);
         }
       } else if (session.identity != null) {
         session.send(ws, [
           'NOTICE',
           'rate-limited: demasiadas invitaciones pendientes '
-              '(máximo ${session.pendingClaimsCap})'
+              '(máximo ${session.pendingClaimsCap})',
         ]);
       }
     }

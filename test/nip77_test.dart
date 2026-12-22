@@ -1,5 +1,5 @@
-/// NIP-77 over WS: NEG-OPEN/NEG-MSG reconciles real have/need,
-/// NEG-ERR on invalid filter and 1059 without auth, NEG-CLOSE frees.
+// NIP-77 over WS: NEG-OPEN/NEG-MSG reconciles real have/need,
+// NEG-ERR on invalid filter and 1059 without auth, NEG-CLOSE frees.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/hex.dart';
@@ -16,27 +16,36 @@ void main() {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final inRelay = <Event>[];
     for (var i = 0; i < 30; i++) {
-      final e = Event.create(me,
-          kind: 1, content: 'relay $i', createdAt: now - 1000 + i * 10);
+      final e = Event.create(
+        me,
+        kind: 1,
+        content: 'relay $i',
+        createdAt: now - 1000 + i * 10,
+      );
       inRelay.add(e);
       expect((await publish(cli, e))[2], isTrue);
     }
     // Client: has 20 of those + 5 the relay does not have.
     final onlyClient = [
       for (var i = 0; i < 5; i++)
-        Event.create(me,
-            kind: 1, content: 'cliente $i', createdAt: now - 500 + i * 10)
+        Event.create(
+          me,
+          kind: 1,
+          content: 'cliente $i',
+          createdAt: now - 500 + i * 10,
+        ),
     ];
     final mine = [...inRelay.take(20), ...onlyClient];
-    final neg = Negentropy(
-        [for (final e in mine) NegentropyRecord.hex(e.createdAt, e.id)]);
+    final neg = Negentropy([
+      for (final e in mine) NegentropyRecord.hex(e.createdAt, e.id),
+    ]);
     cli.send([
       'NEG-OPEN',
       'sync1',
       {
-        'kinds': [1]
+        'kinds': [1],
       },
-      bytesToHex(neg.initiate())
+      bytesToHex(neg.initiate()),
     ]);
     final have = <String>{};
     final need = <String>{};
@@ -67,9 +76,9 @@ void main() {
       'NEG-OPEN',
       'malo',
       {
-        'kinds': ['x']
+        'kinds': ['x'],
       },
-      '61'
+      '61',
     ]);
     m = await cli.next();
     expect(m[0], 'NEG-ERR');
@@ -77,9 +86,9 @@ void main() {
       'NEG-OPEN',
       'dm',
       {
-        'kinds': [1059]
+        'kinds': [1059],
       },
-      '61'
+      '61',
     ]);
     m = await cli.next();
     expect(m[0], 'AUTH');

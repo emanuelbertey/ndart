@@ -32,8 +32,10 @@ void main() {
       ['p', member.publicKey],
     ],
   );
-  print('remove-user kind: ${removeUser.kind}, '
-      'valid: ${removeUser.validate() == null}');
+  print(
+    'remove-user kind: ${removeUser.kind}, '
+    'valid: ${removeUser.validate() == null}',
+  );
 
   // The tag helpers read the group id and the removed user
   // back out of the event.

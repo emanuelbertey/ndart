@@ -31,19 +31,22 @@ Event? _signed(Session session, int kind, List<List<String>> tags) {
   // growing created_at the id tiebreak could keep the old list.
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   final rows = session.store.prepared.selectPrepared(
-      'SELECT MAX(created_at) AS m FROM events '
-      'WHERE pubkey = ? AND kind = ?',
-      [identity.publicKey, kind]);
+    'SELECT MAX(created_at) AS m FROM events '
+    'WHERE pubkey = ? AND kind = ?',
+    [identity.publicKey, kind],
+  );
   final previous = rows.first['m'] as int?;
   final ts = previous != null && previous >= now ? previous + 1 : now;
-  final e = Event.create(identity.keys,
-      kind: kind,
-      content: '',
-      createdAt: ts,
-      tags: [
-        ['-'],
-        ...tags
-      ]);
+  final e = Event.create(
+    identity.keys,
+    kind: kind,
+    content: '',
+    createdAt: ts,
+    tags: [
+      ['-'],
+      ...tags,
+    ],
+  );
   session.store.save(e);
   _broadcast(session, e);
   return e;
@@ -70,16 +73,16 @@ void _broadcast(Session session, Event e) {
 /// kind 13534 event, one `member` tag per member, with the
 /// member's role id as the third tag element when it has one.
 void publishMembers(Session session) => _signed(session, 13534, [
-      for (final (pubkey, role) in session.management.members())
-        ['member', pubkey, if (role != null) role],
-    ]);
+  for (final (pubkey, role) in session.management.members())
+    ['member', pubkey, if (role != null) role],
+]);
 
 /// Announces that [pubkey] was added as a member: publishes
 /// a kind 8000 event tagging the new member, then refreshes
 /// the kind 13534 member list.
 void publishJoin(Session session, String pubkey) {
   _signed(session, 8000, [
-    ['p', pubkey]
+    ['p', pubkey],
   ]);
   publishMembers(session);
 }
@@ -89,7 +92,7 @@ void publishJoin(Session session, String pubkey) {
 /// then refreshes the kind 13534 member list.
 void publishLeave(Session session, String pubkey) {
   _signed(session, 8001, [
-    ['p', pubkey]
+    ['p', pubkey],
   ]);
   publishMembers(session);
 }
@@ -100,15 +103,20 @@ void publishLeave(Session session, String pubkey) {
 /// and [description] as `label` and `description`, [color]
 /// as a decimal `color` tag, and [order] as an `order` tag
 /// that sorts roles for display.
-void publishRole(Session session, String id, String? label, String? description,
-        int? color, int? order) =>
-    _signed(session, 33534, [
-      ['d', id],
-      if (label != null) ['label', label],
-      if (description != null) ['description', description],
-      if (color != null) ['color', '$color'],
-      if (order != null) ['order', '$order'],
-    ]);
+void publishRole(
+  Session session,
+  String id,
+  String? label,
+  String? description,
+  int? color,
+  int? order,
+) => _signed(session, 33534, [
+  ['d', id],
+  if (label != null) ['label', label],
+  if (description != null) ['description', description],
+  if (color != null) ['color', '$color'],
+  if (order != null) ['order', '$order'],
+]);
 
 /// Builds an ephemeral kind 28935 invite event signed by
 /// the relay, carrying [claim] as its `claim` tag. The
@@ -118,8 +126,13 @@ void publishRole(Session session, String id, String? label, String? description,
 Event? invite(Session session, String claim) {
   final identity = session.identity;
   if (identity == null) return null;
-  return Event.create(identity.keys, kind: 28935, content: '', tags: [
-    ['-'],
-    ['claim', claim],
-  ]);
+  return Event.create(
+    identity.keys,
+    kind: 28935,
+    content: '',
+    tags: [
+      ['-'],
+      ['claim', claim],
+    ],
+  );
 }

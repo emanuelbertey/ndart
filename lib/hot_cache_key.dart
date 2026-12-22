@@ -115,8 +115,12 @@ int hotKeyBytes(Object key) =>
 /// The hot-cache key for [filters] under the given
 /// gates: a string, or a [BigHotKey] when a list is
 /// large (see the library comment).
-Object hotCacheKey(List<Filter> filters, Set<String> authenticated,
-    Set<String> hideGroups, Set<String> hideGroupMetadata) {
+Object hotCacheKey(
+  List<Filter> filters,
+  Set<String> authenticated,
+  Set<String> hideGroups,
+  Set<String> hideGroupMetadata,
+) {
   if (_isBig(filters, authenticated)) {
     return _bigKey(filters, authenticated, hideGroups, hideGroupMetadata);
   }
@@ -128,9 +132,12 @@ Object hotCacheKey(List<Filter> filters, Set<String> authenticated,
 /// across every filter, so several medium lists that no
 /// single-list threshold catches still key as an object
 /// there instead of one long encoded string.
-BigHotKey bigHotCacheKey(List<Filter> filters, Set<String> authenticated,
-        Set<String> hideGroups, Set<String> hideGroupMetadata) =>
-    _bigKey(filters, authenticated, hideGroups, hideGroupMetadata);
+BigHotKey bigHotCacheKey(
+  List<Filter> filters,
+  Set<String> authenticated,
+  Set<String> hideGroups,
+  Set<String> hideGroupMetadata,
+) => _bigKey(filters, authenticated, hideGroups, hideGroupMetadata);
 
 bool _isBig(List<Filter> filters, Set<String> authenticated) {
   if (authenticated.length > _bigListLength) return true;
@@ -147,8 +154,12 @@ bool _isBig(List<Filter> filters, Set<String> authenticated) {
   return false;
 }
 
-BigHotKey _bigKey(List<Filter> filters, Set<String> authenticated,
-    Set<String> hideGroups, Set<String> hideGroupMetadata) {
+BigHotKey _bigKey(
+  List<Filter> filters,
+  Set<String> authenticated,
+  Set<String> hideGroups,
+  Set<String> hideGroupMetadata,
+) {
   final parts = <Object?>['${filters.length}:'];
   var bytes = 64;
   void listPart(List<String>? xs) {
@@ -205,18 +216,19 @@ BigHotKey _bigKey(List<Filter> filters, Set<String> authenticated,
   for (final part in parts) {
     if (part is List<String>) {
       hash = Object.hash(
-          hash,
-          part.length,
-          part.isEmpty ? 0 : part.first.hashCode,
-          part.isEmpty ? 0 : part.last.hashCode);
+        hash,
+        part.length,
+        part.isEmpty ? 0 : part.first.hashCode,
+        part.isEmpty ? 0 : part.last.hashCode,
+      );
     } else if (part is String) {
       hash = Object.hash(
-          hash,
-          part.length,
-          part.length <= 64
-              ? part.hashCode
-              : Object.hash(
-                  part.codeUnitAt(0), part.codeUnitAt(part.length - 1)));
+        hash,
+        part.length,
+        part.length <= 64
+            ? part.hashCode
+            : Object.hash(part.codeUnitAt(0), part.codeUnitAt(part.length - 1)),
+      );
     } else {
       hash = Object.hash(hash, null);
     }
@@ -224,8 +236,12 @@ BigHotKey _bigKey(List<Filter> filters, Set<String> authenticated,
   return BigHotKey._(parts, bytes, hash);
 }
 
-String _stringKey(List<Filter> filters, Set<String> authenticated,
-    Set<String> hideGroups, Set<String> hideGroupMetadata) {
+String _stringKey(
+  List<Filter> filters,
+  Set<String> authenticated,
+  Set<String> hideGroups,
+  Set<String> hideGroupMetadata,
+) {
   if (filters.length == 1) {
     final f = filters[0];
     if (f.ids == null &&
@@ -247,14 +263,16 @@ String _stringKey(List<Filter> filters, Set<String> authenticated,
         final authors = f.authors;
         if (authors != null && authors.length == 1 && f.tagFilters.isEmpty) {
           final a = authors[0];
-          head = '1:-1:${a.length}:$a'
+          head =
+              '1:-1:${a.length}:$a'
               '1:${kinds[0]},-;-;$limit;-0:';
         } else if (authors == null && f.tagFilters.length == 1) {
           final letter = f.tagFilters.keys.first;
           final values = f.tagFilters[letter]!;
           if (values.length == 1) {
             final v = values[0];
-            head = '1:--1:${kinds[0]},-;-;$limit;-'
+            head =
+                '1:--1:${kinds[0]},-;-;$limit;-'
                 '1:$letter'
                 '1:${v.length}:$v';
           }
@@ -323,8 +341,11 @@ String _stringKey(List<Filter> filters, Set<String> authenticated,
 // instead of a fresh sort and copy of every id per
 // lookup; a set of at most one id encodes inline, which
 // the '#' token form can never collide with.
-String _gateSuffix(Set<String> authenticated, Set<String> hideGroups,
-    Set<String> hideGroupMetadata) {
+String _gateSuffix(
+  Set<String> authenticated,
+  Set<String> hideGroups,
+  Set<String> hideGroupMetadata,
+) {
   final parts = <String>[];
   void strings(List<String> xs) {
     parts.add('${xs.length}:');

@@ -1,9 +1,9 @@
-/// Exact count cache (count in sqlite_store.dart):
-/// repeating the same COUNT with no writes does not rescan, but
-/// any write —save, NIP-09 deletion, NIP-62 vanish,
-/// NIP-40 purge, direct DELETE like NIP-86 RPC/NIP-29 group or
-/// another connection on the same database— shows in the next
-/// count. Authenticated and hidden groups are distinct keys.
+// Exact count cache (count in sqlite_store.dart):
+// repeating the same COUNT with no writes does not rescan, but
+// any write —save, NIP-09 deletion, NIP-62 vanish,
+// NIP-40 purge, direct DELETE like NIP-86 RPC/NIP-29 group or
+// another connection on the same database— shows in the next
+// count. Authenticated and hidden groups are distinct keys.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -21,14 +21,18 @@ void main() {
     final beto = NostrKeys.generate();
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     var ts = now - 1000;
-    Event note(NostrKeys c, String text,
-            {int kind = 1, List<List<String>> tags = const []}) =>
+    Event note(
+      NostrKeys c,
+      String text, {
+      int kind = 1,
+      List<List<String>> tags = const [],
+    }) =>
         Event.create(c, kind: kind, content: text, tags: tags, createdAt: ts++);
     int countKind1() => store.count([
-          Filter({
-            'kinds': [1]
-          })
-        ]);
+      Filter({
+        'kinds': [1],
+      }),
+    ]);
 
     final n1 = note(ana, 'uno');
     final n2 = note(ana, 'dos');
@@ -48,9 +52,14 @@ void main() {
     expect(countKind1(), 3);
 
     // NIP-09 deletion invalidates.
-    final deleted = note(ana, '', kind: 5, tags: [
-      ['e', n1.id]
-    ]);
+    final deleted = note(
+      ana,
+      '',
+      kind: 5,
+      tags: [
+        ['e', n1.id],
+      ],
+    );
     expect(store.applyDeletion(deleted), isNull);
     expect(countKind1(), 2);
 
@@ -66,9 +75,15 @@ void main() {
     other.close();
 
     // NIP-40 purge: expires and the count drops without saving anything.
-    store.save(note(ana, 'efímera', tags: [
-      ['expiration', '${now + 60}']
-    ]));
+    store.save(
+      note(
+        ana,
+        'efímera',
+        tags: [
+          ['expiration', '${now + 60}'],
+        ],
+      ),
+    );
     expect(countKind1(), 3);
     expect(store.purgeExpired(now + 61), 1);
     expect(countKind1(), 2);
@@ -88,24 +103,29 @@ void main() {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     // Kind 78 app data: only its authenticated owner counts it.
     store.save(
-        Event.create(ana, kind: 78, content: 'privado', createdAt: now - 10));
+      Event.create(ana, kind: 78, content: 'privado', createdAt: now - 10),
+    );
     // Private group message: h=grupo1 hidden from anonymous.
-    store.save(Event.create(ana,
+    store.save(
+      Event.create(
+        ana,
         kind: 9,
         content: 'en grupo',
         tags: [
-          ['h', 'grupo1']
+          ['h', 'grupo1'],
         ],
-        createdAt: now - 9));
+        createdAt: now - 9,
+      ),
+    );
     final all = [Filter({})];
     expect(store.count(all), 1); // only the group one, without hiding
     expect(store.count(all, authenticated: {ana.publicKey}), 2);
     expect(store.count(all), 1); // the cache does not mix keys
     expect(store.count(all, hideGroups: {'grupo1'}), 0);
     expect(
-        store
-            .count(all, authenticated: {ana.publicKey}, hideGroups: {'grupo1'}),
-        1);
+      store.count(all, authenticated: {ana.publicKey}, hideGroups: {'grupo1'}),
+      1,
+    );
     expect(store.count(all), 1);
     store.close();
     await dir.delete(recursive: true);
@@ -119,8 +139,15 @@ void main() {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     var ts = now - 1000;
     void save(NostrKeys c, int kind, [List<List<String>> tags = const []]) =>
-        store.save(Event.create(c,
-            kind: kind, content: 'x', tags: tags, createdAt: ts++));
+        store.save(
+          Event.create(
+            c,
+            kind: kind,
+            content: 'x',
+            tags: tags,
+            createdAt: ts++,
+          ),
+        );
     save(ana, 1);
     save(ana, 1);
     save(beto, 1);
@@ -128,7 +155,7 @@ void main() {
     save(beto, 1);
     save(ana, 78); // private: only authenticated ana counts it
     save(ana, 9, [
-      ['h', 'grupo1']
+      ['h', 'grupo1'],
     ]); // private group message
     // 101 authors: ana first, beto in the middle, absent
     // hex64 everywhere else, an absent author last.
@@ -145,8 +172,8 @@ void main() {
     // serve the first count for the second.
     final swapped = [...authors]..[50] = absent(500);
     List<Filter> feed(List<String> a, List<int> kinds) => [
-          Filter({'authors': a, 'kinds': kinds})
-        ];
+      Filter({'authors': a, 'kinds': kinds}),
+    ];
     expect(store.count(feed(authors, [1])), 5);
     expect(store.count(feed(authors, [1])), 5); // repeated: cache
     // cachedCount names the same entry, and only it: the
@@ -166,14 +193,15 @@ void main() {
     expect(store.count(feed(authors, [1])), 5);
     // Empty ids against absent ids under the big key.
     expect(
-        store.count([
-          Filter({
-            'authors': authors,
-            'kinds': [1],
-            'ids': <String>[]
-          })
-        ]),
-        0);
+      store.count([
+        Filter({
+          'authors': authors,
+          'kinds': [1],
+          'ids': <String>[],
+        }),
+      ]),
+      0,
+    );
     expect(store.count(feed(authors, [1])), 5);
     // The private gate does not cross under the big key.
     expect(store.count(feed(authors, [78])), 0);

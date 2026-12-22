@@ -46,8 +46,10 @@ void main() {
       '5fe7df0e46ee6b14b5a8b8b92939e84e3ca5e3950eb630299742325d5ed9891b';
   final blobUrl = 'https://dead.example.com/$hash.png';
   print('hash: ${blossomHashFromUrl(blobUrl)}');
-  print('alternatives: '
-      '${blossomAlternativeUrls(blobUrl, blossomServers(list))}');
+  print(
+    'alternatives: '
+    '${blossomAlternativeUrls(blobUrl, blossomServers(list))}',
+  );
 
   // A repeated server -- here disguised with a trailing
   // slash -- makes the list malformed.

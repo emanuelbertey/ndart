@@ -131,21 +131,21 @@ class Filter {
   Filter(Map<String, dynamic> raw) : this._(_parse(raw));
 
   Filter._(_ParsedFilter p)
-      : ids = p.ids,
-        authors = p.authors,
-        kinds = p.kinds,
-        since = p.since,
-        until = p.until,
-        limit = p.limit,
-        search = p.search,
-        terms = p.terms,
-        tagFilters = p.tagFilters,
-        _exactIds = p.exactIds,
-        _prefixIds = p.prefixIds,
-        _exactAuthors = p.exactAuthors,
-        _prefixAuthors = p.prefixAuthors,
-        _kindsSet = p.kindsSet,
-        _tagsSet = p.tagsSet;
+    : ids = p.ids,
+      authors = p.authors,
+      kinds = p.kinds,
+      since = p.since,
+      until = p.until,
+      limit = p.limit,
+      search = p.search,
+      terms = p.terms,
+      tagFilters = p.tagFilters,
+      _exactIds = p.exactIds,
+      _prefixIds = p.prefixIds,
+      _exactAuthors = p.exactAuthors,
+      _prefixAuthors = p.prefixAuthors,
+      _kindsSet = p.kindsSet,
+      _tagsSet = p.tagsSet;
 
   /// Accepted event ids (full hex64 or a shorter prefix).
   final List<String>? ids;
@@ -381,8 +381,12 @@ class Filter {
   // drops ~8.0 to ~2.7 µs and deduplicating 10 copies of
   // that filter ~72 to ~25 µs. With prefixes or over-long
   // values mixed in, fall back to the list comparison.
-  static bool _sameHex(List<String>? a, List<String>? b, Set<String>? exactA,
-      Set<String>? exactB) {
+  static bool _sameHex(
+    List<String>? a,
+    List<String>? b,
+    Set<String>? exactA,
+    Set<String>? exactB,
+  ) {
     if (a == null || b == null) return a == b;
     if (a.length != b.length) return false;
     if (a.length == exactA!.length && b.length == exactB!.length) {
@@ -411,7 +415,10 @@ class Filter {
       : a.length == b.length && a.containsAll(b);
 
   static bool _matchesHex(
-          Set<String>? exact, List<String> prefixes, String value) =>
+    Set<String>? exact,
+    List<String> prefixes,
+    String value,
+  ) =>
       (exact?.contains(value) ?? false) ||
       prefixes.any((prefix) => value.startsWith(prefix));
 
@@ -436,7 +443,7 @@ class Filter {
         !_matchesHex(_exactAuthors, _prefixAuthors, e.pubkey)) {
       return false;
     }
-    if (_kindsSet != null && !_kindsSet!.contains(e.kind)) return false;
+    if (_kindsSet != null && !_kindsSet.contains(e.kind)) return false;
     if (since != null && e.createdAt < since!) return false;
     if (until != null && e.createdAt > until!) return false;
     if (terms.isNotEmpty) {
@@ -447,7 +454,7 @@ class Filter {
     }
     if (_tagsSet.isNotEmpty) {
       final tagList = _tagList ??= [
-        for (final entry in _tagsSet.entries) (entry.key, entry.value)
+        for (final entry in _tagsSet.entries) (entry.key, entry.value),
       ];
       // The first two tag consultations on an event scan
       // its tags directly, letter by letter with early
@@ -496,7 +503,10 @@ class Filter {
   // as at parse time). Empty [values] matches nothing
   // without scanning.
   static bool _matchesTagDirect(
-      List<List<String>> tags, String letter, Set<String> values) {
+    List<List<String>> tags,
+    String letter,
+    Set<String> values,
+  ) {
     if (values.isEmpty) return false;
     if (letter == 't') {
       for (final t in tags) {
@@ -637,8 +647,13 @@ class _SearchIndex {
       return _has(_hash2(term.codeUnitAt(0), term.codeUnitAt(1)));
     }
     for (var i = 0; i + 2 < n; i++) {
-      if (!_has(_hash3(term.codeUnitAt(i), term.codeUnitAt(i + 1),
-          term.codeUnitAt(i + 2)))) {
+      if (!_has(
+        _hash3(
+          term.codeUnitAt(i),
+          term.codeUnitAt(i + 1),
+          term.codeUnitAt(i + 2),
+        ),
+      )) {
         return false;
       }
     }

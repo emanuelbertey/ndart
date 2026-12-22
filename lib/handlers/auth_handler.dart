@@ -72,8 +72,12 @@ void handleAuth(Session session, WsConnection ws, List<dynamic> message) {
   // garbage signature, does not pay Schnorr in the pool again.
   final signatureCache = Event.signatureInCache(event.id, event.sig);
   if (signatureCache == false) {
-    session.send(
-        ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
+    session.send(ws, [
+      'OK',
+      event.id,
+      false,
+      'invalid: firma Schnorr no verifica',
+    ]);
     return;
   }
   final Future<SignatureResult>? signature;
@@ -83,10 +87,13 @@ void handleAuth(Session session, WsConnection ws, List<dynamic> message) {
     signature = session.verificationPool
         .verify(event.pubkey, event.id, event.sig)
         ?.then((result) {
-      Event.storeSignatureInCache(
-          event.id, event.sig, result == SignatureResult.valid);
-      return result;
-    });
+          Event.storeSignatureInCache(
+            event.id,
+            event.sig,
+            result == SignatureResult.valid,
+          );
+          return result;
+        });
   }
   if (signature == null) {
     // Backpressure: verification queue full, just like EVENT.
@@ -94,14 +101,18 @@ void handleAuth(Session session, WsConnection ws, List<dynamic> message) {
       'OK',
       event.id,
       false,
-      'rate-limited: cola de verificación llena, reintentá'
+      'rate-limited: cola de verificación llena, reintentá',
     ]);
     return;
   }
   signature.then((result) {
     if (result == SignatureResult.invalid) {
-      session.send(
-          ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
+      session.send(ws, [
+        'OK',
+        event.id,
+        false,
+        'invalid: firma Schnorr no verifica',
+      ]);
       return;
     }
     // While verification ran, the connection may have closed or
@@ -114,7 +125,7 @@ void handleAuth(Session session, WsConnection ws, List<dynamic> message) {
         'OK',
         event.id,
         false,
-        'auth-required: el desafío AUTH ya no es el de esta conexión'
+        'auth-required: el desafío AUTH ya no es el de esta conexión',
       ]);
       return;
     }

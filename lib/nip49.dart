@@ -46,8 +46,14 @@ Uint8List _symmetricKey(String password, List<int> salt, int logN) =>
 /// use they are drawn at random. Throws [ArgumentError]
 /// for a key that is not 32 bytes, a logN outside 1 to
 /// [maxLogNNip49], or a security byte outside 0 to 2.
-String encryptPrivateKeyNip49(List<int> privateKey, String password,
-    {int logN = 16, int security = 2, List<int>? salt, List<int>? nonce}) {
+String encryptPrivateKeyNip49(
+  List<int> privateKey,
+  String password, {
+  int logN = 16,
+  int security = 2,
+  List<int>? salt,
+  List<int>? nonce,
+}) {
   if (privateKey.length != 32) {
     throw ArgumentError('NIP-49: la clave privada son 32 bytes crudos');
   }
@@ -64,8 +70,9 @@ String encryptPrivateKeyNip49(List<int> privateKey, String password,
   }
   final key = _symmetricKey(password, actualSalt, logN);
   try {
-    final ciphertext =
-        encryptXChaCha20Poly1305(key, actualNonce, privateKey, [security]);
+    final ciphertext = encryptXChaCha20Poly1305(key, actualNonce, privateKey, [
+      security,
+    ]);
     return bech32Encode('ncryptsec', [
       2, // version
       logN,
@@ -86,11 +93,14 @@ String encryptPrivateKeyNip49(List<int> privateKey, String password,
 /// security byte) or the password does not match (the
 /// Poly1305 tag fails).
 ({Uint8List privateKey, int security, int logN}) decryptPrivateKeyNip49(
-    String ncryptsec, String password) {
+  String ncryptsec,
+  String password,
+) {
   final (hrp, payload) = bech32Decode(ncryptsec);
   if (hrp != 'ncryptsec' || payload.length != 91) {
     throw const FormatException(
-        'NIP-49: no es un ncryptsec de 91 bytes de carga');
+      'NIP-49: no es un ncryptsec de 91 bytes de carga',
+    );
   }
   if (payload[0] != 2) {
     throw FormatException('NIP-49: versión ${payload[0]} no soportada');
@@ -98,7 +108,8 @@ String encryptPrivateKeyNip49(List<int> privateKey, String password,
   final logN = payload[1];
   if (logN < 1 || logN > maxLogNNip49) {
     throw FormatException(
-        'NIP-49: logN $logN fuera de rango (tope $maxLogNNip49)');
+      'NIP-49: logN $logN fuera de rango (tope $maxLogNNip49)',
+    );
   }
   final salt = payload.sublist(2, 18);
   final nonce = payload.sublist(18, 42);
@@ -108,8 +119,12 @@ String encryptPrivateKeyNip49(List<int> privateKey, String password,
   }
   final key = _symmetricKey(password, salt, logN);
   try {
-    final privateKey =
-        decryptXChaCha20Poly1305(key, nonce, payload.sublist(43), [security]);
+    final privateKey = decryptXChaCha20Poly1305(
+      key,
+      nonce,
+      payload.sublist(43),
+      [security],
+    );
     return (privateKey: privateKey, security: security, logN: logN);
   } finally {
     key.fillRange(0, key.length, 0);

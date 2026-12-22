@@ -20,8 +20,10 @@ import 'sqlite_prepared.dart';
       parts.add('(${c.where})');
       params.addAll(c.params);
     } else {
-      parts.add('(${c.where} AND events.rowid IN '
-          '(SELECT rowid FROM events_fts WHERE events_fts MATCH ?))');
+      parts.add(
+        '(${c.where} AND events.rowid IN '
+        '(SELECT rowid FROM events_fts WHERE events_fts MATCH ?))',
+      );
       params
         ..addAll(c.params)
         ..add(c.matchFts);
@@ -139,8 +141,10 @@ class SqliteGates {
   /// NOT IN narrows to the private kinds actually admitted.
   /// Same rows either way: every dropped clause is implied by
   /// the filter's own `kind IN (...)`.
-  (String, List<Object?>) privateGate(Set<String> authenticated,
-      {Iterable<int>? kinds}) {
+  (String, List<Object?>) privateGate(
+    Set<String> authenticated, {
+    Iterable<int>? kinds,
+  }) {
     if (!privateEvents) return ('1', const []);
     if (kinds == null) {
       // No kind list to narrow by: the full gate, built as
@@ -149,7 +153,7 @@ class SqliteGates {
       if (authenticated.isEmpty) {
         return (
           'kind NOT IN (4, 1059, 78, 30078, 31234, 1234, 10013)',
-          const []
+          const [],
         );
       }
       final marks = List.filled(authenticated.length, '?').join(', ');
@@ -165,7 +169,7 @@ class SqliteGates {
           ...authenticated,
           ...authenticated,
           ...authenticated,
-          ...authenticated
+          ...authenticated,
         ],
       );
     }
@@ -185,21 +189,27 @@ class SqliteGates {
     final clauses = <String>[];
     final params = <Object?>[];
     if (may(1059)) {
-      clauses.add("(kind != 1059 OR id IN (SELECT event_id FROM event_tags "
-          "WHERE name = 'p' AND value IN ($marks)))");
+      clauses.add(
+        "(kind != 1059 OR id IN (SELECT event_id FROM event_tags "
+        "WHERE name = 'p' AND value IN ($marks)))",
+      );
       params.addAll(authenticated);
     }
     if (may(4)) {
-      clauses.add("(kind != 4 OR pubkey IN ($marks) OR id IN "
-          "(SELECT event_id FROM event_tags "
-          "WHERE name = 'p' AND value IN ($marks)))");
+      clauses.add(
+        "(kind != 4 OR pubkey IN ($marks) OR id IN "
+        "(SELECT event_id FROM event_tags "
+        "WHERE name = 'p' AND value IN ($marks)))",
+      );
       params
         ..addAll(authenticated)
         ..addAll(authenticated);
     }
     if (owner) {
-      clauses.add("(kind NOT IN (78, 30078, 31234, 1234, 10013) "
-          "OR pubkey IN ($marks))");
+      clauses.add(
+        "(kind NOT IN (78, 30078, 31234, 1234, 10013) "
+        "OR pubkey IN ($marks))",
+      );
       params.addAll(authenticated);
     }
     return ('(${clauses.join(' AND ')})', params);
@@ -252,34 +262,41 @@ class SqliteGates {
       return;
     }
     _prepared.executePrepared(
-        'CREATE TEMP TABLE IF NOT EXISTS hidden_groups_tmp '
-        '(id TEXT NOT NULL, type INTEGER NOT NULL, '
-        'PRIMARY KEY (id, type))',
-        const []);
+      'CREATE TEMP TABLE IF NOT EXISTS hidden_groups_tmp '
+      '(id TEXT NOT NULL, type INTEGER NOT NULL, '
+      'PRIMARY KEY (id, type))',
+      const [],
+    );
     void load(Iterable<String> ids, int type) {
       final list = ids.toList();
       // Batches of 400: 800 parameters per statement, far from the cap.
       for (var i = 0; i < list.length; i += 400) {
-        final batch =
-            list.sublist(i, i + 400 > list.length ? list.length : i + 400);
+        final batch = list.sublist(
+          i,
+          i + 400 > list.length ? list.length : i + 400,
+        );
         _prepared.executePrepared(
-            'INSERT OR IGNORE INTO hidden_groups_tmp (id, type) VALUES '
-            '${List.filled(batch.length, '(?, ?)').join(', ')}',
-            [
-              for (final id in batch) ...[id, type]
-            ]);
+          'INSERT OR IGNORE INTO hidden_groups_tmp (id, type) VALUES '
+          '${List.filled(batch.length, '(?, ?)').join(', ')}',
+          [
+            for (final id in batch) ...[id, type],
+          ],
+        );
       }
     }
 
     void delete(Iterable<String> ids, int type) {
       final list = ids.toList();
       for (var i = 0; i < list.length; i += 400) {
-        final batch =
-            list.sublist(i, i + 400 > list.length ? list.length : i + 400);
+        final batch = list.sublist(
+          i,
+          i + 400 > list.length ? list.length : i + 400,
+        );
         _prepared.executePrepared(
-            'DELETE FROM hidden_groups_tmp WHERE type = ? AND id IN '
-            '(${List.filled(batch.length, '?').join(', ')})',
-            [type, ...batch]);
+          'DELETE FROM hidden_groups_tmp WHERE type = ? AND id IN '
+          '(${List.filled(batch.length, '?').join(', ')})',
+          [type, ...batch],
+        );
       }
     }
 
@@ -294,29 +311,37 @@ class SqliteGates {
       // Set.difference x4 over 5,000 ids cost more than the
       // SQL difference update it enables.
       (List<String>, List<String>) difference(
-          Set<String> before, Set<String> next) {
+        Set<String> before,
+        Set<String> next,
+      ) {
         if (identical(before, next)) return (const [], const []);
         return (
           [
             for (final id in before)
-              if (!next.contains(id)) id
+              if (!next.contains(id)) id,
           ],
           [
             for (final id in next)
-              if (!before.contains(id)) id
+              if (!before.contains(id)) id,
           ],
         );
       }
 
-      final (removedMessages, addedMessages) =
-          difference(beforeMessages, messages);
-      final (removedMetadata, addedMetadata) =
-          difference(beforeMetadata, metadata);
-      final changes = removedMessages.length +
+      final (removedMessages, addedMessages) = difference(
+        beforeMessages,
+        messages,
+      );
+      final (removedMetadata, addedMetadata) = difference(
+        beforeMetadata,
+        metadata,
+      );
+      final changes =
+          removedMessages.length +
           addedMessages.length +
           removedMetadata.length +
           addedMetadata.length;
-      final total = beforeMessages.length +
+      final total =
+          beforeMessages.length +
           beforeMetadata.length +
           messages.length +
           metadata.length;
@@ -356,7 +381,9 @@ class SqliteGates {
   /// the materialized table, which [_materializeHidden]
   /// still updates by difference before any query runs.
   (String, List<Object?>) groupsGate(
-      Set<String> messages, Set<String> metadata) {
+    Set<String> messages,
+    Set<String> metadata,
+  ) {
     if (messages.isEmpty && metadata.isEmpty) return ('1', const []);
     _materializeHidden(messages, metadata);
     if (metadata.isEmpty) return _messagesGate;
@@ -368,14 +395,14 @@ class SqliteGates {
     'NOT EXISTS (SELECT 1 FROM event_tags t '
         'JOIN hidden_groups_tmp o ON o.id = t.value AND o.type = 0 '
         "WHERE t.event_id = events.id AND t.name = 'h')",
-    <Object?>[]
+    <Object?>[],
   );
   static const _metadataGate = (
     '(kind NOT BETWEEN 39000 AND 39005 OR '
         'NOT EXISTS (SELECT 1 FROM event_tags t '
         'JOIN hidden_groups_tmp o ON o.id = t.value AND o.type = 1 '
         "WHERE t.event_id = events.id AND t.name = 'd'))",
-    <Object?>[]
+    <Object?>[],
   );
   static const _bothGate = (
     'NOT EXISTS (SELECT 1 FROM event_tags t '
@@ -385,6 +412,6 @@ class SqliteGates {
         'NOT EXISTS (SELECT 1 FROM event_tags t '
         'JOIN hidden_groups_tmp o ON o.id = t.value AND o.type = 1 '
         "WHERE t.event_id = events.id AND t.name = 'd'))",
-    <Object?>[]
+    <Object?>[],
   );
 }

@@ -1,7 +1,7 @@
-/// relay.toml configuration: parser, precedence env > toml >
-/// default, MB per cache with LRU eviction by bytes and
-/// independent, NIP-11 identity from TOML and reconnect
-/// cooldown per IP only after abuse.
+// relay.toml configuration: parser, precedence env > toml >
+// default, MB per cache with LRU eviction by bytes and
+// independent, NIP-11 identity from TOML and reconnect
+// cooldown per IP only after abuse.
 import 'dart:convert';
 import 'dart:io';
 
@@ -46,8 +46,10 @@ reconnect_wait_seconds = 5
     tearDown(() => dir.delete(recursive: true));
 
     test('no file: defaults, no warnings', () {
-      final (c, notices) =
-          RelayConfig.load(path: '${dir.path}/no.toml', environment: {});
+      final (c, notices) = RelayConfig.load(
+        path: '${dir.path}/no.toml',
+        environment: {},
+      );
       // Nonexistent explicit path warns; values are default.
       expect(c.name, 'ndart');
       expect(c.maxConnectionsPerIp, 100);
@@ -85,8 +87,10 @@ total_upgrades_per_second = 500
     });
 
     test('Spanish 0.0.1 keys remain as aliases; English wins', () async {
-      final f = await _toml(dir,
-          '[servidor]\nnombre = "viejo"\ndescripcion = "relay viejo"\nicono_url = "https://example.com/icon.png"\npow_minimo = 3\n[cache]\ngrupos_mb = 8\ncola_salida_mb = 4\n[limites]\nmax_mensaje = 65536\nmax_conexiones_por_ip = 10\nreconexion_espera_segundos = 5\n[publicacion]\nauto_push = true\nrelays = ["wss://relay.example.com"]\nintervalo_segundos = 60\n[server]\nname = "nuevo"\n');
+      final f = await _toml(
+        dir,
+        '[servidor]\nnombre = "viejo"\ndescripcion = "relay viejo"\nicono_url = "https://example.com/icon.png"\npow_minimo = 3\n[cache]\ngrupos_mb = 8\ncola_salida_mb = 4\n[limites]\nmax_mensaje = 65536\nmax_conexiones_por_ip = 10\nreconexion_espera_segundos = 5\n[publicacion]\nauto_push = true\nrelays = ["wss://relay.example.com"]\nintervalo_segundos = 60\n[server]\nname = "nuevo"\n',
+      );
       final (c, notices) = RelayConfig.load(path: f.path, environment: {});
       expect(notices, isEmpty);
       expect(c.name, 'nuevo'); // English wins over the alias
@@ -111,8 +115,10 @@ total_upgrades_per_second = 500
     });
 
     test('invalid total upgrade bucket: warning and defaults', () async {
-      final f = await _toml(dir,
-          '[limits]\ntotal_upgrade_burst = 0\ntotal_upgrades_per_second = "fast"\n');
+      final f = await _toml(
+        dir,
+        '[limits]\ntotal_upgrade_burst = 0\ntotal_upgrades_per_second = "fast"\n',
+      );
       final (c, notices) = RelayConfig.load(path: f.path, environment: {});
       expect(c.totalUpgradeBurst, 1000);
       expect(c.totalUpgradesPerSecond, 100);
@@ -129,7 +135,9 @@ total_upgrades_per_second = 500
 
     test('empty icon/banner/url: not configured, no warning', () async {
       final f = await _toml(
-          dir, '[server]\nicon_url = ""\nbanner_url = ""\nurl = ""\n');
+        dir,
+        '[server]\nicon_url = ""\nbanner_url = ""\nurl = ""\n',
+      );
       final (c, notices) = RelayConfig.load(path: f.path, environment: {});
       expect(c.iconUrl, isNull);
       expect(c.bannerUrl, isNull);
@@ -139,20 +147,26 @@ total_upgrades_per_second = 500
 
     test('environment overrides TOML; RELAY_RAM_MB splits', () async {
       final f = await _toml(dir, '[server]\nmin_pow = 8\n');
-      final (c, _) =
-          RelayConfig.load(path: f.path, environment: {'RELAY_MIN_POW': '12'});
+      final (c, _) = RelayConfig.load(
+        path: f.path,
+        environment: {'RELAY_MIN_POW': '12'},
+      );
       expect(c.minPow, 12);
-      final (bucket, bucketNotices) =
-          RelayConfig.load(path: f.path, environment: {
-        'RELAY_TOTAL_UPGRADE_BURST': '3000',
-        'RELAY_TOTAL_UPGRADES_PER_SECOND': '0',
-      });
+      final (bucket, bucketNotices) = RelayConfig.load(
+        path: f.path,
+        environment: {
+          'RELAY_TOTAL_UPGRADE_BURST': '3000',
+          'RELAY_TOTAL_UPGRADES_PER_SECOND': '0',
+        },
+      );
       expect(bucket.totalUpgradeBurst, 3000);
       // Invalid env value: warning, TOML/default kept.
       expect(bucket.totalUpgradesPerSecond, 100);
       expect(bucketNotices.join(), contains('RELAY_TOTAL_UPGRADES_PER_SECOND'));
-      final (small, _) =
-          RelayConfig.load(path: f.path, environment: {'RELAY_RAM_MB': '128'});
+      final (small, _) = RelayConfig.load(
+        path: f.path,
+        environment: {'RELAY_RAM_MB': '128'},
+      );
       expect(small.totalCacheMb, lessThan(160));
       expect(small.groupsCacheMb, lessThan(c.groupsCacheMb));
     });
@@ -209,9 +223,9 @@ total_upgrades_per_second = 500
 
     test('independent budgets: filling one does not evict another', () {
       CacheLruBytes<String, String> fresh() => CacheLruBytes(
-            byteBudget: 100,
-            estimateBytes: (k, v) => k.length + v.length,
-          );
+        byteBudget: 100,
+        estimateBytes: (k, v) => k.length + v.length,
+      );
       final groups = fresh();
       final verification = fresh();
       verification.save('firma', 'x' * 40);
@@ -225,7 +239,8 @@ total_upgrades_per_second = 500
 
   group('reconnect cooldown per IP', () {
     Future<({RelayNostr relay, SqliteStore store, Directory dir})> start(
-        RelayConfig config) async {
+      RelayConfig config,
+    ) async {
       final dir = await Directory.systemTemp.createTemp('config_ws');
       final store = SqliteStore.open('${dir.path}/relay.db', config);
       final relay = RelayNostr(store, config: config);
@@ -236,8 +251,10 @@ total_upgrades_per_second = 500
     test('abuse cools down, normal close does not, wait=0 disables', () async {
       // Abuse: cap 1 per IP, the second connection is rejected and
       // marks the IP; on closing the first, reconnecting waits.
-      final config =
-          RelayConfig(maxConnectionsPerIp: 1, reconnectWaitSeconds: 5);
+      final config = RelayConfig(
+        maxConnectionsPerIp: 1,
+        reconnectWaitSeconds: 5,
+      );
       final r = await start(config);
       addTearDown(() async {
         await r.relay.stop();
@@ -249,12 +266,16 @@ total_upgrades_per_second = 500
       await expectLater(WebSocket.connect(url), throwsA(anything));
       await ws1.close();
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      await expectLater(WebSocket.connect(url), throwsA(anything),
-          reason: 'the abusive IP is still cooling down');
+      await expectLater(
+        WebSocket.connect(url),
+        throwsA(anything),
+        reason: 'the abusive IP is still cooling down',
+      );
 
       // Honest: closes normally and reconnects instantly.
       final r2 = await start(
-          RelayConfig(maxConnectionsPerIp: 10, reconnectWaitSeconds: 5));
+        RelayConfig(maxConnectionsPerIp: 10, reconnectWaitSeconds: 5),
+      );
       addTearDown(() async {
         await r2.relay.stop();
         r2.store.close();
@@ -269,7 +290,8 @@ total_upgrades_per_second = 500
 
       // Wait 0: no cooldown even after abuse.
       final r3 = await start(
-          RelayConfig(maxConnectionsPerIp: 1, reconnectWaitSeconds: 0));
+        RelayConfig(maxConnectionsPerIp: 1, reconnectWaitSeconds: 0),
+      );
       addTearDown(() async {
         await r3.relay.stop();
         r3.store.close();
@@ -300,11 +322,13 @@ total_upgrades_per_second = 500
         await r.dir.delete(recursive: true);
       });
       final client = HttpClient();
-      final req =
-          await client.getUrl(Uri.parse('http://127.0.0.1:${r.relay.port}/'));
+      final req = await client.getUrl(
+        Uri.parse('http://127.0.0.1:${r.relay.port}/'),
+      );
       final resp = await req.close();
-      final info = jsonDecode(await resp.transform(utf8.decoder).join())
-          as Map<String, dynamic>;
+      final info =
+          jsonDecode(await resp.transform(utf8.decoder).join())
+              as Map<String, dynamic>;
       client.close();
       expect(info['name'], 'xlbit');
       expect(info['description'], 'mi relay');

@@ -37,9 +37,13 @@ void main() {
 
   print('vanish valid: ${vanish.validate() == null}');
   print('relays named: ${relaysVanish(vanish)}');
-  print('applies to relay.example.com: '
-      '${vanishApplies(vanish, 'wss://relay.example.com')}');
-  print('applies to other.example.com: '
-      '${vanishApplies(vanish, 'wss://other.example.com')}');
+  print(
+    'applies to relay.example.com: '
+    '${vanishApplies(vanish, 'wss://relay.example.com')}',
+  );
+  print(
+    'applies to other.example.com: '
+    '${vanishApplies(vanish, 'wss://other.example.com')}',
+  );
   print(const JsonEncoder.withIndent('  ').convert(vanish.toJson()));
 }

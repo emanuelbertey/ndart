@@ -9,9 +9,9 @@ import 'package:ndart/event_row.dart';
 import 'package:test/test.dart';
 
 List<List<String>> reference(String s) => [
-      for (final t in jsonDecode(s) as List)
-        [for (final v in t as List) v.toString()],
-    ];
+  for (final t in jsonDecode(s) as List)
+    [for (final v in t as List) v.toString()],
+];
 
 // The old dFromTags: full jsonDecode and first d tag.
 String referenceD(String s) {
@@ -163,34 +163,34 @@ void main() {
           ['e', 'a' * 64],
           ['p', 'b' * 64],
           ['t', 'nostr'],
-        ]
+        ],
       ),
       (
         jsonEncode(note),
         [
           ['e', 'a' * 64],
           ['p', 'b' * 64],
-        ]
+        ],
       ),
       (
         jsonEncode(note),
         [
           ...note,
           ['t', 'extra'],
-        ]
+        ],
       ),
       ('[[]]', [[]]),
       (
         '[["e"]]',
         [
-          ['e', 'x']
-        ]
+          ['e', 'x'],
+        ],
       ),
       (
         '[["e","x","y"]]',
         [
-          ['e', 'x']
-        ]
+          ['e', 'x'],
+        ],
       ),
       // Escapes: the escaped value compares against the raw one.
       (
@@ -198,26 +198,26 @@ void main() {
         [
           ['t', 'con "comillas" y \\ barra'],
           ['alt', 'línea\nnueva'],
-        ]
+        ],
       ),
       (
         r'[["\u0064","x"]]',
         [
-          ['d', 'x']
-        ]
+          ['d', 'x'],
+        ],
       ),
       (
         r'[["d","ñ\ud83d\ude00"]]',
         [
-          ['d', 'ñ😀']
-        ]
+          ['d', 'ñ😀'],
+        ],
       ),
       (
         ' [[ "e" , "x" ] , [ ]] ',
         [
           ['e', 'x'],
-          []
-        ]
+          [],
+        ],
       ),
     ];
     for (final (s, tags) in testCases) {

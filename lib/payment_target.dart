@@ -50,22 +50,30 @@ String? invalidPaymentTargetReason(Event event) {
   for (final tag in event.tags) {
     if (tag.isEmpty || tag[0] != 'payto') continue;
     if (tag.length != 3) {
-      return _invalid('tag payto debe ser '
-          '["payto", <tipo>, <dirección>]');
+      return _invalid(
+        'tag payto debe ser '
+        '["payto", <tipo>, <dirección>]',
+      );
     }
     if (!_typePattern.hasMatch(tag[1])) {
-      return _invalid('tipo payto debe ir en minúscula, '
-          'sin espacios: ${tag[1]}');
+      return _invalid(
+        'tipo payto debe ir en minúscula, '
+        'sin espacios: ${tag[1]}',
+      );
     }
     final address = tag[2];
     if (address.isEmpty || address.contains(_whitespaceOrControl)) {
-      return _invalid('dirección payto vacía o con '
-          'espacios/control: una dirección, usuario o '
-          'handle va sin blancos');
+      return _invalid(
+        'dirección payto vacía o con '
+        'espacios/control: una dirección, usuario o '
+        'handle va sin blancos',
+      );
     }
     if (!seen.add('${tag[1]}\x00$address')) {
-      return _invalid('destino payto repetido: '
-          '${tag[1]} $address');
+      return _invalid(
+        'destino payto repetido: '
+        '${tag[1]} $address',
+      );
     }
   }
   return null;

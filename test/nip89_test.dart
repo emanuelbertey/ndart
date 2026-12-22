@@ -1,23 +1,23 @@
-/// NIP-89 app handlers test over WebSocket: the app
-/// publishes its complete kind 31990 card from the spec
-/// example (k 31337/30023, web nevent/nprofile/
-/// generic templates with `<bech32>`, ios/android, latest/next to
-/// 35128 manifests, metadata in content; arrives live),
-/// another app a minimal card with empty content, Ana
-/// recommends them with kind 31989 (d=31337, a tag with hint and
-/// platform, platform alone and hint gap) and publishes
-/// notes with client tag (complete and name only). Queried
-/// as the spec mandates (REQ 31989 `#d`, 31990 `#k`),
-/// the card is edited replacing by author+d, the old
-/// version does not clobber and the recommendation is removed by publishing
-/// one without a tags. Rejections without storing: absent/
-/// duplicate/empty/non-kind/leading-zero/out-of-range d,
-/// a not pointing to 31990/broken/http hint/broken
-/// platform/repeated, card without k/broken/repeated k, non-http web/
-/// without host/broken entity/repeated, ios without scheme, broken or
-/// duplicate latest/next, non-JSON/non-object content/broken-typed
-/// field, and broken/duplicate client tag in a note;
-/// NIP-11 declares 89 (not 65/66).
+// NIP-89 app handlers test over WebSocket: the app
+// publishes its complete kind 31990 card from the spec
+// example (k 31337/30023, web nevent/nprofile/
+// generic templates with `<bech32>`, ios/android, latest/next to
+// 35128 manifests, metadata in content; arrives live),
+// another app a minimal card with empty content, Ana
+// recommends them with kind 31989 (d=31337, a tag with hint and
+// platform, platform alone and hint gap) and publishes
+// notes with client tag (complete and name only). Queried
+// as the spec mandates (REQ 31989 `#d`, 31990 `#k`),
+// the card is edited replacing by author+d, the old
+// version does not clobber and the recommendation is removed by publishing
+// one without a tags. Rejections without storing: absent/
+// duplicate/empty/non-kind/leading-zero/out-of-range d,
+// a not pointing to 31990/broken/http hint/broken
+// platform/repeated, card without k/broken/repeated k, non-http web/
+// without host/broken entity/repeated, ios without scheme, broken or
+// duplicate latest/next, non-JSON/non-object content/broken-typed
+// field, and broken/duplicate client tag in a note;
+// NIP-11 declares 89 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -43,32 +43,34 @@ void main() {
       'REQ',
       'fichas',
       {
-        'kinds': [31990]
-      }
+        'kinds': [31990],
+      },
     ]);
     expect((await cReader.next())[0], 'EOSE');
 
-    final card = Event.create(app,
-        kind: 31990,
-        content: jsonEncode({
-          'name': 'Zapstr',
-          'about': 'Música en Nostr',
-          'picture': 'https://zapstr.example.com/i.png',
-          'website': 'https://zapstr.example.com',
-        }),
-        tags: [
-          ['d', 'zapstr'],
-          ['k', '31337'],
-          ['k', '30023'],
-          ['latest', '35128:${app.publicKey}:sitio', 'wss://relay.example.com'],
-          ['next', '35128:${app.publicKey}:sitio-v2'],
-          ['web', 'https://zapstr.example.com/a/<bech32>', 'naddr'],
-          ['web', 'https://zapstr.example.com/p/<bech32>', 'nprofile'],
-          ['web', 'https://zapstr.example.com/e/<bech32>'],
-          ['ios', 'zapstr://e/<bech32>'],
-          ['android', 'https://zapstr.example.com/e/<bech32>'],
-        ],
-        createdAt: now);
+    final card = Event.create(
+      app,
+      kind: 31990,
+      content: jsonEncode({
+        'name': 'Zapstr',
+        'about': 'Música en Nostr',
+        'picture': 'https://zapstr.example.com/i.png',
+        'website': 'https://zapstr.example.com',
+      }),
+      tags: [
+        ['d', 'zapstr'],
+        ['k', '31337'],
+        ['k', '30023'],
+        ['latest', '35128:${app.publicKey}:sitio', 'wss://relay.example.com'],
+        ['next', '35128:${app.publicKey}:sitio-v2'],
+        ['web', 'https://zapstr.example.com/a/<bech32>', 'naddr'],
+        ['web', 'https://zapstr.example.com/p/<bech32>', 'nprofile'],
+        ['web', 'https://zapstr.example.com/e/<bech32>'],
+        ['ios', 'zapstr://e/<bech32>'],
+        ['android', 'https://zapstr.example.com/e/<bech32>'],
+      ],
+      createdAt: now,
+    );
     expect((await publish(cApp, card))[2], isTrue);
     final live = await cReader.next();
     expect(live[0], 'EVENT');
@@ -77,112 +79,126 @@ void main() {
     cReader.send(['CLOSE', 'fichas']);
 
     // Minimal card: empty content = use author kind 0.
-    final minimum = Event.create(other,
-        kind: 31990,
-        content: '',
-        tags: [
-          ['d', 'otra-app'],
-          ['k', '31337'],
-          ['web', 'https://otra.example.com/<bech32>'],
-        ],
-        createdAt: now + 10);
+    final minimum = Event.create(
+      other,
+      kind: 31990,
+      content: '',
+      tags: [
+        ['d', 'otra-app'],
+        ['k', '31337'],
+        ['web', 'https://otra.example.com/<bech32>'],
+      ],
+      createdAt: now + 10,
+    );
     expect((await publish(cOther, minimum))[2], isTrue);
 
     // Ana recommends both for kind 31337.
     final coordApp = '31990:${app.publicKey}:zapstr';
     final coordOther = '31990:${other.publicKey}:otra-app';
-    final recommendation = Event.create(ana,
-        kind: 31989,
-        content: '',
-        tags: [
-          ['d', '31337'],
-          ['a', coordApp, 'wss://relay.example.com', 'web'],
-          ['a', coordApp, 'ios'],
-          ['a', coordOther, '', 'android'],
-        ],
-        createdAt: now + 20);
+    final recommendation = Event.create(
+      ana,
+      kind: 31989,
+      content: '',
+      tags: [
+        ['d', '31337'],
+        ['a', coordApp, 'wss://relay.example.com', 'web'],
+        ['a', coordApp, 'ios'],
+        ['a', coordOther, '', 'android'],
+      ],
+      createdAt: now + 20,
+    );
     expect((await publish(cAna, recommendation))[2], isTrue);
 
     // Notes with client tag: complete and name only.
-    final note = Event.create(ana,
-        kind: 1,
-        content: 'escuchando un tema',
-        tags: [
-          ['client', 'Zapstr', coordApp, 'wss://relay.example.com']
-        ],
-        createdAt: now + 30);
+    final note = Event.create(
+      ana,
+      kind: 1,
+      content: 'escuchando un tema',
+      tags: [
+        ['client', 'Zapstr', coordApp, 'wss://relay.example.com'],
+      ],
+      createdAt: now + 30,
+    );
     expect((await publish(cAna, note))[2], isTrue);
-    final noteSimple = Event.create(ana,
-        kind: 1,
-        content: 'desde otra app',
-        tags: [
-          ['client', 'OtraApp']
-        ],
-        createdAt: now + 31);
+    final noteSimple = Event.create(
+      ana,
+      kind: 1,
+      content: 'desde otra app',
+      tags: [
+        ['client', 'OtraApp'],
+      ],
+      createdAt: now + 31,
+    );
     expect((await publish(cAna, noteSimple))[2], isTrue);
 
     // Spec flow queries.
     var r = await reqUntilEose(cReader, 'q1', {
       'kinds': [31989],
-      '#d': ['31337']
+      '#d': ['31337'],
     });
     expect(r.events.map((e) => e['id']).toSet(), {recommendation.id});
     r = await reqUntilEose(cReader, 'q2', {
       'kinds': [31990],
-      '#k': ['31337']
+      '#k': ['31337'],
     });
     expect(r.events.map((e) => e['id']).toSet(), {card.id, minimum.id});
     r = await reqUntilEose(cReader, 'q3', {
       'kinds': [31990],
-      '#k': ['30023']
+      '#k': ['30023'],
     });
     expect(r.events.map((e) => e['id']).toSet(), {card.id});
     print('spec REQ 31989 #d and 31990 #k: OK');
 
     // Card edit: same author+d replaces.
-    final cardV2 = Event.create(app,
-        kind: 31990,
-        content: jsonEncode({'name': 'Zapstr 2'}),
-        tags: [
-          ['d', 'zapstr'],
-          ['k', '31337'],
-          ['web', 'https://zapstr.example.com/e/<bech32>'],
-        ],
-        createdAt: now + 40);
+    final cardV2 = Event.create(
+      app,
+      kind: 31990,
+      content: jsonEncode({'name': 'Zapstr 2'}),
+      tags: [
+        ['d', 'zapstr'],
+        ['k', '31337'],
+        ['web', 'https://zapstr.example.com/e/<bech32>'],
+      ],
+      createdAt: now + 40,
+    );
     expect((await publish(cApp, cardV2))[2], isTrue);
 
     // Late old version of the same d: does not clobber the current one.
-    final old = Event.create(app,
-        kind: 31990,
-        content: jsonEncode({'name': 'Zapstr vieja'}),
-        tags: [
-          ['d', 'zapstr'],
-          ['k', '31337'],
-          ['web', 'https://vieja.example.com/<bech32>'],
-        ],
-        createdAt: now + 35);
+    final old = Event.create(
+      app,
+      kind: 31990,
+      content: jsonEncode({'name': 'Zapstr vieja'}),
+      tags: [
+        ['d', 'zapstr'],
+        ['k', '31337'],
+        ['web', 'https://vieja.example.com/<bech32>'],
+      ],
+      createdAt: now + 35,
+    );
     final okOld = await publish(cApp, old);
     print('old card version: $okOld');
     expect(okOld[3], contains('duplicate'));
 
     r = await reqUntilEose(cReader, 'q4', {
       'kinds': [31990],
-      '#k': ['31337']
+      '#k': ['31337'],
     });
     expect(r.events.map((e) => e['id']).toSet(), {cardV2.id, minimum.id});
 
     // Removing the recommendation: a newer one without a tags.
-    final withdrawal = Event.create(ana,
-        kind: 31989,
-        content: '',
-        tags: [
-          ['d', '31337']
-        ],
-        createdAt: now + 50);
+    final withdrawal = Event.create(
+      ana,
+      kind: 31989,
+      content: '',
+      tags: [
+        ['d', '31337'],
+      ],
+      createdAt: now + 50,
+    );
     expect((await publish(cAna, withdrawal))[2], isTrue);
     r = await reqUntilEose(cReader, 'q5', {
       'kinds': [31989],
-      '#d': ['31337']
+      '#d': ['31337'],
     });
     expect(r.events.map((e) => e['id']).toSet(), {withdrawal.id});
     print('card replaced and recommendation removed: OK');
@@ -194,8 +210,8 @@ void main() {
         31989,
         '',
         [
-          ['a', coordApp]
-        ]
+          ['a', coordApp],
+        ],
       ),
       (
         '31989 d duplicado',
@@ -204,8 +220,8 @@ void main() {
         [
           ['d', '31337'],
           ['d', '31337'],
-          ['a', coordApp]
-        ]
+          ['a', coordApp],
+        ],
       ),
       (
         '31989 d no-kind',
@@ -213,8 +229,8 @@ void main() {
         '',
         [
           ['d', 'musica'],
-          ['a', coordApp]
-        ]
+          ['a', coordApp],
+        ],
       ),
       (
         '31989 d cero a la izquierda',
@@ -222,8 +238,8 @@ void main() {
         '',
         [
           ['d', '031337'],
-          ['a', coordApp]
-        ]
+          ['a', coordApp],
+        ],
       ),
       (
         '31989 d fuera de rango',
@@ -231,8 +247,8 @@ void main() {
         '',
         [
           ['d', '65536'],
-          ['a', coordApp]
-        ]
+          ['a', coordApp],
+        ],
       ),
       (
         '31989 a no apunta a 31990',
@@ -240,8 +256,8 @@ void main() {
         '',
         [
           ['d', '31337'],
-          ['a', '30023:${app.publicKey}:zapstr']
-        ]
+          ['a', '30023:${app.publicKey}:zapstr'],
+        ],
       ),
       (
         '31989 a roto',
@@ -249,8 +265,8 @@ void main() {
         '',
         [
           ['d', '31337'],
-          ['a', 'sin-coordenada']
-        ]
+          ['a', 'sin-coordenada'],
+        ],
       ),
       (
         '31989 a con d vacío',
@@ -258,8 +274,8 @@ void main() {
         '',
         [
           ['d', '31337'],
-          ['a', '31990:${app.publicKey}:']
-        ]
+          ['a', '31990:${app.publicKey}:'],
+        ],
       ),
       (
         '31989 a hint http',
@@ -267,8 +283,8 @@ void main() {
         '',
         [
           ['d', '31337'],
-          ['a', coordApp, 'https://relay.example.com', 'web']
-        ]
+          ['a', coordApp, 'https://relay.example.com', 'web'],
+        ],
       ),
       (
         '31989 a plataforma rota',
@@ -276,8 +292,8 @@ void main() {
         '',
         [
           ['d', '31337'],
-          ['a', coordApp, 'wss://relay.example.com', 'Web OS']
-        ]
+          ['a', coordApp, 'wss://relay.example.com', 'Web OS'],
+        ],
       ),
       (
         '31989 a repetido misma plataforma',
@@ -286,16 +302,16 @@ void main() {
         [
           ['d', '31337'],
           ['a', coordApp, 'web'],
-          ['a', coordApp, 'web']
-        ]
+          ['a', coordApp, 'web'],
+        ],
       ),
       (
         '31990 sin d',
         31990,
         '',
         [
-          ['k', '31337']
-        ]
+          ['k', '31337'],
+        ],
       ),
       (
         '31990 d vacío',
@@ -303,16 +319,16 @@ void main() {
         '',
         [
           ['d', ''],
-          ['k', '31337']
-        ]
+          ['k', '31337'],
+        ],
       ),
       (
         '31990 sin k',
         31990,
         '',
         [
-          ['d', 'sin-k']
-        ]
+          ['d', 'sin-k'],
+        ],
       ),
       (
         '31990 k roto',
@@ -320,8 +336,8 @@ void main() {
         '',
         [
           ['d', 'roto-k'],
-          ['k', 'kind-1']
-        ]
+          ['k', 'kind-1'],
+        ],
       ),
       (
         '31990 k cero a la izquierda',
@@ -329,8 +345,8 @@ void main() {
         '',
         [
           ['d', 'roto-k2'],
-          ['k', '031337']
-        ]
+          ['k', '031337'],
+        ],
       ),
       (
         '31990 k fuera de rango',
@@ -338,8 +354,8 @@ void main() {
         '',
         [
           ['d', 'roto-k3'],
-          ['k', '65536']
-        ]
+          ['k', '65536'],
+        ],
       ),
       (
         '31990 k repetido',
@@ -348,8 +364,8 @@ void main() {
         [
           ['d', 'roto-k4'],
           ['k', '31337'],
-          ['k', '31337']
-        ]
+          ['k', '31337'],
+        ],
       ),
       (
         '31990 web no-http',
@@ -358,8 +374,8 @@ void main() {
         [
           ['d', 'roto-web'],
           ['k', '1'],
-          ['web', 'ftp://example.com/<bech32>']
-        ]
+          ['web', 'ftp://example.com/<bech32>'],
+        ],
       ),
       (
         '31990 web sin host',
@@ -368,8 +384,8 @@ void main() {
         [
           ['d', 'roto-web2'],
           ['k', '1'],
-          ['web', 'https:///e/<bech32>']
-        ]
+          ['web', 'https:///e/<bech32>'],
+        ],
       ),
       (
         '31990 web entidad rota',
@@ -378,8 +394,8 @@ void main() {
         [
           ['d', 'roto-web3'],
           ['k', '1'],
-          ['web', 'https://example.com/<bech32>', 'NEvent']
-        ]
+          ['web', 'https://example.com/<bech32>', 'NEvent'],
+        ],
       ),
       (
         '31990 web repetido misma entidad',
@@ -389,8 +405,8 @@ void main() {
           ['d', 'roto-web4'],
           ['k', '1'],
           ['web', 'https://a.example.com/<bech32>', 'nevent'],
-          ['web', 'https://b.example.com/<bech32>', 'nevent']
-        ]
+          ['web', 'https://b.example.com/<bech32>', 'nevent'],
+        ],
       ),
       (
         '31990 ios sin esquema',
@@ -399,8 +415,8 @@ void main() {
         [
           ['d', 'roto-ios'],
           ['k', '1'],
-          ['ios', 'zapstr/e/<bech32>']
-        ]
+          ['ios', 'zapstr/e/<bech32>'],
+        ],
       ),
       (
         '31990 latest no es 35128',
@@ -409,8 +425,8 @@ void main() {
         [
           ['d', 'roto-latest'],
           ['k', '1'],
-          ['latest', '31990:${app.publicKey}:sitio']
-        ]
+          ['latest', '31990:${app.publicKey}:sitio'],
+        ],
       ),
       (
         '31990 latest hint http',
@@ -422,9 +438,9 @@ void main() {
           [
             'latest',
             '35128:${app.publicKey}:sitio',
-            'https://relay.example.com'
-          ]
-        ]
+            'https://relay.example.com',
+          ],
+        ],
       ),
       (
         '31990 next duplicado',
@@ -434,8 +450,8 @@ void main() {
           ['d', 'roto-next'],
           ['k', '1'],
           ['next', '35128:${app.publicKey}:v2'],
-          ['next', '35128:${app.publicKey}:v3']
-        ]
+          ['next', '35128:${app.publicKey}:v3'],
+        ],
       ),
       (
         '31990 content no-JSON',
@@ -443,8 +459,8 @@ void main() {
         'Zapstr',
         [
           ['d', 'roto-content'],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         '31990 content no-objeto',
@@ -452,8 +468,8 @@ void main() {
         '["Zapstr"]',
         [
           ['d', 'roto-content2'],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         '31990 content name número',
@@ -461,8 +477,8 @@ void main() {
         jsonEncode({'name': 42}),
         [
           ['d', 'roto-content3'],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         '31990 content picture ftp',
@@ -470,16 +486,16 @@ void main() {
         jsonEncode({'picture': 'ftp://example.com/i.png'}),
         [
           ['d', 'roto-content4'],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'client nombre vacío',
         1,
         'nota',
         [
-          ['client', '  ']
-        ]
+          ['client', '  '],
+        ],
       ),
       (
         'client duplicado',
@@ -487,30 +503,35 @@ void main() {
         'nota',
         [
           ['client', 'Zapstr'],
-          ['client', 'OtraApp']
-        ]
+          ['client', 'OtraApp'],
+        ],
       ),
       (
         'client dirección no 31990',
         1,
         'nota',
         [
-          ['client', 'Zapstr', '30023:${app.publicKey}:zapstr']
-        ]
+          ['client', 'Zapstr', '30023:${app.publicKey}:zapstr'],
+        ],
       ),
       (
         'client hint http',
         1,
         'nota',
         [
-          ['client', 'Zapstr', coordApp, 'https://relay.example.com']
-        ]
+          ['client', 'Zapstr', coordApp, 'https://relay.example.com'],
+        ],
       ),
     ];
     for (var i = 0; i < invalid.length; i++) {
       final (name, kind, content, tags) = invalid[i];
-      final ev = Event.create(ana,
-          kind: kind, content: content, tags: tags, createdAt: now + 100 + i);
+      final ev = Event.create(
+        ana,
+        kind: kind,
+        content: content,
+        tags: tags,
+        createdAt: now + 100 + i,
+      );
       final ok = await publish(cAna, ev);
       expect(ok[2], isFalse, reason: name);
       expect(ok[3], contains('NIP-89'), reason: name);
@@ -518,15 +539,15 @@ void main() {
     }
 
     r = await reqUntilEose(cReader, 'q6', {
-      'kinds': [31990]
+      'kinds': [31990],
     });
     expect(r.events.map((e) => e['id']).toSet(), {cardV2.id, minimum.id});
     r = await reqUntilEose(cReader, 'q7', {
-      'kinds': [31989]
+      'kinds': [31989],
     });
     expect(r.events.map((e) => e['id']).toSet(), {withdrawal.id});
     r = await reqUntilEose(cReader, 'q8', {
-      'kinds': [1]
+      'kinds': [1],
     });
     expect(r.events.map((e) => e['id']).toSet(), {note.id, noteSimple.id});
 

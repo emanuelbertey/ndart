@@ -55,8 +55,10 @@ void main() {
   final pedido = Deletion.fromEvent(borrado);
   print('ids to delete: ${pedido.ids}');
   for (final c in pedido.coordinates) {
-    print('coordinate: kind ${c.kind}, d "${c.d}", '
-        'addressable: ${c.isAddressable}');
+    print(
+      'coordinate: kind ${c.kind}, d "${c.d}", '
+      'addressable: ${c.isAddressable}',
+    );
   }
   print(const JsonEncoder.withIndent('  ').convert(borrado.toJson()));
 }

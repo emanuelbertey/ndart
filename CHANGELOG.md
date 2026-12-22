@@ -43,6 +43,15 @@
   flush inside its try (a dead peer returns null), and
   destroys the socket on any handshake failure.
 
+- Whole package formatted with `dart format` and
+  `dart analyze` clean: raising the SDK floor to
+  `^3.10.0` for the native-assets hooks switched the
+  formatter to the tall style, so every file is
+  reformatted in that style (no behavior change), the
+  two `unnecessary_non_null_assertion` warnings are
+  removed, and leading test doc comments that dangled
+  without a `library` directive are plain comments.
+
 - WebSocket multi-isolate: `[server] ws_workers = 8`
   (default; total listening isolates, main included,
   capped to cores at runtime, 0/1 = classic single

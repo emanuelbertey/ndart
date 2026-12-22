@@ -32,20 +32,27 @@ void main() {
     final session = Session(store, verificationWorkers: 0, readerWorkers: 0);
 
     final sent = <Uint8List>[];
-    final ws =
-        WsConnection.remote(onSendBytes: sent.add, onClose: (code, reason) {});
+    final ws = WsConnection.remote(
+      onSendBytes: sent.add,
+      onClose: (code, reason) {},
+    );
     session.register(ws, '127.0.0.1');
 
     final keys = NostrKeys.generate();
-    final event = Event.create(keys, kind: 10000, content: '', tags: [
-      ['t', 'spam']
-    ]);
+    final event = Event.create(
+      keys,
+      kind: 10000,
+      content: '',
+      tags: [
+        ['t', 'spam'],
+      ],
+    );
     expect(store.save(event), isTrue);
 
     List<List<dynamic>> messages() => [
-          for (final bytes in sent)
-            (jsonDecode(utf8.decode(bytes)) as List).cast<dynamic>()
-        ];
+      for (final bytes in sent)
+        (jsonDecode(utf8.decode(bytes)) as List).cast<dynamic>(),
+    ];
     int eventFrames() => messages()
         .where((m) => m[0] == 'EVENT' && (m[2] as Map)['id'] == event.id)
         .length;
@@ -60,16 +67,19 @@ void main() {
       'q1',
       {
         'authors': [keys.publicKey],
-        'kinds': [10000]
-      }
+        'kinds': [10000],
+      },
     ]);
     await drain();
     expect(eventFrames(), 1);
     expect(messages().last[0], 'EOSE');
     broadcastEvent(session, event);
     await drain();
-    expect(eventFrames(), 1,
-        reason: 'late announcement duplicated the history event');
+    expect(
+      eventFrames(),
+      1,
+      reason: 'late announcement duplicated the history event',
+    );
 
     // After CLOSE, reopening the same subId is a new
     // subscription and receives the history whole again.
@@ -79,8 +89,8 @@ void main() {
       'q1',
       {
         'authors': [keys.publicKey],
-        'kinds': [10000]
-      }
+        'kinds': [10000],
+      },
     ]);
     await drain();
     expect(eventFrames(), 2);
@@ -94,8 +104,8 @@ void main() {
       'q2',
       {
         'authors': [keys.publicKey],
-        'kinds': [10000]
-      }
+        'kinds': [10000],
+      },
     ]);
     await drain();
     expect(eventFrames(), before + 1);

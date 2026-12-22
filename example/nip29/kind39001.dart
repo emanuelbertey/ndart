@@ -30,12 +30,16 @@ void main() {
       ['p', admin.publicKey, 'admin'],
     ],
   );
-  print('group-admins kind: ${admins.kind}, '
-      'valid: ${admins.validate() == null}');
+  print(
+    'group-admins kind: ${admins.kind}, '
+    'valid: ${admins.validate() == null}',
+  );
 
   // Each `p` tag names an admin pubkey and their role.
   for (final tag in admins.tags.where((t) => t.first == 'p')) {
-    print('admin role: ${tag[2]}, '
-        'is the admin: ${tag[1] == admin.publicKey}');
+    print(
+      'admin role: ${tag[2]}, '
+      'is the admin: ${tag[1] == admin.publicKey}',
+    );
   }
 }

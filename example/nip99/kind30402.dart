@@ -24,36 +24,46 @@ void main() {
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A complete published listing.
-  final listing = Event.create(ana,
-      kind: kindClassified,
-      content: 'Selling a **bicycle**, barely used.',
-      createdAt: now,
-      tags: [
-        ['d', 'bicycle-29'],
-        ['title', 'Bicycle, 29 inch wheels'],
-        ['summary', 'Barely used, recently serviced'],
-        ['published_at', '${now - 3600}'],
-        ['t', 'bicycles'],
-        ['image', 'https://example.com/bike.jpg', '256x256'],
-        ['location', 'Montevideo'],
-        ['price', '100', 'USD'],
-        ['status', 'active'],
-        ['g', '6gydj'],
-      ]);
+  final listing = Event.create(
+    ana,
+    kind: kindClassified,
+    content: 'Selling a **bicycle**, barely used.',
+    createdAt: now,
+    tags: [
+      ['d', 'bicycle-29'],
+      ['title', 'Bicycle, 29 inch wheels'],
+      ['summary', 'Barely used, recently serviced'],
+      ['published_at', '${now - 3600}'],
+      ['t', 'bicycles'],
+      ['image', 'https://example.com/bike.jpg', '256x256'],
+      ['location', 'Montevideo'],
+      ['price', '100', 'USD'],
+      ['status', 'active'],
+      ['g', '6gydj'],
+    ],
+  );
   print('listing kind ${listing.kind}: ${listing.content}');
   print('valid: ${invalidClassifiedReason(listing) == null}');
 
   // A draft may be incomplete: no title or description yet.
-  final draft =
-      Event.create(ana, kind: kindDraftClassified, content: '', tags: [
-    ['d', 'next-listing'],
-  ]);
+  final draft = Event.create(
+    ana,
+    kind: kindDraftClassified,
+    content: '',
+    tags: [
+      ['d', 'next-listing'],
+    ],
+  );
   print('draft valid: ${invalidClassifiedReason(draft) == null}');
 
   // A published listing without a title is rejected.
-  final noTitle =
-      Event.create(ana, kind: kindClassified, content: 'No title here.', tags: [
-    ['d', 'untitled'],
-  ]);
+  final noTitle = Event.create(
+    ana,
+    kind: kindClassified,
+    content: 'No title here.',
+    tags: [
+      ['d', 'untitled'],
+    ],
+  );
   print('no title rejected: ${invalidClassifiedReason(noTitle)}');
 }

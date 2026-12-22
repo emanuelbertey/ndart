@@ -38,60 +38,73 @@ void main() {
 
   // The community definition, addressed by its
   // coordinate `34550:<owner pubkey>:dart`.
-  final community =
-      Event.create(owner, kind: 34550, content: '', createdAt: now, tags: [
-    ['d', 'dart'],
-    ['name', 'Dart'],
-    ['description', 'Dart talk, moderated.'],
-    ['image', 'https://example.com/dart.png', '256x256'],
-    ['rules', 'Be kind.'],
-    ['p', moderator.publicKey, 'wss://relay.example.com', 'moderator'],
-    ['relay', 'wss://relay.example.com', 'author'],
-    ['relay', 'wss://relay.example.com', 'approvals'],
-  ]);
+  final community = Event.create(
+    owner,
+    kind: 34550,
+    content: '',
+    createdAt: now,
+    tags: [
+      ['d', 'dart'],
+      ['name', 'Dart'],
+      ['description', 'Dart talk, moderated.'],
+      ['image', 'https://example.com/dart.png', '256x256'],
+      ['rules', 'Be kind.'],
+      ['p', moderator.publicKey, 'wss://relay.example.com', 'moderator'],
+      ['relay', 'wss://relay.example.com', 'author'],
+      ['relay', 'wss://relay.example.com', 'approvals'],
+    ],
+  );
   print('definition valid: ${invalidCommunityReason(community) == null}');
   final coordinate = '34550:${owner.publicKey}:dart';
 
   // A top-level post: a NIP-22 comment rooted at the
   // community (uppercase root, lowercase parent).
-  final post = Event.create(author,
-      kind: 1111,
-      content: 'Hello, community.',
-      createdAt: now + 1,
-      tags: [
-        ['A', coordinate],
-        ['K', '34550'],
-        ['P', owner.publicKey],
-        ['a', coordinate],
-        ['k', '34550'],
-        ['p', owner.publicKey],
-      ]);
+  final post = Event.create(
+    author,
+    kind: 1111,
+    content: 'Hello, community.',
+    createdAt: now + 1,
+    tags: [
+      ['A', coordinate],
+      ['K', '34550'],
+      ['P', owner.publicKey],
+      ['a', coordinate],
+      ['k', '34550'],
+      ['p', owner.publicKey],
+    ],
+  );
 
   // The moderator approves it, embedding the full post.
-  final approval = Event.create(moderator,
-      kind: 4550,
-      content: jsonEncode(post.toJson()),
-      createdAt: now + 2,
-      tags: [
-        ['a', coordinate],
-        ['e', post.id],
-        ['p', author.publicKey],
-        ['k', '1111'],
-      ]);
+  final approval = Event.create(
+    moderator,
+    kind: 4550,
+    content: jsonEncode(post.toJson()),
+    createdAt: now + 2,
+    tags: [
+      ['a', coordinate],
+      ['e', post.id],
+      ['p', author.publicKey],
+      ['k', '1111'],
+    ],
+  );
   print('approval valid: ${invalidCommunityReason(approval) == null}');
 
   // With an `e` tag the embedded post is required, so
   // the same approval with empty content is rejected.
-  final bare = Event.create(moderator,
-      kind: 4550,
-      content: '',
-      createdAt: now + 3,
-      tags: [
-        ['a', coordinate],
-        ['e', post.id],
-        ['p', author.publicKey],
-        ['k', '1111'],
-      ]);
-  print('approval without embedded post rejected: '
-      '${invalidCommunityReason(bare)}');
+  final bare = Event.create(
+    moderator,
+    kind: 4550,
+    content: '',
+    createdAt: now + 3,
+    tags: [
+      ['a', coordinate],
+      ['e', post.id],
+      ['p', author.publicKey],
+      ['k', '1111'],
+    ],
+  );
+  print(
+    'approval without embedded post rejected: '
+    '${invalidCommunityReason(bare)}',
+  );
 }

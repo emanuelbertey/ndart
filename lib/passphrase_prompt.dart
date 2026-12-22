@@ -52,9 +52,10 @@ String? databasePassphrase({
   final terminal = hasTerminal ?? stdin.hasTerminal;
   if (!terminal) {
     throw DatabaseEncryptionException(
-        'database encryption is on but no passphrase was '
-        'provided: set ${config.databaseKeyEnv} in the '
-        'environment or start from a terminal to type it');
+      'database encryption is on but no passphrase was '
+      'provided: set ${config.databaseKeyEnv} in the '
+      'environment or start from a terminal to type it',
+    );
   }
   final read = readLine ?? stdin.readLineSync;
   final out = write ?? stdout.write;
@@ -73,14 +74,16 @@ String? databasePassphrase({
   final passphrase = ask(promptLabel);
   if (passphrase.isEmpty) {
     throw const DatabaseEncryptionException(
-        'empty database passphrase; refusing to open the '
-        'database in plaintext');
+      'empty database passphrase; refusing to open the '
+      'database in plaintext',
+    );
   }
   if (!databaseExists || migratePlaintext) {
     if (ask(confirmLabel) != passphrase) {
       throw const DatabaseEncryptionException(
-          'the two database passphrases do not match; '
-          'nothing was created or changed');
+        'the two database passphrases do not match; '
+        'nothing was created or changed',
+      );
     }
   }
   return passphrase;

@@ -132,7 +132,7 @@ class ReaderPool {
   /// free reader before new work falls back to the main
   /// isolate.
   ReaderPool(this._store, {int? workers, this.queueCap = maxReaderQueue})
-      : workers = _capped(workers ?? _store.config.sqlReaderWorkers);
+    : workers = _capped(workers ?? _store.config.sqlReaderWorkers);
 
   /// The configured count (default 0 = off, relay_config.dart)
   /// capped to the cores available for readers: every
@@ -208,11 +208,13 @@ class ReaderPool {
   /// the caller then runs it on the main isolate, so a
   /// REQ is never rejected or answered differently
   /// because of the pool.
-  Future<ReaderReply?> queryBytes(List<Filter> filters,
-      {Set<String> authenticated = const {},
-      Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {},
-      bool trackExpiration = true}) async {
+  Future<ReaderReply?> queryBytes(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+    bool trackExpiration = true,
+  }) async {
     final reply = await _submit('query', [
       [for (final f in filters) _filterMap(f)],
       authenticated.toList(),
@@ -261,10 +263,12 @@ class ReaderPool {
   /// here -- the caller checks the main isolate's cache
   /// first and only dispatches a miss, so a repeat count
   /// never pays a recount. Null on any pool fallback.
-  Future<int?> count(List<Filter> filters,
-      {Set<String> authenticated = const {},
-      Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {}}) async {
+  Future<int?> count(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) async {
     final reply = await _submit('count', [
       [for (final f in filters) _filterMap(f)],
       authenticated.toList(),
@@ -297,15 +301,15 @@ class ReaderPool {
   // are idempotent). Unknown keys were already dropped
   // at parse time on the main isolate, as before.
   static Map<String, Object?> _filterMap(Filter f) => {
-        if (f.ids != null) 'ids': f.ids,
-        if (f.authors != null) 'authors': f.authors,
-        if (f.kinds != null) 'kinds': f.kinds,
-        if (f.since != null) 'since': f.since,
-        if (f.until != null) 'until': f.until,
-        if (f.limit != null) 'limit': f.limit,
-        if (f.search != null) 'search': f.search,
-        for (final e in f.tagFilters.entries) '#${e.key}': e.value,
-      };
+    if (f.ids != null) 'ids': f.ids,
+    if (f.authors != null) 'authors': f.authors,
+    if (f.kinds != null) 'kinds': f.kinds,
+    if (f.since != null) 'since': f.since,
+    if (f.until != null) 'until': f.until,
+    if (f.limit != null) 'limit': f.limit,
+    if (f.search != null) 'search': f.search,
+    for (final e in f.tagFilters.entries) '#${e.key}': e.value,
+  };
 
   /// Starts the readers and waits until their databases
   /// are open, so isolate startup and the first page
@@ -382,21 +386,22 @@ class ReaderPool {
     final config = _store.config;
     try {
       t.isolate = await Isolate.spawn(
-          _reader,
-          [
-            t.responses.sendPort,
-            _store.databasePath,
-            config.maxLimit,
-            config.privateEvents,
-            // Prepared-statement cache budget split across
-            // readers, at least 1 MB each.
-            config.preparedCacheMb ~/ workers < 1
-                ? 1
-                : config.preparedCacheMb ~/ workers,
-            config.sqliteCacheKiB ~/ (workers + 1),
-          ],
-          onError: t.errors.sendPort,
-          onExit: t.exit.sendPort);
+        _reader,
+        [
+          t.responses.sendPort,
+          _store.databasePath,
+          config.maxLimit,
+          config.privateEvents,
+          // Prepared-statement cache budget split across
+          // readers, at least 1 MB each.
+          config.preparedCacheMb ~/ workers < 1
+              ? 1
+              : config.preparedCacheMb ~/ workers,
+          config.sqliteCacheKiB ~/ (workers + 1),
+        ],
+        onError: t.errors.sendPort,
+        onExit: t.exit.sendPort,
+      );
       if (_closed) t.isolate?.kill(priority: Isolate.immediate);
     } catch (_) {
       // No isolates (a restricted platform): main-isolate
@@ -422,8 +427,9 @@ class ReaderPool {
         if (m.length < 6) return null;
         final ids = (m[3] as List).cast<String>();
         final lengths = (m[4] as List).cast<int>();
-        final packed =
-            (m[5] as TransferableTypedData).materialize().asUint8List();
+        final packed = (m[5] as TransferableTypedData)
+            .materialize()
+            .asUint8List();
         final events = <({String id, Uint8List bytes})>[];
         var offset = 0;
         for (var i = 0; i < ids.length; i++) {
@@ -435,20 +441,28 @@ class ReaderPool {
         }
         return (
           events: events,
-          hasMore: switch (m[1] as int) { 1 => true, 0 => false, _ => null },
+          hasMore: switch (m[1] as int) {
+            1 => true,
+            0 => false,
+            _ => null,
+          },
           minExpiration: m[2] as int?,
         );
       case 'bytes':
         if (m.length < 4) return null;
         final ids = (m[1] as List).cast<String>();
         final lengths = (m[2] as List).cast<int>();
-        final packed =
-            (m[3] as TransferableTypedData).materialize().asUint8List();
+        final packed = (m[3] as TransferableTypedData)
+            .materialize()
+            .asUint8List();
         final byId = <String, Uint8List>{};
         var offset = 0;
         for (var i = 0; i < ids.length; i++) {
-          byId[ids[i]] =
-              Uint8List.sublistView(packed, offset, offset + lengths[i]);
+          byId[ids[i]] = Uint8List.sublistView(
+            packed,
+            offset,
+            offset + lengths[i],
+          );
           offset += lengths[i];
         }
         return byId;
@@ -554,8 +568,10 @@ void _reader(List<Object?> args) {
     // database this connection cannot actually read
     // (permissions, WAL recovery) fails at startup, not
     // on the first REQ.
-    db.select('SELECT id FROM events ORDER BY created_at DESC, id ASC '
-        'LIMIT 1');
+    db.select(
+      'SELECT id FROM events ORDER BY created_at DESC, id ASC '
+      'LIMIT 1',
+    );
   } catch (e) {
     mainPort.send('reader cannot open database: $e');
     return;
@@ -608,7 +624,11 @@ void _reader(List<Object?> args) {
           );
           mainPort.send([
             m[0],
-            switch (r.hasMore) { true => 1, false => 0, null => -1 },
+            switch (r.hasMore) {
+              true => 1,
+              false => 0,
+              null => -1,
+            },
             r.minExpiration,
             [for (final e in r.events) e.id],
             [for (final e in r.events) e.bytes.length],

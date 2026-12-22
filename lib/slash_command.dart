@@ -89,9 +89,9 @@ bool _isValidScope(String value) {
 String? invalidSlashCommandReason(Event event) {
   if (event.kind != 31992 && event.kind != 10992) return null;
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
   String invalid(String detail) => 'invalid: $detail (NIP-CD)';
 
   if (event.kind == 10992) {
@@ -103,20 +103,26 @@ String? invalidSlashCommandReason(Event event) {
     final seen = <String>{};
     for (final tag in tags('a')) {
       if (tag.length < 2 || tag.length > 3) {
-        return invalid('ítem a de 10992 debe ser '
-            '[a, coordenada, relay?]');
+        return invalid(
+          'ítem a de 10992 debe ser '
+          '[a, coordenada, relay?]',
+        );
       }
       final parts = tag[1].split(':');
       if (parts.length < 3 ||
           parts[0] != '31992' ||
           !_hex64.hasMatch(parts[1]) ||
           parts.sublist(2).join(':').isEmpty) {
-        return invalid('ítem a de 10992 debe apuntar a '
-            '31992:<pubkey>:<d>');
+        return invalid(
+          'ítem a de 10992 debe apuntar a '
+          '31992:<pubkey>:<d>',
+        );
       }
       if (tag.length == 3 && !_isValidWsUrl(tag[2])) {
-        return invalid('hint de ítem a en 10992 debe ser '
-            'URL ws(s)');
+        return invalid(
+          'hint de ítem a en 10992 debe ser '
+          'URL ws(s)',
+        );
       }
       if (!seen.add(tag[1])) {
         return invalid('comando instalado repetido en 10992');
@@ -143,8 +149,10 @@ String? invalidSlashCommandReason(Event event) {
   // qualifier `@`, so it would never match with those.
   final command = tags('command').single[1];
   if (command.startsWith('/') || command.contains(RegExp(r'[\s@]'))) {
-    return invalid('command de 31992 va sin / inicial, '
-        'sin blancos ni @');
+    return invalid(
+      'command de 31992 va sin / inicial, '
+      'sin blancos ni @',
+    );
   }
 
   // Positional arguments: required first, at most one
@@ -157,21 +165,27 @@ String? invalidSlashCommandReason(Event event) {
   for (var i = 0; i < args.length; i++) {
     final tag = args[i];
     if (tag.length < 5) {
-      return invalid('arg de 31992 debe ser '
-          '[arg, nombre, tipo, required|optional, etiqueta, '
-          'opciones…]');
+      return invalid(
+        'arg de 31992 debe ser '
+        '[arg, nombre, tipo, required|optional, etiqueta, '
+        'opciones…]',
+      );
     }
     final [_, name, type, requirement, label, ..._] = tag;
     if (!_noWhitespace.hasMatch(name) || !names.add(name)) {
-      return invalid('nombre de arg repetido o con blancos '
-          'en 31992: $name');
+      return invalid(
+        'nombre de arg repetido o con blancos '
+        'en 31992: $name',
+      );
     }
     if (!_argTypes.contains(type)) {
       return invalid('tipo de arg desconocido en 31992: $type');
     }
     if (requirement != 'required' && requirement != 'optional') {
-      return invalid('arg de 31992 debe ser required u '
-          'optional: $name');
+      return invalid(
+        'arg de 31992 debe ser required u '
+        'optional: $name',
+      );
     }
     if (label.trim().isEmpty) {
       return invalid('arg de 31992 sin etiqueta: $name');
@@ -181,12 +195,16 @@ String? invalidSlashCommandReason(Event event) {
       if (options.isEmpty ||
           options.any((o) => !_noWhitespace.hasMatch(o)) ||
           options.toSet().length != options.length) {
-        return invalid('arg enum de 31992 exige opciones '
-            'sin blancos ni repetir: $name');
+        return invalid(
+          'arg enum de 31992 exige opciones '
+          'sin blancos ni repetir: $name',
+        );
       }
     } else if (options.isNotEmpty) {
-      return invalid('solo un arg enum lleva opciones en '
-          '31992: $name');
+      return invalid(
+        'solo un arg enum lleva opciones en '
+        '31992: $name',
+      );
     }
     if (type == 'text' && i != args.length - 1) {
       return invalid('arg text de 31992 va último: $name');
@@ -194,20 +212,26 @@ String? invalidSlashCommandReason(Event event) {
     if (requirement == 'optional') {
       sawOptional = true;
       if (type != 'text' && ++optionalNonText > 1) {
-        return invalid('a lo sumo un arg opcional no-texto '
-            'en 31992');
+        return invalid(
+          'a lo sumo un arg opcional no-texto '
+          'en 31992',
+        );
       }
     } else if (sawOptional) {
-      return invalid('arg required después de uno optional '
-          'en 31992: $name');
+      return invalid(
+        'arg required después de uno optional '
+        'en 31992: $name',
+      );
     }
   }
 
   final scopes = <String>{};
   for (final tag in tags('s')) {
     if (tag.length != 2 || !_isValidScope(tag[1])) {
-      return invalid('alcance s inválido en 31992: '
-          '${tag.length > 1 ? tag[1] : ''}');
+      return invalid(
+        'alcance s inválido en 31992: '
+        '${tag.length > 1 ? tag[1] : ''}',
+      );
     }
     if (!scopes.add(tag[1])) {
       return invalid('alcance s repetido en 31992: ${tag[1]}');
@@ -222,8 +246,13 @@ String? invalidSlashCommandReason(Event event) {
 class SlashArgument {
   /// Creates an argument declaration; [options] is only
   /// used by `enum` arguments.
-  const SlashArgument(this.name, this.type, this.required, this.label,
-      [this.options = const []]);
+  const SlashArgument(
+    this.name,
+    this.type,
+    this.required,
+    this.label, [
+    this.options = const [],
+  ]);
 
   /// Argument name, unique within the definition and
   /// without whitespace; invocation values are keyed by it.
@@ -301,8 +330,11 @@ class SlashDefinition {
 /// the definition is scoped by `relay:` and that URL is
 /// unknown, the event is not included, since the
 /// executor only listens at that URL.
-bool slashScopeIncludes(SlashDefinition definition, Event event,
-    {String? relayUrl}) {
+bool slashScopeIncludes(
+  SlashDefinition definition,
+  Event event, {
+  String? relayUrl,
+}) {
   final byType = <String, List<String>>{};
   for (final scope in definition.scopes) {
     final cut = scope.indexOf(':');
@@ -319,14 +351,16 @@ bool slashScopeIncludes(SlashDefinition definition, Event event,
       'author' => values.contains(event.pubkey),
       'relay' => relayUrl != null && values.contains(relayUrl),
       _ => values.any((rest) {
-          final cut = rest.indexOf(':');
-          final name = cut < 0 ? rest : rest.substring(0, cut);
-          final value = cut < 0 ? null : rest.substring(cut + 1);
-          return event.tags.any((t) =>
+        final cut = rest.indexOf(':');
+        final name = cut < 0 ? rest : rest.substring(0, cut);
+        final value = cut < 0 ? null : rest.substring(cut + 1);
+        return event.tags.any(
+          (t) =>
               t.length >= 2 &&
               t[0] == name &&
-              (value == null ? t[1].isNotEmpty : t[1] == value));
-        }),
+              (value == null ? t[1].isNotEmpty : t[1] == value),
+        );
+      }),
     };
     if (!ok) return false;
   }

@@ -68,11 +68,14 @@ enum PreVerify {
 /// signatures (delegation, embedded) still go to the
 /// writer's pool. The per-isolate signature cache
 /// makes repeats free here too.
-PreVerify preVerifyEvent(Session session, WsConnection ws,
-    List<dynamic> message,
-    {Event? parsedEvent}) {
-  final event = parsedEvent ??
-      (message.length >= 2 ? Event.fromJson(message[1]) : null);
+PreVerify preVerifyEvent(
+  Session session,
+  WsConnection ws,
+  List<dynamic> message, {
+  Event? parsedEvent,
+}) {
+  final event =
+      parsedEvent ?? (message.length >= 2 ? Event.fromJson(message[1]) : null);
   if (event == null) return PreVerify.forward;
   if (event.tags.length > session.config.maxTags) {
     return PreVerify.forward;
@@ -95,25 +98,38 @@ PreVerify preVerifyEvent(Session session, WsConnection ws,
     Event.storeSignatureInCache(event.id, event.sig, valid);
   }
   if (!valid) {
-    session.send(
-        ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
+    session.send(ws, [
+      'OK',
+      event.id,
+      false,
+      'invalid: firma Schnorr no verifica',
+    ]);
     return PreVerify.rejected;
   }
   return PreVerify.verified;
 }
 
-void handleEvent(Session session, WsConnection ws, List<dynamic> message,
-    {bool signaturePreVerified = false, Event? parsedEvent}) {
-  final event = parsedEvent ??
-      (message.length >= 2 ? Event.fromJson(message[1]) : null);
+void handleEvent(
+  Session session,
+  WsConnection ws,
+  List<dynamic> message, {
+  bool signaturePreVerified = false,
+  Event? parsedEvent,
+}) {
+  final event =
+      parsedEvent ?? (message.length >= 2 ? Event.fromJson(message[1]) : null);
   if (event == null) {
     // NIP-01: OK is a MUST in reply to EVENT; with an id the
     // reply is OK false, without one only NOTICE is possible.
     final raw = message.length >= 2 ? message[1] : null;
     final id = raw is Map ? raw['id'] : null;
     if (id is String) {
-      session.send(
-          ws, ['OK', boundedEcho(id), false, 'invalid: evento mal formado']);
+      session.send(ws, [
+        'OK',
+        boundedEcho(id),
+        false,
+        'invalid: evento mal formado',
+      ]);
     } else {
       session.send(ws, ['NOTICE', 'error: evento mal formado']);
     }
@@ -125,7 +141,7 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
       'OK',
       event.id,
       false,
-      'invalid: ${event.tags.length} tags, máximo ${session.config.maxTags}'
+      'invalid: ${event.tags.length} tags, máximo ${session.config.maxTags}',
     ]);
     return;
   }
@@ -140,7 +156,7 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
       boundedEcho(event.id),
       false,
       'invalid: created_at demasiado en el futuro '
-          '(máximo $maxCreatedAtLeadSeconds s de adelanto)'
+          '(máximo $maxCreatedAtLeadSeconds s de adelanto)',
     ]);
     return;
   }
@@ -161,8 +177,9 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
     if (session.verificationPool.workers == 0) {
       _process(session, ws, event, exactDuplicate: true);
     } else if (!session.enqueueEvent(
-        () async => _process(session, ws, event, exactDuplicate: true),
-        isDuplicate: true)) {
+      () async => _process(session, ws, event, exactDuplicate: true),
+      isDuplicate: true,
+    )) {
       // Chain full (see limits.dart, maxEventChain): the
       // duplicate is already stored, retrying later answers
       // `duplicate`; queueing it without a cap let a duplicate
@@ -171,7 +188,7 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
         'OK',
         event.id,
         false,
-        'rate-limited: cadena de eventos llena, reintentá'
+        'rate-limited: cadena de eventos llena, reintentá',
       ]);
     }
     return;
@@ -197,11 +214,16 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
   // (external bench: 846 EVENT/s for the same
   // invalid signature against 919/s varying it, and 531 of
   // 800 repeated ephemerals rejected for a full queue).
-  final signatureCache =
-      signaturePreVerified ? true : Event.signatureInCache(event.id, event.sig);
+  final signatureCache = signaturePreVerified
+      ? true
+      : Event.signatureInCache(event.id, event.sig);
   if (signatureCache == false) {
-    session.send(
-        ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
+    session.send(ws, [
+      'OK',
+      event.id,
+      false,
+      'invalid: firma Schnorr no verifica',
+    ]);
     return;
   }
   if (session.verificationPool.workers == 0) {
@@ -210,8 +232,12 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
     if (signatureCache == null) {
       if (!verifySignature(event.pubkey, hexToBytes(event.id), event.sig)) {
         Event.storeSignatureInCache(event.id, event.sig, false);
-        session.send(
-            ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
+        session.send(ws, [
+          'OK',
+          event.id,
+          false,
+          'invalid: firma Schnorr no verifica',
+        ]);
         return;
       }
       Event.storeSignatureInCache(event.id, event.sig, true);
@@ -226,10 +252,13 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
     signature = session.verificationPool
         .verify(event.pubkey, event.id, event.sig)
         ?.then((result) {
-      Event.storeSignatureInCache(
-          event.id, event.sig, result == SignatureResult.valid);
-      return result;
-    });
+          Event.storeSignatureInCache(
+            event.id,
+            event.sig,
+            result == SignatureResult.valid,
+          );
+          return result;
+        });
   }
   if (signature == null) {
     // Backpressure: verification queue full, rejected without
@@ -238,7 +267,7 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
       'OK',
       event.id,
       false,
-      'rate-limited: cola de verificación llena, reintentá'
+      'rate-limited: cola de verificación llena, reintentá',
     ]);
     return;
   }
@@ -255,7 +284,7 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
       'OK',
       event.id,
       false,
-      'rate-limited: cola de verificación llena, reintentá'
+      'rate-limited: cola de verificación llena, reintentá',
     ]);
     return;
   }
@@ -265,8 +294,12 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
   // semantics do not change.
   final queued = session.enqueueEvent(() async {
     if (await signature == SignatureResult.invalid) {
-      session.send(
-          ws, ['OK', event.id, false, 'invalid: firma Schnorr no verifica']);
+      session.send(ws, [
+        'OK',
+        event.id,
+        false,
+        'invalid: firma Schnorr no verifica',
+      ]);
       return;
     }
     // Await the secondary ones in here: they seed their
@@ -284,7 +317,7 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
       'OK',
       event.id,
       false,
-      'rate-limited: cadena de eventos llena, reintentá'
+      'rate-limited: cadena de eventos llena, reintentá',
     ]);
   }
 }
@@ -294,8 +327,12 @@ void handleEvent(Session session, WsConnection ws, List<dynamic> message,
 /// [exactDuplicate] the shape validators are skipped (pure
 /// functions of the event, already passed when it was stored);
 /// the state/time gates and the group module still run.
-void _process(Session session, WsConnection ws, Event event,
-    {bool exactDuplicate = false}) {
+void _process(
+  Session session,
+  WsConnection ws,
+  Event event, {
+  bool exactDuplicate = false,
+}) {
   // Session statistics: verified events received, counted
   // before the gates so a banned author's traffic still
   // shows in npub_stats (that is who the operator bans).
@@ -332,7 +369,8 @@ void _process(Session session, WsConnection ws, Event event,
     return;
   }
   if (!exactDuplicate) {
-    final restReason = invalidSocialReason(event) ??
+    final restReason =
+        invalidSocialReason(event) ??
         invalidMediaReason(event, devMode: session.config.devMode) ??
         invalidListsReason(event);
     if (restReason != null) {
@@ -348,8 +386,12 @@ void _process(Session session, WsConnection ws, Event event,
     return;
   }
   if (expiration.expired) {
-    session
-        .send(ws, ['OK', event.id, false, 'invalid: evento expirado (NIP-40)']);
+    session.send(ws, [
+      'OK',
+      event.id,
+      false,
+      'invalid: evento expirado (NIP-40)',
+    ]);
     return;
   }
   // NIP-09: what its author deleted does not come back in.
@@ -358,7 +400,7 @@ void _process(Session session, WsConnection ws, Event event,
       'OK',
       event.id,
       false,
-      'blocked: evento borrado por su autor (NIP-09)'
+      'blocked: evento borrado por su autor (NIP-09)',
     ]);
     return;
   }
@@ -377,8 +419,12 @@ void _process(Session session, WsConnection ws, Event event,
   // vanish table, not as an event.
   if (event.kind == 62) {
     if (relaysVanish(event).isEmpty) {
-      session.send(ws,
-          ['OK', event.id, false, 'invalid: vanish sin tag relay (NIP-62)']);
+      session.send(ws, [
+        'OK',
+        event.id,
+        false,
+        'invalid: vanish sin tag relay (NIP-62)',
+      ]);
       return;
     }
     if (vanishApplies(event, session.publicUrl)) {
@@ -399,7 +445,7 @@ void _process(Session session, WsConnection ws, Event event,
         'OK',
         event.id,
         false,
-        'invalid: created_at fuera de ventana (NIP-43)'
+        'invalid: created_at fuera de ventana (NIP-43)',
       ]);
       return;
     }
@@ -419,8 +465,12 @@ void _process(Session session, WsConnection ws, Event event,
         .map((t) => t[1])
         .firstOrNull;
     if (claim == null || !g.isValidClaim(claim)) {
-      session.send(
-          ws, ['OK', event.id, false, 'restricted: invite code inválido']);
+      session.send(ws, [
+        'OK',
+        event.id,
+        false,
+        'restricted: invite code inválido',
+      ]);
       return;
     }
     g.deleteClaim(claim);
@@ -441,7 +491,7 @@ void _process(Session session, WsConnection ws, Event event,
         event.id,
         false,
         'blocked: NIP-0A experimental no habilitado '
-            '(experimental = ["nip-0a"] en relay.toml)'
+            '(experimental = ["nip-0a"] en relay.toml)',
       ]);
       return;
     }
@@ -454,8 +504,8 @@ void _process(Session session, WsConnection ws, Event event,
         rejection == PakrrRejection.older
             ? 'duplicate: paquete PAKRR mas nuevo ya guardado'
             : 'invalid: paquete PAKRR invalido (sin tags, '
-                'content base64 de un paquete DNS con '
-                'registros _write TXT ws/wss)'
+                  'content base64 de un paquete DNS con '
+                  'registros _write TXT ws/wss)',
       ]);
       return;
     }
@@ -482,8 +532,12 @@ void _process(Session session, WsConnection ws, Event event,
     if (isNew && event.kind >= 39000 && event.kind <= 39005) {
       invalidateGroupCache(session, event.dIdentifier);
     }
-    session
-        .send(ws, ['OK', event.id, true, isNew ? '' : 'duplicate: ya estaba']);
+    session.send(ws, [
+      'OK',
+      event.id,
+      true,
+      isNew ? '' : 'duplicate: ya estaba',
+    ]);
     if (!isNew) return;
     broadcastEvent(session, event);
   });

@@ -17,8 +17,13 @@ import 'hex.dart';
 /// (`naddr`), or the URL (`nrelay`).
 class Nip19 {
   /// Creates a decoded entity; see the class docs for the fields.
-  const Nip19(this.type, this.special,
-      {this.relays = const [], this.author, this.kind});
+  const Nip19(
+    this.type,
+    this.special, {
+    this.relays = const [],
+    this.author,
+    this.kind,
+  });
 
   /// The bech32 prefix: `npub`, `nsec`, `note`, `nprofile`,
   /// `nevent`, `naddr`, or `nrelay`.
@@ -73,8 +78,8 @@ List<int> _tlv(int type, List<int> value) {
 }
 
 List<int> _relaysTlv(List<String> relays) => [
-      for (final r in relays) ..._tlv(1, ascii.encode(r)),
-    ];
+  for (final r in relays) ..._tlv(1, ascii.encode(r)),
+];
 
 List<int> _kindTlv(int kind) {
   if (kind < 0 || kind > 0xffffffff) {
@@ -92,34 +97,42 @@ List<int> _kindTlv(int kind) {
 /// hints where that profile can be found. Throws
 /// [FormatException] on bad hex or an overlong relay URL.
 String encodeNprofile(String publicKeyHex, {List<String> relays = const []}) =>
-    bech32Encode('nprofile',
-        [..._tlv(0, _hex64(publicKeyHex, 'nprofile')), ..._relaysTlv(relays)]);
+    bech32Encode('nprofile', [
+      ..._tlv(0, _hex64(publicKeyHex, 'nprofile')),
+      ..._relaysTlv(relays),
+    ]);
 
 /// Encodes an event id as an `nevent`, optionally with relay
 /// hints, the author public key, and the event kind. Throws
 /// [FormatException] on bad hex, an out-of-range kind, or an
 /// overlong relay URL.
-String encodeNevent(String eventIdHex,
-        {List<String> relays = const [], String? authorHex, int? kind}) =>
-    bech32Encode('nevent', [
-      ..._tlv(0, _hex64(eventIdHex, 'nevent')),
-      ..._relaysTlv(relays),
-      if (authorHex != null) ..._tlv(2, _hex64(authorHex, 'autor')),
-      if (kind != null) ..._kindTlv(kind),
-    ]);
+String encodeNevent(
+  String eventIdHex, {
+  List<String> relays = const [],
+  String? authorHex,
+  int? kind,
+}) => bech32Encode('nevent', [
+  ..._tlv(0, _hex64(eventIdHex, 'nevent')),
+  ..._relaysTlv(relays),
+  if (authorHex != null) ..._tlv(2, _hex64(authorHex, 'autor')),
+  if (kind != null) ..._kindTlv(kind),
+]);
 
 /// Encodes an addressable event coordinate as an `naddr`: the
 /// `d` tag value, the author public key, and the kind, plus
 /// optional relay hints. Throws [FormatException] on bad hex,
 /// an out-of-range kind, or an overlong value.
-String encodeNaddr(String d, String authorHex, int kind,
-        {List<String> relays = const []}) =>
-    bech32Encode('naddr', [
-      ..._tlv(0, utf8.encode(d)),
-      ..._relaysTlv(relays),
-      ..._tlv(2, _hex64(authorHex, 'autor')),
-      ..._kindTlv(kind),
-    ]);
+String encodeNaddr(
+  String d,
+  String authorHex,
+  int kind, {
+  List<String> relays = const [],
+}) => bech32Encode('naddr', [
+  ..._tlv(0, utf8.encode(d)),
+  ..._relaysTlv(relays),
+  ..._tlv(2, _hex64(authorHex, 'autor')),
+  ..._kindTlv(kind),
+]);
 
 /// Encodes a relay URL as an `nrelay`. The spec deprecates this
 /// entity; it is supported anyway for compatibility.
@@ -188,16 +201,24 @@ Nip19 decodeNip19(String text) {
       if (special.length != 32) {
         throw const FormatException('NIP-19: nevent sin id de 32');
       }
-      return Nip19(type, bytesToHex(special),
-          relays: relays,
-          author: author == null ? null : bytesToHex(author),
-          kind: kind);
+      return Nip19(
+        type,
+        bytesToHex(special),
+        relays: relays,
+        author: author == null ? null : bytesToHex(author),
+        kind: kind,
+      );
     case 'naddr':
       if (author == null || kind == null) {
         throw const FormatException('NIP-19: naddr exige author y kind');
       }
-      return Nip19(type, utf8.decode(special),
-          relays: relays, author: bytesToHex(author), kind: kind);
+      return Nip19(
+        type,
+        utf8.decode(special),
+        relays: relays,
+        author: bytesToHex(author),
+        kind: kind,
+      );
     default: // nrelay
       return Nip19(type, ascii.decode(special), relays: relays);
   }

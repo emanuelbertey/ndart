@@ -31,8 +31,10 @@ import 'event.dart';
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 final _infohash = RegExp(r'^([0-9a-f]{40}|[0-9a-f]{64})$');
-final _mime = RegExp(r"^[a-z0-9!#$&^_.+\-]+/[a-z0-9!#$&^_.+\-]+"
-    r'(\s*;\s*[a-z0-9!#$&^_.+\-]+=[^;\s]+)*$');
+final _mime = RegExp(
+  r"^[a-z0-9!#$&^_.+\-]+/[a-z0-9!#$&^_.+\-]+"
+  r'(\s*;\s*[a-z0-9!#$&^_.+\-]+=[^;\s]+)*$',
+);
 final _dim = RegExp(r'^[1-9][0-9]*x[1-9][0-9]*$');
 final _digits = RegExp(r'^[0-9]+$');
 final _service = RegExp(r'^[A-Za-z0-9._\-]+$');
@@ -178,8 +180,14 @@ String? invalidImetaReason(Event event) {
       // Except for free text (alt/summary), waveform and
       // MIME parameters, the value is a single token; in
       // thumb/image the second token is the optional hash.
-      if (!const {'alt', 'summary', 'waveform', 'm', 'thumb', 'image'}
-              .contains(key) &&
+      if (!const {
+            'alt',
+            'summary',
+            'waveform',
+            'm',
+            'thumb',
+            'image',
+          }.contains(key) &&
           _singleUse.contains(key) &&
           value.contains(' ')) {
         return 'invalid: campo $key de imeta no admite '

@@ -29,14 +29,18 @@ void main() {
       ['p', beto.publicKey],
     ],
   );
-  print('group-members kind: ${miembros.kind}, '
-      'valid: ${miembros.validate() == null}');
+  print(
+    'group-members kind: ${miembros.kind}, '
+    'valid: ${miembros.validate() == null}',
+  );
 
   // Reading it back: the members are the `p` tag values.
   final lista = [
     for (final t in miembros.tags)
       if (t.length >= 2 && t[0] == 'p') t[1],
   ];
-  print('members: ${lista.length}, '
-      'ana is a member: ${lista.contains(ana.publicKey)}');
+  print(
+    'members: ${lista.length}, '
+    'ana is a member: ${lista.contains(ana.publicKey)}',
+  );
 }

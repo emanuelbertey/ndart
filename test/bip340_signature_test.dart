@@ -1,6 +1,6 @@
-/// BIP-340 Schnorr signature against the official vectors
-/// (bip-0340/test-vectors.csv, indexes 0 and 1): public key
-/// derivation, exact signature with fixed aux_rand and verification.
+// BIP-340 Schnorr signature against the official vectors
+// (bip-0340/test-vectors.csv, indexes 0 and 1): public key
+// derivation, exact signature with fixed aux_rand and verification.
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -42,7 +42,9 @@ void main() {
       final signatureTampered =
           '${signature.substring(0, 127)}${signature[127] == '0' ? '1' : '0'}';
       expect(
-          verifySignature(public, hexToBytes(message), signatureTampered), isFalse);
+        verifySignature(public, hexToBytes(message), signatureTampered),
+        isFalse,
+      );
     }
   });
 
@@ -67,15 +69,15 @@ void main() {
         [
           [1, 2, 3],
           [],
-          [255, 0, 128]
-        ]
+          [255, 0, 128],
+        ],
       ),
       // Out-of-byte values: same as the reference.
       (
         'fuera-de-byte',
         [
-          [256, -1, 511]
-        ]
+          [256, -1, 511],
+        ],
       ),
     ];
     for (final (tag, parts) in testCases) {
@@ -87,18 +89,23 @@ void main() {
     final tampered = taggedHash('BIP0340/challenge', [List.filled(32, 7)])
       ..[0] ^= 0xff;
     expect(
-        tampered, isNot(reference('BIP0340/challenge', [List.filled(32, 7)])));
-    expect(taggedHash('BIP0340/challenge', [List.filled(32, 7)]),
-        reference('BIP0340/challenge', [List.filled(32, 7)]));
+      tampered,
+      isNot(reference('BIP0340/challenge', [List.filled(32, 7)])),
+    );
+    expect(
+      taggedHash('BIP0340/challenge', [List.filled(32, 7)]),
+      reference('BIP0340/challenge', [List.filled(32, 7)]),
+    );
     // More distinct tags than the cache cap: still exact.
     for (var i = 0; i < 40; i++) {
       expect(
-          taggedHash('etiqueta-$i', [
-            [i]
-          ]),
-          reference('etiqueta-$i', [
-            [i]
-          ]));
+        taggedHash('etiqueta-$i', [
+          [i],
+        ]),
+        reference('etiqueta-$i', [
+          [i],
+        ]),
+      );
     }
   });
 }

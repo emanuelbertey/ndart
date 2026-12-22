@@ -40,10 +40,12 @@ void main() {
   print('banpubkey supported: ${methods86.contains('banpubkey')}');
 
   const url = 'https://relay.example.com/';
-  final body = utf8.encode(jsonEncode({
-    'method': 'banpubkey',
-    'params': [banned.publicKey, 'spam'],
-  }));
+  final body = utf8.encode(
+    jsonEncode({
+      'method': 'banpubkey',
+      'params': [banned.publicKey, 'spam'],
+    }),
+  );
 
   // The kind 27235 token binds this URL, the POST method and
   // the SHA-256 of the exact body bytes.

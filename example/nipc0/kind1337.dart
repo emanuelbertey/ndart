@@ -27,37 +27,47 @@ void main() {
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A complete snippet, described by its tags.
-  final snippet = Event.create(dev,
-      kind: 1337,
-      content: "void main() {\n  print('Hello, Nostr!');\n}",
-      createdAt: now,
-      tags: [
-        ['l', 'dart'],
-        ['name', 'hello.dart'],
-        ['extension', 'dart'],
-        ['description', 'A tiny Dart greeting'],
-        ['runtime', 'dart 3'],
-        ['license', 'MIT'],
-        ['license', 'Apache-2.0'],
-        ['dep', 'ndart'],
-        ['repo', 'https://example.com/hello'],
-      ]);
+  final snippet = Event.create(
+    dev,
+    kind: 1337,
+    content: "void main() {\n  print('Hello, Nostr!');\n}",
+    createdAt: now,
+    tags: [
+      ['l', 'dart'],
+      ['name', 'hello.dart'],
+      ['extension', 'dart'],
+      ['description', 'A tiny Dart greeting'],
+      ['runtime', 'dart 3'],
+      ['license', 'MIT'],
+      ['license', 'Apache-2.0'],
+      ['dep', 'ndart'],
+      ['repo', 'https://example.com/hello'],
+    ],
+  );
   print('snippet kind ${snippet.kind}: ${snippet.content}');
   print('valid: ${invalidCodeReason(snippet) == null}');
 
   // The minimum: just code, no optional tags.
-  final minimal =
-      Event.create(dev, kind: 1337, content: 'print("hi")', createdAt: now);
+  final minimal = Event.create(
+    dev,
+    kind: 1337,
+    content: 'print("hi")',
+    createdAt: now,
+  );
   print('minimal valid: ${invalidCodeReason(minimal) == null}');
 
   // The language must be lowercase, without spaces.
-  final badLanguage = Event.create(dev,
-      kind: 1337,
-      content: 'print("hi")',
-      createdAt: now,
-      tags: [
-        ['l', 'Dart'],
-      ]);
-  print('uppercase language rejected: '
-      '${invalidCodeReason(badLanguage)}');
+  final badLanguage = Event.create(
+    dev,
+    kind: 1337,
+    content: 'print("hi")',
+    createdAt: now,
+    tags: [
+      ['l', 'Dart'],
+    ],
+  );
+  print(
+    'uppercase language rejected: '
+    '${invalidCodeReason(badLanguage)}',
+  );
 }

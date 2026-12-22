@@ -28,7 +28,10 @@ import '../session.dart';
 /// `NOTICE` (when there is no usable query id) or as `CLOSED`
 /// with the bounded query id.
 Future<void> handleCount(
-    Session session, WsConnection ws, List<dynamic> message) async {
+  Session session,
+  WsConnection ws,
+  List<dynamic> message,
+) async {
   if (message.length < 3 || message[1] is! String) {
     session.send(ws, ['NOTICE', 'error: COUNT sin query id o filtros']);
     return;
@@ -45,13 +48,15 @@ Future<void> handleCount(
     session.send(ws, [
       'CLOSED',
       boundedEcho(queryId),
-      'error: ${session.config.maxFilters} filtros máximo por COUNT'
+      'error: ${session.config.maxFilters} filtros máximo por COUNT',
     ]);
     return;
   }
   for (final f in rawFilters) {
-    final reason =
-        invalidFilterReason(f as Map, session.config.maxFilterValues);
+    final reason = invalidFilterReason(
+      f as Map,
+      session.config.maxFilterValues,
+    );
     if (reason != null) {
       session.send(ws, ['CLOSED', boundedEcho(queryId), reason]);
       return;
@@ -70,13 +75,15 @@ Future<void> handleCount(
   // SQL gate only counts the ones owned by or addressed to that
   // user (the ephemeral 24133 is never stored: it counts 0).
   if (session.config.privateEvents &&
-      filters.any((f) =>
-          requestsGiftWrap(f.kinds) ||
-          requestsDataApp(f.kinds) ||
-          requestsDraft(f.kinds) ||
-          requestsRemoteSigning(f.kinds) ||
-          requestsWallet(f.kinds) ||
-          requestsDirectMessage(f.kinds)) &&
+      filters.any(
+        (f) =>
+            requestsGiftWrap(f.kinds) ||
+            requestsDataApp(f.kinds) ||
+            requestsDraft(f.kinds) ||
+            requestsRemoteSigning(f.kinds) ||
+            requestsWallet(f.kinds) ||
+            requestsDirectMessage(f.kinds),
+      ) &&
       (session.authenticated[ws]?.isEmpty ?? true)) {
     session.issueChallenge(ws);
     session.send(ws, [
@@ -84,7 +91,7 @@ Future<void> handleCount(
       boundedEcho(queryId),
       'auth-required: kind 4/1059/21059/78/30078/31234/1234/10013/24133/23194/23195/23196/23197 '
           'solo para su '
-          'destinatario/dueño autenticado'
+          'destinatario/dueño autenticado',
     ]);
     return;
   }
@@ -94,11 +101,13 @@ Future<void> handleCount(
   // on this isolate exactly as before.
   final authenticated = session.authenticated[ws] ?? const <String>{};
   final hidden = hiddenGroups(session, authenticated);
-  final count = await session.reqCount(filters,
-      asker: ws,
-      authenticated: authenticated,
-      hideGroups: hidden.messages,
-      hideGroupMetadata: hidden.metadata);
+  final count = await session.reqCount(
+    filters,
+    asker: ws,
+    authenticated: authenticated,
+    hideGroups: hidden.messages,
+    hideGroupMetadata: hidden.metadata,
+  );
   session.send(ws, [
     'COUNT',
     boundedEcho(queryId),

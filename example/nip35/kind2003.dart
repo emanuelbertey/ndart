@@ -32,8 +32,10 @@ void main() {
       ['i', 'imdb:tt1234567'],
     ],
   );
-  print('torrent kind: ${torrent.kind}, '
-      'valid: ${torrent.validate() == null}');
+  print(
+    'torrent kind: ${torrent.kind}, '
+    'valid: ${torrent.validate() == null}',
+  );
 
   // The relay-side shape check: null means well formed.
   print('rejection reason: ${invalidTorrentReason(torrent)}');

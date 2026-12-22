@@ -66,9 +66,10 @@ class GroupModerationHandler {
         hs.single[1].isEmpty ||
         hs.single[1].length > 256) {
       _ok(
-          false,
-          'invalid: evento de grupo exige exactamente un tag h '
-          'con el id del grupo (NIP-29)');
+        false,
+        'invalid: evento de grupo exige exactamente un tag h '
+        'con el id del grupo (NIP-29)',
+      );
       return true;
     }
     _id = hs.single[1];
@@ -108,9 +109,10 @@ class GroupModerationHandler {
         _membership().leave();
       default:
         _ok(
-            false,
-            'unsupported: kind ${e.kind} de moderación NIP-29 '
-            'no definido en la spec');
+          false,
+          'unsupported: kind ${e.kind} de moderación NIP-29 '
+          'no definido en la spec',
+        );
     }
     return true;
   }
@@ -128,9 +130,10 @@ class GroupModerationHandler {
     }
     if (session.identity == null) {
       _ok(
-          false,
-          'restricted: relay sin identidad no puede firmar '
-          'metadata de grupo (NIP-29)');
+        false,
+        'restricted: relay sin identidad no puede firmar '
+        'metadata de grupo (NIP-29)',
+      );
       return;
     }
     final reason = invalidGroupMetadataReason(e) ?? invalidLateGroupReason(e);
@@ -150,11 +153,12 @@ class GroupModerationHandler {
     return;
   }
 
-  void _saveAndBroadcast(
-      {bool metadata = false,
-      bool members = false,
-      bool pins = false,
-      String info = ''}) {
+  void _saveAndBroadcast({
+    bool metadata = false,
+    bool members = false,
+    bool pins = false,
+    String info = '',
+  }) {
     if (!session.store.save(e)) {
       _ok(false, 'duplicate: ya estaba');
       return;
@@ -164,8 +168,13 @@ class GroupModerationHandler {
     _ok(true, info);
     broadcastGroup(session, e);
     if (current != null && (metadata || members || pins)) {
-      publishGroupState(session, current,
-          metadata: metadata, members: members, pins: pins);
+      publishGroupState(
+        session,
+        current,
+        metadata: metadata,
+        members: members,
+        pins: pins,
+      );
     }
   }
 
@@ -174,9 +183,10 @@ class GroupModerationHandler {
   void _putUser() {
     if (!_current.isAdmin(e.pubkey)) {
       _ok(
-          false,
-          'restricted: solo un admin puede agregar '
-          'miembros (NIP-29)');
+        false,
+        'restricted: solo un admin puede agregar '
+        'miembros (NIP-29)',
+      );
       return;
     }
     final p = groupTags(e, 'p');
@@ -184,9 +194,10 @@ class GroupModerationHandler {
         p.single.length < 2 ||
         !RegExp(groupHex64).hasMatch(p.single[1])) {
       _ok(
-          false,
-          'invalid: put-user exige un tag p con pubkey '
-          'hex64 y roles opcionales (NIP-29)');
+        false,
+        'invalid: put-user exige un tag p con pubkey '
+        'hex64 y roles opcionales (NIP-29)',
+      );
       return;
     }
     _saveAndBroadcast(members: true);
@@ -196,9 +207,10 @@ class GroupModerationHandler {
   void _removeUser() {
     if (!_current.isAdmin(e.pubkey)) {
       _ok(
-          false,
-          'restricted: solo un admin puede quitar '
-          'miembros (NIP-29)');
+        false,
+        'restricted: solo un admin puede quitar '
+        'miembros (NIP-29)',
+      );
       return;
     }
     final p = groupTags(e, 'p');
@@ -206,9 +218,10 @@ class GroupModerationHandler {
         p.single.length < 2 ||
         !RegExp(groupHex64).hasMatch(p.single[1])) {
       _ok(
-          false,
-          'invalid: remove-user exige un tag p con pubkey '
-          'hex64 (NIP-29)');
+        false,
+        'invalid: remove-user exige un tag p con pubkey '
+        'hex64 (NIP-29)',
+      );
       return;
     }
     _saveAndBroadcast(members: true);
@@ -219,9 +232,10 @@ class GroupModerationHandler {
   void _editMetadata() {
     if (!_current.isAdmin(e.pubkey)) {
       _ok(
-          false,
-          'restricted: solo un admin puede editar la '
-          'metadata del grupo (NIP-29)');
+        false,
+        'restricted: solo un admin puede editar la '
+        'metadata del grupo (NIP-29)',
+      );
       return;
     }
     final reason = invalidGroupMetadataReason(e);
@@ -238,9 +252,10 @@ class GroupModerationHandler {
   void _deleteEvent() {
     if (!_current.isModerator(e.pubkey)) {
       _ok(
-          false,
-          'restricted: solo admin/moderator puede borrar '
-          'eventos del grupo (NIP-29)');
+        false,
+        'restricted: solo admin/moderator puede borrar '
+        'eventos del grupo (NIP-29)',
+      );
       return;
     }
     final targets = groupTags(e, 'e');
@@ -248,14 +263,17 @@ class GroupModerationHandler {
         targets.single.length < 2 ||
         !RegExp(groupHex64).hasMatch(targets.single[1])) {
       _ok(
-          false,
-          'invalid: delete-event exige un tag e con id '
-          'hex64 (NIP-29)');
+        false,
+        'invalid: delete-event exige un tag e con id '
+        'hex64 (NIP-29)',
+      );
       return;
     }
     final targetId = targets.single[1];
-    final rows = session.store.prepared
-        .selectPrepared('SELECT * FROM events WHERE id = ?', [targetId]);
+    final rows = session.store.prepared.selectPrepared(
+      'SELECT * FROM events WHERE id = ?',
+      [targetId],
+    );
     if (rows.isEmpty) {
       _ok(false, 'invalid: evento a borrar no existe acá (NIP-29)');
       return;
@@ -264,17 +282,20 @@ class GroupModerationHandler {
     if (groupTagValue(target, 'h') != _id ||
         (target.kind >= 39000 && target.kind <= 39005)) {
       _ok(
-          false,
-          'invalid: el evento no pertenece a este grupo '
-          '(NIP-29)');
+        false,
+        'invalid: el evento no pertenece a este grupo '
+        '(NIP-29)',
+      );
       return;
     }
     final prepared = session.store.prepared;
     prepared.executePrepared(
-        'INSERT OR IGNORE INTO borrados_id (id, pubkey) VALUES (?, ?)',
-        [targetId, target.pubkey]);
-    prepared.executePrepared(
-        'DELETE FROM event_tags WHERE event_id = ?', [targetId]);
+      'INSERT OR IGNORE INTO borrados_id (id, pubkey) VALUES (?, ?)',
+      [targetId, target.pubkey],
+    );
+    prepared.executePrepared('DELETE FROM event_tags WHERE event_id = ?', [
+      targetId,
+    ]);
     prepared.executePrepared('DELETE FROM events WHERE id = ?', [targetId]);
     _saveAndBroadcast(info: 'info: evento borrado del grupo');
   }
@@ -284,29 +305,33 @@ class GroupModerationHandler {
   void _deleteGroup() {
     if (!_current.isAdmin(e.pubkey)) {
       _ok(
-          false,
-          'restricted: solo un admin puede borrar el '
-          'grupo (NIP-29)');
+        false,
+        'restricted: solo un admin puede borrar el '
+        'grupo (NIP-29)',
+      );
       return;
     }
     _ok(true, 'info: grupo $_id borrado');
     broadcastGroup(session, e);
     final prepared = session.store.prepared;
     final ids = prepared.selectPrepared(
-        'SELECT id FROM events WHERE id IN (SELECT event_id FROM '
-        "event_tags WHERE name = 'h' AND value = ?) UNION "
-        'SELECT id FROM events WHERE kind BETWEEN 39000 AND 39005 '
-        'AND id IN (SELECT event_id FROM event_tags '
-        "WHERE name = 'd' AND value = ?)",
-        [_id, _id]);
+      'SELECT id FROM events WHERE id IN (SELECT event_id FROM '
+      "event_tags WHERE name = 'h' AND value = ?) UNION "
+      'SELECT id FROM events WHERE kind BETWEEN 39000 AND 39005 '
+      'AND id IN (SELECT event_id FROM event_tags '
+      "WHERE name = 'd' AND value = ?)",
+      [_id, _id],
+    );
     for (final f in ids) {
-      prepared.executePrepared(
-          'DELETE FROM event_tags WHERE event_id = ?', [f['id']]);
+      prepared.executePrepared('DELETE FROM event_tags WHERE event_id = ?', [
+        f['id'],
+      ]);
       prepared.executePrepared('DELETE FROM events WHERE id = ?', [f['id']]);
     }
     ensureGroupInvites(session);
-    prepared
-        .executePrepared('DELETE FROM nip29_invites WHERE grupo = ?', [_id]);
+    prepared.executePrepared('DELETE FROM nip29_invites WHERE grupo = ?', [
+      _id,
+    ]);
     invalidateGroupCache(session, _id);
   }
 
@@ -316,9 +341,10 @@ class GroupModerationHandler {
   void _updatePinList() {
     if (!_current.isAdmin(e.pubkey)) {
       _ok(
-          false,
-          'restricted: solo un admin puede fijar eventos '
-          '(NIP-29)');
+        false,
+        'restricted: solo un admin puede fijar eventos '
+        '(NIP-29)',
+      );
       return;
     }
     for (final t in e.tags) {

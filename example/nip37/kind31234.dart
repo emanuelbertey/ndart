@@ -58,8 +58,10 @@ void main() {
 
   print('is a NIP-37 kind: ${isDraft(borrador.kind)}');
   print('draft valid: ${invalidDraftReason(borrador) == null}');
-  print('decrypts back: '
-      '${decryptFromNip44(borrador.content, claves.privateKey, claves.publicKey) == borradorJson}');
+  print(
+    'decrypts back: '
+    '${decryptFromNip44(borrador.content, claves.privateKey, claves.publicKey) == borradorJson}',
+  );
 
   // Deleting the draft: same `d`, empty content. Other
   // devices of the author read this as "draft deleted".
@@ -73,8 +75,10 @@ void main() {
     ],
     createdAt: ahora + 1,
   );
-  print('deletion signal valid: '
-      '${invalidDraftReason(borrado) == null}');
+  print(
+    'deletion signal valid: '
+    '${invalidDraftReason(borrado) == null}',
+  );
 
   // Plaintext content would leak the draft, so it is
   // rejected with a reason.

@@ -93,14 +93,17 @@ class NostrKeys {
   factory NostrKeys.generate() {
     final rnd = Random.secure();
     while (true) {
-      final bytes =
-          Uint8List.fromList(List.generate(32, (_) => rnd.nextInt(256)));
+      final bytes = Uint8List.fromList(
+        List.generate(32, (_) => rnd.nextInt(256)),
+      );
       final d = toInt(bytes);
       if (d == BigInt.zero || d >= n) continue;
       final point = multiply(d, generator)!;
       final effectiveD = point.$2.isOdd ? n - d : d;
       return NostrKeys(
-          bytesToHex(toBytes(effectiveD)), bytesToHex(toBytes(point.$1)));
+        bytesToHex(toBytes(effectiveD)),
+        bytesToHex(toBytes(point.$1)),
+      );
     }
   }
 
@@ -123,7 +126,9 @@ class NostrKeys {
     final point = multiply(d, generator)!;
     final effectiveD = point.$2.isOdd ? n - d : d;
     return NostrKeys(
-        bytesToHex(toBytes(effectiveD)), bytesToHex(toBytes(point.$1)));
+      bytesToHex(toBytes(effectiveD)),
+      bytesToHex(toBytes(point.$1)),
+    );
   }
 
   /// BIP-340 Schnorr signature over a 32-byte message (in
@@ -141,14 +146,18 @@ class NostrKeys {
     final d = toInt(hexToBytes(privateKey));
     final pub = hexToBytes(publicKey);
     aux ??= Uint8List.fromList(
-        List.generate(32, (_) => Random.secure().nextInt(256)));
+      List.generate(32, (_) => Random.secure().nextInt(256)),
+    );
     // libsecp256k1 in C when bundled and allowed; the
     // private key is adjusted to even y already, which is
     // exactly the keypair the C signer derives, so the
     // signature is the BIP-340 one for [publicKey].
     if (RelayConfig.current.nativeSecp256k1) {
-      final native =
-          nativeSignSignature(hexToBytes(privateKey), message32, aux);
+      final native = nativeSignSignature(
+        hexToBytes(privateKey),
+        message32,
+        aux,
+      );
       if (native != null) return bytesToHex(native);
     }
     final t = toBytes(d ^ toInt(taggedHash('BIP0340/aux', [aux])));
@@ -156,8 +165,10 @@ class NostrKeys {
     if (k0 == BigInt.zero) throw StateError('nonce cero, reintentar');
     final r = multiply(k0, generator)!;
     final k = r.$2.isOdd ? n - k0 : k0;
-    final e = toInt(
-            taggedHash('BIP0340/challenge', [toBytes(r.$1), pub, message32])) %
+    final e =
+        toInt(
+          taggedHash('BIP0340/challenge', [toBytes(r.$1), pub, message32]),
+        ) %
         n;
     return bytesToHex([...toBytes(r.$1), ...toBytes((k + e * d) % n)]);
   }

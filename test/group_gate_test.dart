@@ -1,10 +1,10 @@
-/// NIP-29 broadcast gate (`groupGate`, resolved once
-/// per event instead of per connected client,
-/// banco/bench_porton_grupo.dart): the per-authenticated test
-/// must give the same as the usual rule — private
-/// members only, 9000/9001 recipient receives its join/leave,
-/// hidden metadata members only, open or nonexistent group
-/// for everyone.
+// NIP-29 broadcast gate (`groupGate`, resolved once
+// per event instead of per connected client,
+// banco/bench_porton_grupo.dart): the per-authenticated test
+// must give the same as the usual rule — private
+// members only, 9000/9001 recipient receives its join/leave,
+// hidden metadata members only, open or nonexistent group
+// for everyone.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -27,21 +27,23 @@ void main() {
     final session = Session(store, verificationWorkers: 0);
 
     Event ev(String id, int kind, List<List<String>> tags) => Event(
-          id: hex(id),
-          pubkey: hex('admin'),
-          createdAt: 1700000000,
-          kind: kind,
-          tags: tags,
-          content: '',
-          sig: hex('sig-$id') + hex('sig2-$id'),
-        );
+      id: hex(id),
+      pubkey: hex('admin'),
+      createdAt: 1700000000,
+      kind: kind,
+      tags: tags,
+      content: '',
+      sig: hex('sig-$id') + hex('sig2-$id'),
+    );
 
     // Private hidden group created by admin (member).
-    store.save(ev('crea', 9007, [
-      ['h', 'club'],
-      ['private'],
-      ['hidden'],
-    ]));
+    store.save(
+      ev('crea', 9007, [
+        ['h', 'club'],
+        ['private'],
+        ['hidden'],
+      ]),
+    );
     final admin = {hex('admin')};
     final third = {hex('tercero')};
     const anonymous = <String>{};

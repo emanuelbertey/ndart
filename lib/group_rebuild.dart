@@ -62,10 +62,11 @@ GroupState? rebuildGroup(Session session, String id) {
   final identity = session.identity;
   if (identity != null) {
     final metas = prepared.selectPrepared(
-        'SELECT * FROM events WHERE kind IN (39000, 39001, 39002) '
-        'AND pubkey = ? AND id IN (SELECT event_id FROM event_tags '
-        "WHERE name = 'd' AND value = ?) ORDER BY kind",
-        [identity.publicKey, id]);
+      'SELECT * FROM events WHERE kind IN (39000, 39001, 39002) '
+      'AND pubkey = ? AND id IN (SELECT event_id FROM event_tags '
+      "WHERE name = 'd' AND value = ?) ORDER BY kind",
+      [identity.publicKey, id],
+    );
     for (final f in metas) {
       final e = groupEventFromRow(f);
       if (e.kind == 39000) {
@@ -86,11 +87,12 @@ GroupState? rebuildGroup(Session session, String id) {
     }
   }
   final rows = prepared.selectPrepared(
-      'SELECT * FROM events WHERE kind IN '
-      '(9000, 9001, 9002, 9005, 9007, 9010) AND id IN '
-      '(SELECT event_id FROM event_tags WHERE name = ? AND value = ?) '
-      'ORDER BY rowid ASC',
-      ['h', id]);
+    'SELECT * FROM events WHERE kind IN '
+    '(9000, 9001, 9002, 9005, 9007, 9010) AND id IN '
+    '(SELECT event_id FROM event_tags WHERE name = ? AND value = ?) '
+    'ORDER BY rowid ASC',
+    ['h', id],
+  );
   for (final f in rows) {
     final e = groupEventFromRow(f);
     switch (e.kind) {
@@ -99,7 +101,8 @@ GroupState? rebuildGroup(Session session, String id) {
         state.members.add(e.pubkey);
         state.roles[e.pubkey] = {'admin'};
         if (e.tags.any(
-            (t) => groupFields.contains(t[0]) || groupFlags.contains(t[0]))) {
+          (t) => groupFields.contains(t[0]) || groupFlags.contains(t[0]),
+        )) {
           applyGroupMetadata(state, e);
         }
       case 9000:

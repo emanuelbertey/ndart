@@ -28,15 +28,19 @@ void main() {
     difficulty: 12,
   );
   print('mined id: ${minado.id}');
-  print('difficulty: ${idDifficulty(minado.id)}, '
-      'committed: ${committedDifficulty(minado)}, '
-      'valid: ${minado.validate() == null}');
+  print(
+    'difficulty: ${idDifficulty(minado.id)}, '
+    'committed: ${committedDifficulty(minado)}, '
+    'valid: ${minado.validate() == null}',
+  );
 
   // A relay requiring difficulty 12 accepts the mined note...
   print('meets minimum 12: ${powReason(minado, 12) == null}');
 
   // ...and rejects an ordinary unmined note with a pow: reason.
   final sinMinar = Event.create(claves, kind: 1, content: 'plain note');
-  print('unmined difficulty: ${idDifficulty(sinMinar.id)}, '
-      'reason: ${powReason(sinMinar, 12)}');
+  print(
+    'unmined difficulty: ${idDifficulty(sinMinar.id)}, '
+    'reason: ${powReason(sinMinar, 12)}',
+  );
 }

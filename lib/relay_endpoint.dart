@@ -38,16 +38,18 @@ import 'yyjson_native.dart';
 
 /// HTTP+WS endpoint over [session]; see the library doc.
 class RelayEndpoint {
-  RelayEndpoint(this.session,
-      {this.identity,
-      this.pingInterval = wsPingInterval,
-      this.admitUpgrade,
-      this.releaseUpgrade,
-      this.proxyHttp,
-      this.forwardEvent,
-      this.onRegister,
-      this.onForget,
-      this.beforeRead});
+  RelayEndpoint(
+    this.session, {
+    this.identity,
+    this.pingInterval = wsPingInterval,
+    this.admitUpgrade,
+    this.releaseUpgrade,
+    this.proxyHttp,
+    this.forwardEvent,
+    this.onRegister,
+    this.onForget,
+    this.beforeRead,
+  });
 
   /// Session state of this isolate (clients, subs, limits).
   final Session session;
@@ -74,9 +76,13 @@ class RelayEndpoint {
 
   /// Forwards an EVENT message to the single writer
   /// instead of handling it here.
-  void Function(WsConnection ws, List<dynamic> message, String raw,
-          Event? parsedEvent)?
-      forwardEvent;
+  void Function(
+    WsConnection ws,
+    List<dynamic> message,
+    String raw,
+    Event? parsedEvent,
+  )?
+  forwardEvent;
 
   /// A connection registered here (worker bookkeeping).
   void Function(WsConnection ws, String ip)? onRegister;
@@ -129,8 +135,10 @@ class RelayEndpoint {
     // the per-IP limits would be shared by every visitor:
     // clientIp takes the real IP from X-Forwarded-For only
     // when the connecting peer is loopback.
-    final ip = clientIp(request.connectionInfo?.remoteAddress.address,
-        request.headers.value('x-forwarded-for'));
+    final ip = clientIp(
+      request.connectionInfo?.remoteAddress.address,
+      request.headers.value('x-forwarded-for'),
+    );
     if (session.management.has('blockip', ip)) {
       request.response.statusCode = 403;
       await request.response.close();
@@ -192,50 +200,54 @@ class RelayEndpoint {
         ..headers.set('Access-Control-Allow-Origin', '*')
         ..headers.set('Access-Control-Allow-Headers', 'Accept, Content-Type')
         ..headers.set('Access-Control-Allow-Methods', 'GET, OPTIONS')
-        ..write(jsonEncode({
-          'name': session.management.info('name') ?? session.config.name,
-          'description': session.management.info('description') ??
-              session.config.description,
-          // NIP-11: the list lives in supported_nips.dart
-          // (letter extensions apart; 19/21/27/44 are project
-          // libraries; 65/66 are always served and the relay's
-          // own announcement only with auto_push = true).
-          'supported_nips': supportedNips,
-          'supported_nip_extensions': [
-            ...supportedNipExtensions,
-            // Experimental NIPs declare only while enabled.
-            ...session.config.experimentalNips,
-          ],
-          if (session.config.experimentalNips.isNotEmpty)
-            'experimental_nips': [
-              for (final nip in session.config.experimentalNips)
-                'nip-${nip.toLowerCase()}',
+        ..write(
+          jsonEncode({
+            'name': session.management.info('name') ?? session.config.name,
+            'description':
+                session.management.info('description') ??
+                session.config.description,
+            // NIP-11: the list lives in supported_nips.dart
+            // (letter extensions apart; 19/21/27/44 are project
+            // libraries; 65/66 are always served and the relay's
+            // own announcement only with auto_push = true).
+            'supported_nips': supportedNips,
+            'supported_nip_extensions': [
+              ...supportedNipExtensions,
+              // Experimental NIPs declare only while enabled.
+              ...session.config.experimentalNips,
             ],
-          'limitation': {
-            'max_message_length': session.config.maxMessage,
-            'max_subscriptions': session.config.maxSubscriptions,
-            'max_filters': session.config.maxFilters,
-            'max_limit': session.config.maxLimit,
-            'max_event_tags': session.config.maxTags,
-            // NIP-11/NIP-13: 0 = no proof of work required.
-            'min_pow_difficulty': session.minPowDifficulty,
-            // NIP-11: maximum created_at lead in seconds over
-            // the relay clock (see limits.dart).
-            'created_at_upper_limit': maxCreatedAtLeadSeconds,
-          },
-          if (identity != null) 'pubkey': identity!.publicKey,
-          if (identity != null) 'self': identity!.publicKey,
-          // Icon/banner/contact: runtime NIP-86 overrides the
-          // TOML; with neither, it is not declared.
-          if ((session.management.info('icon') ?? session.config.iconUrl) !=
-              null)
-            'icon': session.management.info('icon') ?? session.config.iconUrl,
-          if (session.config.bannerUrl != null)
-            'banner': session.config.bannerUrl,
-          if (session.config.contact != null) 'contact': session.config.contact,
-          'software': session.config.software,
-          'version': session.config.version,
-        }));
+            if (session.config.experimentalNips.isNotEmpty)
+              'experimental_nips': [
+                for (final nip in session.config.experimentalNips)
+                  'nip-${nip.toLowerCase()}',
+              ],
+            'limitation': {
+              'max_message_length': session.config.maxMessage,
+              'max_subscriptions': session.config.maxSubscriptions,
+              'max_filters': session.config.maxFilters,
+              'max_limit': session.config.maxLimit,
+              'max_event_tags': session.config.maxTags,
+              // NIP-11/NIP-13: 0 = no proof of work required.
+              'min_pow_difficulty': session.minPowDifficulty,
+              // NIP-11: maximum created_at lead in seconds over
+              // the relay clock (see limits.dart).
+              'created_at_upper_limit': maxCreatedAtLeadSeconds,
+            },
+            if (identity != null) 'pubkey': identity!.publicKey,
+            if (identity != null) 'self': identity!.publicKey,
+            // Icon/banner/contact: runtime NIP-86 overrides the
+            // TOML; with neither, it is not declared.
+            if ((session.management.info('icon') ?? session.config.iconUrl) !=
+                null)
+              'icon': session.management.info('icon') ?? session.config.iconUrl,
+            if (session.config.bannerUrl != null)
+              'banner': session.config.bannerUrl,
+            if (session.config.contact != null)
+              'contact': session.config.contact,
+            'software': session.config.software,
+            'version': session.config.version,
+          }),
+        );
       await request.response.close();
       return;
     }
@@ -251,8 +263,10 @@ class RelayEndpoint {
       if (rejection != null) {
         request.response.statusCode = rejection.status;
         if (rejection.retryAfter > 0) {
-          request.response.headers
-              .set('Retry-After', '${rejection.retryAfter}');
+          request.response.headers.set(
+            'Retry-After',
+            '${rejection.retryAfter}',
+          );
         }
         request.response.persistentConnection = false;
         await request.response.close();
@@ -305,9 +319,11 @@ class RelayEndpoint {
     // the payload.
     WsConnection? ws;
     try {
-      ws = await WsConnection.accept(request,
-          maxMessageBytes: session.config.maxMessage * 3,
-          pingInterval: pingInterval);
+      ws = await WsConnection.accept(
+        request,
+        maxMessageBytes: session.config.maxMessage * 3,
+        pingInterval: pingInterval,
+      );
     } catch (_) {
       // Handshake failed (client cut): release and drop
       // the request, never propagate into the listener.
@@ -368,8 +384,10 @@ class RelayEndpoint {
         }
         response
           ..statusCode = 200
-          ..headers.contentType =
-              ContentType('application', 'pakrr.org/gateways#payload')
+          ..headers.contentType = ContentType(
+            'application',
+            'pakrr.org/gateways#payload',
+          )
           ..headers.set('Cache-Control', 'public, max-age=300')
           ..add(payload);
         await response.close();
@@ -432,7 +450,7 @@ class RelayEndpoint {
       session.send(ws, [
         'NOTICE',
         'error: mensaje demasiado grande o no es texto '
-            '(máximo ${session.config.maxMessage} caracteres)'
+            '(máximo ${session.config.maxMessage} caracteres)',
       ]);
       return;
     }
@@ -440,8 +458,10 @@ class RelayEndpoint {
     // ~30 ms of jsonDecode on the main thread per message
     // (see limits.dart, maxJsonDepth).
     if (jsonTooDeep(data)) {
-      session.send(
-          ws, ['NOTICE', 'error: JSON anidado más de $maxJsonDepth niveles']);
+      session.send(ws, [
+        'NOTICE',
+        'error: JSON anidado más de $maxJsonDepth niveles',
+      ]);
       return;
     }
     // Clean EVENT messages parse in C (yyjson) when the
@@ -505,7 +525,7 @@ class RelayEndpoint {
         session.send(ws, [
           'NOTICE',
           'error: tipo desconocido '
-              '${type is String ? boundedEcho(type) : type.runtimeType}'
+              '${type is String ? boundedEcho(type) : type.runtimeType}',
         ]);
     }
   }

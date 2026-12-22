@@ -158,16 +158,20 @@ String? invalidDraftReason(Event event) {
         }
       }
       if (dCount != 1 || d!.length != 2 || d[1].isEmpty) {
-        return invalid('borrador kind 31234 exige exactamente '
-            'un tag d no vacío que lo identifique');
+        return invalid(
+          'borrador kind 31234 exige exactamente '
+          'un tag d no vacío que lo identifique',
+        );
       }
       final reasonK = _kTagsReason(event, required: true);
       if (reasonK != null) return reasonK;
       // Empty means the draft was deleted; otherwise the
       // content must be a NIP-44 v2 payload.
       if (event.content.isNotEmpty && !isValidNip44Payload(event.content)) {
-        return invalid('borrador kind 31234 sin payload NIP-44 '
-            'v2 válido (vacío solo para señalar borrado)');
+        return invalid(
+          'borrador kind 31234 sin payload NIP-44 '
+          'v2 válido (vacío solo para señalar borrado)',
+        );
       }
       return null;
     case 1234:
@@ -180,8 +184,10 @@ String? invalidDraftReason(Event event) {
         }
       }
       if (aCount != 1 || a!.length < 2 || a.length > 3) {
-        return invalid('checkpoint kind 1234 exige exactamente '
-            'un tag a a su borrador 31234');
+        return invalid(
+          'checkpoint kind 1234 exige exactamente '
+          'un tag a a su borrador 31234',
+        );
       }
       // "31234:" + 64 hex + ":" + a non-empty d, scanned in
       // place: the old version cut substrings out and ran a
@@ -195,23 +201,31 @@ String? invalidDraftReason(Event event) {
           !coordinate.startsWith('31234:') ||
           coordinate.codeUnitAt(70) != 0x3a || // :
           !_isHex64At(coordinate, 6)) {
-        return invalid('tag a de checkpoint debe ser '
-            '"31234:<pubkey>:<d>" del borrador padre');
+        return invalid(
+          'tag a de checkpoint debe ser '
+          '"31234:<pubkey>:<d>" del borrador padre',
+        );
       }
       if (event.pubkey.length != 64 ||
           !coordinate.startsWith(event.pubkey, 6)) {
-        return invalid('checkpoint kind 1234 de borrador ajeno: '
-            'la coordenada a debe ser del propio autor');
+        return invalid(
+          'checkpoint kind 1234 de borrador ajeno: '
+          'la coordenada a debe ser del propio autor',
+        );
       }
       if (a.length == 3 && a[2].isNotEmpty && !isValidRelayUrl(a[2])) {
-        return invalid('hint de relay del tag a de checkpoint '
-            'no es URL ws(s)');
+        return invalid(
+          'hint de relay del tag a de checkpoint '
+          'no es URL ws(s)',
+        );
       }
       final reasonK = _kTagsReason(event, required: false);
       if (reasonK != null) return reasonK;
       if (!isValidNip44Payload(event.content)) {
-        return invalid('checkpoint kind 1234 sin payload '
-            'NIP-44 v2 válido');
+        return invalid(
+          'checkpoint kind 1234 sin payload '
+          'NIP-44 v2 válido',
+        );
       }
       return null;
     case 10013:
@@ -219,14 +233,18 @@ String? invalidDraftReason(Event event) {
         if (t.isEmpty) continue;
         final name = t[0];
         if (name != '-' && name != 'nonce' && name != 'expiration') {
-          return invalid('kind 10013 sin tags públicos: la lista '
-              'de relays privados va cifrada en content, un tag '
-              '"$name" la filtraría');
+          return invalid(
+            'kind 10013 sin tags públicos: la lista '
+            'de relays privados va cifrada en content, un tag '
+            '"$name" la filtraría',
+          );
         }
       }
       if (!isValidNip44Payload(event.content)) {
-        return invalid('kind 10013 sin payload NIP-44 v2 válido '
-            'con los tags relay privados');
+        return invalid(
+          'kind 10013 sin payload NIP-44 v2 válido '
+          'con los tags relay privados',
+        );
       }
       return null;
     default:

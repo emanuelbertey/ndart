@@ -57,7 +57,7 @@ class VerificationPool {
   /// jobs may wait for a free isolate before new work is
   /// refused.
   VerificationPool({int? workers, this.queueCap = maxVerificationQueue})
-      : workers = workers ?? defaultWorkers();
+    : workers = workers ?? defaultWorkers();
 
   /// Verification isolates. 0 means disabled.
   int workers;
@@ -122,8 +122,8 @@ class VerificationPool {
 
   SignatureResult _local(String pubkey, String eventId, String sig) =>
       verifySignature(pubkey, hexToBytes(eventId), sig)
-          ? SignatureResult.valid
-          : SignatureResult.invalid;
+      ? SignatureResult.valid
+      : SignatureResult.invalid;
 
   /// Starts the isolates and waits until they are ready, with
   /// verification already warmed up. The relay calls this
@@ -164,8 +164,10 @@ class VerificationPool {
       final job = t.current;
       t.current = null;
       if (job != null && job.id == m[0]) {
-        _complete(job,
-            (m[1] as bool) ? SignatureResult.valid : SignatureResult.invalid);
+        _complete(
+          job,
+          (m[1] as bool) ? SignatureResult.valid : SignatureResult.invalid,
+        );
       }
       _dispatch();
     });
@@ -176,8 +178,12 @@ class VerificationPool {
 
   Future<void> _spawn(_Worker t) async {
     try {
-      t.isolate = await Isolate.spawn(_verifier, t.responses.sendPort,
-          onError: t.errors.sendPort, onExit: t.exit.sendPort);
+      t.isolate = await Isolate.spawn(
+        _verifier,
+        t.responses.sendPort,
+        onError: t.errors.sendPort,
+        onExit: t.exit.sendPort,
+      );
       if (_closed) t.isolate?.kill(priority: Isolate.immediate);
     } catch (_) {
       // No isolates (e.g. a restricted platform): local
@@ -280,7 +286,10 @@ void _verifier(SendPort mainPort) {
   port.listen((message) {
     final m = message as List;
     final ok = verifySignature(
-        m[1] as String, hexToBytes(m[2] as String), m[3] as String);
+      m[1] as String,
+      hexToBytes(m[2] as String),
+      m[3] as String,
+    );
     mainPort.send([m[0], ok]);
   });
 }

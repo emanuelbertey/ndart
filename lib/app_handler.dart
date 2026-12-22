@@ -61,9 +61,9 @@ const _knownPlatforms = {'web', 'ios', 'android'};
 String _invalid(String detail) => 'invalid: $detail (NIP-89)';
 
 List<List<String>> _tags(Event event, String name) => [
-      for (final t in event.tags)
-        if (t.isNotEmpty && t[0] == name) t
-    ];
+  for (final t in event.tags)
+    if (t.isNotEmpty && t[0] == name) t,
+];
 
 /// Kind as a `d`/`k` tag value: canonical decimal (no
 /// leading zeros, so the `#d`/`#k` filter matches the
@@ -100,14 +100,18 @@ String? _clientReason(Event event) {
   if (clients.isEmpty) return null;
   final tag = clients.single;
   if (tag.length < 2 || tag.length > 4 || tag[1].trim().isEmpty) {
-    return _invalid('tag client debe ser ["client", <nombre>, '
-        '<coordenada 31990 opcional>, <relay hint ws(s) opcional>]');
+    return _invalid(
+      'tag client debe ser ["client", <nombre>, '
+      '<coordenada 31990 opcional>, <relay hint ws(s) opcional>]',
+    );
   }
   if (tag.length >= 3) {
     final coord = _parseCoordinate(tag[2]);
     if (coord == null || coord.kind != kindAppCard || coord.d.isEmpty) {
-      return _invalid('tag client con dirección que no es '
-          'coordenada de ficha 31990:pubkey:d');
+      return _invalid(
+        'tag client con dirección que no es '
+        'coordenada de ficha 31990:pubkey:d',
+      );
     }
   }
   if (tag.length == 4 && !_isHint(tag[3])) {
@@ -123,7 +127,7 @@ String? _clientReason(Event event) {
   if (ds.length != 1 || ds.single.length != 2) {
     return (
       value: null,
-      error: _invalid('$what exige un solo tag d con su valor')
+      error: _invalid('$what exige un solo tag d con su valor'),
     );
   }
   return (value: ds.single[1], error: null);
@@ -134,20 +138,26 @@ String? _recommendationReason(Event event) {
   final d = _singleD(event, 'recomendación 31989');
   if (d.error != null) return d.error;
   if (!_isKind(d.value!)) {
-    return _invalid('tag d de 31989 debe ser el kind '
-        'recomendado, decimal canónico 0-65535');
+    return _invalid(
+      'tag d de 31989 debe ser el kind '
+      'recomendado, decimal canónico 0-65535',
+    );
   }
   final seen = <String>{};
   for (final tag in _tags(event, 'a')) {
     if (tag.length < 2 || tag.length > 4) {
-      return _invalid('tag a de 31989 debe ser ["a", '
-          '"31990:pubkey:d", <relay hint opcional>, '
-          '<plataforma opcional>]');
+      return _invalid(
+        'tag a de 31989 debe ser ["a", '
+        '"31990:pubkey:d", <relay hint opcional>, '
+        '<plataforma opcional>]',
+      );
     }
     final coord = _parseCoordinate(tag[1]);
     if (coord == null || coord.kind != kindAppCard || coord.d.isEmpty) {
-      return _invalid('tag a de 31989 debe apuntar a una '
-          'ficha 31990:pubkey:d');
+      return _invalid(
+        'tag a de 31989 debe apuntar a una '
+        'ficha 31990:pubkey:d',
+      );
     }
     // Third element: relay hint, platform, or empty
     // placeholder if the platform comes in the fourth.
@@ -158,20 +168,26 @@ String? _recommendationReason(Event event) {
       } else if (tag.length == 3 && _platform.hasMatch(tag[2])) {
         platform = tag[2];
       } else {
-        return _invalid('tag a de 31989 con tercer elemento que '
-            'no es relay hint ws(s) ni plataforma');
+        return _invalid(
+          'tag a de 31989 con tercer elemento que '
+          'no es relay hint ws(s) ni plataforma',
+        );
       }
     }
     if (tag.length == 4) {
       if (!_platform.hasMatch(tag[3])) {
-        return _invalid('tag a de 31989 con plataforma inválida '
-            '(minúsculas, sin espacios)');
+        return _invalid(
+          'tag a de 31989 con plataforma inválida '
+          '(minúsculas, sin espacios)',
+        );
       }
       platform = tag[3];
     }
     if (!seen.add('${tag[1]}|${platform ?? ''}')) {
-      return _invalid('tag a repetido en 31989 para la misma '
-          'ficha y plataforma');
+      return _invalid(
+        'tag a repetido en 31989 para la misma '
+        'ficha y plataforma',
+      );
     }
   }
   return null;
@@ -184,12 +200,16 @@ String? _cardContentReason(Event event) {
   try {
     data = boundedJsonDecode(event.content);
   } catch (_) {
-    return _invalid('content de 31990 debe ser vacío o un '
-        'objeto JSON tipo metadata kind 0');
+    return _invalid(
+      'content de 31990 debe ser vacío o un '
+      'objeto JSON tipo metadata kind 0',
+    );
   }
   if (data is! Map<String, dynamic>) {
-    return _invalid('content de 31990 debe ser vacío o un '
-        'objeto JSON tipo metadata kind 0');
+    return _invalid(
+      'content de 31990 debe ser vacío o un '
+      'objeto JSON tipo metadata kind 0',
+    );
   }
   const textFields = {
     'name',
@@ -207,14 +227,18 @@ String? _cardContentReason(Event event) {
     final value = data[field];
     if (value == null) continue;
     if (value is! String) {
-      return _invalid('campo $field de la ficha 31990 debe '
-          'ser string');
+      return _invalid(
+        'campo $field de la ficha 31990 debe '
+        'ser string',
+      );
     }
     if (urlFields.contains(field) &&
         value.isNotEmpty &&
         !_isValidUrl(value, {'http', 'https'})) {
-      return _invalid('campo $field de la ficha 31990 no es '
-          'URL http(s)');
+      return _invalid(
+        'campo $field de la ficha 31990 no es '
+        'URL http(s)',
+      );
     }
     // The content is kind-0-like metadata: nip05 with the
     // same NIP-05 shape as in the profile (empty = no
@@ -254,20 +278,26 @@ String? _cardReason(Event event) {
   final d = _singleD(event, 'ficha 31990');
   if (d.error != null) return d.error;
   if (d.value!.isEmpty) {
-    return _invalid('tag d de 31990 no puede ser vacío, es el '
-        'id de la ficha');
+    return _invalid(
+      'tag d de 31990 no puede ser vacío, es el '
+      'id de la ficha',
+    );
   }
 
   final ks = _tags(event, 'k');
   if (ks.isEmpty) {
-    return _invalid('ficha 31990 sin tag k: no declara qué '
-        'kind maneja');
+    return _invalid(
+      'ficha 31990 sin tag k: no declara qué '
+      'kind maneja',
+    );
   }
   final seenKinds = <String>{};
   for (final tag in ks) {
     if (tag.length != 2 || !_isKind(tag[1])) {
-      return _invalid('tag k de 31990 debe ser ["k", <kind>] '
-          'decimal canónico 0-65535');
+      return _invalid(
+        'tag k de 31990 debe ser ["k", <kind>] '
+        'decimal canónico 0-65535',
+      );
     }
     if (!seenKinds.add(tag[1])) {
       return _invalid('tag k repetido en 31990 para el mismo kind');
@@ -289,9 +319,11 @@ String? _cardReason(Event event) {
         coord.kind != kindSiteManifest ||
         coord.d.isEmpty ||
         (tag.length == 3 && !_isHint(tag[2]))) {
-      return _invalid('tag $name de 31990 debe ser '
-          '["$name", "35128:pubkey:d", <relay hint ws(s) '
-          'opcional>]');
+      return _invalid(
+        'tag $name de 31990 debe ser '
+        '["$name", "35128:pubkey:d", <relay hint ws(s) '
+        'opcional>]',
+      );
     }
   }
 
@@ -305,14 +337,18 @@ String? _cardReason(Event event) {
         tag.length > 3 ||
         !_isValidTemplate(platform, tag[1]) ||
         (tag.length == 3 && !_entity.hasMatch(tag[2]))) {
-      return _invalid('tag $platform de 31990 debe ser '
-          '["$platform", <plantilla de URL con <bech32>>, '
-          '<entidad NIP-19 opcional>]');
+      return _invalid(
+        'tag $platform de 31990 debe ser '
+        '["$platform", <plantilla de URL con <bech32>>, '
+        '<entidad NIP-19 opcional>]',
+      );
     }
     final entity = tag.length == 3 ? tag[2] : '';
     if (!templates.add('$platform|$entity')) {
-      return _invalid('tag $platform repetido en 31990 para '
-          'la misma entidad');
+      return _invalid(
+        'tag $platform repetido en 31990 para '
+        'la misma entidad',
+      );
     }
   }
 

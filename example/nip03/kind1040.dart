@@ -75,8 +75,10 @@ void main() {
       ['k', '1'],
     ],
   );
-  print('sealed kind: ${nota.kind}, '
-      'valid: ${invalidOtsStampReason(sello) == null}');
+  print(
+    'sealed kind: ${nota.kind}, '
+    'valid: ${invalidOtsStampReason(sello) == null}',
+  );
 
   // Arbitrary base64 is not an attestation.
   final falso = Event.create(

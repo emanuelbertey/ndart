@@ -39,7 +39,11 @@ void main() {
     session.stats.noteEvent(_hexB, 7);
     session.stats.noteEvent(_hexB, 7);
     session.stats.record(
-        totalEvents: 100, distinctIps: 2, connections: 3, baselineTotal: 90);
+      totalEvents: 100,
+      distinctIps: 2,
+      connections: 3,
+      baselineTotal: 90,
+    );
     session.stats.record(totalEvents: 130, distinctIps: 1, connections: 2);
   });
   tearDown(() async {
@@ -104,8 +108,10 @@ void main() {
     out = run('ban 1 spam');
     expect(out, contains('banned ${encodeNpub(_hexA)}'));
     expect(session.management.has('banpubkey', _hexA), isTrue);
-    expect(session.management.listEntries('banpubkey', 'pubkey').single,
-        containsPair('reason', 'spam'));
+    expect(
+      session.management.listEntries('banpubkey', 'pubkey').single,
+      containsPair('reason', 'spam'),
+    );
 
     out = run('npub_stats');
     expect(out, contains('[banned]'));

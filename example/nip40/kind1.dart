@@ -26,13 +26,15 @@ void main() {
 
   // A note that lives for one hour.
   final hour = now + 3600;
-  final note = Event.create(ana,
-      kind: 1,
-      content: 'See you for an hour',
-      createdAt: now,
-      tags: [
-        ['expiration', '$hour'],
-      ]);
+  final note = Event.create(
+    ana,
+    kind: 1,
+    content: 'See you for an hour',
+    createdAt: now,
+    tags: [
+      ['expiration', '$hour'],
+    ],
+  );
   final parsed = Expiration.fromEvent(note);
   print('expires at: ${parsed.timestamp}');
   print('expired now: ${parsed.expired}');
@@ -40,22 +42,36 @@ void main() {
   print('expired one second later: ${parsed.expiredAt(hour + 1)}');
 
   // No tag: the event never expires.
-  final forever =
-      Event.create(ana, kind: 1, content: 'Forever', createdAt: now);
+  final forever = Event.create(
+    ana,
+    kind: 1,
+    content: 'Forever',
+    createdAt: now,
+  );
   print('no expiration: ${Expiration.fromEvent(forever).timestamp}');
 
   // Already expired when published: the relay rejects it.
-  final dead =
-      Event.create(ana, kind: 1, content: 'Too late', createdAt: now, tags: [
-    ['expiration', '${now - 10}'],
-  ]);
+  final dead = Event.create(
+    ana,
+    kind: 1,
+    content: 'Too late',
+    createdAt: now,
+    tags: [
+      ['expiration', '${now - 10}'],
+    ],
+  );
   print('already expired: ${Expiration.fromEvent(dead).expired}');
 
   // A malformed tag is an error, and the relay rejects it
   // instead of guessing a date.
-  final broken =
-      Event.create(ana, kind: 1, content: 'Broken tag', createdAt: now, tags: [
-    ['expiration', 'tomorrow'],
-  ]);
+  final broken = Event.create(
+    ana,
+    kind: 1,
+    content: 'Broken tag',
+    createdAt: now,
+    tags: [
+      ['expiration', 'tomorrow'],
+    ],
+  );
   print('malformed: ${Expiration.fromEvent(broken).error}');
 }

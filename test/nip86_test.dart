@@ -1,5 +1,5 @@
-/// NIP-86: HTTP JSON-RPC with admin NIP-98; 401 without admin,
-/// banpubkey/banevent/kinds/blockip/changerelayname/claims/roles.
+// NIP-86: HTTP JSON-RPC with admin NIP-98; 401 without admin,
+// banpubkey/banevent/kinds/blockip/changerelayname/claims/roles.
 import 'dart:convert';
 import 'dart:io';
 
@@ -18,21 +18,31 @@ void main() {
     final cli = await t.connect();
 
     Future<({int state, Map<String, dynamic> body})> rpc(
-        String method, List<dynamic> params,
-        {NostrKeys? who}) async {
+      String method,
+      List<dynamic> params, {
+      NostrKeys? who,
+    }) async {
       final body = jsonEncode({'method': method, 'params': params});
       final client = HttpClient();
-      final req =
-          await client.postUrl(Uri.parse('http://127.0.0.1:${t.port}/'));
+      final req = await client.postUrl(
+        Uri.parse('http://127.0.0.1:${t.port}/'),
+      );
       req.headers.contentType = ContentType('application', 'nostr+json+rpc');
       if (who != null) {
-        final auth = Event.create(who, kind: 27235, content: '', tags: [
-          ['u', 'ws://127.0.0.1:${t.port}'],
-          ['method', 'POST'],
-          ['payload', sha256.convert(utf8.encode(body)).toString()],
-        ]);
-        req.headers.set('authorization',
-            'Nostr ${base64Encode(utf8.encode(jsonEncode(auth.toJson())))}');
+        final auth = Event.create(
+          who,
+          kind: 27235,
+          content: '',
+          tags: [
+            ['u', 'ws://127.0.0.1:${t.port}'],
+            ['method', 'POST'],
+            ['payload', sha256.convert(utf8.encode(body)).toString()],
+          ],
+        );
+        req.headers.set(
+          'authorization',
+          'Nostr ${base64Encode(utf8.encode(jsonEncode(auth.toJson())))}',
+        );
       }
       req.write(body);
       final resp = await req.close();
@@ -40,7 +50,7 @@ void main() {
       client.close();
       return (
         state: resp.statusCode,
-        body: jsonDecode(text) as Map<String, dynamic>
+        body: jsonDecode(text) as Map<String, dynamic>,
       );
     }
 
@@ -64,7 +74,7 @@ void main() {
     // banevent deletes the event.
     await rpc('banevent', [note.id, 'malo'], who: admin);
     var request = await reqUntilEose(cli, 'a', {
-      'kinds': [1]
+      'kinds': [1],
     });
     expect(request.events, isEmpty);
     r = await rpc('listbannedevents', [], who: admin);
@@ -77,8 +87,10 @@ void main() {
     r = await rpc('listdisallowedkinds', [], who: admin);
     expect(r.body['result'], [1]);
     await rpc('allowkind', [1], who: admin);
-    expect((await publish(cli, Event.create(me, kind: 1, content: 'z')))[2],
-        isTrue);
+    expect(
+      (await publish(cli, Event.create(me, kind: 1, content: 'z')))[2],
+      isTrue,
+    );
 
     // changerelayname shows in NIP-11.
     await rpc('changerelayname', ['mi relay'], who: admin);
@@ -90,29 +102,36 @@ void main() {
     expect(r.body['result'], contains('codigo-secreto'));
     await authenticate(cli, me);
     ok = await publish(
-        cli,
-        Event.create(me, kind: 28934, content: '', tags: [
+      cli,
+      Event.create(
+        me,
+        kind: 28934,
+        content: '',
+        tags: [
           ['-'],
           ['claim', 'codigo-secreto'],
-        ]));
+        ],
+      ),
+    );
     expect(ok[2], isTrue, reason: '$ok');
 
     // Roles: creating publishes 33534, assigning shows in 13534.
-    await rpc('createrole', ['mod', 'Moderador', 'cuida', 255, 1],
-        who: admin);
+    await rpc('createrole', ['mod', 'Moderador', 'cuida', 255, 1], who: admin);
     request = await reqUntilEose(cli, 'rol', {
-      'kinds': [33534]
+      'kinds': [33534],
     });
     expect(request.events.single['pubkey'], t.identity.publicKey);
     await rpc('assignrole', [me.publicKey, 'mod'], who: admin);
     request = await reqUntilEose(cli, 'lista', {
-      'kinds': [13534]
+      'kinds': [13534],
     });
     final members = (request.events.single['tags'] as List).cast<List>();
     expect(
-        members.any(
-            (x) => x[0] == 'member' && x[1] == me.publicKey && x[2] == 'mod'),
-        isTrue);
+      members.any(
+        (x) => x[0] == 'member' && x[1] == me.publicKey && x[2] == 'mod',
+      ),
+      isTrue,
+    );
     r = await rpc('listeventsneedingmoderation', [], who: admin);
     expect(r.body['result'], isEmpty);
 
@@ -125,13 +144,15 @@ void main() {
     expect(ok[2], isFalse);
     await rpc('allowpubkey', [me.publicKey], who: admin);
     expect(
-        (await publish(cli, Event.create(me, kind: 1, content: 'dentro')))[2],
-        isTrue);
+      (await publish(cli, Event.create(me, kind: 1, content: 'dentro')))[2],
+      isTrue,
+    );
     await rpc('unallowpubkey', [admin.publicKey], who: admin);
     await rpc('unallowpubkey', [me.publicKey], who: admin);
     expect(
-        (await publish(cli, Event.create(me, kind: 1, content: 'libre')))[2],
-        isTrue);
+      (await publish(cli, Event.create(me, kind: 1, content: 'libre')))[2],
+      isTrue,
+    );
 
     // blockip: 127.0.0.1 blocked -> HTTP 403 (at the end, cuts everything).
     await rpc('blockip', ['127.0.0.1', 'prueba'], who: admin);

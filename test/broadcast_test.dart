@@ -1,9 +1,9 @@
-/// Broadcast: the bytes per subId (prefix + event encoded
-/// once, lib/broadcast.dart) must be identical to the old
-/// utf8.encode(jsonEncode(['EVENT', subId, event.toJson()]))
-/// with escapes and unicode, and the same subId reuses
-/// the same cached bytes (shared across connections,
-/// without re-encoding per subscriber).
+// Broadcast: the bytes per subId (prefix + event encoded
+// once, lib/broadcast.dart) must be identical to the old
+// utf8.encode(jsonEncode(['EVENT', subId, event.toJson()]))
+// with escapes and unicode, and the same subId reuses
+// the same cached bytes (shared across connections,
+// without re-encoding per subscriber).
 import 'dart:convert';
 
 import 'package:ndart/broadcast.dart';
@@ -55,8 +55,11 @@ void main() {
         content: content,
         sig: '0' * 128,
       );
-      expect(e.toJsonBytes(), utf8.encode(jsonEncode(e.toJson())),
-          reason: content.codeUnits.take(10).toString());
+      expect(
+        e.toJsonBytes(),
+        utf8.encode(jsonEncode(e.toJson())),
+        reason: content.codeUnits.take(10).toString(),
+      );
     }
   });
 
@@ -103,12 +106,17 @@ void main() {
       'x' * 64,
     ]) {
       final prefix = subscriptionEventPrefix(sub);
-      expect(prefix, utf8.encode('["EVENT",${jsonEncode(sub)},'),
-          reason: sub.codeUnits.take(10).toString());
+      expect(
+        prefix,
+        utf8.encode('["EVENT",${jsonEncode(sub)},'),
+        reason: sub.codeUnits.take(10).toString(),
+      );
       final eventBytes = event.toJsonBytes();
-      expect(assembleEventMessage(prefix, eventBytes),
-          utf8.encode(jsonEncode(['EVENT', sub, event.toJson()])),
-          reason: sub.codeUnits.take(10).toString());
+      expect(
+        assembleEventMessage(prefix, eventBytes),
+        utf8.encode(jsonEncode(['EVENT', sub, event.toJson()])),
+        reason: sub.codeUnits.take(10).toString(),
+      );
     }
   });
 
@@ -122,7 +130,7 @@ void main() {
       [
         'EOSE',
         'sub-1',
-        ['more', 'auth']
+        ['more', 'auth'],
       ],
       ['NOTICE', 'ctrl\u0001\u001f del\u007f'],
       ['AUTH', '\ud800 suelto y \udfff'],
@@ -131,19 +139,23 @@ void main() {
       ['X', -5, 0, null, true, false, <dynamic>[]],
       <dynamic>[],
     ]) {
-      expect(jsonArrayBytes(message), utf8.encode(jsonEncode(message)),
-          reason: message.firstOrNull.toString());
+      expect(
+        jsonArrayBytes(message),
+        utf8.encode(jsonEncode(message)),
+        reason: message.firstOrNull.toString(),
+      );
     }
     // What is not flat returns null and Session.send falls back to the
     // old jsonEncode: the COUNT/EVENT map, a double
     // and a too-deep or cyclic list.
     expect(
-        jsonArrayBytes([
-          'COUNT',
-          'q1',
-          {'count': 42, 'approximate': false}
-        ]),
-        isNull);
+      jsonArrayBytes([
+        'COUNT',
+        'q1',
+        {'count': 42, 'approximate': false},
+      ]),
+      isNull,
+    );
     expect(jsonArrayBytes(['EVENT', 'sub', event.toJson()]), isNull);
     expect(jsonArrayBytes(['X', 1.5]), isNull);
     var nested = <dynamic>['fondo'];

@@ -45,8 +45,7 @@ void main() {
     tags: [
       ['p', ana.publicKey],
     ],
-  ).toJson()
-    ..remove('sig');
+  ).toJson()..remove('sig');
 
   // Seal: kind 13, signed by Beto, no tags, rumor encrypted
   // for Ana. Timestamps are randomized in real clients so
@@ -65,7 +64,10 @@ void main() {
     throwaway,
     kind: 1059,
     content: encryptForNip44(
-        jsonEncode(seal.toJson()), throwaway.privateKey, ana.publicKey),
+      jsonEncode(seal.toJson()),
+      throwaway.privateKey,
+      ana.publicKey,
+    ),
     createdAt: now - 7200,
     tags: [
       ['p', ana.publicKey],
@@ -74,10 +76,12 @@ void main() {
 
   print('wrap kind: ${wrap.kind}, gift wrap: ${isGiftWrap(wrap.kind)}');
   print(
-      'wrap author is the throwaway key: ${wrap.pubkey == throwaway.publicKey}');
+    'wrap author is the throwaway key: ${wrap.pubkey == throwaway.publicKey}',
+  );
   final recipients = giftWrapRecipients(wrap);
   print(
-      'recipients: ${recipients.length == 1 && recipients.single == ana.publicKey ? 'ana only' : 'unexpected'}');
+    'recipients: ${recipients.length == 1 && recipients.single == ana.publicKey ? 'ana only' : 'unexpected'}',
+  );
   print('relay shape check: ${invalidGiftWrapReason(wrap) ?? 'valid'}');
   print('seal shape check: ${invalidGiftWrapReason(seal) ?? 'valid'}');
 
@@ -87,8 +91,16 @@ void main() {
           as Map;
   print('seal kind: ${openedSeal['kind']}, tags: ${openedSeal['tags']}');
   print('seal author is beto: ${openedSeal['pubkey'] == beto.publicKey}');
-  final openedRumor = jsonDecode(decryptFromNip44(
-      openedSeal['content'] as String, ana.privateKey, beto.publicKey)) as Map;
+  final openedRumor =
+      jsonDecode(
+            decryptFromNip44(
+              openedSeal['content'] as String,
+              ana.privateKey,
+              beto.publicKey,
+            ),
+          )
+          as Map;
   print(
-      'rumor kind: ${openedRumor['kind']}, content: ${openedRumor['content']}');
+    'rumor kind: ${openedRumor['kind']}, content: ${openedRumor['content']}',
+  );
 }

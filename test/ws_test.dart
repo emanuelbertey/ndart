@@ -1,6 +1,6 @@
-/// First WS test: starts the relay on an ephemeral port, publishes a
-/// signed event over WebSocket, requests it with REQ, verifies EVENT+EOSE
-/// and that it persists in SQLite reopening the database.
+// First WS test: starts the relay on an ephemeral port, publishes a
+// signed event over WebSocket, requests it with REQ, verifies EVENT+EOSE
+// and that it persists in SQLite reopening the database.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -97,8 +97,10 @@ void main() {
       },
     ]);
     final afterReopen = await client2.next();
-    print('after reopening SQLite: ${afterReopen[0]} '
-        '${(afterReopen[2] as Map)['content']}');
+    print(
+      'after reopening SQLite: ${afterReopen[0]} '
+      '${(afterReopen[2] as Map)['content']}',
+    );
     expect((afterReopen[2] as Map)['id'], event.id);
     expect(await client2.next(), ['EOSE', 'sub2']);
 

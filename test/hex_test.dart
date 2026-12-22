@@ -1,4 +1,4 @@
-/// Hex <-> bytes: lowercase/uppercase, empty, odd and invalid.
+// Hex <-> bytes: lowercase/uppercase, empty, odd and invalid.
 import 'package:ndart/hex.dart';
 import 'package:test/test.dart';
 
@@ -62,8 +62,9 @@ void main() {
     expect(bytesToHex([256, 511, -1, -256]), '00ffff00');
     expect(
       bytesToHex([for (var i = 0; i < 256; i++) i]),
-      [for (var i = 0; i < 256; i++) i.toRadixString(16).padLeft(2, '0')]
-          .join(),
+      [
+        for (var i = 0; i < 256; i++) i.toRadixString(16).padLeft(2, '0'),
+      ].join(),
     );
   });
 
@@ -85,13 +86,23 @@ void main() {
     // The error names the first invalid character, as before.
     expect(
       () => hexToBytes('zg'),
-      throwsA(isA<FormatException>()
-          .having((e) => e.message, 'message', contains('z'))),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          contains('z'),
+        ),
+      ),
     );
     expect(
       () => hexToBytes('0g'),
-      throwsA(isA<FormatException>()
-          .having((e) => e.message, 'message', contains('g'))),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          contains('g'),
+        ),
+      ),
     );
   });
 }

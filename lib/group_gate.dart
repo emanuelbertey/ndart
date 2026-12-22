@@ -38,8 +38,9 @@ bool Function(Set<String> authenticated) groupGate(Session session, Event e) {
   final members = state.members;
   // The target of a 9000/9001 does receive their own
   // addition/removal.
-  final target =
-      (e.kind == 9000 || e.kind == 9001) ? groupTagValue(e, 'p') : null;
+  final target = (e.kind == 9000 || e.kind == 9001)
+      ? groupTagValue(e, 'p')
+      : null;
   return (authenticated) =>
       authenticated.any(members.contains) ||
       (target != null && authenticated.contains(target));
@@ -69,7 +70,9 @@ void broadcastGroup(Session session, Event e) {
   final gateByConnection = <WsConnection, bool>{};
   for (final sub in session.candidates(e)) {
     final passes = gateByConnection.putIfAbsent(
-        sub.ws, () => gate(session.authenticated[sub.ws] ?? const <String>{}));
+      sub.ws,
+      () => gate(session.authenticated[sub.ws] ?? const <String>{}),
+    );
     if (!passes) continue;
     if (sub.filters.any((f) => f.matches(e))) {
       session.sendBytes(sub.ws, texts.bytesFor(sub.subId));

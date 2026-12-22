@@ -37,7 +37,7 @@ bool passesEventGates(Session session, WsConnection ws, Event event) {
       event.id,
       false,
       'invalid: kind 27235 es autorización HTTP (NIP-98), '
-          'no se publica por WebSocket'
+          'no se publica por WebSocket',
     ]);
     return false;
   }
@@ -61,8 +61,12 @@ bool passesEventGates(Session session, WsConnection ws, Event event) {
     // allowkind is not an exclusive list: it only removes
     // from disallowkind, otherwise allowing one kind would
     // close the relay to every other kind.
-    session.send(
-        ws, ['OK', event.id, false, 'blocked: gestión del relay (NIP-86)']);
+    session.send(ws, [
+      'OK',
+      event.id,
+      false,
+      'blocked: gestión del relay (NIP-86)',
+    ]);
     return false;
   }
   // NIP-62: the vanished does not resurrect up to the
@@ -71,8 +75,12 @@ bool passesEventGates(Session session, WsConnection ws, Event event) {
   if (event.kind != 62 &&
       vanishUntil != null &&
       event.createdAt <= vanishUntil) {
-    session.send(
-        ws, ['OK', event.id, false, 'blocked: pubkey desaparecida (NIP-62)']);
+    session.send(ws, [
+      'OK',
+      event.id,
+      false,
+      'blocked: pubkey desaparecida (NIP-62)',
+    ]);
     return false;
   }
   // NIP-70: a repost cannot embed a protected event.
@@ -81,7 +89,7 @@ bool passesEventGates(Session session, WsConnection ws, Event event) {
       'OK',
       event.id,
       false,
-      'invalid: repost con evento protegido embebido (NIP-70)'
+      'invalid: repost con evento protegido embebido (NIP-70)',
     ]);
     return false;
   }
@@ -98,7 +106,7 @@ bool passesEventGates(Session session, WsConnection ws, Event event) {
       event.id,
       false,
       'auth-required: evento protegido, solo lo publica su autor '
-          'autenticado (NIP-70)'
+          'autenticado (NIP-70)',
     ]);
     return false;
   }
@@ -114,7 +122,7 @@ bool passesEventGates(Session session, WsConnection ws, Event event) {
       event.id,
       false,
       'auth-required: datos de app, solo los publica su dueño '
-          'autenticado (NIP-78)'
+          'autenticado (NIP-78)',
     ]);
     return false;
   }
@@ -131,7 +139,7 @@ bool passesEventGates(Session session, WsConnection ws, Event event) {
       event.id,
       false,
       'auth-required: borrador, solo lo publica su autor '
-          'autenticado (NIP-37)'
+          'autenticado (NIP-37)',
     ]);
     return false;
   }

@@ -1,7 +1,7 @@
-/// NIP-67 `more` hint without COUNT(*) per REQ: it comes from
-/// requesting limit+1 rows per filter (queryWithMore). The exact
-/// count only remains for overlap between filters and limit: 0,
-/// where the extra row is not enough to decide.
+// NIP-67 `more` hint without COUNT(*) per REQ: it comes from
+// requesting limit+1 rows per filter (queryWithMore). The exact
+// count only remains for overlap between filters and limit: 0,
+// where the extra row is not enough to decide.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
@@ -10,7 +10,10 @@ import 'relay_helper.dart';
 import 'ws_client.dart';
 
 Future<({List<String> ids, List<dynamic> hint})> requestSeveral(
-    WsClient c, String id, List<Map<String, dynamic>> filters) async {
+  WsClient c,
+  String id,
+  List<Map<String, dynamic>> filters,
+) async {
   c.send(['REQ', id, ...filters]);
   final ids = <String>[];
   while (true) {
@@ -32,8 +35,12 @@ void main() {
     final cli = await t.connect();
     final events = <Event>[];
     for (var i = 0; i < 3; i++) {
-      final e =
-          Event.create(me, kind: 1, content: 'n$i', createdAt: 1700000000 + i);
+      final e = Event.create(
+        me,
+        kind: 1,
+        content: 'n$i',
+        createdAt: 1700000000 + i,
+      );
       events.add(e);
       await publish(cli, e);
     }
@@ -41,8 +48,8 @@ void main() {
     var r = await requestSeveral(cli, 'a', [
       {
         'kinds': [1],
-        'limit': 2
-      }
+        'limit': 2,
+      },
     ]);
     expect(r.ids, hasLength(2));
     expect(r.hint, contains('more'));
@@ -50,8 +57,8 @@ void main() {
     r = await requestSeveral(cli, 'b', [
       {
         'kinds': [1],
-        'limit': 3
-      }
+        'limit': 3,
+      },
     ]);
     expect(r.ids, hasLength(3));
     expect(r.hint, isEmpty);
@@ -61,10 +68,10 @@ void main() {
     r = await requestSeveral(cli, 'c', [
       {
         'kinds': [1],
-        'limit': 2
+        'limit': 2,
       },
       {
-        'ids': [events.first.id]
+        'ids': [events.first.id],
       },
     ]);
     expect(r.ids.toSet(), hasLength(3));
@@ -73,8 +80,8 @@ void main() {
     r = await requestSeveral(cli, 'd', [
       {
         'kinds': [1],
-        'limit': 0
-      }
+        'limit': 0,
+      },
     ]);
     expect(r.ids, isEmpty);
     expect(r.hint, contains('more'));

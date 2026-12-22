@@ -30,7 +30,8 @@ void main() {
 
   // The note text carries both references; the tags that
   // notify them come from the text itself, deduplicated.
-  final texto = 'mirá ${uriNpub(mencionado.publicKey)}, '
+  final texto =
+      'mirá ${uriNpub(mencionado.publicKey)}, '
       'citó esto: ${uriNote(citada.id)}';
   final nota = Event.create(
     autora,
@@ -52,6 +53,8 @@ void main() {
   // What does not validate stays free text: a bare NIP-19
   // code without the `nostr:` prefix, or a broken URI,
   // produces no reference and no tag.
-  print('free text: '
-      '${extractReferences('nostr:npub1ejemplo').length} references');
+  print(
+    'free text: '
+    '${extractReferences('nostr:npub1ejemplo').length} references',
+  );
 }

@@ -37,8 +37,10 @@ void main() {
   // Null means well formed (or not a channel kind). The
   // event id is the channel id other kinds reference.
   print('channel id: ${valid.id}');
-  print('valid event rejected for: '
-      '${invalidChannelReason(valid)}');
+  print(
+    'valid event rejected for: '
+    '${invalidChannelReason(valid)}',
+  );
 
   final invalid = Event.create(
     claves,
@@ -46,6 +48,8 @@ void main() {
     // A channel needs a non-empty name.
     content: jsonEncode({'name': ''}),
   );
-  print('invalid event rejected for: '
-      '${invalidChannelReason(invalid)}');
+  print(
+    'invalid event rejected for: '
+    '${invalidChannelReason(invalid)}',
+  );
 }

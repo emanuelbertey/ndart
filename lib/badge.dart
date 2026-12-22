@@ -26,7 +26,8 @@ import 'relay_url.dart';
 bool _isBlank(String value) {
   for (var i = 0; i < value.length; i++) {
     final c = value.codeUnitAt(i);
-    final space = c == 0x20 ||
+    final space =
+        c == 0x20 ||
         (c >= 0x09 && c <= 0x0d) ||
         c == 0x85 ||
         c == 0xa0 ||
@@ -100,7 +101,8 @@ bool _isHttpUrl(String text) {
       if (++portDigits > 5) return _isHttpUrlSlow(text);
       continue;
     }
-    final hostChar = (c >= 0x30 && c <= 0x39) ||
+    final hostChar =
+        (c >= 0x30 && c <= 0x39) ||
         (c >= 0x41 && c <= 0x5a) ||
         (c >= 0x61 && c <= 0x7a) ||
         c == 0x2d || // -

@@ -32,7 +32,8 @@ import 'hex.dart';
 bool _isBlank(String value) {
   for (var i = 0; i < value.length; i++) {
     final c = value.codeUnitAt(i);
-    final space = c == 0x20 ||
+    final space =
+        c == 0x20 ||
         (c >= 0x09 && c <= 0x0d) ||
         c == 0x85 ||
         c == 0xa0 ||
@@ -71,7 +72,8 @@ bool _isExternalType(String value) {
   if (value.isEmpty) return false;
   for (var i = 0; i < value.length; i++) {
     final c = value.codeUnitAt(i);
-    final alnum = (c >= 0x30 && c <= 0x39) ||
+    final alnum =
+        (c >= 0x30 && c <= 0x39) ||
         (c >= 0x41 && c <= 0x5a) ||
         (c >= 0x61 && c <= 0x7a);
     if (alnum) continue;
@@ -145,9 +147,10 @@ class _Level {
   if (level.scopeCount != 1) {
     return (
       scope: null,
-      reason: 'invalid: comentario kind 1111 debe tener exactamente '
+      reason:
+          'invalid: comentario kind 1111 debe tener exactamente '
           'un ámbito $name ($letters), tiene '
-          '${level.scopeCount} (NIP-22)'
+          '${level.scopeCount} (NIP-22)',
     );
   }
   final scope = level.scope!;
@@ -155,7 +158,7 @@ class _Level {
   if (scope.length < 2 || scope[1].isEmpty) {
     return (
       scope: null,
-      reason: 'invalid: tag $letter de comentario sin valor (NIP-22)'
+      reason: 'invalid: tag $letter de comentario sin valor (NIP-22)',
     );
   }
   final value = scope[1];
@@ -163,8 +166,9 @@ class _Level {
   if (level.kindCount != 1 || level.kindTag!.length < 2) {
     return (
       scope: null,
-      reason: 'invalid: comentario kind 1111 debe tener exactamente '
-          'un tag $kindLetter con el kind/tipo $ofTheName (NIP-22)'
+      reason:
+          'invalid: comentario kind 1111 debe tener exactamente '
+          'un tag $kindLetter con el kind/tipo $ofTheName (NIP-22)',
     );
   }
   final kind = level.kindTag![1];
@@ -172,8 +176,9 @@ class _Level {
   if (level.authorBad) {
     return (
       scope: null,
-      reason: 'invalid: tag $authorLetter de comentario no es '
-          'pubkey hex64 (NIP-22)'
+      reason:
+          'invalid: tag $authorLetter de comentario no es '
+          'pubkey hex64 (NIP-22)',
     );
   }
   final authorPubkeys = level.authors ?? const <String>[];
@@ -185,8 +190,9 @@ class _Level {
     if (_isNumericKind(kind) || !_isExternalType(kind)) {
       return (
         scope: null,
-        reason: 'invalid: tag $kindLetter de comentario externo debe '
-            'ser el tipo NIP-73 (p. ej. web), no "$kind" (NIP-22)'
+        reason:
+            'invalid: tag $kindLetter de comentario externo debe '
+            'ser el tipo NIP-73 (p. ej. web), no "$kind" (NIP-22)',
       );
     }
     return (scope: _Scope(letter, value, kind), reason: null);
@@ -203,22 +209,25 @@ class _Level {
     if (kind.length >= 19 && _isNumericKind(kind)) int.parse(kind);
     return (
       scope: null,
-      reason: 'invalid: tag $kindLetter de comentario no es kind '
-          'numérico (NIP-22)'
+      reason:
+          'invalid: tag $kindLetter de comentario no es kind '
+          'numérico (NIP-22)',
     );
   }
   if (kind == '1') {
     return (
       scope: null,
-      reason: 'invalid: comentario kind 1111 no puede responder a '
-          'una nota kind 1, para eso NIP-10 (NIP-22)'
+      reason:
+          'invalid: comentario kind 1111 no puede responder a '
+          'una nota kind 1, para eso NIP-10 (NIP-22)',
     );
   }
   if (authorPubkeys.isEmpty) {
     return (
       scope: null,
-      reason: 'invalid: comentario kind 1111 sin tag $authorLetter '
-          'con el autor $ofTheName (NIP-22)'
+      reason:
+          'invalid: comentario kind 1111 sin tag $authorLetter '
+          'con el autor $ofTheName (NIP-22)',
     );
   }
 
@@ -226,8 +235,9 @@ class _Level {
     if (!isLowercaseHex(value, 64)) {
       return (
         scope: null,
-        reason: 'invalid: tag $letter de comentario no es id '
-            'hex64 (NIP-22)'
+        reason:
+            'invalid: tag $letter de comentario no es id '
+            'hex64 (NIP-22)',
       );
     }
     // Pubkey hint (4th element): when present it is the author
@@ -236,15 +246,17 @@ class _Level {
       if (!isLowercaseHex(scope[3], 64)) {
         return (
           scope: null,
-          reason: 'invalid: pubkey hint del tag $letter no es '
-              'hex64 (NIP-22)'
+          reason:
+              'invalid: pubkey hint del tag $letter no es '
+              'hex64 (NIP-22)',
         );
       }
       if (!authorPubkeys.contains(scope[3])) {
         return (
           scope: null,
-          reason: 'invalid: pubkey hint del tag $letter no coincide '
-              'con ningún tag $authorLetter (NIP-22)'
+          reason:
+              'invalid: pubkey hint del tag $letter no coincide '
+              'con ningún tag $authorLetter (NIP-22)',
         );
       }
     }
@@ -273,15 +285,17 @@ class _Level {
     if (!wellFormed) {
       return (
         scope: null,
-        reason: 'invalid: tag $letter de comentario no es coordenada '
-            'kind:pubkey:d (NIP-22)'
+        reason:
+            'invalid: tag $letter de comentario no es coordenada '
+            'kind:pubkey:d (NIP-22)',
       );
     }
     if (kind.length != i || !value.startsWith(kind)) {
       return (
         scope: null,
-        reason: 'invalid: tag $kindLetter "$kind" no coincide con '
-            'el kind de la coordenada $letter (NIP-22)'
+        reason:
+            'invalid: tag $kindLetter "$kind" no coincide con '
+            'el kind de la coordenada $letter (NIP-22)',
       );
     }
     var authorMatches = false;
@@ -294,8 +308,9 @@ class _Level {
     if (!authorMatches) {
       return (
         scope: null,
-        reason: 'invalid: tag $authorLetter no es el autor de la '
-            'coordenada $letter (NIP-22)'
+        reason:
+            'invalid: tag $authorLetter no es el autor de la '
+            'coordenada $letter (NIP-22)',
       );
     }
   }

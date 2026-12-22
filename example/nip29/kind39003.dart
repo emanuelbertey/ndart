@@ -28,8 +28,10 @@ void main() {
       ['role', 'moderator', 'may only delete group events'],
     ],
   );
-  print('group-roles kind: ${roles.kind}, '
-      'valid: ${roles.validate() == null}');
+  print(
+    'group-roles kind: ${roles.kind}, '
+    'valid: ${roles.validate() == null}',
+  );
 
   // Each role tag carries the role name and its description.
   for (final tag in roles.tags.where((t) => t.first == 'role')) {

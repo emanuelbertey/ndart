@@ -24,14 +24,14 @@ import 'package:test/test.dart';
 String hexOf(String s) => sha256.convert(utf8.encode(s)).toString();
 
 Event ev(String name, String author, int kind, int createdAt) => Event(
-      id: hexOf(name),
-      pubkey: hexOf(author),
-      createdAt: createdAt,
-      kind: kind,
-      tags: const [],
-      content: 'content $name',
-      sig: hexOf('sig-$name') + hexOf('sig2-$name'),
-    );
+  id: hexOf(name),
+  pubkey: hexOf(author),
+  createdAt: createdAt,
+  kind: kind,
+  tags: const [],
+  content: 'content $name',
+  sig: hexOf('sig-$name') + hexOf('sig2-$name'),
+);
 
 void main() {
   test('single author + one kind: same rows, order and hint', () async {
@@ -50,62 +50,67 @@ void main() {
     store.save(ev('mine-kind2', 'mine', 2, 1700003000));
 
     List<String> ids(Map<String, Object?> filter) => [
-          for (final e in store.queryBytesWithMore([Filter(filter)]).events)
-            e.id
-        ];
+      for (final e in store.queryBytesWithMore([Filter(filter)]).events) e.id,
+    ];
 
     final one = store.queryBytesWithMore([
       Filter({
         'authors': [hexOf('mine')],
         'kinds': [1],
         'limit': 1,
-      })
+      }),
     ]);
     expect([for (final e in one.events) e.id], [hexOf('mine-new')]);
     expect(one.hasMore, isTrue);
     expect(
-        ids({
-          'authors': [hexOf('mine')],
-          'kinds': [1],
-          'limit': 10,
-        }),
-        [hexOf('mine-new'), hexOf('mine-old')]);
+      ids({
+        'authors': [hexOf('mine')],
+        'kinds': [1],
+        'limit': 10,
+      }),
+      [hexOf('mine-new'), hexOf('mine-old')],
+    );
     // Author with no events of the kind, and no events at all.
     expect(
-        ids({
-          'authors': [hexOf('mine')],
-          'kinds': [7],
-          'limit': 10,
-        }),
-        isEmpty);
+      ids({
+        'authors': [hexOf('mine')],
+        'kinds': [7],
+        'limit': 10,
+      }),
+      isEmpty,
+    );
     expect(
-        ids({
-          'authors': [hexOf('nobody')],
-          'kinds': [1],
-          'limit': 10,
-        }),
-        isEmpty);
+      ids({
+        'authors': [hexOf('nobody')],
+        'kinds': [1],
+        'limit': 10,
+      }),
+      isEmpty,
+    );
     // Several kinds of one author ride the same walk.
     expect(
-        ids({
-          'authors': [hexOf('mine')],
-          'kinds': [1, 2],
-          'limit': 10,
-        }),
-        [hexOf('mine-kind2'), hexOf('mine-new'), hexOf('mine-old')]);
+      ids({
+        'authors': [hexOf('mine')],
+        'kinds': [1, 2],
+        'limit': 10,
+      }),
+      [hexOf('mine-kind2'), hexOf('mine-new'), hexOf('mine-old')],
+    );
     expect(
-        ids({
-          'ids': [hexOf('mine-old')],
-          'authors': [hexOf('mine')],
-          'kinds': [1],
-        }),
-        [hexOf('mine-old')]);
+      ids({
+        'ids': [hexOf('mine-old')],
+        'authors': [hexOf('mine')],
+        'kinds': [1],
+      }),
+      [hexOf('mine-old')],
+    );
     expect(
-        ids({
-          'authors': [hexOf('mine')],
-          'limit': 10,
-        }),
-        [hexOf('mine-kind2'), hexOf('mine-new'), hexOf('mine-old')]);
+      ids({
+        'authors': [hexOf('mine')],
+        'limit': 10,
+      }),
+      [hexOf('mine-kind2'), hexOf('mine-new'), hexOf('mine-old')],
+    );
   });
 
   // Several exact authors pick (id, created_at) first and
@@ -164,51 +169,60 @@ void main() {
       Filter({
         'authors': authors,
         'kinds': [1],
-        'limit': 100
-      })
+        'limit': 100,
+      }),
     ]);
-    expect([
-      for (final e in byAuthors.events) e.id
-    ], [
-      for (final e
-          in expected((e) => authors.contains(e.pubkey) && e.kind == 1, 100))
-        e.id
-    ]);
+    expect(
+      [for (final e in byAuthors.events) e.id],
+      [
+        for (final e in expected(
+          (e) => authors.contains(e.pubkey) && e.kind == 1,
+          100,
+        ))
+          e.id,
+      ],
+    );
     expect(byAuthors.hasMore, isTrue);
     final byAuthorsAll = store.queryBytesWithMore([
       Filter({
         'authors': authors,
         'kinds': [1],
-        'limit': 500
-      })
+        'limit': 500,
+      }),
     ]);
     expect(byAuthorsAll.events.length, 150);
     expect(byAuthorsAll.hasMore, isFalse);
 
     // The private gate inside the picked inner query.
     expect(
-        store.queryBytesWithMore([
-          Filter({
-            'authors': authors,
-            'kinds': [4],
-            'limit': 10
-          })
-        ]).events,
-        isEmpty);
-    expect([
-      for (final e in store.queryBytesWithMore([
+      store.queryBytesWithMore([
         Filter({
           'authors': authors,
           'kinds': [4],
-          'limit': 10
-        })
-      ], authenticated: {
-        hexOf('author-1')
-      }).events)
-        e.id
-    ], [
-      dm.id
-    ]);
+          'limit': 10,
+        }),
+      ]).events,
+      isEmpty,
+    );
+    expect(
+      [
+        for (final e
+            in store
+                .queryBytesWithMore(
+                  [
+                    Filter({
+                      'authors': authors,
+                      'kinds': [4],
+                      'limit': 10,
+                    }),
+                  ],
+                  authenticated: {hexOf('author-1')},
+                )
+                .events)
+          e.id,
+      ],
+      [dm.id],
+    );
 
     // A hundred-plus ids with duplicates and nonexistent
     // ones mixed in, cut by the limit.
@@ -219,21 +233,25 @@ void main() {
       dm.id,
     ];
     final byIds = store.queryBytesWithMore([
-      Filter({'ids': wanted, 'limit': 100})
+      Filter({'ids': wanted, 'limit': 100}),
     ]);
-    expect([
-      for (final e in byIds.events) e.id
-    ], [
-      for (final e
-          in expected((e) => wanted.contains(e.id) && e.kind == 1, 100))
-        e.id
-    ]);
+    expect(
+      [for (final e in byIds.events) e.id],
+      [
+        for (final e in expected(
+          (e) => wanted.contains(e.id) && e.kind == 1,
+          100,
+        ))
+          e.id,
+      ],
+    );
     expect(byIds.hasMore, isTrue);
-    final byIdsAuth = store.queryBytesWithMore([
-      Filter({'ids': wanted, 'limit': 500})
-    ], authenticated: {
-      hexOf('author-1')
-    });
+    final byIdsAuth = store.queryBytesWithMore(
+      [
+        Filter({'ids': wanted, 'limit': 500}),
+      ],
+      authenticated: {hexOf('author-1')},
+    );
     expect(byIdsAuth.events.first.id, dm.id);
     expect(byIdsAuth.events.length, 121);
     expect(byIdsAuth.hasMore, isFalse);
@@ -249,21 +267,25 @@ void main() {
       dm.id,
     ];
     final byIdsMid = store.queryBytesWithMore([
-      Filter({'ids': wantedMid, 'limit': 100})
+      Filter({'ids': wantedMid, 'limit': 100}),
     ]);
-    expect([
-      for (final e in byIdsMid.events) e.id
-    ], [
-      for (final e
-          in expected((e) => wantedMid.contains(e.id) && e.kind == 1, 100))
-        e.id
-    ]);
+    expect(
+      [for (final e in byIdsMid.events) e.id],
+      [
+        for (final e in expected(
+          (e) => wantedMid.contains(e.id) && e.kind == 1,
+          100,
+        ))
+          e.id,
+      ],
+    );
     expect(byIdsMid.hasMore, isTrue);
-    final byIdsMidAuth = store.queryBytesWithMore([
-      Filter({'ids': wantedMid, 'limit': 100})
-    ], authenticated: {
-      hexOf('author-1')
-    });
+    final byIdsMidAuth = store.queryBytesWithMore(
+      [
+        Filter({'ids': wantedMid, 'limit': 100}),
+      ],
+      authenticated: {hexOf('author-1')},
+    );
     expect(byIdsMidAuth.events.first.id, dm.id);
     expect(byIdsMidAuth.events.length, 100);
     final byIdsMidKinds = store.queryBytesWithMore([
@@ -272,21 +294,23 @@ void main() {
         'kinds': [1],
         'since': 1700000010,
         'until': 1700000040,
-        'limit': 10
-      })
+        'limit': 10,
+      }),
     ]);
-    expect([
-      for (final e in byIdsMidKinds.events) e.id
-    ], [
-      for (final e in expected(
+    expect(
+      [for (final e in byIdsMidKinds.events) e.id],
+      [
+        for (final e in expected(
           (e) =>
               wantedMid.contains(e.id) &&
               e.kind == 1 &&
               e.createdAt >= 1700000010 &&
               e.createdAt <= 1700000040,
-          10))
-        e.id
-    ]);
+          10,
+        ))
+          e.id,
+      ],
+    );
     expect(byIdsMidKinds.hasMore, isTrue);
 
     // The top of the picked ids range: 800 ids, most of
@@ -301,21 +325,25 @@ void main() {
       dm.id,
     ];
     final byIdsBig = store.queryBytesWithMore([
-      Filter({'ids': wantedBig, 'limit': 100})
+      Filter({'ids': wantedBig, 'limit': 100}),
     ]);
-    expect([
-      for (final e in byIdsBig.events) e.id
-    ], [
-      for (final e
-          in expected((e) => wantedBig.contains(e.id) && e.kind == 1, 100))
-        e.id
-    ]);
+    expect(
+      [for (final e in byIdsBig.events) e.id],
+      [
+        for (final e in expected(
+          (e) => wantedBig.contains(e.id) && e.kind == 1,
+          100,
+        ))
+          e.id,
+      ],
+    );
     expect(byIdsBig.hasMore, isTrue);
-    final byIdsBigAuth = store.queryBytesWithMore([
-      Filter({'ids': wantedBig, 'limit': 100})
-    ], authenticated: {
-      hexOf('author-1')
-    });
+    final byIdsBigAuth = store.queryBytesWithMore(
+      [
+        Filter({'ids': wantedBig, 'limit': 100}),
+      ],
+      authenticated: {hexOf('author-1')},
+    );
     expect(byIdsBigAuth.events.first.id, dm.id);
     expect(byIdsBigAuth.events.length, 100);
 
@@ -330,28 +358,32 @@ void main() {
         'ids': wantedBig,
         'since': 1700000010,
         'until': 1700000040,
-        'limit': 10
-      })
+        'limit': 10,
+      }),
     ]);
-    expect([
-      for (final e in byIdsWindow.events) e.id
-    ], [
-      for (final e in expected(
+    expect(
+      [for (final e in byIdsWindow.events) e.id],
+      [
+        for (final e in expected(
           (e) =>
               wantedBig.contains(e.id) &&
               e.kind == 1 &&
               e.createdAt >= 1700000010 &&
               e.createdAt <= 1700000040,
-          10))
-        e.id
-    ]);
+          10,
+        ))
+          e.id,
+      ],
+    );
     expect(byIdsWindow.hasMore, isTrue);
     final wantedNonHex = [...wantedBig, '"${'z' * 63}'];
     final byIdsNonHex = store.queryBytesWithMore([
-      Filter({'ids': wantedNonHex, 'limit': 100})
+      Filter({'ids': wantedNonHex, 'limit': 100}),
     ]);
-    expect([for (final e in byIdsNonHex.events) e.id],
-        [for (final e in byIdsBig.events) e.id]);
+    expect(
+      [for (final e in byIdsNonHex.events) e.id],
+      [for (final e in byIdsBig.events) e.id],
+    );
     expect(byIdsNonHex.hasMore, isTrue);
 
     // Many exact authors pick through json_each over a
@@ -371,70 +403,83 @@ void main() {
       Filter({
         'authors': manyAuthors,
         'kinds': [1],
-        'limit': 100
-      })
+        'limit': 100,
+      }),
     ]);
-    expect([
-      for (final e in byManyAuthors.events) e.id
-    ], [
-      for (final e
-          in expected((e) => authors.contains(e.pubkey) && e.kind == 1, 100))
-        e.id
-    ]);
+    expect(
+      [for (final e in byManyAuthors.events) e.id],
+      [
+        for (final e in expected(
+          (e) => authors.contains(e.pubkey) && e.kind == 1,
+          100,
+        ))
+          e.id,
+      ],
+    );
     expect(byManyAuthors.hasMore, isTrue);
     final byManyAuthorsWindow = store.queryBytesWithMore([
       Filter({
         'authors': manyAuthors,
         'since': 1700000010,
         'until': 1700000040,
-        'limit': 10
-      })
+        'limit': 10,
+      }),
     ]);
-    expect([
-      for (final e in byManyAuthorsWindow.events) e.id
-    ], [
-      for (final e in expected(
+    expect(
+      [for (final e in byManyAuthorsWindow.events) e.id],
+      [
+        for (final e in expected(
           (e) =>
               authors.contains(e.pubkey) &&
               e.kind == 1 &&
               e.createdAt >= 1700000010 &&
               e.createdAt <= 1700000040,
-          10))
-        e.id
-    ]);
+          10,
+        ))
+          e.id,
+      ],
+    );
     expect(byManyAuthorsWindow.hasMore, isTrue);
     expect(
-        store.queryBytesWithMore([
-          Filter({
-            'authors': manyAuthors,
-            'kinds': [4],
-            'limit': 10
-          })
-        ]).events,
-        isEmpty);
-    expect([
-      for (final e in store.queryBytesWithMore([
+      store.queryBytesWithMore([
         Filter({
           'authors': manyAuthors,
           'kinds': [4],
-          'limit': 10
-        })
-      ], authenticated: {
-        hexOf('author-1')
-      }).events)
-        e.id
-    ], [
-      dm.id
-    ]);
+          'limit': 10,
+        }),
+      ]).events,
+      isEmpty,
+    );
+    expect(
+      [
+        for (final e
+            in store
+                .queryBytesWithMore(
+                  [
+                    Filter({
+                      'authors': manyAuthors,
+                      'kinds': [4],
+                      'limit': 10,
+                    }),
+                  ],
+                  authenticated: {hexOf('author-1')},
+                )
+                .events)
+          e.id,
+      ],
+      [dm.id],
+    );
     final byManyAuthorsNonHex = store.queryBytesWithMore([
       Filter({
         'authors': [...manyAuthors, '"${'z' * 63}'],
         'kinds': [1],
-        'limit': 100
-      })
+        'limit': 100,
+      }),
     ]);
-    expect([for (final e in byManyAuthorsNonHex.events) e.id],
-        [for (final e in byManyAuthors.events) e.id]);
+    expect(
+      [for (final e in byManyAuthorsNonHex.events) e.id],
+      [for (final e in byManyAuthors.events) e.id],
+    );
     expect(byManyAuthorsNonHex.hasMore, isTrue);
   });
 
@@ -461,10 +506,12 @@ void main() {
     // kind-4 from her to someone else, newest of all.
     const kinds = [1, 42, 6, 42, 7, 42];
     for (var i = 0; i < 180; i++) {
-      save(ev(
-          'ak-mine-$i', 'mine', kinds[i % kinds.length], 1700000000 + i ~/ 2));
-      save(ev(
-          'ak-other-$i', 'other-${i % 7}', kinds[i % 3], 1700000000 + i ~/ 2));
+      save(
+        ev('ak-mine-$i', 'mine', kinds[i % kinds.length], 1700000000 + i ~/ 2),
+      );
+      save(
+        ev('ak-other-$i', 'other-${i % 7}', kinds[i % 3], 1700000000 + i ~/ 2),
+      );
     }
     final dm = Event(
       id: hexOf('ak-dm'),
@@ -479,123 +526,154 @@ void main() {
     );
     save(dm);
 
-    List<String> expectedIds(List<int> wanted, int limit,
-        {bool dmVisible = false, int? since, int? until}) {
-      final all = seeded
-          .where((e) =>
-              e.pubkey == hexOf('mine') &&
-              wanted.contains(e.kind) &&
-              (dmVisible || e.kind != 4) &&
-              (since == null || e.createdAt >= since) &&
-              (until == null || e.createdAt <= until))
-          .toList()
-        ..sort((a, b) {
-          final c = b.createdAt.compareTo(a.createdAt);
-          return c != 0 ? c : a.id.compareTo(b.id);
-        });
+    List<String> expectedIds(
+      List<int> wanted,
+      int limit, {
+      bool dmVisible = false,
+      int? since,
+      int? until,
+    }) {
+      final all =
+          seeded
+              .where(
+                (e) =>
+                    e.pubkey == hexOf('mine') &&
+                    wanted.contains(e.kind) &&
+                    (dmVisible || e.kind != 4) &&
+                    (since == null || e.createdAt >= since) &&
+                    (until == null || e.createdAt <= until),
+              )
+              .toList()
+            ..sort((a, b) {
+              final c = b.createdAt.compareTo(a.createdAt);
+              return c != 0 ? c : a.id.compareTo(b.id);
+            });
       return [for (final e in all.take(limit)) e.id];
     }
 
-    void check(Map<String, Object?> filter, List<int> wanted, int limit,
-        {Set<String> authenticated = const {},
-        bool dmVisible = false,
-        int? since,
-        int? until}) {
-      final r = store
-          .queryBytesWithMore([Filter(filter)], authenticated: authenticated);
-      final expected = expectedIds(wanted, limit,
-          dmVisible: dmVisible, since: since, until: until);
+    void check(
+      Map<String, Object?> filter,
+      List<int> wanted,
+      int limit, {
+      Set<String> authenticated = const {},
+      bool dmVisible = false,
+      int? since,
+      int? until,
+    }) {
+      final r = store.queryBytesWithMore([
+        Filter(filter),
+      ], authenticated: authenticated);
+      final expected = expectedIds(
+        wanted,
+        limit,
+        dmVisible: dmVisible,
+        since: since,
+        until: until,
+      );
       expect([for (final e in r.events) e.id], expected);
-      final total = expectedIds(wanted, 100000,
-              dmVisible: dmVisible, since: since, until: until)
-          .length;
+      final total = expectedIds(
+        wanted,
+        100000,
+        dmVisible: dmVisible,
+        since: since,
+        until: until,
+      ).length;
       expect(r.hasMore, total > limit);
     }
 
     final mine = hexOf('mine');
-    check({
-      'authors': [mine],
-      'kinds': [1, 6, 7],
-      'limit': 100
-    }, [
-      1,
-      6,
-      7
-    ], 100);
-    check({
-      'authors': [mine],
-      'kinds': [1, 6, 7],
-      'limit': 10
-    }, [
-      1,
-      6,
-      7
-    ], 10);
-    check({
-      'authors': [mine],
-      'kinds': [7, 1],
-      'limit': 500
-    }, [
-      7,
-      1
-    ], 500);
+    check(
+      {
+        'authors': [mine],
+        'kinds': [1, 6, 7],
+        'limit': 100,
+      },
+      [1, 6, 7],
+      100,
+    );
+    check(
+      {
+        'authors': [mine],
+        'kinds': [1, 6, 7],
+        'limit': 10,
+      },
+      [1, 6, 7],
+      10,
+    );
+    check(
+      {
+        'authors': [mine],
+        'kinds': [7, 1],
+        'limit': 500,
+      },
+      [7, 1],
+      500,
+    );
     // A kind she never writes in the list changes nothing.
-    check({
-      'authors': [mine],
-      'kinds': [1, 6, 7, 9735],
-      'limit': 100
-    }, [
-      1,
-      6,
-      7,
-      9735
-    ], 100);
+    check(
+      {
+        'authors': [mine],
+        'kinds': [1, 6, 7, 9735],
+        'limit': 100,
+      },
+      [1, 6, 7, 9735],
+      100,
+    );
     // Private kind in the list: anonymous never sees it,
     // the author herself does.
-    check({
-      'authors': [mine],
-      'kinds': [1, 4],
-      'limit': 100
-    }, [
-      1,
-      4
-    ], 100);
     check(
-        {
-          'authors': [mine],
-          'kinds': [1, 4],
-          'limit': 100
-        },
-        [1, 4],
-        100,
-        authenticated: {mine},
-        dmVisible: true);
-    check({
-      'authors': [mine],
-      'kinds': [1, 6, 7],
-      'since': 1700000040,
-      'until': 1700000060,
-      'limit': 100,
-    }, [
-      1,
-      6,
-      7
-    ], 100, since: 1700000040, until: 1700000060);
+      {
+        'authors': [mine],
+        'kinds': [1, 4],
+        'limit': 100,
+      },
+      [1, 4],
+      100,
+    );
+    check(
+      {
+        'authors': [mine],
+        'kinds': [1, 4],
+        'limit': 100,
+      },
+      [1, 4],
+      100,
+      authenticated: {mine},
+      dmVisible: true,
+    );
+    check(
+      {
+        'authors': [mine],
+        'kinds': [1, 6, 7],
+        'since': 1700000040,
+        'until': 1700000060,
+        'limit': 100,
+      },
+      [1, 6, 7],
+      100,
+      since: 1700000040,
+      until: 1700000060,
+    );
     // Empty kinds and an absent author stay empty.
-    check({
-      'authors': [mine],
-      'kinds': <int>[],
-      'limit': 100
-    }, [], 100);
+    check(
+      {
+        'authors': [mine],
+        'kinds': <int>[],
+        'limit': 100,
+      },
+      [],
+      100,
+    );
     expect(
-        store.queryBytesWithMore([
-          Filter({
-            'authors': [hexOf('nobody')],
-            'kinds': [1, 6, 7],
-            'limit': 100,
-          })
-        ]).events,
-        isEmpty);
+      store.queryBytesWithMore([
+        Filter({
+          'authors': [hexOf('nobody')],
+          'kinds': [1, 6, 7],
+          'limit': 100,
+        }),
+      ]).events,
+      isEmpty,
+    );
   });
 
   // Present-author feed, one public kind: when the
@@ -621,17 +699,21 @@ void main() {
       store.save(e);
     }
 
-    Event tagged(String name, String author, int kind, int createdAt,
-            List<List<String>> tags) =>
-        Event(
-          id: hexOf(name),
-          pubkey: hexOf(author),
-          createdAt: createdAt,
-          kind: kind,
-          tags: tags,
-          content: 'content $name',
-          sig: hexOf('sig-$name') + hexOf('sig2-$name'),
-        );
+    Event tagged(
+      String name,
+      String author,
+      int kind,
+      int createdAt,
+      List<List<String>> tags,
+    ) => Event(
+      id: hexOf(name),
+      pubkey: hexOf(author),
+      createdAt: createdAt,
+      kind: kind,
+      tags: tags,
+      content: 'content $name',
+      sig: hexOf('sig-$name') + hexOf('sig2-$name'),
+    );
 
     // 100 wanted authors writing most of the kind-1
     // feed, ties included, a few other authors and
@@ -641,67 +723,107 @@ void main() {
     for (var i = 0; i < 600; i++) {
       save(ev('walk-$i', 'walk-a${i % 100}', 1, 1700000000 + i ~/ 3));
       if (i % 10 == 0) {
-        save(ev('walk-other-$i', 'walk-other-${i % 7}', 1, 1700000000 + i ~/ 3));
+        save(
+          ev('walk-other-$i', 'walk-other-${i % 7}', 1, 1700000000 + i ~/ 3),
+        );
       }
       if (i % 25 == 0) {
         save(ev('walk-kind7-$i', 'walk-a${i % 100}', 7, 1700000000 + i ~/ 3));
       }
     }
-    save(tagged('walk-expired', 'walk-a0', 1, 1700001000, [
-      ['expiration', '${now - 60}']
-    ]));
-    save(tagged('walk-expiring', 'walk-a1', 1, 1700000999, [
-      ['expiration', '${now + 3600}']
-    ]));
+    save(
+      tagged('walk-expired', 'walk-a0', 1, 1700001000, [
+        ['expiration', '${now - 60}'],
+      ]),
+    );
+    save(
+      tagged('walk-expiring', 'walk-a1', 1, 1700000999, [
+        ['expiration', '${now + 3600}'],
+      ]),
+    );
     // A kind-4 DM from a wanted author to another one,
     // newest of all: the walk must never serve it.
-    save(tagged('walk-dm', 'walk-a0', 4, 1700002000, [
-      ['p', wanted[1]]
-    ]));
+    save(
+      tagged('walk-dm', 'walk-a0', 4, 1700002000, [
+        ['p', wanted[1]],
+      ]),
+    );
 
-    List<String> expectedIds(List<String> authors, List<int> kinds, int limit,
-        {int? since, int? until, bool dmVisible = false}) {
+    List<String> expectedIds(
+      List<String> authors,
+      List<int> kinds,
+      int limit, {
+      int? since,
+      int? until,
+      bool dmVisible = false,
+    }) {
       final authorSet = authors.toSet();
-      final all = seeded
-          .where((e) =>
-              authorSet.contains(e.pubkey) &&
-              kinds.contains(e.kind) &&
-              (dmVisible || e.kind != 4) &&
-              !e.tags.any((t) =>
-                  t.length > 1 &&
-                  t[0] == 'expiration' &&
-                  int.parse(t[1]) < now) &&
-              (since == null || e.createdAt >= since) &&
-              (until == null || e.createdAt <= until))
-          .toList()
-        ..sort((a, b) {
-          final c = b.createdAt.compareTo(a.createdAt);
-          return c != 0 ? c : a.id.compareTo(b.id);
-        });
+      final all =
+          seeded
+              .where(
+                (e) =>
+                    authorSet.contains(e.pubkey) &&
+                    kinds.contains(e.kind) &&
+                    (dmVisible || e.kind != 4) &&
+                    !e.tags.any(
+                      (t) =>
+                          t.length > 1 &&
+                          t[0] == 'expiration' &&
+                          int.parse(t[1]) < now,
+                    ) &&
+                    (since == null || e.createdAt >= since) &&
+                    (until == null || e.createdAt <= until),
+              )
+              .toList()
+            ..sort((a, b) {
+              final c = b.createdAt.compareTo(a.createdAt);
+              return c != 0 ? c : a.id.compareTo(b.id);
+            });
       return [for (final e in all.take(limit)) e.id];
     }
 
-    void check(List<String> authors, List<int> kinds, int limit,
-        {int? since,
-        int? until,
-        Set<String> authenticated = const {},
-        Set<String> hideGroups = const {},
-        bool dmVisible = false}) {
-      final r = store.queryBytesWithMore([
-        Filter({
-          'authors': authors,
-          'kinds': kinds,
-          'limit': limit,
-          if (since != null) 'since': since,
-          if (until != null) 'until': until,
-        })
-      ], authenticated: authenticated, hideGroups: hideGroups);
-      expect([for (final e in r.events) e.id],
-          expectedIds(authors, kinds, limit,
-              since: since, until: until, dmVisible: dmVisible));
-      final total = expectedIds(authors, kinds, 100000,
-              since: since, until: until, dmVisible: dmVisible)
-          .length;
+    void check(
+      List<String> authors,
+      List<int> kinds,
+      int limit, {
+      int? since,
+      int? until,
+      Set<String> authenticated = const {},
+      Set<String> hideGroups = const {},
+      bool dmVisible = false,
+    }) {
+      final r = store.queryBytesWithMore(
+        [
+          Filter({
+            'authors': authors,
+            'kinds': kinds,
+            'limit': limit,
+            if (since != null) 'since': since,
+            if (until != null) 'until': until,
+          }),
+        ],
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+      );
+      expect(
+        [for (final e in r.events) e.id],
+        expectedIds(
+          authors,
+          kinds,
+          limit,
+          since: since,
+          until: until,
+          dmVisible: dmVisible,
+        ),
+      );
+      final total = expectedIds(
+        authors,
+        kinds,
+        100000,
+        since: since,
+        until: until,
+        dmVisible: dmVisible,
+      ).length;
       expect(r.hasMore, total > limit);
     }
 
@@ -716,20 +838,23 @@ void main() {
     check(wanted, [1], 50, until: 1700000010);
     // Sparse subset: the probe declines, picked answers.
     check(
-        [
-          ...wanted.sublist(0, 5),
-          for (var i = 0; i < 65; i++) hexOf('walk-sparse$i')
-        ],
-        [1],
-        50);
+      [
+        ...wanted.sublist(0, 5),
+        for (var i = 0; i < 65; i++) hexOf('walk-sparse$i'),
+      ],
+      [1],
+      50,
+    );
     // Absent authors beside present ones, and all absent.
-    check([...wanted, for (var i = 0; i < 100; i++) hexOf('walk-absent$i')],
-        [1], 50);
+    check(
+      [...wanted, for (var i = 0; i < 100; i++) hexOf('walk-absent$i')],
+      [1],
+      50,
+    );
     check([for (var i = 0; i < 100; i++) hexOf('walk-absent$i')], [1], 50);
     // Private kind: anonymous never, recipient yes.
     check(wanted, [4], 50);
-    check(wanted, [4], 50,
-        authenticated: {wanted[1]}, dmVisible: true);
+    check(wanted, [4], 50, authenticated: {wanted[1]}, dmVisible: true);
     // Hidden groups named: the walk declines, same rows.
     check(wanted, [1], 50, hideGroups: {hexOf('walk-group')});
   });
@@ -765,18 +890,23 @@ void main() {
     for (var i = 0; i < 40; i++) {
       save(ev('cap-new-$i', 'cap-a${i % 100}', 1, 1700002000 + i));
     }
-    final all = seeded
-        .where((e) => wanted.contains(e.pubkey) && e.kind == 1)
-        .toList()
-      ..sort((a, b) {
-        final c = b.createdAt.compareTo(a.createdAt);
-        return c != 0 ? c : a.id.compareTo(b.id);
-      });
+    final all =
+        seeded.where((e) => wanted.contains(e.pubkey) && e.kind == 1).toList()
+          ..sort((a, b) {
+            final c = b.createdAt.compareTo(a.createdAt);
+            return c != 0 ? c : a.id.compareTo(b.id);
+          });
     final r = store.queryBytesWithMore([
-      Filter({'authors': wanted, 'kinds': [1], 'limit': 50})
+      Filter({
+        'authors': wanted,
+        'kinds': [1],
+        'limit': 50,
+      }),
     ]);
-    expect([for (final e in r.events) e.id],
-        [for (final e in all.take(50)) e.id]);
+    expect(
+      [for (final e in r.events) e.id],
+      [for (final e in all.take(50)) e.id],
+    );
     expect(r.hasMore, isTrue);
   });
 
@@ -791,7 +921,9 @@ void main() {
     final store = SqliteStore.open('${dir.path}/relay.db');
     addTearDown(store.close);
     final open = SqliteStore.open(
-        '${dir.path}/relay.db', RelayConfig(privateEvents: false));
+      '${dir.path}/relay.db',
+      RelayConfig(privateEvents: false),
+    );
     addTearDown(open.close);
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
@@ -801,17 +933,21 @@ void main() {
       store.save(e);
     }
 
-    Event tagged(String name, String author, int kind, int createdAt,
-            List<List<String>> tags) =>
-        Event(
-          id: hexOf(name),
-          pubkey: hexOf(author),
-          createdAt: createdAt,
-          kind: kind,
-          tags: tags,
-          content: 'content $name',
-          sig: hexOf('sig-$name') + hexOf('sig2-$name'),
-        );
+    Event tagged(
+      String name,
+      String author,
+      int kind,
+      int createdAt,
+      List<List<String>> tags,
+    ) => Event(
+      id: hexOf(name),
+      pubkey: hexOf(author),
+      createdAt: createdAt,
+      kind: kind,
+      tags: tags,
+      content: 'content $name',
+      sig: hexOf('sig-$name') + hexOf('sig2-$name'),
+    );
 
     // 100 wanted authors over kinds 1/6/7/9735, other
     // authors around them, an expired wanted note and a
@@ -819,65 +955,112 @@ void main() {
     final wanted = [for (var i = 0; i < 100; i++) hexOf('multi-a$i')];
     const cycle = [1, 6, 7, 9735];
     for (var i = 0; i < 900; i++) {
-      save(ev('multi-$i', 'multi-a${i % 100}', cycle[(i + i ~/ 100) % 4],
-          1700000000 + i ~/ 3));
+      save(
+        ev(
+          'multi-$i',
+          'multi-a${i % 100}',
+          cycle[(i + i ~/ 100) % 4],
+          1700000000 + i ~/ 3,
+        ),
+      );
       if (i % 10 == 0) {
-        save(ev('multi-other-$i', 'multi-other-${i % 7}', cycle[i % 4],
-            1700000000 + i ~/ 3));
+        save(
+          ev(
+            'multi-other-$i',
+            'multi-other-${i % 7}',
+            cycle[i % 4],
+            1700000000 + i ~/ 3,
+          ),
+        );
       }
     }
-    save(tagged('multi-expired', 'multi-a0', 1, 1700001000, [
-      ['expiration', '${now - 60}']
-    ]));
-    save(tagged('multi-dm', 'multi-a0', 4, 1700002000, [
-      ['p', wanted[1]]
-    ]));
+    save(
+      tagged('multi-expired', 'multi-a0', 1, 1700001000, [
+        ['expiration', '${now - 60}'],
+      ]),
+    );
+    save(
+      tagged('multi-dm', 'multi-a0', 4, 1700002000, [
+        ['p', wanted[1]],
+      ]),
+    );
 
-    List<String> expectedIds(List<String> authors, List<int>? kinds, int limit,
-        {int? since, int? until, bool dmVisible = false}) {
+    List<String> expectedIds(
+      List<String> authors,
+      List<int>? kinds,
+      int limit, {
+      int? since,
+      int? until,
+      bool dmVisible = false,
+    }) {
       final authorSet = authors.toSet();
-      final all = seeded
-          .where((e) =>
-              authorSet.contains(e.pubkey) &&
-              (kinds == null || kinds.contains(e.kind)) &&
-              (dmVisible || e.kind != 4) &&
-              !e.tags.any((t) =>
-                  t.length > 1 &&
-                  t[0] == 'expiration' &&
-                  int.parse(t[1]) < now) &&
-              (since == null || e.createdAt >= since) &&
-              (until == null || e.createdAt <= until))
-          .toList()
-        ..sort((a, b) {
-          final c = b.createdAt.compareTo(a.createdAt);
-          return c != 0 ? c : a.id.compareTo(b.id);
-        });
+      final all =
+          seeded
+              .where(
+                (e) =>
+                    authorSet.contains(e.pubkey) &&
+                    (kinds == null || kinds.contains(e.kind)) &&
+                    (dmVisible || e.kind != 4) &&
+                    !e.tags.any(
+                      (t) =>
+                          t.length > 1 &&
+                          t[0] == 'expiration' &&
+                          int.parse(t[1]) < now,
+                    ) &&
+                    (since == null || e.createdAt >= since) &&
+                    (until == null || e.createdAt <= until),
+              )
+              .toList()
+            ..sort((a, b) {
+              final c = b.createdAt.compareTo(a.createdAt);
+              return c != 0 ? c : a.id.compareTo(b.id);
+            });
       return [for (final e in all.take(limit)) e.id];
     }
 
-    void check(List<String> authors, List<int>? kinds, int limit,
-        {int? since,
-        int? until,
-        Set<String> authenticated = const {},
-        Set<String> hideGroups = const {},
-        bool dmVisible = false,
-        bool privateOff = false}) {
-      final r = (privateOff ? open : store).queryBytesWithMore([
-        Filter({
-          'authors': authors,
-          if (kinds != null) 'kinds': kinds,
-          'limit': limit,
-          if (since != null) 'since': since,
-          if (until != null) 'until': until,
-        })
-      ], authenticated: authenticated, hideGroups: hideGroups);
+    void check(
+      List<String> authors,
+      List<int>? kinds,
+      int limit, {
+      int? since,
+      int? until,
+      Set<String> authenticated = const {},
+      Set<String> hideGroups = const {},
+      bool dmVisible = false,
+      bool privateOff = false,
+    }) {
+      final r = (privateOff ? open : store).queryBytesWithMore(
+        [
+          Filter({
+            'authors': authors,
+            if (kinds != null) 'kinds': kinds,
+            'limit': limit,
+            if (since != null) 'since': since,
+            if (until != null) 'until': until,
+          }),
+        ],
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+      );
       expect(
-          [for (final e in r.events) e.id],
-          expectedIds(authors, kinds, limit,
-              since: since, until: until, dmVisible: dmVisible));
-      final total = expectedIds(authors, kinds, 100000,
-              since: since, until: until, dmVisible: dmVisible)
-          .length;
+        [for (final e in r.events) e.id],
+        expectedIds(
+          authors,
+          kinds,
+          limit,
+          since: since,
+          until: until,
+          dmVisible: dmVisible,
+        ),
+      );
+      final total = expectedIds(
+        authors,
+        kinds,
+        100000,
+        since: since,
+        until: until,
+        dmVisible: dmVisible,
+      ).length;
       expect(r.hasMore, total > limit);
     }
 
@@ -890,14 +1073,18 @@ void main() {
     check(wanted, [1, 6, 7], 50, until: 1700000010);
     // Sparse and absent decline to picked, same rows.
     check(
-        [
-          ...wanted.sublist(0, 5),
-          for (var i = 0; i < 65; i++) hexOf('multi-sparse$i')
-        ],
-        [1, 6, 7],
-        50);
+      [
+        ...wanted.sublist(0, 5),
+        for (var i = 0; i < 65; i++) hexOf('multi-sparse$i'),
+      ],
+      [1, 6, 7],
+      50,
+    );
     check(
-        [for (var i = 0; i < 100; i++) hexOf('multi-absent$i')], [1, 6, 7], 50);
+      [for (var i = 0; i < 100; i++) hexOf('multi-absent$i')],
+      [1, 6, 7],
+      50,
+    );
     // A private kind in the list never walks: anonymous
     // hides the DM, its recipient gets it.
     check(wanted, [1, 4], 50);
@@ -910,11 +1097,15 @@ void main() {
     check(wanted, null, 100);
     check(wanted, null, 100, privateOff: true, dmVisible: true);
     check(wanted, null, 500, privateOff: true, dmVisible: true);
-    check(wanted, null, 50,
-        since: 1700000100,
-        until: 1700000150,
-        privateOff: true,
-        dmVisible: true);
+    check(
+      wanted,
+      null,
+      50,
+      since: 1700000100,
+      until: 1700000150,
+      privateOff: true,
+      dmVisible: true,
+    );
   });
 
   // Density collapse on the several-kinds walk: newest
@@ -936,33 +1127,40 @@ void main() {
 
     const cycle = [1, 6, 7];
     for (var i = 0; i < 300; i++) {
-      save(
-          ev('mcap-old-$i', 'mcap-a${i % 100}', cycle[i % 3], 1700000000 + i));
+      save(ev('mcap-old-$i', 'mcap-a${i % 100}', cycle[i % 3], 1700000000 + i));
     }
     for (var i = 0; i < 600; i++) {
-      save(ev('mcap-other-$i', 'mcap-other-${i % 9}', cycle[i % 3],
-          1700001000 + i));
+      save(
+        ev(
+          'mcap-other-$i',
+          'mcap-other-${i % 9}',
+          cycle[i % 3],
+          1700001000 + i,
+        ),
+      );
     }
     for (var i = 0; i < 40; i++) {
-      save(
-          ev('mcap-new-$i', 'mcap-a${i % 100}', cycle[i % 3], 1700002000 + i));
+      save(ev('mcap-new-$i', 'mcap-a${i % 100}', cycle[i % 3], 1700002000 + i));
     }
-    final all = seeded
-        .where((e) => wanted.contains(e.pubkey) && cycle.contains(e.kind))
-        .toList()
-      ..sort((a, b) {
-        final c = b.createdAt.compareTo(a.createdAt);
-        return c != 0 ? c : a.id.compareTo(b.id);
-      });
+    final all =
+        seeded
+            .where((e) => wanted.contains(e.pubkey) && cycle.contains(e.kind))
+            .toList()
+          ..sort((a, b) {
+            final c = b.createdAt.compareTo(a.createdAt);
+            return c != 0 ? c : a.id.compareTo(b.id);
+          });
     final r = store.queryBytesWithMore([
       Filter({
         'authors': wanted,
         'kinds': [1, 6, 7],
-        'limit': 50
-      })
+        'limit': 50,
+      }),
     ]);
-    expect([for (final e in r.events) e.id],
-        [for (final e in all.take(50)) e.id]);
+    expect(
+      [for (final e in r.events) e.id],
+      [for (final e in all.take(50)) e.id],
+    );
     expect(r.hasMore, isTrue);
   });
 }

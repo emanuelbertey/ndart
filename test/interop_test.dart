@@ -1,6 +1,6 @@
-/// Interoperability: a real rust-nostr example event
-/// (reference in ../referencia) must validate with our own
-/// id + BIP-340 signature.
+// Interoperability: a real rust-nostr example event
+// (reference in ../referencia) must validate with our own
+// id + BIP-340 signature.
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
@@ -15,7 +15,7 @@ void main() {
       tags: const [
         [
           'p',
-          '13adc511de7e1cfcf1c6b7f6365fb5a03442d7bcacf565ea57fa7770912c023d'
+          '13adc511de7e1cfcf1c6b7f6365fb5a03442d7bcacf565ea57fa7770912c023d',
         ],
       ],
       content: 'uRuvYr585B80L6rSJiHocw==?iv=oh6LVqdsYYol3JfFnXTbPA==',

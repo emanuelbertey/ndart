@@ -1,8 +1,8 @@
-/// Exact duplicate: compared field by field against the stored
-/// row and hash, signature and shape validators are skipped
-/// (already passed on entry). A stored id with some field
-/// tampered does not use the shortcut: the hash does not close and it is rejected
-/// invalid, without clobbering what is stored.
+// Exact duplicate: compared field by field against the stored
+// row and hash, signature and shape validators are skipped
+// (already passed on entry). A stored id with some field
+// tampered does not use the shortcut: the hash does not close and it is rejected
+// invalid, without clobbering what is stored.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -17,32 +17,43 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('relay_dup_exacto');
     final store = SqliteStore.open('${dir.path}/relay.db');
     final keys = NostrKeys.generate();
-    final note = Event.create(keys, kind: 1, content: 'hola', tags: [
-      ['t', 'tema'],
-      ['p', 'ab' * 32]
-    ]);
+    final note = Event.create(
+      keys,
+      kind: 1,
+      content: 'hola',
+      tags: [
+        ['t', 'tema'],
+        ['p', 'ab' * 32],
+      ],
+    );
     expect(store.isExactDuplicate(note), isFalse);
     store.save(note);
     expect(store.isExactDuplicate(note), isTrue);
-    Event variant(
-            {String? content,
-            List<List<String>>? tags,
-            String? sig,
-            int? kind}) =>
-        Event(
-            id: note.id,
-            pubkey: note.pubkey,
-            createdAt: note.createdAt,
-            kind: kind ?? note.kind,
-            tags: tags ?? note.tags,
-            content: content ?? note.content,
-            sig: sig ?? note.sig);
+    Event variant({
+      String? content,
+      List<List<String>>? tags,
+      String? sig,
+      int? kind,
+    }) => Event(
+      id: note.id,
+      pubkey: note.pubkey,
+      createdAt: note.createdAt,
+      kind: kind ?? note.kind,
+      tags: tags ?? note.tags,
+      content: content ?? note.content,
+      sig: sig ?? note.sig,
+    );
     expect(store.isExactDuplicate(variant(content: 'otro')), isFalse);
     expect(
-        store.isExactDuplicate(variant(tags: [
-          ['t', 'otro']
-        ])),
-        isFalse);
+      store.isExactDuplicate(
+        variant(
+          tags: [
+            ['t', 'otro'],
+          ],
+        ),
+      ),
+      isFalse,
+    );
     expect(store.isExactDuplicate(variant(sig: '00' * 64)), isFalse);
     expect(store.isExactDuplicate(variant(kind: 2)), isFalse);
     store.close();
@@ -70,7 +81,7 @@ void main() {
     expect(m[3], startsWith('invalid:'));
     // What is stored is still the original.
     final request = await reqUntilEose(c, 's1', {
-      'ids': [note.id]
+      'ids': [note.id],
     });
     expect(request.events.single['content'], 'hola duplicado');
   });

@@ -30,55 +30,67 @@ void main() {
 
   // The job request: generate text from this prompt, at
   // most 10000 millisats, answer on this relay.
-  final request =
-      Event.create(customer, kind: 5050, content: '', createdAt: now, tags: [
-    ['i', 'Write a haiku about relays', 'text'],
-    ['output', 'text/plain'],
-    ['bid', '10000'],
-    ['relays', 'wss://relay.example.com'],
-    ['p', provider.publicKey],
-  ]);
+  final request = Event.create(
+    customer,
+    kind: 5050,
+    content: '',
+    createdAt: now,
+    tags: [
+      ['i', 'Write a haiku about relays', 'text'],
+      ['output', 'text/plain'],
+      ['bid', '10000'],
+      ['relays', 'wss://relay.example.com'],
+      ['p', provider.publicKey],
+    ],
+  );
   print('request valid: ${invalidDvmReason(request) == null}');
 
   // The provider answers with feedback first: payment is
   // required before it starts, so the amount is mandatory.
-  final feedback = Event.create(provider,
-      kind: 7000,
-      content: '',
-      createdAt: now + 10,
-      tags: [
-        ['status', 'payment-required'],
-        ['e', request.id],
-        ['p', customer.publicKey],
-        ['amount', '5000'],
-      ]);
+  final feedback = Event.create(
+    provider,
+    kind: 7000,
+    content: '',
+    createdAt: now + 10,
+    tags: [
+      ['status', 'payment-required'],
+      ['e', request.id],
+      ['p', customer.publicKey],
+      ['amount', '5000'],
+    ],
+  );
   print('feedback valid: ${invalidDvmReason(feedback) == null}');
 
   // The result is kind 5050 + 1000 = 6050, with the payload
   // in content and single `e`/`p` tags back to the request
   // and the customer.
-  final result = Event.create(provider,
-      kind: 6050,
-      content: 'Events flow like rain / '
-          'a relay keeps what it can / '
-          'signatures hold fast',
-      createdAt: now + 20,
-      tags: [
-        ['e', request.id],
-        ['p', customer.publicKey],
-        ['i', 'Write a haiku about relays', 'text'],
-        ['amount', '5000'],
-      ]);
+  final result = Event.create(
+    provider,
+    kind: 6050,
+    content:
+        'Events flow like rain / '
+        'a relay keeps what it can / '
+        'signatures hold fast',
+    createdAt: now + 20,
+    tags: [
+      ['e', request.id],
+      ['p', customer.publicKey],
+      ['i', 'Write a haiku about relays', 'text'],
+      ['amount', '5000'],
+    ],
+  );
   print('result valid: ${invalidDvmReason(result) == null}');
 
   // A request with data in content instead of tags is
   // rejected: unencrypted, the data goes in `i`/`param`.
-  final malformed = Event.create(customer,
-      kind: 5050,
-      content: 'Write a haiku about relays',
-      createdAt: now + 30,
-      tags: [
-        ['i', 'Write a haiku about relays', 'text'],
-      ]);
+  final malformed = Event.create(
+    customer,
+    kind: 5050,
+    content: 'Write a haiku about relays',
+    createdAt: now + 30,
+    tags: [
+      ['i', 'Write a haiku about relays', 'text'],
+    ],
+  );
   print('content in request: ${invalidDvmReason(malformed)}');
 }

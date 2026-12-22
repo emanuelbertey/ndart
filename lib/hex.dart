@@ -66,17 +66,22 @@ Uint8List hexToBytes(String hex) {
   for (var i = 0; i < out.length; i++) {
     final high = hex.codeUnitAt(i * 2);
     final low = hex.codeUnitAt(i * 2 + 1);
-    final highOk = (high >= 0x30 && high <= 0x39) ||
+    final highOk =
+        (high >= 0x30 && high <= 0x39) ||
         (high >= 0x61 && high <= 0x66) ||
         (high >= 0x41 && high <= 0x46);
-    final lowOk = (low >= 0x30 && low <= 0x39) ||
+    final lowOk =
+        (low >= 0x30 && low <= 0x39) ||
         (low >= 0x61 && low <= 0x66) ||
         (low >= 0x41 && low <= 0x46);
     if (!highOk || !lowOk) {
-      throw FormatException('carácter hex inválido: '
-          '${String.fromCharCode(!highOk ? high : low)}');
+      throw FormatException(
+        'carácter hex inválido: '
+        '${String.fromCharCode(!highOk ? high : low)}',
+      );
     }
-    out[i] = (((high & 0xf) + (high >> 6) * 9) << 4) |
+    out[i] =
+        (((high & 0xf) + (high >> 6) * 9) << 4) |
         ((low & 0xf) + (low >> 6) * 9);
   }
   return out;

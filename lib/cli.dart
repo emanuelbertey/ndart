@@ -55,8 +55,11 @@ npub_stats, ban_list, ban <id|npub>, unban <id|npub>.
 /// Runs one moderation command and returns the process
 /// exit code (0 ok, 1 usage or database error). [out] and
 /// [err] default to stdout/stderr; tests capture them.
-int runCli(List<String> args,
-    {void Function(String)? out, void Function(String)? err}) {
+int runCli(
+  List<String> args, {
+  void Function(String)? out,
+  void Function(String)? err,
+}) {
   final void Function(String) printOut =
       out ?? ((line) => stdout.writeln(line));
   final void Function(String) printErr =
@@ -86,14 +89,18 @@ int runCli(List<String> args,
     if (rest.isNotEmpty) dbPath = rest.first;
   } else {
     if (rest.isEmpty) {
-      printErr('usage: ndart $command <npub|hex> [sqlite_path] '
-          '${command == 'ban' ? '[reason...]' : ''}');
+      printErr(
+        'usage: ndart $command <npub|hex> [sqlite_path] '
+        '${command == 'ban' ? '[reason...]' : ''}',
+      );
       return 1;
     }
     pubkeyHex = normalizeModerationId(rest.first, 'npub');
     if (pubkeyHex == null) {
-      printErr('invalid pubkey "${rest.first}": '
-          'expected an npub or 64-char hex');
+      printErr(
+        'invalid pubkey "${rest.first}": '
+        'expected an npub or 64-char hex',
+      );
       return 1;
     }
     if (rest.length > 1) dbPath = rest[1];
@@ -112,9 +119,11 @@ int runCli(List<String> args,
       case 'unban':
         final wasBanned = management.has('banpubkey', pubkeyHex!);
         management.removeFromList('banpubkey', pubkeyHex);
-        printOut(wasBanned
-            ? 'unbanned ${encodeNpub(pubkeyHex)} ($pubkeyHex)'
-            : 'not banned: ${encodeNpub(pubkeyHex)} ($pubkeyHex)');
+        printOut(
+          wasBanned
+              ? 'unbanned ${encodeNpub(pubkeyHex)} ($pubkeyHex)'
+              : 'not banned: ${encodeNpub(pubkeyHex)} ($pubkeyHex)',
+        );
       case 'list':
         _printList(management, printOut);
     }
@@ -133,8 +142,10 @@ void _printList(Management management, void Function(String) printOut) {
   for (final entry in pubkeys) {
     final hex = entry['pubkey']!;
     final reason = entry['reason']!;
-    printOut('  ${encodeNpub(hex)}  $hex'
-        '${reason.isEmpty ? '' : '  ($reason)'}');
+    printOut(
+      '  ${encodeNpub(hex)}  $hex'
+      '${reason.isEmpty ? '' : '  ($reason)'}',
+    );
   }
   final events = management.listEntries('banevent', 'id');
   printOut('banned events (${events.length}):');
@@ -143,6 +154,8 @@ void _printList(Management management, void Function(String) printOut) {
     printOut('  ${entry['id']}${reason.isEmpty ? '' : '  ($reason)'}');
   }
   final kinds = management.keys('disallowkind');
-  printOut('disallowed kinds (${kinds.length}):'
-      '${kinds.isEmpty ? '' : ' ${kinds.join(', ')}'}');
+  printOut(
+    'disallowed kinds (${kinds.length}):'
+    '${kinds.isEmpty ? '' : ' ${kinds.join(', ')}'}',
+  );
 }

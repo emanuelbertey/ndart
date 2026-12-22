@@ -19,14 +19,23 @@ import 'relay_helper.dart';
 
 Event _envelope(NostrKeys keys, List<String> relays, {int? ts}) {
   final dns = buildPakrrDnsPacket(relays);
-  return Event.create(keys,
-      kind: pakrrKind, content: base64Encode(dns), createdAt: ts);
+  return Event.create(
+    keys,
+    kind: pakrrKind,
+    content: base64Encode(dns),
+    createdAt: ts,
+  );
 }
 
 Uint8List _payload(NostrKeys keys, List<String> relays, int tsUs) {
   final dns = buildPakrrDnsPacket(relays);
   final id = Event.computeId(
-      keys.publicKey, tsUs ~/ 1000000, pakrrKind, [], base64Encode(dns));
+    keys.publicKey,
+    tsUs ~/ 1000000,
+    pakrrKind,
+    [],
+    base64Encode(dns),
+  );
   final sig = keys.sign(hexToBytes(id));
   final payload = Uint8List(72 + dns.length)
     ..setRange(0, 64, hexToBytes(sig))
@@ -57,8 +66,9 @@ void main() {
     });
 
     test('normalizes variants and Spanish alias', () async {
-      final (c, notices) =
-          await load('[server]\nexperimental = ["NIP-0A", "0a", "nip-0a"]\n');
+      final (c, notices) = await load(
+        '[server]\nexperimental = ["NIP-0A", "0a", "nip-0a"]\n',
+      );
       expect(c.experimentalNips, {'0A'});
       expect(notices, isEmpty);
       final (c2, _) = await load('[servidor]\nexperimentales = ["nip-0a"]\n');
@@ -69,7 +79,8 @@ void main() {
 
     test('unknown ones warn and do not break', () async {
       final (c, notices) = await load(
-          '[server]\nexperimental = ["nip-0a", "nip-falso", "??"]\n');
+        '[server]\nexperimental = ["nip-0a", "nip-falso", "??"]\n',
+      );
       expect(c.experimentalNips, {'0A'});
       expect(notices.length, 2);
       expect(notices.join(), contains('nip-falso'));
@@ -91,15 +102,21 @@ void main() {
 
   group('_write DNS packet', () {
     test('round trip', () {
-      final dns = buildPakrrDnsPacket(
-          ['wss://relay.example.com/', 'wss://otro.example.com/nostr']);
-      expect(pakrrWriteRelays(dns),
-          ['wss://relay.example.com/', 'wss://otro.example.com/nostr']);
+      final dns = buildPakrrDnsPacket([
+        'wss://relay.example.com/',
+        'wss://otro.example.com/nostr',
+      ]);
+      expect(pakrrWriteRelays(dns), [
+        'wss://relay.example.com/',
+        'wss://otro.example.com/nostr',
+      ]);
     });
 
     test('without _write or bad URL: invalid', () {
-      expect(pakrrWriteRelays(buildPakrrDnsPacket(['https://x.example.com'])),
-          isNull);
+      expect(
+        pakrrWriteRelays(buildPakrrDnsPacket(['https://x.example.com'])),
+        isNull,
+      );
       expect(pakrrWriteRelays([1, 2, 3]), isNull);
     });
   });
@@ -114,15 +131,18 @@ void main() {
       expect((info['supported_nips'] as List).length, 86);
       final c = await r.connect();
       final ok = await publish(
-          c, _envelope(NostrKeys.generate(), ['wss://relay.example.com/']));
+        c,
+        _envelope(NostrKeys.generate(), ['wss://relay.example.com/']),
+      );
       expect(ok[2], isFalse);
       expect(ok[3], contains('experimental'));
       await c.ws.close();
     });
 
     test('with flag: declares, accepts 20007 and serves gateway', () async {
-      final r =
-          await start(config: const RelayConfig(experimentalNips: {'0A'}));
+      final r = await start(
+        config: const RelayConfig(experimentalNips: {'0A'}),
+      );
       addTearDown(r.close);
       final info = await r.info11();
       expect(info['supported_nip_extensions'], contains('0A'));
@@ -130,16 +150,19 @@ void main() {
 
       final keys = NostrKeys.generate();
       final c = await r.connect();
-      final ok =
-          await publish(c, _envelope(keys, ['wss://relay.example.com/']));
+      final ok = await publish(
+        c,
+        _envelope(keys, ['wss://relay.example.com/']),
+      );
       expect(ok[2], isTrue, reason: '$ok');
       await c.ws.close();
 
       // Gateway GET returns the stored packet.
       final npub = encodeNpub(keys.publicKey);
       final client = HttpClient();
-      var req =
-          await client.getUrl(Uri.parse('http://127.0.0.1:${r.port}/$npub'));
+      var req = await client.getUrl(
+        Uri.parse('http://127.0.0.1:${r.port}/$npub'),
+      );
       var resp = await req.close();
       expect(resp.statusCode, 200);
       final body = await resp.fold<List<int>>([], (a, b) => a..addAll(b));
@@ -148,8 +171,9 @@ void main() {
       // Newer PUT replaces; old PUT gives 409; bad
       // signature gives 400.
       final nowUs = DateTime.now().microsecondsSinceEpoch;
-      final fresh =
-          _payload(keys, ['wss://nuevo.example.com/'], nowUs + 1000000);
+      final fresh = _payload(keys, [
+        'wss://nuevo.example.com/',
+      ], nowUs + 1000000);
       req = await client.putUrl(Uri.parse('http://127.0.0.1:${r.port}/$npub'));
       req.add(fresh);
       resp = await req.close();
@@ -180,22 +204,29 @@ void main() {
     });
 
     test('with flag: invalid 20007 is rejected', () async {
-      final r =
-          await start(config: const RelayConfig(experimentalNips: {'0A'}));
+      final r = await start(
+        config: const RelayConfig(experimentalNips: {'0A'}),
+      );
       addTearDown(r.close);
       final c = await r.connect();
       final keys = NostrKeys.generate();
-      final garbage = Event.create(keys,
-          kind: pakrrKind, content: base64Encode([1, 2, 3]));
+      final garbage = Event.create(
+        keys,
+        kind: pakrrKind,
+        content: base64Encode([1, 2, 3]),
+      );
       var ok = await publish(c, garbage);
       expect(ok[2], isFalse);
-      final withTags = Event.create(keys,
-          kind: pakrrKind,
-          content:
-              base64Encode(buildPakrrDnsPacket(['wss://relay.example.com/'])),
-          tags: [
-            ['t', 'x']
-          ]);
+      final withTags = Event.create(
+        keys,
+        kind: pakrrKind,
+        content: base64Encode(
+          buildPakrrDnsPacket(['wss://relay.example.com/']),
+        ),
+        tags: [
+          ['t', 'x'],
+        ],
+      );
       ok = await publish(c, withTags);
       expect(ok[2], isFalse);
       await c.ws.close();

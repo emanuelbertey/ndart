@@ -42,8 +42,7 @@ Point _pubPoint(String pubkeyHex, List<int> pub) {
 /// It is not a TOML key, not documented as a feature, and
 /// a normally built relay has it false and dead-code
 /// eliminated.
-const _benchSkipSignature =
-    bool.fromEnvironment('NDART_BENCH_SKIP_SIGNATURE');
+const _benchSkipSignature = bool.fromEnvironment('NDART_BENCH_SKIP_SIGNATURE');
 
 bool verifySignature(String pubkeyHex, List<int> message32, String sigHex) {
   if (_benchSkipSignature) return true;
@@ -63,8 +62,10 @@ bool verifySignature(String pubkeyHex, List<int> message32, String sigHex) {
     if (r >= p || s >= n) return false;
     final pubPoint = _pubPoint(pubkeyHex, pub);
     if (pubPoint == null) return false;
-    final e = toInt(taggedHash(
-            'BIP0340/challenge', [sig.sublist(0, 32), pub, message32])) %
+    final e =
+        toInt(
+          taggedHash('BIP0340/challenge', [sig.sublist(0, 32), pub, message32]),
+        ) %
         n;
     // R = s·G − e·P in a single pass (Shamir), no affine adds.
     final pointR = multiplyAndAdd(s, generator, (n - e) % n, pubPoint);

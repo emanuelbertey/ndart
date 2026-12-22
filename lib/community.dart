@@ -49,9 +49,9 @@ final _dimensions = RegExp(r'^[1-9][0-9]*x[1-9][0-9]*$');
 final _control = RegExp(r'[\x00-\x1f\x7f]');
 
 List<List<String>> _tags(Event event, String name) => [
-      for (final t in event.tags)
-        if (t.isNotEmpty && t[0] == name) t
-    ];
+  for (final t in event.tags)
+    if (t.isNotEmpty && t[0] == name) t,
+];
 
 bool _urlWithHost(String value, Set<String> schemes) {
   if (_control.hasMatch(value) || value.contains(' ')) return false;

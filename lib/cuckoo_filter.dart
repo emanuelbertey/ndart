@@ -33,8 +33,8 @@ class CuckooFilter {
   /// The table is a power-of-two number of 4-slot buckets
   /// of 2-byte fingerprints.
   CuckooFilter({required int bytesBudget})
-      : _buckets = _bucketsFor(bytesBudget),
-        _table = Uint16List(_bucketsFor(bytesBudget) * 4);
+    : _buckets = _bucketsFor(bytesBudget),
+      _table = Uint16List(_bucketsFor(bytesBudget) * 4);
 
   final int _buckets;
   final Uint16List _table;

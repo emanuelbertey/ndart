@@ -1,7 +1,7 @@
-/// Test of the Negentropy V1 core (NIP-77): vectors shared with
-/// the Python mirror (banco/negentropy_proto.py), parse errors and
-/// round-trip convergence between two instances, with exact have/need
-/// on both sides.
+// Test of the Negentropy V1 core (NIP-77): vectors shared with
+// the Python mirror (banco/negentropy_proto.py), parse errors and
+// round-trip convergence between two instances, with exact have/need
+// on both sides.
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -24,8 +24,9 @@ NegentropyRecord reg(int ts, Uint8List id) => NegentropyRecord(ts, id);
   List<String> needA,
   List<String> haveB,
   List<String> needB,
-  int rounds
-}) chat(Negentropy a, Negentropy b) {
+  int rounds,
+})
+chat(Negentropy a, Negentropy b) {
   final haveA = <String>[], needA = <String>[];
   final haveB = <String>[], needB = <String>[];
   var msg = a.initiate();
@@ -39,7 +40,7 @@ NegentropyRecord reg(int ts, Uint8List id) => NegentropyRecord(ts, id);
         needA: needA,
         haveB: haveB,
         needB: needB,
-        rounds: round
+        rounds: round,
       );
     }
     final ra = a.reconcile(rb.reply!);
@@ -51,7 +52,7 @@ NegentropyRecord reg(int ts, Uint8List id) => NegentropyRecord(ts, id);
         needA: needA,
         haveB: haveB,
         needB: needB,
-        rounds: round
+        rounds: round,
       );
     }
     msg = ra.reply!;
@@ -70,47 +71,68 @@ void main() {
     });
 
     test('fingerprint', () {
-      expect(bytesToHex(fingerprintNegentropy([])),
-          '7f9c9e31ac8256ca2f258583df262dbc');
-      expect(bytesToHex(fingerprintNegentropy([idByte(0)])),
-          '1fd4247443c9440cb3c48c2885193719');
       expect(
-          bytesToHex(fingerprintNegentropy([
-            Uint8List.fromList([1, ...List.filled(31, 0)])
-          ])),
-          '2e255099d6d6bee307c8e7075acc78f9');
+        bytesToHex(fingerprintNegentropy([])),
+        '7f9c9e31ac8256ca2f258583df262dbc',
+      );
+      expect(
+        bytesToHex(fingerprintNegentropy([idByte(0)])),
+        '1fd4247443c9440cb3c48c2885193719',
+      );
+      expect(
+        bytesToHex(
+          fingerprintNegentropy([
+            Uint8List.fromList([1, ...List.filled(31, 0)]),
+          ]),
+        ),
+        '2e255099d6d6bee307c8e7075acc78f9',
+      );
       // Carry between limbs and overflow mod 2^256 (addition in 32-bit
       // limbs, no BigInt): 0xff..ff + 0xff..ff and 0xff..ff + 1.
-      expect(bytesToHex(fingerprintNegentropy([idByte(0xff), idByte(0xff)])),
-          'c66ec0b91041dd7d6987a5478d39fdb0');
       expect(
-          bytesToHex(fingerprintNegentropy([
+        bytesToHex(fingerprintNegentropy([idByte(0xff), idByte(0xff)])),
+        'c66ec0b91041dd7d6987a5478d39fdb0',
+      );
+      expect(
+        bytesToHex(
+          fingerprintNegentropy([
             idByte(0xff),
-            Uint8List.fromList([1, ...List.filled(31, 0)])
-          ])),
-          '58cc2f44d3a27866874701fbad573da9');
+            Uint8List.fromList([1, ...List.filled(31, 0)]),
+          ]),
+        ),
+        '58cc2f44d3a27866874701fbad573da9',
+      );
       // Carry from the first limb to the second.
       expect(
-          bytesToHex(fingerprintNegentropy([
+        bytesToHex(
+          fingerprintNegentropy([
             Uint8List.fromList([0xff, 0xff, 0xff, 0xff, ...List.filled(28, 0)]),
-            Uint8List.fromList([1, ...List.filled(31, 0)])
-          ])),
-          'ddf955cbed76e6c89ac79ff572938d88');
+            Uint8List.fromList([1, ...List.filled(31, 0)]),
+          ]),
+        ),
+        'ddf955cbed76e6c89ac79ff572938d88',
+      );
     });
 
     test('initial message identical to the Python mirror', () {
-      expect(bytesToHex(Negentropy([]).initiate()),
-          '610000017f9c9e31ac8256ca2f258583df262dbc');
+      expect(
+        bytesToHex(Negentropy([]).initiate()),
+        '610000017f9c9e31ac8256ca2f258583df262dbc',
+      );
       final fixed = [
         reg(1000, idByte(0x11)),
         reg(1000, idByte(0x22)),
         reg(2000, idByte(0x33)),
       ];
-      expect(bytesToHex(Negentropy(fixed).initiate()),
-          '61000001269c730e8b5034c65f0d6f4ce45e4287');
+      expect(
+        bytesToHex(Negentropy(fixed).initiate()),
+        '61000001269c730e8b5034c65f0d6f4ce45e4287',
+      );
       // Input order does not matter: sorted inside.
-      expect(bytesToHex(Negentropy(fixed.reversed).initiate()),
-          '61000001269c730e8b5034c65f0d6f4ce45e4287');
+      expect(
+        bytesToHex(Negentropy(fixed.reversed).initiate()),
+        '61000001269c730e8b5034c65f0d6f4ce45e4287',
+      );
     });
 
     test('subrange fingerprint by prefix sums = direct fingerprint', () {
@@ -183,12 +205,15 @@ void main() {
           0x00,
           0x00,
           0x00,
-          0x00
+          0x00,
         ],
       ];
       for (final bad in testCases) {
-        expect(() => Negentropy([]).reconcile(bad), throwsFormatException,
-            reason: bytesToHex(bad));
+        expect(
+          () => Negentropy([]).reconcile(bad),
+          throwsFormatException,
+          reason: bytesToHex(bad),
+        );
       }
     });
 
@@ -203,13 +228,14 @@ void main() {
       // same id with another timestamp is another record.
       expect(Negentropy([reg(1, idByte(1)), reg(1, idByte(1))]).recordCount, 1);
       expect(
-          Negentropy([
-            reg(2, idByte(2)),
-            reg(1, idByte(1)),
-            reg(2, idByte(2)),
-            reg(3, idByte(1)),
-          ]).recordCount,
-          3);
+        Negentropy([
+          reg(2, idByte(2)),
+          reg(1, idByte(1)),
+          reg(2, idByte(2)),
+          reg(3, idByte(1)),
+        ]).recordCount,
+        3,
+      );
     });
   });
 
@@ -230,10 +256,16 @@ void main() {
     });
 
     test('differ little: both learn exact have/need', () {
-      final a = Negentropy(
-          [reg(100, idByte(1)), reg(200, idByte(2)), reg(300, idByte(3))]);
-      final b = Negentropy(
-          [reg(100, idByte(1)), reg(200, idByte(9)), reg(400, idByte(4))]);
+      final a = Negentropy([
+        reg(100, idByte(1)),
+        reg(200, idByte(2)),
+        reg(300, idByte(3)),
+      ]);
+      final b = Negentropy([
+        reg(100, idByte(1)),
+        reg(200, idByte(9)),
+        reg(400, idByte(4)),
+      ]);
       final r = chat(a, b);
       expect(r.haveA.toSet(), {bytesToHex(idByte(2)), bytesToHex(idByte(3))});
       expect(r.needA.toSet(), {bytesToHex(idByte(4)), bytesToHex(idByte(9))});
@@ -245,15 +277,15 @@ void main() {
       final rng = Random(42);
       final universe = [
         for (var i = 0; i < 600; i++)
-          reg([1000, 1000, 2000, 3000, 5000][rng.nextInt(5)], idSeed(i))
+          reg([1000, 1000, 2000, 3000, 5000][rng.nextInt(5)], idSeed(i)),
       ];
       final setA = [
         for (final r in universe)
-          if (rng.nextDouble() < 0.7) r
+          if (rng.nextDouble() < 0.7) r,
       ];
       final setB = [
         for (final r in universe)
-          if (rng.nextDouble() < 0.7) r
+          if (rng.nextDouble() < 0.7) r,
       ];
       final idsA = setA.map((r) => bytesToHex(r.id)).toSet();
       final idsB = setB.map((r) => bytesToHex(r.id)).toSet();
@@ -282,9 +314,7 @@ void main() {
     });
 
     test('empty against many, in both directions', () {
-      final many = [
-        for (var i = 0; i < 300; i++) reg(1000 + i, idSeed(i))
-      ];
+      final many = [for (var i = 0; i < 300; i++) reg(1000 + i, idSeed(i))];
       final ids = many.map((r) => bytesToHex(r.id)).toSet();
 
       var r = chat(Negentropy([]), Negentropy(many));
@@ -307,9 +337,9 @@ void main() {
           Uint8List.fromList([...List.filled(8, 1), ...List.filled(24, rest)]);
       final a = withPrefix(2), b = withPrefix(3), c = withPrefix(4);
       Uint8List idList(List<Uint8List> ids) => Uint8List.fromList([
-            0x61, 0, 0, 2, ids.length, // infinite bound, IdList
-            for (final id in ids) ...id,
-          ]);
+        0x61, 0, 0, 2, ids.length, // infinite bound, IdList
+        for (final id in ids) ...id,
+      ]);
       // Own duplicate with another timestamp: have brings it
       // per record if missing, and does not break set equality.
       final neg = Negentropy([reg(100, a), reg(101, a), reg(102, b)]);
@@ -317,8 +347,11 @@ void main() {
       expect(r.have, isEmpty);
       expect(r.need.map(bytesToHex), [bytesToHex(c)]);
 
-      final equal = Negentropy([reg(100, a), reg(101, a), reg(102, b)])
-          .reconcile(idList([b, a]));
+      final equal = Negentropy([
+        reg(100, a),
+        reg(101, a),
+        reg(102, b),
+      ]).reconcile(idList([b, a]));
       expect(equal.have, isEmpty);
       expect(equal.need, isEmpty);
       expect(equal.reply, [0x61, 0, 0, 0]); // Skip
@@ -326,9 +359,7 @@ void main() {
 
     test('large disjoint', () {
       final setA = [for (var i = 0; i < 400; i++) reg(1000 + i, idSeed(i))];
-      final setB = [
-        for (var i = 400; i < 800; i++) reg(1000 + i, idSeed(i))
-      ];
+      final setB = [for (var i = 400; i < 800; i++) reg(1000 + i, idSeed(i))];
       final r = chat(Negentropy(setA), Negentropy(setB));
       expect(r.haveA.toSet(), setA.map((e) => bytesToHex(e.id)).toSet());
       expect(r.needA.toSet(), setB.map((e) => bytesToHex(e.id)).toSet());

@@ -92,14 +92,14 @@ class Event {
 
   /// The event as a JSON-ready map, in NIP-01 wire format.
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'pubkey': pubkey,
-        'created_at': createdAt,
-        'kind': kind,
-        'tags': tags,
-        'content': content,
-        'sig': sig,
-      };
+    'id': id,
+    'pubkey': pubkey,
+    'created_at': createdAt,
+    'kind': kind,
+    'tags': tags,
+    'content': content,
+    'sig': sig,
+  };
 
   /// The event as UTF-8 JSON bytes, byte for byte
   /// `utf8.encode(jsonEncode(toJson()))`, written straight
@@ -208,8 +208,11 @@ class Event {
       final createdAt = j['created_at'] as int;
       final kind = j['kind'] as int;
       final rawTags = j['tags'] as List;
-      final tags =
-          List<List<String>>.filled(rawTags.length, const [], growable: true);
+      final tags = List<List<String>>.filled(
+        rawTags.length,
+        const [],
+        growable: true,
+      );
       for (var i = 0; i < rawTags.length; i++) {
         final t = rawTags[i] as List;
         final copy = List<String>.filled(t.length, '', growable: true);
@@ -270,14 +273,16 @@ class Event {
     if (!special) {
       b.write(s);
     } else {
-      b.write(s
-          .replaceAll(r'\', r'\\')
-          .replaceAll('"', r'\"')
-          .replaceAll('\n', r'\n')
-          .replaceAll('\r', r'\r')
-          .replaceAll('\t', r'\t')
-          .replaceAll('\b', r'\b')
-          .replaceAll('\f', r'\f'));
+      b.write(
+        s
+            .replaceAll(r'\', r'\\')
+            .replaceAll('"', r'\"')
+            .replaceAll('\n', r'\n')
+            .replaceAll('\r', r'\r')
+            .replaceAll('\t', r'\t')
+            .replaceAll('\b', r'\b')
+            .replaceAll('\f', r'\f'),
+      );
     }
     b.write('"');
   }
@@ -285,8 +290,13 @@ class Event {
   /// The exact NIP-01 serialization that gets hashed into
   /// the event id: a JSON array starting with `0`, using
   /// the minimal escaping NIP-01 mandates.
-  static String serialize(String pubkey, int createdAt, int kind,
-      List<List<String>> tags, String content) {
+  static String serialize(
+    String pubkey,
+    int createdAt,
+    int kind,
+    List<List<String>> tags,
+    String content,
+  ) {
     final b = StringBuffer('[0,');
     _escapeInto(b, pubkey);
     b.write(',$createdAt,$kind,[');
@@ -321,8 +331,13 @@ class Event {
   /// `utf8.encode(serialize(...))`, including the NIP-01
   /// escapes, verbatim controls and U+FFFD for a lone
   /// surrogate (test in test/nip01_test.dart).
-  static String computeId(String pubkey, int createdAt, int kind,
-      List<List<String>> tags, String content) {
+  static String computeId(
+    String pubkey,
+    int createdAt,
+    int kind,
+    List<List<String>> tags,
+    String content,
+  ) {
     var capacity = 96 + content.length;
     for (final t in tags) {
       for (final v in t) {

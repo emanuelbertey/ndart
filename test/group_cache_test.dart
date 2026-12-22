@@ -1,9 +1,9 @@
-/// LRU caps of the GLOBAL group cache (banco/bench_cache_grupos.dart):
-/// fake `h` ids and new authenticated sets cannot grow memory
-/// without limit — not even by multiplying sessions, the cap is
-/// one per store and scales with RELAY_RAM_MB — and evicting
-/// does not break the real state: the private group is rebuilt
-/// from SQLite when it comes back.
+// LRU caps of the GLOBAL group cache (banco/bench_cache_grupos.dart):
+// fake `h` ids and new authenticated sets cannot grow memory
+// without limit — not even by multiplying sessions, the cap is
+// one per store and scales with RELAY_RAM_MB — and evicting
+// does not break the real state: the private group is rebuilt
+// from SQLite when it comes back.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -38,19 +38,21 @@ void main() {
     final other = Session(store, verificationWorkers: 0, config: config);
     expect(identical(other.globalGroupCache, session.globalGroupCache), isTrue);
     final admin = hexOf('admin');
-    store.save(Event(
-      id: hexOf('create-group'),
-      pubkey: admin,
-      createdAt: 1700000000,
-      kind: 9007,
-      tags: const [
-        ['h', 'club'],
-        ['private'],
-        ['hidden'],
-      ],
-      content: '',
-      sig: hexOf('sig') + hexOf('sig2'),
-    ));
+    store.save(
+      Event(
+        id: hexOf('create-group'),
+        pubkey: admin,
+        createdAt: 1700000000,
+        kind: 9007,
+        tags: const [
+          ['h', 'club'],
+          ['private'],
+          ['hidden'],
+        ],
+        content: '',
+        sig: hexOf('sig') + hexOf('sig2'),
+      ),
+    );
     expect(groupState(session, 'club')?.isPrivate, isTrue);
     expect(hiddenGroups(session, const {}).messages, {'club'});
 
@@ -60,14 +62,18 @@ void main() {
       // Alternating sessions: the global budget caps the same.
       expect(groupState(i.isEven ? session : other, 'fake-$i'), isNull);
     }
-    expect(session.groupCache.bytes,
-        lessThanOrEqualTo(config.groupBytes * 3 ~/ 4));
+    expect(
+      session.groupCache.bytes,
+      lessThanOrEqualTo(config.groupBytes * 3 ~/ 4),
+    );
     expect(session.groupCache.length, lessThan(20000));
     for (var i = 0; i < 5000; i++) {
       expect(hiddenGroups(other, {hexOf('user-$i')}).messages, {'club'});
     }
-    expect(session.globalGroupCache.hidden.bytes,
-        lessThanOrEqualTo(config.groupBytes ~/ 4));
+    expect(
+      session.globalGroupCache.hidden.bytes,
+      lessThanOrEqualTo(config.groupBytes ~/ 4),
+    );
 
     // After eviction, the real group rebuilds the same and the
     // member keeps seeing what anonymous does not.

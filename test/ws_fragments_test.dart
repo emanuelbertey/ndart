@@ -19,8 +19,13 @@ import 'package:test/test.dart';
 import 'relay_helper.dart';
 
 /// Client frame (masked unless asked otherwise).
-Uint8List frame(bool end, int opcode, List<int> payload,
-    {bool mask = true, int? declaredLength}) {
+Uint8List frame(
+  bool end,
+  int opcode,
+  List<int> payload, {
+  bool mask = true,
+  int? declaredLength,
+}) {
   final maskBytes = [1, 2, 3, 4];
   final length = declaredLength ?? payload.length;
   final output = BytesBuilder()..addByte((end ? 0x80 : 0) | opcode);
@@ -55,13 +60,17 @@ class Raw {
   Uint8List _rest;
   final _waits = <Completer<void>>[];
 
-  static Future<Raw> connect(int port,
-      {List<int> afterHandshake = const []}) async {
+  static Future<Raw> connect(
+    int port, {
+    List<int> afterHandshake = const [],
+  }) async {
     final socket = await Socket.connect('127.0.0.1', port);
     final key = base64Encode(List.generate(16, (i) => i));
-    socket.write('GET / HTTP/1.1\r\nHost: 127.0.0.1:$port\r\n'
-        'Upgrade: websocket\r\nConnection: Upgrade\r\n'
-        'Sec-WebSocket-Key: $key\r\nSec-WebSocket-Version: 13\r\n\r\n');
+    socket.write(
+      'GET / HTTP/1.1\r\nHost: 127.0.0.1:$port\r\n'
+      'Upgrade: websocket\r\nConnection: Upgrade\r\n'
+      'Sec-WebSocket-Key: $key\r\nSec-WebSocket-Version: 13\r\n\r\n',
+    );
     if (afterHandshake.isNotEmpty) socket.add(afterHandshake);
     final raw = Raw(socket, Uint8List(0));
     socket.listen((data) {
@@ -126,8 +135,9 @@ class Raw {
 void main() {
   // Small maxMessage: the assembled bytes cap is 3x.
   late RelayTest rt;
-  setUp(() async =>
-      rt = await start(config: const RelayConfig(maxMessage: 1024)));
+  setUp(
+    () async => rt = await start(config: const RelayConfig(maxMessage: 1024)),
+  );
   tearDown(() => rt.close());
 
   test('legitimate fragmented message is assembled and answered', () async {
@@ -145,8 +155,7 @@ void main() {
 
   test('handshake and first frame in the same send are not lost', () async {
     final req = utf8.encode('["REQ","s1",{"kinds":[1]}]');
-    final raw =
-        await Raw.connect(rt.port, afterHandshake: frame(true, 1, req));
+    final raw = await Raw.connect(rt.port, afterHandshake: frame(true, 1, req));
     final (opcode, payload) = await raw.nextFrame();
     expect(opcode, 1);
     expect(jsonDecode(utf8.decode(payload))[0], 'EOSE');
@@ -185,19 +194,22 @@ void main() {
       'vivo',
       {
         'kinds': [1],
-        'limit': 1
-      }
+        'limit': 1,
+      },
     ]);
     expect((await client.next())[0], 'EOSE');
     await client.ws.close();
   });
 
-  test('single frame with giant declared length: 1009 without payload', () async {
-    final raw = await Raw.connect(rt.port);
-    raw.socket.add(frame(true, 1, const [0x61], declaredLength: 1 << 30));
-    expect(await raw.codeClose(), 1009);
-    raw.socket.destroy();
-  });
+  test(
+    'single frame with giant declared length: 1009 without payload',
+    () async {
+      final raw = await Raw.connect(rt.port);
+      raw.socket.add(frame(true, 1, const [0x61], declaredLength: 1 << 30));
+      expect(await raw.codeClose(), 1009);
+      raw.socket.destroy();
+    },
+  );
 
   test('frame without mask: close 1002', () async {
     final raw = await Raw.connect(rt.port);
@@ -246,8 +258,8 @@ void main() {
       'vivo',
       {
         'kinds': [1],
-        'limit': 1
-      }
+        'limit': 1,
+      },
     ]);
     expect((await client.next())[0], 'EOSE');
     await client.ws.close();
@@ -258,8 +270,7 @@ void main() {
     // consumption quadratic (bench_goteo_ws.py: 96 KiB 1 byte
     // at a time, 34.6 s stall). Large cap so the 40,000-byte
     // frame gets in and gathers thousands of chunks.
-    final large =
-        await start(config: const RelayConfig(maxMessage: 131072));
+    final large = await start(config: const RelayConfig(maxMessage: 131072));
     try {
       final raw = await Raw.connect(large.port);
       final data = frame(true, 1, List.filled(40000, 0x61));
@@ -287,8 +298,10 @@ void main() {
     // 4 and 8.
     final raw = await Raw.connect(rt.port);
     for (final length in [...List.generate(21, (i) => i), 60, 61]) {
-      final type =
-          List.generate(length, (i) => String.fromCharCode(97 + i % 26)).join();
+      final type = List.generate(
+        length,
+        (i) => String.fromCharCode(97 + i % 26),
+      ).join();
       raw.socket.add(frame(true, 1, utf8.encode('["$type"]')));
       final (opcode, payload) = await raw.nextFrame();
       expect(opcode, 1, reason: 'length $length');
@@ -300,16 +313,21 @@ void main() {
     // Large length: a signed EVENT with 5,001-character
     // pattern content only gives OK if every unmasked byte
     // is exact (the hash covers all content).
-    final large =
-        await start(config: const RelayConfig(maxMessage: 131072));
+    final large = await start(config: const RelayConfig(maxMessage: 131072));
     try {
       final rawLarge = await Raw.connect(large.port);
-      final content =
-          List.generate(5001, (i) => String.fromCharCode(97 + i % 26)).join();
-      final event =
-          Event.create(NostrKeys.generate(), kind: 1, content: content);
+      final content = List.generate(
+        5001,
+        (i) => String.fromCharCode(97 + i % 26),
+      ).join();
+      final event = Event.create(
+        NostrKeys.generate(),
+        kind: 1,
+        content: content,
+      );
       rawLarge.socket.add(
-          frame(true, 1, utf8.encode(jsonEncode(['EVENT', event.toJson()]))));
+        frame(true, 1, utf8.encode(jsonEncode(['EVENT', event.toJson()]))),
+      );
       final (opcode, payload) = await rawLarge.nextFrame();
       expect(opcode, 1);
       final ok = jsonDecode(utf8.decode(payload)) as List;
@@ -332,8 +350,8 @@ void main() {
       'REQ',
       's1',
       {
-        'kinds': [1]
-      }
+        'kinds': [1],
+      },
     ]);
     expect((await client.next())[0], 'EOSE');
     await client.ws.close();

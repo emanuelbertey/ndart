@@ -1,13 +1,13 @@
-/// NIP-55: Android client signer. get_public_key with
-/// permissions, sign_event (result=signature + signed event),
-/// nip44 round trip between signers, nip04 and zap with anon
-/// without faking (UnsupportedError), user rejection distinct
-/// from signer failure, Content Resolver only with remembered
-/// permission (null = fall to the Intent, rejected column = do not
-/// fall), web URL with callbackUrl and gzip Signer1. Over
-/// WebSocket: the note signed by the signer gets in, is
-/// broadcast and downloaded by REQ; the relay never sees the private key.
-/// NIP-11 declares 55.
+// NIP-55: Android client signer. get_public_key with
+// permissions, sign_event (result=signature + signed event),
+// nip44 round trip between signers, nip04 and zap with anon
+// without faking (UnsupportedError), user rejection distinct
+// from signer failure, Content Resolver only with remembered
+// permission (null = fall to the Intent, rejected column = do not
+// fall), web URL with callbackUrl and gzip Signer1. Over
+// WebSocket: the note signed by the signer gets in, is
+// broadcast and downloaded by REQ; the relay never sees the private key.
+// NIP-11 declares 55.
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -20,47 +20,57 @@ import 'relay_helper.dart';
 void main() {
   final keysAna = NostrKeys.generate();
   final ana = LocalAndroidSigner(keysAna, package: 'com.example.signer');
-  final beto =
-      LocalAndroidSigner(NostrKeys.generate(), package: 'com.example.signer');
+  final beto = LocalAndroidSigner(
+    NostrKeys.generate(),
+    package: 'com.example.signer',
+  );
 
   String eventJson(int kind, String content) => jsonEncode({
-        'created_at': 1700000000,
-        'kind': kind,
-        'tags': [
-          ['t', 'nip55']
-        ],
-        'content': content,
-      });
+    'created_at': 1700000000,
+    'kind': kind,
+    'tags': [
+      ['t', 'nip55'],
+    ],
+    'content': content,
+  });
 
   test('get_public_key, sign_event and nip44 between signers', () {
     final permissions = [
       Nip55Permission(Nip55Method.signEvent, kind: 22242),
       Nip55Permission(Nip55Method.nip44Decrypt),
     ];
-    expect([
-      for (final p in permissions) p.toJson()
-    ], [
-      {'type': 'sign_event', 'kind': 22242},
-      {'type': 'nip44_decrypt'},
-    ]);
-    expect(Nip55Permission.fromJson({'type': 'sign_event', 'kind': 22242}),
-        permissions.first);
-    expect(() => Nip55Permission(Nip55Method.nip44Decrypt, kind: 1),
-        throwsArgumentError);
+    expect(
+      [for (final p in permissions) p.toJson()],
+      [
+        {'type': 'sign_event', 'kind': 22242},
+        {'type': 'nip44_decrypt'},
+      ],
+    );
+    expect(
+      Nip55Permission.fromJson({'type': 'sign_event', 'kind': 22242}),
+      permissions.first,
+    );
+    expect(
+      () => Nip55Permission(Nip55Method.nip44Decrypt, kind: 1),
+      throwsArgumentError,
+    );
 
     final connection = ana.serve(
-        Nip55Request(method: Nip55Method.getPublicKey, permissions: permissions));
+      Nip55Request(method: Nip55Method.getPublicKey, permissions: permissions),
+    );
     expect(connection.result, keysAna.publicKey);
     expect(connection.result, matches(RegExp(r'^[0-9a-f]{64}$')));
     expect(connection.package, 'com.example.signer');
     expect(connection.rejected, isFalse);
 
-    final signature = ana.serve(Nip55Request(
-      method: Nip55Method.signEvent,
-      payload: eventJson(1, 'firmado por el firmante'),
-      currentUser: ana.userPubkey,
-      id: 'pedido-1',
-    ));
+    final signature = ana.serve(
+      Nip55Request(
+        method: Nip55Method.signEvent,
+        payload: eventJson(1, 'firmado por el firmante'),
+        currentUser: ana.userPubkey,
+        id: 'pedido-1',
+      ),
+    );
     expect(signature.id, 'pedido-1');
     expect(signature.result, matches(RegExp(r'^[0-9a-f]{128}$')));
     final signed = Event.fromJson(jsonDecode(signature.event!))!;
@@ -68,95 +78,124 @@ void main() {
     expect(signed.sig, signature.result);
     expect(signed.validate(), isNull);
 
-    final encrypted = ana.serve(Nip55Request(
+    final encrypted = ana.serve(
+      Nip55Request(
         method: Nip55Method.nip44Encrypt,
         payload: 'secreto del firmante',
         pubkey: beto.userPubkey,
-        currentUser: ana.userPubkey));
+        currentUser: ana.userPubkey,
+      ),
+    );
     expect(encrypted.result, isNot(contains('secreto')));
-    final clear = beto.serve(Nip55Request(
+    final clear = beto.serve(
+      Nip55Request(
         method: Nip55Method.nip44Decrypt,
         payload: encrypted.result!,
         pubkey: ana.userPubkey,
-        currentUser: beto.userPubkey));
+        currentUser: beto.userPubkey,
+      ),
+    );
     expect(clear.result, 'secreto del firmante');
 
     // nip04 is not faked and neither is zap with anon; public
     // zap without anon comes back as is.
     expect(
-        () => ana.serve(Nip55Request(
-            method: Nip55Method.nip04Encrypt,
-            payload: 'x',
-            pubkey: beto.userPubkey)),
-        throwsUnsupportedError);
+      () => ana.serve(
+        Nip55Request(
+          method: Nip55Method.nip04Encrypt,
+          payload: 'x',
+          pubkey: beto.userPubkey,
+        ),
+      ),
+      throwsUnsupportedError,
+    );
     final zapPublic = jsonEncode({
       'kind': 9735,
       'tags': [
-        ['p', ana.userPubkey]
+        ['p', ana.userPubkey],
       ],
       'content': '',
     });
     expect(
-        ana
-            .serve(Nip55Request(
-                method: Nip55Method.decryptZapEvent, payload: zapPublic))
-            .result,
-        zapPublic);
+      ana
+          .serve(
+            Nip55Request(
+              method: Nip55Method.decryptZapEvent,
+              payload: zapPublic,
+            ),
+          )
+          .result,
+      zapPublic,
+    );
     final zapAnon = jsonEncode({
       'kind': 9735,
       'tags': [
-        ['anon', 'cifrado']
+        ['anon', 'cifrado'],
       ],
       'content': '',
     });
     expect(
-        () => ana.serve(Nip55Request(
-            method: Nip55Method.decryptZapEvent, payload: zapAnon)),
-        throwsUnsupportedError);
+      () => ana.serve(
+        Nip55Request(method: Nip55Method.decryptZapEvent, payload: zapAnon),
+      ),
+      throwsUnsupportedError,
+    );
   });
 
   test('rejection, failure and request validation', () {
     final request = Nip55Request(
-        method: Nip55Method.signEvent,
-        payload: eventJson(1, 'no'),
-        id: 'pedido-2');
+      method: Nip55Method.signEvent,
+      payload: eventJson(1, 'no'),
+      id: 'pedido-2',
+    );
     final rejected = ana.serve(request, approved: false);
     expect(rejected.rejected, isTrue);
     expect(rejected.result, isNull);
     // Foreign current_user: that user is not in the signer.
     expect(
-        ana
-            .serve(Nip55Request(
-                method: Nip55Method.signEvent,
-                payload: eventJson(1, 'ajeno'),
-                currentUser: beto.userPubkey))
-            .rejected,
-        isTrue);
+      ana
+          .serve(
+            Nip55Request(
+              method: Nip55Method.signEvent,
+              payload: eventJson(1, 'ajeno'),
+              currentUser: beto.userPubkey,
+            ),
+          )
+          .rejected,
+      isTrue,
+    );
 
     // Return Intent: RESULT_OK + rejected is rejection;
     // another resultCode is signer failure, not rejection.
-    final fromIntent =
-        Nip55Result.fromIntent(Nip55Result.resultOk, rejected.toExtras());
+    final fromIntent = Nip55Result.fromIntent(
+      Nip55Result.resultOk,
+      rejected.toExtras(),
+    );
     expect(fromIntent.rejected, isTrue);
     expect(fromIntent.id, 'pedido-2');
     expect(() => Nip55Result.fromIntent(0, const {}), throwsStateError);
 
     // Requests outside the method table are not served.
     expect(
-        () => Nip55Request(method: Nip55Method.getPublicKey, payload: 'sobra'),
-        throwsArgumentError);
+      () => Nip55Request(method: Nip55Method.getPublicKey, payload: 'sobra'),
+      throwsArgumentError,
+    );
     expect(
-        () => Nip55Request(
-            method: Nip55Method.nip44Encrypt, payload: 'sin pubkey'),
-        throwsArgumentError);
+      () =>
+          Nip55Request(method: Nip55Method.nip44Encrypt, payload: 'sin pubkey'),
+      throwsArgumentError,
+    );
     expect(
-        () => Nip55Request(method: Nip55Method.signEvent, payload: 'no-json'),
-        throwsFormatException);
+      () => Nip55Request(method: Nip55Method.signEvent, payload: 'no-json'),
+      throwsFormatException,
+    );
     expect(
-        () => Nip55Request(
-            method: Nip55Method.signEvent,
-            payload: eventJson(65536, 'kind fuera')),
-        throwsArgumentError);
+      () => Nip55Request(
+        method: Nip55Method.signEvent,
+        payload: eventJson(65536, 'kind fuera'),
+      ),
+      throwsArgumentError,
+    );
     expect(() => Nip55Method.fromName('borrar_todo'), throwsFormatException);
   });
 
@@ -176,8 +215,10 @@ void main() {
       'current_user': ana.userPubkey,
     });
     // Without package only get_public_key (not known yet).
-    expect(nip55Intent(Nip55Request(method: Nip55Method.getPublicKey)).package,
-        isNull);
+    expect(
+      nip55Intent(Nip55Request(method: Nip55Method.getPublicKey)).package,
+      isNull,
+    );
     expect(() => nip55Intent(request), throwsArgumentError);
 
     final cr = nip55ContentResolver(request, 'com.example.signer');
@@ -188,15 +229,17 @@ void main() {
     // Intent); with permission per kind answers only that kind;
     // with remembered rejection rejected column (do not fall).
     expect(ana.serveContentResolver(request), isNull);
-    ana.rememberedPermissions
-        .add(Nip55Permission(Nip55Method.signEvent, kind: 22242));
+    ana.rememberedPermissions.add(
+      Nip55Permission(Nip55Method.signEvent, kind: 22242),
+    );
     final columns = ana.serveContentResolver(request)!;
     expect(columns['result'], matches(RegExp(r'^[0-9a-f]{128}$')));
     expect(columns['event'], isNotNull);
     final otherKind = Nip55Request(
-        method: Nip55Method.signEvent,
-        payload: eventJson(1, 'otro kind'),
-        currentUser: ana.userPubkey);
+      method: Nip55Method.signEvent,
+      payload: eventJson(1, 'otro kind'),
+      currentUser: ana.userPubkey,
+    );
     expect(ana.serveContentResolver(otherKind), isNull);
     ana.rememberedRejections.add(Nip55Permission(Nip55Method.signEvent));
     expect(ana.serveContentResolver(otherKind), {'rejected': 'true'});
@@ -206,8 +249,9 @@ void main() {
     // Web: URL with ejemplo.com callbackUrl and back.
     final url = nip55WebUrl(
       Nip55Request(
-          method: Nip55Method.signEvent,
-          payload: eventJson(1, 'desde la web')),
+        method: Nip55Method.signEvent,
+        payload: eventJson(1, 'desde la web'),
+      ),
       callbackUrl: 'https://example.com/?event=',
       returnType: 'signature',
     );
@@ -220,7 +264,9 @@ void main() {
     expect(lap.returnType, 'signature');
     expect(lap.compressionType, 'none');
     expect(
-        () => parseNip55WebUrl('https://example.com/'), throwsFormatException);
+      () => parseNip55WebUrl('https://example.com/'),
+      throwsFormatException,
+    );
 
     // gzip Signer1 round trip; without prefix is not accepted.
     final compressed = compressNip55Event(request.payload);
@@ -247,24 +293,26 @@ void main() {
       'REQ',
       'vivo',
       {
-        'kinds': [1]
-      }
+        'kinds': [1],
+      },
     ]);
     expect((await reader.next())[0], 'EOSE');
 
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final signature = ana.serve(Nip55Request(
-      method: Nip55Method.signEvent,
-      payload: jsonEncode({
-        'created_at': now,
-        'kind': 1,
-        'tags': [
-          ['t', 'nip55']
-        ],
-        'content': 'firmado sin mostrar la privada',
-      }),
-      currentUser: ana.userPubkey,
-    ));
+    final signature = ana.serve(
+      Nip55Request(
+        method: Nip55Method.signEvent,
+        payload: jsonEncode({
+          'created_at': now,
+          'kind': 1,
+          'tags': [
+            ['t', 'nip55'],
+          ],
+          'content': 'firmado sin mostrar la privada',
+        }),
+        currentUser: ana.userPubkey,
+      ),
+    );
     final note = Event.fromJson(jsonDecode(signature.event!))!;
     final ok = await publish(author, note);
     expect(ok[2], isTrue, reason: '$ok');

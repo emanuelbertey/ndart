@@ -1,9 +1,9 @@
-/// Amortized pruning of HTTP buckets per IP: past 4,096 IPs
-/// every request scanned the whole map looking for inactive ones, and
-/// rotating IPs (banco/bench_http_ips.py) that O(n) scan per
-/// GET competed with honest REQs on the main thread.
-/// Now it scans at most once per second; pruning late
-/// does not change decisions (refilled bucket = new bucket).
+// Amortized pruning of HTTP buckets per IP: past 4,096 IPs
+// every request scanned the whole map looking for inactive ones, and
+// rotating IPs (banco/bench_http_ips.py) that O(n) scan per
+// GET competed with honest REQs on the main thread.
+// Now it scans at most once per second; pruning late
+// does not change decisions (refilled bucket = new bucket).
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -20,8 +20,12 @@ void main() {
     // pruning ran mid-fill and deleted the first ones
     // (1,764-4,086 remained, not >4,096). With 2 s the fill
     // goes in whole and the final pruning only waits that long.
-    final session = Session(store,
-        verificationWorkers: 0, httpBurst: 2, httpPerSecond: 1);
+    final session = Session(
+      store,
+      verificationWorkers: 0,
+      httpBurst: 2,
+      httpPerSecond: 1,
+    );
     for (var i = 0; i < 5000; i++) {
       expect(session.allowHttp('10.${i >> 8}.${i & 255}.1'), isTrue);
     }

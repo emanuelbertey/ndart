@@ -22,8 +22,12 @@ import 'relay_config.dart';
 /// [db] must already be open and migrated; [dbPath] is
 /// only used to report the file size before and after.
 /// [log] receives the console lines (stdout by default).
-void runStartupVacuum(Database db, RelayConfig config, String dbPath,
-    {void Function(String)? log}) {
+void runStartupVacuum(
+  Database db,
+  RelayConfig config,
+  String dbPath, {
+  void Function(String)? log,
+}) {
   if (!config.databaseVacuum) return;
   final say = log ?? print;
   final before = _fileSize(dbPath);
@@ -33,31 +37,39 @@ void runStartupVacuum(Database db, RelayConfig config, String dbPath,
     // first; truncate it so the size report is real.
     db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
   } catch (e) {
-    say('warning: VACUUM failed ($e); [database] vacuum stays '
-        'true so the next start retries it');
+    say(
+      'warning: VACUUM failed ($e); [database] vacuum stays '
+      'true so the next start retries it',
+    );
     return;
   }
   final after = _fileSize(dbPath);
   say('vacuum: database rebuilt, $before -> $after bytes');
   final toml = config.sourcePath;
   if (toml == null) {
-    say('warning: vacuum done but no relay.toml to update; '
-        'set [database] vacuum = false by hand or it runs '
-        'again on the next start');
+    say(
+      'warning: vacuum done but no relay.toml to update; '
+      'set [database] vacuum = false by hand or it runs '
+      'again on the next start',
+    );
     return;
   }
   try {
     if (rewriteVacuumFlag(toml)) {
       say('vacuum: [database] vacuum set back to false in $toml');
     } else {
-      say('warning: vacuum done but no vacuum = true line found '
-          'in $toml; set [database] vacuum = false by hand '
-          'or it runs again on the next start');
+      say(
+        'warning: vacuum done but no vacuum = true line found '
+        'in $toml; set [database] vacuum = false by hand '
+        'or it runs again on the next start',
+      );
     }
   } catch (e) {
-    say('warning: vacuum done but $toml could not be rewritten '
-        '($e); set [database] vacuum = false by hand or it '
-        'runs again on the next start');
+    say(
+      'warning: vacuum done but $toml could not be rewritten '
+      '($e); set [database] vacuum = false by hand or it '
+      'runs again on the next start',
+    );
   }
 }
 

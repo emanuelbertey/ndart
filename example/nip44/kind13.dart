@@ -33,8 +33,7 @@ void main() {
     tags: [
       ['p', ana.publicKey],
     ],
-  ).toJson()
-    ..remove('sig');
+  ).toJson()..remove('sig');
 
   // Seal: kind 13, signed by Beto, no tags, rumor encrypted
   // for Ana with NIP-44.

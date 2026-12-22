@@ -52,66 +52,74 @@ class RelayNostr {
   /// console `stats` command. Nothing is printed, nothing
   /// is written to disk, and it is never exposed over
   /// HTTP or in NIP-11.
-  RelayNostr(SqliteStore store,
-      {this.identity,
-      Set<String>? admins,
-      String? publicUrl,
-      int? minPowDifficulty,
-      int? connectionsPerIpCap,
-      int? connectionsCap,
-      int? verificationWorkers,
-      int? readerWorkers,
-      int? wsWorkers,
-      int verificationQueueCap = maxVerificationQueue,
-      RelayConfig? config,
-      int? outputQueueCap,
-      int httpBurst = httpBurstPerIp,
-      int httpPerSecond = httpPerIpPerSecond,
-      int upgradeBurst = upgradeBurstPerIp,
-      int upgradesPerSecond = upgradesPerIpPerSecond,
-      int? totalUpgradeBurst,
-      int? totalUpgradesPerSecond,
-      int pendingClaimsCap = maxPendingClaims,
-      int negRecordsCap = maxNegRecordsPerConnection,
-      int eventChainCap = maxEventChain,
-      this.pingInterval = wsPingInterval,
-      this.idleHttp = httpIdleInterval,
-      Duration consoleStatsInterval = const Duration(minutes: 30)})
-      : _wsWorkersOverride = wsWorkers,
-        _readerWorkersOverride = readerWorkers,
-        _verificationWorkersOverride = verificationWorkers,
-        session = Session(store,
-            identity: identity,
-            admins: admins,
-            publicUrl: publicUrl,
-            minPowDifficulty: minPowDifficulty,
-            connectionsPerIpCap: connectionsPerIpCap,
-            connectionsCap: connectionsCap,
-            verificationWorkers: verificationWorkers,
-            readerWorkers: readerWorkers,
-            verificationQueueCap: verificationQueueCap,
-            config: config,
-            outputQueueCap: outputQueueCap,
-            httpBurst: httpBurst,
-            httpPerSecond: httpPerSecond,
-            upgradeBurst: upgradeBurst,
-            upgradesPerSecond: upgradesPerSecond,
-            totalUpgradeBurst: totalUpgradeBurst,
-            totalUpgradesPerSecond: totalUpgradesPerSecond,
-            pendingClaimsCap: pendingClaimsCap,
-            negRecordsCap: negRecordsCap,
-            eventChainCap: eventChainCap),
-        publication = RelayPublication(
-            (config ?? RelayConfig.current).copyWith(publicUrl: publicUrl),
-            identity) {
-    endpoint =
-        RelayEndpoint(session, identity: identity, pingInterval: pingInterval);
+  RelayNostr(
+    SqliteStore store, {
+    this.identity,
+    Set<String>? admins,
+    String? publicUrl,
+    int? minPowDifficulty,
+    int? connectionsPerIpCap,
+    int? connectionsCap,
+    int? verificationWorkers,
+    int? readerWorkers,
+    int? wsWorkers,
+    int verificationQueueCap = maxVerificationQueue,
+    RelayConfig? config,
+    int? outputQueueCap,
+    int httpBurst = httpBurstPerIp,
+    int httpPerSecond = httpPerIpPerSecond,
+    int upgradeBurst = upgradeBurstPerIp,
+    int upgradesPerSecond = upgradesPerIpPerSecond,
+    int? totalUpgradeBurst,
+    int? totalUpgradesPerSecond,
+    int pendingClaimsCap = maxPendingClaims,
+    int negRecordsCap = maxNegRecordsPerConnection,
+    int eventChainCap = maxEventChain,
+    this.pingInterval = wsPingInterval,
+    this.idleHttp = httpIdleInterval,
+    Duration consoleStatsInterval = const Duration(minutes: 30),
+  }) : _wsWorkersOverride = wsWorkers,
+       _readerWorkersOverride = readerWorkers,
+       _verificationWorkersOverride = verificationWorkers,
+       session = Session(
+         store,
+         identity: identity,
+         admins: admins,
+         publicUrl: publicUrl,
+         minPowDifficulty: minPowDifficulty,
+         connectionsPerIpCap: connectionsPerIpCap,
+         connectionsCap: connectionsCap,
+         verificationWorkers: verificationWorkers,
+         readerWorkers: readerWorkers,
+         verificationQueueCap: verificationQueueCap,
+         config: config,
+         outputQueueCap: outputQueueCap,
+         httpBurst: httpBurst,
+         httpPerSecond: httpPerSecond,
+         upgradeBurst: upgradeBurst,
+         upgradesPerSecond: upgradesPerSecond,
+         totalUpgradeBurst: totalUpgradeBurst,
+         totalUpgradesPerSecond: totalUpgradesPerSecond,
+         pendingClaimsCap: pendingClaimsCap,
+         negRecordsCap: negRecordsCap,
+         eventChainCap: eventChainCap,
+       ),
+       publication = RelayPublication(
+         (config ?? RelayConfig.current).copyWith(publicUrl: publicUrl),
+         identity,
+       ) {
+    endpoint = RelayEndpoint(
+      session,
+      identity: identity,
+      pingInterval: pingInterval,
+    );
     consoleStats = ConsoleStats(
-        stats: session.stats,
-        totalEvents: () => session.store.totalCount,
-        distinctConnectedIps: () => session.distinctConnectedIps,
-        connections: () => session.clients.length,
-        interval: consoleStatsInterval);
+      stats: session.stats,
+      totalEvents: () => session.store.totalCount,
+      distinctConnectedIps: () => session.distinctConnectedIps,
+      connections: () => session.clients.length,
+      interval: consoleStatsInterval,
+    );
   }
 
   final int? _wsWorkersOverride;
@@ -194,7 +202,9 @@ class RelayNostr {
     // cannot start it falls back to the main isolate and
     // listening proceeds anyway.
     final listeners = effectiveWsListeners(
-        _wsWorkersOverride ?? session.config.wsWorkers, session.store);
+      _wsWorkersOverride ?? session.config.wsWorkers,
+      session.store,
+    );
     // Shared bind when WS workers will join this port;
     // alone it is the classic bind.
     _server = await HttpServer.bind(host, port, shared: listeners > 1);
@@ -236,8 +246,10 @@ class RelayNostr {
     }
     await session.verificationPool.start();
     await session.readerPool.start();
-    _server!
-        .listen((request) => endpoint.handle(request), onError: (Object _) {});
+    _server!.listen(
+      (request) => endpoint.handle(request),
+      onError: (Object _) {},
+    );
     // Own NIP-65/66 announcements: only if auto_push = true
     // in the TOML.
     publication.start();

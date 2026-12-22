@@ -35,8 +35,10 @@ void main() {
     ],
   );
   print('flagged note id: ${flagged.id}');
-  print('flagged note valid: '
-      '${invalidContentWarningReason(flagged) == null}');
+  print(
+    'flagged note valid: '
+    '${invalidContentWarningReason(flagged) == null}',
+  );
 
   // The bare tag is enough: the reason is optional.
   final bare = Event.create(
@@ -47,8 +49,10 @@ void main() {
       ['content-warning'],
     ],
   );
-  print('bare tag valid: '
-      '${invalidContentWarningReason(bare) == null}');
+  print(
+    'bare tag valid: '
+    '${invalidContentWarningReason(bare) == null}',
+  );
 
   // Two warnings would leave the client guessing which
   // reason to show, so the relay rejects the event.
@@ -61,8 +65,10 @@ void main() {
       ['content-warning', 'another reason'],
     ],
   );
-  print('duplicated rejected: '
-      '${invalidContentWarningReason(duplicated)}');
+  print(
+    'duplicated rejected: '
+    '${invalidContentWarningReason(duplicated)}',
+  );
 
   // An empty reason says nothing; omit it instead.
   final empty = Event.create(
@@ -73,6 +79,8 @@ void main() {
       ['content-warning', ''],
     ],
   );
-  print('empty reason rejected: '
-      '${invalidContentWarningReason(empty)}');
+  print(
+    'empty reason rejected: '
+    '${invalidContentWarningReason(empty)}',
+  );
 }

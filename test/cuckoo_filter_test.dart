@@ -1,7 +1,7 @@
-/// Cuckoo filters (lib/cuckoo_filter.dart) on the duplicate
-/// and ban paths: no false negatives, false positives only
-/// cost an exact check, saturation degrades to the
-/// database.
+// Cuckoo filters (lib/cuckoo_filter.dart) on the duplicate
+// and ban paths: no false negatives, false positives only
+// cost an exact check, saturation degrades to the
+// database.
 import 'dart:io';
 
 import 'package:ndart/cuckoo_filter.dart';
@@ -18,12 +18,12 @@ String hexKey(int i) {
   z = (z ^ (z >>> 27)) * 0x94D049BB133111EB;
   z = z ^ (z >>> 31);
   final a = [
-    for (var s = 60; s >= 0; s -= 4) ((z >>> s) & 0xF).toRadixString(16)
+    for (var s = 60; s >= 0; s -= 4) ((z >>> s) & 0xF).toRadixString(16),
   ].join();
   var w = z * 0x2545F4914F6CDD1D + 7;
   w = w ^ (w >>> 29);
   final b = [
-    for (var s = 60; s >= 0; s -= 4) ((w >>> s) & 0xF).toRadixString(16)
+    for (var s = 60; s >= 0; s -= 4) ((w >>> s) & 0xF).toRadixString(16),
   ].join();
   return '$a$b${'0' * 32}';
 }

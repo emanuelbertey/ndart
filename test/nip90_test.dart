@@ -1,19 +1,19 @@
-/// NIP-90 test over WebSocket: Data Vending Machines (request
-/// 5001 with i/param/output/bid/relays/p, feedback 7000
-/// processing and payment-required with amount+bolt11, result
-/// 6001 = request+1000 with coherent signed e/p/request and original
-/// i, chained request with i job/event/url, encrypted request and
-/// result without leaking i/param in clear), live
-/// and by REQ `#e`/`#p`. Rejections without storing: i without type or
-/// with bad type/url/id, non-MIME or duplicate output, param
-/// without value, non-integer bid, non-ws or repeated relays, non-hex
-/// or repeated p, unencrypted content, encrypted without p / with
-/// i in clear / bad payload, encrypted with elements,
-/// result without e/p, two p, non-JSON request / kind that is not
-/// request+1000 / non-matching id, zero amount or
-/// bad bolt11, empty result or encrypted with i, feedback
-/// without status, unknown status and payment-required without
-/// amount. NIP-11 declares 90 (not 65/66).
+// NIP-90 test over WebSocket: Data Vending Machines (request
+// 5001 with i/param/output/bid/relays/p, feedback 7000
+// processing and payment-required with amount+bolt11, result
+// 6001 = request+1000 with coherent signed e/p/request and original
+// i, chained request with i job/event/url, encrypted request and
+// result without leaking i/param in clear), live
+// and by REQ `#e`/`#p`. Rejections without storing: i without type or
+// with bad type/url/id, non-MIME or duplicate output, param
+// without value, non-integer bid, non-ws or repeated relays, non-hex
+// or repeated p, unencrypted content, encrypted without p / with
+// i in clear / bad payload, encrypted with elements,
+// result without e/p, two p, non-JSON request / kind that is not
+// request+1000 / non-matching id, zero amount or
+// bad bolt11, empty result or encrypted with i, feedback
+// without status, unknown status and payment-required without
+// amount. NIP-11 declares 90 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -40,8 +40,8 @@ void main() {
       'REQ',
       'vivo',
       {
-        'kinds': [5001, 5002, 5003, 6001, 6003, 7000]
-      }
+        'kinds': [5001, 5002, 5003, 6001, 6003, 7000],
+      },
     ]);
     expect((await cReader.next())[0], 'EOSE');
 
@@ -57,117 +57,137 @@ void main() {
     }
 
     // Summarization request 5001 with every tag shape.
-    final request = Event.create(ana,
-        kind: 5001,
-        content: '',
-        tags: [
-          ['i', 'https://example.com/articulo', 'url'],
-          ['i', 'resumilo en una línea', 'text', '', 'instruccion'],
-          ['output', 'text/plain'],
-          ['param', 'lang', 'es'],
-          ['bid', '21000'],
-          ['relays', 'wss://relay.example.com', rt.url],
-          ['p', beto.publicKey],
-          ['t', 'bitcoin'],
-        ],
-        createdAt: now);
+    final request = Event.create(
+      ana,
+      kind: 5001,
+      content: '',
+      tags: [
+        ['i', 'https://example.com/articulo', 'url'],
+        ['i', 'resumilo en una línea', 'text', '', 'instruccion'],
+        ['output', 'text/plain'],
+        ['param', 'lang', 'es'],
+        ['bid', '21000'],
+        ['relays', 'wss://relay.example.com', rt.url],
+        ['p', beto.publicKey],
+        ['t', 'bitcoin'],
+      ],
+      createdAt: now,
+    );
     await publicValid(cAna, request, 'pedido 5001 completo');
 
     // Feedback processing and payment-required with amount.
     await publicValid(
-        cBeto,
-        Event.create(beto,
-            kind: 7000,
-            content: '',
-            tags: [
-              ['status', 'processing'],
-              ['e', request.id, rt.url],
-              ['p', ana.publicKey],
-            ],
-            createdAt: now + 1),
-        'feedback processing');
+      cBeto,
+      Event.create(
+        beto,
+        kind: 7000,
+        content: '',
+        tags: [
+          ['status', 'processing'],
+          ['e', request.id, rt.url],
+          ['p', ana.publicKey],
+        ],
+        createdAt: now + 1,
+      ),
+      'feedback processing',
+    );
     await publicValid(
-        cBeto,
-        Event.create(beto,
-            kind: 7000,
-            content: '',
-            tags: [
-              ['status', 'payment-required', 'pagá para seguir'],
-              ['amount', '10000', 'lnbc100n1p0exampleinvoice'],
-              ['e', request.id],
-              ['p', ana.publicKey],
-            ],
-            createdAt: now + 2),
-        'feedback payment-required');
+      cBeto,
+      Event.create(
+        beto,
+        kind: 7000,
+        content: '',
+        tags: [
+          ['status', 'payment-required', 'pagá para seguir'],
+          ['amount', '10000', 'lnbc100n1p0exampleinvoice'],
+          ['e', request.id],
+          ['p', ana.publicKey],
+        ],
+        createdAt: now + 2,
+      ),
+      'feedback payment-required',
+    );
 
     // Result 6001 = 5001+1000 with signed request.
-    final outcome = Event.create(beto,
-        kind: 6001,
-        content: 'Resumen en una línea.',
-        tags: [
-          ['request', jsonEncode(request.toJson())],
-          ['e', request.id, rt.url],
-          ['i', 'https://example.com/articulo', 'url'],
-          ['p', ana.publicKey],
-          ['amount', '10000'],
-        ],
-        createdAt: now + 3);
+    final outcome = Event.create(
+      beto,
+      kind: 6001,
+      content: 'Resumen en una línea.',
+      tags: [
+        ['request', jsonEncode(request.toJson())],
+        ['e', request.id, rt.url],
+        ['i', 'https://example.com/articulo', 'url'],
+        ['p', ana.publicKey],
+        ['amount', '10000'],
+      ],
+      createdAt: now + 3,
+    );
     await publicValid(cBeto, outcome, 'resultado 6001 con request');
 
     // Chained request: job input to the previous result and
     // event input to another event.
     await publicValid(
-        cAna,
-        Event.create(ana,
-            kind: 5002,
-            content: '',
-            tags: [
-              ['i', outcome.id, 'job', rt.url],
-              ['i', request.id, 'event', rt.url, 'original'],
-              ['param', 'target-lang', 'en'],
-            ],
-            createdAt: now + 4),
-        'pedido 5002 encadenado job/event');
+      cAna,
+      Event.create(
+        ana,
+        kind: 5002,
+        content: '',
+        tags: [
+          ['i', outcome.id, 'job', rt.url],
+          ['i', request.id, 'event', rt.url, 'original'],
+          ['param', 'target-lang', 'en'],
+        ],
+        createdAt: now + 4,
+      ),
+      'pedido 5002 encadenado job/event',
+    );
 
     // Encrypted request: payload in content, p to the provider, without
     // i/param in clear. Encrypted result without i.
-    final requestEncrypted = Event.create(ana,
-        kind: 5003,
-        content: _payloadNip04(),
-        tags: [
-          ['p', beto.publicKey],
-          ['encrypted'],
-        ],
-        createdAt: now + 5);
+    final requestEncrypted = Event.create(
+      ana,
+      kind: 5003,
+      content: _payloadNip04(),
+      tags: [
+        ['p', beto.publicKey],
+        ['encrypted'],
+      ],
+      createdAt: now + 5,
+    );
     await publicValid(cAna, requestEncrypted, 'pedido 5003 cifrado');
     await publicValid(
-        cBeto,
-        Event.create(beto,
-            kind: 6003,
-            content: _payloadNip04(),
-            tags: [
-              ['e', requestEncrypted.id],
-              ['p', ana.publicKey],
-              ['encrypted'],
-            ],
-            createdAt: now + 6),
-        'resultado 6003 cifrado');
+      cBeto,
+      Event.create(
+        beto,
+        kind: 6003,
+        content: _payloadNip04(),
+        tags: [
+          ['e', requestEncrypted.id],
+          ['p', ana.publicKey],
+          ['encrypted'],
+        ],
+        createdAt: now + 6,
+      ),
+      'resultado 6003 cifrado',
+    );
     cReader.send(['CLOSE', 'vivo']);
 
     var r = await reqUntilEose(cReader, 'q1', {
-      'kinds': [5001, 5002, 5003, 6001, 6003, 7000]
+      'kinds': [5001, 5002, 5003, 6001, 6003, 7000],
     });
-    expect(r.events.map((e) => e['id']).toSet(),
-        valid.map((e) => e.id).toSet());
+    expect(
+      r.events.map((e) => e['id']).toSet(),
+      valid.map((e) => e.id).toSet(),
+    );
     // By #e to the request: the two feedback and the result.
     r = await reqUntilEose(cReader, 'q2', {
-      '#e': [request.id]
+      '#e': [request.id],
     });
     expect(r.events.map((e) => e['kind']).toSet(), {6001, 7000});
     expect(r.events, hasLength(3));
     // By #p to the provider: requests directed to him.
     r = await reqUntilEose(cReader, 'q3', {
-      '#p': [beto.publicKey]
+      '#p': [beto.publicKey],
     });
     expect(r.events.map((e) => e['kind']).toSet(), {5001, 5003});
     print('REQ DVM: ${valid.length}; #e request 3; #p provider 2');
@@ -181,48 +201,48 @@ void main() {
         5001,
         '',
         [
-          ['i', 'hola']
-        ]
+          ['i', 'hola'],
+        ],
       ),
       (
         'i tipo desconocido',
         5001,
         '',
         [
-          ['i', 'hola', 'archivo']
-        ]
+          ['i', 'hola', 'archivo'],
+        ],
       ),
       (
         'i url no es URL',
         5001,
         '',
         [
-          ['i', 'no-es-url', 'url']
-        ]
+          ['i', 'no-es-url', 'url'],
+        ],
       ),
       (
         'i event no hex',
         5001,
         '',
         [
-          ['i', 'xyz', 'event']
-        ]
+          ['i', 'xyz', 'event'],
+        ],
       ),
       (
         'i job relay no ws',
         5001,
         '',
         [
-          ['i', request.id, 'job', 'https://example.com']
-        ]
+          ['i', request.id, 'job', 'https://example.com'],
+        ],
       ),
       (
         'output no MIME',
         5001,
         '',
         [
-          ['output', 'texto']
-        ]
+          ['output', 'texto'],
+        ],
       ),
       (
         'output duplicado',
@@ -231,55 +251,55 @@ void main() {
         [
           ['output', 'text/plain'],
           ['output', 'application/json'],
-        ]
+        ],
       ),
       (
         'param sin valor',
         5001,
         '',
         [
-          ['param', 'lang']
-        ]
+          ['param', 'lang'],
+        ],
       ),
       (
         'bid decimal',
         5001,
         '',
         [
-          ['bid', '10.5']
-        ]
+          ['bid', '10.5'],
+        ],
       ),
       (
         'bid negativo',
         5001,
         '',
         [
-          ['bid', '-100']
-        ]
+          ['bid', '-100'],
+        ],
       ),
       (
         'relays no ws',
         5001,
         '',
         [
-          ['relays', 'https://relay.example.com']
-        ]
+          ['relays', 'https://relay.example.com'],
+        ],
       ),
       (
         'relays repetido',
         5001,
         '',
         [
-          ['relays', 'wss://relay.example.com', 'wss://relay.example.com']
-        ]
+          ['relays', 'wss://relay.example.com', 'wss://relay.example.com'],
+        ],
       ),
       (
         'p no hex',
         5001,
         '',
         [
-          ['p', 'beto']
-        ]
+          ['p', 'beto'],
+        ],
       ),
       (
         'p repetido',
@@ -288,7 +308,7 @@ void main() {
         [
           ['p', beto.publicKey],
           ['p', beto.publicKey],
-        ]
+        ],
       ),
       ('unencrypted content', 5001, 'resumí esto', []),
       (
@@ -296,8 +316,8 @@ void main() {
         5001,
         _payloadNip04(),
         [
-          ['encrypted']
-        ]
+          ['encrypted'],
+        ],
       ),
       (
         'cifrado con i en claro',
@@ -307,7 +327,7 @@ void main() {
           ['p', beto.publicKey],
           ['encrypted'],
           ['i', 'secreto', 'text'],
-        ]
+        ],
       ),
       (
         'cifrado payload malo',
@@ -316,7 +336,7 @@ void main() {
         [
           ['p', beto.publicKey],
           ['encrypted'],
-        ]
+        ],
       ),
       (
         'encrypted con elemento',
@@ -325,7 +345,7 @@ void main() {
         [
           ['p', beto.publicKey],
           ['encrypted', 'si'],
-        ]
+        ],
       ),
       ('result without e', 6001, 'ok', [pAna]),
       (
@@ -335,7 +355,7 @@ void main() {
         [
           ['e', 'xyz'],
           pAna,
-        ]
+        ],
       ),
       ('result without p', 6001, 'ok', [eRequest]),
       (
@@ -346,7 +366,7 @@ void main() {
           eRequest,
           pAna,
           ['p', beto.publicKey],
-        ]
+        ],
       ),
       (
         'request no JSON',
@@ -356,7 +376,7 @@ void main() {
           ['request', 'no-json'],
           eRequest,
           pAna,
-        ]
+        ],
       ),
       (
         'request kind no es +1000',
@@ -366,7 +386,7 @@ void main() {
           ['request', jsonEncode(request.toJson())],
           eRequest,
           pAna,
-        ]
+        ],
       ),
       (
         'request id no coincide',
@@ -376,7 +396,7 @@ void main() {
           ['request', jsonEncode(request.toJson())],
           ['e', 'a' * 64],
           pAna,
-        ]
+        ],
       ),
       (
         'amount cero',
@@ -386,7 +406,7 @@ void main() {
           eRequest,
           pAna,
           ['amount', '0'],
-        ]
+        ],
       ),
       (
         'amount bolt11 malo',
@@ -396,7 +416,7 @@ void main() {
           eRequest,
           pAna,
           ['amount', '1000', 'factura'],
-        ]
+        ],
       ),
       ('empty result', 6001, '', [eRequest, pAna]),
       (
@@ -408,7 +428,7 @@ void main() {
           pAna,
           ['encrypted'],
           ['i', 'secreto'],
-        ]
+        ],
       ),
       ('feedback without status', 7000, '', [eRequest, pAna]),
       (
@@ -419,7 +439,7 @@ void main() {
           ['status', 'casi'],
           eRequest,
           pAna,
-        ]
+        ],
       ),
       (
         'payment-required sin amount',
@@ -429,7 +449,7 @@ void main() {
           ['status', 'payment-required'],
           eRequest,
           pAna,
-        ]
+        ],
       ),
       (
         'feedback sin e',
@@ -438,13 +458,18 @@ void main() {
         [
           ['status', 'processing'],
           pAna,
-        ]
+        ],
       ),
     ];
     for (var i = 0; i < invalid.length; i++) {
       final (name, kind, content, tags) = invalid[i];
-      final ev = Event.create(beto,
-          kind: kind, content: content, tags: tags, createdAt: now + 100 + i);
+      final ev = Event.create(
+        beto,
+        kind: kind,
+        content: content,
+        tags: tags,
+        createdAt: now + 100 + i,
+      );
       final ok = await publish(cBeto, ev);
       expect(ok[2], isFalse, reason: name);
       expect(ok[3], contains('NIP-90'), reason: name);
@@ -452,10 +477,12 @@ void main() {
     }
 
     r = await reqUntilEose(cReader, 'q4', {
-      'kinds': [5001, 5002, 5003, 6001, 6002, 6003, 7000]
+      'kinds': [5001, 5002, 5003, 6001, 6002, 6003, 7000],
     });
-    expect(r.events.map((e) => e['id']).toSet(),
-        valid.map((e) => e.id).toSet());
+    expect(
+      r.events.map((e) => e['id']).toSet(),
+      valid.map((e) => e.id).toSet(),
+    );
     print('only the ${valid.length} valid ones stored');
 
     final info = await rt.info11();

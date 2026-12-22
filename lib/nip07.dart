@@ -45,7 +45,10 @@ class UnsignedEvent {
     }
     if (this.tags.any((t) => t.isEmpty)) {
       throw ArgumentError.value(
-          tags, 'tags', 'cada tag lleva al menos el nombre');
+        tags,
+        'tags',
+        'cada tag lleva al menos el nombre',
+      );
     }
   }
 
@@ -65,11 +68,11 @@ class UnsignedEvent {
   /// The four spec fields as a JSON-ready map, the shape a
   /// page sends to `signEvent`.
   Map<String, dynamic> toJson() => {
-        'created_at': createdAt,
-        'kind': kind,
-        'tags': tags,
-        'content': content,
-      };
+    'created_at': createdAt,
+    'kind': kind,
+    'tags': tags,
+    'content': content,
+  };
 
   /// From the object the page sends. Strict on types
   /// (created_at/kind integers, tags a list of lists of
@@ -87,12 +90,14 @@ class UnsignedEvent {
     final content = j['content'];
     if (createdAt is! int || kind is! int || content is! String) {
       throw const FormatException(
-          'signEvent: created_at/kind enteros y content string');
+        'signEvent: created_at/kind enteros y content string',
+      );
     }
     if (rawTags is! List ||
         rawTags.any((t) => t is! List || t.any((v) => v is! String))) {
       throw const FormatException(
-          'signEvent: tags es lista de listas de strings');
+        'signEvent: tags es lista de listas de strings',
+      );
     }
     return UnsignedEvent(
       createdAt: createdAt,
@@ -165,12 +170,12 @@ class LocalNostrWindow extends NostrWindow {
 
   @override
   Future<Event> signEvent(UnsignedEvent event) async => Event.create(
-        _keys,
-        kind: event.kind,
-        content: event.content,
-        tags: [for (final t in event.tags) List<String>.of(t)],
-        createdAt: event.createdAt,
-      );
+    _keys,
+    kind: event.kind,
+    content: event.content,
+    tags: [for (final t in event.tags) List<String>.of(t)],
+    createdAt: event.createdAt,
+  );
 
   @override
   NostrWindowCipher get nip44 => _Nip44WindowCipher(_keys);

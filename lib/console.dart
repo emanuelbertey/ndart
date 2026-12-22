@@ -49,7 +49,7 @@ class RelayConsole {
   /// Creates a console over [session]; output lines go to
   /// [out] (stdout by default).
   RelayConsole(this.session, {void Function(String)? out})
-      : _out = out ?? ((line) => stdout.writeln(line));
+    : _out = out ?? ((line) => stdout.writeln(line));
 
   /// The running relay session this console inspects.
   final Session session;
@@ -94,8 +94,8 @@ class RelayConsole {
   String _time(DateTime? t) => t == null
       ? '-'
       : '${t.hour.toString().padLeft(2, '0')}:'
-          '${t.minute.toString().padLeft(2, '0')}:'
-          '${t.second.toString().padLeft(2, '0')}';
+            '${t.minute.toString().padLeft(2, '0')}:'
+            '${t.second.toString().padLeft(2, '0')}';
 
   void _ipList() {
     final stats = session.stats;
@@ -104,22 +104,31 @@ class RelayConsole {
       live[ip] = (live[ip] ?? 0) + 1;
     }
     final entries = stats.ips.entries.toList()
-      ..sort((a, b) => (b.value.lastSeen ?? stats.startedAt)
-          .compareTo(a.value.lastSeen ?? stats.startedAt));
-    _out('IPs seen this session (${entries.length}, '
-        '${live.length} connected now):');
+      ..sort(
+        (a, b) => (b.value.lastSeen ?? stats.startedAt).compareTo(
+          a.value.lastSeen ?? stats.startedAt,
+        ),
+      );
+    _out(
+      'IPs seen this session (${entries.length}, '
+      '${live.length} connected now):',
+    );
     for (final e in entries) {
-      _out('  ${e.key}  now: ${live[e.key] ?? 0}  '
-          'connected: ${e.value.connections}x  '
-          'first: ${_time(e.value.firstSeen)}  '
-          'last: ${_time(e.value.lastSeen)}');
+      _out(
+        '  ${e.key}  now: ${live[e.key] ?? 0}  '
+        'connected: ${e.value.connections}x  '
+        'first: ${_time(e.value.firstSeen)}  '
+        'last: ${_time(e.value.lastSeen)}',
+      );
     }
   }
 
   void _nipList() {
     final kinds = session.stats.topKinds();
-    _out('kinds seen this session (${session.stats.eventsSeen} '
-        'events):');
+    _out(
+      'kinds seen this session (${session.stats.eventsSeen} '
+      'events):',
+    );
     for (final (kind, count) in kinds) {
       _out('  kind $kind  ${nipForKind(kind) ?? '-'}  $count');
     }
@@ -133,12 +142,14 @@ class RelayConsole {
     }
     final stats = session.stats;
     final uptime = DateTime.now().difference(stats.startedAt);
-    _out('session since ${_time(stats.startedAt)} '
-        '(up ${uptime.inHours}h ${uptime.inMinutes % 60}m): '
-        '${stats.eventsSeen} events seen, '
-        '${stats.ips.length} IPs seen, '
-        '${session.clients.length} connections now, '
-        '${session.distinctConnectedIps} distinct IPs now');
+    _out(
+      'session since ${_time(stats.startedAt)} '
+      '(up ${uptime.inHours}h ${uptime.inMinutes % 60}m): '
+      '${stats.eventsSeen} events seen, '
+      '${stats.ips.length} IPs seen, '
+      '${session.clients.length} connections now, '
+      '${session.distinctConnectedIps} distinct IPs now',
+    );
     final records = stats.records;
     if (records.isEmpty) {
       _out('no 30-minute records yet this session');
@@ -146,10 +157,12 @@ class RelayConsole {
     }
     final shown = records.skip(records.length - n.clamp(0, records.length));
     for (final r in shown) {
-      _out('  ${_time(r.at)}  events ${r.totalEvents} '
-          '(+${r.addedEvents} new), '
-          'distinct IPs: ${r.distinctIps}, '
-          'connections: ${r.connections}');
+      _out(
+        '  ${_time(r.at)}  events ${r.totalEvents} '
+        '(+${r.addedEvents} new), '
+        'distinct IPs: ${r.distinctIps}, '
+        'connections: ${r.connections}',
+      );
     }
   }
 
@@ -165,8 +178,10 @@ class RelayConsole {
     for (var i = 0; i < top.length; i++) {
       final (hex, count) = top[i];
       final banned = session.management.has('banpubkey', hex);
-      _out('  ${i + 1}  ${encodeNpub(hex)}  $count events'
-          '${banned ? '  [banned]' : ''}');
+      _out(
+        '  ${i + 1}  ${encodeNpub(hex)}  $count events'
+        '${banned ? '  [banned]' : ''}',
+      );
     }
   }
 
@@ -177,8 +192,10 @@ class RelayConsole {
     for (var i = 0; i < entries.length; i++) {
       final hex = entries[i]['pubkey']!;
       final reason = entries[i]['reason']!;
-      _out('  ${i + 1}  ${encodeNpub(hex)}  $hex'
-          '${reason.isEmpty ? '' : '  ($reason)'}');
+      _out(
+        '  ${i + 1}  ${encodeNpub(hex)}  $hex'
+        '${reason.isEmpty ? '' : '  ($reason)'}',
+      );
     }
   }
 
@@ -189,16 +206,20 @@ class RelayConsole {
     final id = int.tryParse(target);
     if (id != null) {
       if (id < 1 || id > ids.length) {
-        _out('no id $id: run $listCommand first '
-            '(${ids.length} entries)');
+        _out(
+          'no id $id: run $listCommand first '
+          '(${ids.length} entries)',
+        );
         return null;
       }
       return ids[id - 1];
     }
     final hex = normalizeModerationId(target, 'npub');
     if (hex == null) {
-      _out('invalid pubkey "$target": expected an id, '
-          'an npub or 64-char hex');
+      _out(
+        'invalid pubkey "$target": expected an id, '
+        'an npub or 64-char hex',
+      );
     }
     return hex;
   }
@@ -230,9 +251,11 @@ class RelayConsole {
     if (hex == null) return;
     final wasBanned = session.management.has('banpubkey', hex);
     session.management.removeFromList('banpubkey', hex);
-    _out(wasBanned
-        ? 'unbanned ${encodeNpub(hex)} ($hex)'
-        : 'not banned: ${encodeNpub(hex)} ($hex)');
+    _out(
+      wasBanned
+          ? 'unbanned ${encodeNpub(hex)} ($hex)'
+          : 'not banned: ${encodeNpub(hex)} ($hex)',
+    );
   }
 }
 
@@ -241,8 +264,11 @@ class RelayConsole {
 /// Returns the subscription so the caller can cancel it
 /// on shutdown. Only attach when stdin is a terminal:
 /// piped input is not an operator.
-StreamSubscription<String> attachRelayConsole(Session session,
-    {Stream<List<int>>? input, void Function(String)? out}) {
+StreamSubscription<String> attachRelayConsole(
+  Session session, {
+  Stream<List<int>>? input,
+  void Function(String)? out,
+}) {
   final console = RelayConsole(session, out: out);
   return (input ?? stdin)
       .transform(utf8.decoder)

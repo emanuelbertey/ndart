@@ -105,14 +105,14 @@ class WsWorkers {
     required this.pingInterval,
     required this.idleHttp,
   }) : shard = ShardState(
-          perIpCap: session.connectionsPerIpCap,
-          globalCap: session.connectionsCap,
-          reconnectWaitSeconds: session.config.reconnectWaitSeconds,
-          upgradeBurst: session.upgradeBurst,
-          upgradesPerSecond: session.upgradesPerSecond,
-          totalUpgradeBurst: session.totalUpgradeBurst,
-          totalUpgradesPerSecond: session.totalUpgradesPerSecond,
-        );
+         perIpCap: session.connectionsPerIpCap,
+         globalCap: session.connectionsCap,
+         reconnectWaitSeconds: session.config.reconnectWaitSeconds,
+         upgradeBurst: session.upgradeBurst,
+         upgradesPerSecond: session.upgradesPerSecond,
+         totalUpgradeBurst: session.totalUpgradeBurst,
+         totalUpgradesPerSecond: session.totalUpgradesPerSecond,
+       );
 
   final Session session;
   final RelayEndpoint endpoint;
@@ -145,8 +145,10 @@ class WsWorkers {
   /// Workers that reported ready.
   int get readyWorkers => _workers.where((w) => w.ready).length;
 
-  List<SendPort?> get _peerPorts =>
-      [_mainPort.sendPort, for (final w in _workers) w.port];
+  List<SendPort?> get _peerPorts => [
+    _mainPort.sendPort,
+    for (final w in _workers) w.port,
+  ];
 
   /// Starts the internal HTTP server and the worker
   /// isolates on [host]:[port] (the main server must
@@ -159,8 +161,10 @@ class WsWorkers {
     try {
       _internal = await HttpServer.bind('127.0.0.1', 0);
       _internal!.idleTimeout = idleHttp;
-      _internal!.listen((request) => endpoint.handle(request),
-          onError: (Object _) {});
+      _internal!.listen(
+        (request) => endpoint.handle(request),
+        onError: (Object _) {},
+      );
       _mainPort.listen(_onWorkerMessage);
       for (var i = 1; i < listeners; i++) {
         _workers.add(_WorkerHandle());
@@ -179,22 +183,20 @@ class WsWorkers {
       if (_workers.any((w) => w.port == null)) return false;
       final peers = _peerPorts;
       for (var i = 0; i < _workers.length; i++) {
-        _workers[i].port!.send([
-          'init',
-          peers,
-          internalPort,
-        ]);
+        _workers[i].port!.send(['init', peers, internalPort]);
       }
-      while (
-          _workers.any((w) => !w.ready) && DateTime.now().isBefore(deadline)) {
+      while (_workers.any((w) => !w.ready) &&
+          DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
       if (_workers.any((w) => !w.ready)) return false;
       _wireMainHooks();
       return true;
     } catch (e) {
-      stderr.writeln('ws workers could not start ($e); '
-          'serving from the main isolate alone');
+      stderr.writeln(
+        'ws workers could not start ($e); '
+        'serving from the main isolate alone',
+      );
       return false;
     }
   }
@@ -362,7 +364,9 @@ class WsWorkers {
     }
     final rnd = Random.secure();
     final claim = List.generate(
-        16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+      16,
+      (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
     session.management.createClaim(claim);
     return claim;
   }
@@ -377,9 +381,11 @@ class WsWorkers {
         final ip = message[1] as String;
         final rejection = shard.admit(ip);
         if (rejection == null) _broadcastDelta(1);
-        (message[2] as SendPort).send(rejection == null
-            ? [true]
-            : [false, rejection.status, rejection.retryAfter]);
+        (message[2] as SendPort).send(
+          rejection == null
+              ? [true]
+              : [false, rejection.status, rejection.retryAfter],
+        );
       case 'release':
         shard.release(message[1] as String);
         _broadcastDelta(-1);
@@ -406,8 +412,11 @@ class WsWorkers {
           _pendingAuth.putIfAbsent(id, () => {}).add(pubkey);
         }
       case 'event':
-        _forwardedEvent(message[1] as String, message[2] as String,
-            message.length > 3 && message[3] == true);
+        _forwardedEvent(
+          message[1] as String,
+          message[2] as String,
+          message.length > 3 && message[3] == true,
+        );
       case 'connClosed':
         final id = message[1] as String;
         _pendingAuth.remove(id);
@@ -442,8 +451,12 @@ class WsWorkers {
       final completer = Completer<int>();
       _statsWaiters[id] = completer;
       w.port!.send(['stats', id]);
-      counts.add(await completer.future
-          .timeout(const Duration(seconds: 2), onTimeout: () => -1));
+      counts.add(
+        await completer.future.timeout(
+          const Duration(seconds: 2),
+          onTimeout: () => -1,
+        ),
+      );
     }
     return counts;
   }
@@ -464,9 +477,12 @@ class WsWorkers {
         },
         onClose: (code, reason) {
           if (workerIndex >= 1 && workerIndex <= _workers.length) {
-            _workers[workerIndex - 1]
-                .port
-                ?.send(['closeConn', connId, code, reason]);
+            _workers[workerIndex - 1].port?.send([
+              'closeConn',
+              connId,
+              code,
+              reason,
+            ]);
           }
         },
       );
@@ -485,8 +501,13 @@ class WsWorkers {
     if (session.config.nativeJson) {
       final event = nativeParseEventMessage(raw);
       if (event != null) {
-        handleEvent(session, proxy, const ['EVENT'],
-            signaturePreVerified: preVerified, parsedEvent: event);
+        handleEvent(
+          session,
+          proxy,
+          const ['EVENT'],
+          signaturePreVerified: preVerified,
+          parsedEvent: event,
+        );
         return;
       }
     }
@@ -563,8 +584,9 @@ void _wsWorker(List<Object?> args) {
   db.execute('PRAGMA busy_timeout = 5000');
   db.execute('PRAGMA cache_size = -${config.sqliteCacheKiB}');
   final store = SqliteStore(db, config, dbPath, false, true);
-  final identity =
-      identityPath == null ? null : RelayIdentity.loadOrCreate(identityPath);
+  final identity = identityPath == null
+      ? null
+      : RelayIdentity.loadOrCreate(identityPath);
   final session = Session(
     store,
     identity: identity,
@@ -690,9 +712,10 @@ void _wsWorker(List<Object?> args) {
       final forwarded = request.headers.value('x-forwarded-for');
       final client = HttpClient();
       try {
-        final uri =
-            Uri.parse('http://127.0.0.1:$internalPort${request.uri.path}'
-                '${request.uri.hasQuery ? '?${request.uri.query}' : ''}');
+        final uri = Uri.parse(
+          'http://127.0.0.1:$internalPort${request.uri.path}'
+          '${request.uri.hasQuery ? '?${request.uri.query}' : ''}',
+        );
         final outgoing = await client.openUrl(request.method, uri);
         request.headers.forEach((name, values) {
           if (name == 'content-length') return;
@@ -736,8 +759,12 @@ void _wsWorker(List<Object?> args) {
       // read-only SQL local, and the outer Schnorr
       // signature verified here; only what must be
       // written travels to the main isolate.
-      final pre =
-          preVerifyEvent(session, ws, message, parsedEvent: parsedEvent);
+      final pre = preVerifyEvent(
+        session,
+        ws,
+        message,
+        parsedEvent: parsedEvent,
+      );
       if (pre == PreVerify.rejected) return;
       mainPort.send(['event', id, raw, pre == PreVerify.verified]);
     },
@@ -768,8 +795,10 @@ void _wsWorker(List<Object?> args) {
         internalPort = message[2] as int;
         server = await HttpServer.bind(host, port, shared: true);
         server!.idleTimeout = Duration(milliseconds: idleMs);
-        server!.listen((request) => endpoint.handle(request),
-            onError: (Object _) {});
+        server!.listen(
+          (request) => endpoint.handle(request),
+          onError: (Object _) {},
+        );
         statusPort.send('ready');
       case 'challenge':
         final ws = byId[message[1] as String];
@@ -789,8 +818,9 @@ void _wsWorker(List<Object?> args) {
       case 'sendBytes':
         final ws = byId[message[1] as String];
         if (ws != null) {
-          final bytes =
-              (message[2] as TransferableTypedData).materialize().asUint8List();
+          final bytes = (message[2] as TransferableTypedData)
+              .materialize()
+              .asUint8List();
           session.sendBytes(ws, bytes);
         }
       case 'closeConn':
@@ -803,9 +833,11 @@ void _wsWorker(List<Object?> args) {
         final ip = message[1] as String;
         final rejection = shard.admit(ip);
         if (rejection == null) broadcastDelta(1);
-        (message[2] as SendPort).send(rejection == null
-            ? [true]
-            : [false, rejection.status, rejection.retryAfter]);
+        (message[2] as SendPort).send(
+          rejection == null
+              ? [true]
+              : [false, rejection.status, rejection.retryAfter],
+        );
       case 'release':
         shard.release(message[1] as String);
         broadcastDelta(-1);

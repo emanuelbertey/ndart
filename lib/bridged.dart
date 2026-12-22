@@ -33,8 +33,10 @@ final _spaceOrControl = RegExp(r'[\s\x00-\x1f\x7f]');
 // handle (domain). No port and no userinfo: the atproto
 // spec does not allow them there.
 final _did = RegExp(r'^did:[a-z]+:[A-Za-z0-9._:%-]+$');
-final _handle = RegExp(r'^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?'
-    r'(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$');
+final _handle = RegExp(
+  r'^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?'
+  r'(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$',
+);
 
 bool _urlWeb(String value, {required bool withFragment}) {
   if (_spaceOrControl.hasMatch(value)) return false;

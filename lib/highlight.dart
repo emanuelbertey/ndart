@@ -57,9 +57,9 @@ bool _hintWeb(String value) {
 String? invalidHighlightReason(Event event) {
   if (event.kind != kindHighlight) return null;
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
   String invalid(String detail) => 'invalid: $detail (NIP-84)';
 
   // context/comment: at most one each, with its text.
@@ -72,8 +72,10 @@ String? invalidHighlightReason(Event event) {
     if (found.isNotEmpty) {
       final tag = found.single;
       if (tag.length != 2 || tag[1].trim().isEmpty) {
-        return invalid('tag $name debe ser ["$name", <texto>] '
-            'no vacío en destacado');
+        return invalid(
+          'tag $name debe ser ["$name", <texto>] '
+          'no vacío en destacado',
+        );
       }
       if (name == 'comment') commentText = tag[1];
     }
@@ -89,8 +91,10 @@ String? invalidHighlightReason(Event event) {
         !_hex64.hasMatch(tag[1]) ||
         (tag.length >= 3 && !_hintRelay(tag[2])) ||
         (tag.length == 4 && tag[3].isNotEmpty && !_hex64.hasMatch(tag[3]))) {
-      return invalid('tag e de destacado debe ser id hex64 con '
-          'relay hint ws(s) y pubkey hint hex64 opcionales');
+      return invalid(
+        'tag e de destacado debe ser id hex64 con '
+        'relay hint ws(s) y pubkey hint hex64 opcionales',
+      );
     }
     if (!idsE.add(tag[1])) {
       return invalid('tag e repetido en destacado');
@@ -107,8 +111,10 @@ String? invalidHighlightReason(Event event) {
         coord == null ||
         int.parse(coord.group(1)!) > 65535 ||
         (tag.length == 3 && !_hintRelay(tag[2]))) {
-      return invalid('tag a de destacado debe ser coordenada '
-          'kind:pubkey:d con relay hint ws(s) opcional');
+      return invalid(
+        'tag a de destacado debe ser coordenada '
+        'kind:pubkey:d con relay hint ws(s) opcional',
+      );
     }
     if (!coordsA.add(tag[1])) {
       return invalid('tag a repetido en destacado');
@@ -123,8 +129,10 @@ String? invalidHighlightReason(Event event) {
         tag.length > 3 ||
         !_external.hasMatch(tag[1]) ||
         (tag.length == 3 && !_hintWeb(tag[2]))) {
-      return invalid('tag i de destacado debe ser identificador '
-          'externo NIP-73 (tipo:valor) con hint http(s) opcional');
+      return invalid(
+        'tag i de destacado debe ser identificador '
+        'externo NIP-73 (tipo:valor) con hint http(s) opcional',
+      );
     }
     if (!idsI.add(tag[1])) {
       return invalid('tag i repetido en destacado');
@@ -140,21 +148,29 @@ String? invalidHighlightReason(Event event) {
   var rSources = 0;
   for (final tag in rs) {
     if (tag.length < 2 || tag.length > 3 || tag[1].trim().isEmpty) {
-      return invalid('tag r de destacado debe ser ["r", <URL o '
-          'texto>] con marca source/mention opcional');
+      return invalid(
+        'tag r de destacado debe ser ["r", <URL o '
+        'texto>] con marca source/mention opcional',
+      );
     }
     final mark = tag.length == 3 ? tag[2] : null;
     if (mark != null && mark != 'source' && mark != 'mention') {
-      return invalid('marca de tag r de destacado debe ser '
-          'source o mention: $mark');
+      return invalid(
+        'marca de tag r de destacado debe ser '
+        'source o mention: $mark',
+      );
     }
     if (isQuote && mark == null) {
-      return invalid('destacado con comment: todo tag r lleva '
-          'marca source (la fuente) o mention (del comentario)');
+      return invalid(
+        'destacado con comment: todo tag r lleva '
+        'marca source (la fuente) o mention (del comentario)',
+      );
     }
     if (!isQuote && mark == 'mention') {
-      return invalid('tag r mention sin comment: la mención '
-          'solo existe en el quote highlight');
+      return invalid(
+        'tag r mention sin comment: la mención '
+        'solo existe en el quote highlight',
+      );
     }
     if (mark == 'source') rSources++;
     if (!rValues.add(tag[1])) {
@@ -171,34 +187,46 @@ String? invalidHighlightReason(Event event) {
   final seenP = <String>{};
   for (final tag in tags('p')) {
     if (tag.length < 2 || tag.length > 4 || !_hex64.hasMatch(tag[1])) {
-      return invalid('tag p de destacado debe ser pubkey hex64 '
-          'con relay hint ws(s) y rol opcionales');
+      return invalid(
+        'tag p de destacado debe ser pubkey hex64 '
+        'con relay hint ws(s) y rol opcionales',
+      );
     }
     if (tag.length == 3 &&
         const {'author', 'editor', 'mention'}.contains(tag[2])) {
-      return invalid('el rol del tag p va como 4.º elemento, '
-          'después del relay hint (puede ir vacío): '
-          '["p", <pubkey>, "", "${tag[2]}"]');
+      return invalid(
+        'el rol del tag p va como 4.º elemento, '
+        'después del relay hint (puede ir vacío): '
+        '["p", <pubkey>, "", "${tag[2]}"]',
+      );
     }
     if (tag.length >= 3 && !_hintRelay(tag[2])) {
-      return invalid('relay hint del tag p de destacado debe '
-          'ser ws(s) o vacío');
+      return invalid(
+        'relay hint del tag p de destacado debe '
+        'ser ws(s) o vacío',
+      );
     }
     final role = tag.length == 4 ? tag[3] : null;
     if (role != null &&
         role != 'author' &&
         role != 'editor' &&
         role != 'mention') {
-      return invalid('rol del tag p de destacado debe ser '
-          'author, editor o mention: $role');
+      return invalid(
+        'rol del tag p de destacado debe ser '
+        'author, editor o mention: $role',
+      );
     }
     if (isQuote && role == null) {
-      return invalid('destacado con comment: todo tag p lleva '
-          'rol author/editor (atribución) o mention (mención)');
+      return invalid(
+        'destacado con comment: todo tag p lleva '
+        'rol author/editor (atribución) o mention (mención)',
+      );
     }
     if (!isQuote && role == 'mention') {
-      return invalid('tag p mention sin comment: la mención '
-          'solo existe en el quote highlight');
+      return invalid(
+        'tag p mention sin comment: la mención '
+        'solo existe en el quote highlight',
+      );
     }
     if (!seenP.add('${tag[1]}|${role ?? ''}')) {
       return invalid('tag p repetido en destacado');
@@ -209,17 +237,22 @@ String? invalidHighlightReason(Event event) {
   // mention. With no content (media) or with a comment it
   // is required; a bare text highlight gets in via the
   // SHOULD.
-  final hasSource = es.isNotEmpty ||
+  final hasSource =
+      es.isNotEmpty ||
       as.isNotEmpty ||
       ies.isNotEmpty ||
       rs.any((t) => t.length < 3 || t[2] == 'source');
   if (!hasSource && event.content.trim().isEmpty) {
-    return invalid('destacado sin contenido ni fuente: el '
-        'content vacío es para media identificada por e/a/i/r');
+    return invalid(
+      'destacado sin contenido ni fuente: el '
+      'content vacío es para media identificada por e/a/i/r',
+    );
   }
   if (!hasSource && isQuote) {
-    return invalid('destacado con comment sin fuente e/a/i/r '
-        'source que citar');
+    return invalid(
+      'destacado con comment sin fuente e/a/i/r '
+      'source que citar',
+    );
   }
   return null;
 }

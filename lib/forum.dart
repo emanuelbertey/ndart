@@ -48,8 +48,10 @@ String? invalidForumReason(Event event) {
       return _invalid('tag title duplicado en hilo kind 11');
     }
     if (tag.length != 2) {
-      return _invalid('tag title debe ser '
-          '["title", <string>]');
+      return _invalid(
+        'tag title debe ser '
+        '["title", <string>]',
+      );
     }
     final title = tag[1];
     if (title.trim().isEmpty) {
@@ -57,8 +59,10 @@ String? invalidForumReason(Event event) {
     }
     for (final c in title.codeUnits) {
       if (c < 0x20 || c == 0x7f) {
-        return _invalid('título de una sola línea, sin '
-            'saltos ni controles');
+        return _invalid(
+          'título de una sola línea, sin '
+          'saltos ni controles',
+        );
       }
     }
   }

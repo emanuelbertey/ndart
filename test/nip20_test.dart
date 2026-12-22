@@ -1,20 +1,21 @@
-/// NIP-20 test over WebSocket: command results (today text
-/// in NIP-01, NIP-20 merged there, `final mandatory`).
-/// Every EVENT gets OK with 4 parameters: true with empty
-/// message or `duplicate:`, false with standardized machine prefix
-/// (`duplicate|pow|blocked|rate-limited|invalid|restricted|
-/// mute|error`, plus `auth-required` from NIP-42 and `unsupported`
-/// in CLOSED) followed by `: ` and human text. Rejected REQ
-/// gets CLOSED with the same format. NIP-11 declares 20.
+// NIP-20 test over WebSocket: command results (today text
+// in NIP-01, NIP-20 merged there, `final mandatory`).
+// Every EVENT gets OK with 4 parameters: true with empty
+// message or `duplicate:`, false with standardized machine prefix
+// (`duplicate|pow|blocked|rate-limited|invalid|restricted|
+// mute|error`, plus `auth-required` from NIP-42 and `unsupported`
+// in CLOSED) followed by `: ` and human text. Rejected REQ
+// gets CLOSED with the same format. NIP-11 declares 20.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'relay_helper.dart';
 
-final _prefix =
-    RegExp(r'^(duplicate|pow|blocked|rate-limited|invalid|restricted|'
-        r'mute|error|auth-required|unsupported): .+');
+final _prefix = RegExp(
+  r'^(duplicate|pow|blocked|rate-limited|invalid|restricted|'
+  r'mute|error|auth-required|unsupported): .+',
+);
 
 void _okRejected(List<dynamic> ok, String id, String prefix) {
   expect(ok, hasLength(4), reason: '$ok');
@@ -50,32 +51,42 @@ void main() {
     // Malformed with id: OK false invalid: (not bare NOTICE).
     c.send([
       'EVENT',
-      {'id': 'a' * 64, 'kind': 'uno'}
+      {'id': 'a' * 64, 'kind': 'uno'},
     ]);
     _okRejected(await c.next(), 'a' * 64, 'invalid');
 
     // Without id no OK is possible: NOTICE with error: prefix.
     c.send([
       'EVENT',
-      {'kind': 1}
+      {'kind': 1},
     ]);
     final notice = await c.next();
     expect(notice[0], 'NOTICE', reason: '$notice');
     expect(notice[1], startsWith('error: '), reason: '$notice');
 
     // Protected without auth: AUTH challenge and OK auth-required:.
-    final protected = Event.create(ana, kind: 1, content: 'protegido', tags: [
-      ['-']
-    ]);
+    final protected = Event.create(
+      ana,
+      kind: 1,
+      content: 'protegido',
+      tags: [
+        ['-'],
+      ],
+    );
     c.send(['EVENT', protected.toJson()]);
     final challenge = await c.next();
     expect(challenge[0], 'AUTH', reason: '$challenge');
     _okRejected(await c.next(), protected.id, 'auth-required');
 
     // Deletion by its author and re-published: false blocked:.
-    final deleted = Event.create(ana, kind: 5, content: '', tags: [
-      ['e', note.id]
-    ]);
+    final deleted = Event.create(
+      ana,
+      kind: 5,
+      content: '',
+      tags: [
+        ['e', note.id],
+      ],
+    );
     expect((await publish(c, deleted))[2], isTrue);
     _okRejected(await publish(c, note), note.id, 'blocked');
 
@@ -84,8 +95,8 @@ void main() {
       'REQ',
       'malo1',
       {
-        '#xx': ['a']
-      }
+        '#xx': ['a'],
+      },
     ]);
     final closed1 = await c.next();
     expect(closed1[0], 'CLOSED', reason: '$closed1');
@@ -95,8 +106,8 @@ void main() {
       'REQ',
       'malo2',
       {
-        'kinds': ['uno']
-      }
+        'kinds': ['uno'],
+      },
     ]);
     final closed2 = await c.next();
     expect(closed2[0], 'CLOSED', reason: '$closed2');

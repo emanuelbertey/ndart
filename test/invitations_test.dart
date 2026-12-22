@@ -1,8 +1,8 @@
-/// NIP-43 invitation minting cap (28935): one live
-/// per connection and a global ceiling of pending claims. Before, every
-/// anonymous REQ created a claims row and signed on the main
-/// thread (banco/bench_invitaciones.py: 500 distinct claims
-/// in 0.83 s with 20 connections).
+// NIP-43 invitation minting cap (28935): one live
+// per connection and a global ceiling of pending claims. Before, every
+// anonymous REQ created a claims row and signed on the main
+// thread (banco/bench_invitaciones.py: 500 distinct claims
+// in 0.83 s with 20 connections).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
@@ -16,8 +16,8 @@ Future<(String?, List<String>)> requestInvitation(WsClient c, String id) async {
     'REQ',
     id,
     {
-      'kinds': [28935]
-    }
+      'kinds': [28935],
+    },
   ]);
   String? claim;
   final notices = <String>[];
@@ -70,11 +70,17 @@ void main() {
     final me = NostrKeys.generate();
     await authenticate(a, me); // the 28934 carries tag `-` (NIP-70)
     final ok = await publish(
-        a,
-        Event.create(me, kind: 28934, content: '', tags: [
+      a,
+      Event.create(
+        me,
+        kind: 28934,
+        content: '',
+        tags: [
           ['-'],
           ['claim', claimA!],
-        ]));
+        ],
+      ),
+    );
     expect(ok[2], isTrue, reason: '$ok');
     expect(management.claimCount(), 1);
     final (claimA2, _) = await requestInvitation(a, 'i4');

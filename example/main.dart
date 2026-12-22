@@ -68,8 +68,10 @@ Future<void> main() async {
   // NIPs plus the letter extensions.
   print('ndart listening on ws://localhost:${relay.port}');
   print('relay npub: ${identity.npub}');
-  print('declared NIPs: ${supportedNips.length} numeric, '
-      '${supportedNipExtensions.length} extensions');
+  print(
+    'declared NIPs: ${supportedNips.length} numeric, '
+    '${supportedNipExtensions.length} extensions',
+  );
 
   // Keep running until Ctrl+C, then shut down cleanly:
   // close client connections and the verification pool.

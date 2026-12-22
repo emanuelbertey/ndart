@@ -35,8 +35,10 @@ void main() {
       ['p', member.publicKey, 'moderator'],
     ],
   );
-  print('put-user kind: ${putUser.kind}, '
-      'valid: ${putUser.validate() == null}');
+  print(
+    'put-user kind: ${putUser.kind}, '
+    'valid: ${putUser.validate() == null}',
+  );
 
   // The tag helpers read the group id and the member entry
   // back out of the event.

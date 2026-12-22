@@ -28,25 +28,31 @@ void main() {
     expect(jsonTooDeep('[' * 60000 + ']' * 60000), isTrue);
     // Brackets in a string, with escaped quotes and backslashes.
     expect(
-        jsonTooDeep(jsonEncode([
+      jsonTooDeep(
+        jsonEncode([
           'EVENT',
-          {'content': '[' * 5000}
-        ])),
-        isFalse);
+          {'content': '[' * 5000},
+        ]),
+      ),
+      isFalse,
+    );
     expect(jsonTooDeep(r'["\"[[[[", {"a": "}]"}]'), isFalse);
     // Extra closers do not go below zero or hide depth.
     expect(jsonTooDeep(']]]]' + nested(maxJsonDepth + 1)), isTrue);
     // Real Nostr messages: EVENT with tags and REQ with filters.
     expect(
-        jsonTooDeep(jsonEncode([
+      jsonTooDeep(
+        jsonEncode([
           'REQ',
           'x',
           {
             'kinds': [1],
-            '#e': ['a' * 64]
-          }
-        ])),
-        isFalse);
+            '#e': ['a' * 64],
+          },
+        ]),
+      ),
+      isFalse,
+    );
   });
 
   test('jsonTooDeep: same result as the character-by-character scan', () {
@@ -87,8 +93,9 @@ void main() {
 
     const alpha = ['[', ']', '{', '}', '"', '\\', 'a', ':', ',', ' '];
     for (var t = 0; t < 20000; t++) {
-      final s =
-          [for (var i = 0; i < next(90); i++) alpha[next(alpha.length)]].join();
+      final s = [
+        for (var i = 0; i < next(90); i++) alpha[next(alpha.length)],
+      ].join();
       expect(jsonTooDeep(s), reference(s), reason: s);
     }
     // Backslash runs before the closing quote, both parities,
@@ -104,11 +111,13 @@ void main() {
     expect(boundedJsonDecode('{"a":[1,{"b":"[[["}]}'), {
       'a': [
         1,
-        {'b': '[[['}
-      ]
+        {'b': '[[['},
+      ],
     });
-    expect(() => boundedJsonDecode('[' * 50000 + ']' * 50000),
-        throwsFormatException);
+    expect(
+      () => boundedJsonDecode('[' * 50000 + ']' * 50000),
+      throwsFormatException,
+    );
     expect(() => boundedJsonDecode('no es json'), throwsFormatException);
   });
 
@@ -121,8 +130,11 @@ void main() {
     final client = WsClient(ws);
     final keys = NostrKeys.generate();
 
-    final deep =
-        Event.create(keys, kind: 0, content: '[' * 50000 + ']' * 50000);
+    final deep = Event.create(
+      keys,
+      kind: 0,
+      content: '[' * 50000 + ']' * 50000,
+    );
     client.send(['EVENT', deep.toJson()]);
     final ok = await client.next();
     expect(ok[0], 'OK');
@@ -130,8 +142,11 @@ void main() {
     expect(ok[3], contains('metadata kind 0'));
 
     // Honest profile with normal nesting: gets in anyway.
-    final profile = Event.create(keys,
-        kind: 0, content: '{"name":"x","extra":[[[[1]]]]}');
+    final profile = Event.create(
+      keys,
+      kind: 0,
+      content: '{"name":"x","extra":[[[[1]]]]}',
+    );
     client.send(['EVENT', profile.toJson()]);
     final okProfile = await client.next();
     expect(okProfile[2], isTrue, reason: '$okProfile');
@@ -167,8 +182,8 @@ void main() {
       'REQ',
       'x',
       {
-        'kinds': [1]
-      }
+        'kinds': [1],
+      },
     ]);
     expect((await client.next())[0], 'EVENT');
     expect((await client.next())[0], 'EOSE');

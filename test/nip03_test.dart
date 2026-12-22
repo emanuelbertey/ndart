@@ -1,18 +1,18 @@
-/// NIP-03 test over WebSocket: OpenTimestamps attestation
-/// kind 1040. A `.ots` is built with the real format
-/// structure (magic, version 1, sha256 digest = sealed id,
-/// append/sha256 operations and Bitcoin attestation
-/// with height): gets in live, is stored and
-/// served by `#e`/`#k`. Also gets in with a pending one
-/// besides the Bitcoin one (no pending is SHOULD) and
-/// without relay hint in the `e`. Rejections without storing: without
-/// `e`/`k`, duplicate `e`/`k`, non-hex64 id, non-ws(s)
-/// hint, non-decimal `k`, empty/non-base64/non-canonical base64
-/// content, base64 that is not `.ots`, version 2,
-/// digest of another event, pending only (without Bitcoin),
-/// height 0, truncated tree and leftover bytes. A kind 1
-/// with base64 content is untouched by this validator.
-/// NIP-11 declares 3 (not 65/66).
+// NIP-03 test over WebSocket: OpenTimestamps attestation
+// kind 1040. A `.ots` is built with the real format
+// structure (magic, version 1, sha256 digest = sealed id,
+// append/sha256 operations and Bitcoin attestation
+// with height): gets in live, is stored and
+// served by `#e`/`#k`. Also gets in with a pending one
+// besides the Bitcoin one (no pending is SHOULD) and
+// without relay hint in the `e`. Rejections without storing: without
+// `e`/`k`, duplicate `e`/`k`, non-hex64 id, non-ws(s)
+// hint, non-decimal `k`, empty/non-base64/non-canonical base64
+// content, base64 that is not `.ots`, version 2,
+// digest of another event, pending only (without Bitcoin),
+// height 0, truncated tree and leftover bytes. A kind 1
+// with base64 content is untouched by this validator.
+// NIP-11 declares 3 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -46,30 +46,30 @@ const _magic = [
 ];
 
 List<int> _bitcoin(int height) => [
-      0x00,
-      0x05,
-      0x88,
-      0x96,
-      0x0d,
-      0x73,
-      0xd7,
-      0x19,
-      0x01,
-      ..._varbytes(_varuint(height)),
-    ];
+  0x00,
+  0x05,
+  0x88,
+  0x96,
+  0x0d,
+  0x73,
+  0xd7,
+  0x19,
+  0x01,
+  ..._varbytes(_varuint(height)),
+];
 
 List<int> _pending(String uri) => [
-      0x00,
-      0x83,
-      0xdf,
-      0xe3,
-      0x0d,
-      0x2e,
-      0xf9,
-      0x0c,
-      0x8e,
-      ..._varbytes(_varbytes(utf8.encode(uri))),
-    ];
+  0x00,
+  0x83,
+  0xdf,
+  0xe3,
+  0x0d,
+  0x2e,
+  0xf9,
+  0x0c,
+  0x8e,
+  ..._varbytes(_varbytes(utf8.encode(uri))),
+];
 
 /// Complete `.ots` sealing [id]: 32-byte append,
 /// sha256 and the given tree (by default, Bitcoin 810391).
@@ -101,19 +101,21 @@ void main() {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
     // The sealed event: a regular Ana note.
-    final note = Event.create(ana,
-        kind: 1,
-        content: 'esto existía en el bloque 810391',
-        tags: [],
-        createdAt: now);
+    final note = Event.create(
+      ana,
+      kind: 1,
+      content: 'esto existía en el bloque 810391',
+      tags: [],
+      createdAt: now,
+    );
     expect((await publish(cAna, note))[2], isTrue);
 
     reader.send([
       'REQ',
       'vivo',
       {
-        'kinds': [1040]
-      }
+        'kinds': [1040],
+      },
     ]);
     expect((await reader.next())[0], 'EOSE');
 
@@ -127,43 +129,52 @@ void main() {
 
     // Spec shape: e with relay hint, k and .ots.
     final seal = await liveReceived(
-        Event.create(beto,
-            kind: 1040,
-            content: ots(note.id),
-            tags: [
-              ['e', note.id, 'wss://relay.example'],
-              ['k', '1'],
-            ],
-            createdAt: now + 1),
-        cBeto);
+      Event.create(
+        beto,
+        kind: 1040,
+        content: ots(note.id),
+        tags: [
+          ['e', note.id, 'wss://relay.example'],
+          ['k', '1'],
+        ],
+        createdAt: now + 1,
+      ),
+      cBeto,
+    );
 
     // Without relay hint and with pending besides Bitcoin:
     // the spec SHOULD does not block.
     final withPending = await liveReceived(
-        Event.create(ana,
-            kind: 1040,
-            content: ots(note.id, tree: [
-              0xff,
-              ..._pending('https://alice.btc.calendar.opentimestamps.org'),
-              ..._bitcoin(810391),
-            ]),
-            tags: [
-              ['e', note.id],
-              ['k', '1'],
-            ],
-            createdAt: now + 2),
-        cAna);
+      Event.create(
+        ana,
+        kind: 1040,
+        content: ots(
+          note.id,
+          tree: [
+            0xff,
+            ..._pending('https://alice.btc.calendar.opentimestamps.org'),
+            ..._bitcoin(810391),
+          ],
+        ),
+        tags: [
+          ['e', note.id],
+          ['k', '1'],
+        ],
+        createdAt: now + 2,
+      ),
+      cAna,
+    );
     reader.send(['CLOSE', 'vivo']);
 
     // Served by #e (seals of an event) and by #k.
     var r = await reqUntilEose(reader, 'por-e', {
       'kinds': [1040],
-      '#e': [note.id]
+      '#e': [note.id],
     });
     expect(r.events.map((e) => e['id']).toSet(), {seal.id, withPending.id});
     r = await reqUntilEose(reader, 'por-k', {
       'kinds': [1040],
-      '#k': ['1']
+      '#k': ['1'],
     });
     expect(r.events.map((e) => e['id']).toSet(), {seal.id, withPending.id});
 
@@ -173,15 +184,15 @@ void main() {
         'sin e',
         good,
         [
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'sin k',
         good,
         [
-          ['e', note.id]
-        ]
+          ['e', note.id],
+        ],
       ),
       (
         'e duplicado',
@@ -189,8 +200,8 @@ void main() {
         [
           ['e', note.id],
           ['e', note.id],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'k duplicado',
@@ -198,140 +209,152 @@ void main() {
         [
           ['e', note.id],
           ['k', '1'],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'id no hex64',
         good,
         [
           ['e', 'xyz'],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'hint no ws',
         good,
         [
           ['e', note.id, 'https://relay.example'],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'k no decimal',
         good,
         [
           ['e', note.id],
-          ['k', 'uno']
-        ]
+          ['k', 'uno'],
+        ],
       ),
       (
         'k con cero de más',
         good,
         [
           ['e', note.id],
-          ['k', '01']
-        ]
+          ['k', '01'],
+        ],
       ),
       (
         'content vacío',
         '',
         [
           ['e', note.id],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'no base64',
         'esto no es base64!!',
         [
           ['e', note.id],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'base64 no canónico',
         '$good\n',
         [
           ['e', note.id],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'base64 que no es .ots',
         base64Encode(utf8.encode('hola')),
         [
           ['e', note.id],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'versión 2',
         ots(note.id, version: 2),
         [
           ['e', note.id],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'digest de otro evento',
         ots(note.id, digest: hexToBytes(seal.id)),
         [
           ['e', note.id],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'solo pendiente',
-        ots(note.id,
-            tree: _pending('https://alice.btc.calendar.opentimestamps.org')),
+        ots(
+          note.id,
+          tree: _pending('https://alice.btc.calendar.opentimestamps.org'),
+        ),
         [
           ['e', note.id],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'altura 0',
         ots(note.id, tree: _bitcoin(0)),
         [
           ['e', note.id],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'árbol truncado',
         base64Encode(base64Decode(good).sublist(0, 70)),
         [
           ['e', note.id],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
       (
         'bytes sobrantes',
         base64Encode([...base64Decode(good), 0x00]),
         [
           ['e', note.id],
-          ['k', '1']
-        ]
+          ['k', '1'],
+        ],
       ),
     ];
     for (var i = 0; i < invalid.length; i++) {
       final (name, content, tags) = invalid[i];
-      final ev = Event.create(ana,
-          kind: 1040, content: content, tags: tags, createdAt: now + 10 + i);
+      final ev = Event.create(
+        ana,
+        kind: 1040,
+        content: content,
+        tags: tags,
+        createdAt: now + 10 + i,
+      );
       final ok = await publish(cAna, ev);
       expect(ok[2], isFalse, reason: name);
       expect(ok[3], contains('NIP-03'), reason: name);
     }
 
     // A kind 1 with base64 content is not NIP-03's business.
-    final noteB64 = Event.create(ana,
-        kind: 1, content: good, tags: [], createdAt: now + 40);
+    final noteB64 = Event.create(
+      ana,
+      kind: 1,
+      content: good,
+      tags: [],
+      createdAt: now + 40,
+    );
     expect((await publish(cAna, noteB64))[2], isTrue);
 
     // Only the two valid seals stored.
     r = await reqUntilEose(reader, 'final', {
-      'kinds': [1040]
+      'kinds': [1040],
     });
     expect(r.events.map((e) => e['id']).toSet(), {seal.id, withPending.id});
 

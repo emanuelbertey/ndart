@@ -20,14 +20,14 @@ import 'package:test/test.dart';
 String hexOf(String s) => sha256.convert(utf8.encode(s)).toString();
 
 Event ev(String name, int kind, List<List<String>> tags) => Event(
-      id: hexOf(name),
-      pubkey: hexOf('author-groups-gate'),
-      createdAt: 1700000000,
-      kind: kind,
-      tags: tags,
-      content: 'content $name',
-      sig: hexOf('sig-$name') + hexOf('sig2-$name'),
-    );
+  id: hexOf(name),
+  pubkey: hexOf('author-groups-gate'),
+  createdAt: 1700000000,
+  kind: kind,
+  tags: tags,
+  content: 'content $name',
+  sig: hexOf('sig-$name') + hexOf('sig2-$name'),
+);
 
 void main() {
   test('groups gate: shared fragment, per-set gating', () async {
@@ -35,21 +35,32 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     final store = SqliteStore.open('${dir.path}/relay.db');
     addTearDown(store.close);
-    store.save(ev('msg-a', 9, [
-      ['h', 'group-a']
-    ]));
-    store.save(ev('meta-a', 39000, [
-      ['d', 'group-a']
-    ]));
+    store.save(
+      ev('msg-a', 9, [
+        ['h', 'group-a'],
+      ]),
+    );
+    store.save(
+      ev('meta-a', 39000, [
+        ['d', 'group-a'],
+      ]),
+    );
     final all = Filter({'limit': 10});
 
-    List<String> ids(
-            {Set<String> hide = const {}, Set<String> hideMeta = const {}}) =>
-        [
-          for (final e in store.queryBytesWithMore([all],
-              hideGroups: hide, hideGroupMetadata: hideMeta).events)
-            e.id
-        ]..sort();
+    List<String> ids({
+      Set<String> hide = const {},
+      Set<String> hideMeta = const {},
+    }) => [
+      for (final e
+          in store
+              .queryBytesWithMore(
+                [all],
+                hideGroups: hide,
+                hideGroupMetadata: hideMeta,
+              )
+              .events)
+        e.id,
+    ]..sort();
     final both = [hexOf('meta-a'), hexOf('msg-a')]..sort();
 
     // Two rounds: the second proves switching the
@@ -68,9 +79,13 @@ void main() {
       expect(store.count([all], hideGroups: {'group-a'}), 1);
       expect(store.count([all], hideGroupMetadata: {'group-a'}), 1);
       expect(
-          store.count([all],
-              hideGroups: {'group-a'}, hideGroupMetadata: {'group-a'}),
-          0);
+        store.count(
+          [all],
+          hideGroups: {'group-a'},
+          hideGroupMetadata: {'group-a'},
+        ),
+        0,
+      );
       expect(store.count([all], hideGroups: {'group-b'}), 2);
     }
   });

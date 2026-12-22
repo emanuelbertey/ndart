@@ -34,9 +34,11 @@ void main() {
       ['private'],
     ],
   );
-  print('edit-metadata kind: ${edit.kind}, '
-      'special group event: ${isSpecialGroupEvent(edit)}, '
-      'metadata valid: ${invalidGroupMetadataReason(edit) == null}');
+  print(
+    'edit-metadata kind: ${edit.kind}, '
+    'special group event: ${isSpecialGroupEvent(edit)}, '
+    'metadata valid: ${invalidGroupMetadataReason(edit) == null}',
+  );
 
   // A regular chat message is not a special group event:
   // the moderation handler leaves it to the normal path.
@@ -48,8 +50,10 @@ void main() {
       ['h', 'club'],
     ],
   );
-  print('chat kind: ${chat.kind}, '
-      'special group event: ${isSpecialGroupEvent(chat)}');
+  print(
+    'chat kind: ${chat.kind}, '
+    'special group event: ${isSpecialGroupEvent(chat)}',
+  );
 
   // An empty metadata field is rejected.
   final emptyName = Event.create(

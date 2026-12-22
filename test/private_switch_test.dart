@@ -1,7 +1,7 @@
-/// [server] private switch: true (default) keeps private
-/// kinds behind AUTH; false serves, counts, broadcasts
-/// and accepts them without AUTH (development and fair
-/// benchmarking, forced by the executable --dev flag).
+// [server] private switch: true (default) keeps private
+// kinds behind AUTH; false serves, counts, broadcasts
+// and accepts them without AUTH (development and fair
+// benchmarking, forced by the executable --dev flag).
 import 'dart:convert';
 import 'dart:io';
 
@@ -44,21 +44,23 @@ void main() {
       'REQ',
       'live',
       {
-        'kinds': [30078]
-      }
+        'kinds': [30078],
+      },
     ]);
     var m = await sub.next();
     expect(m[0], 'EOSE');
 
     // App data accepted from its author without AUTH and
     // broadcast live to the unauthenticated subscriber.
-    final settings = Event.create(ana,
-        kind: 30078,
-        content: jsonEncode({'tema': 'oscuro'}),
-        tags: [
-          ['d', 'miapp:ajustes']
-        ],
-        createdAt: now);
+    final settings = Event.create(
+      ana,
+      kind: 30078,
+      content: jsonEncode({'tema': 'oscuro'}),
+      tags: [
+        ['d', 'miapp:ajustes'],
+      ],
+      createdAt: now,
+    );
     final ok = await publish(pub, settings);
     expect(ok[2], isTrue, reason: '$ok');
     m = await sub.next();
@@ -67,23 +69,22 @@ void main() {
 
     // Stored private event served and counted anonymously.
     final r = await reqUntilEose(anon, 'q-anon', {
-      'kinds': [30078]
+      'kinds': [30078],
     });
     expect(r.events.map((e) => e['id']), [settings.id]);
     anon.send([
       'COUNT',
       'c-anon',
       {
-        'kinds': [30078]
-      }
+        'kinds': [30078],
+      },
     ]);
     m = await anon.next();
     expect(m[0], 'COUNT');
     expect((m[2] as Map)['count'], 1);
   });
 
-  test(
-      '--dev only: gift wrap with invalid NIP-44 payload is stored, '
+  test('--dev only: gift wrap with invalid NIP-44 payload is stored, '
       'served and broadcast; private=false alone still rejects it', () async {
     final wrapper = NostrKeys.generate();
     final recipient = NostrKeys.generate();
@@ -91,17 +92,20 @@ void main() {
     // Synthetic wrap, like the Magnitude bench dataset:
     // signed correctly, p recipient present, but the
     // content is not a NIP-44 v2 payload.
-    final wrap = Event.create(wrapper,
-        kind: 1059,
-        content: 'synthetic bench payload, not nip44',
-        tags: [
-          ['p', recipient.publicKey]
-        ],
-        createdAt: now);
+    final wrap = Event.create(
+      wrapper,
+      kind: 1059,
+      content: 'synthetic bench payload, not nip44',
+      tags: [
+        ['p', recipient.publicKey],
+      ],
+      createdAt: now,
+    );
 
     // private = false without --dev: validation unchanged.
     final plain = await start(
-        config: const RelayConfig(privateEvents: false, wsWorkers: 1));
+      config: const RelayConfig(privateEvents: false, wsWorkers: 1),
+    );
     addTearDown(plain.close);
     final c1 = await plain.connect();
     final rejected = await publish(c1, wrap);
@@ -111,16 +115,20 @@ void main() {
     // --dev (private=false + devMode): accepted, stored,
     // returned by REQ and delivered live.
     final dev = await start(
-        config: const RelayConfig(
-            privateEvents: false, devMode: true, wsWorkers: 1));
+      config: const RelayConfig(
+        privateEvents: false,
+        devMode: true,
+        wsWorkers: 1,
+      ),
+    );
     addTearDown(dev.close);
     final sub = await dev.connect();
     sub.send([
       'REQ',
       'live',
       {
-        'kinds': [1059]
-      }
+        'kinds': [1059],
+      },
     ]);
     var m = await sub.next();
     expect(m[0], 'EOSE');
@@ -132,7 +140,7 @@ void main() {
     expect((m[2] as Map)['id'], wrap.id);
     final anon = await dev.connect();
     final r = await reqUntilEose(anon, 'q-wrap', {
-      'kinds': [1059]
+      'kinds': [1059],
     });
     expect(r.events.map((e) => e['id']), [wrap.id]);
   });
@@ -143,18 +151,20 @@ void main() {
     final ana = NostrKeys.generate();
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final c = await rt.connect();
-    final settings = Event.create(ana,
-        kind: 30078,
-        content: '{}',
-        tags: [
-          ['d', 'miapp:ajustes']
-        ],
-        createdAt: now);
+    final settings = Event.create(
+      ana,
+      kind: 30078,
+      content: '{}',
+      tags: [
+        ['d', 'miapp:ajustes'],
+      ],
+      createdAt: now,
+    );
     final ok = await publish(c, settings);
     expect(ok[2], isFalse);
     expect(ok[3], contains('auth-required'));
     final r = await reqUntilEose(c, 'q-anon', {
-      'kinds': [30078]
+      'kinds': [30078],
     });
     expect(r.events, isEmpty);
     expect(r.eose[0], 'CLOSED');

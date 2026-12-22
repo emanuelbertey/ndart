@@ -47,9 +47,9 @@ bool _isWebUrl(Object? v) {
 }
 
 List<List<String>> _tags(Event event, String name) => [
-      for (final t in event.tags)
-        if (t.isNotEmpty && t[0] == name) t
-    ];
+  for (final t in event.tags)
+    if (t.isNotEmpty && t[0] == name) t,
+];
 
 /// Shipping zones: in the stall with name/regions, in the
 /// product/auction only id plus extra cost. [complete]
@@ -57,8 +57,10 @@ List<List<String>> _tags(Event event, String name) => [
 String? _zones(Object? v, {required bool complete}) {
   if (v is! List) return _invalid('shipping de mercado no es lista');
   if (complete && v.isEmpty) {
-    return _invalid('puesto sin zonas de envío: el cliente '
-        'debe poder elegir exactamente una');
+    return _invalid(
+      'puesto sin zonas de envío: el cliente '
+      'debe poder elegir exactamente una',
+    );
   }
   final ids = <String>{};
   for (final zone in v) {
@@ -69,8 +71,10 @@ String? _zones(Object? v, {required bool complete}) {
       return _invalid('zona de envío sin id o con id repetido');
     }
     if (!_isAmount(zone['cost'])) {
-      return _invalid('costo de envío de mercado no es '
-          'número >= 0');
+      return _invalid(
+        'costo de envío de mercado no es '
+        'número >= 0',
+      );
     }
     if (zone['name'] != null && zone['name'] is! String) {
       return _invalid('nombre de zona de envío no es string');
@@ -80,8 +84,10 @@ String? _zones(Object? v, {required bool complete}) {
       if (regions is! List ||
           regions.isEmpty ||
           regions.any((r) => !_isNonEmptyText(r))) {
-        return _invalid('zona de envío sin regions '
-            '(lista de strings no vacíos)');
+        return _invalid(
+          'zona de envío sin regions '
+          '(lista de strings no vacíos)',
+        );
       }
     }
   }
@@ -94,8 +100,10 @@ String? _images(Object? v) {
   final urls = <String>{};
   for (final url in v) {
     if (!_isWebUrl(url) || !urls.add(url as String)) {
-      return _invalid('images de mercado con URL no http(s) '
-          'o repetida');
+      return _invalid(
+        'images de mercado con URL no http(s) '
+        'o repetida',
+      );
     }
   }
   return null;
@@ -109,8 +117,10 @@ String? _specs(Object? v) {
         pair.length != 2 ||
         !_isNonEmptyText(pair[0]) ||
         pair[1] is! String) {
-      return _invalid('specs de mercado debe ser lista de '
-          'pares [clave, valor] string');
+      return _invalid(
+        'specs de mercado debe ser lista de '
+        'pares [clave, valor] string',
+      );
     }
   }
   return null;
@@ -120,14 +130,16 @@ String? _specs(Object? v) {
 /// JSON `id`, for 30017/30018/30020. Returns the object
 /// or the rejection reason.
 ({Map<String, dynamic>? data, String? reason}) _withId(
-    Event event, String what) {
+  Event event,
+  String what,
+) {
   final ds = _tags(event, 'd');
   if (ds.length != 1 ||
       ds.single.length != 2 ||
       !_isNonEmptyText(ds.single[1])) {
     return (
       data: null,
-      reason: _invalid('$what exige exactamente un tag d no vacío')
+      reason: _invalid('$what exige exactamente un tag d no vacío'),
     );
   }
   Object? data;
@@ -139,13 +151,13 @@ String? _specs(Object? v) {
   if (data is! Map<String, dynamic>) {
     return (
       data: null,
-      reason: _invalid('$what: content debe ser objeto JSON')
+      reason: _invalid('$what: content debe ser objeto JSON'),
     );
   }
   if (data['id'] != ds.single[1]) {
     return (
       data: null,
-      reason: _invalid('$what: el tag d debe ser el id del content')
+      reason: _invalid('$what: el tag d debe ser el id del content'),
     );
   }
   return (data: data, reason: null);
@@ -197,8 +209,10 @@ String? _product(Event event) {
   if (d.containsKey('quantity') &&
       d['quantity'] != null &&
       (d['quantity'] is! int || (d['quantity'] as int) < 0)) {
-    return _invalid('quantity de producto debe ser int >= 0 '
-        'o null');
+    return _invalid(
+      'quantity de producto debe ser int >= 0 '
+      'o null',
+    );
   }
   // t categories: NIP-24 requires the lowercase hashtag form;
   // here only that the same category is not repeated.
@@ -226,8 +240,10 @@ String? _auction(Event event) {
   }
   if (d['duration'] != null &&
       (d['duration'] is! int || (d['duration'] as int) <= 0)) {
-    return _invalid('duration de subasta debe ser int > 0 '
-        '(segundos)');
+    return _invalid(
+      'duration de subasta debe ser int > 0 '
+      '(segundos)',
+    );
   }
   return null;
 }
@@ -278,8 +294,10 @@ String? _marketplaceUi(Event event) {
     final seen = <String>{};
     for (final pk in merchants) {
       if (pk is! String || !isLowercaseHex(pk, 64) || !seen.add(pk)) {
-        return _invalid('merchants de vidriera debe ser lista '
-            'de pubkeys hex64 sin repetir');
+        return _invalid(
+          'merchants de vidriera debe ser lista '
+          'de pubkeys hex64 sin repetir',
+        );
       }
     }
   }
@@ -291,14 +309,18 @@ String? _bid(Event event) {
   if (es.length != 1 ||
       es.single.length < 2 ||
       !isLowercaseHex(es.single[1], 64)) {
-    return _invalid('oferta 1021 exige un solo tag e con el '
-        'id hex64 de la subasta');
+    return _invalid(
+      'oferta 1021 exige un solo tag e con el '
+      'id hex64 de la subasta',
+    );
   }
   // content: amount in sats, a positive integer in decimal.
   final amount = int.tryParse(event.content);
   if (amount == null || amount <= 0 || event.content != '$amount') {
-    return _invalid('oferta 1021: content debe ser el monto '
-        'en sats, entero positivo');
+    return _invalid(
+      'oferta 1021: content debe ser el monto '
+      'en sats, entero positivo',
+    );
   }
   return null;
 }
@@ -308,8 +330,10 @@ String? _confirmation(Event event) {
   if (es.length != 2 ||
       es.any((t) => t.length < 2 || !isLowercaseHex(t[1], 64)) ||
       es[0][1] == es[1][1]) {
-    return _invalid('confirmación 1022 exige dos tags e '
-        'hex64 distintos: oferta y subasta');
+    return _invalid(
+      'confirmación 1022 exige dos tags e '
+      'hex64 distintos: oferta y subasta',
+    );
   }
   Object? data;
   try {
@@ -318,13 +342,17 @@ String? _confirmation(Event event) {
     return _invalid('confirmación 1022: content no es JSON');
   }
   if (data is! Map<String, dynamic>) {
-    return _invalid('confirmación 1022: content debe ser '
-        'objeto JSON');
+    return _invalid(
+      'confirmación 1022: content debe ser '
+      'objeto JSON',
+    );
   }
   const statuses = {'accepted', 'rejected', 'pending', 'winner'};
   if (!statuses.contains(data['status'])) {
-    return _invalid('status de confirmación 1022 debe ser '
-        'accepted/rejected/pending/winner');
+    return _invalid(
+      'status de confirmación 1022 debe ser '
+      'accepted/rejected/pending/winner',
+    );
   }
   if (data['message'] != null && data['message'] is! String) {
     return _invalid('message de confirmación 1022 no es string');
@@ -332,8 +360,10 @@ String? _confirmation(Event event) {
   if (data['duration_extended'] != null &&
       (data['duration_extended'] is! int ||
           (data['duration_extended'] as int) < 0)) {
-    return _invalid('duration_extended de confirmación 1022 '
-        'debe ser int >= 0');
+    return _invalid(
+      'duration_extended de confirmación 1022 '
+      'debe ser int >= 0',
+    );
   }
   return null;
 }

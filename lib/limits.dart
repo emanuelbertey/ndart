@@ -296,8 +296,8 @@ const maxEchoControl = 512;
 /// would leave a lone surrogate in the output JSON.
 String boundedEcho(String value, [int maximum = maxEchoId]) =>
     value.length <= maximum
-        ? value
-        : String.fromCharCodes(value.runes.take(maximum));
+    ? value
+    : String.fromCharCodes(value.runes.take(maximum));
 
 /// Filters per REQ message.
 const maxFilters = 10;
@@ -491,12 +491,12 @@ const totalUpgradesPerSecond = 100;
 class TokenBucket {
   /// Creates a bucket with [burst] burst tokens refilling at
   /// [perSecond] per second; [nowMs] injects the clock.
-  TokenBucket(
-      {this.burst = messageBurst,
-      this.perSecond = messagesPerSecond,
-      int Function()? nowMs})
-      : _nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
-        _tokens = burst.toDouble() {
+  TokenBucket({
+    this.burst = messageBurst,
+    this.perSecond = messagesPerSecond,
+    int Function()? nowMs,
+  }) : _nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
+       _tokens = burst.toDouble() {
     _lastMs = _nowMs();
   }
 
@@ -537,7 +537,8 @@ const rateLimitNoticeEveryMs = 1000;
 
 /// The notice text already encoded: it is constant, JSON is not
 /// re-encoded for every rejected message.
-const rateLimitNoticeText = '["NOTICE","rate-limited: máximo '
+const rateLimitNoticeText =
+    '["NOTICE","rate-limited: máximo '
     '$messagesPerSecond mensajes/s por conexión '
     '(ráfaga $messageBurst)"]';
 
@@ -545,7 +546,7 @@ const rateLimitNoticeText = '["NOTICE","rate-limited: máximo '
 class LimitedNotice {
   /// Creates the limiter; [nowMs] injects the clock.
   LimitedNotice({int Function()? nowMs})
-      : _nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch);
+    : _nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch);
   final int Function() _nowMs;
   int? _lastMs;
 
@@ -571,8 +572,10 @@ bool _isLetterTag(String key) {
 /// null if the raw filter is acceptable; the reason if not. Also
 /// validates types: a mistyped filter (`kinds: ["x"]`) used to
 /// blow up in Filter's getters instead of answering CLOSED.
-String? invalidFilterReason(Map<dynamic, dynamic> raw,
-    [int maxValues = maxFilterValues]) {
+String? invalidFilterReason(
+  Map<dynamic, dynamic> raw, [
+  int maxValues = maxFilterValues,
+]) {
   // No RegExp per filter: this runs for every REQ/COUNT on
   // the main thread and a filter can carry 1,000 hex64
   // values (see hex.dart, isLowercaseHex).

@@ -32,17 +32,20 @@ interval_seconds = 60
 ''');
     final (c, warnings) = RelayConfig.load(path: f.path, environment: {});
     expect(c.autoPush, isTrue);
-    expect(c.publicationRelays,
-        ['wss://relay.example.com', 'ws://127.0.0.1:7777']);
+    expect(c.publicationRelays, [
+      'wss://relay.example.com',
+      'ws://127.0.0.1:7777',
+    ]);
     expect(c.publicationIntervalSeconds, 60);
     expect(warnings.join(), contains('no-es-url'));
     final (off, _) = RelayConfig.load(
-        path: f.path, environment: {'RELAY_AUTO_PUSH': 'false'});
+      path: f.path,
+      environment: {'RELAY_AUTO_PUSH': 'false'},
+    );
     expect(off.autoPush, isFalse);
   });
 
-  test(
-      'auto_push=false: nothing goes out; true: signed '
+  test('auto_push=false: nothing goes out; true: signed '
       '10002/30166/10166 reach the seed', () async {
     final seed = await start();
     addTearDown(seed.close);
@@ -50,11 +53,13 @@ interval_seconds = 60
 
     // Off: URL and seed configured, but it does not publish.
     final off = await start(
-        config: RelayConfig(
-            publicUrl: ownUrl,
-            autoPush: false,
-            publicationRelays: [seed.url],
-            publicationIntervalSeconds: 1));
+      config: RelayConfig(
+        publicUrl: ownUrl,
+        autoPush: false,
+        publicationRelays: [seed.url],
+        publicationIntervalSeconds: 1,
+      ),
+    );
     addTearDown(off.close);
     expect(off.relay.publication.active, isFalse);
     expect(off.relay.publication.selfEvents(), isEmpty);
@@ -69,11 +74,13 @@ interval_seconds = 60
 
     // On: publishes to the seed at startup.
     final on = await start(
-        config: RelayConfig(
-            publicUrl: ownUrl,
-            autoPush: true,
-            publicationRelays: [seed.url],
-            publicationIntervalSeconds: 3600));
+      config: RelayConfig(
+        publicUrl: ownUrl,
+        autoPush: true,
+        publicationRelays: [seed.url],
+        publicationIntervalSeconds: 3600,
+      ),
+    );
     addTearDown(on.close);
     expect(on.relay.publication.active, isTrue);
     List<Map<String, dynamic>> events = const [];
@@ -95,7 +102,7 @@ interval_seconds = 60
     }
     final list = events.singleWhere((e) => e['kind'] == 10002);
     expect(list['tags'], [
-      ['r', ownUrl]
+      ['r', ownUrl],
     ]);
     final discovery = events.singleWhere((e) => e['kind'] == 30166);
     final tags = (discovery['tags'] as List).cast<List<dynamic>>();
@@ -111,10 +118,12 @@ interval_seconds = 60
     final seed = await start();
     addTearDown(seed.close);
     final noUrl = await start(
-        config: RelayConfig(
-            autoPush: true,
-            publicationRelays: [seed.url],
-            publicationIntervalSeconds: 1));
+      config: RelayConfig(
+        autoPush: true,
+        publicationRelays: [seed.url],
+        publicationIntervalSeconds: 1,
+      ),
+    );
     addTearDown(noUrl.close);
     expect(noUrl.relay.publication.active, isFalse);
     expect(await noUrl.relay.publication.publishNow(), 0);

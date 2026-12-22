@@ -127,7 +127,8 @@ String? invalidProfileReason(Event event) {
   // exceptions are listed in the library documentation.
   final git = isKindGit(event.kind);
   final tApplies = event.kind != 2003 && event.kind != 30382 && !git;
-  final rApplies = event.kind != 10002 &&
+  final rApplies =
+      event.kind != 10002 &&
       event.kind != 10067 &&
       event.kind != 37516 &&
       event.kind != 30315 &&

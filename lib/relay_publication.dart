@@ -32,7 +32,7 @@ class RelayPublication {
   /// published). [onWarn] receives warnings; by default
   /// they go to stderr prefixed with `warning: `.
   RelayPublication(this.config, this.identity, {void Function(String)? onWarn})
-      : _onWarn = onWarn ?? ((m) => stderr.writeln('warning: $m'));
+    : _onWarn = onWarn ?? ((m) => stderr.writeln('warning: $m'));
 
   /// Relay configuration; its `[publication]` settings
   /// govern whether and where anything is published.
@@ -65,23 +65,30 @@ class RelayPublication {
   void start() {
     if (!config.autoPush) return;
     if (identity == null) {
-      _onWarn('[publication] auto_push=true without relay identity; '
-          'not publishing 65/66');
+      _onWarn(
+        '[publication] auto_push=true without relay identity; '
+        'not publishing 65/66',
+      );
       return;
     }
     if (_ownUrl == null) {
-      _onWarn('[publication] auto_push=true without [server] url; '
-          'not publishing 65/66');
+      _onWarn(
+        '[publication] auto_push=true without [server] url; '
+        'not publishing 65/66',
+      );
       return;
     }
     if (config.publicationRelays.isEmpty) {
-      _onWarn('[publication] auto_push=true without seed relays; '
-          'not publishing 65/66');
+      _onWarn(
+        '[publication] auto_push=true without seed relays; '
+        'not publishing 65/66',
+      );
       return;
     }
     _timer = Timer.periodic(
-        Duration(seconds: config.publicationIntervalSeconds),
-        (_) => unawaited(publishNow()));
+      Duration(seconds: config.publicationIntervalSeconds),
+      (_) => unawaited(publishNow()),
+    );
     unawaited(publishNow());
   }
 
@@ -112,25 +119,40 @@ class RelayPublication {
       ],
     });
     return [
-      Event.create(id.keys, kind: 10002, content: '', tags: [
-        ['r', url],
-      ]),
-      Event.create(id.keys, kind: 30166, content: info11, tags: [
-        ['d', url],
-        ['n', 'clearnet'],
-        for (final nip in supportedNips) ['N', '$nip'],
-        ['R', '!payment'],
-        ['R', '!auth'],
-        ['R', config.minPow > 0 ? 'pow' : '!pow'],
-      ]),
-      Event.create(id.keys, kind: 10166, content: '', tags: [
-        ['frequency', '${config.publicationIntervalSeconds}'],
-        ['timeout', 'open', '5000'],
-        ['c', 'open'],
-        ['c', 'read'],
-        ['c', 'write'],
-        ['c', 'nip11'],
-      ]),
+      Event.create(
+        id.keys,
+        kind: 10002,
+        content: '',
+        tags: [
+          ['r', url],
+        ],
+      ),
+      Event.create(
+        id.keys,
+        kind: 30166,
+        content: info11,
+        tags: [
+          ['d', url],
+          ['n', 'clearnet'],
+          for (final nip in supportedNips) ['N', '$nip'],
+          ['R', '!payment'],
+          ['R', '!auth'],
+          ['R', config.minPow > 0 ? 'pow' : '!pow'],
+        ],
+      ),
+      Event.create(
+        id.keys,
+        kind: 10166,
+        content: '',
+        tags: [
+          ['frequency', '${config.publicationIntervalSeconds}'],
+          ['timeout', 'open', '5000'],
+          ['c', 'open'],
+          ['c', 'read'],
+          ['c', 'write'],
+          ['c', 'nip11'],
+        ],
+      ),
     ];
   }
 
@@ -169,36 +191,42 @@ class RelayPublication {
       ws = await WebSocket.connect(seed).timeout(const Duration(seconds: 10));
       final pending = {for (final e in events) e.id};
       final done = Completer<void>();
-      final sub = ws.listen((message) {
-        // Only the small OK reply is expected: a giant frame
-        // from the seed is never decoded (jsonDecode of a
-        // tens-of-MB string on the main isolate), and a
-        // binary frame cannot break the cast.
-        if (message is! String || message.length > 65536) return;
-        try {
-          final m = boundedJsonDecode(message);
-          if (m is List && m.length >= 3 && m[0] == 'OK') {
-            if (pending.remove(m[1]) && m[2] == true) accepted++;
-            if (pending.isEmpty && !done.isCompleted) {
-              done.complete();
+      final sub = ws.listen(
+        (message) {
+          // Only the small OK reply is expected: a giant frame
+          // from the seed is never decoded (jsonDecode of a
+          // tens-of-MB string on the main isolate), and a
+          // binary frame cannot break the cast.
+          if (message is! String || message.length > 65536) return;
+          try {
+            final m = boundedJsonDecode(message);
+            if (m is List && m.length >= 3 && m[0] == 'OK') {
+              if (pending.remove(m[1]) && m[2] == true) accepted++;
+              if (pending.isEmpty && !done.isCompleted) {
+                done.complete();
+              }
             }
+          } catch (_) {
+            // A reply that is not our JSON is simply ignored.
           }
-        } catch (_) {
-          // A reply that is not our JSON is simply ignored.
-        }
-      }, onError: (_) {
-        if (!done.isCompleted) done.complete();
-      }, onDone: () {
-        if (!done.isCompleted) done.complete();
-      });
+        },
+        onError: (_) {
+          if (!done.isCompleted) done.complete();
+        },
+        onDone: () {
+          if (!done.isCompleted) done.complete();
+        },
+      );
       for (final e in events) {
         ws.add(jsonEncode(['EVENT', e.toJson()]));
       }
       await done.future.timeout(const Duration(seconds: 10), onTimeout: () {});
       await sub.cancel();
     } catch (e) {
-      _onWarn('[publication] could not publish 65/66 to '
-          '$seed: $e');
+      _onWarn(
+        '[publication] could not publish 65/66 to '
+        '$seed: $e',
+      );
     } finally {
       try {
         await ws?.close();

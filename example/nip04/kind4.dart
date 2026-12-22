@@ -26,7 +26,8 @@ void main() {
 
   // 32 bytes of "ciphertext" (a multiple of the 16-byte AES
   // block) and a 16-byte iv, both canonical base64.
-  final payload = '${base64.encode(List.filled(32, 7))}'
+  final payload =
+      '${base64.encode(List.filled(32, 7))}'
       '?iv=${base64.encode(List.filled(16, 8))}';
   final dm = Event.create(
     ana,
@@ -36,8 +37,10 @@ void main() {
       ['p', beto.publicKey, 'wss://relay.example.com'],
     ],
   );
-  print('kind: ${dm.kind}, recipient: '
-      '${directMessageRecipient(dm) == beto.publicKey}');
+  print(
+    'kind: ${dm.kind}, recipient: '
+    '${directMessageRecipient(dm) == beto.publicKey}',
+  );
   print('valid: ${invalidDirectMessageReason(dm) == null}');
 
   // Clear-text content is not a NIP-04 payload: rejected.

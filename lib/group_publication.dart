@@ -36,8 +36,13 @@ import 'session.dart';
 /// instead of leaving a stale list in place. An event is
 /// stored first and broadcast to the group only when the store
 /// accepts it.
-void publishGroupState(Session session, GroupState state,
-    {bool metadata = true, bool members = true, bool pins = false}) {
+void publishGroupState(
+  Session session,
+  GroupState state, {
+  bool metadata = true,
+  bool members = true,
+  bool pins = false,
+}) {
   final identity = session.identity;
   if (identity == null) return;
   Event signed(int kind, String content, List<List<String>> tags) {
@@ -45,13 +50,19 @@ void publishGroupState(Session session, GroupState state,
     // addressable tie-break by id could keep the old list.
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final rows = session.store.prepared.selectPrepared(
-        'SELECT MAX(created_at) AS m FROM events '
-        'WHERE pubkey = ? AND kind = ?',
-        [identity.publicKey, kind]);
+      'SELECT MAX(created_at) AS m FROM events '
+      'WHERE pubkey = ? AND kind = ?',
+      [identity.publicKey, kind],
+    );
     final previous = rows.first['m'] as int?;
     final ts = previous != null && previous >= now ? previous + 1 : now;
-    return Event.create(identity.keys,
-        kind: kind, content: content, createdAt: ts, tags: tags);
+    return Event.create(
+      identity.keys,
+      kind: kind,
+      content: content,
+      createdAt: ts,
+      tags: tags,
+    );
   }
 
   void emit(Event e) {
@@ -59,46 +70,53 @@ void publishGroupState(Session session, GroupState state,
   }
 
   if (metadata) {
-    emit(signed(39000, '', [
-      ['d', state.id],
-      ['name', state.fields['name'] ?? state.id],
-      if (state.fields['picture'] != null)
-        ['picture', state.fields['picture']!],
-      if (state.fields['banner'] != null) ['banner', state.fields['banner']!],
-      if (state.fields['about'] != null) ['about', state.fields['about']!],
-      for (final flag in ['private', 'restricted', 'hidden', 'closed'])
-        if (state.flags.contains(flag)) [flag],
-      if (state.supportedKinds != null)
-        [
-          'supported_kinds',
-          for (final k in state.supportedKinds!) '$k',
-        ],
-    ]));
-    emit(signed(39003, 'roles soportados por este relay', [
-      ['d', state.id],
-      ['role', 'admin', 'gestiona grupo, miembros y metadata'],
-      ['role', 'moderator', 'solo puede borrar eventos del grupo'],
-    ]));
+    emit(
+      signed(39000, '', [
+        ['d', state.id],
+        ['name', state.fields['name'] ?? state.id],
+        if (state.fields['picture'] != null)
+          ['picture', state.fields['picture']!],
+        if (state.fields['banner'] != null) ['banner', state.fields['banner']!],
+        if (state.fields['about'] != null) ['about', state.fields['about']!],
+        for (final flag in ['private', 'restricted', 'hidden', 'closed'])
+          if (state.flags.contains(flag)) [flag],
+        if (state.supportedKinds != null)
+          ['supported_kinds', for (final k in state.supportedKinds!) '$k'],
+      ]),
+    );
+    emit(
+      signed(39003, 'roles soportados por este relay', [
+        ['d', state.id],
+        ['role', 'admin', 'gestiona grupo, miembros y metadata'],
+        ['role', 'moderator', 'solo puede borrar eventos del grupo'],
+      ]),
+    );
   }
   if (members) {
     final admins = [
       for (final entry in state.roles.entries)
         if (entry.value.any(groupPrivilegedRoles.contains)) entry,
     ]..sort((a, b) => a.key.compareTo(b.key));
-    emit(signed(39001, 'admins del grupo ${state.id}', [
-      ['d', state.id],
-      for (final a in admins) ['p', a.key, ...a.value.toList()..sort()],
-    ]));
+    emit(
+      signed(39001, 'admins del grupo ${state.id}', [
+        ['d', state.id],
+        for (final a in admins) ['p', a.key, ...a.value.toList()..sort()],
+      ]),
+    );
     final list = state.members.toList()..sort();
-    emit(signed(39002, 'miembros del grupo ${state.id}', [
-      ['d', state.id],
-      for (final m in list) ['p', m],
-    ]));
+    emit(
+      signed(39002, 'miembros del grupo ${state.id}', [
+        ['d', state.id],
+        for (final m in list) ['p', m],
+      ]),
+    );
   }
   if (pins) {
-    emit(signed(39005, '', [
-      ['d', state.id],
-      ...state.pins,
-    ]));
+    emit(
+      signed(39005, '', [
+        ['d', state.id],
+        ...state.pins,
+      ]),
+    );
   }
 }

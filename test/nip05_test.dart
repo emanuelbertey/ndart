@@ -1,15 +1,15 @@
-/// NIP-05 test over WebSocket: DNS identifier `nip05` in
-/// kind 0 live (normal, root `_@domain`, subdomain with
-/// hyphens/dots/underscore in the local-part, uppercase
-/// domain —DNS is case-insensitive— and empty `nip05` that
-/// removes the identifier), 31990 card with valid and
-/// invalid nip05, and rejections without storing or clobbering the valid profile
-/// (without `@`, double `@`, local-part with uppercase/space/`+`,
-/// leading/trailing/double dot, domain without dot, empty
-/// label or hyphen at the edge, underscore in domain,
-/// port, path, IP, one-letter TLD, non-string nip05).
-/// Verifying `.well-known/nostr.json` is the client's job; the
-/// relay only validates shape. NIP-11 declares 5 (not 65/66).
+// NIP-05 test over WebSocket: DNS identifier `nip05` in
+// kind 0 live (normal, root `_@domain`, subdomain with
+// hyphens/dots/underscore in the local-part, uppercase
+// domain —DNS is case-insensitive— and empty `nip05` that
+// removes the identifier), 31990 card with valid and
+// invalid nip05, and rejections without storing or clobbering the valid profile
+// (without `@`, double `@`, local-part with uppercase/space/`+`,
+// leading/trailing/double dot, domain without dot, empty
+// label or hyphen at the edge, underscore in domain,
+// port, path, IP, one-letter TLD, non-string nip05).
+// Verifying `.well-known/nostr.json` is the client's job; the
+// relay only validates shape. NIP-11 declares 5 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -35,16 +35,17 @@ void main() {
       'REQ',
       'vivo',
       {
-        'kinds': [0]
-      }
+        'kinds': [0],
+      },
     ]);
     expect((await reader.next())[0], 'EOSE');
 
-    Event profile(NostrKeys who, Object? nip05, int created) =>
-        Event.create(who,
-            kind: 0,
-            content: jsonEncode({'name': 'Ana', 'nip05': nip05}),
-            createdAt: created);
+    Event profile(NostrKeys who, Object? nip05, int created) => Event.create(
+      who,
+      kind: 0,
+      content: jsonEncode({'name': 'Ana', 'nip05': nip05}),
+      createdAt: created,
+    );
 
     final valid = profile(author, 'ana@example.com', now);
     expect((await publish(cAuthor, valid))[2], isTrue);
@@ -60,30 +61,37 @@ void main() {
 
     // Local-part with . _ - and digits, subdomain with hyphen,
     // uppercase domain: gets in as is, without normalizing.
-    final complete =
-        profile(other, 'ana.maria_2-x@Nostr.Example-Domain.com', now);
+    final complete = profile(
+      other,
+      'ana.maria_2-x@Nostr.Example-Domain.com',
+      now,
+    );
     expect((await publish(cOther, complete))[2], isTrue);
     expect((await reader.next())[2]['id'], complete.id);
     reader.send(['CLOSE', 'vivo']);
 
     // 31990 card: metadata-type content requires the same shape.
-    final cardOk = Event.create(other,
-        kind: 31990,
-        content: jsonEncode({'name': 'App', 'nip05': 'app@example.com'}),
-        tags: [
-          ['d', 'app1'],
-          ['k', '1'],
-        ],
-        createdAt: now + 1);
+    final cardOk = Event.create(
+      other,
+      kind: 31990,
+      content: jsonEncode({'name': 'App', 'nip05': 'app@example.com'}),
+      tags: [
+        ['d', 'app1'],
+        ['k', '1'],
+      ],
+      createdAt: now + 1,
+    );
     expect((await publish(cOther, cardOk))[2], isTrue);
-    final cardBad = Event.create(other,
-        kind: 31990,
-        content: jsonEncode({'name': 'App', 'nip05': 'App@example.com'}),
-        tags: [
-          ['d', 'app2'],
-          ['k', '1'],
-        ],
-        createdAt: now + 2);
+    final cardBad = Event.create(
+      other,
+      kind: 31990,
+      content: jsonEncode({'name': 'App', 'nip05': 'App@example.com'}),
+      tags: [
+        ['d', 'app2'],
+        ['k', '1'],
+      ],
+      createdAt: now + 2,
+    );
     final okCard = await publish(cOther, cardBad);
     expect(okCard[2], isFalse);
     expect(okCard[3], contains('NIP-05'));

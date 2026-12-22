@@ -57,14 +57,19 @@ int frameHeaderLength(int n) => n < 126 ? 2 : (n <= 0xFFFF ? 4 : 10);
 /// as [String] on [messages]; binary ones as [Uint8List]
 /// (relay.dart rejects those: Nostr is text).
 class WsConnection {
-  WsConnection._(Socket socket,
-      {required this.maxMessageBytes, required Duration pingInterval})
-      : _socket = socket,
-        _onSendBytes = null,
-        _onClose = null {
+  WsConnection._(
+    Socket socket, {
+    required this.maxMessageBytes,
+    required Duration pingInterval,
+  }) : _socket = socket,
+       _onSendBytes = null,
+       _onClose = null {
     socket.setOption(SocketOption.tcpNoDelay, true);
-    _subscription =
-        socket.listen(_onData, onDone: _onEnd, onError: (Object _) => _onEnd());
+    _subscription = socket.listen(
+      _onData,
+      onDone: _onEnd,
+      onError: (Object _) => _onEnd(),
+    );
     // Write errors (broken pipe, reset by peer) do not throw
     // from add(): dart:io delivers them asynchronously on
     // socket.done, and with nobody listening that future
@@ -98,13 +103,13 @@ class WsConnection {
   /// connection's bounded queue); [close]/[destroy] report
   /// through [onClose]. It never receives messages: the
   /// worker forwards EVENTs explicitly.
-  WsConnection.remote(
-      {required void Function(Uint8List bytes) onSendBytes,
-      required void Function(int code, String reason) onClose})
-      : maxMessageBytes = 0,
-        _socket = null,
-        _onSendBytes = onSendBytes,
-        _onClose = onClose;
+  WsConnection.remote({
+    required void Function(Uint8List bytes) onSendBytes,
+    required void Function(int code, String reason) onClose,
+  }) : maxMessageBytes = 0,
+       _socket = null,
+       _onSendBytes = onSendBytes,
+       _onClose = onClose;
 
   /// Byte cap on the assembled message (see above).
   final int maxMessageBytes;
@@ -120,8 +125,10 @@ class WsConnection {
   /// Token bucket for incoming control frames (ping/pong):
   /// without it a pipelined ping forced one pong per frame with
   /// no ceiling and no bounded queue (see limits.dart).
-  final _controlBucket =
-      TokenBucket(burst: wsControlBurst, perSecond: wsControlPerSecond);
+  final _controlBucket = TokenBucket(
+    burst: wsControlBurst,
+    perSecond: wsControlPerSecond,
+  );
 
   /// True once closing starts (ours, the client's, or a
   /// protocol error): no messages are delivered and nothing is
@@ -167,8 +174,11 @@ class WsConnection {
   /// connection, or null if the handshake key is missing
   /// (answers 400; a wrong version answers 426). No extension
   /// or subprotocol is negotiated, as before with dart:io.
-  static Future<WsConnection?> accept(HttpRequest request,
-      {required int maxMessageBytes, required Duration pingInterval}) async {
+  static Future<WsConnection?> accept(
+    HttpRequest request, {
+    required int maxMessageBytes,
+    required Duration pingInterval,
+  }) async {
     // A client that cuts during the handshake makes every
     // step below fail with a socket error: that is a dead
     // connection (null), never an exception escaping into
@@ -188,8 +198,9 @@ class WsConnection {
         await request.response.close();
         return null;
       }
-      final acceptValue =
-          base64Encode(sha1.convert(utf8.encode('$key$_guid')).bytes);
+      final acceptValue = base64Encode(
+        sha1.convert(utf8.encode('$key$_guid')).bytes,
+      );
       socket = await request.response.detachSocket(writeHeaders: false);
       // The 101 write is where a cut client bites: write()
       // does not throw, dart:io delivers the failure
@@ -203,14 +214,21 @@ class WsConnection {
       // constructor listens to done again for the
       // connection's whole life; a future takes both.
       socket.done.then((_) {}, onError: (Object _) {});
-      socket.add(utf8.encode('HTTP/1.1 101 Switching Protocols\r\n'
+      socket.add(
+        utf8.encode(
+          'HTTP/1.1 101 Switching Protocols\r\n'
           'Upgrade: websocket\r\n'
           'Connection: Upgrade\r\n'
           'Sec-WebSocket-Accept: $acceptValue\r\n'
-          '\r\n'));
+          '\r\n',
+        ),
+      );
       await socket.flush();
-      return WsConnection._(socket,
-          maxMessageBytes: maxMessageBytes, pingInterval: pingInterval);
+      return WsConnection._(
+        socket,
+        maxMessageBytes: maxMessageBytes,
+        pingInterval: pingInterval,
+      );
     } catch (_) {
       socket?.destroy();
       return null;
@@ -370,7 +388,7 @@ class WsConnection {
       // FIN after the close: the client can read the code even
       // if it keeps sending; whatever arrives is discarded and
       // at 2 s it is destroyed anyway.
-      await _socket!.close().timeout(const Duration(seconds: 1));
+      await _socket.close().timeout(const Duration(seconds: 1));
     } catch (_) {}
     _scheduleDestruction();
   }
@@ -394,8 +412,10 @@ class WsConnection {
   }
 
   void _scheduleDestruction() {
-    _destruction ??=
-        Timer(const Duration(seconds: 2), () => _socket?.destroy());
+    _destruction ??= Timer(
+      const Duration(seconds: 2),
+      () => _socket?.destroy(),
+    );
   }
 
   void _notifyEnd() {
@@ -539,16 +559,18 @@ class WsConnection {
         close(1002);
         return;
       }
-      final headerLength = 2 +
+      final headerLength =
+          2 +
           (length7 == 126
               ? 2
               : length7 == 127
-                  ? 8
-                  : 0) +
+              ? 8
+              : 0) +
           4;
       if (_bufferedBytes < headerLength) return;
-      final Uint8List? header =
-          available >= headerLength ? null : _peek(headerLength);
+      final Uint8List? header = available >= headerLength
+          ? null
+          : _peek(headerLength);
       int headerByte(int i) => header != null ? header[i] : chunk[_offset + i];
       var length = length7;
       var maskPos = 2;
@@ -565,8 +587,11 @@ class WsConnection {
         }
         length = header != null
             ? ByteData.sublistView(header, 2, 10).getUint64(0)
-            : ByteData.sublistView(chunk, _offset + 2, _offset + 10)
-                .getUint64(0);
+            : ByteData.sublistView(
+                chunk,
+                _offset + 2,
+                _offset + 10,
+              ).getUint64(0);
         maskPos = 10;
       }
       final isControl = opcode >= 0x8;
@@ -617,8 +642,11 @@ class WsConnection {
       if ((fin || isControl) &&
           payloadStart + length <= chunk.length &&
           (chunk.offsetInBytes + payloadStart) % 8 == 0) {
-        payload =
-            Uint8List.sublistView(chunk, payloadStart, payloadStart + length);
+        payload = Uint8List.sublistView(
+          chunk,
+          payloadStart,
+          payloadStart + length,
+        );
         _advance(headerLength + length);
       } else {
         _advance(headerLength);
@@ -650,7 +678,10 @@ class WsConnection {
           : (m0 << 24) | (m1 << 16) | (m2 << 8) | m3;
       final word = m32 | (m32 << 32);
       final words = Uint64List.view(
-          payload.buffer, payload.offsetInBytes, payload.length ~/ 8);
+        payload.buffer,
+        payload.offsetInBytes,
+        payload.length ~/ 8,
+      );
       for (var j = 0; j < words.length; j++) {
         words[j] ^= word;
       }

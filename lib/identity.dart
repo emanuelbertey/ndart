@@ -64,13 +64,19 @@ class RelayIdentity {
       final user = Platform.environment['USERNAME'];
       if (user == null || user.isEmpty) return;
       final domain = Platform.environment['USERDOMAIN'];
-      final accountName =
-          (domain == null || domain.isEmpty) ? user : '$domain\\$user';
-      final r = Process.runSync(
-          'icacls', [path, '/inheritance:r', '/grant:r', '$accountName:(F)']);
+      final accountName = (domain == null || domain.isEmpty)
+          ? user
+          : '$domain\\$user';
+      final r = Process.runSync('icacls', [
+        path,
+        '/inheritance:r',
+        '/grant:r',
+        '$accountName:(F)',
+      ]);
       if (r.exitCode != 0) {
         throw StateError(
-            'no se pudo restringir el archivo de identidad con icacls');
+          'no se pudo restringir el archivo de identidad con icacls',
+        );
       }
       return;
     }

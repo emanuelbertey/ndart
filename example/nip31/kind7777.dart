@@ -36,14 +36,18 @@ void main() {
       ['alt', 'Chess game: Ana played e4'],
     ],
   );
-  print('with alt: '
-      '${invalidAltSummaryReason(conAlt) ?? 'ok'}');
+  print(
+    'with alt: '
+    '${invalidAltSummaryReason(conAlt) ?? 'ok'}',
+  );
 
   // Without `alt` it is accepted all the same: the relay
   // does not demand the summary.
   final sinAlt = Event.create(ana, kind: 7777, content: '{"move":"e5"}');
-  print('without alt: '
-      '${invalidAltSummaryReason(sinAlt) ?? 'ok'}');
+  print(
+    'without alt: '
+    '${invalidAltSummaryReason(sinAlt) ?? 'ok'}',
+  );
 
   // Broken shapes the relay rejects without storing: two
   // summaries would be ambiguous, and an empty one says

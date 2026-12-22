@@ -30,36 +30,45 @@ void main() {
   // The poll: the question in `content`, two options with
   // short ids, the relay expecting responses, an explicit
   // single-choice type and a closing time one day ahead.
-  final poll = Event.create(ana,
-      kind: 1068,
-      content: 'Tabs or spaces?',
-      createdAt: now,
-      tags: [
-        ['option', 'tabs', 'Tabs'],
-        ['option', 'spaces', 'Spaces'],
-        ['relay', 'wss://relay.example.com'],
-        ['polltype', 'singlechoice'],
-        ['endsAt', '${now + 86400}'],
-      ]);
+  final poll = Event.create(
+    ana,
+    kind: 1068,
+    content: 'Tabs or spaces?',
+    createdAt: now,
+    tags: [
+      ['option', 'tabs', 'Tabs'],
+      ['option', 'spaces', 'Spaces'],
+      ['relay', 'wss://relay.example.com'],
+      ['polltype', 'singlechoice'],
+      ['endsAt', '${now + 86400}'],
+    ],
+  );
   print('poll valid: ${invalidPollReason(poll) == null}');
 
   // A response points at the poll with a single `e` tag
   // and names the chosen option ids in `response` tags.
-  final response =
-      Event.create(beto, kind: 1018, content: '', createdAt: now + 10, tags: [
-    ['e', poll.id, 'wss://relay.example.com'],
-    ['response', 'spaces'],
-  ]);
+  final response = Event.create(
+    beto,
+    kind: 1018,
+    content: '',
+    createdAt: now + 10,
+    tags: [
+      ['e', poll.id, 'wss://relay.example.com'],
+      ['response', 'spaces'],
+    ],
+  );
   print('response valid: ${invalidPollReason(response) == null}');
 
   // A poll needs at least two options, so the relay
   // rejects this one instead of storing it.
-  final broken = Event.create(ana,
-      kind: 1068,
-      content: 'Only one way?',
-      createdAt: now + 20,
-      tags: [
-        ['option', 'yes', 'Yes'],
-      ]);
+  final broken = Event.create(
+    ana,
+    kind: 1068,
+    content: 'Only one way?',
+    createdAt: now + 20,
+    tags: [
+      ['option', 'yes', 'Yes'],
+    ],
+  );
   print('one option only: ${invalidPollReason(broken)}');
 }

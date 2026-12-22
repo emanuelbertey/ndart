@@ -74,9 +74,9 @@ bool _urlRelay(String value) {
 String _invalid(String detail) => 'invalid: $detail (NIP-57)';
 
 List<List<String>> _tags(Event event, String name) => [
-      for (final t in event.tags)
-        if (t.isNotEmpty && t[0] == name) t
-    ];
+  for (final t in event.tags)
+    if (t.isNotEmpty && t[0] == name) t,
+];
 
 /// The `zap` split tag on any kind: null when it is fine.
 String? _zapSplitReason(Event event) {
@@ -89,8 +89,10 @@ String? _zapSplitReason(Event event) {
         !_urlRelay(tag[2]) ||
         (tag.length == 4 &&
             (!_integer.hasMatch(tag[3]) || weight == null || weight <= 0))) {
-      return _invalid('tag zap debe ser ["zap", <pubkey hex64>, '
-          '<relay ws(s)>, <peso positivo opcional>]');
+      return _invalid(
+        'tag zap debe ser ["zap", <pubkey hex64>, '
+        '<relay ws(s)>, <peso positivo opcional>]',
+      );
     }
     if (!seen.add(tag[1])) {
       return _invalid('tag zap repetido para la misma pubkey');
@@ -105,7 +107,7 @@ String? _zapSplitReason(Event event) {
 typedef _Invoice = ({
   BigInt? millisats,
   String paymentHash,
-  String description
+  String description,
 });
 
 int _polymodBolt11(List<int> values) {
@@ -165,9 +167,10 @@ _Invoice? _parseBolt11(String text) {
       'm' => amountValue * BigInt.from(100000000),
       'u' => amountValue * BigInt.from(100000),
       'n' => amountValue * BigInt.from(100),
-      'p' => amountValue % BigInt.from(10) == BigInt.zero
-          ? amountValue ~/ BigInt.from(10)
-          : null,
+      'p' =>
+        amountValue % BigInt.from(10) == BigInt.zero
+            ? amountValue ~/ BigInt.from(10)
+            : null,
       _ => amountValue * BigInt.from(100000000000),
     };
     if (millisats == null || millisats <= BigInt.zero) return null;
@@ -218,7 +221,7 @@ _Invoice? _parseBolt11(String text) {
   return (
     millisats: millisats,
     paymentHash: paymentHash,
-    description: descriptionHash
+    description: descriptionHash,
   );
 }
 
@@ -238,8 +241,10 @@ Object _validateRequest(String descriptionHash) {
   }
   final signatureReason = request.validate();
   if (signatureReason != null) {
-    return _invalid('zap request del description no verifica: '
-        '$signatureReason');
+    return _invalid(
+      'zap request del description no verifica: '
+      '$signatureReason',
+    );
   }
   // Recipient p: exactly one.
   final ps = _tags(request, 'p');
@@ -248,20 +253,26 @@ Object _validateRequest(String descriptionHash) {
       ps.single.length > 3 ||
       !_hex64.hasMatch(ps.single[1]) ||
       (ps.single.length == 3 && !_hintRelay(ps.single[2]))) {
-    return _invalid('zap request con un solo tag p destinatario '
-        'hex64 (hint ws(s) opcional)');
+    return _invalid(
+      'zap request con un solo tag p destinatario '
+      'hex64 (hint ws(s) opcional)',
+    );
   }
   // relays: a single tag, with at least one ws(s) URL and no
   // repeats; that is where the LNURL server publishes the receipt.
   final relays = _tags(request, 'relays');
   if (relays.length != 1 || relays.single.length < 2) {
-    return _invalid('zap request con un solo tag relays con al '
-        'menos un relay donde publicar el receipt');
+    return _invalid(
+      'zap request con un solo tag relays con al '
+      'menos un relay donde publicar el receipt',
+    );
   }
   final urls = relays.single.sublist(1);
   if (urls.any((u) => !_urlRelay(u)) || urls.toSet().length != urls.length) {
-    return _invalid('tag relays del zap request con URLs ws(s) '
-        'sin repetir');
+    return _invalid(
+      'tag relays del zap request con URLs ws(s) '
+      'sin repetir',
+    );
   }
   // Optional amount in millisats (+ the optional bolt11 of
   // the extended form, only its shape is validated).
@@ -276,16 +287,20 @@ Object _validateRequest(String descriptionHash) {
         tag.length > 3 ||
         !_integer.hasMatch(tag[1]) ||
         tag[1].length > 18) {
-      return _invalid('tag amount del zap request en millisats '
-          'enteros');
+      return _invalid(
+        'tag amount del zap request en millisats '
+        'enteros',
+      );
     }
     amount = BigInt.parse(tag[1]);
     if (amount <= BigInt.zero) {
       return _invalid('tag amount del zap request debe ser positivo');
     }
     if (tag.length == 3 && _parseBolt11(tag[2]) == null) {
-      return _invalid('bolt11 del tag amount del zap request mal '
-          'formado');
+      return _invalid(
+        'bolt11 del tag amount del zap request mal '
+        'formado',
+      );
     }
   }
   // Optional lnurl: bech32 with the lnurl prefix of an http(s) URL.
@@ -296,8 +311,10 @@ Object _validateRequest(String descriptionHash) {
   if (lnurls.isNotEmpty) {
     final tag = lnurls.single;
     if (tag.length != 2) {
-      return _invalid('tag lnurl del zap request debe ser '
-          '["lnurl", <bech32>]');
+      return _invalid(
+        'tag lnurl del zap request debe ser '
+        '["lnurl", <bech32>]',
+      );
     }
     try {
       final (hrp, bytes) = bech32Decode(tag[1]);
@@ -306,12 +323,16 @@ Object _validateRequest(String descriptionHash) {
           uri == null ||
           (uri.scheme != 'http' && uri.scheme != 'https') ||
           uri.host.isEmpty) {
-        return _invalid('tag lnurl del zap request no es bech32 '
-            'lnurl de una URL http(s)');
+        return _invalid(
+          'tag lnurl del zap request no es bech32 '
+          'lnurl de una URL http(s)',
+        );
       }
     } catch (_) {
-      return _invalid('tag lnurl del zap request no es bech32 '
-          'lnurl de una URL http(s)');
+      return _invalid(
+        'tag lnurl del zap request no es bech32 '
+        'lnurl de una URL http(s)',
+      );
     }
   }
   // Optional e/a, at most one of each.
@@ -325,8 +346,10 @@ Object _validateRequest(String descriptionHash) {
               (es.single.length == 4 &&
                   es.single[3].isNotEmpty &&
                   !_hex64.hasMatch(es.single[3]))))) {
-    return _invalid('zap request con a lo sumo un tag e hex64 '
-        'con hints opcionales');
+    return _invalid(
+      'zap request con a lo sumo un tag e hex64 '
+      'con hints opcionales',
+    );
   }
   final as = _tags(request, 'a');
   if (as.length > 1 ||
@@ -337,8 +360,10 @@ Object _validateRequest(String descriptionHash) {
               int.parse(_coordinate.firstMatch(as.single[1])!.group(1)!) >
                   65535 ||
               (as.single.length == 3 && !_hintRelay(as.single[2]))))) {
-    return _invalid('zap request con a lo sumo un tag a '
-        'coordenada kind:pubkey:d con hint ws(s) opcional');
+    return _invalid(
+      'zap request con a lo sumo un tag a '
+      'coordenada kind:pubkey:d con hint ws(s) opcional',
+    );
   }
   return (request: request, amount: amount);
 }
@@ -387,24 +412,32 @@ String? invalidZapReason(Event event) {
     return _invalid('zap receipt con un solo tag p destinatario');
   }
   if (preimage == null || sender == null || e == null || a == null) {
-    return _invalid('zap receipt con a lo sumo un tag '
-        'preimage/P/e/a de cada uno');
+    return _invalid(
+      'zap receipt con a lo sumo un tag '
+      'preimage/P/e/a de cada uno',
+    );
   }
   if (bolt11.length != 2 || description.length != 2) {
-    return _invalid('tags bolt11/description del zap receipt '
-        'deben ser [nombre, valor]');
+    return _invalid(
+      'tags bolt11/description del zap receipt '
+      'deben ser [nombre, valor]',
+    );
   }
   if (p.length < 2 ||
       p.length > 3 ||
       !_hex64.hasMatch(p[1]) ||
       (p.length == 3 && !_hintRelay(p[2]))) {
-    return _invalid('tag p del zap receipt debe ser pubkey hex64 '
-        'con hint ws(s) opcional');
+    return _invalid(
+      'tag p del zap receipt debe ser pubkey hex64 '
+      'con hint ws(s) opcional',
+    );
   }
   if (sender.isNotEmpty &&
       (sender.length != 2 || !_hex64.hasMatch(sender[1]))) {
-    return _invalid('tag P del zap receipt debe ser la pubkey '
-        'hex64 del remitente');
+    return _invalid(
+      'tag P del zap receipt debe ser la pubkey '
+      'hex64 del remitente',
+    );
   }
   if (e.isNotEmpty &&
       (e.length < 2 ||
@@ -412,8 +445,10 @@ String? invalidZapReason(Event event) {
           !_hex64.hasMatch(e[1]) ||
           (e.length >= 3 && !_hintRelay(e[2])) ||
           (e.length == 4 && e[3].isNotEmpty && !_hex64.hasMatch(e[3])))) {
-    return _invalid('tag e del zap receipt debe ser id hex64 '
-        'con hints opcionales');
+    return _invalid(
+      'tag e del zap receipt debe ser id hex64 '
+      'con hints opcionales',
+    );
   }
   if (a.isNotEmpty &&
       (a.length < 2 ||
@@ -421,33 +456,44 @@ String? invalidZapReason(Event event) {
           !_coordinate.hasMatch(a[1]) ||
           int.parse(_coordinate.firstMatch(a[1])!.group(1)!) > 65535 ||
           (a.length == 3 && !_hintRelay(a[2])))) {
-    return _invalid('tag a del zap receipt debe ser coordenada '
-        'kind:pubkey:d con hint ws(s) opcional');
+    return _invalid(
+      'tag a del zap receipt debe ser coordenada '
+      'kind:pubkey:d con hint ws(s) opcional',
+    );
   }
   if (preimage.isNotEmpty &&
       (preimage.length != 2 || !_hex64.hasMatch(preimage[1]))) {
-    return _invalid('tag preimage del zap receipt debe ser '
-        'hex64');
+    return _invalid(
+      'tag preimage del zap receipt debe ser '
+      'hex64',
+    );
   }
 
   // The invoice: BOLT11 shape, h = sha256(description) and,
   // with a preimage, sha256(preimage) = payment_hash.
   final invoice = _parseBolt11(bolt11[1]);
   if (invoice == null) {
-    return _invalid('tag bolt11 no es una factura BOLT11 de zap '
-        'bien formada (bech32, campos p/h)');
+    return _invalid(
+      'tag bolt11 no es una factura BOLT11 de zap '
+      'bien formada (bech32, campos p/h)',
+    );
   }
-  final descriptionHash =
-      sha256.convert(utf8.encode(description[1])).toString();
+  final descriptionHash = sha256
+      .convert(utf8.encode(description[1]))
+      .toString();
   if (invoice.description != descriptionHash) {
-    return _invalid('el description_hash de la factura no es el '
-        'SHA-256 del tag description');
+    return _invalid(
+      'el description_hash de la factura no es el '
+      'SHA-256 del tag description',
+    );
   }
   if (preimage.isNotEmpty &&
       sha256.convert(hexToBytes(preimage[1])).toString() !=
           invoice.paymentHash) {
-    return _invalid('el SHA-256 del preimage no es el '
-        'payment_hash de la factura');
+    return _invalid(
+      'el SHA-256 del preimage no es el '
+      'payment_hash de la factura',
+    );
   }
 
   // The embedded request and its consistency with the receipt.
@@ -455,29 +501,39 @@ String? invalidZapReason(Event event) {
   if (validated is String) return validated;
   final (:request, :amount) = validated as ({Event request, BigInt? amount});
   if (_tags(request, 'p').single[1] != p[1]) {
-    return _invalid('el tag p del receipt no coincide con el '
-        'destinatario del zap request');
+    return _invalid(
+      'el tag p del receipt no coincide con el '
+      'destinatario del zap request',
+    );
   }
   if (sender.isNotEmpty && sender[1] != request.pubkey) {
-    return _invalid('el tag P del receipt no es el autor del '
-        'zap request');
+    return _invalid(
+      'el tag P del receipt no es el autor del '
+      'zap request',
+    );
   }
   final eRequest = _tags(request, 'e');
   if ((e.isEmpty) != eRequest.isEmpty ||
       (e.isNotEmpty && e[1] != eRequest.single[1])) {
-    return _invalid('el tag e del receipt no coincide con el '
-        'del zap request');
+    return _invalid(
+      'el tag e del receipt no coincide con el '
+      'del zap request',
+    );
   }
   final aRequest = _tags(request, 'a');
   if ((a.isEmpty) != aRequest.isEmpty ||
       (a.isNotEmpty && a[1] != aRequest.single[1])) {
-    return _invalid('el tag a del receipt no coincide con el '
-        'del zap request');
+    return _invalid(
+      'el tag a del receipt no coincide con el '
+      'del zap request',
+    );
   }
   if (amount != null && invoice.millisats != amount) {
-    return _invalid('el monto de la factura '
-        '(${invoice.millisats} millisats) no coincide con el '
-        'tag amount del zap request ($amount)');
+    return _invalid(
+      'el monto de la factura '
+      '(${invoice.millisats} millisats) no coincide con el '
+      'tag amount del zap request ($amount)',
+    );
   }
   return null;
 }

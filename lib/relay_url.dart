@@ -44,7 +44,8 @@ bool isValidRelayUrl(String text) {
       if (++portDigits > 5) return _isValidRelayUrlSlow(text);
       continue;
     }
-    final hostChar = (c >= 0x30 && c <= 0x39) ||
+    final hostChar =
+        (c >= 0x30 && c <= 0x39) ||
         (c >= 0x41 && c <= 0x5a) ||
         (c >= 0x61 && c <= 0x7a) ||
         c == 0x2d || // -

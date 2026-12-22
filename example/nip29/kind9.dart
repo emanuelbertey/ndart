@@ -26,8 +26,10 @@ void main() {
       ['h', 'club'],
     ],
   );
-  print('group-chat-message kind: ${message.kind}, '
-      'valid: ${message.validate() == null}');
+  print(
+    'group-chat-message kind: ${message.kind}, '
+    'valid: ${message.validate() == null}',
+  );
 
   // A fresh message passes the timestamp check; one created
   // three hours ago is rejected as a late publication.

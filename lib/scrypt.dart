@@ -117,7 +117,11 @@ void _blockMix(Uint32List b, int from, int r, Uint32List y) {
   for (var i = 0; i < r; i++) {
     b.setRange(from + i * 16, from + i * 16 + 16, y, (2 * i) * 16);
     b.setRange(
-        from + (r + i) * 16, from + (r + i) * 16 + 16, y, (2 * i + 1) * 16);
+      from + (r + i) * 16,
+      from + (r + i) * 16 + 16,
+      y,
+      (2 * i + 1) * 16,
+    );
   }
 }
 
@@ -150,16 +154,23 @@ void _roMix(Uint32List b, int from, int logN, int r) {
 /// length=32). Throws [ArgumentError] when the parameters
 /// are out of range or would need more than 1 GiB of
 /// working memory.
-Uint8List scrypt(List<int> password, List<int> salt,
-    {required int logN, int r = 8, int p = 1, int length = 32}) {
+Uint8List scrypt(
+  List<int> password,
+  List<int> salt, {
+  required int logN,
+  int r = 8,
+  int p = 1,
+  int length = 32,
+}) {
   if (logN < 1 || logN > 30 || r < 1 || p < 1 || length < 1) {
     throw ArgumentError('scrypt: parámetros fuera de rango');
   }
   final memory = 128 * r * (1 << logN);
   if (memory > 1024 * 1024 * 1024) {
     throw ArgumentError(
-        'scrypt: logN=$logN r=$r pide ${memory ~/ (1024 * 1024)} MiB, '
-        'más del tope de 1 GiB');
+      'scrypt: logN=$logN r=$r pide ${memory ~/ (1024 * 1024)} MiB, '
+      'más del tope de 1 GiB',
+    );
   }
   final bBytes = _pbkdf2(password, salt, p * 128 * r);
   final b = Uint32List(p * 32 * r);

@@ -41,8 +41,10 @@ void main() {
   );
   // Null means well formed (or not a NIP-60 kind).
   print('wallet event id: ${valid.id}');
-  print('valid event rejected for: '
-      '${invalidCashuReason(valid)}');
+  print(
+    'valid event rejected for: '
+    '${invalidCashuReason(valid)}',
+  );
 
   final invalid = Event.create(
     claves,
@@ -53,6 +55,8 @@ void main() {
       ['mint', 'https://mint.ejemplo.com'],
     ],
   );
-  print('invalid event rejected for: '
-      '${invalidCashuReason(invalid)}');
+  print(
+    'invalid event rejected for: '
+    '${invalidCashuReason(invalid)}',
+  );
 }

@@ -1,17 +1,17 @@
-/// NIP-04 test over WebSocket: legacy encrypted DM kind 4.
-///
-/// The spec is deprecated in favor of NIP-17, but its security
-/// notice asks for AUTH relays restricting who downloads
-/// kind 4: here it is stored and only served to authenticated
-/// author/recipient (NIP-42) —live, REQ, COUNT and NEG—, asking
-/// without auth is auth-required and the anonymous broad filter does not see it
-/// (EOSE with NIP-67 `auth` hint). A spy authenticated as a
-/// third party does not either. The real rust-nostr example kind 4 event
-/// gets in (same as interop_test) and a DM to oneself.
-/// Rejections without storing: plaintext content, without `?iv=`, short iv,
-/// ciphertext not multiple of 16, non-canonical base64, without `p`, two
-/// `p`, non-hex `p`, http hint, two `e`, non-hex `e` and leaking
-/// tags (`t`, `subject`). NIP-11 declares 4 (not 65/66).
+// NIP-04 test over WebSocket: legacy encrypted DM kind 4.
+//
+// The spec is deprecated in favor of NIP-17, but its security
+// notice asks for AUTH relays restricting who downloads
+// kind 4: here it is stored and only served to authenticated
+// author/recipient (NIP-42) —live, REQ, COUNT and NEG—, asking
+// without auth is auth-required and the anonymous broad filter does not see it
+// (EOSE with NIP-67 `auth` hint). A spy authenticated as a
+// third party does not either. The real rust-nostr example kind 4 event
+// gets in (same as interop_test) and a DM to oneself.
+// Rejections without storing: plaintext content, without `?iv=`, short iv,
+// ciphertext not multiple of 16, non-canonical base64, without `p`, two
+// `p`, non-hex `p`, http hint, two `e`, non-hex `e` and leaking
+// tags (`t`, `subject`). NIP-11 declares 4 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -35,7 +35,8 @@ void main() {
 
     // NIP-04-shaped payload: 32-byte ciphertext + 16 iv, canonical
     // b64. The relay does not decrypt: shape is what it validates.
-    String payload(int seed) => '${base64.encode(List.filled(32, seed))}'
+    String payload(int seed) =>
+        '${base64.encode(List.filled(32, seed))}'
         '?iv=${base64.encode(List.filled(16, seed + 1))}';
 
     // Asking kind 4 without authenticating: AUTH + CLOSED auth-required
@@ -44,8 +45,8 @@ void main() {
       'REQ',
       'sin-auth',
       {
-        'kinds': [4]
-      }
+        'kinds': [4],
+      },
     ]);
     expect((await cCurious.next())[0], 'AUTH');
     var m = await cCurious.next();
@@ -55,8 +56,8 @@ void main() {
       'COUNT',
       'c1',
       {
-        'kinds': [4]
-      }
+        'kinds': [4],
+      },
     ]);
     expect((await cCurious.next())[0], 'AUTH');
     m = await cCurious.next();
@@ -66,9 +67,9 @@ void main() {
       'NEG-OPEN',
       'n1',
       {
-        'kinds': [4]
+        'kinds': [4],
       },
-      '61'
+      '61',
     ]);
     expect((await cCurious.next())[0], 'AUTH');
     m = await cCurious.next();
@@ -85,8 +86,8 @@ void main() {
       'REQ',
       'espia',
       {
-        'kinds': [4, 1]
-      }
+        'kinds': [4, 1],
+      },
     ]);
     expect((await cSpy.next())[0], 'EOSE');
 
@@ -96,8 +97,8 @@ void main() {
       'REQ',
       'ana',
       {
-        'kinds': [4]
-      }
+        'kinds': [4],
+      },
     ]);
     expect((await cAna.next())[0], 'EOSE');
     await authenticate(cBeto, beto);
@@ -105,32 +106,36 @@ void main() {
       'REQ',
       'beto',
       {
-        'kinds': [4]
-      }
+        'kinds': [4],
+      },
     ]);
     expect((await cBeto.next())[0], 'EOSE');
 
     // DM ana -> beto, and reply beto -> ana with previous e.
-    final dm1 = Event.create(ana,
-        kind: 4,
-        content: payload(7),
-        tags: [
-          ['p', beto.publicKey, 'wss://relay.example.com']
-        ],
-        createdAt: now);
+    final dm1 = Event.create(
+      ana,
+      kind: 4,
+      content: payload(7),
+      tags: [
+        ['p', beto.publicKey, 'wss://relay.example.com'],
+      ],
+      createdAt: now,
+    );
     expect((await publish(cAna, dm1))[2], isTrue);
     m = await cBeto.next();
     expect(m[2]['id'], dm1.id, reason: 'auth recipient receives it live');
     m = await cAna.next();
     expect(m[2]['id'], dm1.id, reason: 'auth author too');
-    final dm2 = Event.create(beto,
-        kind: 4,
-        content: payload(9),
-        tags: [
-          ['p', ana.publicKey],
-          ['e', dm1.id]
-        ],
-        createdAt: now + 1);
+    final dm2 = Event.create(
+      beto,
+      kind: 4,
+      content: payload(9),
+      tags: [
+        ['p', ana.publicKey],
+        ['e', dm1.id],
+      ],
+      createdAt: now + 1,
+    );
     expect((await publish(cBeto, dm2))[2], isTrue);
     m = await cAna.next();
     expect(m[2]['id'], dm2.id);
@@ -140,8 +145,12 @@ void main() {
 
     // Marker note: if the DM leaked to the spy/curious,
     // it would arrive before the note in their queue.
-    final marker =
-        Event.create(ana, kind: 1, content: 'marcador', createdAt: now + 2);
+    final marker = Event.create(
+      ana,
+      kind: 1,
+      content: 'marcador',
+      createdAt: now + 2,
+    );
     expect((await publish(cAna, marker))[2], isTrue);
     m = await cSpy.next();
     expect(m[2]['id'], marker.id, reason: 'spy does not see kind 4');
@@ -153,22 +162,29 @@ void main() {
     // the note, without auth hint (broad REQ, see nip67).
     var r = await reqUntilEose(cBeto, 'b1', {
       'kinds': [4],
-      '#p': [beto.publicKey]
+      '#p': [beto.publicKey],
     });
     expect(r.events.map((e) => e['id']), [dm1.id]);
     r = await reqUntilEose(cAna, 'a1', {
       'kinds': [4],
-      'authors': [ana.publicKey]
+      'authors': [ana.publicKey],
     });
     expect(r.events.map((e) => e['id']), [dm1.id]);
     r = await reqUntilEose(cSpy, 'e1', {
-      'kinds': [4]
+      'kinds': [4],
     });
-    expect(r.events, isEmpty, reason: 'auth third party downloads no foreign DMs');
+    expect(
+      r.events,
+      isEmpty,
+      reason: 'auth third party downloads no foreign DMs',
+    );
     r = await reqUntilEose(cCurious, 'cur1', <String, dynamic>{});
     expect(r.events.map((e) => e['id']), [marker.id]);
-    expect(r.eose, hasLength(2),
-        reason: 'broad REQ without challenge or auth hint (audit)');
+    expect(
+      r.eose,
+      hasLength(2),
+      reason: 'broad REQ without challenge or auth hint (audit)',
+    );
     print('stored REQ: only author/recipient; EOSE auth');
 
     // Authenticated COUNT: Beto counts his, spy zero.
@@ -177,8 +193,8 @@ void main() {
         'COUNT',
         id,
         {
-          'kinds': [4]
-        }
+          'kinds': [4],
+        },
       ]);
       final resp = await c.next();
       expect(resp[0], 'COUNT');
@@ -199,26 +215,34 @@ void main() {
       tags: const [
         [
           'p',
-          '13adc511de7e1cfcf1c6b7f6365fb5a03442d7bcacf565ea57fa7770912c023d'
+          '13adc511de7e1cfcf1c6b7f6365fb5a03442d7bcacf565ea57fa7770912c023d',
         ],
       ],
       content: 'uRuvYr585B80L6rSJiHocw==?iv=oh6LVqdsYYol3JfFnXTbPA==',
       sig:
           'a5d9290ef9659083c490b303eb7ee41356d8778ff19f2f91776c8dc4443388a64ffcf336e61af4c25c05ac3ae952d1ced889ed655b67790891222aaa15b99fdd',
     );
-    expect((await publish(cCurious, example))[2], isTrue,
-        reason: 'real kind 4 from another client gets in');
-    expect(await count(cSpy, 'ce2'), 0,
-        reason: 'and stays behind the gate for third parties');
+    expect(
+      (await publish(cCurious, example))[2],
+      isTrue,
+      reason: 'real kind 4 from another client gets in',
+    );
+    expect(
+      await count(cSpy, 'ce2'),
+      0,
+      reason: 'and stays behind the gate for third parties',
+    );
 
     // DM to oneself (legacy note): valid, only Ana sees it.
-    final own = Event.create(ana,
-        kind: 4,
-        content: payload(11),
-        tags: [
-          ['p', ana.publicKey]
-        ],
-        createdAt: now + 3);
+    final own = Event.create(
+      ana,
+      kind: 4,
+      content: payload(11),
+      tags: [
+        ['p', ana.publicKey],
+      ],
+      createdAt: now + 3,
+    );
     expect((await publish(cAna, own))[2], isTrue);
     m = await cAna.next();
     expect(m[2]['id'], own.id);
@@ -229,39 +253,39 @@ void main() {
         'content en claro',
         'hola beto',
         [
-          ['p', beto.publicKey]
-        ]
+          ['p', beto.publicKey],
+        ],
       ),
       (
         'sin iv',
         base64.encode(List.filled(32, 1)),
         [
-          ['p', beto.publicKey]
-        ]
+          ['p', beto.publicKey],
+        ],
       ),
       (
         'iv corto',
         '${base64.encode(List.filled(32, 1))}'
             '?iv=${base64.encode(List.filled(8, 2))}',
         [
-          ['p', beto.publicKey]
-        ]
+          ['p', beto.publicKey],
+        ],
       ),
       (
         'cifrado no múltiplo de 16',
         '${base64.encode(List.filled(20, 1))}'
             '?iv=${base64.encode(List.filled(16, 2))}',
         [
-          ['p', beto.publicKey]
-        ]
+          ['p', beto.publicKey],
+        ],
       ),
       (
         'base64 no canónico',
         '${base64.encode(List.filled(32, 1)).replaceAll('=', '')}'
             '?iv=${base64.encode(List.filled(16, 2))}',
         [
-          ['p', beto.publicKey]
-        ]
+          ['p', beto.publicKey],
+        ],
       ),
       ('without p', payload(21), []),
       (
@@ -269,22 +293,22 @@ void main() {
         payload(22),
         [
           ['p', beto.publicKey],
-          ['p', spy.publicKey]
-        ]
+          ['p', spy.publicKey],
+        ],
       ),
       (
         'p no hex',
         payload(23),
         [
-          ['p', 'beto']
-        ]
+          ['p', 'beto'],
+        ],
       ),
       (
         'hint http',
         payload(24),
         [
-          ['p', beto.publicKey, 'https://relay.example.com']
-        ]
+          ['p', beto.publicKey, 'https://relay.example.com'],
+        ],
       ),
       (
         'dos e',
@@ -292,38 +316,43 @@ void main() {
         [
           ['p', beto.publicKey],
           ['e', dm1.id],
-          ['e', dm2.id]
-        ]
+          ['e', dm2.id],
+        ],
       ),
       (
         'e no hex',
         payload(26),
         [
           ['p', beto.publicKey],
-          ['e', 'anterior']
-        ]
+          ['e', 'anterior'],
+        ],
       ),
       (
         'tag t que filtra',
         payload(27),
         [
           ['p', beto.publicKey],
-          ['t', 'secreto']
-        ]
+          ['t', 'secreto'],
+        ],
       ),
       (
         'subject que filtra',
         payload(28),
         [
           ['p', beto.publicKey],
-          ['subject', 'hola']
-        ]
+          ['subject', 'hola'],
+        ],
       ),
     ];
     for (var i = 0; i < invalid.length; i++) {
       final (name, content, tags) = invalid[i];
-      final ev = Event.create(ana,
-          kind: 4, content: content, tags: tags, createdAt: now + 10 + i);
+      final ev = Event.create(
+        ana,
+        kind: 4,
+        content: content,
+        tags: tags,
+        createdAt: now + 10 + i,
+      );
       final ok = await publish(cAna, ev);
       expect(ok[2], isFalse, reason: name);
       expect(ok[3], contains('NIP-04'), reason: name);

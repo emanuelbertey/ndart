@@ -26,18 +26,21 @@ void main() {
 
   test('clean events: native fields equal Dart fields', () {
     final keys = NostrKeys.fromPrivateKey(
-        '0000000000000000000000000000000000000000000000000000000000000003');
+      '0000000000000000000000000000000000000000000000000000000000000003',
+    );
     final events = [
       Event.create(keys, kind: 1, content: 'hola "mundo"\nñandú 🦙'),
-      Event.create(keys,
-          kind: 30023,
-          content: 'x' * 5000,
-          tags: [
-            ['d', 'articulo'],
-            ['t', 'bitcoin'],
-            ['e', 'a' * 64, 'wss://ejemplo.com', 'root'],
-            ['emoji', '🦙', 'https://ejemplo.com/llama.png'],
-          ]),
+      Event.create(
+        keys,
+        kind: 30023,
+        content: 'x' * 5000,
+        tags: [
+          ['d', 'articulo'],
+          ['t', 'bitcoin'],
+          ['e', 'a' * 64, 'wss://ejemplo.com', 'root'],
+          ['emoji', '🦙', 'https://ejemplo.com/llama.png'],
+        ],
+      ),
       Event.create(keys, kind: 7, content: '+', tags: []),
     ];
     for (final event in events) {
@@ -53,7 +56,8 @@ void main() {
     }
     // Escaped unicode, extra unknown field, spaced JSON.
     final event = events.first;
-    final spaced = '[ "EVENT" , { "id" : "${event.id}" , '
+    final spaced =
+        '[ "EVENT" , { "id" : "${event.id}" , '
         '"pubkey" : "${event.pubkey}" , "created_at" : ${event.createdAt} , '
         '"kind" : 1 , "tags" : [] , "content" : "caf\\u00e9 \\ud83e\\udd99" , '
         '"sig" : "${event.sig}" , "extra" : {"nested" : [1, 2]} } ]';
@@ -69,18 +73,42 @@ void main() {
 
   test('anything not clean: null, Dart decides', () {
     final keys = NostrKeys.fromPrivateKey(
-        '0000000000000000000000000000000000000000000000000000000000000003');
+      '0000000000000000000000000000000000000000000000000000000000000003',
+    );
     final event = Event.create(keys, kind: 1, content: 'hola');
     final good = event.toJson();
     final cases = <String>[
-      jsonEncode(['REQ', 'sub', {'kinds': [1]}]),
+      jsonEncode([
+        'REQ',
+        'sub',
+        {
+          'kinds': [1],
+        },
+      ]),
       'not json',
       '["EVENT"]',
       '["EVENT", 42]',
-      jsonEncode(['EVENT', {...good, 'kind': '1'}]),
-      jsonEncode(['EVENT', {...good, 'created_at': 1.5}]),
-      jsonEncode(['EVENT', {...good, 'tags': [['e', 7]]}]),
-      jsonEncode(['EVENT', {...good}..remove('sig')]),
+      jsonEncode([
+        'EVENT',
+        {...good, 'kind': '1'},
+      ]),
+      jsonEncode([
+        'EVENT',
+        {...good, 'created_at': 1.5},
+      ]),
+      jsonEncode([
+        'EVENT',
+        {
+          ...good,
+          'tags': [
+            ['e', 7],
+          ],
+        },
+      ]),
+      jsonEncode([
+        'EVENT',
+        {...good}..remove('sig'),
+      ]),
       // Duplicate known key: Dart jsonDecode keeps the
       // last; the C shim refuses and Dart decides.
       '["EVENT",{"id":"${event.id}","id":"${event.id}",'

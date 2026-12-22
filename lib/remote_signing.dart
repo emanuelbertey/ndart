@@ -108,20 +108,26 @@ String? invalidRemoteSigningReason(Event event) {
     if (tag.isEmpty) return invalid('tag vacío en kind 24133');
     if (tag[0] == 'p') {
       if (recipient != null) {
-        return invalid('kind 24133 con más de un tag p: '
-            'un solo destinatario');
+        return invalid(
+          'kind 24133 con más de un tag p: '
+          'un solo destinatario',
+        );
       }
       if (tag.length < 2 || tag.length > 3 || !isLowercaseHex(tag[1], 64)) {
-        return invalid('tag p de kind 24133 debe ser pubkey '
-            'hex64 con relay hint opcional');
+        return invalid(
+          'tag p de kind 24133 debe ser pubkey '
+          'hex64 con relay hint opcional',
+        );
       }
       if (tag.length == 3 && !_isValidRelayUrl(tag[2])) {
         return invalid('relay hint de p en kind 24133 no es ws(s)');
       }
       recipient = tag[1];
     } else if (!_routingTags.contains(tag[0])) {
-      return invalid('tag ${tag[0]} en kind 24133: solo va el '
-          'p al destinatario y tags de ruteo');
+      return invalid(
+        'tag ${tag[0]} en kind 24133: solo va el '
+        'p al destinatario y tags de ruteo',
+      );
     }
   }
   if (recipient == null) {

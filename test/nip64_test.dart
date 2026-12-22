@@ -1,20 +1,21 @@
-/// NIP-64 test over WebSocket: chess kind 64 with PGN in
-/// content (spec examples: `*`, `1. e4 *`, Fischer vs
-/// Spassky with alt tag, lichess-style two-game base;
-/// variant with NAG/glyph/comments, castling with zeros and
-/// promotion without `=`), live and by REQ. Rejections without
-/// storing: empty content, without result marker, move
-/// that is not SAN, malformed or repeated tag, Result not
-/// matching or not a result, unclosed variant/comment,
-/// result inside variant, tag in the middle of the
-/// moves. NIP-11 declares 64 (not 65/66).
+// NIP-64 test over WebSocket: chess kind 64 with PGN in
+// content (spec examples: `*`, `1. e4 *`, Fischer vs
+// Spassky with alt tag, lichess-style two-game base;
+// variant with NAG/glyph/comments, castling with zeros and
+// promotion without `=`), live and by REQ. Rejections without
+// storing: empty content, without result marker, move
+// that is not SAN, malformed or repeated tag, Result not
+// matching or not a result, unclosed variant/comment,
+// result inside variant, tag in the middle of the
+// moves. NIP-11 declares 64 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
 
 import 'relay_helper.dart';
 
-const _fischer = '[Event "F/S Return Match"]\n'
+const _fischer =
+    '[Event "F/S Return Match"]\n'
     '[Site "Belgrade, Serbia JUG"]\n'
     '[Date "1992.11.04"]\n'
     '[Round "29"]\n'
@@ -38,7 +39,8 @@ const _fischer = '[Event "F/S Return Match"]\n'
     'Kb5 40. Rd6 Kc5 41. Ra6\n'
     'Nf2 42. g4 Bd3 43. Re6 1/2-1/2';
 
-const _baseLichess = '[Event "Hourly HyperBullet Arena"]\n'
+const _baseLichess =
+    '[Event "Hourly HyperBullet Arena"]\n'
     '[Site "https://lichess.org/wxx4GldJ"]\n'
     '[Date "2017.04.01"]\n'
     '[White "T_LUKE"]\n'
@@ -83,8 +85,8 @@ void main() {
       'REQ',
       'vivo',
       {
-        'kinds': [64]
-      }
+        'kinds': [64],
+      },
     ]);
     expect((await cReader.next())[0], 'EOSE');
 
@@ -98,10 +100,10 @@ void main() {
           [
             'alt',
             'Fischer vs. Spassky in Belgrade on 1992-11-04 '
-                '(F/S Return Match, Round 29)'
+                '(F/S Return Match, Round 29)',
           ],
           ['t', 'ajedrez'],
-        ]
+        ],
       ),
       ('base of two lichess games', _baseLichess, []),
       (
@@ -109,21 +111,26 @@ void main() {
         '[White "Ana"]\n[Black "Beto"]\n[Result "*"]\n\n'
             '1.e4! e5 ; apertura\n'
             '2. Nf3 (2. Bc4 Bc5 3. c3 Nf6) Nc6 \$1 3. Bb5 a6 *',
-        []
+        [],
       ),
       (
         'enroque con ceros y promoción sin igual',
         '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. 0-0 Nf6 '
             '5. d4 exd4 6. e5 d5 7. exf6 dxc4 8. fxg7 Rg8 '
             '9. gxh8Q 1-0',
-        []
+        [],
       ),
     ];
     final ids = <String>{};
     for (var i = 0; i < valid.length; i++) {
       final (name, pgn, tags) = valid[i];
-      final ev = Event.create(i.isEven ? ana : beto,
-          kind: 64, content: pgn, tags: tags, createdAt: now + i);
+      final ev = Event.create(
+        i.isEven ? ana : beto,
+        kind: 64,
+        content: pgn,
+        tags: tags,
+        createdAt: now + i,
+      );
       final ok = await publish(i.isEven ? cAna : cBeto, ev);
       expect(ok[2], isTrue, reason: '$name: $ok');
       final m = await cReader.next();
@@ -136,12 +143,12 @@ void main() {
     cReader.send(['CLOSE', 'vivo']);
 
     var r = await reqUntilEose(cReader, 'q1', {
-      'kinds': [64]
+      'kinds': [64],
     });
     expect(r.events.map((e) => e['id']).toSet(), ids);
     r = await reqUntilEose(cReader, 'q2', {
       'kinds': [64],
-      '#t': ['ajedrez']
+      '#t': ['ajedrez'],
     });
     expect(r.events, hasLength(1));
     expect(r.events.single['content'], _fischer);
@@ -168,8 +175,12 @@ void main() {
     ];
     for (var i = 0; i < invalid.length; i++) {
       final (name, pgn) = invalid[i];
-      final ev =
-          Event.create(ana, kind: 64, content: pgn, createdAt: now + 100 + i);
+      final ev = Event.create(
+        ana,
+        kind: 64,
+        content: pgn,
+        createdAt: now + 100 + i,
+      );
       final ok = await publish(cAna, ev);
       expect(ok[2], isFalse, reason: name);
       expect(ok[3], contains('NIP-64'), reason: name);
@@ -177,7 +188,7 @@ void main() {
     }
 
     r = await reqUntilEose(cReader, 'q3', {
-      'kinds': [64]
+      'kinds': [64],
     });
     expect(r.events.map((e) => e['id']).toSet(), ids);
     print('only the ${ids.length} valid ones stored');

@@ -27,29 +27,44 @@ void main() {
 
   // One relay for both directions, one write-only and
   // one read-only.
-  final list =
-      Event.create(me, kind: 10002, content: '', createdAt: now, tags: [
-    ['r', 'wss://relay.example.com'],
-    ['r', 'wss://expensive.example.com', 'write'],
-    ['r', 'wss://nostr.example.com', 'read'],
-  ]);
+  final list = Event.create(
+    me,
+    kind: 10002,
+    content: '',
+    createdAt: now,
+    tags: [
+      ['r', 'wss://relay.example.com'],
+      ['r', 'wss://expensive.example.com', 'write'],
+      ['r', 'wss://nostr.example.com', 'read'],
+    ],
+  );
   print('relay list valid: ${invalidRelayListReason(list) == null}');
   print('normalized: ${urlRelayNormalized('wss://Relay.Example.com/')}');
 
   // The same relay twice, trailing slash included, is
   // not a valid list.
-  final repeated =
-      Event.create(me, kind: 10002, content: '', createdAt: now + 1, tags: [
-    ['r', 'wss://relay.example.com'],
-    ['r', 'wss://relay.example.com/'],
-  ]);
+  final repeated = Event.create(
+    me,
+    kind: 10002,
+    content: '',
+    createdAt: now + 1,
+    tags: [
+      ['r', 'wss://relay.example.com'],
+      ['r', 'wss://relay.example.com/'],
+    ],
+  );
   print('repeated relay rejected: ${invalidRelayListReason(repeated)}');
 
   // Relay URLs must be ws/wss, and the marker must be
   // read or write.
-  final bad =
-      Event.create(me, kind: 10002, content: '', createdAt: now + 2, tags: [
-    ['r', 'https://relay.example.com'],
-  ]);
+  final bad = Event.create(
+    me,
+    kind: 10002,
+    content: '',
+    createdAt: now + 2,
+    tags: [
+      ['r', 'https://relay.example.com'],
+    ],
+  );
   print('https relay rejected: ${invalidRelayListReason(bad)}');
 }

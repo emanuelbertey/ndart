@@ -27,37 +27,43 @@ void main() {
 
   // A card handling kinds 1 and 30023, with a web URL
   // template.
-  final card = Event.create(app,
-      kind: kindAppCard,
-      content: '{"name":"Example App"}',
-      createdAt: now,
-      tags: [
-        ['d', 'example-app-1'],
-        ['k', '1'],
-        ['k', '30023'],
-        ['web', 'https://example.com/e/<bech32>'],
-      ]);
+  final card = Event.create(
+    app,
+    kind: kindAppCard,
+    content: '{"name":"Example App"}',
+    createdAt: now,
+    tags: [
+      ['d', 'example-app-1'],
+      ['k', '1'],
+      ['k', '30023'],
+      ['web', 'https://example.com/e/<bech32>'],
+    ],
+  );
   print('handler card valid: ${invalidAppHandlerReason(card) == null}');
 
   // A card must declare at least one handled kind.
-  final noKind = Event.create(app,
-      kind: kindAppCard,
-      content: '',
-      createdAt: now + 1,
-      tags: [
-        ['d', 'example-app-2'],
-      ]);
+  final noKind = Event.create(
+    app,
+    kind: kindAppCard,
+    content: '',
+    createdAt: now + 1,
+    tags: [
+      ['d', 'example-app-2'],
+    ],
+  );
   print('card without k rejected: ${invalidAppHandlerReason(noKind)}');
 
   // Kinds in `k` tags are canonical decimals, so the
   // `#k` filter matches the exact string clients ask for.
-  final padded = Event.create(app,
-      kind: kindAppCard,
-      content: '',
-      createdAt: now + 2,
-      tags: [
-        ['d', 'example-app-3'],
-        ['k', '01'],
-      ]);
+  final padded = Event.create(
+    app,
+    kind: kindAppCard,
+    content: '',
+    createdAt: now + 2,
+    tags: [
+      ['d', 'example-app-3'],
+      ['k', '01'],
+    ],
+  );
   print('padded kind rejected: ${invalidAppHandlerReason(padded)}');
 }

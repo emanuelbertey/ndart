@@ -84,12 +84,16 @@ void createEventTables(Database db) {
   }
   final columns = db.select('PRAGMA table_info(event_tags)');
   if (!columns.any((f) => f['name'] == 'created_at')) {
-    db.execute('ALTER TABLE event_tags '
-        'ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0');
+    db.execute(
+      'ALTER TABLE event_tags '
+      'ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0',
+    );
   }
-  db.execute('CREATE INDEX IF NOT EXISTS '
-      'idx_event_tags_name_value_created '
-      'ON event_tags(name, value, created_at DESC, event_id)');
+  db.execute(
+    'CREATE INDEX IF NOT EXISTS '
+    'idx_event_tags_name_value_created '
+    'ON event_tags(name, value, created_at DESC, event_id)',
+  );
   db.execute('DROP INDEX IF EXISTS idx_event_tags_name_value');
 }
 
@@ -196,9 +200,11 @@ class SqliteSchema {
     ''');
     final version = _db.select('PRAGMA user_version').first.values.first as int;
     if (version < 7 || !exists) {
-      _db.execute("INSERT INTO events_fts(events_fts, rowid, content) "
-          "SELECT 'delete', rowid, content FROM events "
-          'WHERE kind IN $_ftsExcludedKinds');
+      _db.execute(
+        "INSERT INTO events_fts(events_fts, rowid, content) "
+        "SELECT 'delete', rowid, content FROM events "
+        'WHERE kind IN $_ftsExcludedKinds',
+      );
       _db.execute('PRAGMA user_version = 7');
     }
   }
@@ -214,17 +220,23 @@ class SqliteSchema {
     if (!columns.any((f) => f['name'] == 'expiration')) {
       _db.execute('ALTER TABLE events ADD COLUMN expiration INTEGER');
     }
-    _db.execute('CREATE INDEX IF NOT EXISTS idx_events_expiration '
-        'ON events(expiration)');
+    _db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_events_expiration '
+      'ON events(expiration)',
+    );
     final version = _db.select('PRAGMA user_version').first.values.first as int;
     if (version < 2) {
-      final rows = _db.select("SELECT * FROM events WHERE expiration IS NULL "
-          "AND tags LIKE '%\"expiration\"%'");
+      final rows = _db.select(
+        "SELECT * FROM events WHERE expiration IS NULL "
+        "AND tags LIKE '%\"expiration\"%'",
+      );
       for (final f in rows) {
         final ts = Expiration.fromEvent(eventFromRow(f)).timestamp;
         if (ts != null) {
-          _db.execute(
-              'UPDATE events SET expiration = ? WHERE id = ?', [ts, f['id']]);
+          _db.execute('UPDATE events SET expiration = ? WHERE id = ?', [
+            ts,
+            f['id'],
+          ]);
         }
       }
       _db.execute('PRAGMA user_version = 2');
@@ -290,9 +302,11 @@ class SqliteSchema {
   void migrateTagDates() {
     final version = _db.select('PRAGMA user_version').first.values.first as int;
     if (version >= 3) return;
-    _db.execute('UPDATE event_tags SET created_at = e.created_at '
-        'FROM events e WHERE e.id = event_tags.event_id '
-        'AND event_tags.created_at = 0');
+    _db.execute(
+      'UPDATE event_tags SET created_at = e.created_at '
+      'FROM events e WHERE e.id = event_tags.event_id '
+      'AND event_tags.created_at = 0',
+    );
     _db.execute('PRAGMA user_version = 3');
   }
 
@@ -378,13 +392,17 @@ class SqliteSchema {
           .select('SELECT 1 FROM events WHERE raw IS NULL LIMIT 1')
           .isNotEmpty;
       if (missing) {
-        _db.execute('UPDATE events SET raw = '
-            'CAST($storedEventJsonSql AS BLOB) WHERE raw IS NULL');
+        _db.execute(
+          'UPDATE events SET raw = '
+          'CAST($storedEventJsonSql AS BLOB) WHERE raw IS NULL',
+        );
       }
       return;
     }
-    _db.execute('UPDATE events SET raw = '
-        'CAST($storedEventJsonSql AS BLOB) WHERE raw IS NULL');
+    _db.execute(
+      'UPDATE events SET raw = '
+      'CAST($storedEventJsonSql AS BLOB) WHERE raw IS NULL',
+    );
     _db.execute('PRAGMA user_version = 5');
   }
 }

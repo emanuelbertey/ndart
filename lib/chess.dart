@@ -24,13 +24,15 @@ import 'event.dart';
 
 const _results = {'*', '1-0', '0-1', '1/2-1/2'};
 
-final _san = RegExp(r'^('
-    r'(O-O-O|O-O|0-0-0|0-0)'
-    r'|[KQRBN]([a-h]|[1-8]|[a-h][1-8])?x?[a-h][1-8]'
-    r'|[a-h]x[a-h][1-8](=?[QRBN])?(e\.p\.)?'
-    r'|[a-h][1-8](=?[QRBN])?'
-    r'|--'
-    r')[+#]?$');
+final _san = RegExp(
+  r'^('
+  r'(O-O-O|O-O|0-0-0|0-0)'
+  r'|[KQRBN]([a-h]|[1-8]|[a-h][1-8])?x?[a-h][1-8]'
+  r'|[a-h]x[a-h][1-8](=?[QRBN])?(e\.p\.)?'
+  r'|[a-h][1-8](=?[QRBN])?'
+  r'|--'
+  r')[+#]?$',
+);
 
 final _moveNumber = RegExp(r'^(\d+)(\.+)(\S.*)?$');
 final _nag = RegExp(r'^\$\d+$');
@@ -100,8 +102,10 @@ String? invalidChessReason(Event event) {
     // before the moves of the game.
     if (c == '[') {
       if (inMoves || depth > 0) {
-        return error('tag [..] en medio de las jugadas, '
-            'falta el resultado de la partida anterior');
+        return error(
+          'tag [..] en medio de las jugadas, '
+          'falta el resultado de la partida anterior',
+        );
       }
       final close = _parseTag(s, i);
       if (close == null) return error('tag [..] mal formado');
@@ -136,8 +140,10 @@ String? invalidChessReason(Event event) {
         return error('resultado $token dentro de una variante');
       }
       if (resultTag != null && resultTag != token) {
-        return error('tag Result "$resultTag" no coincide '
-            'con el marcador $token');
+        return error(
+          'tag Result "$resultTag" no coincide '
+          'con el marcador $token',
+        );
       }
       games++;
       inMoves = false;
@@ -168,8 +174,10 @@ String? invalidChessReason(Event event) {
 
   if (depth > 0) return error('variante ( sin cerrar');
   if (inMoves) {
-    return error('partida sin marcador de resultado '
-        '(*, 1-0, 0-1, 1/2-1/2)');
+    return error(
+      'partida sin marcador de resultado '
+      '(*, 1-0, 0-1, 1/2-1/2)',
+    );
   }
   if (seenTags.isNotEmpty) {
     return error('sección de tags sin partida detrás');

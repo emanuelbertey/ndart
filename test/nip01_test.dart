@@ -1,7 +1,7 @@
-/// NIP-01 conformance in detail (spec in referencia/nips/01.md):
-/// serialization escapes, exact hex64 in filters, CLOSED on
-/// rejecting REQ, OK on rejecting EVENT, limit 0, empty lists,
-/// subscription and replaceable replacement with ties.
+// NIP-01 conformance in detail (spec in referencia/nips/01.md):
+// serialization escapes, exact hex64 in filters, CLOSED on
+// rejecting REQ, OK on rejecting EVENT, limit 0, empty lists,
+// subscription and replaceable replacement with ties.
 import 'dart:convert';
 import 'dart:io';
 
@@ -24,18 +24,14 @@ void main() {
     // \r \t \b \f escape; \u000b (vertical tab), \u007f and
     // unicode (incl. surrogate pairs) go verbatim. Also in
     // tags, not only in content.
-    final s = Event.serialize(
-        'ab',
-        1,
-        1,
-        const [
-          ['t', 'x\ny']
-        ],
-        '\r\t\b\f\u000b\u007fá🚀');
+    final s = Event.serialize('ab', 1, 1, const [
+      ['t', 'x\ny'],
+    ], '\r\t\b\f\u000b\u007fá🚀');
     expect(
-        s,
-        '[0,"ab",1,1,[["t","x\\ny"]],'
-        '"\\r\\t\\b\\f\u000b\u007fá🚀"]');
+      s,
+      '[0,"ab",1,1,[["t","x\\ny"]],'
+      '"\\r\\t\\b\\f\u000b\u007fá🚀"]',
+    );
     // Without specials and empty: only quotes.
     expect(Event.serialize('ab', 1, 1, const [], ''), '[0,"ab",1,1,[],""]');
   });
@@ -70,7 +66,8 @@ void main() {
       ['empty'],
     ];
     final content = 'línea1\nlínea2 "citada" \\ áéí';
-    final reference = '[0,${esc('cd')},42,1,'
+    final reference =
+        '[0,${esc('cd')},42,1,'
         '[${tags.map((t) => '[${t.map(esc).join(',')}]').join(',')}],'
         '${esc(content)}]';
     expect(Event.serialize('cd', 42, 1, tags, content), reference);
@@ -83,21 +80,24 @@ void main() {
     // unicode, lone surrogates (utf8.encode turns them into
     // U+FFFD), negative and long integers that grow
     // the buffer.
-    String reference(String pk, int ts, int kind, List<List<String>> tags,
-            String content) =>
-        sha256
-            .convert(
-                utf8.encode(Event.serialize(pk, ts, kind, tags, content)))
-            .toString();
+    String reference(
+      String pk,
+      int ts,
+      int kind,
+      List<List<String>> tags,
+      String content,
+    ) => sha256
+        .convert(utf8.encode(Event.serialize(pk, ts, kind, tags, content)))
+        .toString();
     final testCases = <(String, int, int, List<List<String>>, String)>[
       (
         'a' * 64,
         1700000000,
         1,
         [
-          ['e', 'b' * 64]
+          ['e', 'b' * 64],
         ],
-        'hola'
+        'hola',
       ),
       ('', 0, 0, [], ''),
       (
@@ -105,18 +105,18 @@ void main() {
         -1,
         -5,
         [
-          ['']
+          [''],
         ],
-        '\u0000\u0001\u001f\u007f'
+        '\u0000\u0001\u001f\u007f',
       ),
       (
         'a' * 64,
         1700000000,
         1,
         [
-          ['t', 'ñ']
+          ['t', 'ñ'],
         ],
-        'hola ñandú 🦙 é'
+        'hola ñandú 🦙 é',
       ),
       ('a' * 64, 1700000000, 1, [], 'con "comillas" \\ y\nsalto\r\t\b\f'),
       ('a' * 64, 1700000000, 1, [], 'suelto \ud800 fin'),
@@ -128,32 +128,34 @@ void main() {
         9999999999,
         65535,
         [
-          ['a' * 300, 'b' * 300]
+          ['a' * 300, 'b' * 300],
         ],
-        'y' * 300
+        'y' * 300,
       ),
       (
         'a' * 64,
         1700000000,
         1,
         [
-          ['t', '🦙' * 100]
+          ['t', '🦙' * 100],
         ],
-        '🦙' * 200
+        '🦙' * 200,
       ),
       (
         'a' * 64,
         1700000000,
         1,
         [
-          ['e', 'b' * 64]
+          ['e', 'b' * 64],
         ],
-        'x' * 10240
+        'x' * 10240,
       ),
     ];
     for (final (pk, ts, kind, tags, content) in testCases) {
-      expect(Event.computeId(pk, ts, kind, tags, content),
-          reference(pk, ts, kind, tags, content));
+      expect(
+        Event.computeId(pk, ts, kind, tags, content),
+        reference(pk, ts, kind, tags, content),
+      );
     }
   });
 
@@ -202,19 +204,21 @@ void main() {
     expect(Event.fromJson('texto'), isNull);
     expect(Event.fromJson({...origin, 'tags': 'no'}), isNull);
     expect(
-        Event.fromJson({
-          ...origin,
-          'tags': [
-            ['e', 42]
-          ]
-        }),
-        isNull);
+      Event.fromJson({
+        ...origin,
+        'tags': [
+          ['e', 42],
+        ],
+      }),
+      isNull,
+    );
     expect(
-        Event.fromJson({
-          ...origin,
-          'tags': [42]
-        }),
-        isNull);
+      Event.fromJson({
+        ...origin,
+        'tags': [42],
+      }),
+      isNull,
+    );
     expect(Event.fromJson({...origin, 'created_at': 1.5}), isNull);
     expect(Event.fromJson({...origin}..remove('sig')), isNull);
   });
@@ -224,8 +228,9 @@ void main() {
     final relay = RelayNostr(SqliteStore.open('${dir.path}/relay.db'));
     await relay.listen(port: 0);
     addTearDown(relay.stop);
-    final client =
-        WsClient(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
+    final client = WsClient(
+      await WebSocket.connect('ws://127.0.0.1:${relay.port}'),
+    );
     final keys = NostrKeys.generate();
     final note = Event.create(keys, kind: 1, content: 'hola nip01');
     client.send(['EVENT', note.toJson()]);
@@ -238,15 +243,19 @@ void main() {
     // Malformed EVENT with id: OK false invalid, not NOTICE.
     client.send([
       'EVENT',
-      {'id': note.id, 'kind': 'x'}
+      {'id': note.id, 'kind': 'x'},
     ]);
     final bad = await client.next();
     expect(bad[0], 'OK');
     expect(bad[2], isFalse);
     expect(bad[3], startsWith('invalid:'));
     // Empty tag: invalid.
-    final emptyTag =
-        Event.create(keys, kind: 1, content: 'x', tags: [<String>[]]);
+    final emptyTag = Event.create(
+      keys,
+      kind: 1,
+      content: 'x',
+      tags: [<String>[]],
+    );
     client.send(['EVENT', emptyTag.toJson()]);
     expect((await client.next())[3], startsWith('invalid:'));
 
@@ -257,12 +266,12 @@ void main() {
 
     // Prefix in authors: CLOSED (MUST exact hex64).
     var r = await req('s1', {
-      'authors': [keys.publicKey.substring(0, 8)]
+      'authors': [keys.publicKey.substring(0, 8)],
     });
     expect(r[0], 'CLOSED');
     // #ee is not #<one letter>: CLOSED unsupported.
     r = await req('s2', {
-      '#ee': [note.id]
+      '#ee': [note.id],
     });
     expect(r[0], 'CLOSED');
     expect(r[2], startsWith('unsupported:'));
@@ -275,7 +284,7 @@ void main() {
     // limit 0: no stored, EOSE, subscription alive.
     r = await req('s5', {
       'kinds': [1],
-      'limit': 0
+      'limit': 0,
     });
     expect(r[0], 'EOSE');
     final other = Event.create(keys, kind: 1, content: 'en vivo');
@@ -287,7 +296,7 @@ void main() {
     expect(msgs.firstWhere((m) => m[0] == 'EVENT')[1], 's5');
     // Rejected REQ with existing id drops the old subscription.
     r = await req('s5', {
-      'authors': ['zz']
+      'authors': ['zz'],
     });
     expect(r[0], 'CLOSED');
     final third = Event.create(keys, kind: 1, content: 'ya no');

@@ -1,6 +1,6 @@
-/// NIP-67: EOSE with more/auth hint; complete goes EOSE with 2
-/// elements (without finish, strict NIP-01 parsers); auth
-/// requires AUTH before.
+// NIP-67: EOSE with more/auth hint; complete goes EOSE with 2
+// elements (without finish, strict NIP-01 parsers); auth
+// requires AUTH before.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
@@ -16,14 +16,17 @@ void main() {
       await publish(cli, Event.create(me, kind: 1, content: 'n$i'));
     }
     var r = await reqUntilEose(cli, 'a', {
-      'kinds': [1]
+      'kinds': [1],
     });
     expect(r.events, hasLength(3));
-    expect(r.eose, hasLength(2),
-        reason: 'complete: NIP-01 EOSE with 2 elements');
+    expect(
+      r.eose,
+      hasLength(2),
+      reason: 'complete: NIP-01 EOSE with 2 elements',
+    );
     r = await reqUntilEose(cli, 'b', {
       'kinds': [1],
-      'limit': 2
+      'limit': 2,
     });
     expect(r.events, hasLength(2));
     expect(r.eose[2], contains('more'));
@@ -37,14 +40,17 @@ void main() {
     final wrapper = NostrKeys.generate();
     final cli = await t.connect();
     await publish(
-        cli,
-        Event.create(wrapper,
-            kind: 1059,
-            content:
-                'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-            tags: [
-              ['p', ana.publicKey]
-            ]));
+      cli,
+      Event.create(
+        wrapper,
+        kind: 1059,
+        content:
+            'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        tags: [
+          ['p', ana.publicKey],
+        ],
+      ),
+    );
     // Anonymous mixed filter: sees the public, not the 1059, EOSE
     // carries auth and the AUTH arrived before (asking skips it, here we
     // check it raw).
@@ -52,8 +58,8 @@ void main() {
       'REQ',
       's',
       {
-        'kinds': [1, 1059]
-      }
+        'kinds': [1, 1059],
+      },
     ]);
     final m1 = await cli.next();
     expect(m1[0], 'AUTH');
@@ -72,20 +78,23 @@ void main() {
     final wrapper = NostrKeys.generate();
     final cli = await t.connect();
     await publish(
-        cli,
-        Event.create(wrapper,
-            kind: 1059,
-            content:
-                'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-            tags: [
-              ['p', ana.publicKey]
-            ]));
+      cli,
+      Event.create(
+        wrapper,
+        kind: 1059,
+        content:
+            'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        tags: [
+          ['p', ana.publicKey],
+        ],
+      ),
+    );
     cli.send([
       'REQ',
       's',
       {
-        'kinds': [1]
-      }
+        'kinds': [1],
+      },
     ]);
     final m = await cli.next();
     expect(m[0], 'EOSE');
@@ -104,19 +113,22 @@ void main() {
     final wrapper = NostrKeys.generate();
     final cli = await t.connect();
     await publish(
-        cli,
-        Event.create(wrapper,
-            kind: 1059,
-            content:
-                'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-            tags: [
-              ['p', ana.publicKey]
-            ]));
+      cli,
+      Event.create(
+        wrapper,
+        kind: 1059,
+        content:
+            'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        tags: [
+          ['p', ana.publicKey],
+        ],
+      ),
+    );
     await publish(cli, Event.create(ana, kind: 1, content: 'publica'));
     cli.send([
       'REQ',
       's',
-      {'limit': 1}
+      {'limit': 1},
     ]);
     final m1 = await cli.next();
     expect(m1[0], 'EVENT', reason: 'no previous AUTH in broad REQ');

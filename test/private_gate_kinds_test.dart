@@ -26,30 +26,47 @@ void main() {
     final ana = hexOf('ana');
     final bob = hexOf('bob');
     final eve = hexOf('eve');
-    Event ev(String name, int kind, String author,
-            {List<List<String>> tags = const []}) =>
-        Event(
-          id: hexOf(name),
-          pubkey: author,
-          createdAt: 1700000000,
-          kind: kind,
-          tags: tags,
-          content: name,
-          sig: hexOf('sig-$name') + hexOf('sig2-$name'),
-        );
+    Event ev(
+      String name,
+      int kind,
+      String author, {
+      List<List<String>> tags = const [],
+    }) => Event(
+      id: hexOf(name),
+      pubkey: author,
+      createdAt: 1700000000,
+      kind: kind,
+      tags: tags,
+      content: name,
+      sig: hexOf('sig-$name') + hexOf('sig2-$name'),
+    );
     store.save(ev('note', 1, ana));
-    store.save(ev('dm', 4, ana, tags: [
-      ['p', bob]
-    ]));
-    store.save(ev('wrap', 1059, eve, tags: [
-      ['p', bob]
-    ]));
+    store.save(
+      ev(
+        'dm',
+        4,
+        ana,
+        tags: [
+          ['p', bob],
+        ],
+      ),
+    );
+    store.save(
+      ev(
+        'wrap',
+        1059,
+        eve,
+        tags: [
+          ['p', bob],
+        ],
+      ),
+    );
     store.save(ev('appdata', 78, ana));
     store.save(ev('draft', 31234, bob));
 
     List<String> names(List<int>? kinds, Set<String> auth) {
       final r = store.queryWithMore([
-        Filter({if (kinds != null) 'kinds': kinds, 'limit': 10})
+        Filter({if (kinds != null) 'kinds': kinds, 'limit': 10}),
       ], authenticated: auth);
       return [for (final e in r.events) e.content]..sort();
     }
@@ -82,56 +99,68 @@ void main() {
     // COUNT narrows by the union only when every filter
     // names its kinds; both shapes count the same.
     int count(List<List<int>?> kindLists, Set<String> auth) => store.count([
-          for (final kinds in kindLists)
-            Filter({if (kinds != null) 'kinds': kinds})
-        ], authenticated: auth);
+      for (final kinds in kindLists)
+        Filter({if (kinds != null) 'kinds': kinds}),
+    ], authenticated: auth);
     expect(
-        count([
-          [1]
-        ], const {}),
-        1);
+      count([
+        [1],
+      ], const {}),
+      1,
+    );
     expect(
-        count([
-          [1059]
-        ], const {}),
-        0);
+      count([
+        [1059],
+      ], const {}),
+      0,
+    );
     expect(
-        count([
-          [1059]
-        ], {
-          bob
-        }),
-        1);
+      count(
+        [
+          [1059],
+        ],
+        {bob},
+      ),
+      1,
+    );
     expect(
-        count([
+      count(
+        [
           [1],
-          [1059]
-        ], {
-          bob
-        }),
-        2);
+          [1059],
+        ],
+        {bob},
+      ),
+      2,
+    );
     expect(
-        count([
-          [1],
-          [1059]
-        ], const {}),
-        1);
+      count([
+        [1],
+        [1059],
+      ], const {}),
+      1,
+    );
     expect(
-        count([
+      count(
+        [
           null,
-          [1059]
-        ], {
-          bob
-        }),
-        4);
+          [1059],
+        ],
+        {bob},
+      ),
+      4,
+    );
     expect(count([[]], {ana}), 0);
 
     // Negentropy records take the same narrowed gate.
     List<String> recordIds(List<int> kinds, Set<String> auth) => [
-          for (final r in store.records(Filter({'kinds': kinds}),
-              limit: 10, authenticated: auth))
-            r.$2
-        ];
+      for (final r in store.records(
+        Filter({'kinds': kinds}),
+        limit: 10,
+        authenticated: auth,
+      ))
+        r.$2,
+    ];
     expect(recordIds([1], const {}), [hexOf('note')]);
     expect(recordIds([1059], const {}), isEmpty);
     expect(recordIds([1059], {bob}), [hexOf('wrap')]);

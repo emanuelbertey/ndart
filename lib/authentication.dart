@@ -44,8 +44,11 @@ class AuthResult {
 /// connection (null when none was issued), and
 /// [nowSeconds] overrides the current time, in Unix
 /// seconds, mainly for tests.
-String? authReasonWithoutSignature(Event e, String? challenge,
-    {int? nowSeconds}) {
+String? authReasonWithoutSignature(
+  Event e,
+  String? challenge, {
+  int? nowSeconds,
+}) {
   if (challenge == null) {
     return 'auth-required: no hay desafío AUTH en esta conexión';
   }
@@ -90,8 +93,11 @@ String? authReasonWithoutSignature(Event e, String? challenge,
 /// plus the pool. [challenge] and [nowSeconds] mean the
 /// same as in [authReasonWithoutSignature].
 AuthResult validateAuth(Event e, String? challenge, {int? nowSeconds}) {
-  final reason =
-      authReasonWithoutSignature(e, challenge, nowSeconds: nowSeconds);
+  final reason = authReasonWithoutSignature(
+    e,
+    challenge,
+    nowSeconds: nowSeconds,
+  );
   if (reason != null) return AuthResult.failure(reason);
   final signatureReason = e.validate();
   if (signatureReason != null) return AuthResult.failure(signatureReason);

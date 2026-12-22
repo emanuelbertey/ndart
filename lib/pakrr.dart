@@ -90,8 +90,9 @@ List<PakrrTxtRecord>? parsePakrrTxtRecords(List<int> dns) {
         continue;
       }
       if (len & 0xC0 != 0 || pos + 1 + len > dns.length) return null;
-      labels.add(ascii.decode(dns.sublist(pos + 1, pos + 1 + len),
-          allowInvalid: true));
+      labels.add(
+        ascii.decode(dns.sublist(pos + 1, pos + 1 + len), allowInvalid: true),
+      );
       pos += 1 + len;
     }
     return (labels.join('.'), after);
@@ -110,7 +111,8 @@ List<PakrrTxtRecord>? parsePakrrTxtRecords(List<int> dns) {
     if (name == null || name.$2 + 10 > dns.length) return null;
     pos = name.$2;
     final type = u16(pos);
-    final ttl = (dns[pos + 4] << 24) |
+    final ttl =
+        (dns[pos + 4] << 24) |
         (dns[pos + 5] << 16) |
         (dns[pos + 6] << 8) |
         dns[pos + 7];
@@ -125,8 +127,9 @@ List<PakrrTxtRecord>? parsePakrrTxtRecords(List<int> dns) {
       while (at < end) {
         final len = dns[at];
         if (at + 1 + len > end) return null;
-        value.write(utf8.decode(dns.sublist(at + 1, at + 1 + len),
-            allowMalformed: true));
+        value.write(
+          utf8.decode(dns.sublist(at + 1, at + 1 + len), allowMalformed: true),
+        );
         at += 1 + len;
       }
       records.add(PakrrTxtRecord(name.$1, value.toString(), ttl));
@@ -180,7 +183,7 @@ Uint8List buildPakrrDnsPacket(List<String> writeRelays, {int ttl = 3600}) {
       (ttl >> 24) & 0xFF,
       (ttl >> 16) & 0xFF,
       (ttl >> 8) & 0xFF,
-      ttl & 0xFF
+      ttl & 0xFF,
     ]);
     final value = utf8.encode(relay);
     if (value.length > 255) {
@@ -206,10 +209,12 @@ class PakrrStore {
   /// store's prepared-statement cache) instead of
   /// re-parsing their SQL on every gateway GET/PUT.
   PakrrStore(this._db, this._prepared) {
-    _db.execute('CREATE TABLE IF NOT EXISTS pakrr_packets ('
-        'pubkey TEXT PRIMARY KEY, '
-        'timestamp_us INTEGER NOT NULL, '
-        'payload BLOB NOT NULL)');
+    _db.execute(
+      'CREATE TABLE IF NOT EXISTS pakrr_packets ('
+      'pubkey TEXT PRIMARY KEY, '
+      'timestamp_us INTEGER NOT NULL, '
+      'payload BLOB NOT NULL)',
+    );
   }
 
   final Database _db;
@@ -219,7 +224,9 @@ class PakrrStore {
   /// (signature + timestamp + DNS packet), or null.
   Uint8List? payloadFor(String pubkeyHex) {
     final rows = _prepared.selectPrepared(
-        'SELECT payload FROM pakrr_packets WHERE pubkey = ?', [pubkeyHex]);
+      'SELECT payload FROM pakrr_packets WHERE pubkey = ?',
+      [pubkeyHex],
+    );
     if (rows.isEmpty) return null;
     return rows.first['payload'] as Uint8List;
   }
@@ -271,13 +278,24 @@ class PakrrStore {
     for (var i = 0; i < 8; i++) {
       payload[64 + i] = (timestampUs >> (56 - 8 * i)) & 0xFF;
     }
-    return _put(event.pubkey, event.sig, timestampUs, dns, payload,
-        signatureAlreadyVerified: true);
+    return _put(
+      event.pubkey,
+      event.sig,
+      timestampUs,
+      dns,
+      payload,
+      signatureAlreadyVerified: true,
+    );
   }
 
-  PakrrRejection? _put(String pubkeyHex, String sig, int timestampUs,
-      List<int> dns, List<int> payload,
-      {bool signatureAlreadyVerified = false}) {
+  PakrrRejection? _put(
+    String pubkeyHex,
+    String sig,
+    int timestampUs,
+    List<int> dns,
+    List<int> payload, {
+    bool signatureAlreadyVerified = false,
+  }) {
     if (dns.isEmpty || dns.length > pakrrMaxDnsBytes) {
       return PakrrRejection.invalid;
     }
@@ -293,28 +311,42 @@ class PakrrStore {
       return PakrrRejection.invalid;
     }
     final rows = _prepared.selectPrepared(
-        'SELECT timestamp_us FROM pakrr_packets WHERE pubkey = ?', [pubkeyHex]);
+      'SELECT timestamp_us FROM pakrr_packets WHERE pubkey = ?',
+      [pubkeyHex],
+    );
     if (rows.isNotEmpty && (rows.first['timestamp_us'] as int) >= timestampUs) {
       return PakrrRejection.older;
     }
     _prepared.executePrepared(
-        'INSERT OR REPLACE INTO pakrr_packets '
-        '(pubkey, timestamp_us, payload) VALUES (?, ?, ?)',
-        [pubkeyHex, timestampUs, Uint8List.fromList(payload)]);
-    final count = _prepared.selectPrepared(
-        'SELECT COUNT(*) AS n FROM pakrr_packets', const []).first['n'] as int;
+      'INSERT OR REPLACE INTO pakrr_packets '
+      '(pubkey, timestamp_us, payload) VALUES (?, ?, ?)',
+      [pubkeyHex, timestampUs, Uint8List.fromList(payload)],
+    );
+    final count =
+        _prepared
+                .selectPrepared(
+                  'SELECT COUNT(*) AS n FROM pakrr_packets',
+                  const [],
+                )
+                .first['n']
+            as int;
     if (count > pakrrMaxPackets) {
       _prepared.executePrepared(
-          'DELETE FROM pakrr_packets WHERE pubkey IN '
-          '(SELECT pubkey FROM pakrr_packets '
-          'ORDER BY timestamp_us ASC LIMIT ?)',
-          [count - pakrrMaxPackets]);
+        'DELETE FROM pakrr_packets WHERE pubkey IN '
+        '(SELECT pubkey FROM pakrr_packets '
+        'ORDER BY timestamp_us ASC LIMIT ?)',
+        [count - pakrrMaxPackets],
+      );
     }
     return null;
   }
 
   bool _signatureVerifies(
-      String pubkeyHex, String sig, int timestampUs, List<int> dns) {
+    String pubkeyHex,
+    String sig,
+    int timestampUs,
+    List<int> dns,
+  ) {
     final content = base64Encode(dns);
     // Signing section: created_at is the timestamp in
     // seconds. The verification section of the draft

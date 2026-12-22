@@ -247,7 +247,8 @@ class Negentropy {
       var carry = 0;
       for (var limb = 0; limb < 8; limb++) {
         final base = limb * 4;
-        final word = id[base] |
+        final word =
+            id[base] |
             (id[base + 1] << 8) |
             (id[base + 2] << 16) |
             (id[base + 3] << 24);
@@ -344,8 +345,9 @@ class Negentropy {
 
   /// The opening message: a single range up to infinity with
   /// the fingerprint of the whole set.
-  Uint8List initiate() => _message(
-      [(_Bound(null), _modeFingerprint, _rangeFingerprint(0, _items.length))]);
+  Uint8List initiate() => _message([
+    (_Bound(null), _modeFingerprint, _rangeFingerprint(0, _items.length)),
+  ]);
 
   /// Processes one message from the peer. Returns the reply to
   /// send (null when there is nothing more to say and
@@ -357,7 +359,8 @@ class Negentropy {
   /// have/need. A truncated message, an invalid mode or
   /// out-of-order bounds throw [FormatException].
   ({Uint8List? reply, List<Uint8List> have, List<Uint8List> need}) reconcile(
-      List<int> message) {
+    List<int> message,
+  ) {
     final msg = Uint8List.fromList(message);
     if (msg.isEmpty) {
       throw const FormatException('mensaje vacío');
@@ -366,7 +369,7 @@ class Negentropy {
       return (
         reply: Uint8List.fromList([versionNegentropy]),
         have: <Uint8List>[],
-        need: <Uint8List>[]
+        need: <Uint8List>[],
       );
     }
     if (msg.length == 1) {
@@ -431,7 +434,9 @@ class Negentropy {
         case _modeFingerprint:
           allSkip = false;
           if (_compareBytes(
-                  _rangeFingerprint(from, to), payload as Uint8List) ==
+                _rangeFingerprint(from, to),
+                payload as Uint8List,
+              ) ==
               0) {
             output.add((bound, _modeSkip, Uint8List(0)));
           } else if (to - from <= negentropyIdListThreshold) {
@@ -524,8 +529,12 @@ class Negentropy {
   }
 
   /// Splits [from, to) into subranges with fingerprints.
-  void _split(int from, int to, _Bound finalBound,
-      List<(_Bound, int, Uint8List)> output) {
+  void _split(
+    int from,
+    int to,
+    _Bound finalBound,
+    List<(_Bound, int, Uint8List)> output,
+  ) {
     final n = to - from;
     final perBucket = (n + negentropyBuckets - 1) ~/ negentropyBuckets;
     var i = from;
@@ -565,7 +574,7 @@ class Negentropy {
       } else {
         isLess =
             _compareBytes(r.id.sublist(0, bound.prefix.length), bound.prefix) <
-                0;
+            0;
       }
       if (isLess) {
         lo = mid + 1;

@@ -11,77 +11,87 @@ import 'package:ndart/event.dart';
 import 'package:ndart/filter.dart';
 import 'package:test/test.dart';
 
-Event event(
-        {List<List<String>> tags = const [], String content = 'Hola Mundo'}) =>
-    Event(
-      id: 'a' * 64,
-      pubkey: 'b' * 64,
-      createdAt: 1700000000,
-      kind: 1,
-      tags: tags,
-      content: content,
-      sig: '0' * 128,
-    );
+Event event({
+  List<List<String>> tags = const [],
+  String content = 'Hola Mundo',
+}) => Event(
+  id: 'a' * 64,
+  pubkey: 'b' * 64,
+  createdAt: 1700000000,
+  kind: 1,
+  tags: tags,
+  content: content,
+  sig: '0' * 128,
+);
 
 void main() {
   group('ids/authors: exact, prefix and edges', () {
     test('exact hex64 matches, another hex64 does not', () {
       expect(
-          Filter({
-            'ids': ['a' * 64]
-          }).matches(event()),
-          isTrue);
+        Filter({
+          'ids': ['a' * 64],
+        }).matches(event()),
+        isTrue,
+      );
       expect(
-          Filter({
-            'ids': ['c' * 64]
-          }).matches(event()),
-          isFalse);
+        Filter({
+          'ids': ['c' * 64],
+        }).matches(event()),
+        isFalse,
+      );
       expect(
-          Filter({
-            'authors': ['b' * 64]
-          }).matches(event()),
-          isTrue);
+        Filter({
+          'authors': ['b' * 64],
+        }).matches(event()),
+        isTrue,
+      );
       expect(
-          Filter({
-            'authors': ['a' * 64]
-          }).matches(event()),
-          isFalse);
+        Filter({
+          'authors': ['a' * 64],
+        }).matches(event()),
+        isFalse,
+      );
     });
 
     test('short prefix still matches as prefix', () {
       expect(
-          Filter({
-            'ids': ['aaa']
-          }).matches(event()),
-          isTrue);
+        Filter({
+          'ids': ['aaa'],
+        }).matches(event()),
+        isTrue,
+      );
       expect(
-          Filter({
-            'ids': ['aab']
-          }).matches(event()),
-          isFalse);
+        Filter({
+          'ids': ['aab'],
+        }).matches(event()),
+        isFalse,
+      );
       expect(
-          Filter({
-            'authors': ['bb', 'cc']
-          }).matches(event()),
-          isTrue);
+        Filter({
+          'authors': ['bb', 'cc'],
+        }).matches(event()),
+        isTrue,
+      );
     });
 
     test('empty prefix matches everything and empty list nothing', () {
       expect(
-          Filter({
-            'ids': ['']
-          }).matches(event()),
-          isTrue);
+        Filter({
+          'ids': [''],
+        }).matches(event()),
+        isTrue,
+      );
       expect(Filter({'ids': <String>[]}).matches(event()), isFalse);
       expect(Filter({'authors': <String>[]}).matches(event()), isFalse);
     });
 
     test('value over 64 never matches', () {
       expect(
-          Filter({
-            'ids': ['a' * 65]
-          }).matches(event()),
-          isFalse);
+        Filter({
+          'ids': ['a' * 65],
+        }).matches(event()),
+        isFalse,
+      );
     });
 
     test('parse-time sets: exact values only, deduplicated', () {
@@ -110,8 +120,10 @@ void main() {
         'b' * 64,
       ];
       expect(Filter({'authors': many}).matches(event()), isTrue);
-      expect(Filter({'authors': many.sublist(0, 999)}).matches(event()),
-          isFalse);
+      expect(
+        Filter({'authors': many.sublist(0, 999)}).matches(event()),
+        isFalse,
+      );
     });
   });
 
@@ -119,15 +131,17 @@ void main() {
     test('empty kinds does not match, present does', () {
       expect(Filter({'kinds': <int>[]}).matches(event()), isFalse);
       expect(
-          Filter({
-            'kinds': [7, 1]
-          }).matches(event()),
-          isTrue);
+        Filter({
+          'kinds': [7, 1],
+        }).matches(event()),
+        isTrue,
+      );
       expect(
-          Filter({
-            'kinds': [7]
-          }).matches(event()),
-          isFalse);
+        Filter({
+          'kinds': [7],
+        }).matches(event()),
+        isFalse,
+      );
     });
 
     test('since/until inclusive', () {
@@ -137,33 +151,39 @@ void main() {
     });
 
     test('tag #x against any event value', () {
-      final e = event(tags: [
-        ['p', 'c' * 64],
-        ['p', 'd' * 64],
-        ['t', 'tema'],
-        ['solo'],
-      ]);
+      final e = event(
+        tags: [
+          ['p', 'c' * 64],
+          ['p', 'd' * 64],
+          ['t', 'tema'],
+          ['solo'],
+        ],
+      );
       expect(
-          Filter({
-            '#p': ['d' * 64]
-          }).matches(e),
-          isTrue);
+        Filter({
+          '#p': ['d' * 64],
+        }).matches(e),
+        isTrue,
+      );
       expect(
-          Filter({
-            '#p': ['e' * 64]
-          }).matches(e),
-          isFalse);
+        Filter({
+          '#p': ['e' * 64],
+        }).matches(e),
+        isFalse,
+      );
       expect(
-          Filter({
-            '#t': ['tema'],
-            '#p': ['c' * 64]
-          }).matches(e),
-          isTrue);
+        Filter({
+          '#t': ['tema'],
+          '#p': ['c' * 64],
+        }).matches(e),
+        isTrue,
+      );
       expect(
-          Filter({
-            '#t': ['otro']
-          }).matches(e),
-          isFalse);
+        Filter({
+          '#t': ['otro'],
+        }).matches(e),
+        isFalse,
+      );
       expect(Filter({'#p': <String>[]}).matches(e), isFalse);
     });
 
@@ -173,69 +193,71 @@ void main() {
       // per letter; the result cannot change
       // when crossing that threshold, nor for a letter first asked
       // on the cached path.
-      final e = event(tags: [
-        ['p', 'c' * 64],
-        ['t', 'Bitcoin'],
-        ['e', 'd' * 64],
-        ['solo'],
-      ]);
+      final e = event(
+        tags: [
+          ['p', 'c' * 64],
+          ['t', 'Bitcoin'],
+          ['e', 'd' * 64],
+          ['solo'],
+        ],
+      );
       final testCases = <(Map<String, dynamic>, bool)>[
         (
           {
-            '#t': ['bitcoin']
+            '#t': ['bitcoin'],
           },
-          true
+          true,
         ),
         (
           {
-            '#t': ['BITCOIN']
+            '#t': ['BITCOIN'],
           },
-          true
+          true,
         ),
         (
           {
-            '#t': ['otro']
+            '#t': ['otro'],
           },
-          false
+          false,
         ),
         (
           {
-            '#p': ['c' * 64]
+            '#p': ['c' * 64],
           },
-          true
+          true,
         ),
         (
           {
-            '#p': ['e' * 64]
+            '#p': ['e' * 64],
           },
-          false
+          false,
         ),
         ({'#p': <String>[]}, false),
         (
           {
-            '#x': ['c' * 64]
+            '#x': ['c' * 64],
           },
-          false
+          false,
         ),
         (
           {
             '#e': ['d' * 64],
-            '#t': ['bitcoin']
+            '#t': ['bitcoin'],
           },
-          true
+          true,
         ),
         (
           {
             '#e': ['d' * 64],
-            '#t': ['otro']
+            '#t': ['otro'],
           },
-          false
+          false,
         ),
         (
           {
-            '#s': ['solo']
+            '#s': ['solo'],
           },
-          false
+          false,
         ),
       ];
       // Two laps over the same event: the first
@@ -243,8 +265,7 @@ void main() {
       // entirely through the cached sets.
       for (var lap = 0; lap < 2; lap++) {
         for (final (raw, expected) in testCases) {
-          expect(Filter(raw).matches(e), expected,
-              reason: 'lap $lap, $raw');
+          expect(Filter(raw).matches(e), expected, reason: 'lap $lap, $raw');
         }
       }
     });
@@ -264,10 +285,15 @@ void main() {
       expect(f.terms, ['hola', 'mundo']);
       expect(searchTerms('Nota nota NOTA'), ['nota']);
       expect(
-          f.matches(event(tags: [
-            ['t', 'tema']
-          ])),
-          isTrue);
+        f.matches(
+          event(
+            tags: [
+              ['t', 'tema'],
+            ],
+          ),
+        ),
+        isTrue,
+      );
       // Empty list stays empty (matches nothing), does not disappear.
       expect(Filter({'ids': <String>[]}).ids, isEmpty);
       expect(Filter({'kinds': <int>[]}).kinds, isEmpty);
@@ -277,36 +303,40 @@ void main() {
       // The NIP-40 expiration condition goes first in every
       // variant, with its parameter (fixed now for the test).
       final exactOnes = filterToSql(
-          Filter({
-            'ids': ['a' * 64, 'b' * 64, 'a' * 64]
-          }),
-          nowSeconds: 123);
+        Filter({
+          'ids': ['a' * 64, 'b' * 64, 'a' * 64],
+        }),
+        nowSeconds: 123,
+      );
       expect(exactOnes.where, contains('events.expiration >= ?'));
       expect(exactOnes.where, contains('id IN (?, ?)'));
       expect(exactOnes.params, [123, 'a' * 64, 'b' * 64]);
 
       final prefix = filterToSql(
-          Filter({
-            'authors': ['bb']
-          }),
-          nowSeconds: 123);
+        Filter({
+          'authors': ['bb'],
+        }),
+        nowSeconds: 123,
+      );
       expect(prefix.where, contains('pubkey >= ? AND pubkey < ?'));
       expect(prefix.params, [123, 'bb', 'bc']);
 
       final mixed = filterToSql(
-          Filter({
-            'ids': ['a' * 64, 'bb', 'c' * 65]
-          }),
-          nowSeconds: 123);
+        Filter({
+          'ids': ['a' * 64, 'bb', 'c' * 65],
+        }),
+        nowSeconds: 123,
+      );
       expect(mixed.where, contains('id IN (?)'));
       expect(mixed.where, contains('id >= ? AND id < ?'));
       expect(mixed.params, [123, 'a' * 64, 'bb', 'bc']);
 
       final impossible = filterToSql(
-          Filter({
-            'ids': ['c' * 65]
-          }),
-          nowSeconds: 123);
+        Filter({
+          'ids': ['c' * 65],
+        }),
+        nowSeconds: 123,
+      );
       expect(impossible.where, contains('AND 0'));
       expect(impossible.params, [123]);
     });
@@ -319,24 +349,27 @@ void main() {
       // Unary `+`: same condition, but that term is not
       // indexable, so no MULTI-INDEX OR over expiration
       // (sql_query.dart, test/expiration_plan_test.dart).
-      const expiration = '(+events.expiration IS NULL OR '
+      const expiration =
+          '(+events.expiration IS NULL OR '
           'events.expiration >= ?)';
       const like = "events.content LIKE ? ESCAPE '\\'";
       final q = filterToSql(
-          Filter({
-            'authors': ['b' * 64],
-            'kinds': [1, 2],
-            'since': 5,
-            '#t': ['x', 'y'],
-            'search': 'Hola "mundo" %_',
-          }),
-          nowSeconds: 123);
+        Filter({
+          'authors': ['b' * 64],
+          'kinds': [1, 2],
+          'since': 5,
+          '#t': ['x', 'y'],
+          'search': 'Hola "mundo" %_',
+        }),
+        nowSeconds: 123,
+      );
       expect(
-          q.where,
-          '$expiration AND (pubkey IN (?)) AND kind IN (?, ?) AND '
-          'events.created_at >= ? AND id IN (SELECT event_id FROM '
-          'event_tags WHERE name = ? AND value IN (?, ?)) AND $like '
-          'AND $like AND $like');
+        q.where,
+        '$expiration AND (pubkey IN (?)) AND kind IN (?, ?) AND '
+        'events.created_at >= ? AND id IN (SELECT event_id FROM '
+        'event_tags WHERE name = ? AND value IN (?, ?)) AND $like '
+        'AND $like AND $like',
+      );
       expect(q.params, [
         123,
         'b' * 64,
@@ -348,25 +381,46 @@ void main() {
         'y',
         '%hola%',
         '%"mundo"%',
-        r'%\%\_%'
+        r'%\%\_%',
       ]);
-      expect(q.whereWithoutSearch,
-          q.where.substring(0, q.where.length - ' AND $like'.length * 3));
+      expect(
+        q.whereWithoutSearch,
+        q.where.substring(0, q.where.length - ' AND $like'.length * 3),
+      );
       expect(q.paramsWithoutSearch, q.params.sublist(0, 8));
       expect(
-          q.whereWithoutTags,
-          '$expiration AND (pubkey IN (?)) AND kind IN (?, ?) AND '
-          'events.created_at >= ? AND $like AND $like AND $like');
-      expect(q.paramsWithoutTags,
-          [123, 'b' * 64, 1, 2, 5, '%hola%', '%"mundo"%', r'%\%\_%']);
+        q.whereWithoutTags,
+        '$expiration AND (pubkey IN (?)) AND kind IN (?, ?) AND '
+        'events.created_at >= ? AND $like AND $like AND $like',
+      );
+      expect(q.paramsWithoutTags, [
+        123,
+        'b' * 64,
+        1,
+        2,
+        5,
+        '%hola%',
+        '%"mundo"%',
+        r'%\%\_%',
+      ]);
       expect(
-          q.whereWithoutKinds,
-          '$expiration AND (pubkey IN (?)) AND '
-          'events.created_at >= ? AND id IN (SELECT event_id FROM '
-          'event_tags WHERE name = ? AND value IN (?, ?)) AND $like '
-          'AND $like AND $like');
-      expect(q.paramsWithoutKinds,
-          [123, 'b' * 64, 5, 't', 'x', 'y', '%hola%', '%"mundo"%', r'%\%\_%']);
+        q.whereWithoutKinds,
+        '$expiration AND (pubkey IN (?)) AND '
+        'events.created_at >= ? AND id IN (SELECT event_id FROM '
+        'event_tags WHERE name = ? AND value IN (?, ?)) AND $like '
+        'AND $like AND $like',
+      );
+      expect(q.paramsWithoutKinds, [
+        123,
+        'b' * 64,
+        5,
+        't',
+        'x',
+        'y',
+        '%hola%',
+        '%"mundo"%',
+        r'%\%\_%',
+      ]);
       expect(q.terms, ['hola', '"mundo"', '%_']);
       expect(q.relevanceParams, q.terms);
       expect(q.matchFts, '"hola" AND """mundo"""');
@@ -375,33 +429,37 @@ void main() {
       expect(q.tagLetters.single.$2, ['x', 'y']);
       expect(q.kindBranches, [1, 2]);
       expect(q.exactAuthors, isTrue);
-      const term = '(length(events.content) - '
+      const term =
+          '(length(events.content) - '
           'length(replace(lower(events.content), ?, \'\')))';
       expect(q.relevance, '$term + $term + $term');
       // Without exact ids there is no exactAuthors; empty prefix adds
       // no condition; empty tag nulls tagLetters.
       expect(
-          filterToSql(
-                  Filter({
-                    'ids': ['a' * 64],
-                    'authors': ['b' * 64]
-                  }),
-                  nowSeconds: 1)
-              .exactAuthors,
-          isFalse);
-      final empty = filterToSql(
+        filterToSql(
           Filter({
-            'ids': ['']
+            'ids': ['a' * 64],
+            'authors': ['b' * 64],
           }),
-          nowSeconds: 1);
+          nowSeconds: 1,
+        ).exactAuthors,
+        isFalse,
+      );
+      final empty = filterToSql(
+        Filter({
+          'ids': [''],
+        }),
+        nowSeconds: 1,
+      );
       expect(empty.where, expiration);
       expect(empty.params, [1]);
       final emptyTag = filterToSql(
-          Filter({
-            '#t': <String>[],
-            '#p': ['b' * 64]
-          }),
-          nowSeconds: 1);
+        Filter({
+          '#t': <String>[],
+          '#p': ['b' * 64],
+        }),
+        nowSeconds: 1,
+      );
       expect(emptyTag.tagLetters, isEmpty);
       expect(emptyTag.where, contains('AND 0 AND'));
     });
@@ -445,24 +503,27 @@ void main() {
       expect(search('mundo palabra'), isTrue);
     });
 
-    test('the raw map is not retained: mutating it does not change the filter', () {
-      // Unknown keys and duplicates are dropped when parsing
-      // (banco/bench_filtro_crudo.py: retaining the raw left
-      // ~2.4 MB of live filler per connection); the filter keeps
-      // only the parsed fields, so touching the source map
-      // afterwards does not alter it.
-      final raw = <String, dynamic>{
-        'kinds': [1],
-        'ids': ['a' * 64, 'a' * 64],
-        'relleno': 'x' * 12000,
-      };
-      final filter = Filter(raw);
-      raw['kinds'] = [2];
-      (raw['ids'] as List).clear();
-      expect(filter.kinds, [1]);
-      expect(filter.ids, ['a' * 64]);
-      expect(filter.matches(event()), isTrue);
-    });
+    test(
+      'the raw map is not retained: mutating it does not change the filter',
+      () {
+        // Unknown keys and duplicates are dropped when parsing
+        // (banco/bench_filtro_crudo.py: retaining the raw left
+        // ~2.4 MB of live filler per connection); the filter keeps
+        // only the parsed fields, so touching the source map
+        // afterwards does not alter it.
+        final raw = <String, dynamic>{
+          'kinds': [1],
+          'ids': ['a' * 64, 'a' * 64],
+          'relleno': 'x' * 12000,
+        };
+        final filter = Filter(raw);
+        raw['kinds'] = [2];
+        (raw['ids'] as List).clear();
+        expect(filter.kinds, [1]);
+        expect(filter.ids, ['a' * 64]);
+        expect(filter.matches(event()), isTrue);
+      },
+    );
 
     test('withoutDuplicates: copies of the same filter become one', () {
       // banco/bench_filtros_repetidos.py: 10 copies paid 10
@@ -498,17 +559,18 @@ void main() {
       expect(unique.first.limit, 5);
       // search: case/spaces do not change semantics.
       expect(
-          Filter.withoutDuplicates([
-            Filter({'search': 'Hola  Mundo'}),
-            Filter({'search': 'mundo hola'}),
-            Filter({'search': 'hola'}),
-          ]).length,
-          2);
+        Filter.withoutDuplicates([
+          Filter({'search': 'Hola  Mundo'}),
+          Filter({'search': 'mundo hola'}),
+          Filter({'search': 'hola'}),
+        ]).length,
+        2,
+      );
       // 0/1 filters: the list passes as is.
       final one = [
         Filter({
-          'kinds': [1]
-        })
+          'kinds': [1],
+        }),
       ];
       expect(identical(Filter.withoutDuplicates(one), one), isTrue);
       expect(Filter.withoutDuplicates(const []), isEmpty);
@@ -523,41 +585,56 @@ void main() {
       final otherExact = 'b' * 64;
       final length = 'c' * 65;
       expect(
+        Filter({
+          'authors': [exact, otherExact],
+        }).sameAs(
           Filter({
-            'authors': [exact, otherExact]
-          }).sameAs(Filter({
-            'authors': [otherExact, exact]
-          })),
-          isTrue);
+            'authors': [otherExact, exact],
+          }),
+        ),
+        isTrue,
+      );
       expect(
+        Filter({
+          'authors': [exact, 'abcd', length],
+        }).sameAs(
           Filter({
-            'authors': [exact, 'abcd', length]
-          }).sameAs(Filter({
-            'authors': [length, exact, 'abcd']
-          })),
-          isTrue);
+            'authors': [length, exact, 'abcd'],
+          }),
+        ),
+        isTrue,
+      );
       expect(
+        Filter({
+          'authors': [exact, 'abcd'],
+        }).sameAs(
           Filter({
-            'authors': [exact, 'abcd']
-          }).sameAs(Filter({
-            'authors': [exact, 'abce']
-          })),
-          isFalse);
+            'authors': [exact, 'abce'],
+          }),
+        ),
+        isFalse,
+      );
       expect(
+        Filter({
+          'ids': [length],
+        }).sameAs(
           Filter({
-            'ids': [length]
-          }).sameAs(Filter({
-            'ids': ['c' * 64]
-          })),
-          isFalse);
+            'ids': ['c' * 64],
+          }),
+        ),
+        isFalse,
+      );
       expect(Filter({'authors': <String>[]}).sameAs(Filter({})), isFalse);
       expect(
+        Filter({
+          'authors': ['abcd', 'efgh'],
+        }).sameAs(
           Filter({
-            'authors': ['abcd', 'efgh']
-          }).sameAs(Filter({
-            'authors': ['efgh', 'abcd']
-          })),
-          isTrue);
+            'authors': ['efgh', 'abcd'],
+          }),
+        ),
+        isTrue,
+      );
     });
 
     test('one-pass parsing: same fields as the reference', () {
@@ -571,21 +648,21 @@ void main() {
       List<String>? listRef(Map<String, dynamic> raw, String key) =>
           (raw[key] as List?)?.map((e) => e.toString()).toSet().toList();
       Map<String, List<String>> tagsRef(Map<String, dynamic> raw) => {
-            for (final input in raw.entries)
-              if (input.key.startsWith('#') && input.key.length == 2)
-                input.key[1]: input.key == '#t'
-                    ? (listRef(raw, input.key) ?? const [])
-                        .map((v) => v.toLowerCase())
-                        .toSet()
-                        .toList()
-                    : listRef(raw, input.key) ?? const [],
-          };
+        for (final input in raw.entries)
+          if (input.key.startsWith('#') && input.key.length == 2)
+            input.key[1]: input.key == '#t'
+                ? (listRef(raw, input.key) ?? const [])
+                      .map((v) => v.toLowerCase())
+                      .toSet()
+                      .toList()
+                : listRef(raw, input.key) ?? const [],
+      };
       final rawItems = <Map<String, dynamic>>[
         {},
         {
           'kinds': [1, 1.0, 7.9, 1],
           'limit': 20.0,
-          'since': 100.5
+          'since': 100.5,
         },
         {
           'ids': ['a' * 64, 'aa', 'a' * 64, 'aa', 'c' * 65, 'c' * 65, 42, null],
@@ -607,26 +684,30 @@ void main() {
         expect(f.ids, listRef(raw, 'ids'), reason: '$raw');
         expect(f.authors, listRef(raw, 'authors'), reason: '$raw');
         expect(
-            f.kinds,
-            (raw['kinds'] as List?)
-                ?.map((k) => (k as num).toInt())
-                .toSet()
-                .toList(),
-            reason: '$raw');
+          f.kinds,
+          (raw['kinds'] as List?)
+              ?.map((k) => (k as num).toInt())
+              .toSet()
+              .toList(),
+          reason: '$raw',
+        );
         expect(f.since, (raw['since'] as num?)?.toInt());
         expect(f.limit, (raw['limit'] as num?)?.toInt());
         expect(f.tagFilters, tagsRef(raw), reason: '$raw');
       }
       // Malformed: throws on the same field as before (ids
       // before kinds, kinds before #x).
-      expect(() => Filter({'ids': 'no-lista', 'kinds': 'no-lista'}),
-          throwsA(isA<TypeError>()));
       expect(
-          () => Filter({
-                'kinds': ['uno'],
-                '#p': 'no-lista'
-              }),
-          throwsA(isA<TypeError>()));
+        () => Filter({'ids': 'no-lista', 'kinds': 'no-lista'}),
+        throwsA(isA<TypeError>()),
+      );
+      expect(
+        () => Filter({
+          'kinds': ['uno'],
+          '#p': 'no-lista',
+        }),
+        throwsA(isA<TypeError>()),
+      );
       expect(() => Filter({'since': 'ayer'}), throwsA(isA<TypeError>()));
       expect(() => Filter({'search': 42}), throwsA(isA<TypeError>()));
     });

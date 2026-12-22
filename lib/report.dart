@@ -41,9 +41,9 @@ const reportTypes = {
 String? invalidReportReason(Event event) {
   if (event.kind != 1984) return null;
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
 
   // p is mandatory (MUST), hex64 pubkey.
   final ps = tags('p');
@@ -101,7 +101,7 @@ String? invalidReportReason(Event event) {
   // declared).
   final namespaces = {
     for (final t in tags('L'))
-      if (t.length >= 2 && t[1].isNotEmpty) t[1]
+      if (t.length >= 2 && t[1].isNotEmpty) t[1],
   };
   for (final t in tags('L')) {
     if (t.length < 2 || t[1].isEmpty) {

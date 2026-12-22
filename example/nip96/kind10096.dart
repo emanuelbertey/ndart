@@ -37,7 +37,9 @@ void main() {
   print('event valid: ${lista.validate() == null}');
   print('list valid: ${invalidHttpFilesReason(lista) == null}');
   print('servers: ${httpFileServers(lista)}');
-  print('discovery: '
-      '${nip96WellKnownUrl(httpFileServers(lista).first)}');
+  print(
+    'discovery: '
+    '${nip96WellKnownUrl(httpFileServers(lista).first)}',
+  );
   print(const JsonEncoder.withIndent('  ').convert(lista.toJson()));
 }

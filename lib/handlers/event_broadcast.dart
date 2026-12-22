@@ -31,18 +31,22 @@ void broadcastEvent(Session session, Event event) {
   // NIP-17/59: gift wrap recipients (stored 1059 and ephemeral
   // 21059), computed once per event (the list used to be rebuilt
   // for every connected client).
-  final recipients =
-      isGiftWrap(event.kind) ? giftWrapRecipients(event) : const <String>[];
+  final recipients = isGiftWrap(event.kind)
+      ? giftWrapRecipients(event)
+      : const <String>[];
   // NIP-46: recipient of the 24133, once per event.
-  final recipient46 =
-      isRemoteSigning(event.kind) ? remoteSigningRecipient(event) : null;
+  final recipient46 = isRemoteSigning(event.kind)
+      ? remoteSigningRecipient(event)
+      : null;
   // NIP-47: recipient of the wallet request/reply/notification,
   // once per event.
-  final recipient47 =
-      isPrivateWallet(event.kind) ? walletRecipient(event) : null;
+  final recipient47 = isPrivateWallet(event.kind)
+      ? walletRecipient(event)
+      : null;
   // NIP-04: recipient of the kind 4, once per event.
-  final recipient04 =
-      isDirectMessage(event.kind) ? directMessageRecipient(event) : null;
+  final recipient04 = isDirectMessage(event.kind)
+      ? directMessageRecipient(event)
+      : null;
   // The event is encoded once and per distinct subId only the
   // prefix is concatenated (broadcast.dart): before, every distinct
   // subId paid the full jsonEncode, and with 1,000 connections each
@@ -60,44 +64,44 @@ void broadcastEvent(Session session, Event event) {
   // candidate connection and cached for its other subscriptions.
   final gateByConnection = <WsConnection, bool>{};
   bool passes(WsConnection ws) => gateByConnection.putIfAbsent(ws, () {
-        final authenticated = session.authenticated[ws] ?? const <String>{};
-        // [server] private = false (--dev): live private
-        // events go to every matching subscription, no
-        // AUTH gate (the NIP-29 group gate still applies).
-        if (!session.config.privateEvents) return gate(authenticated);
-        // NIP-17/59: live gift wrap (1059 and the ephemeral 21059)
-        // only goes to its recipient authenticated on that
-        // connection.
-        if (isGiftWrap(event.kind) && !recipients.any(authenticated.contains)) {
-          return false;
-        }
-        // NIP-46: live remote-signing requests/replies only go to
-        // their recipient authenticated on that connection.
-        if (recipient46 != null && !authenticated.contains(recipient46)) {
-          return false;
-        }
-        // NIP-47: live wallet traffic only goes to its recipient
-        // authenticated on that connection.
-        if (recipient47 != null && !authenticated.contains(recipient47)) {
-          return false;
-        }
-        // NIP-04: the live legacy DM only goes to its author or its
-        // recipient authenticated on that connection.
-        if (recipient04 != null &&
-            !authenticated.contains(recipient04) &&
-            !authenticated.contains(event.pubkey)) {
-          return false;
-        }
-        // NIP-78/37: live app data and drafts only go to their owner
-        // authenticated on that connection.
-        if ((isDataApp(event.kind) || isDraft(event.kind)) &&
-            !authenticated.contains(event.pubkey)) {
-          return false;
-        }
-        // NIP-29: a live private/hidden group only goes to members
-        // authenticated on that connection.
-        return gate(authenticated);
-      });
+    final authenticated = session.authenticated[ws] ?? const <String>{};
+    // [server] private = false (--dev): live private
+    // events go to every matching subscription, no
+    // AUTH gate (the NIP-29 group gate still applies).
+    if (!session.config.privateEvents) return gate(authenticated);
+    // NIP-17/59: live gift wrap (1059 and the ephemeral 21059)
+    // only goes to its recipient authenticated on that
+    // connection.
+    if (isGiftWrap(event.kind) && !recipients.any(authenticated.contains)) {
+      return false;
+    }
+    // NIP-46: live remote-signing requests/replies only go to
+    // their recipient authenticated on that connection.
+    if (recipient46 != null && !authenticated.contains(recipient46)) {
+      return false;
+    }
+    // NIP-47: live wallet traffic only goes to its recipient
+    // authenticated on that connection.
+    if (recipient47 != null && !authenticated.contains(recipient47)) {
+      return false;
+    }
+    // NIP-04: the live legacy DM only goes to its author or its
+    // recipient authenticated on that connection.
+    if (recipient04 != null &&
+        !authenticated.contains(recipient04) &&
+        !authenticated.contains(event.pubkey)) {
+      return false;
+    }
+    // NIP-78/37: live app data and drafts only go to their owner
+    // authenticated on that connection.
+    if ((isDataApp(event.kind) || isDraft(event.kind)) &&
+        !authenticated.contains(event.pubkey)) {
+      return false;
+    }
+    // NIP-29: a live private/hidden group only goes to members
+    // authenticated on that connection.
+    return gate(authenticated);
+  });
   for (final sub in session.candidates(event)) {
     if (!passes(sub.ws)) continue;
     if (sub.filters.any((f) => f.matches(event))) {

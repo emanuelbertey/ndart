@@ -32,7 +32,8 @@ import 'relay_url.dart';
 bool _isBlank(String value) {
   for (var i = 0; i < value.length; i++) {
     final c = value.codeUnitAt(i);
-    final space = c == 0x20 ||
+    final space =
+        c == 0x20 ||
         (c >= 0x09 && c <= 0x0d) ||
         c == 0x85 ||
         c == 0xa0 ||
@@ -56,7 +57,8 @@ bool _isOptionId(String value) {
   if (value.isEmpty) return false;
   for (var i = 0; i < value.length; i++) {
     final c = value.codeUnitAt(i);
-    final ok = (c >= 0x30 && c <= 0x39) ||
+    final ok =
+        (c >= 0x30 && c <= 0x39) ||
         (c >= 0x41 && c <= 0x5a) ||
         (c >= 0x61 && c <= 0x7a);
     if (!ok) return false;
@@ -102,10 +104,12 @@ String? _pollReason(Event event) {
     optionCount++;
     if (optionFailure != null) continue;
     if (t.length < 3 || !_isOptionId(t[1]) || t[2].isEmpty) {
-      optionFailure = 'invalid: tag option debe ser ["option", '
+      optionFailure =
+          'invalid: tag option debe ser ["option", '
           '<id alfanumérico>, <etiqueta>] (NIP-88)';
     } else if (!ids.add(t[1])) {
-      optionFailure = 'invalid: id de opción repetido en la encuesta '
+      optionFailure =
+          'invalid: id de opción repetido en la encuesta '
           '(NIP-88)';
     }
   }

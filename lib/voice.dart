@@ -61,17 +61,18 @@ class _Scope {
   final name = root ? 'raíz' : 'padre';
   final ofName = root ? 'de la raíz' : 'del padre';
   List<List<String>> tags(String n) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == n) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == n) t,
+  ];
 
   final scopes = [for (final l in letters) ...tags(l)];
   if (scopes.length != 1) {
     return (
       scope: null,
-      reason: 'invalid: respuesta de voz kind 1244 debe tener '
+      reason:
+          'invalid: respuesta de voz kind 1244 debe tener '
           'exactamente un ámbito $name (${letters.join('/')}), '
-          'tiene ${scopes.length} (NIP-A0/NIP-22)'
+          'tiene ${scopes.length} (NIP-A0/NIP-22)',
     );
   }
   final scope = scopes.single;
@@ -79,8 +80,9 @@ class _Scope {
   if (scope.length < 2 || scope[1].isEmpty) {
     return (
       scope: null,
-      reason: 'invalid: tag $letter de respuesta de voz sin valor '
-          '(NIP-A0/NIP-22)'
+      reason:
+          'invalid: tag $letter de respuesta de voz sin valor '
+          '(NIP-A0/NIP-22)',
     );
   }
   final value = scope[1];
@@ -89,9 +91,10 @@ class _Scope {
   if (kinds.length != 1 || kinds.single.length < 2) {
     return (
       scope: null,
-      reason: 'invalid: respuesta de voz kind 1244 debe tener '
+      reason:
+          'invalid: respuesta de voz kind 1244 debe tener '
           'exactamente un tag $kindLetter con el kind/tipo '
-          '$ofName (NIP-A0/NIP-22)'
+          '$ofName (NIP-A0/NIP-22)',
     );
   }
   final kind = kinds.single[1];
@@ -101,8 +104,9 @@ class _Scope {
     if (t.length < 2 || !_hex64.hasMatch(t[1])) {
       return (
         scope: null,
-        reason: 'invalid: tag $authorLetter de respuesta de voz no '
-            'es pubkey hex64 (NIP-A0/NIP-22)'
+        reason:
+            'invalid: tag $authorLetter de respuesta de voz no '
+            'es pubkey hex64 (NIP-A0/NIP-22)',
       );
     }
   }
@@ -113,9 +117,10 @@ class _Scope {
     if (_numericKind.hasMatch(kind) || !_externalType.hasMatch(kind)) {
       return (
         scope: null,
-        reason: 'invalid: tag $kindLetter de respuesta de voz '
+        reason:
+            'invalid: tag $kindLetter de respuesta de voz '
             'externa debe ser el tipo NIP-73 (p. ej. web), no '
-            '"$kind" (NIP-A0/NIP-22)'
+            '"$kind" (NIP-A0/NIP-22)',
       );
     }
     return (scope: _Scope(letter, value, kind), reason: null);
@@ -124,15 +129,17 @@ class _Scope {
   if (!_numericKind.hasMatch(kind) || int.parse(kind) > 65535) {
     return (
       scope: null,
-      reason: 'invalid: tag $kindLetter de respuesta de voz no es '
-          'kind numérico (NIP-A0/NIP-22)'
+      reason:
+          'invalid: tag $kindLetter de respuesta de voz no es '
+          'kind numérico (NIP-A0/NIP-22)',
     );
   }
   if (pubs.isEmpty) {
     return (
       scope: null,
-      reason: 'invalid: respuesta de voz kind 1244 sin tag '
-          '$authorLetter con el autor $ofName (NIP-A0/NIP-22)'
+      reason:
+          'invalid: respuesta de voz kind 1244 sin tag '
+          '$authorLetter con el autor $ofName (NIP-A0/NIP-22)',
     );
   }
 
@@ -140,23 +147,26 @@ class _Scope {
     if (!_hex64.hasMatch(value)) {
       return (
         scope: null,
-        reason: 'invalid: tag $letter de respuesta de voz no es '
-            'id hex64 (NIP-A0/NIP-22)'
+        reason:
+            'invalid: tag $letter de respuesta de voz no es '
+            'id hex64 (NIP-A0/NIP-22)',
       );
     }
     if (scope.length >= 4 && scope[3].isNotEmpty) {
       if (!_hex64.hasMatch(scope[3])) {
         return (
           scope: null,
-          reason: 'invalid: pubkey hint del tag $letter no es '
-              'hex64 (NIP-A0/NIP-22)'
+          reason:
+              'invalid: pubkey hint del tag $letter no es '
+              'hex64 (NIP-A0/NIP-22)',
         );
       }
       if (!pubs.contains(scope[3])) {
         return (
           scope: null,
-          reason: 'invalid: pubkey hint del tag $letter no coincide '
-              'con ningún tag $authorLetter (NIP-A0/NIP-22)'
+          reason:
+              'invalid: pubkey hint del tag $letter no coincide '
+              'con ningún tag $authorLetter (NIP-A0/NIP-22)',
         );
       }
     }
@@ -165,22 +175,25 @@ class _Scope {
     if (coord == null) {
       return (
         scope: null,
-        reason: 'invalid: tag $letter de respuesta de voz no es '
-            'coordenada kind:pubkey:d (NIP-A0/NIP-22)'
+        reason:
+            'invalid: tag $letter de respuesta de voz no es '
+            'coordenada kind:pubkey:d (NIP-A0/NIP-22)',
       );
     }
     if (coord.group(1) != kind) {
       return (
         scope: null,
-        reason: 'invalid: tag $kindLetter "$kind" no coincide con '
-            'el kind de la coordenada $letter (NIP-A0/NIP-22)'
+        reason:
+            'invalid: tag $kindLetter "$kind" no coincide con '
+            'el kind de la coordenada $letter (NIP-A0/NIP-22)',
       );
     }
     if (!pubs.contains(coord.group(2))) {
       return (
         scope: null,
-        reason: 'invalid: tag $authorLetter no es el autor de la '
-            'coordenada $letter (NIP-A0/NIP-22)'
+        reason:
+            'invalid: tag $authorLetter no es el autor de la '
+            'coordenada $letter (NIP-A0/NIP-22)',
       );
     }
   }

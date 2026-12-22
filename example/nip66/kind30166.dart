@@ -33,50 +33,58 @@ void main() {
 
   // A full report, with the relay's NIP-11 document as
   // content.
-  final discovery = Event.create(monitor,
-      kind: 30166,
-      createdAt: now,
-      content: jsonEncode({
-        'name': 'example relay',
-        'supported_nips': [1, 40],
-      }),
-      tags: [
-        ['d', 'wss://relay.example.com'],
-        ['n', 'clearnet'],
-        ['N', '1'],
-        ['N', '40'],
-        ['R', '!payment'],
-        ['R', 'auth'],
-        ['k', '1'],
-        ['k', '!4'],
-        ['T', 'PrivateInbox'],
-        ['t', 'nostr'],
-        ['g', 'ww8p1r4t8'],
-        ['rtt-open', '234'],
-        ['rtt-read', '120'],
-      ]);
-  print('discovery valid: '
-      '${invalidRelayMonitoringReason(discovery) == null}');
+  final discovery = Event.create(
+    monitor,
+    kind: 30166,
+    createdAt: now,
+    content: jsonEncode({
+      'name': 'example relay',
+      'supported_nips': [1, 40],
+    }),
+    tags: [
+      ['d', 'wss://relay.example.com'],
+      ['n', 'clearnet'],
+      ['N', '1'],
+      ['N', '40'],
+      ['R', '!payment'],
+      ['R', 'auth'],
+      ['k', '1'],
+      ['k', '!4'],
+      ['T', 'PrivateInbox'],
+      ['t', 'nostr'],
+      ['g', 'ww8p1r4t8'],
+      ['rtt-open', '234'],
+      ['rtt-read', '120'],
+    ],
+  );
+  print(
+    'discovery valid: '
+    '${invalidRelayMonitoringReason(discovery) == null}',
+  );
 
   // Without the single `d` tag there is no relay to
   // attach the report to.
-  final noRelay = Event.create(monitor,
-      kind: 30166,
-      content: '',
-      createdAt: now + 1,
-      tags: [
-        ['n', 'clearnet'],
-      ]);
+  final noRelay = Event.create(
+    monitor,
+    kind: 30166,
+    content: '',
+    createdAt: now + 1,
+    tags: [
+      ['n', 'clearnet'],
+    ],
+  );
   print('missing d rejected: ${invalidRelayMonitoringReason(noRelay)}');
 
   // Round-trip times are integer milliseconds.
-  final badRtt = Event.create(monitor,
-      kind: 30166,
-      content: '',
-      createdAt: now + 2,
-      tags: [
-        ['d', 'wss://relay.example.com'],
-        ['rtt-open', 'fast'],
-      ]);
+  final badRtt = Event.create(
+    monitor,
+    kind: 30166,
+    content: '',
+    createdAt: now + 2,
+    tags: [
+      ['d', 'wss://relay.example.com'],
+      ['rtt-open', 'fast'],
+    ],
+  );
   print('bad rtt rejected: ${invalidRelayMonitoringReason(badRtt)}');
 }

@@ -31,9 +31,11 @@ import 'search_window.dart';
 /// ~120 against ~222 µs in the single ordered query and
 /// ~253 against ~354 µs in the IN-by-ids fetch
 /// (.tmp/diag_bytes2.dart).
-const _eventJson = 'CASE WHEN events.raw IS NOT NULL '
+const _eventJson =
+    'CASE WHEN events.raw IS NOT NULL '
     'THEN CAST(events.raw AS TEXT) ELSE $storedEventJsonSql END';
-const _eventBytes = 'CASE WHEN events.raw IS NOT NULL '
+const _eventBytes =
+    'CASE WHEN events.raw IS NOT NULL '
     'THEN events.raw ELSE CAST($storedEventJsonSql AS BLOB) END';
 
 /// The event id inside its assembled JSON bytes: the
@@ -103,9 +105,13 @@ class SqliteQueries {
   /// the privacy/group gates, the search window and the
   /// expired-event purge callback. [config] defaults to the
   /// relay configuration currently in effect.
-  SqliteQueries(this._prepared, this._gates, this._window, this._purgeExpired,
-      [RelayConfig? config])
-      : config = config ?? RelayConfig.current;
+  SqliteQueries(
+    this._prepared,
+    this._gates,
+    this._window,
+    this._purgeExpired, [
+    RelayConfig? config,
+  ]) : config = config ?? RelayConfig.current;
 
   /// Relay configuration; its max limit caps every filter,
   /// even when the client asks for no limit.
@@ -201,20 +207,22 @@ class SqliteQueries {
   // store time, so mutating a cold reply cannot reach
   // the entry. The event bytes are shared and never
   // mutated (assembleEventMessage copies them).
-  late final _hotCache = CacheLruBytes<
-      Object,
-      ({
-        int changes,
-        int version,
-        int? minExpiration,
-        bool? hasMore,
-        List<({String id, Uint8List bytes})> events,
-        int bytesTotal,
-      })>(
-    byteBudget: config.queryCacheBytes,
-    estimateBytes: (key, v) =>
-        hotKeyBytes(key) + v.bytesTotal + v.events.length * 80 + 64,
-  );
+  late final _hotCache =
+      CacheLruBytes<
+        Object,
+        ({
+          int changes,
+          int version,
+          int? minExpiration,
+          bool? hasMore,
+          List<({String id, Uint8List bytes})> events,
+          int bytesTotal,
+        })
+      >(
+        byteBudget: config.queryCacheBytes,
+        estimateBytes: (key, v) =>
+            hotKeyBytes(key) + v.bytesTotal + v.events.length * 80 + 64,
+      );
 
   // Admission ghost for the hot cache: keys seen once,
   // without their replies. Retaining every cold reply
@@ -250,15 +258,17 @@ class SqliteQueries {
   /// holds the authenticated pubkeys allowed to see private
   /// events; [hideGroups] and [hideGroupMetadata]
   /// hide the named groups and their metadata.
-  List<Event> query(List<Filter> filters,
-          {Set<String> authenticated = const {},
-          Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) =>
-      queryWithMore(filters,
-              authenticated: authenticated,
-              hideGroups: hideGroups,
-              hideGroupMetadata: hideGroupMetadata)
-          .events;
+  List<Event> query(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) => queryWithMore(
+    filters,
+    authenticated: authenticated,
+    hideGroups: hideGroups,
+    hideGroupMetadata: hideGroupMetadata,
+  ).events;
 
   /// Like [query], but also reports whether anything was
   /// left unsent (the NIP-67 `more` hint) without counting
@@ -269,19 +279,24 @@ class SqliteQueries {
   /// some filter carries `limit: 0` (nothing is asked for,
   /// but matches may exist); then the handler falls back to
   /// an exact count.
-  ({List<Event> events, bool? hasMore}) queryWithMore(List<Filter> filters,
-      {Set<String> authenticated = const {},
-      Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {}}) {
-    final r = _queryWithMore(filters,
-        columns: 'events.id, events.pubkey, events.created_at, '
-            'events.kind, events.tags, events.content, events.sig',
-        fromRow: eventFromRow,
-        idOf: (e) => e.id,
-        dateOf: (e) => e.createdAt,
-        authenticated: authenticated,
-        hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata);
+  ({List<Event> events, bool? hasMore}) queryWithMore(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) {
+    final r = _queryWithMore(
+      filters,
+      columns:
+          'events.id, events.pubkey, events.created_at, '
+          'events.kind, events.tags, events.content, events.sig',
+      fromRow: eventFromRow,
+      idOf: (e) => e.id,
+      dateOf: (e) => e.createdAt,
+      authenticated: authenticated,
+      hideGroups: hideGroups,
+      hideGroupMetadata: hideGroupMetadata,
+    );
     return (events: r.events, hasMore: r.hasMore);
   }
 
@@ -289,22 +304,26 @@ class SqliteQueries {
   /// pre-serialized in the `raw` column (see [_eventJson]).
   /// The REQ handler sends it as is, skipping the
   /// decode/rebuild/encode round trip per row.
-  ({List<String> texts, bool? hasMore}) queryTextsWithMore(List<Filter> filters,
-      {Set<String> authenticated = const {},
-      Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {}}) {
-    final r = _queryWithMore<(String, int, String)>(filters,
-        columns: 'events.id, events.created_at, $_eventJson AS text',
-        fromRow: (f) => (
-              f.columnAt(0) as String,
-              f.columnAt(1) as int,
-              f.columnAt(2) as String
-            ),
-        idOf: (e) => e.$1,
-        dateOf: (e) => e.$2,
-        authenticated: authenticated,
-        hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata);
+  ({List<String> texts, bool? hasMore}) queryTextsWithMore(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) {
+    final r = _queryWithMore<(String, int, String)>(
+      filters,
+      columns: 'events.id, events.created_at, $_eventJson AS text',
+      fromRow: (f) => (
+        f.columnAt(0) as String,
+        f.columnAt(1) as int,
+        f.columnAt(2) as String,
+      ),
+      idOf: (e) => e.$1,
+      dateOf: (e) => e.$2,
+      authenticated: authenticated,
+      hideGroups: hideGroups,
+      hideGroupMetadata: hideGroupMetadata,
+    );
     return (texts: [for (final e in r.events) e.$3], hasMore: r.hasMore);
   }
 
@@ -329,25 +348,36 @@ class SqliteQueries {
   /// cache's own list (see _hotCache), shared with every
   /// later hit.
   ({List<({String id, Uint8List bytes})> events, bool? hasMore})
-      queryBytesWithMore(List<Filter> filters,
-          {Set<String> authenticated = const {},
-          Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) {
-    final lookup = queryBytesCacheLookup(filters,
-        authenticated: authenticated,
-        hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata);
+  queryBytesWithMore(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) {
+    final lookup = queryBytesCacheLookup(
+      filters,
+      authenticated: authenticated,
+      hideGroups: hideGroups,
+      hideGroupMetadata: hideGroupMetadata,
+    );
     final hit = lookup.hit;
     if (hit != null) return hit;
-    final r = queryBytesCold(filters,
-        authenticated: authenticated,
-        hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata,
-        knownGeneration: lookup.generation,
-        trackExpiration: lookup.admit);
+    final r = queryBytesCold(
+      filters,
+      authenticated: authenticated,
+      hideGroups: hideGroups,
+      hideGroupMetadata: hideGroupMetadata,
+      knownGeneration: lookup.generation,
+      trackExpiration: lookup.admit,
+    );
     queryBytesCacheStore(
-        lookup.key, lookup.generation, r.events, r.hasMore, r.minExpiration,
-        admit: lookup.admit);
+      lookup.key,
+      lookup.generation,
+      r.events,
+      r.hasMore,
+      r.minExpiration,
+      admit: lookup.admit,
+    );
     return (events: r.events, hasMore: r.hasMore);
   }
 
@@ -366,19 +396,26 @@ class SqliteQueries {
     Object key,
     (int, int) generation,
     bool admit,
-    ({List<({String id, Uint8List bytes})> events, bool? hasMore})? hit
-  }) queryBytesCacheLookup(List<Filter> filters,
-      {Set<String> authenticated = const {},
-      Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {}}) {
+    ({List<({String id, Uint8List bytes})> events, bool? hasMore})? hit,
+  })
+  queryBytesCacheLookup(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) {
     // Materialize the hidden-groups table before reading
     // the generation: applying a changed set writes to it,
     // and that write must not invalidate the entry this
     // very query is about to look up (same reason as in
     // the count cache).
     _gates.groupsGate(hideGroups, hideGroupMetadata);
-    final key =
-        hotCacheKey(filters, authenticated, hideGroups, hideGroupMetadata);
+    final key = hotCacheKey(
+      filters,
+      authenticated,
+      hideGroups,
+      hideGroupMetadata,
+    );
     final generation = _generation();
     final cached = _hotCache[key];
     if (cached != null &&
@@ -399,7 +436,7 @@ class SqliteQueries {
         admit: false,
         // The stored list is shared (see _hotCache), so
         // the hit hands it out without copying.
-        hit: (events: cached.events, hasMore: cached.hasMore)
+        hit: (events: cached.events, hasMore: cached.hasMore),
       );
     }
     var admit = cached != null;
@@ -446,13 +483,16 @@ class SqliteQueries {
   ({
     List<({String id, Uint8List bytes})> events,
     bool? hasMore,
-    int? minExpiration
-  }) queryBytesCold(List<Filter> filters,
-      {Set<String> authenticated = const {},
-      Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {},
-      (int, int)? knownGeneration,
-      bool trackExpiration = true}) {
+    int? minExpiration,
+  })
+  queryBytesCold(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+    (int, int)? knownGeneration,
+    bool trackExpiration = true,
+  }) {
     final single =
         filters.length == 1 && searchTerms(filters.single.search).isEmpty;
     // One filter: the final sort in _queryWithMore never
@@ -465,73 +505,82 @@ class SqliteQueries {
     // ~1.4/~10 us on its own (.tmp/bench_remap.dart),
     // on top of the tuple each row already allocated.
     if (filters.length == 1) {
-      final r = _queryWithMore<({String id, Uint8List bytes})>(filters,
-          columns: 'events.id, events.created_at, $_eventBytes AS text'
-              '${trackExpiration ? ', events.expiration' : ''}',
-          fromRow: (f) =>
-              (id: f.columnAt(0) as String, bytes: f.columnAt(2) as Uint8List),
-          idOf: (e) => e.id,
-          dateOf: (_) => 0,
-          expirationOf: !trackExpiration ? null : (f) => f.columnAt(3) as int?,
-          flatShape: !single
-              ? null
-              : (
-                  columns: '$_eventBytes AS text'
-                      '${trackExpiration ? ', events.expiration' : ''}',
-                  fromRow: (f) {
-                    final bytes = f.columnAt(0) as Uint8List;
-                    return (id: _idFromEventBytes(bytes), bytes: bytes);
-                  },
-                  extraIdOf: (f) =>
-                      _idFromEventBytes(f.columnAt(0) as Uint8List),
-                  expirationOf:
-                      !trackExpiration ? null : (f) => f.columnAt(1) as int?,
-                ),
-          authenticated: authenticated,
-          hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata,
-          knownGeneration: knownGeneration);
-      return (
-        events: r.events,
-        hasMore: r.hasMore,
-        minExpiration: r.minExpiration
-      );
-    }
-    final r = _queryWithMore<(String, int, Uint8List)>(filters,
-        columns: 'events.id, events.created_at, $_eventBytes AS text'
+      final r = _queryWithMore<({String id, Uint8List bytes})>(
+        filters,
+        columns:
+            'events.id, events.created_at, $_eventBytes AS text'
             '${trackExpiration ? ', events.expiration' : ''}',
-        fromRow: (f) => (
-              f.columnAt(0) as String,
-              f.columnAt(1) as int,
-              f.columnAt(2) as Uint8List
-            ),
-        idOf: (e) => e.$1,
-        dateOf: (e) => e.$2,
+        fromRow: (f) =>
+            (id: f.columnAt(0) as String, bytes: f.columnAt(2) as Uint8List),
+        idOf: (e) => e.id,
+        dateOf: (_) => 0,
         expirationOf: !trackExpiration ? null : (f) => f.columnAt(3) as int?,
-        // The slim shape for a flat single-filter path
-        // (see above): bytes only, id out of the bytes,
-        // no date (this shape never reaches the final
-        // sort). _queryWithMore falls back to the full
-        // columns above on a wrapper path.
         flatShape: !single
             ? null
             : (
-                columns: '$_eventBytes AS text'
+                columns:
+                    '$_eventBytes AS text'
                     '${trackExpiration ? ', events.expiration' : ''}',
                 fromRow: (f) {
                   final bytes = f.columnAt(0) as Uint8List;
-                  return (_idFromEventBytes(bytes), 0, bytes);
+                  return (id: _idFromEventBytes(bytes), bytes: bytes);
                 },
-                // The extra row behind hasMore: its id
-                // comes out of its bytes too.
                 extraIdOf: (f) => _idFromEventBytes(f.columnAt(0) as Uint8List),
-                expirationOf:
-                    !trackExpiration ? null : (f) => f.columnAt(1) as int?,
+                expirationOf: !trackExpiration
+                    ? null
+                    : (f) => f.columnAt(1) as int?,
               ),
         authenticated: authenticated,
         hideGroups: hideGroups,
         hideGroupMetadata: hideGroupMetadata,
-        knownGeneration: knownGeneration);
+        knownGeneration: knownGeneration,
+      );
+      return (
+        events: r.events,
+        hasMore: r.hasMore,
+        minExpiration: r.minExpiration,
+      );
+    }
+    final r = _queryWithMore<(String, int, Uint8List)>(
+      filters,
+      columns:
+          'events.id, events.created_at, $_eventBytes AS text'
+          '${trackExpiration ? ', events.expiration' : ''}',
+      fromRow: (f) => (
+        f.columnAt(0) as String,
+        f.columnAt(1) as int,
+        f.columnAt(2) as Uint8List,
+      ),
+      idOf: (e) => e.$1,
+      dateOf: (e) => e.$2,
+      expirationOf: !trackExpiration ? null : (f) => f.columnAt(3) as int?,
+      // The slim shape for a flat single-filter path
+      // (see above): bytes only, id out of the bytes,
+      // no date (this shape never reaches the final
+      // sort). _queryWithMore falls back to the full
+      // columns above on a wrapper path.
+      flatShape: !single
+          ? null
+          : (
+              columns:
+                  '$_eventBytes AS text'
+                  '${trackExpiration ? ', events.expiration' : ''}',
+              fromRow: (f) {
+                final bytes = f.columnAt(0) as Uint8List;
+                return (_idFromEventBytes(bytes), 0, bytes);
+              },
+              // The extra row behind hasMore: its id
+              // comes out of its bytes too.
+              extraIdOf: (f) => _idFromEventBytes(f.columnAt(0) as Uint8List),
+              expirationOf: !trackExpiration
+                  ? null
+                  : (f) => f.columnAt(1) as int?,
+            ),
+      authenticated: authenticated,
+      hideGroups: hideGroups,
+      hideGroupMetadata: hideGroupMetadata,
+      knownGeneration: knownGeneration,
+    );
     final events = [for (final e in r.events) (id: e.$1, bytes: e.$3)];
     return (events: events, hasMore: r.hasMore, minExpiration: r.minExpiration);
   }
@@ -552,13 +601,14 @@ class SqliteQueries {
   /// there would only evict live ones. Replies over an
   /// eighth of the budget are not stored, as before.
   void queryBytesCacheStore(
-      Object key,
-      (int, int) generation,
-      List<({String id, Uint8List bytes})> events,
-      bool? hasMore,
-      int? minExpiration,
-      {bool recheckGeneration = false,
-      bool admit = true}) {
+    Object key,
+    (int, int) generation,
+    List<({String id, Uint8List bytes})> events,
+    bool? hasMore,
+    int? minExpiration, {
+    bool recheckGeneration = false,
+    bool admit = true,
+  }) {
     // First sight of the key (see _hotGhost): retaining
     // the reply costs more than recomputing it if the
     // query never repeats, so it is not stored.
@@ -587,15 +637,18 @@ class SqliteQueries {
   Set<String> liveIds(List<String> ids) {
     if (ids.isEmpty) return const {};
     final rows = _prepared.selectPrepared(
-        _byIdsStatement(
-            0,
-            ids.length,
-            (values) => 'WITH want(id) AS (VALUES $values) '
-                'SELECT events.id AS id FROM want '
-                'CROSS JOIN events ON events.id = want.id '
-                'WHERE (events.expiration IS NULL '
-                'OR events.expiration >= ?)'),
-        [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);
+      _byIdsStatement(
+        0,
+        ids.length,
+        (values) =>
+            'WITH want(id) AS (VALUES $values) '
+            'SELECT events.id AS id FROM want '
+            'CROSS JOIN events ON events.id = want.id '
+            'WHERE (events.expiration IS NULL '
+            'OR events.expiration >= ?)',
+      ),
+      [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000],
+    );
     return {for (final f in rows) f.columnAt(0) as String};
   }
 
@@ -606,18 +659,22 @@ class SqliteQueries {
   /// materializing the whole result before sending, so a
   /// large result does not sit in memory while the client
   /// is not reading.
-  ({List<String> ids, bool? hasMore}) queryIdsWithMore(List<Filter> filters,
-      {Set<String> authenticated = const {},
-      Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {}}) {
-    final r = _queryWithMore<(String, int)>(filters,
-        columns: 'events.id, events.created_at',
-        fromRow: (f) => (f.columnAt(0) as String, f.columnAt(1) as int),
-        idOf: (e) => e.$1,
-        dateOf: (e) => e.$2,
-        authenticated: authenticated,
-        hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata);
+  ({List<String> ids, bool? hasMore}) queryIdsWithMore(
+    List<Filter> filters, {
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) {
+    final r = _queryWithMore<(String, int)>(
+      filters,
+      columns: 'events.id, events.created_at',
+      fromRow: (f) => (f.columnAt(0) as String, f.columnAt(1) as int),
+      idOf: (e) => e.$1,
+      dateOf: (e) => e.$2,
+      authenticated: authenticated,
+      hideGroups: hideGroups,
+      hideGroupMetadata: hideGroupMetadata,
+    );
     return (ids: [for (final e in r.events) e.$1], hasMore: r.hasMore);
   }
 
@@ -652,15 +709,18 @@ class SqliteQueries {
   Map<String, T> _jsonByIds<T>(List<String> ids, {required bool blob}) {
     if (ids.isEmpty) return const {};
     final rows = _prepared.selectPrepared(
-        _byIdsStatement(
-            blob ? 1 : 2,
-            ids.length,
-            (values) => 'WITH want(id) AS (VALUES $values) '
-                'SELECT ${blob ? _eventBytes : _eventJson} AS text '
-                'FROM want CROSS JOIN events ON events.id = want.id '
-                'WHERE (events.expiration IS NULL '
-                'OR events.expiration >= ?)'),
-        [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000]);
+      _byIdsStatement(
+        blob ? 1 : 2,
+        ids.length,
+        (values) =>
+            'WITH want(id) AS (VALUES $values) '
+            'SELECT ${blob ? _eventBytes : _eventJson} AS text '
+            'FROM want CROSS JOIN events ON events.id = want.id '
+            'WHERE (events.expiration IS NULL '
+            'OR events.expiration >= ?)',
+      ),
+      [...ids, DateTime.now().millisecondsSinceEpoch ~/ 1000],
+    );
     if (blob) {
       final result = <String, T>{};
       for (final f in rows) {
@@ -682,32 +742,34 @@ class SqliteQueries {
   // behind hasMore), or null when none expires; only the
   // hot cache reads it, through expirationOf.
   ({List<T> events, bool? hasMore, int? minExpiration}) _queryWithMore<T>(
-      List<Filter> filters,
-      {required String columns,
-      required T Function(Row) fromRow,
-      required String Function(T) idOf,
-      required int Function(T) dateOf,
-      String Function(Row)? extraIdOf,
+    List<Filter> filters, {
+    required String columns,
+    required T Function(Row) fromRow,
+    required String Function(T) idOf,
+    required int Function(T) dateOf,
+    String Function(Row)? extraIdOf,
+    int? Function(Row)? expirationOf,
+    // Alternative column shape used on every
+    // non-search path (flat, branch merge, picked
+    // wrapper outer select), where the shape may select
+    // less than the full [columns] (queryBytesCold
+    // passes bytes only, reading each id out of them
+    // through extraIdOf, which the merge also uses as
+    // its tie-break key). Search keeps [columns]. The
+    // caller guarantees the shape answers the same rows
+    // on those paths.
+    ({
+      String columns,
+      T Function(Row) fromRow,
+      String Function(Row) extraIdOf,
       int? Function(Row)? expirationOf,
-      // Alternative column shape used on every
-      // non-search path (flat, branch merge, picked
-      // wrapper outer select), where the shape may select
-      // less than the full [columns] (queryBytesCold
-      // passes bytes only, reading each id out of them
-      // through extraIdOf, which the merge also uses as
-      // its tie-break key). Search keeps [columns]. The
-      // caller guarantees the shape answers the same rows
-      // on those paths.
-      ({
-        String columns,
-        T Function(Row) fromRow,
-        String Function(Row) extraIdOf,
-        int? Function(Row)? expirationOf
-      })? flatShape,
-      Set<String> authenticated = const {},
-      Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {},
-      (int, int)? knownGeneration}) {
+    })?
+    flatShape,
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+    (int, int)? knownGeneration,
+  }) {
     // NIP-40: one purge batch per query; whatever expired
     // remains is still not served, the WHERE filters
     // expiration (sql_query.dart, limits.dart
@@ -761,10 +823,14 @@ class SqliteQueries {
       // author/recipient and kind 1059 only to its
       // authenticated recipient (p tag); to nobody else,
       // not even in broad filters.
-      final (gate, gateParams) =
-          _gates.privateGate(authenticated, kinds: filter.kinds);
-      final (groupGate, groupGateParams) =
-          _gates.groupsGate(hideGroups, hideGroupMetadata);
+      final (gate, gateParams) = _gates.privateGate(
+        authenticated,
+        kinds: filter.kinds,
+      );
+      final (groupGate, groupGateParams) = _gates.groupsGate(
+        hideGroups,
+        hideGroupMetadata,
+      );
       // NIP-50: with search, relevance rules; without it,
       // date alone, so the ORDER BY comes from the index and
       // the LIMIT cuts without sorting every match
@@ -802,14 +868,18 @@ class SqliteQueries {
       // letters per branch would pass SQLite's variable
       // limit) leave the usual `IN` for oversized filters.
       final driver = sqlQuery.terms.isEmpty && sqlQuery.tagLetters.isNotEmpty
-          ? drivingLetter(_prepared, sqlQuery.tagLetters,
-              generation: knownGeneration)
+          ? drivingLetter(
+              _prepared,
+              sqlQuery.tagLetters,
+              generation: knownGeneration,
+            )
           : null;
       final tagValues = driver?.$2 ?? const <String>[];
       final others = driver == null
           ? null
           : probeOtherLetters(sqlQuery.tagLetters, driver);
-      final paramsPerBranch = sqlQuery.paramsWithoutTags.length +
+      final paramsPerBranch =
+          sqlQuery.paramsWithoutTags.length +
           (others?.paramsJoins.length ?? 0) +
           (others?.whereParams.length ?? 0) +
           gateParams.length +
@@ -826,9 +896,16 @@ class SqliteQueries {
       // driver, events drives through its index and the tag
       // is probed by primary key, sorting only the
       // candidates (restCountCap at most).
-      final byRest = byBranches &&
-          restRarerThanTag(_prepared, filter, driver, gate, gateParams,
-              generation: knownGeneration);
+      final byRest =
+          byBranches &&
+          restRarerThanTag(
+            _prepared,
+            filter,
+            driver,
+            gate,
+            gateParams,
+            generation: knownGeneration,
+          );
       // Without tags or search, several kinds go by
       // branches just like tag values (sql_query.dart,
       // kindBranches): each branch walks (kind, created_at
@@ -894,11 +971,13 @@ class SqliteQueries {
       // instead of the whole kind ranges. With ids
       // exactAuthors is already false (sql_query.dart),
       // leaving the primary key as the entry.
-      final authorsByIndex = !byBranches &&
+      final authorsByIndex =
+          !byBranches &&
           sqlQuery.terms.isEmpty &&
           sqlQuery.tagLetters.isEmpty &&
           sqlQuery.exactAuthors;
-      final byKindBranches = !byBranches &&
+      final byKindBranches =
+          !byBranches &&
           !authorsByIndex &&
           sqlQuery.terms.isEmpty &&
           sqlQuery.tagLetters.isEmpty &&
@@ -987,7 +1066,8 @@ class SqliteQueries {
       // ids 1,000 spread ~3,568-3,627 -> ~3,429-3,448,
       // ids 500 ~1,865-1,922 -> ~1,696-1,715; ids 100
       // and ids 500 kinds[1] (flat path) unchanged.
-      final idsPicked = sqlQuery.terms.isEmpty &&
+      final idsPicked =
+          sqlQuery.terms.isEmpty &&
           sqlQuery.tagLetters.isEmpty &&
           filter.kinds == null &&
           filter.authors == null &&
@@ -1000,8 +1080,7 @@ class SqliteQueries {
       // exact set is exactly the deduplicated ids: listing
       // it replaces rebuilding the set (~59 us at 1,000
       // ids, .tmp/diag_walk3.dart).
-      final wantIds =
-          idsPicked ? filter.exactIds!.toList() : const <String>[];
+      final wantIds = idsPicked ? filter.exactIds!.toList() : const <String>[];
       // Many exact authors pick through json_each too,
       // like the ids above: the picked inner query's
       // `pubkey IN (?, ...)` binds every author through
@@ -1034,7 +1113,8 @@ class SqliteQueries {
       // and a date-index walk were measured first and
       // lost (cursor setup per author; the walk scans
       // the whole table when the authors are absent).
-      final authorsPicked = authorsByIndex &&
+      final authorsPicked =
+          authorsByIndex &&
           (filter.authors?.length ?? 0) >= 64 &&
           (filter.kinds == null ||
               (filter.kinds!.isNotEmpty && filter.kinds!.length <= 128)) &&
@@ -1048,8 +1128,9 @@ class SqliteQueries {
       // picked columns and needs neither id nor date of
       // its own), the full columns only on the search
       // window and its exact fallback.
-      final flat =
-          flatShape != null && sqlQuery.terms.isEmpty ? flatShape : null;
+      final flat = flatShape != null && sqlQuery.terms.isEmpty
+          ? flatShape
+          : null;
       final cols = flat?.columns ?? columns;
       final rowOf = flat?.fromRow ?? fromRow;
       final expirationRowOf = flat != null ? flat.expirationOf : expirationOf;
@@ -1070,42 +1151,42 @@ class SqliteQueries {
       final from = matchFts != null
           ? 'events JOIN events_fts ON events_fts.rowid = events.rowid'
           : byBranches && others!.joins.isNotEmpty
-              ? 'event_tags${others.joins} '
-                  'CROSS JOIN events ON events.id = event_tags.event_id'
-              : byBranches
-                  ? 'events JOIN event_tags '
-                      'ON event_tags.event_id = events.id'
-                  : authorsByIndex
-                      ? 'events INDEXED BY idx_events_pubkey_created'
-                      : 'events';
+          ? 'event_tags${others.joins} '
+                'CROSS JOIN events ON events.id = event_tags.event_id'
+          : byBranches
+          ? 'events JOIN event_tags '
+                'ON event_tags.event_id = events.id'
+          : authorsByIndex
+          ? 'events INDEXED BY idx_events_pubkey_created'
+          : 'events';
       final order = matchFts != null
           ? 'bm25(events_fts) ASC, events.created_at DESC, events.id ASC'
           : byBranches
-              ? 'event_tags.created_at DESC, event_tags.event_id ASC'
-              : sqlQuery.relevance == null
-                  ? 'created_at DESC, id ASC'
-                  : '(${sqlQuery.relevance}) DESC, created_at DESC, id ASC';
+          ? 'event_tags.created_at DESC, event_tags.event_id ASC'
+          : sqlQuery.relevance == null
+          ? 'created_at DESC, id ASC'
+          : '(${sqlQuery.relevance}) DESC, created_at DESC, id ASC';
       final where = !byBranches
           ? sqlQuery.where
           : '${sqlQuery.whereWithoutTags} AND event_tags.name = ? '
-              'AND event_tags.value = ?'
-              '${filter.since == null ? '' : ' AND event_tags.created_at >= ?'}'
-              '${filter.until == null ? '' : ' AND event_tags.created_at <= ?'}'
-              ' AND ${others!.where}';
+                'AND event_tags.value = ?'
+                '${filter.since == null ? '' : ' AND event_tags.created_at >= ?'}'
+                '${filter.until == null ? '' : ' AND event_tags.created_at <= ?'}'
+                ' AND ${others!.where}';
       List<Object?> branchParams(String value) => [
-            // The FROM parameters (other letters' JOIN) come
-            // before the WHERE ones in the SQL text.
-            ...others!.paramsJoins,
-            ...sqlQuery.paramsWithoutTags,
-            driver!.$1,
-            value,
-            if (filter.since != null) filter.since,
-            if (filter.until != null) filter.until,
-            ...others.whereParams,
-            ...gateParams,
-            ...groupGateParams,
-            limit + 1,
-          ];
+        // The FROM parameters (other letters' JOIN) come
+        // before the WHERE ones in the SQL text.
+        ...others!.paramsJoins,
+        ...sqlQuery.paramsWithoutTags,
+        driver!.$1,
+        value,
+        if (filter.since != null) filter.since,
+        if (filter.until != null) filter.until,
+        ...others.whereParams,
+        ...gateParams,
+        ...groupGateParams,
+        limit + 1,
+      ];
       // With `search`, first the bounded recent window; the
       // exact one below remains for a rare/old term, where
       // ranking everything is cheap (see searchWindowRows).
@@ -1153,7 +1234,8 @@ class SqliteQueries {
           'ORDER BY picked.created_at DESC, picked.id ASC';
       final mergeKinds =
           byKindBranches && sqlQuery.kindBranches.length <= _maxMergeBranches;
-      final mergeTags = !byRest &&
+      final mergeTags =
+          !byRest &&
           byBranches &&
           tagValues.length > 1 &&
           tagValues.length <= _maxMergeBranches;
@@ -1205,7 +1287,8 @@ class SqliteQueries {
       // ~3,190-3,205 -> ~2,631-2,734; single-letter,
       // disjoint and latest_100 controls unchanged).
       List<Row>? mergeTagBranches({required bool exclude}) {
-        final plainSql = 'SELECT $cols, event_tags.created_at AS _merge_date '
+        final plainSql =
+            'SELECT $cols, event_tags.created_at AS _merge_date '
             'FROM $from '
             'WHERE $where AND $gate AND $groupGate '
             'ORDER BY $order LIMIT ?';
@@ -1219,7 +1302,8 @@ class SqliteQueries {
           );
         }
         final cap = 2 * (limit + 1);
-        final bounds = '${filter.since == null ? '' : ' AND created_at >= ?'}'
+        final bounds =
+            '${filter.since == null ? '' : ' AND created_at >= ?'}'
             '${filter.until == null ? '' : ' AND created_at <= ?'}';
         final boundParams = [
           if (filter.since != null) filter.since,
@@ -1229,8 +1313,11 @@ class SqliteQueries {
         // their JOINs sit between it and events, so an
         // event failing another letter is never fetched,
         // exactly as on the plain branch.
-        final othersCand = probeOtherLetters(sqlQuery.tagLetters, driver!,
-            driverRef: 'cand');
+        final othersCand = probeOtherLetters(
+          sqlQuery.tagLetters,
+          driver!,
+          driverRef: 'cand',
+        );
         return _mergeBranches(
           [
             plainSql,
@@ -1289,10 +1376,15 @@ class SqliteQueries {
         );
       }
 
-      final excludeOverlap = mergeTags &&
+      final excludeOverlap =
+          mergeTags &&
           knownGeneration != null &&
-          _prepared.tagValueOverlap(driver.$1, tagValues[0], tagValues[1],
-                  generation: knownGeneration) >=
+          _prepared.tagValueOverlap(
+                driver.$1,
+                tagValues[0],
+                tagValues[1],
+                generation: knownGeneration,
+              ) >=
               2;
       // Present-author feed, no gate left to apply (gate
       // and groupGate both '1': public kinds and no
@@ -1318,67 +1410,68 @@ class SqliteQueries {
       // Same rows, order, cut, more hint and expiration
       // either way; the probe is the only cost when it
       // declines.
-      final walked = authorsPicked &&
-              gate == '1' &&
-              groupGate == '1' &&
-              limit >= 20
+      final walked =
+          authorsPicked && gate == '1' && groupGate == '1' && limit >= 20
           ? _authorDateWalk(
               filter: filter,
               limit: limit,
               cols: cols,
-              now: sqlQuery.params.first as int)
+              now: sqlQuery.params.first as int,
+            )
           : null;
-      final List<Row> rows = walked ??
+      final List<Row> rows =
+          walked ??
           (mergeKinds
               ? _mergeBranches(
-              [
-                for (final _ in sqlQuery.kindBranches)
-                  'SELECT $cols, events.created_at AS _merge_date '
-                      'FROM events '
-                      'WHERE ${sqlQuery.whereWithoutKinds} '
-                      'AND kind = ? '
-                      'AND $gate AND $groupGate '
-                      'ORDER BY created_at DESC, id ASC '
-                      'LIMIT ?'
-              ],
-              [
-                for (final kind in sqlQuery.kindBranches)
                   [
-                    ...sqlQuery.paramsWithoutKinds,
-                    kind,
-                    ...gateParams,
-                    ...groupGateParams,
-                    limit + 1,
+                    for (final _ in sqlQuery.kindBranches)
+                      'SELECT $cols, events.created_at AS _merge_date '
+                          'FROM events '
+                          'WHERE ${sqlQuery.whereWithoutKinds} '
+                          'AND kind = ? '
+                          'AND $gate AND $groupGate '
+                          'ORDER BY created_at DESC, id ASC '
+                          'LIMIT ?',
                   ],
-              ],
-              limit: limit,
-              idOfRow: flat?.extraIdOf ?? (f) => f.columnAt(0) as String,
-              dedup: false,
-            )!
-          : mergeTags
+                  [
+                    for (final kind in sqlQuery.kindBranches)
+                      [
+                        ...sqlQuery.paramsWithoutKinds,
+                        kind,
+                        ...gateParams,
+                        ...groupGateParams,
+                        limit + 1,
+                      ],
+                  ],
+                  limit: limit,
+                  idOfRow: flat?.extraIdOf ?? (f) => f.columnAt(0) as String,
+                  dedup: false,
+                )!
+              : mergeTags
               ? mergeTagBranches(exclude: excludeOverlap) ??
-                  mergeTagBranches(exclude: false)!
+                    mergeTagBranches(exclude: false)!
               : (sqlQuery.terms.isEmpty
-                      ? null
-                      : _window.searchWindowRows(
-                          columns: columns,
-                          query: sqlQuery,
-                          gate: gate,
-                          gateParams: gateParams,
-                          groupGate: groupGate,
-                          groupGateParams: groupGateParams,
-                          limit: limit,
-                        )) ??
-                  (byRest
-                      ? _prepared.selectPrepared(
-                          // CROSS JOIN: events first, so it enters
-                          // through the rest's index (kind/pubkey/PK)
-                          // and probes the driver by its primary key;
-                          // the other letters just as when walking
-                          // the tag. An event with two driver values
-                          // comes twice: GROUP BY id leaves it once,
-                          // sorting only the rest's candidates.
-                          picked('SELECT events.id AS id, '
+                        ? null
+                        : _window.searchWindowRows(
+                            columns: columns,
+                            query: sqlQuery,
+                            gate: gate,
+                            gateParams: gateParams,
+                            groupGate: groupGate,
+                            groupGateParams: groupGateParams,
+                            limit: limit,
+                          )) ??
+                    (byRest
+                        ? _prepared.selectPrepared(
+                            // CROSS JOIN: events first, so it enters
+                            // through the rest's index (kind/pubkey/PK)
+                            // and probes the driver by its primary key;
+                            // the other letters just as when walking
+                            // the tag. An event with two driver values
+                            // comes twice: GROUP BY id leaves it once,
+                            // sorting only the rest's candidates.
+                            picked(
+                              'SELECT events.id AS id, '
                               'events.created_at AS created_at FROM events '
                               'CROSS JOIN event_tags '
                               'ON event_tags.event_id = events.id '
@@ -1386,195 +1479,193 @@ class SqliteQueries {
                               '(${List.filled(tagValues.length, '?').join(', ')})'
                               '${others!.joins} '
                               'WHERE ${sqlQuery.whereWithoutTags} AND ${others.where} '
-                              'AND $gate AND $groupGate'),
-                          [
-                            driver.$1,
-                            ...tagValues,
-                            ...others.paramsJoins,
-                            ...sqlQuery.paramsWithoutTags,
-                            ...others.whereParams,
-                            ...gateParams,
-                            ...groupGateParams,
-                            limit + 1,
-                          ],
-                        )
-                      : byKindBranches
-                          ? _prepared.selectPrepared(
-                              picked(
-                                  [
-                                    for (final _ in sqlQuery.kindBranches)
-                                      'SELECT * FROM (SELECT id, created_at '
-                                          'FROM events '
-                                          'WHERE ${sqlQuery.whereWithoutKinds} '
-                                          'AND kind = ? '
-                                          'AND $gate AND $groupGate '
-                                          'ORDER BY created_at DESC, id ASC '
-                                          'LIMIT ?)',
-                                  ].join(' UNION ALL '),
-                                  group: false),
+                              'AND $gate AND $groupGate',
+                            ),
+                            [
+                              driver.$1,
+                              ...tagValues,
+                              ...others.paramsJoins,
+                              ...sqlQuery.paramsWithoutTags,
+                              ...others.whereParams,
+                              ...gateParams,
+                              ...groupGateParams,
+                              limit + 1,
+                            ],
+                          )
+                        : byKindBranches
+                        ? _prepared.selectPrepared(
+                            picked(
                               [
-                                for (final kind in sqlQuery.kindBranches) ...[
-                                  ...sqlQuery.paramsWithoutKinds,
-                                  kind,
-                                  ...gateParams,
-                                  ...groupGateParams,
-                                  limit + 1,
-                                ],
+                                for (final _ in sqlQuery.kindBranches)
+                                  'SELECT * FROM (SELECT id, created_at '
+                                      'FROM events '
+                                      'WHERE ${sqlQuery.whereWithoutKinds} '
+                                      'AND kind = ? '
+                                      'AND $gate AND $groupGate '
+                                      'ORDER BY created_at DESC, id ASC '
+                                      'LIMIT ?)',
+                              ].join(' UNION ALL '),
+                              group: false,
+                            ),
+                            [
+                              for (final kind in sqlQuery.kindBranches) ...[
+                                ...sqlQuery.paramsWithoutKinds,
+                                kind,
+                                ...gateParams,
+                                ...groupGateParams,
                                 limit + 1,
                               ],
-                            )
-                          : byBranches && tagValues.length > 1
-                              ? _prepared.selectPrepared(
-                                  picked([
-                                    for (final _ in tagValues)
-                                      'SELECT * FROM (SELECT '
-                                          'event_tags.event_id AS id, '
-                                          'event_tags.created_at AS created_at '
-                                          'FROM $from '
-                                          'WHERE $where AND $gate AND $groupGate '
-                                          'ORDER BY $order LIMIT ?)',
-                                  ].join(' UNION ALL ')),
-                                  [
-                                    for (final value in tagValues)
-                                      ...branchParams(value),
+                              limit + 1,
+                            ],
+                          )
+                        : byBranches && tagValues.length > 1
+                        ? _prepared.selectPrepared(
+                            picked(
+                              [
+                                for (final _ in tagValues)
+                                  'SELECT * FROM (SELECT '
+                                      'event_tags.event_id AS id, '
+                                      'event_tags.created_at AS created_at '
+                                      'FROM $from '
+                                      'WHERE $where AND $gate AND $groupGate '
+                                      'ORDER BY $order LIMIT ?)',
+                              ].join(' UNION ALL '),
+                            ),
+                            [
+                              for (final value in tagValues)
+                                ...branchParams(value),
+                              limit + 1,
+                            ],
+                          )
+                        : idsPicked
+                        ? _prepared.selectPrepared(
+                            'SELECT $cols FROM '
+                            '(SELECT events.id AS id, '
+                            'events.created_at AS created_at '
+                            // The subquery renames the
+                            // value: json_each carries
+                            // its own `id` column,
+                            // which would make the
+                            // private gate's
+                            // unqualified `id IN
+                            // (SELECT ...)` ambiguous.
+                            'FROM (SELECT value AS wid '
+                            'FROM json_each(?)) want '
+                            'CROSS JOIN events '
+                            'ON events.id = want.wid '
+                            'WHERE (+events.expiration IS NULL '
+                            'OR events.expiration >= ?)'
+                            '${filter.since == null ? '' : ' AND events.created_at >= ?'}'
+                            '${filter.until == null ? '' : ' AND events.created_at <= ?'} '
+                            'AND $gate AND $groupGate '
+                            'ORDER BY events.created_at DESC, '
+                            'events.id ASC LIMIT ?) picked '
+                            // CROSS JOIN pins picked
+                            // first: left free, the
+                            // planner scanned every
+                            // event probing an
+                            // automatic index on
+                            // picked (~2x slower
+                            // all-absent, same bench).
+                            'CROSS JOIN events '
+                            'ON picked.id = events.id '
+                            'ORDER BY picked.created_at DESC, '
+                            'picked.id ASC',
+                            [
+                              // Hand-joined JSON array
+                              // of hex64 ids (see
+                              // idsPicked above).
+                              '["${wantIds.join('","')}"]',
+                              // The expiration bound
+                              // (now) filterToSql put
+                              // first in its params.
+                              sqlQuery.params.first,
+                              if (filter.since != null) filter.since,
+                              if (filter.until != null) filter.until,
+                              ...gateParams,
+                              ...groupGateParams,
+                              limit + 1,
+                            ],
+                          )
+                        : authorsPicked
+                        ? _prepared.selectPrepared(
+                            'SELECT $cols FROM '
+                            '(SELECT events.id AS id, '
+                            'events.created_at AS created_at '
+                            // The subquery renames the
+                            // value, as for ids: the
+                            // gates' unqualified id,
+                            // kind and pubkey then
+                            // name events alone.
+                            'FROM (SELECT value AS wpk '
+                            'FROM json_each(?)) want '
+                            'CROSS JOIN events '
+                            'INDEXED BY '
+                            'idx_events_pubkey_created '
+                            'ON events.pubkey = want.wpk '
+                            'WHERE (+events.expiration '
+                            'IS NULL OR '
+                            'events.expiration >= ?)'
+                            '${filter.kinds == null ? '' : ' AND events.kind IN (${List.filled(filter.kinds!.length, '?').join(', ')})'}'
+                            '${filter.since == null ? '' : ' AND events.created_at >= ?'}'
+                            '${filter.until == null ? '' : ' AND events.created_at <= ?'} '
+                            'AND $gate AND $groupGate '
+                            'ORDER BY events.created_at '
+                            'DESC, events.id ASC '
+                            'LIMIT ?) picked '
+                            'CROSS JOIN events '
+                            'ON picked.id = events.id '
+                            'ORDER BY picked.created_at '
+                            'DESC, picked.id ASC',
+                            [
+                              // Hand-joined JSON array
+                              // of hex64 authors (see
+                              // authorsPicked above).
+                              '["${filter.authors!.join('","')}"]',
+                              sqlQuery.params.first,
+                              if (filter.kinds != null) ...filter.kinds!,
+                              if (filter.since != null) filter.since,
+                              if (filter.until != null) filter.until,
+                              ...gateParams,
+                              ...groupGateParams,
+                              limit + 1,
+                            ],
+                          )
+                        : byPicked
+                        ? _prepared.selectPrepared(
+                            'SELECT $cols FROM events JOIN '
+                            '(SELECT id, created_at FROM $from '
+                            'WHERE $where AND $gate '
+                            'AND $groupGate '
+                            'ORDER BY created_at DESC, id ASC '
+                            'LIMIT ?) picked '
+                            'ON picked.id = events.id '
+                            'ORDER BY picked.created_at DESC, '
+                            'picked.id ASC',
+                            [
+                              ...sqlQuery.params,
+                              ...gateParams,
+                              ...groupGateParams,
+                              limit + 1,
+                            ],
+                          )
+                        : _prepared.selectPrepared(
+                            'SELECT $cols FROM $from WHERE $where AND $gate '
+                            'AND $groupGate '
+                            '${matchFts == null ? '' : 'AND events_fts MATCH ? '}'
+                            'ORDER BY $order LIMIT ?',
+                            byBranches
+                                ? branchParams(tagValues.single)
+                                : [
+                                    ...sqlQuery.params,
+                                    ...gateParams,
+                                    ...groupGateParams,
+                                    if (matchFts != null) matchFts,
+                                    if (matchFts == null)
+                                      ...sqlQuery.relevanceParams,
                                     limit + 1,
                                   ],
-                                )
-                              : idsPicked
-                                  ? _prepared.selectPrepared(
-                                      'SELECT $cols FROM '
-                                      '(SELECT events.id AS id, '
-                                      'events.created_at AS created_at '
-                                      // The subquery renames the
-                                      // value: json_each carries
-                                      // its own `id` column,
-                                      // which would make the
-                                      // private gate's
-                                      // unqualified `id IN
-                                      // (SELECT ...)` ambiguous.
-                                      'FROM (SELECT value AS wid '
-                                      'FROM json_each(?)) want '
-                                      'CROSS JOIN events '
-                                      'ON events.id = want.wid '
-                                      'WHERE (+events.expiration IS NULL '
-                                      'OR events.expiration >= ?)'
-                                      '${filter.since == null ? '' : ' AND events.created_at >= ?'}'
-                                      '${filter.until == null ? '' : ' AND events.created_at <= ?'} '
-                                      'AND $gate AND $groupGate '
-                                      'ORDER BY events.created_at DESC, '
-                                      'events.id ASC LIMIT ?) picked '
-                                      // CROSS JOIN pins picked
-                                      // first: left free, the
-                                      // planner scanned every
-                                      // event probing an
-                                      // automatic index on
-                                      // picked (~2x slower
-                                      // all-absent, same bench).
-                                      'CROSS JOIN events '
-                                      'ON picked.id = events.id '
-                                      'ORDER BY picked.created_at DESC, '
-                                      'picked.id ASC',
-                                      [
-                                        // Hand-joined JSON array
-                                        // of hex64 ids (see
-                                        // idsPicked above).
-                                        '["${wantIds.join('","')}"]',
-                                        // The expiration bound
-                                        // (now) filterToSql put
-                                        // first in its params.
-                                        sqlQuery.params.first,
-                                        if (filter.since != null) filter.since,
-                                        if (filter.until != null) filter.until,
-                                        ...gateParams,
-                                        ...groupGateParams,
-                                        limit + 1,
-                                      ],
-                                    )
-                                  : authorsPicked
-                                      ? _prepared.selectPrepared(
-                                          'SELECT $cols FROM '
-                                          '(SELECT events.id AS id, '
-                                          'events.created_at AS created_at '
-                                          // The subquery renames the
-                                          // value, as for ids: the
-                                          // gates' unqualified id,
-                                          // kind and pubkey then
-                                          // name events alone.
-                                          'FROM (SELECT value AS wpk '
-                                          'FROM json_each(?)) want '
-                                          'CROSS JOIN events '
-                                          'INDEXED BY '
-                                          'idx_events_pubkey_created '
-                                          'ON events.pubkey = want.wpk '
-                                          'WHERE (+events.expiration '
-                                          'IS NULL OR '
-                                          'events.expiration >= ?)'
-                                          '${filter.kinds == null ? '' : ' AND events.kind IN (${List.filled(filter.kinds!.length, '?').join(', ')})'}'
-                                          '${filter.since == null ? '' : ' AND events.created_at >= ?'}'
-                                          '${filter.until == null ? '' : ' AND events.created_at <= ?'} '
-                                          'AND $gate AND $groupGate '
-                                          'ORDER BY events.created_at '
-                                          'DESC, events.id ASC '
-                                          'LIMIT ?) picked '
-                                          'CROSS JOIN events '
-                                          'ON picked.id = events.id '
-                                          'ORDER BY picked.created_at '
-                                          'DESC, picked.id ASC',
-                                          [
-                                            // Hand-joined JSON array
-                                            // of hex64 authors (see
-                                            // authorsPicked above).
-                                            '["${filter.authors!.join('","')}"]',
-                                            sqlQuery.params.first,
-                                            if (filter.kinds != null)
-                                              ...filter.kinds!,
-                                            if (filter.since != null)
-                                              filter.since,
-                                            if (filter.until != null)
-                                              filter.until,
-                                            ...gateParams,
-                                            ...groupGateParams,
-                                            limit + 1,
-                                          ],
-                                        )
-                                      : byPicked
-                                          ? _prepared.selectPrepared(
-                                              'SELECT $cols FROM events JOIN '
-                                              '(SELECT id, created_at FROM $from '
-                                              'WHERE $where AND $gate '
-                                              'AND $groupGate '
-                                              'ORDER BY created_at DESC, id ASC '
-                                              'LIMIT ?) picked '
-                                              'ON picked.id = events.id '
-                                              'ORDER BY picked.created_at DESC, '
-                                              'picked.id ASC',
-                                              [
-                                                ...sqlQuery.params,
-                                                ...gateParams,
-                                                ...groupGateParams,
-                                                limit + 1,
-                                              ],
-                                            )
-                                          : _prepared.selectPrepared(
-                                              'SELECT $cols FROM $from WHERE $where AND $gate '
-                                              'AND $groupGate '
-                                              '${matchFts == null ? '' : 'AND events_fts MATCH ? '}'
-                                              'ORDER BY $order LIMIT ?',
-                                              byBranches
-                                                  ? branchParams(
-                                                      tagValues.single)
-                                                  : [
-                                                      ...sqlQuery.params,
-                                                      ...gateParams,
-                                                      ...groupGateParams,
-                                                      if (matchFts != null)
-                                                        matchFts,
-                                                      if (matchFts == null)
-                                                        ...sqlQuery
-                                                            .relevanceParams,
-                                                      limit + 1,
-                                                    ],
-                                            )));
+                          )));
       // One pass over the rows: the earliest expiration
       // (served rows and the extra one alike) and the
       // served rows themselves. A separate expiration
@@ -1596,8 +1687,9 @@ class SqliteQueries {
         }
       }
       if (rows.length > limit) {
-        extras.add(extraRowIdOf?.call(rows[limit]) ??
-            rows[limit].columnAt(0) as String);
+        extras.add(
+          extraRowIdOf?.call(rows[limit]) ?? rows[limit].columnAt(0) as String,
+        );
       }
     }
     if (!single && !filters.any((f) => searchTerms(f.search).isNotEmpty)) {
@@ -1678,11 +1770,12 @@ class SqliteQueries {
   /// ~7,377-10,366 -> ~5,129-6,537; sparse 250, absent,
   /// no-kinds private-on, kinds[1] and latest_100
   /// controls within the load noise.
-  List<Row>? _authorDateWalk(
-      {required Filter filter,
-      required int limit,
-      required String cols,
-      required int now}) {
+  List<Row>? _authorDateWalk({
+    required Filter filter,
+    required int limit,
+    required String cols,
+    required int now,
+  }) {
     // The caller proved every author hex64 (authorsPicked),
     // so the parse-time exact set is exactly the author
     // set; rebuilding it cost ~59 us at 1,000 authors
@@ -1697,8 +1790,9 @@ class SqliteQueries {
       if (filter.since != null) 'created_at >= ?',
       if (filter.until != null) 'created_at <= ?',
     ];
-    final where =
-        conditions.isEmpty ? '' : ' WHERE ${conditions.join(' AND ')}';
+    final where = conditions.isEmpty
+        ? ''
+        : ' WHERE ${conditions.join(' AND ')}';
     final boundParams = <Object?>[
       if (single) kinds.single,
       if (filter.since != null) filter.since,
@@ -1709,9 +1803,10 @@ class SqliteQueries {
         (kinds == null || kinds.contains(row.columnAt(at + 1))) &&
         (row.columnAt(at + 2) == null || (row.columnAt(at + 2) as int) >= now);
     final probe = _prepared.statementFor(
-        'SELECT pubkey, kind, expiration FROM events '
-        'INDEXED BY $index$where '
-        'ORDER BY created_at DESC, id ASC LIMIT 32');
+      'SELECT pubkey, kind, expiration FROM events '
+      'INDEXED BY $index$where '
+      'ORDER BY created_at DESC, id ASC LIMIT 32',
+    );
     var stepped = 0;
     var matches = 0;
     try {
@@ -1730,9 +1825,10 @@ class SqliteQueries {
     if (stepped == 32 && matches < 9) return null;
     final cap = 8 * (limit + 1);
     final walk = _prepared.statementFor(
-        'SELECT id, pubkey, kind, expiration FROM events '
-        'INDEXED BY $index$where '
-        'ORDER BY created_at DESC, id ASC LIMIT ?');
+      'SELECT id, pubkey, kind, expiration FROM events '
+      'INDEXED BY $index$where '
+      'ORDER BY created_at DESC, id ASC LIMIT ?',
+    );
     final ids = <String>[];
     stepped = 0;
     try {
@@ -1749,11 +1845,12 @@ class SqliteQueries {
     if (ids.isEmpty) return const [];
     if (!ids.every(_isHex64)) return null;
     final rows = _prepared.selectPrepared(
-        'SELECT $cols FROM '
-        '(SELECT key, value AS wid FROM json_each(?)) want '
-        'CROSS JOIN events ON events.id = want.wid '
-        'ORDER BY want.key',
-        ['["${ids.join('","')}"]']);
+      'SELECT $cols FROM '
+      '(SELECT key, value AS wid FROM json_each(?)) want '
+      'CROSS JOIN events ON events.id = want.wid '
+      'ORDER BY want.key',
+      ['["${ids.join('","')}"]'],
+    );
     return rows.length == ids.length ? rows : null;
   }
 
@@ -1800,11 +1897,14 @@ class SqliteQueries {
   // back and the caller redoes the merge uncapped.
   // A boundary at or behind the tail hides nothing:
   // every unscanned candidate ranks behind it too.
-  List<Row>? _mergeBranches(List<String> sqls, List<List<Object?>> branchParams,
-      {required int limit,
-      required String Function(Row) idOfRow,
-      required bool dedup,
-      List<(String, List<Object?>)?> capBoundaries = const []}) {
+  List<Row>? _mergeBranches(
+    List<String> sqls,
+    List<List<Object?>> branchParams, {
+    required int limit,
+    required String Function(Row) idOfRow,
+    required bool dedup,
+    List<(String, List<Object?>)?> capBoundaries = const [],
+  }) {
     // One statement per slot; equal shapes share the
     // cached list, looked up once per distinct SQL --
     // hashing the long branch SQL per slot cost the
@@ -1830,7 +1930,7 @@ class SqliteQueries {
     try {
       final cursors = [
         for (var i = 0; i < branchParams.length; i++)
-          statements[i].selectCursor(branchParams[i])
+          statements[i].selectCursor(branchParams[i]),
       ];
       // Head of each branch: (merge date, id, row), null
       // once the branch is exhausted. The date is the

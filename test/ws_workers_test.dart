@@ -39,11 +39,13 @@ void main() {
     });
 
     test('TOML explicit values; sql explicit flag set', () async {
-      final (c, warnings) = await loadToml('[server]\n'
-          'ws_workers = 4\n'
-          'sql_reader_workers = 2\n'
-          '[cache]\n'
-          'cuckoo_mb = 16\n');
+      final (c, warnings) = await loadToml(
+        '[server]\n'
+        'ws_workers = 4\n'
+        'sql_reader_workers = 2\n'
+        '[cache]\n'
+        'cuckoo_mb = 16\n',
+      );
       expect(c.wsWorkers, 4);
       expect(c.sqlReaderWorkers, 2);
       expect(c.sqlReaderWorkersExplicit, isTrue);
@@ -58,9 +60,11 @@ void main() {
     });
 
     test('no Spanish aliases for the new keys', () async {
-      final (c, warnings) = await loadToml('[server]\n'
-          'trabajadores_ws = 2\n'
-          'lectores_sql = 2\n');
+      final (c, warnings) = await loadToml(
+        '[server]\n'
+        'trabajadores_ws = 2\n'
+        'lectores_sql = 2\n',
+      );
       expect(c.wsWorkers, 8);
       expect(c.sqlReaderWorkers, 0);
       expect(c.sqlReaderWorkersExplicit, isFalse);
@@ -95,15 +99,18 @@ void main() {
         clients.add(await r.connect());
       }
       final counts = await r.relay.wsConnectionCounts();
-      expect(counts.where((c) => c > 0).length, greaterThanOrEqualTo(2),
-          reason: 'counts=$counts');
+      expect(
+        counts.where((c) => c > 0).length,
+        greaterThanOrEqualTo(2),
+        reason: 'counts=$counts',
+      );
       for (final c in clients) {
         c.send([
           'REQ',
           's',
           {
-            'kinds': [1]
-          }
+            'kinds': [1],
+          },
         ]);
       }
       for (final c in clients) {
@@ -128,47 +135,53 @@ void main() {
       }
     });
 
-    test('duplicate across connections stored once; bad sig rejected',
-        () async {
-      final a = await r.connect();
-      final b = await r.connect();
-      final keys = NostrKeys.generate();
-      final event = Event.create(keys, kind: 1, content: 'dup');
-      expect((await publish(a, event))[2], isTrue);
-      final ok2 = await publish(b, event);
-      expect(ok2[2], isTrue);
-      expect('${ok2[3]}', contains('duplicate'));
-      final result = await reqUntilEose(b, 'q', {
-        'ids': [event.id]
-      });
-      expect(result.events.length, 1);
-      // Invalid signature: the worker rejects it without storing.
-      final bad = event.toJson();
-      bad['content'] = 'other';
-      b.send(['EVENT', bad]);
-      final badOk = await b.next();
-      expect(badOk[0], 'OK');
-      expect(badOk[2], isFalse);
-      await a.ws.close();
-      await b.ws.close();
-    });
+    test(
+      'duplicate across connections stored once; bad sig rejected',
+      () async {
+        final a = await r.connect();
+        final b = await r.connect();
+        final keys = NostrKeys.generate();
+        final event = Event.create(keys, kind: 1, content: 'dup');
+        expect((await publish(a, event))[2], isTrue);
+        final ok2 = await publish(b, event);
+        expect(ok2[2], isTrue);
+        expect('${ok2[3]}', contains('duplicate'));
+        final result = await reqUntilEose(b, 'q', {
+          'ids': [event.id],
+        });
+        expect(result.events.length, 1);
+        // Invalid signature: the worker rejects it without storing.
+        final bad = event.toJson();
+        bad['content'] = 'other';
+        b.send(['EVENT', bad]);
+        final badOk = await b.next();
+        expect(badOk[0], 'OK');
+        expect(badOk[2], isFalse);
+        await a.ws.close();
+        await b.ws.close();
+      },
+    );
 
     test('private 30078 only to its authenticated owner', () async {
       final owner = await r.connect();
       final other = await r.connect();
       final keys = NostrKeys.generate();
       await authenticate(owner, keys);
-      final event =
-          Event.create(keys, kind: 30078, content: 'secret', tags: [
-        ['d', 'app']
-      ]);
+      final event = Event.create(
+        keys,
+        kind: 30078,
+        content: 'secret',
+        tags: [
+          ['d', 'app'],
+        ],
+      );
       expect((await publish(owner, event))[2], isTrue);
       final foreign = await reqUntilEose(other, 'q1', {
-        'kinds': [30078]
+        'kinds': [30078],
       });
       expect(foreign.events, isEmpty);
       final own = await reqUntilEose(owner, 'q2', {
-        'kinds': [30078]
+        'kinds': [30078],
       });
       expect(own.events.length, 1);
       await owner.ws.close();
@@ -220,7 +233,8 @@ void main() {
 
   test('per-IP cap exact across isolates', () async {
     final r = await start(
-        config: const RelayConfig(wsWorkers: 4, maxConnectionsPerIp: 2));
+      config: const RelayConfig(wsWorkers: 4, maxConnectionsPerIp: 2),
+    );
     addTearDown(r.close);
     final open = <WsClient>[];
     var rejectedCount = 0;
@@ -240,8 +254,12 @@ void main() {
 
   test('explicit sql_reader_workers reactivates reader pool', () async {
     final r = await start(
-        config: const RelayConfig(
-            wsWorkers: 4, sqlReaderWorkers: 2, sqlReaderWorkersExplicit: true));
+      config: const RelayConfig(
+        wsWorkers: 4,
+        sqlReaderWorkers: 2,
+        sqlReaderWorkersExplicit: true,
+      ),
+    );
     addTearDown(r.close);
     expect(r.relay.wsListeners, greaterThan(1));
     expect(r.relay.sqlReaderWorkers, greaterThan(0));
@@ -253,8 +271,12 @@ void main() {
     expect(r.relay.wsListeners, 1);
     expect(r.relay.sqlReaderWorkers, 0);
     final r2 = await start(
-        config: const RelayConfig(
-            wsWorkers: 1, sqlReaderWorkers: 2, sqlReaderWorkersExplicit: true));
+      config: const RelayConfig(
+        wsWorkers: 1,
+        sqlReaderWorkers: 2,
+        sqlReaderWorkersExplicit: true,
+      ),
+    );
     addTearDown(r2.close);
     expect(r2.relay.sqlReaderWorkers, greaterThan(0));
   });
@@ -271,8 +293,8 @@ void main() {
       'REQ',
       's',
       {
-        'kinds': [1]
-      }
+        'kinds': [1],
+      },
     ]);
     expect((await b.next())[0], 'EOSE');
     final keys = NostrKeys.generate();
@@ -282,7 +304,7 @@ void main() {
     expect(live[0], 'EVENT');
     expect((live[2] as Map)['id'], event.id);
     final result = await reqUntilEose(b, 'q', {
-      'kinds': [1]
+      'kinds': [1],
     });
     expect(result.events.length, 1);
     await a.ws.close();
@@ -298,13 +320,12 @@ void main() {
       store.close();
     });
     expect(relay.wsListeners, 1);
-    final c =
-        WsClient(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
+    final c = WsClient(await WebSocket.connect('ws://127.0.0.1:${relay.port}'));
     final keys = NostrKeys.generate();
     final event = Event.create(keys, kind: 1, content: 'memory');
     expect((await publish(c, event))[2], isTrue);
     final result = await reqUntilEose(c, 'q', {
-      'kinds': [1]
+      'kinds': [1],
     });
     expect(result.events.length, 1);
     await c.ws.close();

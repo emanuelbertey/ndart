@@ -86,7 +86,7 @@ class SearchWindow {
           ...gateParams,
           ...groupGateParams,
           upTo - examined,
-          examined
+          examined,
         ],
       );
       if (recent.length < upTo - examined) exhausted = true;
@@ -108,8 +108,11 @@ class SearchWindow {
           relevance += occurrences;
         }
         if (matchesAll) {
-          matches
-              .add((relevance, row['created_at'] as int, row['id'] as String));
+          matches.add((
+            relevance,
+            row['created_at'] as int,
+            row['id'] as String,
+          ));
         }
       }
       if (exhausted || matches.length >= limit + 1) break;
@@ -137,11 +140,13 @@ class SearchWindow {
     // synchronous.
     final marks = List.filled(ids.length, '?').join(', ');
     final rows = _prepared.selectPrepared(
-        'SELECT $columns FROM events WHERE events.id IN ($marks)', ids);
+      'SELECT $columns FROM events WHERE events.id IN ($marks)',
+      ids,
+    );
     final byId = {for (final row in rows) row['id'] as String: row};
     return [
       for (final id in ids)
-        if (byId[id] != null) byId[id]!
+        if (byId[id] != null) byId[id]!,
     ];
   }
 

@@ -34,11 +34,11 @@ void main() {
   final wallet = NostrKeys.generate();
 
   String proof(String secret) => jsonEncode({
-        'amount': 2,
-        'id': '000a93d6f8a1d2c4',
-        'secret': secret,
-        'C': '02${'ab' * 32}',
-      });
+    'amount': 2,
+    'id': '000a93d6f8a1d2c4',
+    'secret': secret,
+    'C': '02${'ab' * 32}',
+  });
   final lockedSecret = jsonEncode([
     'P2PK',
     {'nonce': '11' * 32, 'data': '02${wallet.publicKey}'},
@@ -57,8 +57,10 @@ void main() {
   );
   // Null means well formed (or not a NIP-61 kind).
   print('nutzap event id: ${valid.id}');
-  print('valid event rejected for: '
-      '${invalidNutzapReason(valid)}');
+  print(
+    'valid event rejected for: '
+    '${invalidNutzapReason(valid)}',
+  );
 
   final invalid = Event.create(
     sender,
@@ -72,6 +74,8 @@ void main() {
       ['p', recipient.publicKey],
     ],
   );
-  print('invalid event rejected for: '
-      '${invalidNutzapReason(invalid)}');
+  print(
+    'invalid event rejected for: '
+    '${invalidNutzapReason(invalid)}',
+  );
 }

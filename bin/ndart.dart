@@ -50,9 +50,11 @@ Future<void> main(List<String> args) async {
       if (!a.startsWith('--')) a,
   ];
   try {
-    await _run(positional,
-        migratePlaintext: args.contains('--migrate-plaintext-database'),
-        dev: args.contains('--dev'));
+    await _run(
+      positional,
+      migratePlaintext: args.contains('--migrate-plaintext-database'),
+      dev: args.contains('--dev'),
+    );
   } catch (e) {
     stderr.writeln('error: $e');
     exitCode = 1;
@@ -63,10 +65,14 @@ Future<void> main(List<String> args) async {
 /// name wins, the original Spanish name is still accepted
 /// as a legacy alias so existing setups keep working.
 int? _envInt(String english, String legacySpanish) => int.tryParse(
-    Platform.environment[english] ?? Platform.environment[legacySpanish] ?? '');
+  Platform.environment[english] ?? Platform.environment[legacySpanish] ?? '',
+);
 
-Future<void> _run(List<String> args,
-    {bool migratePlaintext = false, bool dev = false}) async {
+Future<void> _run(
+  List<String> args, {
+  bool migratePlaintext = false,
+  bool dev = false,
+}) async {
   final port = args.isNotEmpty ? int.parse(args[0]) : 7777;
   final path = args.length > 1 ? args[1] : 'relay.db';
   final identityPath = args.length > 2 ? args[2] : 'relay_identidad.key';
@@ -79,7 +85,8 @@ Future<void> _run(List<String> args,
   );
   // No file anywhere is not an error: defaults with no warning
   // (unless RELAY_CONFIG points at a missing file).
-  final hasToml = File(tomlPath).existsSync() ||
+  final hasToml =
+      File(tomlPath).existsSync() ||
       (Platform.environment['RELAY_CONFIG'] ?? '').isNotEmpty;
   var (config, warnings) = RelayConfig.load(path: hasToml ? tomlPath : null);
   for (final warning in warnings) {
@@ -110,14 +117,21 @@ Future<void> _run(List<String> args,
   final fallbackReason = config.engineFallbackReason;
   if (fallbackReason == null) {
     final ran = await _runNostrc(
-        port: port, path: path, identity: identity, config: config, dev: dev);
+      port: port,
+      path: path,
+      identity: identity,
+      config: config,
+      dev: dev,
+    );
     if (ran) return;
   } else if (config.engineIsNostrc) {
     // Selected but not usable (encryption): say so.
     // Plain engine = "dart" is a choice, not a fallback,
     // and needs no warning.
-    stdout.writeln('engine: nostr+c selected but $fallbackReason; '
-        'falling back to the Dart engine');
+    stdout.writeln(
+      'engine: nostr+c selected but $fallbackReason; '
+      'falling back to the Dart engine',
+    );
   }
   // [database] encryption = "chacha20": the passphrase
   // comes from the environment variable named by key_env
@@ -136,77 +150,105 @@ Future<void> _run(List<String> args,
     confirmLabel: 'Repeat the database passphrase: ',
   );
   final store = passphrase != null
-      ? SqliteStore.openEncrypted(path, DatabaseEncryption(passphrase),
-          config: config, migratePlaintextDatabase: migrate)
+      ? SqliteStore.openEncrypted(
+          path,
+          DatabaseEncryption(passphrase),
+          config: config,
+          migratePlaintextDatabase: migrate,
+        )
       : SqliteStore.open(path, config);
   // Background WAL checkpointing off the writer
   // (wal_checkpoint.dart); no-op when encrypted or
   // wal_checkpoint_mb = 0.
   store.startWalCheckpointer();
-  final relay = RelayNostr(store,
-      identity: identity,
-      config: config,
-      publicUrl: publicUrl,
-      verificationWorkers:
-          _envInt('RELAY_VERIFICATION_ISOLATES', 'RELAY_ISOLATES_VERIFICACION'),
-      verificationQueueCap:
-          _envInt('RELAY_VERIFICATION_QUEUE', 'RELAY_COLA_VERIFICACION') ?? 512,
-      upgradeBurst:
-          _envInt('RELAY_UPGRADE_BURST', 'RELAY_RAFAGA_UPGRADE') ?? 120,
-      upgradesPerSecond:
-          _envInt('RELAY_UPGRADES_PER_SECOND', 'RELAY_UPGRADES_POR_SEGUNDO') ??
-              20,
-      pendingClaimsCap:
-          _envInt('RELAY_MAX_PENDING_CLAIMS', 'RELAY_MAX_CLAIMS_PENDIENTES') ??
-              1000,
-      negRecordsCap:
-          _envInt('RELAY_MAX_NEG_RECORDS', 'RELAY_MAX_REGISTROS_NEG') ?? 50000,
-      pingInterval: Duration(
-          seconds: switch (
-              _envInt('RELAY_PING_SECONDS', 'RELAY_PING_SEGUNDOS')) {
+  final relay = RelayNostr(
+    store,
+    identity: identity,
+    config: config,
+    publicUrl: publicUrl,
+    verificationWorkers: _envInt(
+      'RELAY_VERIFICATION_ISOLATES',
+      'RELAY_ISOLATES_VERIFICACION',
+    ),
+    verificationQueueCap:
+        _envInt('RELAY_VERIFICATION_QUEUE', 'RELAY_COLA_VERIFICACION') ?? 512,
+    upgradeBurst: _envInt('RELAY_UPGRADE_BURST', 'RELAY_RAFAGA_UPGRADE') ?? 120,
+    upgradesPerSecond:
+        _envInt('RELAY_UPGRADES_PER_SECOND', 'RELAY_UPGRADES_POR_SEGUNDO') ??
+        20,
+    pendingClaimsCap:
+        _envInt('RELAY_MAX_PENDING_CLAIMS', 'RELAY_MAX_CLAIMS_PENDIENTES') ??
+        1000,
+    negRecordsCap:
+        _envInt('RELAY_MAX_NEG_RECORDS', 'RELAY_MAX_REGISTROS_NEG') ?? 50000,
+    pingInterval: Duration(
+      seconds: switch (_envInt('RELAY_PING_SECONDS', 'RELAY_PING_SEGUNDOS')) {
         final s? when s > 0 => s,
         _ => 30,
-      }),
-      idleHttp: Duration(
-          seconds: switch (
-              _envInt('RELAY_HTTP_IDLE_SECONDS', 'RELAY_HTTP_IDLE_SEGUNDOS')) {
+      },
+    ),
+    idleHttp: Duration(
+      seconds: switch (_envInt(
+        'RELAY_HTTP_IDLE_SECONDS',
+        'RELAY_HTTP_IDLE_SEGUNDOS',
+      )) {
         final s? when s > 0 => s,
         _ => 15,
-      }));
+      },
+    ),
+  );
   await relay.listen(port: port, host: '0.0.0.0');
   stdout.writeln('engine: dart (Dart + SQLite)');
-  stdout.writeln('ndart listening on ws://0.0.0.0:$port  sqlite=$path'
-      '${config.databaseEncrypted ? ' (ChaCha20 encrypted, key in ${config.databaseKeyEnv})' : ''}');
+  stdout.writeln(
+    'ndart listening on ws://0.0.0.0:$port  sqlite=$path'
+    '${config.databaseEncrypted ? ' (ChaCha20 encrypted, key in ${config.databaseKeyEnv})' : ''}',
+  );
   if (publicUrl != null) {
     stdout.writeln('public address: $publicUrl');
   }
-  stdout.writeln('config: ${config.name} (${config.software} '
-      '${config.version}), caches ${config.totalCacheMb} MB in total '
-      '(verification ${config.verificationCacheMb}, groups '
-      '${config.groupsCacheMb}, counts ${config.countsCacheMb}, '
-      'prepared ${config.preparedCacheMb}, sqlite '
-      '${config.sqliteCacheMb}), output queue '
-      '${config.outputQueueMb} MiB/connection');
-  stdout.writeln('Schnorr verification: '
-      '${relay.session.verificationPool.workers} isolates, '
-      'max queue ${relay.session.verificationPool.queueCap}');
-  stdout.writeln('WebSocket: ${relay.wsListeners} isolate(s) '
-      'listening (ws_workers=${config.wsWorkers})');
-  stdout.writeln('REQ queries: '
-      '${relay.wsListeners > 1 ? 'each WS isolate reads its own read-only SQLite' : relay.session.readerPool.active ? '${relay.session.readerPool.workers} reader isolates (read-only), max queue ${relay.session.readerPool.queueCap}' : 'main isolate'}'
-      '${relay.wsListeners > 1 && relay.session.readerPool.active ? ' + ${relay.session.readerPool.workers} SQL readers' : ''}');
+  stdout.writeln(
+    'config: ${config.name} (${config.software} '
+    '${config.version}), caches ${config.totalCacheMb} MB in total '
+    '(verification ${config.verificationCacheMb}, groups '
+    '${config.groupsCacheMb}, counts ${config.countsCacheMb}, '
+    'prepared ${config.preparedCacheMb}, sqlite '
+    '${config.sqliteCacheMb}), output queue '
+    '${config.outputQueueMb} MiB/connection',
+  );
+  stdout.writeln(
+    'Schnorr verification: '
+    '${relay.session.verificationPool.workers} isolates, '
+    'max queue ${relay.session.verificationPool.queueCap}',
+  );
+  stdout.writeln(
+    'WebSocket: ${relay.wsListeners} isolate(s) '
+    'listening (ws_workers=${config.wsWorkers})',
+  );
+  stdout.writeln(
+    'REQ queries: '
+    '${relay.wsListeners > 1
+        ? 'each WS isolate reads its own read-only SQLite'
+        : relay.session.readerPool.active
+        ? '${relay.session.readerPool.workers} reader isolates (read-only), max queue ${relay.session.readerPool.queueCap}'
+        : 'main isolate'}'
+    '${relay.wsListeners > 1 && relay.session.readerPool.active ? ' + ${relay.session.readerPool.workers} SQL readers' : ''}',
+  );
   // Only the public key; the private one is never printed.
   stdout.writeln('relay identity: ${identity.publicKey}');
   stdout.writeln('npub: ${identity.npub}');
-  stdout.writeln('NIP-65/66 self-publication: '
-      '${config.autoPush ? 'ON (auto_push=true) to '
-          '${config.publicationRelays.join(', ')}' : 'off '
-          '(auto_push=false)'}');
+  stdout.writeln(
+    'NIP-65/66 self-publication: '
+    '${config.autoPush ? 'ON (auto_push=true) to '
+              '${config.publicationRelays.join(', ')}' : 'off '
+              '(auto_push=false)'}',
+  );
   if (!config.privateEvents) {
-    stdout.writeln('WARNING: private=false${dev ? ' (--dev)' : ''}: '
-        'private events are served and accepted WITHOUT AUTH'
-        '${dev ? ', and gift wraps with invalid NIP-44 payloads are accepted and stored' : ''}; '
-        'development/testing only, not for a public relay');
+    stdout.writeln(
+      'WARNING: private=false${dev ? ' (--dev)' : ''}: '
+      'private events are served and accepted WITHOUT AUTH'
+      '${dev ? ', and gift wraps with invalid NIP-44 payloads are accepted and stored' : ''}; '
+      'development/testing only, not for a public relay',
+    );
   }
   stdout.writeln('Ctrl+C to stop.');
   // Interactive console on stdin (help, ip_list, nip_list,
@@ -262,15 +304,16 @@ Future<bool> _runNostrc({
       // engine declares its own defaults and the RPC
       // applies and persists in its data directory.
       name: config.nameExplicit ? config.name : null,
-      description:
-          config.descriptionExplicit ? config.description : null,
+      description: config.descriptionExplicit ? config.description : null,
       iconUrl: config.iconUrl,
       contact: config.contact,
       privateEvents: config.privateEvents,
     );
   } on NostrcEngineUnavailable catch (e) {
-    stdout.writeln('engine: nostr+c unavailable (${e.reason}); '
-        'falling back to the Dart engine');
+    stdout.writeln(
+      'engine: nostr+c unavailable (${e.reason}); '
+      'falling back to the Dart engine',
+    );
     return false;
   }
   final threads = engine.threadsUsed;
@@ -282,40 +325,50 @@ Future<bool> _runNostrc({
   // The C engine declares its own software/version in
   // NIP-11, and its own name unless one was explicitly
   // configured (see the name/description note above).
-  stdout.writeln('config: '
-      '${config.nameExplicit ? config.name : 'nostr+c'} '
-      '(nostr+c engine), threads net=${threads.net} '
-      'verify=${threads.verify} write=${threads.write} '
-      'query=${threads.query} fanout=${threads.fanout} '
-      '(engine defaults), stored events: ${engine.eventCount}');
+  stdout.writeln(
+    'config: '
+    '${config.nameExplicit ? config.name : 'nostr+c'} '
+    '(nostr+c engine), threads net=${threads.net} '
+    'verify=${threads.verify} write=${threads.write} '
+    'query=${threads.query} fanout=${threads.fanout} '
+    '(engine defaults), stored events: ${engine.eventCount}',
+  );
   // Only the public key; the private one is never printed.
   stdout.writeln('relay identity: ${identity.publicKey}');
   stdout.writeln('npub: ${identity.npub}');
   if (config.autoPush) {
     // Honest limit, not faked: the 65/66 self-publication
     // lives in the Dart engine and does not run here.
-    stdout.writeln('WARNING: auto_push=true but NIP-65/66 '
-        'self-publication is a Dart-engine feature; it does '
-        'NOT run under the nostr+c engine');
+    stdout.writeln(
+      'WARNING: auto_push=true but NIP-65/66 '
+      'self-publication is a Dart-engine feature; it does '
+      'NOT run under the nostr+c engine',
+    );
   }
   if (!config.privateEvents) {
-    stdout.writeln('WARNING: private=false${dev ? ' (--dev)' : ''}: '
-        'private events are served and accepted WITHOUT AUTH'
-        '${dev ? ' (the Dart-only gift-wrap relaxation does not apply here)' : ''}; '
-        'development/testing only, not for a public relay');
+    stdout.writeln(
+      'WARNING: private=false${dev ? ' (--dev)' : ''}: '
+      'private events are served and accepted WITHOUT AUTH'
+      '${dev ? ' (the Dart-only gift-wrap relaxation does not apply here)' : ''}; '
+      'development/testing only, not for a public relay',
+    );
   }
   if (stdin.hasTerminal) {
     // The interactive console reads the Dart session; it
     // is not attached under the C engine.
-    stdout.writeln('console: not available with the nostr+c '
-        'engine (Dart engine only)');
+    stdout.writeln(
+      'console: not available with the nostr+c '
+      'engine (Dart engine only)',
+    );
   }
   stdout.writeln('Ctrl+C to stop.');
   await ProcessSignal.sigint.watch().first;
   final stopped = await engine.stop();
   if (!stopped) {
-    stderr.writeln('warning: nostr+c engine did not stop '
-        'within 10s; closing anyway');
+    stderr.writeln(
+      'warning: nostr+c engine did not stop '
+      'within 10s; closing anyway',
+    );
   }
   engine.close();
   return true;

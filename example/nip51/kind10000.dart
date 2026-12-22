@@ -27,24 +27,38 @@ void main() {
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A muted pubkey, hashtag and word, all public.
-  final list =
-      Event.create(me, kind: 10000, content: '', createdAt: now, tags: [
-    ['p', other.publicKey],
-    ['t', 'spam'],
-    ['word', 'spoiler'],
-  ]);
+  final list = Event.create(
+    me,
+    kind: 10000,
+    content: '',
+    createdAt: now,
+    tags: [
+      ['p', other.publicKey],
+      ['t', 'spam'],
+      ['word', 'spoiler'],
+    ],
+  );
   print('mute list valid: ${invalidListReason(list) == null}');
 
   // Muted words must be lowercase.
-  final upper =
-      Event.create(me, kind: 10000, content: '', createdAt: now + 1, tags: [
-    ['word', 'Spoiler'],
-  ]);
+  final upper = Event.create(
+    me,
+    kind: 10000,
+    content: '',
+    createdAt: now + 1,
+    tags: [
+      ['word', 'Spoiler'],
+    ],
+  );
   print('uppercase word rejected: ${invalidListReason(upper)}');
 
   // Private items in plain text are never stored; they
   // must be encrypted in `content`.
-  final plain = Event.create(me,
-      kind: 10000, content: '[["p","${other.publicKey}"]]', createdAt: now + 2);
+  final plain = Event.create(
+    me,
+    kind: 10000,
+    content: '[["p","${other.publicKey}"]]',
+    createdAt: now + 2,
+  );
   print('plain private items rejected: ${invalidListReason(plain)}');
 }

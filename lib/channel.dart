@@ -32,7 +32,8 @@ import 'relay_url.dart';
 bool _isBlank(String value) {
   for (var i = 0; i < value.length; i++) {
     final c = value.codeUnitAt(i);
-    final space = c == 0x20 ||
+    final space =
+        c == 0x20 ||
         (c >= 0x09 && c <= 0x0d) ||
         c == 0x85 ||
         c == 0xa0 ||

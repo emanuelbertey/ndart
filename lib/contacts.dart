@@ -70,7 +70,8 @@ String? invalidContactsReason(Event event) {
     }
   }
   if (blank) return null;
-  final content = _isTrimSpace(raw.codeUnitAt(0)) ||
+  final content =
+      _isTrimSpace(raw.codeUnitAt(0)) ||
           _isTrimSpace(raw.codeUnitAt(raw.length - 1))
       ? raw.trim()
       : raw;

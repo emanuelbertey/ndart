@@ -29,14 +29,20 @@ void main() {
       ['code', 'secreto-123'],
     ],
   );
-  print('create-invite kind: ${invitacion.kind}, '
-      'valid: ${invitacion.validate() == null}');
+  print(
+    'create-invite kind: ${invitacion.kind}, '
+    'valid: ${invitacion.validate() == null}',
+  );
 
   // What the relay stores is only the hash, never the code,
   // and the hash is bound to the group.
   final hash = groupInviteHash('club', 'secreto-123');
-  print('stored hash: ${hash.substring(0, 16)}..., '
-      'contains the code: ${hash.contains('secreto-123')}');
-  print('same code, other group, same hash: '
-      '${groupInviteHash('otro', 'secreto-123') == hash}');
+  print(
+    'stored hash: ${hash.substring(0, 16)}..., '
+    'contains the code: ${hash.contains('secreto-123')}',
+  );
+  print(
+    'same code, other group, same hash: '
+    '${groupInviteHash('otro', 'secreto-123') == hash}',
+  );
 }

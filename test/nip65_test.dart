@@ -1,10 +1,10 @@
-/// NIP-65 test over WebSocket: spec 10002 list live
-/// (r without marker = read+write, write and read), edit
-/// replacing by author, another author coexists, served by
-/// author and #r. Rejections without storing or clobbering the valid one: without
-/// r, non-ws(s) r, unknown marker, repeated relay
-/// (also disguised with trailing slash), non-empty content.
-/// NIP-11 declares 65 and 66.
+// NIP-65 test over WebSocket: spec 10002 list live
+// (r without marker = read+write, write and read), edit
+// replacing by author, another author coexists, served by
+// author and #r. Rejections without storing or clobbering the valid one: without
+// r, non-ws(s) r, unknown marker, repeated relay
+// (also disguised with trailing slash), non-empty content.
+// NIP-11 declares 65 and 66.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
@@ -24,15 +24,23 @@ void main() {
       'REQ',
       'vivo',
       {
-        'kinds': [10002]
-      }
+        'kinds': [10002],
+      },
     ]);
     expect((await reader.next())[0], 'EOSE');
 
-    Event list(NostrKeys who, List<List<String>> tags,
-            {int ts = 0, String content = ''}) =>
-        Event.create(who,
-            kind: 10002, content: content, tags: tags, createdAt: now + ts);
+    Event list(
+      NostrKeys who,
+      List<List<String>> tags, {
+      int ts = 0,
+      String content = '',
+    }) => Event.create(
+      who,
+      kind: 10002,
+      content: content,
+      tags: tags,
+      createdAt: now + ts,
+    );
 
     final valid = list(alice, [
       ['r', 'wss://alicerelay.ejemplo.com'],
@@ -45,30 +53,23 @@ void main() {
     expect(liveReceived[2]['id'], valid.id);
 
     // Edit replaces; the old one does not clobber.
-    final v2 = list(
-        alice,
-        [
-          ['r', 'wss://nuevo.ejemplo.com'],
-        ],
-        ts: 10);
+    final v2 = list(alice, [
+      ['r', 'wss://nuevo.ejemplo.com'],
+    ], ts: 10);
     expect((await publish(c, v2))[2], isTrue);
     expect((await reader.next())[2]['id'], v2.id);
     expect(
-        (await publish(
-            c,
-            list(
-                alice,
-                [
-                  ['r', 'wss://viejo.ejemplo.com']
-                ],
-                ts: 5)))[2],
-        isTrue);
-    final fromOther = list(
-        other,
-        [
-          ['r', 'wss://nuevo.ejemplo.com', 'read'],
-        ],
-        ts: 11);
+      (await publish(
+        c,
+        list(alice, [
+          ['r', 'wss://viejo.ejemplo.com'],
+        ], ts: 5),
+      ))[2],
+      isTrue,
+    );
+    final fromOther = list(other, [
+      ['r', 'wss://nuevo.ejemplo.com', 'read'],
+    ], ts: 11);
     expect((await publish(c, fromOther))[2], isTrue);
     expect((await reader.next())[2]['id'], fromOther.id);
     reader.send(['CLOSE', 'vivo']);
@@ -79,44 +80,33 @@ void main() {
     });
     expect(request.events.single['id'], v2.id);
     final byR = await reqUntilEose(c, 'qr', {
-      '#r': ['wss://nuevo.ejemplo.com']
+      '#r': ['wss://nuevo.ejemplo.com'],
     });
     expect(byR.events.map((e) => e['id']).toSet(), {v2.id, fromOther.id});
 
     final rejections = <Event>[
       list(alice, [], ts: 20),
+      list(alice, [
+        ['r', 'https://ejemplo.com'],
+      ], ts: 21),
+      list(alice, [
+        ['r', 'wss://ejemplo.com', 'ambos'],
+      ], ts: 22),
+      list(alice, [
+        ['r', 'wss://ejemplo.com'],
+        ['r', 'wss://ejemplo.com/', 'read'],
+      ], ts: 23),
       list(
-          alice,
-          [
-            ['r', 'https://ejemplo.com']
-          ],
-          ts: 21),
-      list(
-          alice,
-          [
-            ['r', 'wss://ejemplo.com', 'ambos']
-          ],
-          ts: 22),
-      list(
-          alice,
-          [
-            ['r', 'wss://ejemplo.com'],
-            ['r', 'wss://ejemplo.com/', 'read'],
-          ],
-          ts: 23),
-      list(
-          alice,
-          [
-            ['r', 'wss://ejemplo.com']
-          ],
-          ts: 24,
-          content: 'hola'),
-      list(
-          alice,
-          [
-            ['r']
-          ],
-          ts: 25),
+        alice,
+        [
+          ['r', 'wss://ejemplo.com'],
+        ],
+        ts: 24,
+        content: 'hola',
+      ),
+      list(alice, [
+        ['r'],
+      ], ts: 25),
     ];
     for (final bad in rejections) {
       final ok = await publish(c, bad);

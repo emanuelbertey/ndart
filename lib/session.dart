@@ -45,51 +45,63 @@ class Session {
   /// Optional values default to the effective [RelayConfig]
   /// (relay.toml plus environment); explicit arguments win,
   /// which is how tests shrink limits without flooding.
-  Session(this.store,
-      {this.identity,
-      Set<String>? admins,
-      String? publicUrl,
-      int? minPowDifficulty,
-      int? connectionsPerIpCap,
-      int? connectionsCap,
-      int? verificationWorkers,
-      int verificationQueueCap = maxVerificationQueue,
-      int? readerWorkers,
-      int readerQueueCap = maxReaderQueue,
-      RelayConfig? config,
-      int? outputQueueCap,
-      this.httpBurst = httpBurstPerIp,
-      this.httpPerSecond = httpPerIpPerSecond,
-      this.upgradeBurst = upgradeBurstPerIp,
-      this.upgradesPerSecond = upgradesPerIpPerSecond,
-      int? totalUpgradeBurst,
-      int? totalUpgradesPerSecond,
-      this.pendingClaimsCap = maxPendingClaims,
-      this.negRecordsCap = maxNegRecordsPerConnection,
-      this.eventChainCap = maxEventChain,
-      bool seedModeration = true})
-      : config = config ?? RelayConfig.current,
-        admins = admins ?? (config ?? RelayConfig.current).admins,
-        publicUrl = publicUrl ?? (config ?? RelayConfig.current).publicUrl,
-        minPowDifficulty =
-            minPowDifficulty ?? (config ?? RelayConfig.current).minPow,
-        connectionsPerIpCap = connectionsPerIpCap ??
-            (config ?? RelayConfig.current).maxConnectionsPerIp,
-        connectionsCap =
-            connectionsCap ?? (config ?? RelayConfig.current).maxConnections,
-        outputQueueCap =
-            outputQueueCap ?? (config ?? RelayConfig.current).outputQueueBytes,
-        totalUpgradeBurst = totalUpgradeBurst ??
-            (config ?? RelayConfig.current).totalUpgradeBurst,
-        totalUpgradesPerSecond = totalUpgradesPerSecond ??
-            (config ?? RelayConfig.current).totalUpgradesPerSecond,
-        globalGroupCache = groupCacheFor(store, config ?? RelayConfig.current),
-        management =
-            Management(store.db, store.prepared, config ?? RelayConfig.current),
-        verificationPool = VerificationPool(
-            workers: verificationWorkers, queueCap: verificationQueueCap),
-        readerPool = ReaderPool(store,
-            workers: readerWorkers, queueCap: readerQueueCap) {
+  Session(
+    this.store, {
+    this.identity,
+    Set<String>? admins,
+    String? publicUrl,
+    int? minPowDifficulty,
+    int? connectionsPerIpCap,
+    int? connectionsCap,
+    int? verificationWorkers,
+    int verificationQueueCap = maxVerificationQueue,
+    int? readerWorkers,
+    int readerQueueCap = maxReaderQueue,
+    RelayConfig? config,
+    int? outputQueueCap,
+    this.httpBurst = httpBurstPerIp,
+    this.httpPerSecond = httpPerIpPerSecond,
+    this.upgradeBurst = upgradeBurstPerIp,
+    this.upgradesPerSecond = upgradesPerIpPerSecond,
+    int? totalUpgradeBurst,
+    int? totalUpgradesPerSecond,
+    this.pendingClaimsCap = maxPendingClaims,
+    this.negRecordsCap = maxNegRecordsPerConnection,
+    this.eventChainCap = maxEventChain,
+    bool seedModeration = true,
+  }) : config = config ?? RelayConfig.current,
+       admins = admins ?? (config ?? RelayConfig.current).admins,
+       publicUrl = publicUrl ?? (config ?? RelayConfig.current).publicUrl,
+       minPowDifficulty =
+           minPowDifficulty ?? (config ?? RelayConfig.current).minPow,
+       connectionsPerIpCap =
+           connectionsPerIpCap ??
+           (config ?? RelayConfig.current).maxConnectionsPerIp,
+       connectionsCap =
+           connectionsCap ?? (config ?? RelayConfig.current).maxConnections,
+       outputQueueCap =
+           outputQueueCap ?? (config ?? RelayConfig.current).outputQueueBytes,
+       totalUpgradeBurst =
+           totalUpgradeBurst ??
+           (config ?? RelayConfig.current).totalUpgradeBurst,
+       totalUpgradesPerSecond =
+           totalUpgradesPerSecond ??
+           (config ?? RelayConfig.current).totalUpgradesPerSecond,
+       globalGroupCache = groupCacheFor(store, config ?? RelayConfig.current),
+       management = Management(
+         store.db,
+         store.prepared,
+         config ?? RelayConfig.current,
+       ),
+       verificationPool = VerificationPool(
+         workers: verificationWorkers,
+         queueCap: verificationQueueCap,
+       ),
+       readerPool = ReaderPool(
+         store,
+         workers: readerWorkers,
+         queueCap: readerQueueCap,
+       ) {
     // [moderation] in relay.toml: seed the NIP-86 lists at
     // startup. Insert-if-absent, so restarts never duplicate
     // and a reason set through the RPC survives. Removing a
@@ -120,8 +132,11 @@ class Session {
   /// commit. Worker sessions never add to it (EVENTs
   /// forward to the writer), so their read-only store is
   /// never written through it.
-  late final writeBatch = WriteBatch(store,
-      frameMs: config.writeFrameMs, maxBatch: config.writeBatchMax);
+  late final writeBatch = WriteBatch(
+    store,
+    frameMs: config.writeFrameMs,
+    maxBatch: config.writeBatchMax,
+  );
 
   PakrrStore? _pakrr;
 
@@ -248,30 +263,42 @@ class Session {
   /// landed meanwhile makes unmatchable (the reader path
   /// rechecks instead, sqlite_queries.dart).
   Future<({List<({String id, Uint8List bytes})> events, bool? hasMore})>
-      reqQueryBytes(List<Filter> filters,
-          {required int totalLimit,
-          Object? asker,
-          Set<String> authenticated = const {},
-          Set<String> hideGroups = const {},
-          Set<String> hideGroupMetadata = const {}}) async {
-    final lookup = store.queryBytesCacheLookup(filters,
-        authenticated: authenticated,
-        hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata);
+  reqQueryBytes(
+    List<Filter> filters, {
+    required int totalLimit,
+    Object? asker,
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) async {
+    final lookup = store.queryBytesCacheLookup(
+      filters,
+      authenticated: authenticated,
+      hideGroups: hideGroups,
+      hideGroupMetadata: hideGroupMetadata,
+    );
     final hit = lookup.hit;
     if (hit != null) return hit;
     var awaited = false;
     if (totalLimit >= readerDispatchMinLimit && _worthDispatch(asker)) {
       awaited = true;
-      final reply = await readerPool.queryBytes(filters,
-          authenticated: authenticated,
-          hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata,
-          trackExpiration: lookup.admit);
+      final reply = await readerPool.queryBytes(
+        filters,
+        authenticated: authenticated,
+        hideGroups: hideGroups,
+        hideGroupMetadata: hideGroupMetadata,
+        trackExpiration: lookup.admit,
+      );
       if (reply != null) {
-        store.queryBytesCacheStore(lookup.key, lookup.generation, reply.events,
-            reply.hasMore, reply.minExpiration,
-            recheckGeneration: true, admit: lookup.admit);
+        store.queryBytesCacheStore(
+          lookup.key,
+          lookup.generation,
+          reply.events,
+          reply.hasMore,
+          reply.minExpiration,
+          recheckGeneration: true,
+          admit: lookup.admit,
+        );
         return (events: reply.events, hasMore: reply.hasMore);
       }
     }
@@ -281,15 +308,22 @@ class Session {
     // generation captured at lookup. Without an await
     // since the lookup, its total_changes is still exact
     // and the purge reuses it instead of re-reading.
-    final cold = store.queryBytesCold(filters,
-        authenticated: authenticated,
-        hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata,
-        knownGeneration: awaited ? null : lookup.generation,
-        trackExpiration: lookup.admit);
-    store.queryBytesCacheStore(lookup.key, lookup.generation, cold.events,
-        cold.hasMore, cold.minExpiration,
-        admit: lookup.admit);
+    final cold = store.queryBytesCold(
+      filters,
+      authenticated: authenticated,
+      hideGroups: hideGroups,
+      hideGroupMetadata: hideGroupMetadata,
+      knownGeneration: awaited ? null : lookup.generation,
+      trackExpiration: lookup.admit,
+    );
+    store.queryBytesCacheStore(
+      lookup.key,
+      lookup.generation,
+      cold.events,
+      cold.hasMore,
+      cold.minExpiration,
+      admit: lookup.admit,
+    );
     return (events: cold.events, hasMore: cold.hasMore);
   }
 
@@ -304,8 +338,10 @@ class Session {
   /// batch, a lone asker and every pool fallback fetch
   /// here exactly as before. An id deleted or expired
   /// meanwhile simply does not come back, either way.
-  Future<Map<String, Uint8List>> reqBytesByIds(List<String> ids,
-      {Object? asker}) async {
+  Future<Map<String, Uint8List>> reqBytesByIds(
+    List<String> ids, {
+    Object? asker,
+  }) async {
     if (ids.length >= readerDispatchMinLimit && _worthDispatch(asker)) {
       final reply = await readerPool.bytesByIds(ids);
       if (reply != null) return reply;
@@ -338,27 +374,35 @@ class Session {
   /// its generation could already be behind a write
   /// that landed while it ran, and the next count
   /// re-checks the cache here either way.
-  Future<int> reqCount(List<Filter> filters,
-      {Object? asker,
-      Set<String> authenticated = const {},
-      Set<String> hideGroups = const {},
-      Set<String> hideGroupMetadata = const {}}) async {
-    final cached = store.cachedCount(filters,
-        authenticated: authenticated,
-        hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata);
+  Future<int> reqCount(
+    List<Filter> filters, {
+    Object? asker,
+    Set<String> authenticated = const {},
+    Set<String> hideGroups = const {},
+    Set<String> hideGroupMetadata = const {},
+  }) async {
+    final cached = store.cachedCount(
+      filters,
+      authenticated: authenticated,
+      hideGroups: hideGroups,
+      hideGroupMetadata: hideGroupMetadata,
+    );
     if (cached != null) return cached;
     if (_worthDispatch(asker)) {
-      final reply = await readerPool.count(filters,
-          authenticated: authenticated,
-          hideGroups: hideGroups,
-          hideGroupMetadata: hideGroupMetadata);
-      if (reply != null) return reply;
-    }
-    return store.count(filters,
+      final reply = await readerPool.count(
+        filters,
         authenticated: authenticated,
         hideGroups: hideGroups,
-        hideGroupMetadata: hideGroupMetadata);
+        hideGroupMetadata: hideGroupMetadata,
+      );
+      if (reply != null) return reply;
+    }
+    return store.count(
+      filters,
+      authenticated: authenticated,
+      hideGroups: hideGroups,
+      hideGroupMetadata: hideGroupMetadata,
+    );
   }
 
   /// Chain of verified EVENT jobs in arrival order:
@@ -392,8 +436,10 @@ class Session {
     _eventsInChain++;
     _eventChain = _eventChain
         .then((_) => task())
-        .catchError((Object e, StackTrace s) =>
-            stderr.writeln('error procesando EVENT: $e\n$s'))
+        .catchError(
+          (Object e, StackTrace s) =>
+              stderr.writeln('error procesando EVENT: $e\n$s'),
+        )
         .whenComplete(() => _eventsInChain--);
     return true;
   }
@@ -821,7 +867,8 @@ class Session {
         }
       }
     }
-    final sources = (_subsWithoutKinds.isEmpty ? 0 : 1) +
+    final sources =
+        (_subsWithoutKinds.isEmpty ? 0 : 1) +
         (hasKind ? 1 : 0) +
         (hasId ? 1 : 0) +
         (hasAuthor ? 1 : 0) +
@@ -893,20 +940,25 @@ class Session {
     clients[ws] = {};
     ips[ws] = ip;
     late final OutputQueue queue;
-    queue = OutputQueue(outputQueueCap, onSaturate: () {
-      // Slow consumer = abuse disconnect: the IP cools
-      // down before it can reconnect (reconnect wait
-      // config).
-      markIpAbuse(ip);
-      Future.microtask(() async {
-        forget(ws);
-        await queue.pumpDone
-            .timeout(const Duration(seconds: 5), onTimeout: () {});
-        try {
-          await ws.close(1008, 'consumidor lento: cola de salida llena');
-        } catch (_) {}
-      });
-    });
+    queue = OutputQueue(
+      outputQueueCap,
+      onSaturate: () {
+        // Slow consumer = abuse disconnect: the IP cools
+        // down before it can reconnect (reconnect wait
+        // config).
+        markIpAbuse(ip);
+        Future.microtask(() async {
+          forget(ws);
+          await queue.pumpDone.timeout(
+            const Duration(seconds: 5),
+            onTimeout: () {},
+          );
+          try {
+            await ws.close(1008, 'consumidor lento: cola de salida llena');
+          } catch (_) {}
+        });
+      },
+    );
     outputQueues[ws] = queue;
     queue.pump(ws);
   }
@@ -918,8 +970,10 @@ class Session {
     final queue = outputQueues[ws];
     forget(ws);
     if (queue != null) {
-      await queue.pumpDone
-          .timeout(const Duration(seconds: 2), onTimeout: () {});
+      await queue.pumpDone.timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {},
+      );
     }
     try {
       await ws.close();
@@ -976,9 +1030,12 @@ class Session {
   /// per-connection rate limit.
   bool allowMessage(WsConnection ws) => buckets
       .putIfAbsent(
-          ws,
-          () => TokenBucket(
-              burst: config.messageBurst, perSecond: config.messagesPerSecond))
+        ws,
+        () => TokenBucket(
+          burst: config.messageBurst,
+          perSecond: config.messagesPerSecond,
+        ),
+      )
       .allow();
 
   /// Per-IP reconnect cooldown after abuse
@@ -1070,8 +1127,10 @@ class Session {
 
   /// Global upgrade bucket: bounds churn rotating IPs,
   /// where each new IP brings its whole burst.
-  late final _totalUpgradeBucket =
-      TokenBucket(burst: totalUpgradeBurst, perSecond: totalUpgradesPerSecond);
+  late final _totalUpgradeBucket = TokenBucket(
+    burst: totalUpgradeBurst,
+    perSecond: totalUpgradesPerSecond,
+  );
 
   /// IPs with a live HTTP bucket (for tests and diagnostics).
   int get httpBucketCount => _httpBuckets.count;

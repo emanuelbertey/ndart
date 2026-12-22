@@ -24,13 +24,18 @@ import 'package:ffi/ffi.dart';
 import 'event.dart';
 
 @Native<
-    Int32 Function(Pointer<Uint8>, Size, Pointer<Uint8>, Size,
-        Pointer<Size>)>(
+  Int32 Function(Pointer<Uint8>, Size, Pointer<Uint8>, Size, Pointer<Size>)
+>(
   symbol: 'ndart_parse_event_message',
   assetId: 'package:ndart/secp256k1_native.dart',
 )
-external int _parseEventMessage(Pointer<Uint8> json, int len,
-    Pointer<Uint8> out, int outCap, Pointer<Size> outLen);
+external int _parseEventMessage(
+  Pointer<Uint8> json,
+  int len,
+  Pointer<Uint8> out,
+  int outCap,
+  Pointer<Size> outLen,
+);
 
 bool? _available;
 Pointer<Uint8>? _in;
@@ -62,13 +67,17 @@ Event? nativeParseEventMessage(String data) {
       _outLen = calloc<Size>();
     }
     _in!.asTypedList(bytes.length).setAll(0, bytes);
-    var result =
-        _parseEventMessage(_in!, bytes.length, _out!, _outCap, _outLen!);
+    var result = _parseEventMessage(
+      _in!,
+      bytes.length,
+      _out!,
+      _outCap,
+      _outLen!,
+    );
     if (result == -1) {
       _outCap = _outLen!.value;
       _out = _grow(_out, _outCap);
-      result =
-          _parseEventMessage(_in!, bytes.length, _out!, _outCap, _outLen!);
+      result = _parseEventMessage(_in!, bytes.length, _out!, _outCap, _outLen!);
     }
     _available = true;
     if (result != 1) return null;
@@ -90,8 +99,9 @@ Event _unpack(Uint8List packed) {
   String readString() {
     final length = data.getUint32(offset, Endian.little);
     offset += 4;
-    final value =
-        utf8.decode(Uint8List.sublistView(packed, offset, offset + length));
+    final value = utf8.decode(
+      Uint8List.sublistView(packed, offset, offset + length),
+    );
     offset += length;
     return value;
   }

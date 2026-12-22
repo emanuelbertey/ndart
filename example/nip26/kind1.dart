@@ -37,22 +37,34 @@ void main() {
 
   // The delegate signs the note; the tag proves the
   // delegator allowed it under those conditions.
-  final note = Event.create(delegate,
-      kind: 1,
-      content: 'hello on behalf of the delegator',
-      createdAt: now,
-      tags: [tag]);
+  final note = Event.create(
+    delegate,
+    kind: 1,
+    content: 'hello on behalf of the delegator',
+    createdAt: now,
+    tags: [tag],
+  );
   print('delegated note valid: ${invalidDelegationReason(note) == null}');
 
   // Same tag on a kind the conditions do not allow: the
   // relay rejects it instead of attributing it falsely.
-  final outside = Event.create(delegate,
-      kind: 0, content: '{}', createdAt: now, tags: [tag]);
+  final outside = Event.create(
+    delegate,
+    kind: 0,
+    content: '{}',
+    createdAt: now,
+    tags: [tag],
+  );
   print('kind outside conditions: ${invalidDelegationReason(outside)}');
 
   // Without the tag there is nothing to check: the event
   // is just the delegate speaking for itself.
-  final plain = Event.create(delegate,
-      kind: 1, content: 'my own note', createdAt: now, tags: []);
+  final plain = Event.create(
+    delegate,
+    kind: 1,
+    content: 'my own note',
+    createdAt: now,
+    tags: [],
+  );
   print('no tag valid: ${invalidDelegationReason(plain) == null}');
 }

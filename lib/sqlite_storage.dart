@@ -87,9 +87,14 @@ class SqliteStorage {
         final expiration = Expiration.fromEvent(e);
         _prepared.savepoint.execute();
         try {
-          stored[i] = !expiration.expired &&
-              _saveInTransaction(e, expiration,
-                  deferTags: true, deletedIds: deletedIds);
+          stored[i] =
+              !expiration.expired &&
+              _saveInTransaction(
+                e,
+                expiration,
+                deferTags: true,
+                deletedIds: deletedIds,
+              );
           if (stored[i]) {
             storedEvents.add((id: e.id, createdAt: e.createdAt, tags: e.tags));
           }
@@ -120,13 +125,20 @@ class SqliteStorage {
   /// (or another process) writing the same id first is
   /// seen, coordinate losers are deleted, then the row and
   /// its tag index go in.
-  bool _saveInTransaction(Event e, Expiration expiration,
-      {bool deferTags = false, Set<String>? deletedIds}) {
+  bool _saveInTransaction(
+    Event e,
+    Expiration expiration, {
+    bool deferTags = false,
+    Set<String>? deletedIds,
+  }) {
     if (_prepared.exists.select([e.id]).isNotEmpty) return false;
     if (_deletions.isDeleted(e)) return false;
     if (e.isReplaceable || e.isAddressable) {
-      final rows = _deletions.coordinateCandidates(e.pubkey, e.kind,
-          d: e.isAddressable ? e.dIdentifier : null);
+      final rows = _deletions.coordinateCandidates(
+        e.pubkey,
+        e.kind,
+        d: e.isAddressable ? e.dIdentifier : null,
+      );
       for (final f in rows) {
         if (e.isAddressable &&
             dIdentifierFromStoredTags(f['tags'] as String) != e.dIdentifier) {
@@ -134,7 +146,8 @@ class SqliteStorage {
         }
         final otherId = f['id'] as String;
         final otherCreatedAt = f['created_at'] as int;
-        final otherWins = otherCreatedAt > e.createdAt ||
+        final otherWins =
+            otherCreatedAt > e.createdAt ||
             (otherCreatedAt == e.createdAt && otherId.compareTo(e.id) < 0);
         if (otherWins) return false;
         _prepared.deleteEvent(otherId);

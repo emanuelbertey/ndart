@@ -67,28 +67,34 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('stats_test');
     final store = SqliteStore.open('${dir.path}/relay.db');
     final identity = RelayIdentity.loadOrCreate('${dir.path}/id.key');
-    final relay = RelayNostr(store,
-        identity: identity,
-        consoleStatsInterval: const Duration(milliseconds: 300));
+    final relay = RelayNostr(
+      store,
+      identity: identity,
+      consoleStatsInterval: const Duration(milliseconds: 300),
+    );
     await relay.listen(port: 0);
     final clients = <WsClient>[];
     try {
       // Two fake clients from the same IP: distinct IPs = 1.
       for (var i = 0; i < 2; i++) {
         clients.add(
-            WsClient(await WebSocket.connect('ws://127.0.0.1:${relay.port}')));
+          WsClient(await WebSocket.connect('ws://127.0.0.1:${relay.port}')),
+        );
       }
       final keys = NostrKeys.generate();
       final ok = await publish(
-          clients.first, Event.create(keys, kind: 1, content: 'hola'));
+        clients.first,
+        Event.create(keys, kind: 1, content: 'hola'),
+      );
       expect(ok[2], isTrue);
       // A record with 1 event total, +1 since startup, 1 IP
       // (an earlier record may still show the empty relay).
       bool hasRecord(int total, int added) => relay.session.stats.records.any(
-          (r) =>
-              r.totalEvents == total &&
-              r.addedEvents == added &&
-              r.distinctIps == 1);
+        (r) =>
+            r.totalEvents == total &&
+            r.addedEvents == added &&
+            r.distinctIps == 1,
+      );
       await _until(() => hasRecord(1, 1));
       // Session counters saw the IP and the event.
       expect(relay.session.stats.ips.keys, contains('127.0.0.1'));
@@ -96,13 +102,16 @@ void main() {
       expect(relay.session.stats.pubkeyCounts[keys.publicKey], 1);
       // After another event: total 2, +1 again.
       final ok2 = await publish(
-          clients.last, Event.create(keys, kind: 1, content: 'otro'));
+        clients.last,
+        Event.create(keys, kind: 1, content: 'otro'),
+      );
       expect(ok2[2], isTrue);
       await _until(() => hasRecord(2, 1));
       // NIP-11 stays clean: no statistics, no IPs.
       final http = HttpClient();
-      final req =
-          await http.getUrl(Uri.parse('http://127.0.0.1:${relay.port}/'));
+      final req = await http.getUrl(
+        Uri.parse('http://127.0.0.1:${relay.port}/'),
+      );
       final body = await (await req.close())
           .transform(const SystemEncoding().decoder)
           .join();

@@ -1,9 +1,9 @@
-/// NIP-23 articles test over WebSocket: kind 30023 with d/title/
-/// summary/published_at/t, edit replacing by author+d,
-/// old version not clobbering, same d from another author coexists,
-/// draft 30024, REQ #d/#t/authors, live broadcast and rejections
-/// (without d, duplicate d, broken published_at, non-http image, empty t).
-/// NIP-11 declares 23.
+// NIP-23 articles test over WebSocket: kind 30023 with d/title/
+// summary/published_at/t, edit replacing by author+d,
+// old version not clobbering, same d from another author coexists,
+// draft 30024, REQ #d/#t/authors, live broadcast and rejections
+// (without d, duplicate d, broken published_at, non-http image, empty t).
+// NIP-11 declares 23.
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:test/test.dart';
@@ -25,26 +25,32 @@ void main() {
       'articulos',
       {
         'kinds': [30023],
-        '#t': ['mate']
-      }
+        '#t': ['mate'],
+      },
     ]);
     expect((await reader.next())[0], 'EOSE');
 
-    Event article(NostrKeys who, String content, int dt,
-            {String d = 'mate-amargo', List<List<String>> extra = const []}) =>
-        Event.create(who,
-            kind: 30023,
-            content: content,
-            tags: [
-              ['d', d],
-              ['title', 'El mate amargo'],
-              ['summary', 'Guía breve'],
-              ['published_at', '$now'],
-              ['t', 'mate'],
-              ['t', 'uruguay'],
-              ...extra,
-            ],
-            createdAt: now + dt);
+    Event article(
+      NostrKeys who,
+      String content,
+      int dt, {
+      String d = 'mate-amargo',
+      List<List<String>> extra = const [],
+    }) => Event.create(
+      who,
+      kind: 30023,
+      content: content,
+      tags: [
+        ['d', d],
+        ['title', 'El mate amargo'],
+        ['summary', 'Guía breve'],
+        ['published_at', '$now'],
+        ['t', 'mate'],
+        ['t', 'uruguay'],
+        ...extra,
+      ],
+      createdAt: now + dt,
+    );
 
     final v1 = article(ana, '# Mate\n\nPrimera versión.', 0);
     expect((await publish(cAna, v1))[2], isTrue);
@@ -69,24 +75,30 @@ void main() {
     expect((await publish(await rt.connect(), fromBeto))[2], isTrue);
 
     // Ana's 30024 draft with another d.
-    final draft = Event.create(ana,
-        kind: 30024,
-        content: 'contenido-cifrado-por-el-cliente',
-        tags: [
-          ['d', 'borrador-mate'],
-          ['title', 'Borrador'],
-        ],
-        createdAt: now + 12);
+    final draft = Event.create(
+      ana,
+      kind: 30024,
+      content: 'contenido-cifrado-por-el-cliente',
+      tags: [
+        ['d', 'borrador-mate'],
+        ['title', 'Borrador'],
+      ],
+      createdAt: now + 12,
+    );
     expect((await publish(cAna, draft))[2], isTrue);
 
     var r = await reqUntilEose(reader, 'q-d', {
       'kinds': [30023],
-      '#d': ['mate-amargo']
+      '#d': ['mate-amargo'],
     });
-    print('#d=mate-amargo: '
-        '${r.events.map((e) => e['content']).toList()}');
-    expect(r.events.map((e) => e['id']).toSet(), {v2.id, fromBeto.id},
-        reason: 'only Ana last version and Beto one');
+    print(
+      '#d=mate-amargo: '
+      '${r.events.map((e) => e['content']).toList()}',
+    );
+    expect(r.events.map((e) => e['id']).toSet(), {
+      v2.id,
+      fromBeto.id,
+    }, reason: 'only Ana last version and Beto one');
     final current = r.events.firstWhere((e) => e['id'] == v2.id);
     expect(current['tags'], contains(equals(['title', 'El mate amargo'])));
     expect(current['tags'], contains(equals(['published_at', '$now'])));
@@ -94,47 +106,65 @@ void main() {
     r = await reqUntilEose(reader, 'q-autora', {
       'kinds': [30023],
       'authors': [ana.publicKey],
-      '#t': ['uruguay']
+      '#t': ['uruguay'],
     });
     expect(r.events.map((e) => e['id']), [v2.id]);
 
     r = await reqUntilEose(reader, 'q-borrador', {
       'kinds': [30024],
-      '#d': ['borrador-mate']
+      '#d': ['borrador-mate'],
     });
     expect(r.events.map((e) => e['id']), [draft.id]);
 
     final brokenOnes = <Event>[
       Event.create(ana, kind: 30023, content: '# Sin d', createdAt: now + 20),
-      Event.create(ana,
-          kind: 30023,
-          content: '# Dos d',
-          tags: [
-            ['d', 'uno'],
-            ['d', 'dos'],
-          ],
-          createdAt: now + 21),
-      article(ana, '# Fecha rota', 22, d: 'fecha', extra: [
-        ['published_at', 'ayer']
-      ]),
-      article(ana, '# Imagen rota', 23, d: 'imagen', extra: [
-        ['image', 'ftp://ejemplo.test/x.png']
-      ]),
-      Event.create(ana,
-          kind: 30023,
-          content: '# Tema vacío',
-          tags: [
-            ['d', 'tema'],
-            ['t', ''],
-          ],
-          createdAt: now + 24),
-      Event.create(ana,
-          kind: 30024,
-          content: '   ',
-          tags: [
-            ['d', 'vacio']
-          ],
-          createdAt: now + 25),
+      Event.create(
+        ana,
+        kind: 30023,
+        content: '# Dos d',
+        tags: [
+          ['d', 'uno'],
+          ['d', 'dos'],
+        ],
+        createdAt: now + 21,
+      ),
+      article(
+        ana,
+        '# Fecha rota',
+        22,
+        d: 'fecha',
+        extra: [
+          ['published_at', 'ayer'],
+        ],
+      ),
+      article(
+        ana,
+        '# Imagen rota',
+        23,
+        d: 'imagen',
+        extra: [
+          ['image', 'ftp://ejemplo.test/x.png'],
+        ],
+      ),
+      Event.create(
+        ana,
+        kind: 30023,
+        content: '# Tema vacío',
+        tags: [
+          ['d', 'tema'],
+          ['t', ''],
+        ],
+        createdAt: now + 24,
+      ),
+      Event.create(
+        ana,
+        kind: 30024,
+        content: '   ',
+        tags: [
+          ['d', 'vacio'],
+        ],
+        createdAt: now + 25,
+      ),
     ];
     // Duplicate published_at is also a rejection: the helper already sets one.
     for (final broken in brokenOnes) {

@@ -34,30 +34,42 @@ void main() {
   // A follow list: Alice with a relay hint and a
   // petname, Bob with neither, and the legacy relay
   // map in `content`.
-  final list = Event.create(me,
-      kind: 3,
-      content: jsonEncode({
-        'wss://relay.example.com': {'read': true, 'write': true},
-      }),
-      createdAt: now,
-      tags: [
-        ['p', alice.publicKey, 'wss://relay.example.com', 'alice'],
-        ['p', bob.publicKey],
-      ]);
+  final list = Event.create(
+    me,
+    kind: 3,
+    content: jsonEncode({
+      'wss://relay.example.com': {'read': true, 'write': true},
+    }),
+    createdAt: now,
+    tags: [
+      ['p', alice.publicKey, 'wss://relay.example.com', 'alice'],
+      ['p', bob.publicKey],
+    ],
+  );
   print('follow list valid: ${invalidContactsReason(list) == null}');
 
   // The same pubkey twice is not a valid list.
-  final repeated =
-      Event.create(me, kind: 3, content: '', createdAt: now + 1, tags: [
-    ['p', alice.publicKey],
-    ['p', alice.publicKey],
-  ]);
+  final repeated = Event.create(
+    me,
+    kind: 3,
+    content: '',
+    createdAt: now + 1,
+    tags: [
+      ['p', alice.publicKey],
+      ['p', alice.publicKey],
+    ],
+  );
   print('repeated pubkey rejected: ${invalidContactsReason(repeated)}');
 
   // A relay hint must be a ws/wss URL.
-  final badHint =
-      Event.create(me, kind: 3, content: '', createdAt: now + 2, tags: [
-    ['p', bob.publicKey, 'https://relay.example.com'],
-  ]);
+  final badHint = Event.create(
+    me,
+    kind: 3,
+    content: '',
+    createdAt: now + 2,
+    tags: [
+      ['p', bob.publicKey, 'https://relay.example.com'],
+    ],
+  );
   print('https relay hint rejected: ${invalidContactsReason(badHint)}');
 }

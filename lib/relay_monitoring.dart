@@ -96,10 +96,12 @@ String? _reason30166(Event event) {
       final bad = switch (name) {
         'T' => t.length != 2 || !_pascal.hasMatch(v),
         'N' => t.length != 2 || !_intIn(v, 0, 99999),
-        'R' => t.length != 2 ||
-            !_requirements.contains(v.startsWith('!') ? v.substring(1) : v),
-        'k' => t.length != 2 ||
-            !_intIn(v.startsWith('!') ? v.substring(1) : v, 0, 65535),
+        'R' =>
+          t.length != 2 ||
+              !_requirements.contains(v.startsWith('!') ? v.substring(1) : v),
+        'k' =>
+          t.length != 2 ||
+              !_intIn(v.startsWith('!') ? v.substring(1) : v, 0, 65535),
         'g' => t.length != 2 || !_geohash.hasMatch(v),
         't' => t.length != 2 || v.contains(RegExp(r'\s')),
         _ => false, // l: language + optional namespace

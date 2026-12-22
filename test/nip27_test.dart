@@ -1,12 +1,12 @@
-/// NIP-27: `nostr:` references in text (spec example:
-/// `hello nostr:nprofile1…` with `p` tag), extraction with
-/// attached punctuation, suggested `p`/`q` tags without repeats,
-/// replacement for the reading client and what is not a reference
-/// (bare code without `nostr:`, tampered checksum, `nsec`, attached
-/// letter). Over WebSocket: note mentioning with tags live and
-/// by `#p`, `nevent` quote by `#q`, mention without tags (valid, does not
-/// notify), invalid mention as free text and 30023
-/// article with mention. NIP-11 declares 27 (not 65/66).
+// NIP-27: `nostr:` references in text (spec example:
+// `hello nostr:nprofile1…` with `p` tag), extraction with
+// attached punctuation, suggested `p`/`q` tags without repeats,
+// replacement for the reading client and what is not a reference
+// (bare code without `nostr:`, tampered checksum, `nsec`, attached
+// letter). Over WebSocket: note mentioning with tags live and
+// by `#p`, `nevent` quote by `#q`, mention without tags (valid, does not
+// notify), invalid mention as free text and 30023
+// article with mention. NIP-11 declares 27 (not 65/66).
 import 'package:ndart/keys.dart';
 import 'package:ndart/event.dart';
 import 'package:ndart/nip19.dart';
@@ -25,17 +25,19 @@ void main() {
   test('spec example and extraction', () {
     // The referencia/nips/27.md example: mattn nprofile with
     // its p tag.
-    const text = 'hello '
+    const text =
+        'hello '
         'nostr:nprofile1qqszclxx9f5haga8sfjjrulaxncvkfekj097t6f3pu65f86rvg49ehqj6f9dh';
     final refs = extractReferences(text);
     expect(refs, hasLength(1));
     expect(refs.single.entity.type, 'nprofile');
-    expect(refs.single.entity.special,
-        '2c7cc62a697ea3a7826521f3fd34f0cb273693cbe5e9310f35449f43622a5cdc');
     expect(
-        text.substring(refs.single.start, refs.single.end), refs.single.uri);
+      refs.single.entity.special,
+      '2c7cc62a697ea3a7826521f3fd34f0cb273693cbe5e9310f35449f43622a5cdc',
+    );
+    expect(text.substring(refs.single.start, refs.single.end), refs.single.uri);
     expect(tagsForReferences(text), [
-      ['p', refs.single.entity.special]
+      ['p', refs.single.entity.special],
     ]);
 
     // Attached punctuation and parentheses do not enter the URI; two
@@ -43,23 +45,29 @@ void main() {
     final withPoints = 'hola (${uriNpub(pub)}), y otra vez ${uriNpub(pub)}.';
     expect(extractReferences(withPoints), hasLength(2));
     expect(tagsForReferences(withPoints), [
-      ['p', pub]
+      ['p', pub],
     ]);
     expect(
-        replaceReferences(
-            withPoints, (r) => '@${r.entity.special.substring(0, 4)}'),
-        'hola (@3bf0), y otra vez @3bf0.');
+      replaceReferences(
+        withPoints,
+        (r) => '@${r.entity.special.substring(0, 4)}',
+      ),
+      'hola (@3bf0), y otra vez @3bf0.',
+    );
 
     // Quotes: bare note, nevent with relay+author, naddr as
     // q coordinate, nrelay without tag.
-    final quote = 'mirá ${uriNote(other)} y '
-        '${uriNevent(pub, relays: [
-              'wss://r.x.com'
-            ], authorHex: other, kind: 1)} '
+    final quote =
+        'mirá ${uriNote(other)} y '
+        '${uriNevent(pub, relays: ['wss://r.x.com'], authorHex: other, kind: 1)} '
         'y ${uriNaddr('mi-articulo', pub, 30023)} y '
         '${uriNostr(encodeNrelay('wss://r.x.com'))}';
-    expect(extractReferences(quote).map((r) => r.entity.type),
-        ['note', 'nevent', 'naddr', 'nrelay']);
+    expect(extractReferences(quote).map((r) => r.entity.type), [
+      'note',
+      'nevent',
+      'naddr',
+      'nrelay',
+    ]);
     expect(tagsForReferences(quote), [
       ['q', other],
       ['q', pub, 'wss://r.x.com', other],
@@ -98,62 +106,70 @@ void main() {
       'REQ',
       'vivo',
       {
-        'kinds': [1]
-      }
+        'kinds': [1],
+      },
     ]);
     expect((await reader.next())[0], 'EOSE');
 
     // Mention with suggested tags: live and by #p.
     final textMention = 'hola ${uriNprofile(mentioned.publicKey)} !';
-    final mention = Event.create(author,
-        kind: 1,
-        content: textMention,
-        tags: tagsForReferences(textMention),
-        createdAt: now);
+    final mention = Event.create(
+      author,
+      kind: 1,
+      content: textMention,
+      tags: tagsForReferences(textMention),
+      createdAt: now,
+    );
     expect((await publish(cAuthor, mention))[2], isTrue);
     var m = await reader.next();
     expect(m[2]['id'], mention.id);
     expect(m[2]['tags'], [
-      ['p', mentioned.publicKey]
+      ['p', mentioned.publicKey],
     ]);
     var r = await reqUntilEose(reader, 'por-p', {
-      '#p': [mentioned.publicKey]
+      '#p': [mentioned.publicKey],
     });
     expect(r.events.map((e) => e['id']), [mention.id]);
 
     // Quote to the previous note with q: served by #q.
     final textQuote =
         'esto ${uriNevent(mention.id, authorHex: author.publicKey, kind: 1)}';
-    final quote = Event.create(mentioned,
-        kind: 1,
-        content: textQuote,
-        tags: tagsForReferences(textQuote),
-        createdAt: now + 1);
+    final quote = Event.create(
+      mentioned,
+      kind: 1,
+      content: textQuote,
+      tags: tagsForReferences(textQuote),
+      createdAt: now + 1,
+    );
     expect((await publish(cAuthor, quote))[2], isTrue);
     expect((await reader.next())[2]['id'], quote.id);
     r = await reqUntilEose(reader, 'por-q', {
-      '#q': [mention.id]
+      '#q': [mention.id],
     });
     expect(r.events.map((e) => e['id']), [quote.id]);
 
     // Mention without tags: still valid, but does not notify (#p does not
     // bring it) — the spec leaves it to the client.
-    final withoutTags = Event.create(author,
-        kind: 1,
-        content: 'sin avisar ${uriNpub(mentioned.publicKey)}',
-        createdAt: now + 2);
+    final withoutTags = Event.create(
+      author,
+      kind: 1,
+      content: 'sin avisar ${uriNpub(mentioned.publicKey)}',
+      createdAt: now + 2,
+    );
     expect((await publish(cAuthor, withoutTags))[2], isTrue);
     expect((await reader.next())[2]['id'], withoutTags.id);
     r = await reqUntilEose(reader, 'por-p-2', {
-      '#p': [mentioned.publicKey]
+      '#p': [mentioned.publicKey],
     });
     expect(r.events.map((e) => e['id']), [mention.id]);
 
     // Invalid mention: free text, gets in and is stored as is.
-    final invalid = Event.create(author,
-        kind: 1,
-        content: 'esto nostr:npub1ejemplo no es mención',
-        createdAt: now + 3);
+    final invalid = Event.create(
+      author,
+      kind: 1,
+      content: 'esto nostr:npub1ejemplo no es mención',
+      createdAt: now + 3,
+    );
     expect((await publish(cAuthor, invalid))[2], isTrue);
     m = await reader.next();
     expect(m[2]['content'], invalid.content);
@@ -161,18 +177,20 @@ void main() {
 
     // Also in a 30023 article (readable content, spec).
     final textArticle = 'gracias ${uriNpub(mentioned.publicKey)}';
-    final article = Event.create(author,
-        kind: 30023,
-        content: textArticle,
-        tags: [
-          ['d', 'con-mencion'],
-          ...tagsForReferences(textArticle),
-        ],
-        createdAt: now + 4);
+    final article = Event.create(
+      author,
+      kind: 30023,
+      content: textArticle,
+      tags: [
+        ['d', 'con-mencion'],
+        ...tagsForReferences(textArticle),
+      ],
+      createdAt: now + 4,
+    );
     expect((await publish(cAuthor, article))[2], isTrue);
     r = await reqUntilEose(reader, 'articulo', {
       'kinds': [30023],
-      '#p': [mentioned.publicKey]
+      '#p': [mentioned.publicKey],
     });
     expect(r.events.map((e) => e['id']), [article.id]);
 

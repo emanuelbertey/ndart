@@ -41,8 +41,10 @@ void main() {
   );
   // Null means well formed (or not a NIP-75 kind).
   print('zap goal event id: ${valid.id}');
-  print('valid event rejected for: '
-      '${invalidZapTargetReason(valid)}');
+  print(
+    'valid event rejected for: '
+    '${invalidZapTargetReason(valid)}',
+  );
 
   final invalid = Event.create(
     author,
@@ -53,6 +55,8 @@ void main() {
       // No `relays` tag: nobody could tally the zaps.
     ],
   );
-  print('invalid event rejected for: '
-      '${invalidZapTargetReason(invalid)}');
+  print(
+    'invalid event rejected for: '
+    '${invalidZapTargetReason(invalid)}',
+  );
 }

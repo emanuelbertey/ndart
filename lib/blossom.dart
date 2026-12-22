@@ -57,22 +57,28 @@ String? invalidBlossomReason(Event event) {
   if (event.kind != 10063) return null;
   final servers = [
     for (final t in event.tags)
-      if (t.isNotEmpty && t[0] == 'server') t
+      if (t.isNotEmpty && t[0] == 'server') t,
   ];
   if (servers.isEmpty) {
-    return _invalid('lista Blossom 10063 exige al menos '
-        'un tag server');
+    return _invalid(
+      'lista Blossom 10063 exige al menos '
+      'un tag server',
+    );
   }
   final seen = <String>{};
   for (final tag in servers) {
     if (tag.length != 2) {
-      return _invalid('tag server debe ser '
-          '["server", "<URL http(s) del servidor>"]');
+      return _invalid(
+        'tag server debe ser '
+        '["server", "<URL http(s) del servidor>"]',
+      );
     }
     final base = _normalizedBase(tag[1]);
     if (base == null) {
-      return _invalid('tag server no es URL base http(s) '
-          'de servidor Blossom: ${tag[1]}');
+      return _invalid(
+        'tag server no es URL base http(s) '
+        'de servidor Blossom: ${tag[1]}',
+      );
     }
     if (!seen.add(base)) {
       return _invalid('servidor Blossom repetido: ${tag[1]}');
@@ -87,7 +93,7 @@ List<String> blossomServers(Event event) => event.kind != 10063
     ? const []
     : [
         for (final t in event.tags)
-          if (t.length == 2 && t[0] == 'server') t[1]
+          if (t.length == 2 && t[0] == 'server') t[1],
       ];
 
 /// The sha256 of a blob URL: the last occurrence of 64

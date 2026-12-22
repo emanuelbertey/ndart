@@ -40,7 +40,11 @@ Uint8List _poly1305(List<int> key32, List<int> data) {
 }
 
 Uint8List _tag(
-    List<int> key, List<int> nonce24, List<int> ciphertext, List<int> aad) {
+  List<int> key,
+  List<int> nonce24,
+  List<int> ciphertext,
+  List<int> aad,
+) {
   final subkey = hchacha20(key, nonce24.sublist(0, 16));
   final nonce12 = [0, 0, 0, 0, ...nonce24.sublist(16)];
   final polyKey = chacha20(subkey, nonce12, List.filled(32, 0));
@@ -77,11 +81,17 @@ Uint8List _tag(
 /// Poly1305 tag. Throws [ArgumentError] on a wrong key or
 /// nonce length.
 Uint8List encryptXChaCha20Poly1305(
-    List<int> key, List<int> nonce24, List<int> plaintext, List<int> aad) {
+  List<int> key,
+  List<int> nonce24,
+  List<int> plaintext,
+  List<int> aad,
+) {
   final (subkey, nonce12) = _subkeyAndNonce(key, nonce24);
   final ciphertext = chacha20(subkey, nonce12, plaintext, initialCounter: 1);
-  return Uint8List.fromList(
-      [...ciphertext, ..._tag(key, nonce24, ciphertext, aad)]);
+  return Uint8List.fromList([
+    ...ciphertext,
+    ..._tag(key, nonce24, ciphertext, aad),
+  ]);
 }
 
 /// Decrypts [ciphertextAndTag] (ciphertext followed by its
@@ -90,8 +100,12 @@ Uint8List encryptXChaCha20Poly1305(
 /// [FormatException] if the tag is missing or does not
 /// match (wrong password or tampered data), without
 /// returning any partial plaintext.
-Uint8List decryptXChaCha20Poly1305(List<int> key, List<int> nonce24,
-    List<int> ciphertextAndTag, List<int> aad) {
+Uint8List decryptXChaCha20Poly1305(
+  List<int> key,
+  List<int> nonce24,
+  List<int> ciphertextAndTag,
+  List<int> aad,
+) {
   if (ciphertextAndTag.length < 16) {
     throw const FormatException('XChaCha20-Poly1305: falta el tag');
   }
@@ -104,8 +118,9 @@ Uint8List decryptXChaCha20Poly1305(List<int> key, List<int> nonce24,
   }
   if (difference != 0) {
     throw const FormatException(
-        'XChaCha20-Poly1305: tag inválido (contraseña incorrecta '
-        'o data tocados)');
+      'XChaCha20-Poly1305: tag inválido (contraseña incorrecta '
+      'o data tocados)',
+    );
   }
   final (subkey, nonce12) = _subkeyAndNonce(key, nonce24);
   return chacha20(subkey, nonce12, ciphertext, initialCounter: 1);

@@ -28,37 +28,43 @@ void main() {
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   // A general status that expires in one hour.
-  final general = Event.create(ana,
-      kind: 30315,
-      content: 'Working on ndart',
-      createdAt: now,
-      tags: [
-        ['d', 'general'],
-        ['expiration', '${now + 3600}'],
-      ]);
+  final general = Event.create(
+    ana,
+    kind: 30315,
+    content: 'Working on ndart',
+    createdAt: now,
+    tags: [
+      ['d', 'general'],
+      ['expiration', '${now + 3600}'],
+    ],
+  );
   print('general valid: ${invalidStateReason(general) == null}');
 
   // A music status with its single `r` link.
-  final music = Event.create(ana,
-      kind: 30315,
-      content: 'Listening to something',
-      createdAt: now + 10,
-      tags: [
-        ['d', 'music'],
-        ['r', 'spotify:search:something'],
-      ]);
+  final music = Event.create(
+    ana,
+    kind: 30315,
+    content: 'Listening to something',
+    createdAt: now + 10,
+    tags: [
+      ['d', 'music'],
+      ['r', 'spotify:search:something'],
+    ],
+  );
   print('music valid: ${invalidStateReason(music) == null}');
 
   // Only one link is allowed, so the relay rejects this
   // status instead of storing it.
-  final broken = Event.create(ana,
-      kind: 30315,
-      content: 'Two links',
-      createdAt: now + 20,
-      tags: [
-        ['d', 'general'],
-        ['r', 'https://example.com'],
-        ['p', ana.publicKey],
-      ]);
+  final broken = Event.create(
+    ana,
+    kind: 30315,
+    content: 'Two links',
+    createdAt: now + 20,
+    tags: [
+      ['d', 'general'],
+      ['r', 'https://example.com'],
+      ['p', ana.publicKey],
+    ],
+  );
   print('two links: ${invalidStateReason(broken)}');
 }

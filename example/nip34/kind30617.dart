@@ -57,13 +57,19 @@ void main() {
     ],
   );
 
-  print('kind: ${announcement.kind}, git kind: '
-      '${isKindGit(announcement.kind)}');
+  print(
+    'kind: ${announcement.kind}, git kind: '
+    '${isKindGit(announcement.kind)}',
+  );
   print('git kinds: ${kindsGit.toList()..sort()}');
-  print('coordinate other events reference: '
-      '30617:${ana.publicKey}:my-repo');
-  print('relay shape check: '
-      '${invalidGitReason(announcement) ?? 'valid'}');
+  print(
+    'coordinate other events reference: '
+    '30617:${ana.publicKey}:my-repo',
+  );
+  print(
+    'relay shape check: '
+    '${invalidGitReason(announcement) ?? 'valid'}',
+  );
 
   // The same announcement without the `d` tag is rejected:
   // without it the repository has no stable identity.

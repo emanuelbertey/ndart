@@ -76,16 +76,21 @@ void main() {
   // With the permission remembered, the Content Resolver
   // answers in the background; without a record it returns
   // null and the client falls back to the Intent.
-  print('content resolver before remembering: '
-      '${signer.serveContentResolver(signNote)}');
-  signer.rememberedPermissions
-      .add(Nip55Permission(Nip55Method.signEvent, kind: 1));
+  print(
+    'content resolver before remembering: '
+    '${signer.serveContentResolver(signNote)}',
+  );
+  signer.rememberedPermissions.add(
+    Nip55Permission(Nip55Method.signEvent, kind: 1),
+  );
   final columns = signer.serveContentResolver(signNote);
   // BIP-340 signatures use fresh auxiliary randomness, so
   // compare the event id, which is the same either way.
   final columnsEvent = jsonDecode(columns!['event']!) as Map<String, dynamic>;
-  print('content resolver event id matches: '
-      '${columnsEvent['id'] == event['id']}');
+  print(
+    'content resolver event id matches: '
+    '${columnsEvent['id'] == event['id']}',
+  );
 
   // A user rejection is `rejected` with RESULT_OK, not a
   // signer failure; a different resultCode would be one.

@@ -27,9 +27,9 @@ final _spdx = RegExp(r'^[A-Za-z0-9][A-Za-z0-9.+-]*$');
 final _repoCoordinate = RegExp(r'^30617:([0-9a-f]{64}):(.+)$', dotAll: true);
 
 List<List<String>> _tags(Event event, String name) => [
-      for (final t in event.tags)
-        if (t.isNotEmpty && t[0] == name) t
-    ];
+  for (final t in event.tags)
+    if (t.isNotEmpty && t[0] == name) t,
+];
 
 bool _urlWithHost(String value, Set<String> schemes) {
   if (_control.hasMatch(value) || value.contains(' ')) return false;
@@ -56,8 +56,9 @@ bool _urlWithHost(String value, Set<String> schemes) {
       _control.hasMatch(tags.single[1])) {
     return (
       value: null,
-      reason: 'invalid: tag $name debe ser único y no vacío '
-          '($description) (NIP-C0)'
+      reason:
+          'invalid: tag $name debe ser único y no vacío '
+          '($description) (NIP-C0)',
     );
   }
   return (value: tags.single[1], reason: null);

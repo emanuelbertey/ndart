@@ -77,9 +77,9 @@ String? invalidLiveReason(Event event) {
     return null;
   }
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
   String invalid(String detail) => 'invalid: $detail (NIP-53)';
 
   // Single non-empty text tag; returns the reason or null.
@@ -109,8 +109,10 @@ String? invalidLiveReason(Event event) {
     if (a.length < 2 ||
         a.length > 4 ||
         !_isValidCoordinate(a[1], kinds ?? _activityKinds)) {
-      return invalid('tag a debe ser coordenada '
-          '30311/30312/30313:<pubkey hex64>:<d>');
+      return invalid(
+        'tag a debe ser coordenada '
+        '30311/30312/30313:<pubkey hex64>:<d>',
+      );
     }
     if (a.length >= 3 && !_isValidRelay(a[2])) {
       return invalid('relay hint del tag a no es ws(s)');
@@ -133,8 +135,10 @@ String? invalidLiveReason(Event event) {
           tag.length > 3 ||
           !_hex64.hasMatch(tag[1]) ||
           (tag.length == 3 && !_isValidRelay(tag[2]))) {
-        return invalid('mención p de chat en vivo debe ser '
-            'pubkey hex64 con relay hint opcional');
+        return invalid(
+          'mención p de chat en vivo debe ser '
+          'pubkey hex64 con relay hint opcional',
+        );
       }
     }
     for (final tag in tags('e')) {
@@ -142,8 +146,10 @@ String? invalidLiveReason(Event event) {
           tag.length > 4 ||
           !_hex64.hasMatch(tag[1]) ||
           (tag.length >= 3 && !_isValidRelay(tag[2]))) {
-        return invalid('respuesta e de chat en vivo debe ser '
-            'id hex64 con relay hint opcional');
+        return invalid(
+          'respuesta e de chat en vivo debe ser '
+          'id hex64 con relay hint opcional',
+        );
       }
     }
     return null;
@@ -158,8 +164,10 @@ String? invalidLiveReason(Event event) {
           (found.isNotEmpty &&
               (found.single.length != 2 ||
                   (found.single[1] != '0' && found.single[1] != '1')))) {
-        return invalid('bandera $name de presencia debe ser '
-            'un solo tag 0/1');
+        return invalid(
+          'bandera $name de presencia debe ser '
+          'un solo tag 0/1',
+        );
       }
     }
     return null;
@@ -168,8 +176,10 @@ String? invalidLiveReason(Event event) {
   // Addressable kinds 30311/30312/30313.
   final ds = tags('d');
   if (ds.length != 1 || ds.single.length != 2 || ds.single[1].isEmpty) {
-    return invalid('actividad en vivo exige exactamente un '
-        'tag d no vacío');
+    return invalid(
+      'actividad en vivo exige exactamente un '
+      'tag d no vacío',
+    );
   }
   for (final name in ['title', 'summary', 'room']) {
     final reason = singleText(name);
@@ -180,14 +190,15 @@ String? invalidLiveReason(Event event) {
     'streaming',
     'recording',
     'service',
-    'endpoint'
+    'endpoint',
   ]) {
     final reason = singleText(name);
     if (reason != null) return reason;
     final found = tags(name);
     if (found.isEmpty) continue;
-    final schemes =
-        name == 'image' ? {'http', 'https'} : {'http', 'https', 'ws', 'wss'};
+    final schemes = name == 'image'
+        ? {'http', 'https'}
+        : {'http', 'https', 'ws', 'wss'};
     if (!_urlWithHost(found.single[1], schemes)) {
       return invalid('tag $name no es URL válida con host');
     }
@@ -201,8 +212,10 @@ String? invalidLiveReason(Event event) {
     final found = tags(name);
     if (found.isEmpty) continue;
     if (!_integer.hasMatch(found.single[1])) {
-      return invalid('tag $name debe ser timestamp unix '
-          'en segundos');
+      return invalid(
+        'tag $name debe ser timestamp unix '
+        'en segundos',
+      );
     }
     final value = int.parse(found.single[1]);
     if (name == 'starts') {
@@ -223,8 +236,10 @@ String? invalidLiveReason(Event event) {
         ? {'planned', 'live', 'ended'}
         : {'planned', 'live', 'ended', 'open', 'closed'};
     if (!validValues.contains(status.single[1])) {
-      return invalid('status de actividad en vivo no válido: '
-          '${status.single[1]}');
+      return invalid(
+        'status de actividad en vivo no válido: '
+        '${status.single[1]}',
+      );
     }
   }
 
@@ -246,8 +261,10 @@ String? invalidLiveReason(Event event) {
     }
   }
   if (current != null && total != null && current > total) {
-    return invalid('current_participants supera a '
-        'total_participants');
+    return invalid(
+      'current_participants supera a '
+      'total_participants',
+    );
   }
 
   final relaysTags = tags('relays');
@@ -259,8 +276,10 @@ String? invalidLiveReason(Event event) {
     if (relays.isEmpty ||
         relays.any((r) => !_urlWithHost(r, {'ws', 'wss'})) ||
         relays.toSet().length != relays.length) {
-      return invalid('tag relays debe listar relays ws(s) '
-          'sin repetir');
+      return invalid(
+        'tag relays debe listar relays ws(s) '
+        'sin repetir',
+      );
     }
   }
 
@@ -282,13 +301,17 @@ String? invalidLiveReason(Event event) {
         !_isValidRelay(tag[2]) ||
         tag[3].trim().isEmpty ||
         (tag.length == 5 && !_hex128.hasMatch(tag[4]))) {
-      return invalid('participante p debe ser pubkey hex64, '
-          'relay hint vacío o ws(s), rol no vacío y prueba '
-          'opcional firma hex128');
+      return invalid(
+        'participante p debe ser pubkey hex64, '
+        'relay hint vacío o ws(s), rol no vacío y prueba '
+        'opcional firma hex128',
+      );
     }
     if (!participants.add(tag[1])) {
-      return invalid('participante p repetido en actividad '
-          'en vivo');
+      return invalid(
+        'participante p repetido en actividad '
+        'en vivo',
+      );
     }
   }
 
@@ -296,5 +319,7 @@ String? invalidLiveReason(Event event) {
   // carries `a`; on 30311/30312 a present `a` must also
   // point at an activity in coordinate shape.
   return activityTag(
-      required: false, kinds: event.kind == 30313 ? {30312} : null);
+    required: false,
+    kinds: event.kind == 30313 ? {30312} : null,
+  );
 }

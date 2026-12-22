@@ -20,14 +20,14 @@ import 'package:test/test.dart';
 String hexOf(String s) => sha256.convert(utf8.encode(s)).toString();
 
 Event ev(String name, String author, int kind, int createdAt) => Event(
-      id: hexOf(name),
-      pubkey: hexOf(author),
-      createdAt: createdAt,
-      kind: kind,
-      tags: const [],
-      content: 'content $name',
-      sig: hexOf('sig-$name') + hexOf('sig2-$name'),
-    );
+  id: hexOf(name),
+  pubkey: hexOf(author),
+  createdAt: createdAt,
+  kind: kind,
+  tags: const [],
+  content: 'content $name',
+  sig: hexOf('sig-$name') + hexOf('sig2-$name'),
+);
 
 void main() {
   test('large-limit records: exact oldest-first, fit and over', () async {
@@ -59,9 +59,9 @@ void main() {
     });
     final authors = [for (var a = 0; a < 20; a++) hexOf('author-$a')];
     Filter notes() => Filter({
-          'authors': authors,
-          'kinds': [1]
-        });
+      'authors': authors,
+      'kinds': [1],
+    });
 
     // Fits whole under a large limit: unordered fetch,
     // Dart sort, exact list.
@@ -79,29 +79,35 @@ void main() {
     // invisible unauthenticated, visible to its author.
     final withDm = Filter({
       'authors': authors,
-      'kinds': [1, 4]
+      'kinds': [1, 4],
     });
     expect(store.records(withDm, limit: 1000), expected);
-    final own =
-        store.records(withDm, limit: 1000, authenticated: {hexOf('author-0')});
+    final own = store.records(
+      withDm,
+      limit: 1000,
+      authenticated: {hexOf('author-0')},
+    );
     expect(own.length, 705);
     expect(own.sublist(0, 700), expected);
-    expect(own.sublist(700).map((r) => r.$2),
-        [for (var i = 0; i < 5; i++) hexOf('dm-$i')]);
+    expect(own.sublist(700).map((r) => r.$2), [
+      for (var i = 0; i < 5; i++) hexOf('dm-$i'),
+    ]);
 
     // An id that is not 64 chars (only reachable by saving
     // without event validation) cannot be sliced out of
     // the group_concat fetch: the row-stepping fallback
     // still answers the exact list, fitting and over.
-    store.save(Event(
-      id: 'short-id',
-      pubkey: hexOf('author-0'),
-      createdAt: now - 20000,
-      kind: 1,
-      tags: const [],
-      content: 'short',
-      sig: hexOf('sig-short') + hexOf('sig2-short'),
-    ));
+    store.save(
+      Event(
+        id: 'short-id',
+        pubkey: hexOf('author-0'),
+        createdAt: now - 20000,
+        kind: 1,
+        tags: const [],
+        content: 'short',
+        sig: hexOf('sig-short') + hexOf('sig2-short'),
+      ),
+    );
     final withShort = [(now - 20000, 'short-id'), ...expected];
     expect(store.records(notes(), limit: 1000), withShort);
     expect(store.records(notes(), limit: 600), withShort.sublist(0, 600));
@@ -131,22 +137,26 @@ void main() {
     });
     final authors = [for (var a = 0; a < 30; a++) hexOf('big-author-$a')];
     expect(
-        store.records(
-            Filter({
-              'authors': authors,
-              'kinds': [1]
-            }),
-            limit: 10000),
-        expected);
+      store.records(
+        Filter({
+          'authors': authors,
+          'kinds': [1],
+        }),
+        limit: 10000,
+      ),
+      expected,
+    );
     // No authors: the kind walk is newest first, the
     // monotonic path, same exact list.
     expect(
-        store.records(
-            Filter({
-              'kinds': [1]
-            }),
-            limit: 10000),
-        expected);
+      store.records(
+        Filter({
+          'kinds': [1],
+        }),
+        limit: 10000,
+      ),
+      expected,
+    );
 
     // A negative created_at (only reachable by saving
     // without event validation) does not scan as a plain
@@ -154,11 +164,13 @@ void main() {
     store.save(ev('negative', 'big-author-0', 1, -5));
     final withNegative = [(-5, hexOf('negative')), ...expected];
     expect(
-        store.records(
-            Filter({
-              'kinds': [1]
-            }),
-            limit: 10000),
-        withNegative);
+      store.records(
+        Filter({
+          'kinds': [1],
+        }),
+        limit: 10000,
+      ),
+      withNegative,
+    );
   });
 }

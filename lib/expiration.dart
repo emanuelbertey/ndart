@@ -35,7 +35,9 @@ class Expiration {
       final value = t.length >= 2 ? int.tryParse(t[1]) : null;
       if (value == null || value < 0) {
         return const Expiration(
-            null, 'invalid: tag expiration mal formado (NIP-40)');
+          null,
+          'invalid: tag expiration mal formado (NIP-40)',
+        );
       }
       if (earliest == null || value < earliest) earliest = value;
     }

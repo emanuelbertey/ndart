@@ -37,7 +37,8 @@ Uint8List mnemonicToEntropy(String mnemonic) {
   final words = mnemonic.split(' ');
   if (!const {12, 15, 18, 21, 24}.contains(words.length)) {
     throw FormatException(
-        'frase mnemónica: 12/15/18/21/24 palabras, van ${words.length}');
+      'frase mnemónica: 12/15/18/21/24 palabras, van ${words.length}',
+    );
   }
   var bits = BigInt.zero;
   for (final word in words) {
@@ -81,8 +82,10 @@ String entropyToMnemonic(List<int> entropy) {
 /// validates words and checksum first.
 Uint8List bip39Seed(String mnemonic, {String passphrase = ''}) {
   final key = utf8.encode(mnemonic);
-  var u = Hmac(sha512, key)
-      .convert([...utf8.encode('mnemonic$passphrase'), 0, 0, 0, 1]).bytes;
+  var u = Hmac(
+    sha512,
+    key,
+  ).convert([...utf8.encode('mnemonic$passphrase'), 0, 0, 0, 1]).bytes;
   final output = Uint8List.fromList(u);
   for (var round = 1; round < 2048; round++) {
     u = Hmac(sha512, key).convert(u).bytes;
@@ -120,8 +123,10 @@ _Node _child(_Node parent, int index) {
 
 Uint8List _compressedPublicKey(Uint8List privateKey) {
   final point = multiply(toInt(privateKey), generator)!;
-  return Uint8List.fromList(
-      [point.$2.isOdd ? 0x03 : 0x02, ...toBytes(point.$1)]);
+  return Uint8List.fromList([
+    point.$2.isOdd ? 0x03 : 0x02,
+    ...toBytes(point.$1),
+  ]);
 }
 
 /// Nostr key for the phrase along the NIP-06 path
@@ -130,15 +135,19 @@ Uint8List _compressedPublicKey(Uint8List privateKey) {
 /// x-only public key. Note: NostrKeys.fromPrivateKey may
 /// negate the private key to make y even; the public key
 /// stays the same.
-({String privateKey, String publicKey}) deriveNip06Key(String mnemonic,
-    {int account = 0, String passphrase = ''}) {
+({String privateKey, String publicKey}) deriveNip06Key(
+  String mnemonic, {
+  int account = 0,
+  String passphrase = '',
+}) {
   if (account < 0 || account >= 0x80000000) {
     throw ArgumentError('cuenta NIP-06 fuera de rango: $account');
   }
   mnemonicToEntropy(mnemonic); // validates words and checksum
-  final master = Hmac(sha512, utf8.encode('Bitcoin seed'))
-      .convert(bip39Seed(mnemonic, passphrase: passphrase))
-      .bytes;
+  final master = Hmac(
+    sha512,
+    utf8.encode('Bitcoin seed'),
+  ).convert(bip39Seed(mnemonic, passphrase: passphrase)).bytes;
   var node = (
     privateKey: Uint8List.fromList(master.sublist(0, 32)),
     chainCode: Uint8List.fromList(master.sublist(32)),

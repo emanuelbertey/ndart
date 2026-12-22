@@ -1,4 +1,4 @@
-/// Jacobian multiplication must give the same as affine add.
+// Jacobian multiplication must give the same as affine add.
 import 'package:ndart/keys.dart';
 import 'package:ndart/curve.dart';
 import 'package:ndart/hex.dart';
@@ -9,12 +9,15 @@ void main() {
   test('1G, known 2G, nG infinity, (n-1)G = -G', () {
     expect(multiply(BigInt.one, generator), generator);
     final twoG = multiply(BigInt.two, generator)!;
-    expect(bytesToHex(toBytes(twoG.$1)),
-        'c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5');
     expect(
-        bytesToHex(toBytes(twoG.$2)),
-        '1ae168fea63dc339a3c58419466ceaee f7f632653266d0e1236431a950cfe52a'
-            .replaceAll(' ', ''));
+      bytesToHex(toBytes(twoG.$1)),
+      'c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5',
+    );
+    expect(
+      bytesToHex(toBytes(twoG.$2)),
+      '1ae168fea63dc339a3c58419466ceaee f7f632653266d0e1236431a950cfe52a'
+          .replaceAll(' ', ''),
+    );
     expect(multiply(n, generator), isNull);
     expect(multiply(BigInt.zero, generator), isNull);
     final fewerG = multiply(n - BigInt.one, generator)!;
@@ -33,17 +36,25 @@ void main() {
   test('Shamir k1·G + k2·P matches doing it separately', () {
     final point = multiply(BigInt.from(7), generator);
     for (final (k1, k2) in [(0, 0), (1, 0), (0, 5), (13, 29), (255, 128)]) {
-      final together =
-          multiplyAndAdd(BigInt.from(k1), generator, BigInt.from(k2), point);
-      final separate = add(multiply(BigInt.from(k1), generator),
-          multiply(BigInt.from(k2), point));
+      final together = multiplyAndAdd(
+        BigInt.from(k1),
+        generator,
+        BigInt.from(k2),
+        point,
+      );
+      final separate = add(
+        multiply(BigInt.from(k1), generator),
+        multiply(BigInt.from(k2), point),
+      );
       expect(together, separate, reason: 'k1=$k1 k2=$k2');
     }
     // s·G − e·P with large scalars, as in verifying.
     final s = BigInt.parse('fedcba9876543210' * 4, radix: 16);
     final e = BigInt.parse('0123456789abcdef' * 4, radix: 16);
-    expect(multiplyAndAdd(s, generator, (n - e) % n, point),
-        add(multiply(s, generator), multiply((n - e) % n, point)));
+    expect(
+      multiplyAndAdd(s, generator, (n - e) % n, point),
+      add(multiply(s, generator), multiply((n - e) % n, point)),
+    );
   });
 
   test('wNAF: window edges and split scalars', () {
@@ -55,11 +66,15 @@ void main() {
     // k·G = k1·G + k2·G with k = k1 + k2, fixed large scalars.
     final k1 = BigInt.parse('0123456789abcdef' * 4, radix: 16);
     final k2 = BigInt.parse('fedcba9876543210' * 4, radix: 16);
-    expect(multiply(k1 + k2, generator),
-        add(multiply(k1, generator), multiply(k2, generator)));
+    expect(
+      multiply(k1 + k2, generator),
+      add(multiply(k1, generator), multiply(k2, generator)),
+    );
     // Shamir with one zero scalar and with both zero.
-    expect(multiplyAndAdd(BigInt.zero, generator, k2, sevenG),
-        multiply(k2, sevenG));
+    expect(
+      multiplyAndAdd(BigInt.zero, generator, k2, sevenG),
+      multiply(k2, sevenG),
+    );
     expect(multiplyAndAdd(BigInt.zero, generator, BigInt.zero, sevenG), isNull);
   });
 
@@ -85,16 +100,21 @@ void main() {
       (BigInt.one << 255) - BigInt.from(6789),
     ];
     for (final k in scalars) {
-      expect(multiply(k, point), multiply((k * d) % n, generator),
-          reason: 'k=${k.toRadixString(16)}');
+      expect(
+        multiply(k, point),
+        multiply((k * d) % n, generator),
+        reason: 'k=${k.toRadixString(16)}',
+      );
     }
     // Another point and multiplyAndAdd s·G + e·P, as verifying.
     final d2 = BigInt.parse('0f0e0d0c0b0a0908' * 4, radix: 16);
     final point2 = multiply(d2, generator);
     final s = BigInt.parse('13579bdf02468ace' * 4, radix: 16);
     final e = BigInt.parse('2468ace013579bdf' * 4, radix: 16);
-    expect(multiplyAndAdd(s, generator, e, point2),
-        multiply((s + e * d2) % n, generator));
+    expect(
+      multiplyAndAdd(s, generator, e, point2),
+      multiply((s + e * d2) % n, generator),
+    );
     expect(multiply(e, point2), multiply((e * d2) % n, generator));
   });
 
@@ -121,8 +141,11 @@ void main() {
     ];
     for (final v in values) {
       for (var length = 0; length <= 40; length++) {
-        expect(toBytes(v, length), refBytes(v, length),
-            reason: 'v=$v length=$length');
+        expect(
+          toBytes(v, length),
+          refBytes(v, length),
+          reason: 'v=$v length=$length',
+        );
       }
     }
     for (var length = 0; length <= 40; length++) {
@@ -142,7 +165,8 @@ void main() {
     final message = hexToBytes('ab' * 32);
     final signature = keys.sign(message);
     expect(verifySignature(keys.publicKey, message, signature), isTrue);
-    final tampered = '${signature.substring(0, 127)}'
+    final tampered =
+        '${signature.substring(0, 127)}'
         '${signature[127] == '0' ? '1' : '0'}';
     expect(verifySignature(keys.publicKey, message, tampered), isFalse);
   });

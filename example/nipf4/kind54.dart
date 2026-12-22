@@ -40,8 +40,10 @@ void main() {
   );
   // Null means well formed (or not an F4 kind).
   print('episode event id: ${valid.id}');
-  print('valid event rejected for: '
-      '${invalidPodcastReason(valid)}');
+  print(
+    'valid event rejected for: '
+    '${invalidPodcastReason(valid)}',
+  );
 
   final invalid = Event.create(
     podcast,
@@ -52,6 +54,8 @@ void main() {
       // No `audio` tag: there is nothing to listen to.
     ],
   );
-  print('invalid event rejected for: '
-      '${invalidPodcastReason(invalid)}');
+  print(
+    'invalid event rejected for: '
+    '${invalidPodcastReason(invalid)}',
+  );
 }

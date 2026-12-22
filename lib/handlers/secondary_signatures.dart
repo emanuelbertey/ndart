@@ -31,7 +31,9 @@ import '../verification_pool.dart';
 /// to send; null when the pool queue is full and the EVENT
 /// must be rejected `rate-limited` without storing.
 List<Future<void>>? sendSecondarySignatures(
-    VerificationPool pool, Event event) {
+  VerificationPool pool,
+  Event event,
+) {
   if (!pool.active) return const [];
   final futures = <Future<void>>[];
 
@@ -40,11 +42,18 @@ List<Future<void>>? sendSecondarySignatures(
   // are tested by the validator outside the cache, as always.
   final token = delegationToken(event);
   if (token != null && cachedDelegationToken(token.key) == null) {
-    final signature =
-        pool.verify(token.delegator, bytesToHex(token.digest), token.token);
+    final signature = pool.verify(
+      token.delegator,
+      bytesToHex(token.digest),
+      token.token,
+    );
     if (signature == null) return null;
-    futures.add(signature.then((result) =>
-        cacheDelegationToken(token.key, result == SignatureResult.valid)));
+    futures.add(
+      signature.then(
+        (result) =>
+            cacheDelegationToken(token.key, result == SignatureResult.valid),
+      ),
+    );
   }
 
   // Embedded event: a single place depending on the kind, the
@@ -61,8 +70,15 @@ List<Future<void>>? sendSecondarySignatures(
         Event.signatureInCache(embedded.id, embedded.sig) == null) {
       final signature = pool.verify(embedded.pubkey, embedded.id, embedded.sig);
       if (signature == null) return null;
-      futures.add(signature.then((result) => Event.storeSignatureInCache(
-          embedded.id, embedded.sig, result == SignatureResult.valid)));
+      futures.add(
+        signature.then(
+          (result) => Event.storeSignatureInCache(
+            embedded.id,
+            embedded.sig,
+            result == SignatureResult.valid,
+          ),
+        ),
+      );
     }
   }
   return futures;

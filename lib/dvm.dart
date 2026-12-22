@@ -74,9 +74,9 @@ const _statuses = {
 String _invalid(String detail) => 'invalid: $detail (NIP-90)';
 
 List<List<String>> _tags(Event event, String name) => [
-      for (final t in event.tags)
-        if (t.isNotEmpty && t[0] == name) t
-    ];
+  for (final t in event.tags)
+    if (t.isNotEmpty && t[0] == name) t,
+];
 
 bool _url(String value, Set<String> schemes) {
   if (value.contains(RegExp(r'\s'))) return false;
@@ -115,8 +115,10 @@ bool _isEncryptedPayload(String payload) =>
   if (tags.length > 1 || tags.single.length != 1) {
     return (
       null,
-      _invalid('tag encrypted debe ser uno solo y '
-          'sin elementos: ["encrypted"]')
+      _invalid(
+        'tag encrypted debe ser uno solo y '
+        'sin elementos: ["encrypted"]',
+      ),
     );
   }
   return (true, null);
@@ -130,23 +132,29 @@ String? _inputsReason(Event event, {required bool requiresType}) {
   final seen = <String>{};
   for (final tag in _tags(event, 'i')) {
     if (tag.length < 2 || tag.length > 5 || tag[1].isEmpty) {
-      return _invalid('tag i debe ser ["i", <dato>, <tipo>, '
-          '<relay>, <marcador>]');
+      return _invalid(
+        'tag i debe ser ["i", <dato>, <tipo>, '
+        '<relay>, <marcador>]',
+      );
     }
     if (!seen.add(tag.join('\x00'))) {
       return _invalid('tag i repetido en trabajo DVM');
     }
     if (tag.length == 2) {
       if (requiresType) {
-        return _invalid('tag i de pedido sin tipo '
-            '(url/event/job/text)');
+        return _invalid(
+          'tag i de pedido sin tipo '
+          '(url/event/job/text)',
+        );
       }
       continue;
     }
     final type = tag[2];
     if (!_inputTypes.contains(type)) {
-      return _invalid('tipo de entrada i "$type" no es '
-          'url/event/job/text');
+      return _invalid(
+        'tipo de entrada i "$type" no es '
+        'url/event/job/text',
+      );
     }
     if (type == 'url' && !_url(tag[1], {'http', 'https'})) {
       return _invalid('entrada i de tipo url no es URL http(s)');
@@ -174,8 +182,10 @@ String? _providersReason(Event event) {
         (tag.length == 3 &&
             tag[2].isNotEmpty &&
             !_url(tag[2], {'ws', 'wss'}))) {
-      return _invalid('tag p de DVM debe ser pubkey hex64 '
-          'con relay hint ws(s) opcional');
+      return _invalid(
+        'tag p de DVM debe ser pubkey hex64 '
+        'con relay hint ws(s) opcional',
+      );
     }
     if (!seen.add(tag[1])) {
       return _invalid('tag p repetido en trabajo DVM');
@@ -202,8 +212,10 @@ String? _amountReason(Event event) {
       tag.length > 3 ||
       !_msat(tag[1], positive: true) ||
       (tag.length == 3 && !_bolt11.hasMatch(tag[2]))) {
-    return _invalid('tag amount debe ser millisats positivos '
-        'con bolt11 ln... opcional');
+    return _invalid(
+      'tag amount debe ser millisats positivos '
+      'con bolt11 ln... opcional',
+    );
   }
   return null;
 }
@@ -222,8 +234,10 @@ String? _amountReason(Event event) {
           !_url(eTags.single[2], {'ws', 'wss'}))) {
     return (
       null,
-      _invalid('resultado/feedback DVM exige un solo tag e '
-          'al pedido, id hex64 con hint ws(s) opcional')
+      _invalid(
+        'resultado/feedback DVM exige un solo tag e '
+        'al pedido, id hex64 con hint ws(s) opcional',
+      ),
     );
   }
   final pTags = _tags(event, 'p');
@@ -236,8 +250,10 @@ String? _amountReason(Event event) {
           !_url(pTags.single[2], {'ws', 'wss'}))) {
     return (
       null,
-      _invalid('resultado/feedback DVM exige un solo tag p '
-          'al cliente, pubkey hex64 con hint ws(s) opcional')
+      _invalid(
+        'resultado/feedback DVM exige un solo tag p '
+        'al cliente, pubkey hex64 con hint ws(s) opcional',
+      ),
     );
   }
   return ((eTags.single[1], pTags.single[1]), null);
@@ -247,12 +263,17 @@ String? _amountReason(Event event) {
 /// signed event, consistent with `e`/`p`; in a result also
 /// result kind = request + 1000.
 String? _requestTagReason(
-    Event event, String requestId, String customerPubkey) {
+  Event event,
+  String requestId,
+  String customerPubkey,
+) {
   final requests = _tags(event, 'request');
   if (requests.isEmpty) return null;
   if (requests.length > 1 || requests.single.length != 2) {
-    return _invalid('tag request debe ser uno solo con el '
-        'pedido stringificado');
+    return _invalid(
+      'tag request debe ser uno solo con el '
+      'pedido stringificado',
+    );
   }
   Object? raw;
   try {
@@ -268,14 +289,18 @@ String? _requestTagReason(
     return _invalid('tag request no es un pedido kind 5000-5999');
   }
   if (requestEvent.id != requestId || requestEvent.pubkey != customerPubkey) {
-    return _invalid('tag request no coincide con los tags '
-        'e/p del resultado');
+    return _invalid(
+      'tag request no coincide con los tags '
+      'e/p del resultado',
+    );
   }
   if (event.kind >= 6000 &&
       event.kind <= 6999 &&
       event.kind != requestEvent.kind + 1000) {
-    return _invalid('kind de resultado ${event.kind} no es '
-        'pedido ${requestEvent.kind} + 1000');
+    return _invalid(
+      'kind de resultado ${event.kind} no es '
+      'pedido ${requestEvent.kind} + 1000',
+    );
   }
   return invalidDvmReason(requestEvent);
 }
@@ -290,13 +315,17 @@ String? _requestReason(Event event, bool encrypted) {
   if (outputs.length > 1 ||
       (outputs.isNotEmpty &&
           (outputs.single.length != 2 || !_mime.hasMatch(outputs.single[1])))) {
-    return _invalid('tag output debe ser un solo MIME '
-        '(p. ej. text/plain)');
+    return _invalid(
+      'tag output debe ser un solo MIME '
+      '(p. ej. text/plain)',
+    );
   }
   for (final tag in _tags(event, 'param')) {
     if (tag.length != 3 || !_paramKey.hasMatch(tag[1])) {
-      return _invalid('tag param debe ser ["param", <clave>, '
-          '<valor>]');
+      return _invalid(
+        'tag param debe ser ["param", <clave>, '
+        '<valor>]',
+      );
     }
   }
   final bids = _tags(event, 'bid');
@@ -304,8 +333,10 @@ String? _requestReason(Event event, bool encrypted) {
       (bids.isNotEmpty &&
           (bids.single.length != 2 ||
               !_msat(bids.single[1], positive: false)))) {
-    return _invalid('tag bid debe ser un solo máximo en '
-        'millisats');
+    return _invalid(
+      'tag bid debe ser un solo máximo en '
+      'millisats',
+    );
   }
   final relays = <String>{};
   for (final tag in _tags(event, 'relays')) {
@@ -324,20 +355,28 @@ String? _requestReason(Event event, bool encrypted) {
 
   if (encrypted) {
     if (_tags(event, 'p').isEmpty) {
-      return _invalid('pedido cifrado sin tag p al proveedor '
-          'con quien se cifró');
+      return _invalid(
+        'pedido cifrado sin tag p al proveedor '
+        'con quien se cifró',
+      );
     }
     if (_tags(event, 'i').isNotEmpty || _tags(event, 'param').isNotEmpty) {
-      return _invalid('pedido cifrado con i/param en texto '
-          'plano: van dentro del payload cifrado');
+      return _invalid(
+        'pedido cifrado con i/param en texto '
+        'plano: van dentro del payload cifrado',
+      );
     }
     if (!_isEncryptedPayload(event.content)) {
-      return _invalid('pedido cifrado sin payload NIP-04/'
-          'NIP-44 válido en content');
+      return _invalid(
+        'pedido cifrado sin payload NIP-04/'
+        'NIP-44 válido en content',
+      );
     }
   } else if (event.content.isNotEmpty) {
-    return _invalid('pedido DVM sin cifrar con content no '
-        'vacío: los datos van en tags i/param');
+    return _invalid(
+      'pedido DVM sin cifrar con content no '
+      'vacío: los datos van en tags i/param',
+    );
   }
   return null;
 }
@@ -355,12 +394,16 @@ String? _resultReason(Event event, bool encrypted) {
 
   if (encrypted) {
     if (_tags(event, 'i').isNotEmpty) {
-      return _invalid('resultado cifrado con tag i en texto '
-          'plano');
+      return _invalid(
+        'resultado cifrado con tag i en texto '
+        'plano',
+      );
     }
     if (!_isEncryptedPayload(event.content)) {
-      return _invalid('resultado cifrado sin payload NIP-04/'
-          'NIP-44 válido en content');
+      return _invalid(
+        'resultado cifrado sin payload NIP-04/'
+        'NIP-44 válido en content',
+      );
     }
   } else if (event.content.isEmpty) {
     return _invalid('resultado DVM sin payload en content');
@@ -375,9 +418,11 @@ String? _feedbackReason(Event event, bool encrypted) {
       statusTags.single.length > 3 ||
       !_statuses.contains(statusTags.single[1]) ||
       (statusTags.single.length == 3 && statusTags.single[2].isEmpty)) {
-    return _invalid('feedback DVM exige un solo tag status '
-        'payment-required/processing/error/success/partial '
-        'con info extra opcional');
+    return _invalid(
+      'feedback DVM exige un solo tag status '
+      'payment-required/processing/error/success/partial '
+      'con info extra opcional',
+    );
   }
   final (requestCustomer, reason) = _requestAndCustomer(event);
   if (reason != null) return reason;
@@ -388,12 +433,16 @@ String? _feedbackReason(Event event, bool encrypted) {
   if (amount != null) return amount;
   if (statusTags.single[1] == 'payment-required' &&
       _tags(event, 'amount').isEmpty) {
-    return _invalid('feedback payment-required sin tag amount '
-        'con lo que hay que pagar');
+    return _invalid(
+      'feedback payment-required sin tag amount '
+      'con lo que hay que pagar',
+    );
   }
   if (encrypted && !_isEncryptedPayload(event.content)) {
-    return _invalid('feedback cifrado sin payload NIP-04/'
-        'NIP-44 válido en content');
+    return _invalid(
+      'feedback cifrado sin payload NIP-04/'
+      'NIP-44 válido en content',
+    );
   }
   return null;
 }

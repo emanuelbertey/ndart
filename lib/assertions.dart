@@ -79,11 +79,7 @@ const _results = <int, Map<String, int?>>{
     'zap_cnt': null,
     'zap_amount': null,
   },
-  30385: {
-    'rank': 100,
-    'comment_cnt': null,
-    'reaction_cnt': null,
-  },
+  30385: {'rank': 100, 'comment_cnt': null, 'reaction_cnt': null},
 };
 
 final _canonicalInteger = RegExp(r'^(0|[1-9]\d*)$');
@@ -113,44 +109,55 @@ String? _assertionReason(Event event) {
   final kind = event.kind;
   final ds = [
     for (final t in event.tags)
-      if (t.isNotEmpty && t[0] == 'd') t
+      if (t.isNotEmpty && t[0] == 'd') t,
   ];
   if (ds.length != 1 || ds.single.length != 2) {
-    return _invalid('aserción kind $kind con un solo tag d '
-        '["d", <sujeto>]');
+    return _invalid(
+      'aserción kind $kind con un solo tag d '
+      '["d", <sujeto>]',
+    );
   }
   final subject = ds.single[1];
   String? externalType;
   switch (kind) {
     case 30382:
       if (!isLowercaseHex(subject, 64)) {
-        return _invalid('d de 30382 debe ser la pubkey del '
-            'usuario, hex de 64');
+        return _invalid(
+          'd de 30382 debe ser la pubkey del '
+          'usuario, hex de 64',
+        );
       }
     case 30383:
       if (!isLowercaseHex(subject, 64)) {
-        return _invalid('d de 30383 debe ser el id del '
-            'evento, hex de 64');
+        return _invalid(
+          'd de 30383 debe ser el id del '
+          'evento, hex de 64',
+        );
       }
     case 30384:
       final i1 = subject.indexOf(':');
       final i2 = i1 < 0 ? -1 : subject.indexOf(':', i1 + 1);
-      final subjectKind =
-          i1 <= 0 ? null : int.tryParse(subject.substring(0, i1));
+      final subjectKind = i1 <= 0
+          ? null
+          : int.tryParse(subject.substring(0, i1));
       if (i2 < 0 ||
           subjectKind == null ||
           subject.substring(0, i1) != '$subjectKind' ||
           subjectKind < 30000 ||
           subjectKind >= 40000 ||
           !isLowercaseHex(subject.substring(i1 + 1, i2), 64)) {
-        return _invalid('d de 30384 debe ser coordenada '
-            'direccionable kind:pubkey:d (kind 30000-39999)');
+        return _invalid(
+          'd de 30384 debe ser coordenada '
+          'direccionable kind:pubkey:d (kind 30000-39999)',
+        );
       }
     case 30385:
       externalType = externalContentType(subject);
       if (externalType == null) {
-        return _invalid('d de 30385 debe ser un identificador '
-            'externo NIP-73 normalizado');
+        return _invalid(
+          'd de 30385 debe ser un identificador '
+          'externo NIP-73 normalizado',
+        );
       }
   }
 
@@ -175,13 +182,17 @@ String? _assertionReason(Event event) {
           t.length > 3 ||
           t[1] != subject ||
           !seen.add(name)) {
-        return _invalid('tag $name de la aserción debe ser '
-            'el sujeto del d (["$subjectLetter", <sujeto>, '
-            '<hint ws(s)>?]), una sola vez');
+        return _invalid(
+          'tag $name de la aserción debe ser '
+          'el sujeto del d (["$subjectLetter", <sujeto>, '
+          '<hint ws(s)>?]), una sola vez',
+        );
       }
       if (t.length == 3 && !_isWsRelay(t[2])) {
-        return _invalid('hint del tag $name debe ser '
-            'relay ws(s)');
+        return _invalid(
+          'hint del tag $name debe ser '
+          'relay ws(s)',
+        );
       }
       continue;
     }
@@ -189,15 +200,19 @@ String? _assertionReason(Event event) {
       // Only 30385 carries `k`, the subject's NIP-73 type.
       kCount++;
       if (kind != 30385 || t.length != 2 || t[1] != externalType) {
-        return _invalid('tag k solo en 30385 y con el tipo '
-            'NIP-73 del sujeto ("$externalType")');
+        return _invalid(
+          'tag k solo en 30385 y con el tipo '
+          'NIP-73 del sujeto ("$externalType")',
+        );
       }
       continue;
     }
     if (name == 't' && kind == 30382) {
       if (t.length != 2 || t[1].trim().isEmpty || !topics.add(t[1])) {
-        return _invalid('tema común t de 30382: '
-            '["t", <tema no vacío>] sin repetir');
+        return _invalid(
+          'tema común t de 30382: '
+          '["t", <tema no vacío>] sin repetir',
+        );
       }
       resultCount++;
       continue;
@@ -207,21 +222,27 @@ String? _assertionReason(Event event) {
       if (!seen.add(name) ||
           t.length != 2 ||
           !_canonicalInteger.hasMatch(t[1])) {
-        return _invalid('resultado $name de $kind: '
-            '["$name", <int>] una sola vez');
+        return _invalid(
+          'resultado $name de $kind: '
+          '["$name", <int>] una sola vez',
+        );
       }
       final value = int.tryParse(t[1]);
       final cap = table[name];
       if (value == null || (cap != null && value > cap)) {
-        return _invalid('resultado $name de $kind fuera '
-            'de rango (0-$cap)');
+        return _invalid(
+          'resultado $name de $kind fuera '
+          'de rango (0-$cap)',
+        );
       }
       resultCount++;
       continue;
     }
     if (_declaredInAnother(kind, name)) {
-      return _invalid('resultado $name no es de kind '
-          '$kind según la tabla NIP-85');
+      return _invalid(
+        'resultado $name no es de kind '
+        '$kind según la tabla NIP-85',
+      );
     }
     // Provider's own tag: passes and counts as a result.
     // Known generic tag (alt, expiration, client,
@@ -241,20 +262,26 @@ String? _assertionReason(Event event) {
     }
   }
   if (kind == 30385 && kCount != 1) {
-    return _invalid('aserción 30385 sin tag k con el tipo '
-        'NIP-73 del sujeto ("$externalType")');
+    return _invalid(
+      'aserción 30385 sin tag k con el tipo '
+      'NIP-73 del sujeto ("$externalType")',
+    );
   }
   if (resultCount == 0) {
-    return _invalid('aserción kind $kind sin ningún tag de '
-        'resultado: no afirma nada');
+    return _invalid(
+      'aserción kind $kind sin ningún tag de '
+      'resultado: no afirma nada',
+    );
   }
   return null;
 }
 
 String? _providersReason(Event event) {
   if (event.content.isNotEmpty && !isValidNip44Payload(event.content)) {
-    return _invalid('lista privada de proveedores 10040 en '
-        'texto plano: va cifrada NIP-44 en content');
+    return _invalid(
+      'lista privada de proveedores 10040 en '
+      'texto plano: va cifrada NIP-44 en content',
+    );
   }
   final seen = <String>{};
   for (final t in event.tags) {
@@ -272,16 +299,22 @@ String? _providersReason(Event event) {
             !(kind == 30382 && name == 't') &&
             (_declaredInAnother(kind, name) ||
                 !_customTagName.hasMatch(name)))) {
-      return _invalid('declaración "${t[0]}" debe ser '
-          '"<kind 30382-30385>:<tag de resultado de ese kind>"');
+      return _invalid(
+        'declaración "${t[0]}" debe ser '
+        '"<kind 30382-30385>:<tag de resultado de ese kind>"',
+      );
     }
     if (t.length != 3 || !isLowercaseHex(t[1], 64) || !_isWsRelay(t[2])) {
-      return _invalid('declaración "${t[0]}" debe ser '
-          '["${t[0]}", <pubkey del servicio>, <relay ws(s)>]');
+      return _invalid(
+        'declaración "${t[0]}" debe ser '
+        '["${t[0]}", <pubkey del servicio>, <relay ws(s)>]',
+      );
     }
     if (!seen.add('${t[0]} ${t[1]} ${t[2]}')) {
-      return _invalid('declaración "${t[0]}" repetida para '
-          'el mismo proveedor y relay');
+      return _invalid(
+        'declaración "${t[0]}" repetida para '
+        'el mismo proveedor y relay',
+      );
     }
   }
   return null;

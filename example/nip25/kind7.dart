@@ -71,8 +71,10 @@ void main() {
       ['e', nota.id],
     ],
   );
-  print('shortcode without emoji tag: '
-      '${invalidReactionReason(sinEmoji)}');
+  print(
+    'shortcode without emoji tag: '
+    '${invalidReactionReason(sinEmoji)}',
+  );
 
   // Kind 17 reacts to external content instead: `k` is
   // the type and `i` the external identifier (NIP-73).

@@ -23,7 +23,8 @@ void main() {
     final path = '${dir.path}/relay.db';
     final store = SqliteStore.open(path);
     final prepared = PreparedStatements(store.db);
-    const sql = 'SELECT count(*) AS c FROM '
+    const sql =
+        'SELECT count(*) AS c FROM '
         '(SELECT 1 FROM events WHERE kind IN (?) AND 1 LIMIT 1025)';
     int countKind1() => prepared.boundedCount(sql, [1]);
 
@@ -44,16 +45,10 @@ void main() {
     // data_version and recounts too.
     final other = sqlite3.open(path);
     other.execute(
-        'INSERT INTO events (id, pubkey, created_at, kind, tags, '
-        'content, sig) VALUES (?, ?, ?, 1, ?, ?, ?)',
-        [
-          'f' * 64,
-          ana.publicKey,
-          ts++,
-          '[]',
-          'ajena',
-          'e' * 128,
-        ]);
+      'INSERT INTO events (id, pubkey, created_at, kind, tags, '
+      'content, sig) VALUES (?, ?, ?, 1, ?, ?, ?)',
+      ['f' * 64, ana.publicKey, ts++, '[]', 'ajena', 'e' * 128],
+    );
     other.close();
     expect(countKind1(), 2);
     expect(countKind1(), 2);
@@ -67,33 +62,49 @@ void main() {
     final store = SqliteStore.open('${dir.path}/relay.db');
     final ana = NostrKeys.generate();
     var ts = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 10000;
-    Event note(String text,
-            {int kind = 1, List<List<String>> tags = const []}) =>
-        Event.create(ana,
-            kind: kind, content: text, tags: tags, createdAt: ts++);
+    Event note(
+      String text, {
+      int kind = 1,
+      List<List<String>> tags = const [],
+    }) => Event.create(
+      ana,
+      kind: kind,
+      content: text,
+      tags: tags,
+      createdAt: ts++,
+    );
 
     // Common tag, rare rest (kinds[7] has two events, one
     // tagged): events drives.
-    final tagged7 = note('siete con tag', kind: 7, tags: [
-      ['t', 'topic']
-    ]);
+    final tagged7 = note(
+      'siete con tag',
+      kind: 7,
+      tags: [
+        ['t', 'topic'],
+      ],
+    );
     store.save(tagged7);
     store.save(note('siete sin tag', kind: 7));
     for (var i = 0; i < 30; i++) {
-      store.save(note('nota $i', tags: [
-        ['t', 'topic']
-      ]));
+      store.save(
+        note(
+          'nota $i',
+          tags: [
+            ['t', 'topic'],
+          ],
+        ),
+      );
     }
     List<String> query() => [
-          for (final e in store.queryBytesWithMore([
-            Filter({
-              'kinds': [7],
-              '#t': ['topic'],
-              'limit': 10,
-            })
-          ]).events)
-            e.id
-        ];
+      for (final e in store.queryBytesWithMore([
+        Filter({
+          'kinds': [7],
+          '#t': ['topic'],
+          'limit': 10,
+        }),
+      ]).events)
+        e.id,
+    ];
     expect(query(), [tagged7.id]);
     expect(query(), [tagged7.id]); // repeated: cached estimate
 
@@ -103,9 +114,13 @@ void main() {
     for (var i = 0; i < 40; i++) {
       store.save(note('relleno $i', kind: 7));
     }
-    final newer7 = note('siete nuevo', kind: 7, tags: [
-      ['t', 'topic']
-    ]);
+    final newer7 = note(
+      'siete nuevo',
+      kind: 7,
+      tags: [
+        ['t', 'topic'],
+      ],
+    );
     store.save(newer7);
     expect(query(), [newer7.id, tagged7.id]);
     store.close();

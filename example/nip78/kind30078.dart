@@ -32,18 +32,25 @@ void main() {
   print('broad filter does not: ${requestsDataApp(null)}');
 
   // App settings under the app/context name in the `d` tag.
-  final settings = Event.create(me,
-      kind: 30078,
-      content: '{"theme":"dark","lang":"es"}',
-      createdAt: now,
-      tags: [
-        ['d', 'my-app/settings'],
-      ]);
+  final settings = Event.create(
+    me,
+    kind: 30078,
+    content: '{"theme":"dark","lang":"es"}',
+    createdAt: now,
+    tags: [
+      ['d', 'my-app/settings'],
+    ],
+  );
   print('settings valid: ${invalidAppDataReason(settings) == null}');
 
   // Without a `d` tag the relay cannot tell which app the
   // data belongs to, so it rejects the event.
-  final unnamed = Event.create(me,
-      kind: 30078, content: '{"theme":"dark"}', createdAt: now + 1, tags: []);
+  final unnamed = Event.create(
+    me,
+    kind: 30078,
+    content: '{"theme":"dark"}',
+    createdAt: now + 1,
+    tags: [],
+  );
   print('missing d rejected: ${invalidAppDataReason(unnamed)}');
 }

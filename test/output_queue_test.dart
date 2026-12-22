@@ -1,8 +1,8 @@
-/// Output queue: the cap is in UTF-8 bytes, not in characters
-/// (banco/bench_cola_utf8.py measures the same with a slow
-/// Python consumer: counting characters accumulated ~3x the cap), and
-/// the shared broadcast bytes are counted by their
-/// length without re-encoding.
+// Output queue: the cap is in UTF-8 bytes, not in characters
+// (banco/bench_cola_utf8.py measures the same with a slow
+// Python consumer: counting characters accumulated ~3x the cap), and
+// the shared broadcast bytes are counted by their
+// length without re-encoding.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -47,10 +47,14 @@ void main() {
       final expected = assembleEventMessage(prefix, eventBytes);
       final sent = <Uint8List>[];
       final ws = WsConnection.remote(
-          onSendBytes: sent.add, onClose: (code, reason) {});
+        onSendBytes: sent.add,
+        onClose: (code, reason) {},
+      );
       final queue = OutputQueue(1 << 20, onSaturate: () {});
-      queue.enqueueFramed(assembleEventFrame(prefix, eventBytes).$1,
-          assembleEventFrame(prefix, eventBytes).$2);
+      queue.enqueueFramed(
+        assembleEventFrame(prefix, eventBytes).$1,
+        assembleEventFrame(prefix, eventBytes).$2,
+      );
       expect(queue.queuedBytes, expected.length);
       queue.pump(ws);
       await Future<void>.delayed(Duration.zero);
@@ -63,8 +67,10 @@ void main() {
     // payload 600 + headroom 4 fits a 602 cap.
     var saturated = false;
     final queue = OutputQueue(602, onSaturate: () => saturated = true);
-    final (frame, headroom) =
-        assembleEventFrame(prefix, Uint8List(600 - prefix.length - 1));
+    final (frame, headroom) = assembleEventFrame(
+      prefix,
+      Uint8List(600 - prefix.length - 1),
+    );
     expect(headroom, 4);
     queue.enqueueFramed(frame, headroom);
     expect(saturated, isFalse);

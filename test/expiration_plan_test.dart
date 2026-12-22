@@ -39,53 +39,49 @@ void main() {
     });
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     for (var i = 0; i < 300; i++) {
-      store.save(Event(
-        id: hex(i + 1, 64),
-        pubkey: hex(100000 + i % 20, 64),
-        createdAt: now - 10000 + i,
-        kind: 1,
-        tags: const [],
-        content: 'nota $i',
-        sig: hex(i + 900000, 128),
-      ));
+      store.save(
+        Event(
+          id: hex(i + 1, 64),
+          pubkey: hex(100000 + i % 20, 64),
+          createdAt: now - 10000 + i,
+          kind: 1,
+          tags: const [],
+          content: 'nota $i',
+          sig: hex(i + 900000, 128),
+        ),
+      );
     }
     // Newest of all, but already expired and still in the
     // table (inserted directly, bypassing the purge): the
     // SQL condition alone must keep it out.
     final expiredId = hex(777001, 64);
     store.db.execute(
-        'INSERT INTO events (id, pubkey, created_at, kind, tags, '
-        'content, sig, expiration) VALUES (?, ?, ?, 1, ?, ?, ?, ?)',
-        [
-          expiredId,
-          hex(5, 64),
-          now + 100,
-          '[]',
-          'vencida',
-          hex(6, 128),
-          now - 10,
-        ]);
+      'INSERT INTO events (id, pubkey, created_at, kind, tags, '
+      'content, sig, expiration) VALUES (?, ?, ?, 1, ?, ?, ?, ?)',
+      [
+        expiredId,
+        hex(5, 64),
+        now + 100,
+        '[]',
+        'vencida',
+        hex(6, 128),
+        now - 10,
+      ],
+    );
     // Second newest, expires in the future: served.
     final liveId = hex(777002, 64);
     store.db.execute(
-        'INSERT INTO events (id, pubkey, created_at, kind, tags, '
-        'content, sig, expiration) VALUES (?, ?, ?, 1, ?, ?, ?, ?)',
-        [
-          liveId,
-          hex(5, 64),
-          now + 50,
-          '[]',
-          'vigente',
-          hex(7, 128),
-          now + 3600,
-        ]);
+      'INSERT INTO events (id, pubkey, created_at, kind, tags, '
+      'content, sig, expiration) VALUES (?, ?, ?, 1, ?, ?, ?, ?)',
+      [liveId, hex(5, 64), now + 50, '[]', 'vigente', hex(7, 128), now + 3600],
+    );
 
     final latest1 = store.queryIdsWithMore([
-      Filter({'limit': 1})
+      Filter({'limit': 1}),
     ]);
     expect(latest1.ids, [liveId]);
     final latest5 = store.queryIdsWithMore([
-      Filter({'limit': 5})
+      Filter({'limit': 5}),
     ]);
     expect(latest5.ids.first, liveId);
     expect(latest5.ids, isNot(contains(expiredId)));
@@ -96,10 +92,11 @@ void main() {
     final q = filterToSql(Filter({'limit': 1}));
     final plan = store.db
         .select(
-            'EXPLAIN QUERY PLAN SELECT events.id, events.created_at '
-            'FROM events WHERE ${q.where} '
-            'ORDER BY created_at DESC, id ASC LIMIT ?',
-            [...q.params, 2])
+          'EXPLAIN QUERY PLAN SELECT events.id, events.created_at '
+          'FROM events WHERE ${q.where} '
+          'ORDER BY created_at DESC, id ASC LIMIT ?',
+          [...q.params, 2],
+        )
         .map((r) => r.values.last.toString())
         .join('\n');
     expect(plan, isNot(contains('MULTI-INDEX OR')), reason: plan);

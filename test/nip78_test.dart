@@ -1,11 +1,11 @@
-/// NIP-78 test over WebSocket: app data 30078 (addressable,
-/// d tag = app/context, replaces) and 78 (several, grouped by
-/// tag) only get in and are served with the owner authenticated
-/// (NIP-42): publishing without auth or as another = OK auth-required;
-/// REQ/COUNT/NEG-OPEN asking 78/30078 without auth = auth-required;
-/// authenticated as another, foreign stuff is neither served nor counted,
-/// not in broad filters nor live. Rejections: 30078 without
-/// d / empty d / two d. NIP-11 declares 78 (not 65/66).
+// NIP-78 test over WebSocket: app data 30078 (addressable,
+// d tag = app/context, replaces) and 78 (several, grouped by
+// tag) only get in and are served with the owner authenticated
+// (NIP-42): publishing without auth or as another = OK auth-required;
+// REQ/COUNT/NEG-OPEN asking 78/30078 without auth = auth-required;
+// authenticated as another, foreign stuff is neither served nor counted,
+// not in broad filters nor live. Rejections: 30078 without
+// d / empty d / two d. NIP-11 declares 78 (not 65/66).
 import 'dart:convert';
 
 import 'package:ndart/keys.dart';
@@ -16,7 +16,10 @@ import 'relay_helper.dart';
 import 'ws_client.dart';
 
 Future<List<dynamic>> count(
-    WsClient c, String id, Map<String, dynamic> filter) async {
+  WsClient c,
+  String id,
+  Map<String, dynamic> filter,
+) async {
   c.send(['COUNT', id, filter]);
   var m = await c.next();
   if (m[0] == 'AUTH') m = await c.next();
@@ -34,13 +37,15 @@ void main() {
     final cBeto = await rt.connect();
     final cAnon = await rt.connect();
 
-    final settings = Event.create(ana,
-        kind: 30078,
-        content: jsonEncode({'tema': 'oscuro'}),
-        tags: [
-          ['d', 'miapp:ajustes']
-        ],
-        createdAt: now);
+    final settings = Event.create(
+      ana,
+      kind: 30078,
+      content: jsonEncode({'tema': 'oscuro'}),
+      tags: [
+        ['d', 'miapp:ajustes'],
+      ],
+      createdAt: now,
+    );
 
     // 1) Without auth it does not get in, is not asked, is not counted, is not
     // reconciled: everything auth-required with challenge.
@@ -51,14 +56,14 @@ void main() {
     print('publish without auth: $ok');
 
     var r = await reqUntilEose(cAnon, 'q-anon', {
-      'kinds': [30078]
+      'kinds': [30078],
     });
     expect(r.events, isEmpty);
     expect(r.eose[0], 'CLOSED');
     expect(r.eose[2], contains('auth-required'));
 
     final closed = await count(cAnon, 'c-anon', {
-      'kinds': [78, 30078]
+      'kinds': [78, 30078],
     });
     expect(closed[0], 'CLOSED');
     expect(closed[2], contains('auth-required'));
@@ -67,9 +72,9 @@ void main() {
       'NEG-OPEN',
       'neg-anon',
       {
-        'kinds': [30078]
+        'kinds': [30078],
       },
-      '61'
+      '61',
     ]);
     var m = await cAnon.next();
     if (m[0] == 'AUTH') m = await cAnon.next();
@@ -81,23 +86,27 @@ void main() {
     // replaces; two 78 of the same group coexist.
     await authenticate(cAna, ana);
     expect((await publish(cAna, settings))[2], isTrue);
-    final settings2 = Event.create(ana,
-        kind: 30078,
-        content: jsonEncode({'tema': 'claro'}),
-        tags: [
-          ['d', 'miapp:ajustes']
-        ],
-        createdAt: now + 1);
+    final settings2 = Event.create(
+      ana,
+      kind: 30078,
+      content: jsonEncode({'tema': 'claro'}),
+      tags: [
+        ['d', 'miapp:ajustes'],
+      ],
+      createdAt: now + 1,
+    );
     expect((await publish(cAna, settings2))[2], isTrue);
     final notes = [
       for (var i = 0; i < 2; i++)
-        Event.create(ana,
-            kind: 78,
-            content: 'dato $i',
-            tags: [
-              ['d', 'miapp:notas']
-            ],
-            createdAt: now + 2 + i),
+        Event.create(
+          ana,
+          kind: 78,
+          content: 'dato $i',
+          tags: [
+            ['d', 'miapp:notas'],
+          ],
+          createdAt: now + 2 + i,
+        ),
     ];
     for (final n in notes) {
       expect((await publish(cAna, n))[2], isTrue);
@@ -105,13 +114,16 @@ void main() {
 
     r = await reqUntilEose(cAna, 'q-ana', {
       'kinds': [78, 30078],
-      'authors': [ana.publicKey]
+      'authors': [ana.publicKey],
     });
-    expect(r.events.map((e) => e['id']).toSet(),
-        {settings2.id, notes[0].id, notes[1].id});
+    expect(r.events.map((e) => e['id']).toSet(), {
+      settings2.id,
+      notes[0].id,
+      notes[1].id,
+    });
     r = await reqUntilEose(cAna, 'q-d', {
       'kinds': [30078],
-      '#d': ['miapp:ajustes']
+      '#d': ['miapp:ajustes'],
     });
     expect(r.events.map((e) => e['id']), [settings2.id]);
     print('owner sees: current 30078 + 2x78, by #d 1');
@@ -121,21 +133,21 @@ void main() {
     await authenticate(cBeto, beto);
     r = await reqUntilEose(cBeto, 'q-beto', {
       'kinds': [78, 30078],
-      'authors': [ana.publicKey]
+      'authors': [ana.publicKey],
     });
     expect(r.events, isEmpty);
     expect(r.eose[0], 'EOSE');
     r = await reqUntilEose(cBeto, 'q-amplio', {
-      'authors': [ana.publicKey]
+      'authors': [ana.publicKey],
     });
     expect(r.events, isEmpty);
     final account = await count(cBeto, 'c-beto', {
-      'kinds': [78, 30078]
+      'kinds': [78, 30078],
     });
     expect(account[0], 'COUNT');
     expect(account[2]['count'], 0);
     final accountAna = await count(cAna, 'c-ana', {
-      'kinds': [78, 30078]
+      'kinds': [78, 30078],
     });
     expect(accountAna[2]['count'], 3);
     print('COUNT beto=0 ana=3');
@@ -146,22 +158,28 @@ void main() {
       'REQ',
       'vivo',
       {
-        'kinds': [78, 1]
-      }
+        'kinds': [78, 1],
+      },
     ]);
     // EOSE with possible auth hint: Ana stored stuff is 78/30078
     // and stayed hidden for Beto.
     expect((await cBeto.next())[0], 'EOSE');
-    final note78 = Event.create(ana,
-        kind: 78,
-        content: 'dato vivo',
-        tags: [
-          ['d', 'miapp:notas']
-        ],
-        createdAt: now + 10);
+    final note78 = Event.create(
+      ana,
+      kind: 78,
+      content: 'dato vivo',
+      tags: [
+        ['d', 'miapp:notas'],
+      ],
+      createdAt: now + 10,
+    );
     expect((await publish(cAna, note78))[2], isTrue);
-    final public = Event.create(ana,
-        kind: 1, content: 'hola a todos', createdAt: now + 11);
+    final public = Event.create(
+      ana,
+      kind: 1,
+      content: 'hola a todos',
+      createdAt: now + 11,
+    );
     expect((await publish(cAna, public))[2], isTrue);
     m = await cBeto.next();
     expect(m[0], 'EVENT');
@@ -170,8 +188,12 @@ void main() {
     cBeto.send(['CLOSE', 'vivo']);
 
     // 5) Authenticated as another does not publish foreign stuff either.
-    final foreign =
-        Event.create(ana, kind: 78, content: 'robado', createdAt: now + 12);
+    final foreign = Event.create(
+      ana,
+      kind: 78,
+      content: 'robado',
+      createdAt: now + 12,
+    );
     ok = await publish(cBeto, foreign);
     expect(ok[2], isFalse);
     expect(ok[3], contains('auth-required'));
@@ -182,23 +204,25 @@ void main() {
       (
         'd vacío',
         [
-          ['d', '']
-        ]
+          ['d', ''],
+        ],
       ),
       (
         'dos d',
         [
           ['d', 'a'],
-          ['d', 'b']
-        ]
+          ['d', 'b'],
+        ],
       ),
     ];
     for (var i = 0; i < invalid.length; i++) {
-      final ev = Event.create(ana,
-          kind: 30078,
-          content: '{}',
-          tags: invalid[i].$2,
-          createdAt: now + 20 + i);
+      final ev = Event.create(
+        ana,
+        kind: 30078,
+        content: '{}',
+        tags: invalid[i].$2,
+        createdAt: now + 20 + i,
+      );
       ok = await publish(cAna, ev);
       expect(ok[2], isFalse, reason: invalid[i].$1);
       expect(ok[3], contains('NIP-78'), reason: invalid[i].$1);
@@ -207,10 +231,14 @@ void main() {
 
     // The valid stuff stays: current 30078 + 3x78 from Ana.
     r = await reqUntilEose(cAna, 'q-final', {
-      'kinds': [78, 30078]
+      'kinds': [78, 30078],
     });
-    expect(r.events.map((e) => e['id']).toSet(),
-        {settings2.id, notes[0].id, notes[1].id, note78.id});
+    expect(r.events.map((e) => e['id']).toSet(), {
+      settings2.id,
+      notes[0].id,
+      notes[1].id,
+      note78.id,
+    });
 
     final info = await rt.info11();
     print('supported_nips: ${info['supported_nips']}');

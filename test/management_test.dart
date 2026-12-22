@@ -1,8 +1,8 @@
-/// Management in-memory cache (NIP-86 lists + vanish + NIP-11
-/// info): the per-EVENT checks and every info GET come from
-/// the cache, so addToList/removeFromList/recordVanish/setInfo
-/// must be visible at once and a database seeded before
-/// startup must load on first use.
+// Management in-memory cache (NIP-86 lists + vanish + NIP-11
+// info): the per-EVENT checks and every info GET come from
+// the cache, so addToList/removeFromList/recordVanish/setInfo
+// must be visible at once and a database seeded before
+// startup must load on first use.
 import 'dart:io';
 
 import 'package:ndart/sqlite_store.dart';
@@ -40,7 +40,9 @@ void main() {
     // Database seeded from outside before creating Management
     // (like banco/bench_allowlist.py): loads lazily on first use.
     store.db.execute(
-        "INSERT INTO gestion VALUES ('banpubkey', ?, 'sembrado')", ['b' * 64]);
+      "INSERT INTO gestion VALUES ('banpubkey', ?, 'sembrado')",
+      ['b' * 64],
+    );
     store.db.execute("INSERT INTO vanish VALUES (?, 300, '{}')", ['b' * 64]);
     // Cached NIP-11 info: setInfo is visible at once, also
     // overwriting an already-read value (cache already loaded).

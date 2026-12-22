@@ -27,8 +27,10 @@ void main() {
       ['h', 'club'],
     ],
   );
-  print('open join kind: ${joinAbierto.kind}, '
-      'valid: ${joinAbierto.validate() == null}');
+  print(
+    'open join kind: ${joinAbierto.kind}, '
+    'valid: ${joinAbierto.validate() == null}',
+  );
 
   // Joining a closed group needs the invite code in a `code`
   // tag; the relay checks its hash and consumes the invite.

@@ -96,9 +96,11 @@ String? _p2pkKey(String value) {
     if (!{'amount', 'id', 'secret', 'C', 'dleq'}.contains(field)) {
       return (
         null,
-        _invalid('proof con campo "$field" desconocido: un proof '
-            'de nutzap lleva amount/id/secret/C y dleq opcional; '
-            'un witness es de gasto, no de nutzap')
+        _invalid(
+          'proof con campo "$field" desconocido: un proof '
+          'de nutzap lleva amount/id/secret/C y dleq opcional; '
+          'un witness es de gasto, no de nutzap',
+        ),
       );
     }
   }
@@ -110,7 +112,7 @@ String? _p2pkKey(String value) {
   if (id is! String || !_keysetId.hasMatch(id)) {
     return (
       null,
-      _invalid('proof id debe ser el keyset id hex16 (o hex66 01… v2)')
+      _invalid('proof id debe ser el keyset id hex16 (o hex66 01… v2)'),
     );
   }
   final c = proof['C'];
@@ -122,10 +124,11 @@ String? _p2pkKey(String value) {
     if (dleq is! Map ||
         dleq.length != 3 ||
         !['e', 's', 'r'].every(
-            (k) => dleq[k] is String && _hex64.hasMatch(dleq[k] as String))) {
+          (k) => dleq[k] is String && _hex64.hasMatch(dleq[k] as String),
+        )) {
       return (
         null,
-        _invalid('proof dleq debe ser {"e","s","r"} en hex64 (NUT-12)')
+        _invalid('proof dleq debe ser {"e","s","r"} en hex64 (NUT-12)'),
       );
     }
   }
@@ -145,9 +148,11 @@ String? _p2pkKey(String value) {
       decodedSecret[1] is! Map) {
     return (
       null,
-      _invalid('proof secret debe ser P2PK de NUT-11: '
-          '["P2PK",{"nonce":<hex64>,"data":"02<hex64>"}]; sin lock '
-          'lo gasta cualquiera que lo lea')
+      _invalid(
+        'proof secret debe ser P2PK de NUT-11: '
+        '["P2PK",{"nonce":<hex64>,"data":"02<hex64>"}]; sin lock '
+        'lo gasta cualquiera que lo lea',
+      ),
     );
   }
   final secretData = decodedSecret[1] as Map;
@@ -161,20 +166,24 @@ String? _p2pkKey(String value) {
       !_hex64.hasMatch(data.substring(2))) {
     return (
       null,
-      _invalid('secret P2PK data debe ser "02" + hex64: la clave '
-          'del 10019 del destinatario con el prefijo de la spec')
+      _invalid(
+        'secret P2PK data debe ser "02" + hex64: la clave '
+        'del 10019 del destinatario con el prefijo de la spec',
+      ),
     );
   }
   final tags = secretData['tags'];
   if (tags != null &&
       (tags is! List ||
-          tags.any((t) =>
-              t is! List ||
-              t.isEmpty ||
-              t.any((v) => v is! String || v.isEmpty)))) {
+          tags.any(
+            (t) =>
+                t is! List ||
+                t.isEmpty ||
+                t.any((v) => v is! String || v.isEmpty),
+          ))) {
     return (
       null,
-      _invalid('secret P2PK tags debe ser lista de listas de strings')
+      _invalid('secret P2PK tags debe ser lista de listas de strings'),
     );
   }
   for (final field in secretData.keys) {
@@ -196,19 +205,23 @@ String? invalidNutzapReason(Event event) {
     return null;
   }
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
 
   if (event.kind == kindInfoNutzap) {
     if (event.content.isNotEmpty) {
-      return _invalid('info kind 10019 con content vacío: relays, '
-          'mints y pubkey P2PK van en tags');
+      return _invalid(
+        'info kind 10019 con content vacío: relays, '
+        'mints y pubkey P2PK van en tags',
+      );
     }
     final relays = tags('relay');
     if (relays.isEmpty) {
-      return _invalid('info kind 10019 sin tag relay: no dice dónde '
-          'lee los nutzaps');
+      return _invalid(
+        'info kind 10019 sin tag relay: no dice dónde '
+        'lee los nutzaps',
+      );
     }
     final seenRelays = <String>{};
     for (final tag in relays) {
@@ -221,14 +234,18 @@ String? invalidNutzapReason(Event event) {
     }
     final mints = tags('mint');
     if (mints.isEmpty) {
-      return _invalid('info kind 10019 sin tag mint: no acepta '
-          'ningún mint, no hay cómo nutzapearle');
+      return _invalid(
+        'info kind 10019 sin tag mint: no acepta '
+        'ningún mint, no hay cómo nutzapearle',
+      );
     }
     final seenMints = <String>{};
     for (final tag in mints) {
       if (tag.length < 2 || !_url(tag[1], {'http', 'https'})) {
-        return _invalid('tag mint de 10019 debe ser ["mint", <http(s)>, '
-            '<unidad>…] con la URL del mint');
+        return _invalid(
+          'tag mint de 10019 debe ser ["mint", <http(s)>, '
+          '<unidad>…] con la URL del mint',
+        );
       }
       if (!seenMints.add(tag[1])) {
         return _invalid('tag mint repetido en 10019: ${tag[1]}');
@@ -236,8 +253,10 @@ String? invalidNutzapReason(Event event) {
       final units = <String>{};
       for (final unit in tag.sublist(2)) {
         if (!_unit.hasMatch(unit)) {
-          return _invalid('unidad "$unit" del tag mint debe ser '
-              'token en minúscula (sat, usd, …)');
+          return _invalid(
+            'unidad "$unit" del tag mint debe ser '
+            'token en minúscula (sat, usd, …)',
+          );
         }
         if (!units.add(unit)) {
           return _invalid('unidad "$unit" repetida en tag mint');
@@ -246,18 +265,24 @@ String? invalidNutzapReason(Event event) {
     }
     final pubkeys = tags('pubkey');
     if (pubkeys.length != 1 || pubkeys.single.length != 2) {
-      return _invalid('info kind 10019 exige exactamente un tag '
-          'pubkey con la clave P2PK de la billetera');
+      return _invalid(
+        'info kind 10019 exige exactamente un tag '
+        'pubkey con la clave P2PK de la billetera',
+      );
     }
     final key = _p2pkKey(pubkeys.single[1]);
     if (key == null) {
-      return _invalid('tag pubkey de 10019 debe ser hex64 x-only '
-          '(o "02" + hex64 ya prefijada)');
+      return _invalid(
+        'tag pubkey de 10019 debe ser hex64 x-only '
+        '(o "02" + hex64 ya prefijada)',
+      );
     }
     if (key == event.pubkey) {
-      return _invalid('tag pubkey de 10019 es la identidad Nostr '
-          'del autor: la spec exige la clave exclusiva de la '
-          'billetera NIP-60, nunca la principal');
+      return _invalid(
+        'tag pubkey de 10019 es la identidad Nostr '
+        'del autor: la spec exige la clave exclusiva de la '
+        'billetera NIP-60, nunca la principal',
+      );
     }
     return null;
   }
@@ -284,15 +309,19 @@ String? invalidNutzapReason(Event event) {
     if (lock == null) {
       lock = lockProof;
     } else if (lock != lockProof) {
-      return _invalid('proofs lockeados a claves P2PK distintas: '
-          'el destinatario solo puede cobrar los de su clave, '
-          'mezclar locks infla el monto');
+      return _invalid(
+        'proofs lockeados a claves P2PK distintas: '
+        'el destinatario solo puede cobrar los de su clave, '
+        'mezclar locks infla el monto',
+      );
     }
     final map = proof as Map;
     if (!secrets.add(map['secret'] as String) ||
         !points.add(map['C'] as String)) {
-      return _invalid('proof repetido en nutzap 9321: el mismo '
-          'proof contado dos veces infla el monto');
+      return _invalid(
+        'proof repetido en nutzap 9321: el mismo '
+        'proof contado dos veces infla el monto',
+      );
     }
   }
 
@@ -300,22 +329,28 @@ String? invalidNutzapReason(Event event) {
   if (us.length != 1 ||
       us.single.length != 2 ||
       !_url(us.single[1], {'http', 'https'})) {
-    return _invalid('nutzap kind 9321 exige exactamente un tag u '
-        'con la URL http(s) del mint, tal cual figura en el 10019');
+    return _invalid(
+      'nutzap kind 9321 exige exactamente un tag u '
+      'con la URL http(s) del mint, tal cual figura en el 10019',
+    );
   }
   final ps = tags('p');
   if (ps.length != 1 ||
       ps.single.length != 2 ||
       !_hex64.hasMatch(ps.single[1])) {
-    return _invalid('nutzap kind 9321 exige exactamente un tag p '
-        'hex64 con el destinatario');
+    return _invalid(
+      'nutzap kind 9321 exige exactamente un tag p '
+      'hex64 con el destinatario',
+    );
   }
   final units = tags('unit');
   if (units.length > 1 ||
       (units.isNotEmpty &&
           (units.single.length != 2 || !_unit.hasMatch(units.single[1])))) {
-    return _invalid('tag unit de nutzap debe ser a lo sumo uno, '
-        '["unit", <token en minúscula>]; sin tag vale sat');
+    return _invalid(
+      'tag unit de nutzap debe ser a lo sumo uno, '
+      '["unit", <token en minúscula>]; sin tag vale sat',
+    );
   }
   final es = tags('e');
   if (es.length > 1 ||
@@ -326,8 +361,10 @@ String? invalidNutzapReason(Event event) {
               (es.single.length == 3 &&
                   es.single[2].isNotEmpty &&
                   !_url(es.single[2], {'ws', 'wss'}))))) {
-    return _invalid('tag e de nutzap debe ser a lo sumo uno, '
-        '["e", <id hex64>, <hint ws(s)>?] del evento nutzapeado');
+    return _invalid(
+      'tag e de nutzap debe ser a lo sumo uno, '
+      '["e", <id hex64>, <hint ws(s)>?] del evento nutzapeado',
+    );
   }
   int? coordinateKind;
   final as_ = tags('a');
@@ -340,7 +377,8 @@ String? invalidNutzapReason(Event event) {
     final kind = parts.isNotEmpty && _canonicalKind.hasMatch(parts[0])
         ? int.parse(parts[0])
         : null;
-    final addressable = kind != null &&
+    final addressable =
+        kind != null &&
         (kind == 0 ||
             kind == 3 ||
             (kind >= 10000 && kind < 20000) ||
@@ -353,9 +391,11 @@ String? invalidNutzapReason(Event event) {
         (tag.length == 3 &&
             tag[2].isNotEmpty &&
             !_url(tag[2], {'ws', 'wss'}))) {
-      return _invalid('tag a de nutzap debe ser ["a", '
-          '"<kind reemplazable/direccionable>:<pubkey hex64>:<d>", '
-          '<hint ws(s)>?]');
+      return _invalid(
+        'tag a de nutzap debe ser ["a", '
+        '"<kind reemplazable/direccionable>:<pubkey hex64>:<d>", '
+        '<hint ws(s)>?]',
+      );
     }
     coordinateKind = kind;
   }
@@ -363,18 +403,24 @@ String? invalidNutzapReason(Event event) {
   if (ks.length > 1 ||
       (ks.isNotEmpty &&
           (ks.single.length != 2 || !_canonicalKind.hasMatch(ks.single[1])))) {
-    return _invalid('tag k de nutzap debe ser a lo sumo uno, '
-        '["k", <kind nutzapeado>]');
+    return _invalid(
+      'tag k de nutzap debe ser a lo sumo uno, '
+      '["k", <kind nutzapeado>]',
+    );
   }
   if (ks.isNotEmpty && es.isEmpty && as_.isEmpty) {
-    return _invalid('tag k de nutzap sin e ni a: no dice qué '
-        'evento se nutzapea');
+    return _invalid(
+      'tag k de nutzap sin e ni a: no dice qué '
+      'evento se nutzapea',
+    );
   }
   if (ks.isNotEmpty &&
       coordinateKind != null &&
       int.parse(ks.single[1]) != coordinateKind) {
-    return _invalid('tag k "${ks.single[1]}" no coincide con el '
-        'kind $coordinateKind de la coordenada a nutzapeada');
+    return _invalid(
+      'tag k "${ks.single[1]}" no coincide con el '
+      'kind $coordinateKind de la coordenada a nutzapeada',
+    );
   }
   return null;
 }

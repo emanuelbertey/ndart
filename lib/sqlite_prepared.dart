@@ -18,7 +18,7 @@ class PreparedStatements {
   /// Creates the holder over an open database; [config]
   /// defaults to the relay's current configuration.
   PreparedStatements(this._db, [RelayConfig? config])
-      : config = config ?? RelayConfig.current;
+    : config = config ?? RelayConfig.current;
 
   final Database _db;
 
@@ -83,8 +83,10 @@ class PreparedStatements {
   /// SELECT.
   (int, int) generation() {
     final changes = totalChanges();
-    final stmt = _stmtDataVersion ??=
-        _db.prepare('PRAGMA data_version', persistent: true);
+    final stmt = _stmtDataVersion ??= _db.prepare(
+      'PRAGMA data_version',
+      persistent: true,
+    );
     return (changes, stmt.select().rows.first.first as int);
   }
 
@@ -100,8 +102,10 @@ class PreparedStatements {
   /// .tmp/bench_purge.dart; the combined generation read
   /// above pays the data_version pragma on top).
   int totalChanges() {
-    final stmt = _stmtTotalChanges ??=
-        _db.prepare('SELECT total_changes()', persistent: true);
+    final stmt = _stmtTotalChanges ??= _db.prepare(
+      'SELECT total_changes()',
+      persistent: true,
+    );
     return stmt.select().rows.first.first as int;
   }
 
@@ -132,12 +136,12 @@ class PreparedStatements {
       _stmtSavepoint ??= _db.prepare('SAVEPOINT ndart_event', persistent: true);
 
   /// Prepared RELEASE of the per-event savepoint.
-  PreparedStatement get releaseSavepoint => _stmtReleaseSavepoint ??=
-      _db.prepare('RELEASE ndart_event', persistent: true);
+  PreparedStatement get releaseSavepoint => _stmtReleaseSavepoint ??= _db
+      .prepare('RELEASE ndart_event', persistent: true);
 
   /// Prepared ROLLBACK TO the per-event savepoint.
-  PreparedStatement get rollbackSavepoint => _stmtRollbackSavepoint ??=
-      _db.prepare('ROLLBACK TO ndart_event', persistent: true);
+  PreparedStatement get rollbackSavepoint => _stmtRollbackSavepoint ??= _db
+      .prepare('ROLLBACK TO ndart_event', persistent: true);
 
   /// Prepared INSERT of one row into the events table. With
   /// [database] raw = true it binds fifteen parameters: the
@@ -157,51 +161,59 @@ class PreparedStatements {
   /// ingest (the assembly moves from every reply to the
   /// single insert).
   PreparedStatement get insert => _stmtInsert ??= _db.prepare(
-      config.databaseRaw
-          ? 'INSERT INTO events '
+    config.databaseRaw
+        ? 'INSERT INTO events '
               '(id, pubkey, created_at, kind, tags, content, sig, expiration, raw) '
               'SELECT ?, ?, ?, ?, ?, ?, ?, ?, '
               'CAST($storedEventJsonSql AS BLOB) '
               'FROM (SELECT ? AS id, ? AS pubkey, ? AS created_at, ? AS kind, '
               '? AS tags, ? AS content, ? AS sig) AS events'
-          // [database] raw = false (the default): no
-          // pre-serialized copy is stored; replies assemble
-          // the JSON per query (sqlite_queries.dart).
-          : 'INSERT INTO events '
+        // [database] raw = false (the default): no
+        // pre-serialized copy is stored; replies assemble
+        // the JSON per query (sqlite_queries.dart).
+        : 'INSERT INTO events '
               '(id, pubkey, created_at, kind, tags, content, sig, expiration, raw) '
               'VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)',
-      persistent: true);
+    persistent: true,
+  );
 
   /// Prepared existence check of an event id.
-  PreparedStatement get exists => _stmtExists ??=
-      _db.prepare('SELECT 1 FROM events WHERE id = ?', persistent: true);
+  PreparedStatement get exists => _stmtExists ??= _db.prepare(
+    'SELECT 1 FROM events WHERE id = ?',
+    persistent: true,
+  );
 
   /// Prepared existence check of an event id together with
   /// its signature.
-  PreparedStatement get existsWithSignature => _stmtExistsWithSignature ??=
-      _db.prepare('SELECT 1 FROM events WHERE id = ? AND sig = ?',
-          persistent: true);
+  PreparedStatement get existsWithSignature =>
+      _stmtExistsWithSignature ??= _db.prepare(
+        'SELECT 1 FROM events WHERE id = ? AND sig = ?',
+        persistent: true,
+      );
 
   /// Full row by id, to compare an exact duplicate field by
   /// field.
   PreparedStatement get rowById => _stmtRowById ??= _db.prepare(
-      'SELECT pubkey, created_at, kind, tags, content, sig '
-      'FROM events WHERE id = ?',
-      persistent: true);
+    'SELECT pubkey, created_at, kind, tags, content, sig '
+    'FROM events WHERE id = ?',
+    persistent: true,
+  );
 
   /// Prepared check for a deletion tombstone by event id and
   /// author.
   PreparedStatement get deletionById => _stmtDeletionById ??= _db.prepare(
-      'SELECT 1 FROM borrados_id WHERE id = ? AND pubkey = ?',
-      persistent: true);
+    'SELECT 1 FROM borrados_id WHERE id = ? AND pubkey = ?',
+    persistent: true,
+  );
 
   /// Prepared lookup of a coordinate deletion tombstone's
   /// cutoff time by kind, author and d value.
   PreparedStatement get deletionByCoordinate =>
       _stmtDeletionByCoordinate ??= _db.prepare(
-          'SELECT hasta FROM borrados_coord '
-          'WHERE kind = ? AND pubkey = ? AND d = ?',
-          persistent: true);
+        'SELECT hasta FROM borrados_coord '
+        'WHERE kind = ? AND pubkey = ? AND d = ?',
+        persistent: true,
+      );
 
   // Cache of prepared SELECTs keyed by SQL text: the query
   // shape repeats across REQs, and re-parsing cost about
@@ -297,18 +309,25 @@ class PreparedStatements {
   /// Of the newest eight events carrying tag [second]
   /// under [name], how many also carry [first], cached
   /// under [generation].
-  int tagValueOverlap(String name, String first, String second,
-      {required (int, int) generation}) {
+  int tagValueOverlap(
+    String name,
+    String first,
+    String second, {
+    required (int, int) generation,
+  }) {
     final key = (name, first, second);
     final hit = _tagOverlaps[key];
     if (hit != null && hit.$1 == generation) return hit.$2;
-    final count = selectPrepared(
-        'SELECT count(*) AS c FROM (SELECT event_id '
-        'FROM event_tags WHERE name = ? AND value = ? '
-        'ORDER BY created_at DESC, event_id ASC LIMIT 8) a '
-        'JOIN event_tags b ON b.event_id = a.event_id '
-        'AND b.name = ? AND b.value = ?',
-        [name, second, name, first]).first.columnAt(0) as int;
+    final count =
+        selectPrepared(
+              'SELECT count(*) AS c FROM (SELECT event_id '
+              'FROM event_tags WHERE name = ? AND value = ? '
+              'ORDER BY created_at DESC, event_id ASC LIMIT 8) a '
+              'JOIN event_tags b ON b.event_id = a.event_id '
+              'AND b.name = ? AND b.value = ?',
+              [name, second, name, first],
+            ).first.columnAt(0)
+            as int;
     if (_tagOverlaps.length >= 128) _tagOverlaps.clear();
     _tagOverlaps[key] = (generation, count);
     return count;
@@ -413,8 +432,9 @@ class PreparedStatements {
   /// in the same batch removed: their rows are skipped,
   /// exactly as if they had been inserted and deleted.
   void indexTagsBatch(
-      List<({String id, int createdAt, List<List<String>> tags})> events,
-      Set<String> deletedIds) {
+    List<({String id, int createdAt, List<List<String>> tags})> events,
+    Set<String> deletedIds,
+  ) {
     final params = <Object?>[];
     for (final e in events) {
       if (deletedIds.contains(e.id)) continue;
@@ -426,8 +446,12 @@ class PreparedStatements {
   /// Appends the deduplicated single-letter tag rows of
   /// one event to [params] (see [indexTags] history in
   /// git: deduplication and `t` lowercasing are unchanged).
-  void _tagParams(List<Object?> params, String eventId, int createdAt,
-      List<List<String>> tags) {
+  void _tagParams(
+    List<Object?> params,
+    String eventId,
+    int createdAt,
+    List<List<String>> tags,
+  ) {
     final start = params.length;
     Set<(String, String)>? seen;
     for (final t in tags) {
@@ -475,10 +499,11 @@ class PreparedStatements {
       var stmt = _tagInsertsByCount[count];
       if (stmt == null) {
         stmt = _db.prepare(
-            'INSERT OR IGNORE INTO event_tags '
-            '(event_id, name, value, created_at) VALUES '
-            '${List.filled(count, '(?, ?, ?, ?)').join(', ')}',
-            persistent: true);
+          'INSERT OR IGNORE INTO event_tags '
+          '(event_id, name, value, created_at) VALUES '
+          '${List.filled(count, '(?, ?, ?, ?)').join(', ')}',
+          persistent: true,
+        );
         for (final (_, evicted) in _tagInsertsByCount.save(count, stmt)) {
           evicted.close();
         }
@@ -491,12 +516,13 @@ class PreparedStatements {
   /// prepared statements.
   void deleteEvent(String id) {
     (_stmtDeleteTags ??= _db.prepare(
-            'DELETE FROM event_tags WHERE event_id = ?',
-            persistent: true))
-        .execute([id]);
-    (_stmtDeleteEvent ??=
-            _db.prepare('DELETE FROM events WHERE id = ?', persistent: true))
-        .execute([id]);
+      'DELETE FROM event_tags WHERE event_id = ?',
+      persistent: true,
+    )).execute([id]);
+    (_stmtDeleteEvent ??= _db.prepare(
+      'DELETE FROM events WHERE id = ?',
+      persistent: true,
+    )).execute([id]);
   }
 
   /// Closes every prepared statement and both caches.

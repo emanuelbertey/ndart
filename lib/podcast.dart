@@ -21,8 +21,10 @@ import 'event.dart';
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 // Audio media type: an audio subtype with optional parameters
 // (e.g. audio/mpeg, audio/ogg; codecs=opus).
-final _mediaAudio = RegExp(r'^audio/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*'
-    r'(\s*;\s*[A-Za-z0-9-]+=[^;\s]+)*$');
+final _mediaAudio = RegExp(
+  r'^audio/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*'
+  r'(\s*;\s*[A-Za-z0-9-]+=[^;\s]+)*$',
+);
 const _roles = {'host', 'cohost', 'editor'};
 
 bool _validWebUrl(String value) {
@@ -41,9 +43,9 @@ String? invalidPodcastReason(Event event) {
     return null;
   }
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
   String invalid(String detail) => 'invalid: $detail (NIP-F4)';
 
   // A single non-empty tag; [url] also requires an http(s)
@@ -57,11 +59,14 @@ String? invalidPodcastReason(Event event) {
         found.single.length != 2 ||
         found.single[1].trim().isEmpty) {
       return invalid(
-          'tag $name debe ser único y no vacío en kind ${event.kind}');
+        'tag $name debe ser único y no vacío en kind ${event.kind}',
+      );
     }
     if (url && !_validWebUrl(found.single[1])) {
-      return invalid('tag $name no es URL http(s) en '
-          'kind ${event.kind}');
+      return invalid(
+        'tag $name no es URL http(s) en '
+        'kind ${event.kind}',
+      );
     }
     return null;
   }
@@ -87,12 +92,16 @@ String? invalidPodcastReason(Event event) {
     final authors = <String>{};
     for (final tag in tags('p')) {
       if (tag.length < 2 || tag.length > 3 || !_hex64.hasMatch(tag[1])) {
-        return invalid('p de 10154 debe ser pubkey hex64 '
-            'con rol opcional');
+        return invalid(
+          'p de 10154 debe ser pubkey hex64 '
+          'con rol opcional',
+        );
       }
       if (tag.length == 3 && !_roles.contains(tag[2])) {
-        return invalid('rol de autor en 10154 debe ser '
-            'host, cohost o editor');
+        return invalid(
+          'rol de autor en 10154 debe ser '
+          'host, cohost o editor',
+        );
       }
       if (!authors.add(tag[1])) {
         return invalid('autor p repetido en 10154');
@@ -116,12 +125,16 @@ String? invalidPodcastReason(Event event) {
     final urls = <String>{};
     for (final tag in audios) {
       if (tag.length < 2 || tag.length > 3 || !_validWebUrl(tag[1])) {
-        return invalid('audio de 54 debe ser URL http(s) '
-            'con media type opcional');
+        return invalid(
+          'audio de 54 debe ser URL http(s) '
+          'con media type opcional',
+        );
       }
       if (tag.length == 3 && !_mediaAudio.hasMatch(tag[2])) {
-        return invalid('media type de audio en 54 debe ser '
-            'audio/<subtipo>');
+        return invalid(
+          'media type de audio en 54 debe ser '
+          'audio/<subtipo>',
+        );
       }
       if (!urls.add(tag[1])) {
         return invalid('audio repetido en episodio 54');

@@ -60,9 +60,9 @@ bool _isValidRelayUrl(String value) {
 String? invalidPictureReason(Event event) {
   if (event.kind != 20) return null;
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
   String invalid(String detail) => 'invalid: $detail (NIP-68)';
 
   final titles = tags('title');
@@ -98,8 +98,10 @@ String? invalidPictureReason(Event event) {
             !_hex64.hasMatch(parts[0]) ||
             !_position.hasMatch(parts[1]) ||
             !_position.hasMatch(parts[2])) {
-          return invalid('annotate-user de imeta debe ser '
-              '"<pubkey hex64>:<posX 0..1>:<posY 0..1>"');
+          return invalid(
+            'annotate-user de imeta debe ser '
+            '"<pubkey hex64>:<posX 0..1>:<posY 0..1>"',
+          );
         }
       }
     }
@@ -107,8 +109,10 @@ String? invalidPictureReason(Event event) {
       return invalid('imeta de foto sin campo m');
     }
     if (!_pictureMimes.contains(mime)) {
-      return invalid('imeta de foto con m no aceptado: $mime '
-          '(solo apng/avif/gif/jpeg/png/webp)');
+      return invalid(
+        'imeta de foto con m no aceptado: $mime '
+        '(solo apng/avif/gif/jpeg/png/webp)',
+      );
     }
     mimes.add(mime);
     if (hash == null) {
@@ -123,8 +127,10 @@ String? invalidPictureReason(Event event) {
   final looseM = <String>{};
   for (final tag in tags('m')) {
     if (tag.length != 2 || !_pictureMimes.contains(tag[1])) {
-      return invalid('tag m de foto debe ser un MIME de imagen '
-          'aceptado (apng/avif/gif/jpeg/png/webp)');
+      return invalid(
+        'tag m de foto debe ser un MIME de imagen '
+        'aceptado (apng/avif/gif/jpeg/png/webp)',
+      );
     }
     if (!looseM.add(tag[1])) {
       return invalid('tag m repetido en foto');
@@ -132,8 +138,10 @@ String? invalidPictureReason(Event event) {
   }
   if (looseM.isNotEmpty &&
       (looseM.length != mimes.length || !looseM.containsAll(mimes))) {
-    return invalid('tags m sueltos no coinciden con los m de '
-        'los imeta de la foto');
+    return invalid(
+      'tags m sueltos no coinciden con los m de '
+      'los imeta de la foto',
+    );
   }
   final looseX = <String>{};
   for (final tag in tags('x')) {
@@ -148,15 +156,19 @@ String? invalidPictureReason(Event event) {
       (!allHaveHash ||
           looseX.length != hashes.length ||
           !looseX.containsAll(hashes))) {
-    return invalid('tags x sueltos no coinciden con los x de '
-        'los imeta de la foto');
+    return invalid(
+      'tags x sueltos no coinciden con los x de '
+      'los imeta de la foto',
+    );
   }
 
   final tagged = <String>{};
   for (final tag in tags('p')) {
     if (tag.length < 2 || tag.length > 3 || !_hex64.hasMatch(tag[1])) {
-      return invalid('etiquetado p de foto debe ser pubkey hex64 '
-          'con relay hint opcional');
+      return invalid(
+        'etiquetado p de foto debe ser pubkey hex64 '
+        'con relay hint opcional',
+      );
     }
     if (!tagged.add(tag[1])) {
       return invalid('etiquetado p repetido en foto');
@@ -169,16 +181,20 @@ String? invalidPictureReason(Event event) {
   final warnings = tags('content-warning');
   if (warnings.length > 1 ||
       (warnings.isNotEmpty && warnings.single.length > 2)) {
-    return invalid('tag content-warning duplicado o con '
-        'elementos de más en foto');
+    return invalid(
+      'tag content-warning duplicado o con '
+      'elementos de más en foto',
+    );
   }
 
   final places = tags('location');
   if (places.length > 1 ||
       (places.isNotEmpty &&
           (places.single.length != 2 || places.single[1].trim().isEmpty))) {
-    return invalid('location de foto debe ser un solo tag con '
-        'el lugar no vacío');
+    return invalid(
+      'location de foto debe ser un solo tag con '
+      'el lugar no vacío',
+    );
   }
 
   final geohashes = <String>{};

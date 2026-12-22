@@ -1,7 +1,7 @@
-/// relay.toml resolution (Windows double click without moving
-/// files): RELAY_CONFIG wins; else ./relay.toml; else
-/// next to the executable; else in its parent folder (layout
-/// bin/ndart.exe + relay.toml at the zip root).
+// relay.toml resolution (Windows double click without moving
+// files): RELAY_CONFIG wins; else ./relay.toml; else
+// next to the executable; else in its parent folder (layout
+// bin/ndart.exe + relay.toml at the zip root).
 import 'dart:io';
 
 import 'package:ndart/config_path.dart';
@@ -20,26 +20,31 @@ void main() {
   });
   tearDown(() => dir.delete(recursive: true));
 
-  String resolve(
-          {String? explicit, Map<String, String> environment = const {}}) =>
-      resolveConfigPath(
-        explicitPath: explicit,
-        environment: environment,
-        currentDirectory: cwd,
-        executablePath: exe,
-        exists: (r) => File(r).existsSync(),
-      );
+  String resolve({
+    String? explicit,
+    Map<String, String> environment = const {},
+  }) => resolveConfigPath(
+    explicitPath: explicit,
+    environment: environment,
+    currentDirectory: cwd,
+    executablePath: exe,
+    exists: (r) => File(r).existsSync(),
+  );
 
   test('RELAY_CONFIG wins over everything, exists or not', () async {
     await File('$cwd/relay.toml').writeAsString('');
     await File('${dir.path}/zip/relay.toml').writeAsString('');
-    expect(resolve(environment: {'RELAY_CONFIG': '/otra/ruta.toml'}),
-        '/otra/ruta.toml');
     expect(
-        resolve(
-            explicit: '/explicita.toml',
-            environment: {'RELAY_CONFIG': '/otra/ruta.toml'}),
-        '/explicita.toml');
+      resolve(environment: {'RELAY_CONFIG': '/otra/ruta.toml'}),
+      '/otra/ruta.toml',
+    );
+    expect(
+      resolve(
+        explicit: '/explicita.toml',
+        environment: {'RELAY_CONFIG': '/otra/ruta.toml'},
+      ),
+      '/explicita.toml',
+    );
   });
 
   test('./relay.toml beats the zip one', () async {

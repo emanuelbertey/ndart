@@ -48,9 +48,9 @@ bool requestsGiftWrap(Iterable<int>? kinds) =>
 
 /// `p` recipients of a wrap (already validated on entry).
 List<String> giftWrapRecipients(Event event) => [
-      for (final t in event.tags)
-        if (t.length >= 2 && t[0] == 'p') t[1],
-    ];
+  for (final t in event.tags)
+    if (t.length >= 2 && t[0] == 'p') t[1],
+];
 
 // Recipient pubkeys are checked with the hand scan in
 // hex.dart and relay hints with the scan in relay_url.dart:
@@ -95,8 +95,10 @@ String? invalidGiftWrapReason(Event event, {bool allowInvalidPayload = false}) {
   for (final tag in event.tags) {
     if (tag.isEmpty || tag[0] != 'p') continue;
     if (tag.length < 2 || tag.length > 3 || !isLowercaseHex(tag[1], 64)) {
-      return invalid('tag p de gift wrap debe ser pubkey hex64 '
-          'con relay hint opcional');
+      return invalid(
+        'tag p de gift wrap debe ser pubkey hex64 '
+        'con relay hint opcional',
+      );
     }
     if (!recipients.add(tag[1])) {
       return invalid('destinatario p repetido en gift wrap');
@@ -106,8 +108,10 @@ String? invalidGiftWrapReason(Event event, {bool allowInvalidPayload = false}) {
     }
   }
   if (recipients.isEmpty) {
-    return invalid('gift wrap kind ${event.kind} sin tag p '
-        'al destinatario');
+    return invalid(
+      'gift wrap kind ${event.kind} sin tag p '
+      'al destinatario',
+    );
   }
   return null;
 }

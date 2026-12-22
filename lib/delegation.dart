@@ -50,7 +50,10 @@ final _createdCondition = RegExp(r'^created_at([<>])(\d+)$');
 /// [delegatePubkey] is the delegate's hex pubkey, the one
 /// that will sign the event itself.
 List<String> delegationTag(
-    NostrKeys delegator, String delegatePubkey, String conditions) {
+  NostrKeys delegator,
+  String delegatePubkey,
+  String conditions,
+) {
   final digest = sha256
       .convert(utf8.encode('nostr:delegation:$delegatePubkey:$conditions'))
       .bytes;
@@ -118,8 +121,9 @@ String? invalidDelegationReason(Event event) {
         return 'invalid: condición created_at fuera de rango '
             '(NIP-26)';
       }
-      final holds =
-          mc[1] == '>' ? event.createdAt > bound : event.createdAt < bound;
+      final holds = mc[1] == '>'
+          ? event.createdAt > bound
+          : event.createdAt < bound;
       if (!holds) {
         return 'invalid: created_at fuera de las condiciones '
             'de delegación (NIP-26)';
@@ -178,7 +182,7 @@ String delegationTokenKey(String delegator, List<int> digest, String token) =>
 /// to send the token to the pool only when it is missing
 /// from the cache.
 ({String delegator, List<int> digest, String token, String key})?
-    delegationToken(Event event) {
+delegationToken(Event event) {
   if (!event.hasTag('delegation')) return null;
   List<String>? tag;
   for (final t in event.tags) {

@@ -93,8 +93,10 @@ String? _connectionReason(List<String> tag, int kindMint) {
     return _invalid('tag u debe ser ["u", <conexión>, <marca>?]');
   }
   if (tag.length == 3 && tag[2] != _marker(kindMint)) {
-    return _invalid('marca "${tag[2]}" del tag u no es "${_marker(kindMint)}" '
-        'para kind $kindMint');
+    return _invalid(
+      'marca "${tag[2]}" del tag u no es "${_marker(kindMint)}" '
+      'para kind $kindMint',
+    );
   }
   if (kindMint == kindMintCashu && !_urlHttp(tag[1])) {
     return _invalid('tag u de mint Cashu debe ser URL http(s) del mint');
@@ -113,7 +115,8 @@ String? _csvListReason(String name, String value, RegExp shape) {
   for (final item in items) {
     if (!shape.hasMatch(item)) {
       return _invalid(
-          'tag $name debe ser lista separada por comas sin espacios');
+        'tag $name debe ser lista separada por comas sin espacios',
+      );
     }
     if (!seen.add(item)) {
       return _invalid('tag $name repite "$item"');
@@ -135,9 +138,9 @@ String? invalidMintEcashReason(Event event) {
     return null;
   }
   List<List<String>> tags(String name) => [
-        for (final t in event.tags)
-          if (t.isNotEmpty && t[0] == name) t
-      ];
+    for (final t in event.tags)
+      if (t.isNotEmpty && t[0] == name) t,
+  ];
 
   // The d is the addressable identity: without it (or with two) the
   // announcement/recommendation cannot be replaced or queried.
@@ -146,7 +149,8 @@ String? invalidMintEcashReason(Event event) {
       ds.single.length != 2 ||
       !_noWhitespace.hasMatch(ds.single[1])) {
     return _invalid(
-        'kind ${event.kind} exige exactamente un tag d sin espacios');
+      'kind ${event.kind} exige exactamente un tag d sin espacios',
+    );
   }
   final d = ds.single[1];
 
@@ -172,7 +176,8 @@ String? invalidMintEcashReason(Event event) {
     for (final tag in tags('a')) {
       if (tag.length < 2 || tag.length > 4) {
         return _invalid(
-            'tag a debe ser ["a", "<kind>:<pubkey>:<d>", <hint>?, <marca>?]');
+          'tag a debe ser ["a", "<kind>:<pubkey>:<d>", <hint>?, <marca>?]',
+        );
       }
       final parts = tag[1].split(':');
       if (parts.length < 3 ||
@@ -180,15 +185,17 @@ String? invalidMintEcashReason(Event event) {
           !_hex64.hasMatch(parts[1]) ||
           parts.sublist(2).join(':') != d) {
         return _invalid(
-            'tag a de recomendación debe apuntar a $kindMint:<pubkey>:$d');
+          'tag a de recomendación debe apuntar a $kindMint:<pubkey>:$d',
+        );
       }
       if (tag.length >= 3 && tag[2].isNotEmpty && !_urlWs(tag[2])) {
         return _invalid('hint del tag a debe ser URL ws(s) del relay');
       }
       if (tag.length == 4 && tag[3] != _marker(kindMint)) {
         return _invalid(
-            'marca "${tag[3]}" del tag a no es "${_marker(kindMint)}" '
-            'para kind $kindMint');
+          'marca "${tag[3]}" del tag a no es "${_marker(kindMint)}" '
+          'para kind $kindMint',
+        );
       }
       if (!coordinates.add(tag[1])) {
         return _invalid('tag a repetido en recomendación: ${tag[1]}');
@@ -202,7 +209,8 @@ String? invalidMintEcashReason(Event event) {
   final connections = tags('u');
   if (connections.isEmpty) {
     return _invalid(
-        'anuncio kind $kindMint sin tag u: no dice cómo conectarse');
+      'anuncio kind $kindMint sin tag u: no dice cómo conectarse',
+    );
   }
   final seen = <String>{};
   for (final tag in connections) {
@@ -217,7 +225,8 @@ String? invalidMintEcashReason(Event event) {
   final other = kindMint == kindMintCashu ? 'modules' : 'nuts';
   if (tags(other).isNotEmpty) {
     return _invalid(
-        'tag $other es del otro tipo de mint, no de kind $kindMint');
+      'tag $other es del otro tipo de mint, no de kind $kindMint',
+    );
   }
   final lists = tags(own);
   if (lists.length > 1) {
@@ -229,7 +238,10 @@ String? invalidMintEcashReason(Event event) {
       return _invalid('tag $own debe ser ["$own", "<lista>"]');
     }
     final reason = _csvListReason(
-        own, tag[1], kindMint == kindMintCashu ? _positiveInteger : _module);
+      own,
+      tag[1],
+      kindMint == kindMintCashu ? _positiveInteger : _module,
+    );
     if (reason != null) return reason;
   }
 
@@ -251,8 +263,10 @@ String? invalidMintEcashReason(Event event) {
       metadata = null;
     }
     if (metadata is! Map) {
-      return _invalid('content de anuncio kind $kindMint debe ir vacío o ser '
-          'metadata JSON tipo kind 0');
+      return _invalid(
+        'content de anuncio kind $kindMint debe ir vacío o ser '
+        'metadata JSON tipo kind 0',
+      );
     }
   }
   return null;

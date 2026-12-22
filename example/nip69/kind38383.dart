@@ -53,8 +53,10 @@ void main() {
   );
   // Null means well formed (or not a NIP-69 kind).
   print('P2P order event id: ${valid.id}');
-  print('valid event rejected for: '
-      '${invalidP2pOrderReason(valid)}');
+  print(
+    'valid event rejected for: '
+    '${invalidP2pOrderReason(valid)}',
+  );
 
   final invalid = Event.create(
     author,
@@ -77,6 +79,8 @@ void main() {
       ['z', 'order'],
     ],
   );
-  print('invalid event rejected for: '
-      '${invalidP2pOrderReason(invalid)}');
+  print(
+    'invalid event rejected for: '
+    '${invalidP2pOrderReason(invalid)}',
+  );
 }

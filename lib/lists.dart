@@ -201,7 +201,8 @@ bool _isShortcode(String value) {
   if (value.isEmpty) return false;
   for (var i = 0; i < value.length; i++) {
     final c = value.codeUnitAt(i);
-    final ok = (c >= 0x30 && c <= 0x39) ||
+    final ok =
+        (c >= 0x30 && c <= 0x39) ||
         (c >= 0x41 && c <= 0x5a) ||
         (c >= 0x61 && c <= 0x7a) ||
         c == 0x5f || // _
@@ -340,7 +341,8 @@ String? invalidListReason(Event event) {
       default:
         if (itemError == null && _itemTags.contains(name)) {
           if (!expected.contains(name)) {
-            itemError = 'invalid: ítem $name no va en lista NIP-51 '
+            itemError =
+                'invalid: ítem $name no va en lista NIP-51 '
                 'kind ${event.kind}';
           } else {
             itemError = _itemReason(tag);

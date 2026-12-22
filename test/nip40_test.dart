@@ -1,6 +1,6 @@
-/// NIP-40 test over WebSocket: expired does not get in, malformed tag
-/// does not get in, what expires stops being served and is purged from SQLite,
-/// what has no expiration stays, and NIP-11 declares 40.
+// NIP-40 test over WebSocket: expired does not get in, malformed tag
+// does not get in, what expires stops being served and is purged from SQLite,
+// what has no expiration stays, and NIP-11 declares 40.
 import 'dart:convert';
 import 'dart:io';
 
@@ -40,8 +40,8 @@ void main() {
         'REQ',
         id,
         {
-          'kinds': [1]
-        }
+          'kinds': [1],
+        },
       ]);
       final ids = <String>[];
       while (true) {
@@ -58,25 +58,39 @@ void main() {
     final withoutTag = Event.create(author, kind: 1, content: 'eterna');
     expect(Expiration.fromEvent(withoutTag).timestamp, isNull);
     final expires = now() + 2;
-    final ephemeralKey =
-        Event.create(author, kind: 1, content: 'vence pronto', tags: [
-      ['expiration', '$expires']
-    ]);
+    final ephemeralKey = Event.create(
+      author,
+      kind: 1,
+      content: 'vence pronto',
+      tags: [
+        ['expiration', '$expires'],
+      ],
+    );
     expect(Expiration.fromEvent(ephemeralKey).expiredAt(expires), isFalse);
     expect(Expiration.fromEvent(ephemeralKey).expiredAt(expires + 1), isTrue);
 
     // Already expired when publishing: rejected and not served.
-    final dead = Event.create(author, kind: 1, content: 'ya venció', tags: [
-      ['expiration', '${now() - 10}']
-    ]);
+    final dead = Event.create(
+      author,
+      kind: 1,
+      content: 'ya venció',
+      tags: [
+        ['expiration', '${now() - 10}'],
+      ],
+    );
     final okDead = await publish(dead);
     expect(okDead[2], isFalse);
     expect(okDead[3], contains('expirado'));
 
     // Malformed tag: rejected.
-    final broken = Event.create(author, kind: 1, content: 'tag roto', tags: [
-      ['expiration', 'mañana']
-    ]);
+    final broken = Event.create(
+      author,
+      kind: 1,
+      content: 'tag roto',
+      tags: [
+        ['expiration', 'mañana'],
+      ],
+    );
     final okBroken = await publish(broken);
     expect(okBroken[2], isFalse);
     expect(okBroken[3], contains('mal formado'));
@@ -101,8 +115,9 @@ void main() {
 
     // NIP-11 declares 40 (and 11, which was already served undeclared).
     final http = HttpClient();
-    final request =
-        await http.getUrl(Uri.parse('http://127.0.0.1:${relay.port}/'));
+    final request = await http.getUrl(
+      Uri.parse('http://127.0.0.1:${relay.port}/'),
+    );
     request.headers.set('Accept', 'application/nostr+json');
     final response = await request.close();
     final info = jsonDecode(await utf8.decodeStream(response)) as Map;

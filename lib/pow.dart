@@ -26,10 +26,10 @@ int idDifficulty(String id) {
       total += nibble >= 8
           ? 0
           : nibble >= 4
-              ? 1
-              : nibble >= 2
-                  ? 2
-                  : 3;
+          ? 1
+          : nibble >= 2
+          ? 2
+          : 3;
       break;
     }
   }
@@ -88,14 +88,16 @@ String? powReason(Event event, int minimum) {
 /// [tags] are kept before the nonce tag; [createdAt] defaults
 /// to the current time in seconds. Expected work doubles with
 /// each extra bit, so keep [difficulty] modest.
-Event minePow(NostrKeys keys,
-    {required int kind,
-    required String content,
-    required int difficulty,
-    List<List<String>> tags = const [],
-    int? createdAt}) {
+Event minePow(
+  NostrKeys keys, {
+  required int kind,
+  required String content,
+  required int difficulty,
+  List<List<String>> tags = const [],
+  int? createdAt,
+}) {
   final ts = createdAt ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
-  for (var nonce = 0;; nonce++) {
+  for (var nonce = 0; ; nonce++) {
     final withNonce = [
       ...tags,
       ['nonce', '$nonce', '$difficulty'],
