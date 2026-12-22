@@ -41,8 +41,13 @@ export 'pakrr.dart'
         parsePakrrTxtRecords;
 export 'relay.dart' show RelayNostr;
 export 'console.dart' show RelayConsole, attachRelayConsole, consoleHelp;
+export 'relay_publication.dart' show RelayPublication;
 export 'session_stats.dart' show SessionStats, StatsRecord;
 export 'relay_config.dart' show parseToml;
 export 'config_path.dart' show resolveConfigPath;
 export 'nostrc_engine.dart'
-    show NostrcEngine, NostrcEngineUnavailable, NostrcThreadsUsed;
+    show
+        NostrcEngine,
+        NostrcEngineUnavailable,
+        NostrcThreadsUsed,
+        attachNostrcConsole;

@@ -118,10 +118,8 @@ Honest limits of the C engine today:
   "chacha20"` forces the Dart engine, with a startup
   warning.
 - The interactive console (`help`, `ip_list`, ...) and
-  the NIP-65/66 `auto_push` self-publication are
-  Dart-engine features and do not run under nostr+c;
-  `auto_push = true` under nostr+c prints a warning
-  instead of publishing.
+  the NIP-65/66 `auto_push` self-publication run under
+  both engines.
 - The `[cache]`, `[limits]`, `[moderation]`,
   `ws_workers` and `[crypto]` settings apply to the
   Dart engine. The `ndart ban|unban|list` commands

@@ -12,7 +12,7 @@
 # runs its Dart + SQLite engine instead (the fallback
 # is printed at startup; the relay always starts).
 #
-# Binaries from the nostr-c v0.1.0 release (built by its
+# Binaries from the nostr-c v0.1.1 release (built by its
 # release workflow, sha256 verified against the release
 # notes). Asset names in that release:
 #   linux-x64:     libnostrc-linux-x64.so
@@ -21,17 +21,17 @@
 #   android-arm64: libnostrc-android-arm64.so
 # macOS has no entry on purpose: the C engine has no
 # kqueue backend yet, so macOS uses the Dart engine.
-nostrc_version: v0.1.0
+nostrc_version: v0.1.1
 binaries:
   linux-x64:
-    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.0/libnostrc-linux-x64.so
-    sha256: cbb11a456bdd04a69491b150e1ea5e01791576811f5e19fa0dff8f8a9d0582b3
+    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.1/libnostrc-linux-x64.so
+    sha256: f3efde515a240be56a976cf46bd34008e4c11bdff9b1ee49a6f3255d0ca47efb
   linux-arm64:
-    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.0/libnostrc-linux-arm64.so
-    sha256: 59b40f5b94268e4890e2f3d1a8066ca0773b13025c1244f720e1c86391001901
+    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.1/libnostrc-linux-arm64.so
+    sha256: 52bd060551f3a5ee98e77c4527ea56964ca36f5e259a4620d22ff15c71757f4f
   windows-x64:
-    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.0/nostrc-windows-x64.dll
-    sha256: 3e0a5fcc7434f13ca47e7e93f963123999ec2520bc8f2265ee957c1c8cc3ec82
+    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.1/nostrc-windows-x64.dll
+    sha256: f53e62f4b1d29906b3f274c661ade86ca4e2f733ba7933c74aab35a7b1eadf7f
   android-arm64:
-    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.0/libnostrc-android-arm64.so
-    sha256: 6e0f1ff2063cf33b79157efd82c0e418c7e965b41b197c9faf0e998e92d17117
+    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.1/libnostrc-android-arm64.so
+    sha256: 5bfdbf195c4b1312091d6ec93e80215122e554a84ccc9af77f2059fee3c41dcd

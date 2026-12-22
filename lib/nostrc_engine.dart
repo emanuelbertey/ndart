@@ -25,6 +25,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
@@ -125,6 +126,17 @@ external void _closeNative(Pointer<Void> relay);
 )
 external int _eventCountNative(Pointer<Void> relay);
 
+@Native<Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32)>(
+  symbol: 'nostrc_console_command',
+  assetId: 'package:ndart/nostrc_engine.dart',
+)
+external int _consoleNative(
+  Pointer<Void> relay,
+  Pointer<Utf8> line,
+  Pointer<Utf8> out,
+  int outCap,
+);
+
 @Native<Void Function(Pointer<Void>, Pointer<_NostrcThreads>)>(
   symbol: 'nostrc_threads_used',
   assetId: 'package:ndart/nostrc_engine.dart',
@@ -147,6 +159,8 @@ typedef _ServeFn = int Function(Pointer<Void>);
 typedef _VoidFn = void Function(Pointer<Void>);
 typedef _CountFn = int Function(Pointer<Void>);
 typedef _ThreadsFn = void Function(Pointer<Void>, Pointer<_NostrcThreads>);
+typedef _ConsoleFn =
+    int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int);
 
 class _ExplicitLib {
   _ExplicitLib(
@@ -156,6 +170,7 @@ class _ExplicitLib {
     this.close,
     this.eventCount,
     this.threadsUsed,
+    this.console,
   );
   final _OpenFn open;
   final _ServeFn serve;
@@ -163,6 +178,7 @@ class _ExplicitLib {
   final _VoidFn close;
   final _CountFn eventCount;
   final _ThreadsFn threadsUsed;
+  final _ConsoleFn? console;
 }
 
 _ExplicitLib? _explicit;
@@ -210,6 +226,7 @@ _ExplicitLib? _explicitLib() {
           Void Function(Pointer<Void>, Pointer<_NostrcThreads>),
           _ThreadsFn
         >('nostrc_threads_used'),
+        _consoleLookup(lib),
       );
       return _explicit;
     } catch (_) {
@@ -219,6 +236,17 @@ _ExplicitLib? _explicitLib() {
     }
   }
   return null;
+}
+
+_ConsoleFn? _consoleLookup(DynamicLibrary lib) {
+  try {
+    return lib.lookupFunction<
+      Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Int32),
+      _ConsoleFn
+    >('nostrc_console_command');
+  } catch (_) {
+    return null;
+  }
 }
 
 Pointer<Void> _openOptions(
@@ -406,6 +434,28 @@ class NostrcEngine {
     return NostrcEngine._(dataDir, port, handle, allocations, done.future);
   }
 
+  /// Runs one operator console command in the C engine
+  /// (help, ip_list, nip_list, stats, npub_stats,
+  /// ban_list, ban, unban, clear) and returns its reply.
+  String consoleCommand(String line) {
+    final linePtr = line.toNativeUtf8();
+    final out = calloc<Uint8>(65536).cast<Utf8>();
+    try {
+      final fn = _explicitLib()?.console;
+      if (_explicitLib() != null && fn == null) {
+        return 'console: libnostrc is older than the console API; '
+            'update libnostrc';
+      }
+      final n = fn != null
+          ? fn(_handle, linePtr, out, 65536)
+          : _consoleNative(_handle, linePtr, out, 65536);
+      return out.toDartString(length: n);
+    } finally {
+      calloc.free(linePtr);
+      calloc.free(out);
+    }
+  }
+
   /// Events stored by the C engine right now.
   int get eventCount => _eventCount(_handle);
 
@@ -487,4 +537,25 @@ void _releaseAllocations(List<Pointer<NativeType>> allocations) {
     calloc.free(pointer);
   }
   allocations.clear();
+}
+
+/// Attaches the operator console to stdin lines for a
+/// running nostr+c [engine]; replies go to stdout.
+/// Only attach when stdin is a terminal.
+StreamSubscription<String> attachNostrcConsole(
+  NostrcEngine engine, {
+  Stream<List<int>>? input,
+  void Function(String)? out,
+}) {
+  final write = out ?? stdout.write;
+  return (input ?? stdin)
+      .transform(utf8.decoder)
+      .transform(const LineSplitter())
+      .listen((line) {
+        try {
+          write(engine.consoleCommand(line));
+        } catch (e) {
+          write('console error: $e\n');
+        }
+      }, onError: (_) {});
 }

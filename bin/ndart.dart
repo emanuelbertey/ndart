@@ -10,6 +10,7 @@ import 'package:ndart/config_path.dart';
 import 'package:ndart/cli.dart';
 import 'package:ndart/console.dart';
 import 'package:ndart/nostrc_engine.dart';
+import 'package:ndart/relay_publication.dart';
 
 /// Usage: ndart [--dev] [port] [sqlite_path] [identity_path]
 ///        ndart ban/unban NPUB [sqlite_path] [reason...]
@@ -36,7 +37,6 @@ import 'package:ndart/nostrc_engine.dart';
 /// back to the Dart engine with a printed warning and
 /// never breaks over the engine choice. The interactive
 /// console and the NIP-65/66 auto_push publication are
-/// Dart-engine features: they do not run under nostr+c.
 Future<void> main(List<String> args) async {
   // Moderation commands run and exit without listening;
   // anything else (no args, a port, ...) starts the relay
@@ -337,15 +337,16 @@ Future<bool> _runNostrc({
   // Only the public key; the private one is never printed.
   stdout.writeln('relay identity: ${identity.publicKey}');
   stdout.writeln('npub: ${identity.npub}');
-  if (config.autoPush) {
-    // Honest limit, not faked: the 65/66 self-publication
-    // lives in the Dart engine and does not run here.
-    stdout.writeln(
-      'WARNING: auto_push=true but NIP-65/66 '
-      'self-publication is a Dart-engine feature; it does '
-      'NOT run under the nostr+c engine',
-    );
-  }
+  // NIP-65/66 self-publication runs the same under both
+  // engines: it signs with the relay identity and pushes
+  // to the seed relays as a client.
+  final publication = RelayPublication(config, identity)..start();
+  stdout.writeln(
+    'NIP-65/66 self-publication: '
+    '${config.autoPush ? 'ON (auto_push=true) to '
+              '${config.publicationRelays.join(', ')}' : 'off '
+              '(auto_push=false)'}',
+  );
   if (!config.privateEvents) {
     stdout.writeln(
       'WARNING: private=false${dev ? ' (--dev)' : ''}: '
@@ -354,16 +355,14 @@ Future<bool> _runNostrc({
       'development/testing only, not for a public relay',
     );
   }
-  if (stdin.hasTerminal) {
-    // The interactive console reads the Dart session; it
-    // is not attached under the C engine.
-    stdout.writeln(
-      'console: not available with the nostr+c '
-      'engine (Dart engine only)',
-    );
+  final console = stdin.hasTerminal ? attachNostrcConsole(engine) : null;
+  if (console != null) {
+    stdout.writeln('console: type help to see the commands');
   }
   stdout.writeln('Ctrl+C to stop.');
   await ProcessSignal.sigint.watch().first;
+  await console?.cancel();
+  publication.stop();
   final stopped = await engine.stop();
   if (!stopped) {
     stderr.writeln(
