@@ -26,6 +26,7 @@ library;
 
 import 'dart:async';
 import 'dart:ffi';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
@@ -94,7 +95,7 @@ final class _NostrcOptions extends Struct {
   symbol: 'nostrc_open_options',
   assetId: 'package:ndart/nostrc_engine.dart',
 )
-external Pointer<Void> _openOptions(
+external Pointer<Void> _openOptionsNative(
   Pointer<Utf8> dataDir,
   int port,
   Pointer<_NostrcOptions> options,
@@ -104,31 +105,138 @@ external Pointer<Void> _openOptions(
   symbol: 'nostrc_serve',
   assetId: 'package:ndart/nostrc_engine.dart',
 )
-external int _serve(Pointer<Void> relay);
+external int _serveNative(Pointer<Void> relay);
 
 @Native<Void Function(Pointer<Void>)>(
   symbol: 'nostrc_stop',
   assetId: 'package:ndart/nostrc_engine.dart',
 )
-external void _stop(Pointer<Void> relay);
+external void _stopNative(Pointer<Void> relay);
 
 @Native<Void Function(Pointer<Void>)>(
   symbol: 'nostrc_close',
   assetId: 'package:ndart/nostrc_engine.dart',
 )
-external void _close(Pointer<Void> relay);
+external void _closeNative(Pointer<Void> relay);
 
 @Native<Long Function(Pointer<Void>)>(
   symbol: 'nostrc_event_count',
   assetId: 'package:ndart/nostrc_engine.dart',
 )
-external int _eventCount(Pointer<Void> relay);
+external int _eventCountNative(Pointer<Void> relay);
 
 @Native<Void Function(Pointer<Void>, Pointer<_NostrcThreads>)>(
   symbol: 'nostrc_threads_used',
   assetId: 'package:ndart/nostrc_engine.dart',
 )
-external void _threadsUsed(Pointer<Void> relay, Pointer<_NostrcThreads> out);
+external void _threadsUsedNative(
+  Pointer<Void> relay,
+  Pointer<_NostrcThreads> out,
+);
+
+// Explicit libnostrc file next to the executable wins
+// over the bundled code asset: a shipped bundle can
+// carry ONE clearly named libnostrc.dll/.so beside the
+// exe instead of the sha256-named native-asset copies.
+// NDART_LIBNOSTRC overrides the path. When no such
+// file exists, the @Native code asset above is used
+// exactly as before.
+typedef _OpenFn =
+    Pointer<Void> Function(Pointer<Utf8>, int, Pointer<_NostrcOptions>);
+typedef _ServeFn = int Function(Pointer<Void>);
+typedef _VoidFn = void Function(Pointer<Void>);
+typedef _CountFn = int Function(Pointer<Void>);
+typedef _ThreadsFn = void Function(Pointer<Void>, Pointer<_NostrcThreads>);
+
+class _ExplicitLib {
+  _ExplicitLib(
+    this.open,
+    this.serve,
+    this.stop,
+    this.close,
+    this.eventCount,
+    this.threadsUsed,
+  );
+  final _OpenFn open;
+  final _ServeFn serve;
+  final _VoidFn stop;
+  final _VoidFn close;
+  final _CountFn eventCount;
+  final _ThreadsFn threadsUsed;
+}
+
+_ExplicitLib? _explicit;
+bool _explicitTried = false;
+
+_ExplicitLib? _explicitLib() {
+  if (_explicitTried) return _explicit;
+  _explicitTried = true;
+  final name = Platform.isWindows
+      ? 'libnostrc.dll'
+      : Platform.isMacOS
+      ? 'libnostrc.dylib'
+      : 'libnostrc.so';
+  final exeDir = File(Platform.resolvedExecutable).parent.path;
+  final candidates = <String>[
+    if (Platform.environment['NDART_LIBNOSTRC'] case final p? when p.isNotEmpty)
+      p,
+    '$exeDir${Platform.pathSeparator}$name',
+    '$exeDir${Platform.pathSeparator}..${Platform.pathSeparator}'
+        'lib${Platform.pathSeparator}$name',
+    '${Directory.current.path}${Platform.pathSeparator}$name',
+  ];
+  for (final path in candidates) {
+    if (!File(path).existsSync()) continue;
+    try {
+      final lib = DynamicLibrary.open(path);
+      _explicit = _ExplicitLib(
+        lib.lookupFunction<
+          Pointer<Void> Function(Pointer<Utf8>, Int32, Pointer<_NostrcOptions>),
+          _OpenFn
+        >('nostrc_open_options'),
+        lib.lookupFunction<Int32 Function(Pointer<Void>), _ServeFn>(
+          'nostrc_serve',
+        ),
+        lib.lookupFunction<Void Function(Pointer<Void>), _VoidFn>(
+          'nostrc_stop',
+        ),
+        lib.lookupFunction<Void Function(Pointer<Void>), _VoidFn>(
+          'nostrc_close',
+        ),
+        lib.lookupFunction<Long Function(Pointer<Void>), _CountFn>(
+          'nostrc_event_count',
+        ),
+        lib.lookupFunction<
+          Void Function(Pointer<Void>, Pointer<_NostrcThreads>),
+          _ThreadsFn
+        >('nostrc_threads_used'),
+      );
+      return _explicit;
+    } catch (_) {
+      // Present but unloadable: fall through to the
+      // bundled code asset rather than crashing.
+      return null;
+    }
+  }
+  return null;
+}
+
+Pointer<Void> _openOptions(
+  Pointer<Utf8> d,
+  int port,
+  Pointer<_NostrcOptions> o,
+) => _explicitLib()?.open(d, port, o) ?? _openOptionsNative(d, port, o);
+int _serve(Pointer<Void> r) => _explicitLib()?.serve(r) ?? _serveNative(r);
+void _stop(Pointer<Void> r) =>
+    _explicitLib() != null ? _explicit!.stop(r) : _stopNative(r);
+void _close(Pointer<Void> r) =>
+    _explicitLib() != null ? _explicit!.close(r) : _closeNative(r);
+int _eventCount(Pointer<Void> r) =>
+    _explicitLib()?.eventCount(r) ?? _eventCountNative(r);
+void _threadsUsed(Pointer<Void> r, Pointer<_NostrcThreads> out) =>
+    _explicitLib() != null
+    ? _explicit!.threadsUsed(r, out)
+    : _threadsUsedNative(r, out);
 
 /// Thrown by [NostrcEngine.start] when the nostr+c
 /// engine cannot run here: no libnostrc binary bundled
