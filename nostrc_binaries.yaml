@@ -12,7 +12,7 @@
 # runs its Dart + SQLite engine instead (the fallback
 # is printed at startup; the relay always starts).
 #
-# Binaries from the nostr-c v0.1.2 release (built by its
+# Binaries from the nostr-c v0.1.4 release (built by its
 # release workflow, sha256 verified against the release
 # notes). Asset names in that release:
 #   linux-x64:     libnostrc-linux-x64.so
@@ -21,17 +21,17 @@
 #   android-arm64: libnostrc-android-arm64.so
 # macOS has no entry on purpose: the C engine has no
 # kqueue backend yet, so macOS uses the Dart engine.
-nostrc_version: v0.1.2
+nostrc_version: v0.1.4
 binaries:
   linux-x64:
-    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.2/libnostrc-linux-x64.so
-    sha256: 00ce0ff3a9cdfb8e58a1e2ddf0be27eeb0111ba75d6caa492d8efc2770a3dc67
+    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.4/libnostrc-linux-x64.so
+    sha256: b66d32ec1397dc6b1e650b6c9d16071a569b6bacfd94724d6294c05b5f7c8041
   linux-arm64:
-    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.2/libnostrc-linux-arm64.so
-    sha256: 0c66cd15755f90d73f9b2ae8a1a4b65ae65032de655dae10d59266327b53b7be
+    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.4/libnostrc-linux-arm64.so
+    sha256: ef0f4bfad51780c1c9dd13ef7992f56004142cb04ccdc536f972cbb69d59a020
   windows-x64:
-    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.2/nostrc-windows-x64.dll
-    sha256: 448f34ee2e2ef28197a6fee0d2ead72d3a1f1d2f461f732ff8e5872c9059e400
+    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.4/nostrc-windows-x64.dll
+    sha256: a41d249eeb192ecb40c9adf1aefecffdd3e350557e04f76d654bbc5b441b4b99
   android-arm64:
-    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.2/libnostrc-android-arm64.so
-    sha256: 0523afc37c34b5bbcb166c495f83556ab23d407934e7363c367189edd1dfc5c5
+    url: https://github.com/emanuelbertey/nostr-c/releases/download/v0.1.4/libnostrc-android-arm64.so
+    sha256: 0ce6a3162b498f7848294e15bc8b90519dedbd12d60367ae85f99a13181918c9
